@@ -147,10 +147,11 @@ Item {
             editorLoader.made.openLetter(id)
     }
 
-    // "Reply by letter": a new draft to the letter's sender, its reference as yours, in its folder.
+    // "Reply by letter": a new draft to the letter's sender, its reference as yours, in its folder,
+    // and which letter it answers (`answers`: the two are tied once it is saved).
     function replyLetter(letter) {
         editorLoader.active = true
-        editorLoader.made.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "" }, letter.folder || "")
+        editorLoader.made.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "", answers: letter.id ? "sioul:letter/" + letter.id : "" }, letter.folder || "")
     }
 
     Loader {

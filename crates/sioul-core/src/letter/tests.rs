@@ -107,6 +107,7 @@ fn awkward_texts_survive_the_round_trip() {
     h.subject = "Objet: une question, et un « guillemet »".into();
     h.our_ref = "00123".into();
     h.your_ref = "2026-12-12".into();
+    h.answers = "sioul:letter/2026-12-01-0000abcd".into();
     h.ps = "true".into();
     h.closing = "- avec un tiret devant".into();
     h.signature = "Camille Exemple\nTrésorière".into();

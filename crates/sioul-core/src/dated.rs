@@ -210,12 +210,14 @@ pub fn of_contracts(contracts: &[Contract], today: Date) -> Vec<Dated> {
         .collect()
 }
 
-/// A paper's last valid day, while it is kept and its renewal task is not
-/// open (that task's date asked is the same day). Only from `today` on.
+/// A paper's last valid day, while it is kept and no renewal task stands for
+/// it: open, that task's date asked is the same day; done, the renewal is
+/// dealt with, and the new day takes the task's name off the paper once
+/// written. A task cancelled or gone leaves the day. Only from `today` on.
 pub fn of_papers(papers: &[Paper], tasks: &[Task], today: Date) -> Vec<Dated> {
     papers
         .iter()
-        .filter(|p| p.renewal.is_empty() || !tasks.iter().any(|t| t.uid == p.renewal && t.status.is_open()))
+        .filter(|p| p.renewal.is_empty() || !tasks.iter().any(|t| t.uid == p.renewal && t.status != crate::tasks::Status::Cancelled))
         .filter_map(|p| {
             let until = p.until.filter(|d| *d >= today)?;
             Some(Dated { kind: Kind::Paper, key: p.id.clone(), address: crate::links::paper_uri(&p.id), title: p.title.clone(), date: until, at: None })
@@ -502,14 +504,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A paper's last valid day, unless its renewal task is open.
+    /// A paper's last valid day, unless its renewal task is open or done; one cancelled or gone leaves it.
     #[test]
     fn a_paper_s_last_day_gives_way_to_its_renewal() {
         let today = day("2026-10-26");
         let paper = |id: &str, renewal: &str| Paper { id: id.into(), title: id.into(), until: Some(day("2026-12-20")), renewal: renewal.into(), ..Default::default() };
-        let tasks = [task("renew", "2026-12-20")];
-        let dates = of_papers(&[paper("passport", ""), paper("card", "renew"), paper("old", "gone")], &tasks, today);
-        assert_eq!(dates.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(), ["passport", "old"]);
+        let with = |uid: &str, status: crate::tasks::Status| Task { status, ..task(uid, "2026-12-20") };
+        let tasks = [task("renew", "2026-12-20"), with("done", crate::tasks::Status::Completed), with("dropped", crate::tasks::Status::Cancelled)];
+        let dates = of_papers(&[paper("passport", ""), paper("card", "renew"), paper("old", "gone"), paper("asked", "done"), paper("left", "dropped")], &tasks, today);
+        assert_eq!(dates.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(), ["passport", "old", "left"]);
     }
 
     /// Planned payments by their own line; money in never; an invoice not

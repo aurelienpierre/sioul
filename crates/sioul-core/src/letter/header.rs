@@ -18,7 +18,7 @@ pub const FORMAT: i64 = 1;
 
 /// The order Sioul writes the keys in; any other key is kept after them.
 const KNOWN: &[&str] = &[
-    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "attachments", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking", "shape",
+    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "answers", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "attachments", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking", "shape",
 ];
 
 /// The sender: a reference to a person of the household and one of their
@@ -84,6 +84,8 @@ pub struct Header {
     pub date: String,
     pub our_ref: String,
     pub your_ref: String,
+    /// The letter this one answers, by its address (`sioul:letter/<id>`): never printed.
+    pub answers: String,
     pub subject: String,
     pub opening: String,
     pub closing: String,
@@ -348,6 +350,7 @@ pub fn parse(source: &str) -> Result<Option<(Header, String)>, HeaderError> {
             "date" => h.date = line(),
             "our_ref" => h.our_ref = line(),
             "your_ref" => h.your_ref = line(),
+            "answers" => h.answers = line(),
             "subject" => h.subject = line(),
             "opening" => h.opening = line(),
             "closing" => h.closing = line(),
@@ -521,7 +524,7 @@ pub fn write(h: &Header, body: &str) -> String {
             }
         }
     }
-    for (k, v) in [("place", &h.place), ("date", &h.date), ("our_ref", &h.our_ref), ("your_ref", &h.your_ref), ("subject", &h.subject), ("opening", &h.opening), ("closing", &h.closing), ("signature", &h.signature)] {
+    for (k, v) in [("place", &h.place), ("date", &h.date), ("our_ref", &h.our_ref), ("your_ref", &h.your_ref), ("answers", &h.answers), ("subject", &h.subject), ("opening", &h.opening), ("closing", &h.closing), ("signature", &h.signature)] {
         line(&mut out, k, v);
     }
     if h.signature_picture {

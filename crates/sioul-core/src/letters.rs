@@ -784,6 +784,23 @@ impl Letters {
         self.parts(letter).is_some_and(|parts| parts.len() > 1 && State::of(&parts[0]).is_some())
     }
 
+    /// The letter written in answer to `id`, by the ties between letters
+    /// (`links.toml`: "Reply by letter", an agent's `reply_to`): one sent
+    /// before one still a draft, then the latest. None for a letter that was
+    /// not received.
+    pub fn answer_to<'a>(&'a self, id: &str, local: &crate::links::LocalLinks) -> Option<&'a Letter> {
+        self.get(id).filter(|l| l.state == State::Received)?;
+        let uri = crate::links::letter_uri(id);
+        local
+            .links
+            .iter()
+            .filter_map(|e| if e.from == uri { Some(&e.to) } else if e.to == uri { Some(&e.from) } else { None })
+            .filter(|other| crate::links::kind_of(other) == crate::links::Kind::Letter)
+            .filter_map(|other| self.get(&crate::links::id_of(other)))
+            .filter(|l| l.state != State::Received && !l.markdown.is_empty())
+            .max_by_key(|l| (l.state == State::Sent, l.reading.dated))
+    }
+
     /// The person's own folders its scan is in, as `a/b`: the parts between
     /// its state's folder and its year (or its name); "" for none.
     pub fn folder_of(&self, letter: &Letter) -> String {
@@ -1167,6 +1184,31 @@ mod tests {
         move_all(&moves).unwrap();
         assert!(dir.join("sent/a.pdf").is_file() && dir.join("sent/a.md").is_file() && !dir.join("a.pdf").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A letter received says the one written in answer to it, either way the
+    /// tie is written: one sent before a draft; never a scan, nor for a
+    /// letter that was sent.
+    #[test]
+    fn a_letter_received_knows_its_answer() {
+        let letter = |id: &str, state: State, markdown: &str| Letter { id: id.into(), state, markdown: markdown.into(), ..Letter::default() };
+        let root = std::env::temp_dir().join(format!("sioul-letters-answer-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut letters = Letters::load(&root).unwrap();
+        letters.list = vec![letter("in", State::Received, ""), letter("draft", State::Draft, "d.md"), letter("gone", State::Sent, "s.md"), letter("scan", State::Sent, "")];
+        let mut local = crate::links::LocalLinks::default();
+        let uri = crate::links::letter_uri;
+        let answer = |local: &crate::links::LocalLinks, id: &str| letters.answer_to(id, local).map(|l| l.id.clone());
+        assert_eq!(answer(&local, "in"), None);
+        local.add(&uri("scan"), &uri("in"), "link");
+        local.add(&uri("in"), "sioul:task/x", "link");
+        assert_eq!(answer(&local, "in"), None, "a scan and a task are no answer");
+        local.add(&uri("in"), &uri("draft"), "link");
+        assert_eq!(answer(&local, "in").as_deref(), Some("draft"));
+        local.add(&uri("gone"), &uri("in"), "link");
+        assert_eq!(answer(&local, "in").as_deref(), Some("gone"), "the one sent first");
+        assert_eq!(answer(&local, "gone"), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

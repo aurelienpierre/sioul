@@ -591,6 +591,14 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
         if !r.reference.is_empty() {
             lines.push(say("letter-reference", &[("reference", r.reference.clone())]));
         }
+        // Answered by a letter written here: said, so that it can be filed as done.
+        if let Some(answer) = letters.answer_to(&letter.id, &local) {
+            lines.push(match answer.reading.dated {
+                Some(sent) if answer.state == sioul_core::letters::State::Sent => say("letter-answered-on", &[("date", day(sent))]),
+                _ if answer.state == sioul_core::letters::State::Sent => tr().text("letter-answered", None),
+                _ => tr().text("letter-answer-draft", None),
+            });
+        }
         let file = letters.file_path(letter);
         let shown = LetterView {
             id: letter.id.clone(),

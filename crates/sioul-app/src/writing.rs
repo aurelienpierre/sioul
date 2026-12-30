@@ -40,7 +40,7 @@ pub(crate) fn fields_of(h: &Header) -> Value {
         "id": h.id, "format": h.format, "envelope": h.envelope, "language": h.language,
         "from_name": h.from.name, "from_address": h.from.address, "from_person": h.from.person, "from_place": h.from.place,
         "to_name": to.name, "to_attention": to.attention, "to_address": to.address, "to_contact": to.contact, "to_person": to.person,
-        "place": h.place, "date": h.date, "our_ref": h.our_ref, "your_ref": h.your_ref, "subject": h.subject,
+        "place": h.place, "date": h.date, "our_ref": h.our_ref, "your_ref": h.your_ref, "answers": h.answers, "subject": h.subject,
         "opening": h.opening, "closing": h.closing, "signature": h.signature, "signature_picture": h.signature_picture,
         "registered": h.registered.is_some(), "enclosures": h.enclosures.join("\n"), "cc": h.cc.join("\n"), "ps": h.ps,
         "font_size": h.font_size.unwrap_or(0.0), "paper": h.paper,
@@ -52,7 +52,7 @@ pub(crate) fn fields_of(h: &Header) -> Value {
 pub(crate) fn header_with(mut h: Header, fields: &Value) -> Header {
     let text = |k: &str| fields.get(k).and_then(Value::as_str).map(str::to_string);
     let lines = |k: &str| text(k).map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect::<Vec<_>>());
-    for (key, field) in [("format", &mut h.format), ("envelope", &mut h.envelope), ("place", &mut h.place), ("date", &mut h.date), ("our_ref", &mut h.our_ref), ("your_ref", &mut h.your_ref), ("subject", &mut h.subject), ("opening", &mut h.opening), ("closing", &mut h.closing), ("signature", &mut h.signature), ("ps", &mut h.ps), ("paper", &mut h.paper)] {
+    for (key, field) in [("format", &mut h.format), ("envelope", &mut h.envelope), ("place", &mut h.place), ("date", &mut h.date), ("our_ref", &mut h.our_ref), ("your_ref", &mut h.your_ref), ("answers", &mut h.answers), ("subject", &mut h.subject), ("opening", &mut h.opening), ("closing", &mut h.closing), ("signature", &mut h.signature), ("ps", &mut h.ps), ("paper", &mut h.paper)] {
         if let Some(value) = text(key) {
             *field = value.trim().to_string();
         }
@@ -373,6 +373,11 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
         let profile = sioul_core::persons::here();
         let ctx = context(&profile);
         let (letter, _) = Letters::try_change_at(&places, |all| if id.is_empty() { written::create(all, h.clone(), &body, folder, &ctx) } else { written::save(all, id, &h, &body, &ctx) })?;
+        // Tied to the letter it answers, whose card then says it is answered; kept once, and offered again at each save (one that failed is written then).
+        if sioul_core::links::kind_of(&h.answers) == sioul_core::links::Kind::Letter {
+            let edge = sioul_core::links::Edge { from: sioul_core::links::letter_uri(&sioul_core::links::id_of(&h.answers)), to: sioul_core::links::letter_uri(&letter.id), how: "link".into() };
+            let _ = sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &[edge]);
+        }
         Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "error": "" }))
     })();
     json(&result.unwrap_or_else(|e| json!({ "id": id, "pdf": "", "error": e })))

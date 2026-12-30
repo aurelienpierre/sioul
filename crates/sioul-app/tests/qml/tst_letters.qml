@@ -350,6 +350,7 @@ Item {
             const loader = findChild(page, "letterEditorLoader")
             tryVerify(() => loader.item !== null && loader.item.opened)
             compare(loader.item.fields.to_name, "Caisse d’allocations familiales de l’Exemple")
+            verify(loader.item.fields.answers.startsWith("sioul:letter/"), "which letter it answers")
             loader.item.close()
             tryVerify(() => !loader.item.opened)
             compare(mock.saved.length, 1, "the reply kept as a draft")
