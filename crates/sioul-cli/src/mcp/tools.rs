@@ -1525,7 +1525,7 @@ pub const TOOLS: &[Tool] = &[
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List the agendas, or set one field of one." },
                     "agenda": { "type": "string", "description": "For set: its place, account/id, as list gives it." },
                     "field": { "type": "string", "enum": ["busy_time", "whose", "person", "area", "show.steps", "show.needs", "show.doses", "show.legs", "show.dated_tasks"], "description": "For set. show.*: the agenda's Show menu on this computer (the plan's steps in the Day and the Week; meals, naps and the night; the doses; each ride or walk as an event of its own; the person's own tasks with a date in What comes and the Month), no agenda named." },
-                    "value": { "type": "string", "description": "busy_time and show.*: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, leisure, joined by +. Empty: back to the default." }
+                    "value": { "type": "string", "description": "busy_time and show.*: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, household, leisure, joined by +. Empty: back to the default." }
                 }),
                 &["action"],
             )
@@ -1545,7 +1545,7 @@ pub const TOOLS: &[Tool] = &[
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List the devices, or set one field of one." },
                     "device": { "type": "string", "description": "For set: its id from list, or its name." },
                     "field": { "type": "string", "description": "For set: name, area, at.work|admin|leisure|meals|sleep, code_fetch, calls.profile, calls.switch.<commercial|twice|called|impossible|unverified>, calls.cell.<safe|contacts|restricted|unknown|hidden>.<work|day|night|busy>, calls.group.add, calls.group.remove, calls.clear." },
-                    "value": { "type": "string", "description": "area: work, admin, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). code_fetch: on, off or usual. Empty: back to the default." },
+                    "value": { "type": "string", "description": "area: work, admin, household, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). code_fetch: on, off or usual. Empty: back to the default." },
                     "fields": super::fields::schema_read_by("device", "devices list")
                 }),
                 &["action"],

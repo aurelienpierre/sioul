@@ -438,7 +438,7 @@ pub(super) fn site_settings(changes: &Map<String, Value>) -> Result<Vec<(String,
                 if area.is_empty() {
                     SettingValue::Text(String::new())
                 } else {
-                    SettingValue::Text(sioul_core::areas::Area::parse(&area).ok_or_else(|| "“area” is work, admin or leisure, joined by + (admin+leisure); \"\" as its type goes.".to_string())?.id())
+                    SettingValue::Text(sioul_core::areas::Area::parse(&area).ok_or_else(|| "“area” is work, admin, household or leisure, joined by + (admin+leisure); \"\" as its type goes.".to_string())?.id())
                 }
             }
             "categories" => SettingValue::Texts(texts(key, value)?),

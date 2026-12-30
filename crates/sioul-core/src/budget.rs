@@ -1200,7 +1200,7 @@ pub struct BudgetEdit {
     pub target: f64,
     #[serde(default)]
     pub personal: bool,
-    /// What it is for: "work", "admin", "leisure", joined by "+" (docs/areas.md); written over `personal` when given.
+    /// What it is for: "work", "admin", "household", "leisure", joined by "+" (docs/areas.md); written over `personal` when given.
     #[serde(default)]
     pub area: Option<String>,
     /// The income its period starts with (`Budget::starts_with`): a preset's

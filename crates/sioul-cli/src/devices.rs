@@ -31,11 +31,11 @@ use sioul_sync::{device_grid, dispatch};
 /// What you say of a device, from the command line.
 #[derive(clap::Subcommand)]
 pub(crate) enum DevicesCommand {
-    /// Says what a device is for: work, admin, leisure, any of them together. Each device then brings forward only what it is for.
+    /// Says what a device is for: work, admin, household, leisure, any of them together. Each device then brings forward only what it is for.
     For {
         /// The device: its name as `sioul devices` shows it, or its id.
         device: String,
-        /// work, admin, leisure, joined by + (work+leisure); everything, as before anything was said.
+        /// work, admin, household, leisure, joined by + (work+leisure); everything, as before anything was said.
         areas: String,
     },
     /// Changes what comes forward on a device at one time: a cell of its line.
@@ -44,7 +44,7 @@ pub(crate) enum DevicesCommand {
         device: String,
         /// The time: work, admin, leisure, meals or sleep.
         time: String,
-        /// work, admin, leisure, joined by +; none, for nothing then; usual, as the device's areas say.
+        /// work, admin, household, leisure, joined by +; none, for nothing then; usual, as the device's areas say.
         areas: String,
     },
 }
