@@ -1194,3 +1194,134 @@ fn github_s_file_through_the_engine() {
     assert_eq!(reply::refresh_reply(&outcome.reply.unwrap()).unwrap().problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
     assert!(forge.asked.is_empty(), "a refused token is never sent again");
 }
+
+/// Pennylane answered in memory for `pennylane_s_file_through_the_engine`,
+/// in the shapes of its API's reference (29 December 2026): an invented
+/// company, one customer, a paid invoice, a credit note answering it and a
+/// draft; the invoices' lines beside their list. Every request kept; it
+/// never reaches the network and knows no real token.
+#[derive(Default)]
+struct Books {
+    asked: Vec<WebRequest>,
+    secret: Option<String>,
+}
+
+const BOOKS_TOKEN: &str = "books-token-made-for-a-test";
+/// 17 November 2026, 10:00 UTC, as GitHub's stand-in.
+const BOOKS_NOW: i64 = 1_794_996_000;
+
+impl Services for Books {
+    fn web(&mut self, request: &WebRequest, _: Duration, _: usize) -> Result<WebAnswer, &'static str> {
+        self.asked.push(request.clone());
+        assert_eq!((request.method.as_str(), request.host.as_str()), ("GET", "app.pennylane.com"), "it only reads, there alone");
+        let json = |status: u16, body: serde_json::Value| Ok(WebAnswer { status, headers: vec![("content-type".into(), "application/json; charset=utf-8".into())], body: body.to_string().into_bytes() });
+        if !request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("authorization") && *v == format!("Bearer {BOOKS_TOKEN}")) {
+            return json(401, serde_json::json!({ "error": "unauthorized", "message": "The access token is invalid" }));
+        }
+        let path = request.url.strip_prefix("https://app.pennylane.com/api/external/v2").expect("its second version only");
+        let (path, _) = path.split_once('?').unwrap_or((path, ""));
+        let list = |items: serde_json::Value| serde_json::json!({ "items": items, "has_more": false, "next_cursor": null });
+        let bill = |id: u64, number: &str, status: &str, total: &str| {
+            serde_json::json!({
+                "id": id, "invoice_number": number, "label": "Atelier", "draft": status == "draft", "status": status, "paid": status == "paid",
+                "date": "2026-10-20", "deadline": "2026-11-20", "currency": "EUR", "currency_amount": total, "amount": total, "remaining_amount_with_tax": "0.00",
+                "customer": { "id": 7 }, "credited_invoice": if status == "credit_note" { serde_json::json!({ "id": 1001 }) } else { serde_json::Value::Null },
+                "public_file_url": format!("https://app.pennylane.com/public/invoice/pdf?encrypted_id=invented-{id}"),
+                "invoice_lines": { "url": format!("https://app.pennylane.com/api/external/v2/customer_invoices/{id}/invoice_lines") },
+            })
+        };
+        let lines = serde_json::json!({ "items": [{ "id": 1, "label": "Séance", "quantity": "1", "raw_currency_unit_price": "100.00", "vat_rate": "FR_200", "rank": 0 }], "has_more": false, "next_url": null });
+        match path {
+            "/me" => json(200, serde_json::json!({ "user": { "id": 1 }, "company": { "id": 501, "name": "Exemple SARL" }, "scopes": ["customer_invoices", "customers"] })),
+            "/customers" => json(200, list(serde_json::json!([{ "id": 7, "customer_type": "company", "name": "Exemple Cliente SAS", "emails": ["cliente@example.org"], "phone": "+33 1 99 00 12 34" }]))),
+            "/customer_invoices" => {
+                let mut all = list(serde_json::json!([bill(1001, "F-2026-0001", "paid", "120.00"), bill(1002, "A-2026-0001", "credit_note", "-120.00"), bill(1003, "", "draft", "60.00")]));
+                all["included"] = serde_json::json!({ "invoice_lines": { "1001": lines, "1002": lines, "1003": lines } });
+                json(200, all)
+            }
+            "/customer_invoices/1001/matched_transactions" => json(200, list(serde_json::json!([{ "id": 9, "date": "2026-11-02", "label": "WORDS OF THE BANK", "amount": "120.00" }]))),
+            "/changelogs/customers" | "/changelogs/customer_invoices" => json(200, list(serde_json::json!([]))),
+            _ => json(404, serde_json::json!({ "error": "Not Found", "status": 404 })),
+        }
+    }
+    fn secret(&mut self) -> Result<Option<String>, &'static str> {
+        Ok(self.secret.clone())
+    }
+    fn keep_secret(&mut self, secret: &str) -> Result<(), &'static str> {
+        self.secret = Some(secret.to_string());
+        Ok(())
+    }
+    fn forget_secret(&mut self) -> Result<(), &'static str> {
+        self.secret = None;
+        Ok(())
+    }
+    fn sign_in(&mut self, _: &str, _: &str, _: &str, _: Duration) -> Result<Option<String>, &'static str> {
+        panic!("Pennylane's extension signs in with a token, never a page")
+    }
+    fn now(&self) -> i64 {
+        BOOKS_NOW
+    }
+}
+
+/// The real Pennylane extension's file, built in the extensions' repository
+/// (`tools/build.sh pennylane`), through this engine against Pennylane
+/// answered in memory (`Books`): a token typed signs in, the company's
+/// number left empty; a first refresh hands the customers and the invoices
+/// whole, as Sioul reads them, by GET alone, with a memo within its bound; a
+/// second asks the change logs alone; a refused token says `sign-in`. Never
+/// the real service. On demand, with the file's path in
+/// `SIOUL_EXTENSIONS_PENNYLANE`, the trial's manifest beside it when there is
+/// one (`tools/trial-manifest.sh`): `cargo test -p sioul-sync pennylane_s_file -- --ignored`.
+#[test]
+#[ignore = "needs the built pennylane-0.1.0.wasm (SIOUL_EXTENSIONS_PENNYLANE)"]
+fn pennylane_s_file_through_the_engine() {
+    use sioul_core::extensions::reply;
+    let path = std::env::var("SIOUL_EXTENSIONS_PENNYLANE").expect("SIOUL_EXTENSIONS_PENNYLANE names the built file");
+    let file = std::fs::read(&path).unwrap();
+    let hosts = vec!["app.pennylane.com".to_string()];
+    let fields = vec![CredField::Token, CredField::Username];
+    let beside = std::path::Path::new(&path).with_file_name("manifest.toml");
+    if beside.exists() {
+        let manifest = sioul_core::extensions::manifest::parse(&std::fs::read_to_string(&beside).unwrap()).unwrap();
+        assert!(manifest.left_out.is_empty(), "{:?}", manifest.left_out);
+        let offer = manifest.offers.iter().find(|o| o.id == "pennylane").expect("Pennylane offered");
+        assert!(offer.usable());
+        assert_eq!(offer.sha256, sha256_hex(&file));
+        assert_eq!((offer.credentials.clone(), offer.hosts.clone(), offer.brings.clone()), (fields.clone(), hosts.clone(), vec!["contacts".to_string(), "invoices".to_string()]));
+        assert_eq!(offer.methods_given(), BTreeSet::from(["GET".to_string()]), "it only reads");
+        assert_eq!(offer.pace.map(|p| (p.requests, p.seconds)), Some((25, 5)));
+    }
+    let given = Grants { hosts: hosts.iter().cloned().collect(), methods: ["GET".to_string()].into(), sign_in: None, credentials: fields, acts: BTreeSet::new() };
+    let typed = [(CredField::Token, format!(" {BOOKS_TOKEN}\n")), (CredField::Username, String::new())];
+    let (outcome, books) = engine::call(&file, &given, &call_text(Call::SignIn { choice: None, credentials: &typed }, false), Books::default(), &Limits::default(), true);
+    let signed = reply::sign_in_reply(&outcome.reply.unwrap()).unwrap();
+    assert!(matches!(signed, reply::SignInReply::SignedIn), "{signed:?}");
+    assert!(!outcome.log.iter().any(|l| l.contains(BOOKS_TOKEN)), "the token never in the log: {:?}", outcome.log);
+    let secret = books.secret.clone().expect("the token kept");
+    // The first refresh: everything, whole.
+    let refresh = |memo: Option<&str>, secret: &str| engine::call(&file, &given, &call_text(Call::Refresh { memo, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), Books { secret: Some(secret.to_string()), ..Books::default() }, &Limits::default(), false);
+    let (outcome, _) = refresh(None, &secret);
+    let read = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
+    reply::check_brought(&read, &["contacts".to_string(), "invoices".to_string()]).unwrap();
+    reply::check_sites(&read, &hosts).unwrap();
+    assert_eq!(read.problem, None, "{:?}", outcome.log);
+    assert!(!read.more && read.contacts.len() == 1 && read.contacts[0].clients && read.contacts[0].people.len() == 1);
+    let invoices = read.invoices.clone().expect("the invoices");
+    assert!(invoices.whole && invoices.customers == read.contacts[0].id);
+    let said: Vec<(&str, &str, bool, usize, usize, bool)> = invoices.items.iter().map(|i| (i.number.as_str(), i.total.as_str(), i.draft, i.lines.len(), i.paid_on.len(), i.file.is_some())).collect();
+    assert_eq!(said, [("F-2026-0001", "120.00", false, 1, 1, true), ("A-2026-0001", "-120.00", false, 1, 0, true), ("", "60.00", true, 1, 0, false)]);
+    assert_eq!((invoices.items[1].kind, invoices.items[1].credits.as_str()), (reply::InvoiceKind::CreditNote, "1001"));
+    let memo = read.memo.clone().expect("a memo for the next run");
+    assert!(reply::memo_weight(&memo) <= reply::MOST_MEMO);
+    for word in ["Cliente", "WORDS OF THE BANK", BOOKS_TOKEN] {
+        assert!(!memo.contains(word) && !outcome.log.iter().any(|l| l.contains(word)), "kept nowhere: {word}");
+    }
+    // The second: what changed alone.
+    let (outcome, books) = refresh(Some(&memo), &secret);
+    let again = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
+    assert_eq!(again.problem, None);
+    assert!(books.asked.len() == 2 && books.asked.iter().all(|r| r.url.contains("/changelogs/")), "{:?}", books.asked.iter().map(|r| &r.url).collect::<Vec<_>>());
+    // A token refused.
+    let (outcome, _) = refresh(Some(&memo), r#"{"t":"a-token-pennylane-refuses"}"#);
+    assert_eq!(reply::refresh_reply(&outcome.reply.unwrap()).unwrap().problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
+}
