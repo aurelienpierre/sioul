@@ -397,6 +397,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     if told {
         tell(qt, shared, line.clone());
     }
+    if told && (problem || result.is_err()) {
+        shared.refresh.problem(&line);
+    }
     // The pages again only when something came, went or clashed: a sync that
     // changed nothing every quarter of an hour costs nothing (a phone's battery).
     let registered = result.as_ref().is_ok_and(|report| report.registered > 0);
@@ -488,6 +491,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     if registered {
         sioul_core::changes::said(sioul_core::changes::Kind::Agendas);
     }
+    // The refresh button turns until every side of every account has answered.
+    shared.refresh.answered(&crate::refresh::Of::Dav(account.id.clone()));
 }
 
 /// Saves the contact form: into its file, or a new one in the address book

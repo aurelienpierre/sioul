@@ -345,6 +345,17 @@ impl Mirror {
         work
     }
 
+    /// The waits of `account`'s versions let go ("Refresh everything"): each is
+    /// tried at its next round, and a refusal met again is said again, as the
+    /// person asked. `drafts`: the drafts here now.
+    pub fn try_again(&mut self, account: &str, drafts: &[(Draft, String)]) {
+        for (draft, _) in drafts.iter().filter(|(d, _)| d.account == account) {
+            if let Some(retry) = self.drafts.get_mut(&draft.id).and_then(|e| e.retry.as_mut()) {
+                (retry.at, retry.tries, retry.said) = (0, 0, false);
+            }
+        }
+    }
+
     /// A round of `account` done at `now`. Returns the refusals to say: each
     /// version's refusal not said yet, with the server's words; with `say`
     /// (a window that shows them on the account's card), they count as said.

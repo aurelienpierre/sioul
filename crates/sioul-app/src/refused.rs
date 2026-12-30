@@ -167,7 +167,7 @@ fn view(entry: &Entry, config: &Config, now: i64) -> serde_json::Value {
         format!("{}: {} · {}", entry.request, entry.status, entry.words)
     };
     let when = say("refused-when", &[("first", crate::mirrors::when(entry.first, now)), ("last", crate::mirrors::when(entry.last, now)), ("tries", entry.tries.to_string())]);
-    let wait = if !entry.held && entry.next > now { say("refused-wait", &[("same", entry.same.to_string()), ("next", crate::mirrors::when(entry.next, now))]) } else { String::new() };
+    let wait = if !entry.held && entry.waits(now) { say("refused-wait", &[("same", entry.same.to_string()), ("next", crate::mirrors::when(entry.next, now))]) } else { String::new() };
     let ways = refused::ways(entry);
     let into: Vec<serde_json::Value> = if ways.contains(&Way::Move) { targets(entry, config).iter().map(|c| serde_json::json!({ "id": sioul_core::agendas::place(c), "label": c.label(config, tr()) })).collect() } else { Vec::new() };
     let open = open_of(entry);
@@ -232,7 +232,7 @@ fn open_of(entry: &Entry) -> serde_json::Value {
 }
 
 /// A way out refused, in words.
-fn refused_line(refused: &Refused) -> String {
+pub(crate) fn refused_line(refused: &Refused) -> String {
     match refused {
         Refused::Gone => say("refused-gone", &[]),
         Refused::Busy => say("refused-busy", &[]),
@@ -243,11 +243,10 @@ fn refused_line(refused: &Refused) -> String {
     }
 }
 
-/// Its account's sync asked now: a server's at once (`pim::nudge`), plain files at the sharing's next exchange.
+/// Its account's sync asked now (`pim::nudge`), or the plain files' step.
 fn sync_soon(qt: &QtThread, shared: &Arc<Shared>, entry: &Entry) {
     if entry.place == Place::Files {
-        crate::share::asked_now();
-        crate::share::exchange(qt, shared);
+        crate::plainsync::now_step(qt, shared);
     } else {
         crate::pim::nudge(shared, &entry.account);
     }
@@ -387,7 +386,7 @@ mod tests {
             assert!(!way["label"].as_str().unwrap().starts_with("refused-") && !way["about"].as_str().unwrap().starts_with("refused-"), "{way}");
         }
         assert_eq!(view["wait"], "");
-        let waiting = super::view(&Entry { same: 3, next: 4000, ..entry.clone() }, &Config::default(), 300);
+        let waiting = super::view(&Entry { same: 3, next: 4000, by: refused::VERSION.into(), ..entry.clone() }, &Config::default(), 300);
         assert_ne!(waiting["wait"], "");
         let held = super::view(&Entry { held: true, ..entry }, &Config::default(), 300);
         assert_ne!(held["held_line"], "");

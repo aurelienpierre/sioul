@@ -4894,6 +4894,8 @@ pub(crate) struct Shared {
     pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
     /// What « Sync now » asked and which accounts answered it (`SyncAsked`).
     pub(crate) sync_asked: Mutex<SyncAsked>,
+    /// The refresh of everything under way, and what it still waits for (`refresh`).
+    pub(crate) refresh: crate::refresh::Refresh,
     /// The people's pictures as known, and when they were read (`faces::faces`).
     pub(crate) faces: Mutex<Option<(std::time::Instant, Arc<sioul_core::faces::Faces>)>>,
     /// The addresses whose picture the web is asked for at the next tick
@@ -7083,7 +7085,7 @@ pub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {
 }
 
 /// Starts a watcher for every mail account that has none running.
-fn start_watchers(qt: &QtThread, shared: &Arc<Shared>) -> usize {
+pub(crate) fn start_watchers(qt: &QtThread, shared: &Arc<Shared>) -> usize {
     if offline() {
         return 0;
     }
@@ -7490,6 +7492,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     if told {
         tell(qt, shared, line.clone());
     }
+    if told && (result.is_err() || refused_drafts) {
+        shared.refresh.problem(&line);
+    }
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -7542,7 +7547,6 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
     let background = said_in_background(&result);
     let _ = qt.queue(move |mut sioul| {
-        sioul.as_mut().set_busy(false);
         if routine {
             sioul.as_mut().set_synced(QString::from(&line));
         } else if !quiet && !told {
@@ -7556,6 +7560,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
+    // The refresh button turns until every side of every account has answered.
+    shared.refresh.answered(&crate::refresh::Of::Mail(account.id.clone()));
     let unchanged = matches!(&result, Ok(report) if !report.first && report.new.is_empty() && report.elsewhere.is_empty() && !report.held_back);
     if mail_as_before(&account.id, &account.maildir_path(), unchanged && !problem) {
         // The Porch as it stands: its accounts' lines alone said again ("Synced at 14:05").
@@ -8532,14 +8538,11 @@ impl qobject::Sioul {
         show(&self.qt_thread(), &self.shared());
     }
 
-    /// Everything again: what is on this computer (notes, tasks, the plan,
-    /// the weather) read at once; mail, agenda, tasks, contacts and GitHub fetched.
+    /// Everything again: what is on this device (notes, tasks, the plan, the
+    /// weather) read at once; everything of every server asked, both ways, on a
+    /// thread of its own (`refresh::everything`), the button turning meanwhile.
     fn sync_now(mut self: Pin<&mut Self>) {
         let (qt, shared) = (self.qt_thread(), self.shared());
-        // The others' news pulled within the minute, not at a computer's pace at rest;
-        // a password the sharing's server refused may go once more.
-        crate::share::asked_now();
-        crate::share::exchange(&qt, &shared);
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
         work::show_work(&qt, &shared);
@@ -8548,18 +8551,10 @@ impl qobject::Sioul {
         if let Ok(mut asked) = shared.sync_asked.lock() {
             asked.ask(jiff::Timestamp::now().as_second());
         }
-        // The extensions too, each said to run at the person's word (`Asked::Person`): a bank's feed
-        // reads past its own six hours then (the owner's choice of 28 December 2026).
-        // Off the window's thread: it reads the extensions' state before it starts each.
-        let extensions = qt.clone();
-        crate::spawn_named("extensions", move || crate::extensions::refresh_all(&extensions));
-        let calendars = pim::start_dav_watchers(&qt, &shared);
-        if start_watchers(&qt, &shared) == 0 && calendars == 0 {
-            self.as_mut().set_status(QString::from(&tr().text("sync-nothing", None)));
-            return;
-        }
         self.as_mut().set_busy(true);
         self.as_mut().set_status(QString::from(&tr().text("ui-refreshing", None)));
+        // Off the window's thread: it reads the extensions' state, and waits for every answer.
+        crate::spawn_named("refresh", move || crate::refresh::everything(&qt, &shared));
     }
 
     fn open_anyway(self: Pin<&mut Self>) {
@@ -11319,7 +11314,7 @@ impl qobject::Sioul {
 
     fn share_now(self: Pin<&mut Self>) {
         // Asked: the server looked at within the minute (the guide's "Exchange now"), a refused password once more.
-        crate::share::asked_now();
+        crate::share::asked_now(None);
         crate::share::exchange(&self.qt_thread(), &self.shared());
     }
 
@@ -14545,7 +14540,7 @@ mod tests {
         assert!(answers_asked(&shared, "gmail", true) && !answers_asked(&shared, "gmail", true), "asked: once per account");
         let source = include_str!("backend.rs");
         let now = source.split("\n    fn sync_now(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(now.find("asked.ask(jiff::Timestamp::now().as_second());").expect("asked") < now.find("pim::start_dav_watchers(").unwrap(), "asked before any watcher starts");
+        assert!(now.find("asked.ask(jiff::Timestamp::now().as_second());").expect("asked") < now.find("crate::refresh::everything(").unwrap(), "asked before any watcher starts");
         let away = source.split("\n    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(away.contains("asked.forget();"), "put away: the ask forgotten (R49-1)");
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
@@ -16352,6 +16347,6 @@ mod tests {
             assert!(!body[..ask].contains("crate::extensions::"), "{act}: nothing of the module before the line: {body}");
         }
         let now = source.split("\n    fn sync_now(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(now.contains("crate::spawn_named(\"extensions\", move || crate::extensions::refresh_all(&extensions));"), "the sync's refresh off the window's thread");
+        assert!(now.contains("crate::spawn_named(\"refresh\", move || crate::refresh::everything(&qt, &shared));") && !now.contains("crate::extensions::"), "the sync's refresh off the window's thread");
     }
 }

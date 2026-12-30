@@ -84,6 +84,14 @@ The pictures travel inside the message: nothing is fetched when someone reads it
 
 A message of a few words with pictures can look like advertising to some spam filters. For a first message to someone, a line or two more helps.
 
+### Refresh everything {#refresh-everything}
+
+**Refresh everything**, at the foot of the places (++f5++), asks every server at once, on a computer as on a phone: the mail and drafts of your addresses, your agendas, tasks and contacts, the notes, papers and letters kept as files on your server, the calendars you read by their address, what your devices share, and your extensions. What was refused or failed before, and waited for its next try, goes with it.
+
+The button turns until all have answered, two minutes at most; what is still going on then is named, and goes on by itself. At the end, the status line says what was left out: an item its server refused again, a calendar that could not be read, an extension you are not signed in to on this device.
+
+Two things stay as they are: an item you keep on this device only, and a server that asked Sioul to come back later, which is asked again at the time it gave.
+
 ### What did not reach its server {#what-did-not-reach-its-server}
 
 An item that its server refused, or has not taken yet, stays on your device and is listed, one line per item: events, tasks and contacts of a calendars-and-contacts account, and notes, papers and letters kept as files on your server. On the account's card, a quiet line says **Some items have not reached this server yet**, with **What did not reach its server…**. In Agenda ⚙, the **Synced** of the list or agenda that holds such an item leads to its lines, and the item's own card says **Not on its server yet · Why**.
@@ -97,7 +105,7 @@ Each line opens a card that says what happened (what Sioul tried, the server's a
 - **Take the server's version**, or **Keep mine and send it again**, when the server holds another version.
 - **Open it**, and **Remove it here**, for a new item its server never had: this device only.
 
-Each way taken is said on the status line, with **Undo** where it applies. An item refused the same way three times is tried again less often, from an hour up to once a day, and its line says when; it is never dropped. A line leaves by itself once its item reaches its server. The list is this device's own: each of your devices sends its own changes.
+Each way taken is said on the status line, with **Undo** where it applies. An item refused the same way three times is tried again less often, from an hour up to once a day, and its line says when; it is never dropped. **Refresh everything** tries them all at once, and so does each new version of Sioul, once, since it may send what the one before could not. A line leaves by itself once its item reaches its server. The list is this device's own: each of your devices sends its own changes.
 
 ### Removing one
 

@@ -8,6 +8,8 @@
 //! goes at the next sync, which the window asks for at once.
 //!
 //! - `retry`: its wait let go, and "kept here only" with it.
+//! - `retry_all`: every item's wait let go ("Refresh everything"), those kept
+//!   here only left so.
 //! - `keep_here`: never sent while said so; said again, sent again.
 //! - `keep_mine`: its change sent over the server's present version at the
 //!   next sync (`dav::send_known`, its ETag read first).
@@ -114,6 +116,15 @@ pub fn retry(key: &str) -> Result<Entry, Refused> {
         e.same = 0;
         e.held = false;
     })
+}
+
+/// Every item that waits tried at the next sync, whatever its type and account
+/// ("Refresh everything"); those kept on this device only stay so. How many.
+/// Under the log's own lock alone, never an account's: a sync under way reads
+/// the log at each collection and writes only what it met, so it is never met
+/// half done, and none is passed over because it is busy.
+pub fn retry_all() -> Result<usize, Refused> {
+    Ok(refused::change(&log_path(), Log::try_again)?)
 }
 
 /// Kept on this device only (`on`), or sent again.
