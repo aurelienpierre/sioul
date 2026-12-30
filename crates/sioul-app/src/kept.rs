@@ -24,6 +24,7 @@ pub(crate) fn calls(name: &str) -> String {
 }
 
 /// The texts' results (TextSend.java): "texts/results.jsonl".
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) const RESULTS: &str = "texts/results.jsonl";
 
 #[cfg(not(target_os = "android"))]
@@ -127,6 +128,7 @@ pub(crate) fn lines(name: &str) -> (Vec<String>, usize) {
 
 /// A file of lines replaced by `kept`, then the lines Java added after the
 /// `seen` the reader read (`lines`): never one lost.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn keep(name: &str, seen: usize, kept: &[String]) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {

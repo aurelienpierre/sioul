@@ -124,7 +124,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
-/// What the status line and the bottom row need of the pauses (`mode_json`).
+/// What the status line and the bottom row need of the pauses (`mode_json_of`).
 pub(crate) fn moment(config: &sioul_core::config::Config, overrides: &Overrides, now: &Zoned) -> serde_json::Value {
     let usual = usual_end(config, now);
     let moved = overrides.moved_end(now.date());
@@ -225,7 +225,7 @@ fn time_shared(config: &sioul_core::config::Config) -> bool {
 }
 
 /// The bar's door and the card « Maintenant » (the redesign of « now »;
-/// docs/design.md, "The status line"), for `mode_json`: what now is for in a
+/// docs/design.md, "The status line"), for `mode_json_of`: what now is for in a
 /// few words (`short`, and `then` with the need that follows), its kind for
 /// the icon, whether you said it, what comes next, what the card offers
 /// (`statements::offers`, each length with its end), the end of « Je mange »

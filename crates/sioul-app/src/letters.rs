@@ -831,6 +831,7 @@ pub(crate) fn move_folder_now(places: &Places, state: &str, from: &str, to: &str
 /// A folder of the person's own taken out (`Letters::delete_folder`): its
 /// letters up to their state's own level, never lost; the sentence the
 /// status line says, or what went wrong.
+#[cfg(test)]
 pub(crate) fn delete_folder_now(places: &Places, state: &str, folder: &str) -> Result<String, String> {
     delete_folder_placed(places, state, folder).map(|(said, _)| said)
 }

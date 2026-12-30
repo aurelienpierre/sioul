@@ -40,11 +40,8 @@ use std::path::{Path, PathBuf};
 /// its file as it is (none: new): its organizer when one of yours, else the
 /// one `organizer_for` gives that calendar, as `plan` takes it; what the
 /// form's guests are cleaned of (`cleaned`).
-pub(crate) fn organizer_address(before: Option<&str>, calendar: Option<&Collection>) -> Option<String> {
-    organizer_address_from(before, calendar, None)
-}
-
-/// `organizer_address` with the form's From chosen (`from`, `chosen_organizer`).
+///
+/// With the form's From chosen (`from`, `chosen_organizer`).
 pub(crate) fn organizer_address_from(before: Option<&str>, calendar: Option<&Collection>, from: Option<&str>) -> Option<String> {
     let own = agenda::own_addresses();
     before
@@ -166,7 +163,7 @@ pub(crate) fn leave_to_you(path: &Path, was: &str, marked: &str) -> Result<(), S
 }
 
 /// The guests the form gives, as written: addresses trimmed, each once,
-/// never the organizer's own (`organizer`, the address `organizer_address`
+/// never the organizer's own (`organizer`, the address `organizer_address_from`
 /// gives), only what reads as an address. Your other addresses stay
 /// guests (TODO 5at): inviting your work address from a personal calendar is
 /// how that mailbox learns of the meeting.

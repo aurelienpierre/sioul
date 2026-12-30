@@ -443,6 +443,7 @@ pub(crate) fn usual(format: &str) -> String {
 pub(crate) const LA_POSTE_ONLINE: &str = "https://www.laposte.fr/lettre-recommandee-en-ligne";
 
 /// Whether a letter is a draft (as `State` says it): the editor writes only those.
+#[cfg(test)]
 pub(crate) fn is_draft(state: &str) -> bool {
     State::of(state) == Some(State::Draft)
 }

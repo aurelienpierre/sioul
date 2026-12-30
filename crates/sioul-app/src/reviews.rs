@@ -76,7 +76,7 @@ fn asked(what: &str) -> Option<(Kind, Option<Date>)> {
     }
 }
 
-/// For the status line (`mode_json`): {kind, date, line, button}; kind "" when
+/// For the status line (`mode_json_of`): {kind, date, line, button}; kind "" when
 /// nothing is offered: at work, while you sleep, once said.
 pub(crate) fn offer_json(hours: &crate::hours::Hours, now: &Zoned, mode: &Mode) -> serde_json::Value {
     match offer_at(hours, now, mode) {

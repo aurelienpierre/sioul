@@ -160,6 +160,7 @@ pub(crate) fn mailbox_view() -> String {
     json(&view)
 }
 
+#[cfg(test)]
 fn mailbox_view_in(path: &Path) -> String {
     let mut view = kept_view(path);
     view.take_old_topic();

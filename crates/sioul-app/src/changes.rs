@@ -260,6 +260,7 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
 /// Settings page, `change_setting`), mail and drafts (the mail's own jobs,
 /// and a draft saved as it is typed must make nothing again). Said by
 /// another program or another device, they reach their views through `arrived`.
+#[cfg(test)]
 pub(crate) fn made_by_their_writers(kind: Kind) -> bool {
     matches!(kind, Kind::Accounts | Kind::Mail | Kind::Drafts) || kind.of_settings()
 }
@@ -790,10 +791,12 @@ pub(crate) fn porch_alone_reads(store: &str) -> bool {
 }
 
 /// A kind's stamp: its file's time and size (`changes::stamped_in`).
+#[cfg(test)]
 type Stamps = BTreeMap<Kind, (std::time::SystemTime, u64)>;
 
 /// The kinds whose stamp changed between two looks: written again, or
 /// stamped for the first time.
+#[cfg(test)]
 pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
     now.iter().filter(|(kind, stamp)| before.get(kind) != Some(stamp)).map(|(kind, _)| *kind).collect()
 }

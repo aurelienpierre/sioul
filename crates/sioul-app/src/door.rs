@@ -22,6 +22,7 @@ use std::path::Path;
 
 /// Whether `path` lies inside one of the profile's four folders (or a store
 /// mounted in this process, a test's): the only places the door reaches.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn reachable(path: &Path) -> bool {
     path.is_absolute() && crate::files::inside_sioul(path) && !path.components().any(|c| matches!(c, std::path::Component::ParentDir))
 }
@@ -31,6 +32,7 @@ fn refused(path: &Path) -> io::Error {
 }
 
 /// A file of Sioul's, whole: `Ok(None)` when there is none.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
     if !reachable(path) {
         return Err(refused(path));
@@ -83,6 +85,7 @@ pub(crate) fn read_alone(folders: &sioul_core::sealed::Folders, path: &Path, key
 /// A file of Sioul's written whole, as Sioul writes its own (beside, then in
 /// place; in a store one sealed write): a reader finds the old content or the
 /// new, never half.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if !reachable(path) {
         return Err(refused(path));

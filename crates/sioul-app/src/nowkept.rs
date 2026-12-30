@@ -560,7 +560,7 @@ mod tests {
 
     /// A pause pressed (the hours' changes, `quiet.toml`) is in the next
     /// making, and ended, it is gone from the one after: what the window is
-    /// handed follows the file as `mode_json` read it on the window's thread.
+    /// handed follows the file as `mode_json_of` read it on the window's thread.
     #[test]
     fn what_now_is_for_follows_a_pause_pressed_and_ended() {
         sioul_core::config::stand_ins_only();

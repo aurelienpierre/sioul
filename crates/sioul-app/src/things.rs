@@ -923,6 +923,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
 
 /// A field's value in words, as its pill or its block shows it: "" when it has none (its
 /// pill then says the field's name, faint). In the window's language (`words_in`).
+#[cfg(test)]
 fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
     words_in(tr(), spot, value, options)
 }

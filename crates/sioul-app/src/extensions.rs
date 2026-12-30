@@ -2336,6 +2336,7 @@ fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
 /// Never an older version than the one in use (M3); an update waiting that
 /// the manifest no longer offers is dropped; and nothing is fetched for an
 /// extension disabled here (M4): it takes its update when enabled again.
+#[cfg(test)]
 fn plan(state: &State, manifest: &Manifest) -> Plan {
     plan_of(state, manifest, "")
 }

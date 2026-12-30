@@ -6266,13 +6266,7 @@ pub(crate) fn mode_now(hours: &crate::hours::Hours) -> sioul_core::quiet::Mode {
     crate::hours::mode_now(hours)
 }
 
-/// Work time or quiet time, as the window shows it.
-pub(crate) fn mode_json(hours: &crate::hours::Hours) -> String {
-    let now = sioul_core::zone::now();
-    mode_json_of(hours, &now, &crate::hours::mode_at(hours, &now))
-}
-
-/// `mode_json` at `now`, for `mode` as `hours::mode_at` made it then: it
+/// Work time or quiet time, as the window shows it, at `now`, for `mode` as `hours::mode_at` made it then: it
 /// reads files, so never on the window's thread (`nowkept` makes it).
 pub(crate) fn mode_json_of(hours: &crate::hours::Hours, now: &jiff::Zoned, mode: &sioul_core::quiet::Mode) -> String {
     let config = load_config();

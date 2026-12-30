@@ -2667,6 +2667,7 @@ mod tests {
 /// The files whose change may move what the listener holds, by their names
 /// in the state, configuration, data or time folders (AppNotes.java's
 /// `WATCHED`, which android/jvm-checks/KeptCheck.java holds equal to this).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) const WATCHED: &[&str] = &[
     "quiet.toml",
     "do-not-disturb.toml",
@@ -2688,6 +2689,7 @@ pub(crate) const WATCHED: &[&str] = &[
 /// what the listener holds (AppNotes.heard, the same rule): one of `WATCHED`
 /// in the state, configuration, data or time folders, or the replies' due,
 /// withdrawn and answered files.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn moves_what_is_held(logical: &str) -> bool {
     let (folder, file) = logical.rsplit_once('/').unwrap_or(("", logical));
     match folder {
@@ -2701,6 +2703,7 @@ pub(crate) fn moves_what_is_held(logical: &str) -> bool {
 /// the listener told of one that moves what it holds, in its own process
 /// (AppNotes.written, a broadcast to its receiver). A sealed profile's names
 /// are opaque on the disk, so a file watcher would see nothing.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn on_written(logical: &str) {
     if moves_what_is_held(logical) {
         let _ = crate::steps::java("written", &json!({ "name": logical }).to_string());
