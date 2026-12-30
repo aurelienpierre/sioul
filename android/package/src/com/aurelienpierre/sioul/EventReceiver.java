@@ -73,7 +73,7 @@ public final class EventReceiver extends BroadcastReceiver
                 answer = EventAlarms.nativeDecide(SioulApp.hours(app), key);
             } catch (Throwable e) {
                 // Sioul's library that does not load, among others: said all the same.
-                Log.e(DoseAlarms.TAG, "Events: no answer about " + key, e);
+                Log.e(DoseAlarms.TAG, "Events: no answer about one", Plain.of(e));
             }
             main.removeCallbacks(deadline);
             asked.answer(app, key, answer);
@@ -122,7 +122,7 @@ public final class EventReceiver extends BroadcastReceiver
             try {
                 decided(context, key, answer, late);
             } catch (RuntimeException e) {
-                Log.e(DoseAlarms.TAG, "Events: the answer about " + key + " could not be shown", e);
+                Log.e(DoseAlarms.TAG, "Events: the answer about one" + " could not be shown", Plain.of(e));
             }
             finish();
         }
@@ -148,7 +148,7 @@ public final class EventReceiver extends BroadcastReceiver
             try {
                 said = new JSONObject(answer);
             } catch (JSONException e) {
-                Log.e(DoseAlarms.TAG, "Events: an answer that does not read: " + answer);
+                Log.e(DoseAlarms.TAG, "Events: an answer that does not read");
             }
         }
         if (said == null) {

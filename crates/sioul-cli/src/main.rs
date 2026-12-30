@@ -45,6 +45,13 @@
 
 // The agents' tools tests build large JSON values with `json!`, past its default depth.
 #![recursion_limit = "256"]
+
+/// The error output whole for who ran this, cleared in the system's journal (`sioul_core::logline`).
+macro_rules! eprintln {
+    () => { sioul_core::logline::answered(::std::format_args!("")) };
+    ($($words:tt)*) => { sioul_core::logline::answered(::std::format_args!($($words)*)) };
+}
+
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 mod accounts;

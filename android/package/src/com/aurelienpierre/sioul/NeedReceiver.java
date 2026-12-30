@@ -66,7 +66,7 @@ final class NeedReceiver
             Log.i(DoseAlarms.TAG, "Needs: " + action + (card == null || card.isEmpty() ? ", no card left." : ", done."));
         } catch (Throwable e) {
             // Sioul's library that does not load, among others: the card stays as it was.
-            Log.e(DoseAlarms.TAG, "Needs: " + action + " not done", e);
+            Log.e(DoseAlarms.TAG, "Needs: " + action + " not done", Plain.of(e));
         }
     }
 

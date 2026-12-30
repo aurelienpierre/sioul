@@ -87,7 +87,7 @@ final class EventAlarms
         try {
             given = new JSONObject(json);
         } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Events: the list does not read; the one kept stays. " + e);
+            Log.e(DoseAlarms.TAG, "Events: the list does not read; the one kept stays. " + Plain.kind(e));
             return;
         }
         JSONArray coming = given.optJSONArray("reminders");
@@ -270,7 +270,7 @@ final class EventAlarms
             DoseAlarms.load(context);
             answer = nativeComing(SioulApp.hours(context), ZoneId.systemDefault().getId());
         } catch (Throwable e) {
-            Log.e(DoseAlarms.TAG, "Events: Sioul did not answer (" + why + "); the list kept goes on.", e);
+            Log.e(DoseAlarms.TAG, "Events: Sioul did not answer (" + why + "); the list kept goes on.", Plain.of(e));
         }
         if (answer != null && !answer.isEmpty())
             set(context, answer);

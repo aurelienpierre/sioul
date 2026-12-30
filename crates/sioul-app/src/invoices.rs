@@ -1338,7 +1338,7 @@ pub(crate) fn sent_with(shared: &Shared, draft: &sioul_core::compose::Draft, mis
             continue;
         }
         if let Err(e) = life::mark_sent(&folder, &projects::device(), &number, today()) {
-            eprintln!("Sioul: invoice {number} sent, not marked so: {e}");
+            eprintln!("Sioul: an invoice sent, not marked so: {e}");
         }
     }
 }

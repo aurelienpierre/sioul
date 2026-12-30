@@ -341,7 +341,7 @@ fn mark_told(date: Date) {
     }
     let _ = crate::files::create_dir_all(sioul_core::config::state_dir());
     if let Err(e) = crate::files::write(told_path(), format!("work = \"{date}\"\n")) {
-        eprintln!("{}: {e}", told_path().display());
+        eprintln!("{}: {e}", sioul_core::logline::file(&told_path()));
     }
 }
 

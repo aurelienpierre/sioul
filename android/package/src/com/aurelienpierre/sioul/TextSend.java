@@ -210,7 +210,7 @@ final class TextSend
                                           intent.getByteArrayExtra(SmsManager.EXTRA_MMS_DATA), System.currentTimeMillis()).toString();
                     append(results(context), line);
                 } catch (JSONException e) {
-                    Log.w(Texts.TAG, "Texts: a result not read: " + e);
+                    Log.w(Texts.TAG, "Texts: a result not read: " + Plain.kind(e));
                 }
                 StepService.soon(context.getApplicationContext());
                 return;
@@ -232,7 +232,7 @@ final class TextSend
                                    getResultCode(), intent.getStringExtra("uri"), status, System.currentTimeMillis()).toString();
                 append(results(context), line);
             } catch (JSONException e) {
-                Log.w(Texts.TAG, "Texts: a result not read: " + e);
+                Log.w(Texts.TAG, "Texts: a result not read: " + Plain.kind(e));
             }
             StepService.soon(context.getApplicationContext());
         }

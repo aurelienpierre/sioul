@@ -55,7 +55,7 @@ public final class DoseReceiver extends BroadcastReceiver
                 answer = alarm ? DoseAlarms.nativeDecide(SioulApp.hours(app), key) : DoseAlarms.nativeTaken(SioulApp.hours(app), key);
             } catch (Throwable e) {
                 // Sioul's library that does not load, among others: said all the same.
-                Log.e(DoseAlarms.TAG, "Doses: no answer about " + key, e);
+                Log.e(DoseAlarms.TAG, "Doses: no answer about one", Plain.of(e));
             }
             main.removeCallbacks(deadline);
             asked.answer(app, intent, key, alarm, answer);
@@ -101,7 +101,7 @@ public final class DoseReceiver extends BroadcastReceiver
                 else
                     taken(context, intent, key, answer);
             } catch (RuntimeException e) {
-                Log.e(DoseAlarms.TAG, "Doses: the answer about " + key + " could not be shown", e);
+                Log.e(DoseAlarms.TAG, "Doses: the answer about one" + " could not be shown", Plain.of(e));
             }
             finish();
         }
@@ -159,7 +159,7 @@ public final class DoseReceiver extends BroadcastReceiver
         else if (said != null && said.optBoolean("open"))
             DoseAlarms.askWhen(context, key, title, said.optString("line"));
         else
-            Log.w(DoseAlarms.TAG, "Doses: \"Taken\" not recorded for " + key + ": " + answer);
+            Log.w(DoseAlarms.TAG, "Doses: \"Taken\" not recorded");
     }
 
     private static JSONObject parse(String answer)
@@ -169,7 +169,7 @@ public final class DoseReceiver extends BroadcastReceiver
         try {
             return new JSONObject(answer);
         } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Doses: an answer that does not read: " + answer);
+            Log.e(DoseAlarms.TAG, "Doses: an answer that does not read");
             return null;
         }
     }

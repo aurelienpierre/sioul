@@ -827,7 +827,7 @@ pub(crate) fn tie_roles() {
     for place in config.agenda.calendars.keys() {
         let problem = tie_role_noting(place, true);
         if !problem.is_empty() {
-            eprintln!("{place}: {problem}");
+            eprintln!("sioul: a calendar's role: {problem}");
         }
     }
 }

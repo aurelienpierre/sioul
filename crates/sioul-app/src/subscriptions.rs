@@ -103,7 +103,7 @@ fn round(rounds: &Rounds, opening: bool, only: Option<&str>) -> Round {
             continue;
         }
         let answer = sioul_sync::feeds::fetch(&subscription.url, subscribed::validators(id, subscription));
-        // Said by its id alone: its address never goes to a log.
+        // Said without its id nor its address: neither goes to a log.
         let mut held = rounds.0.held_back.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match subscribed::take(id, subscription, answer, now) {
             Ok(taken) => {
@@ -111,7 +111,7 @@ fn round(rounds: &Rounds, opening: bool, only: Option<&str>) -> Round {
                 out.push((id.clone(), taken));
             }
             Err(e) => {
-                eprintln!("subscribed calendar {id}: {e}");
+                eprintln!("a subscribed calendar: {e}");
                 let times = held_back.map_or(1, |(n, _)| n.saturating_add(1));
                 let wait = (subscribed::SOONEST.saturating_mul(1i64 << times.saturating_sub(1).min(16))).min(subscribed::LATEST);
                 held.insert(id.clone(), (times, now + wait));

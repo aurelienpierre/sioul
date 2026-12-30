@@ -38,7 +38,7 @@ pub(crate) fn begin() {
     let (recorder, last) = Recorder::begin(&sioul_core::crashlog::folder(), sioul_core::crashlog::scrubber(), sioul_core::build::DESCRIBED);
     if let Some(path) = &last {
         // Said in the log too, for a start that never reaches the window.
-        eprintln!("Sioul: Sioul stopped last time; its report is {}", path.display());
+        eprintln!("Sioul: Sioul stopped last time; its report is {}", sioul_core::logline::file(&path));
     }
     *NAMED.lock().unwrap_or_else(PoisonError::into_inner) = last;
     sioul_core::crashlog::hook_panics(Arc::clone(&recorder));
@@ -91,6 +91,32 @@ pub unsafe extern "C" fn sioul_crash_qt(level: i32, category: *const std::ffi::c
     // SAFETY: as the caller promises.
     let (category, text) = unsafe { (words(category), words(text)) };
     recorder.qt(level, &category, &text);
+}
+
+/// A message on its way to the system's own log, from cpp/crashlog.cpp:
+/// `text` cleared (`sioul_core::logline`) into `out`, which has room for
+/// `room` bytes, the ending zero among them.
+///
+/// # Safety
+///
+/// `text` is null or a C string, `out` points to `room` bytes, both alive for
+/// the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sioul_log_clear(text: *const std::ffi::c_char, out: *mut std::ffi::c_char, room: usize) {
+    if out.is_null() || room == 0 {
+        return;
+    }
+    // SAFETY: as the caller promises.
+    let line = sioul_core::logline::cleared(&unsafe { words(text) });
+    let mut end = line.len().min(room - 1);
+    while !line.is_char_boundary(end) {
+        end -= 1;
+    }
+    // SAFETY: `end` + 1 bytes at most `room`, which `out` holds; the two never overlap.
+    unsafe {
+        std::ptr::copy_nonoverlapping(line.as_ptr().cast(), out, end);
+        *out.add(end) = 0;
+    }
 }
 
 /// A C string's words, "" for none.

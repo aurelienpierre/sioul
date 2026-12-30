@@ -198,8 +198,8 @@ fn decision(here: &Mutex<Here>, config: &Config, account: &Account, new: &[PathB
     let looked = Looked { claims: &claims, account: &account.id, device: &device, now, own, inbox: &inbox, new };
     let decided = sioul_sync::sorting::decide(&looked, sioul_core::mailnote::arrived_at);
     let who = decided.elsewhere.clone().unwrap_or_default();
-    if let Some(line) = here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).said(&account.id, &who) {
-        eprintln!("sioul: sorting: {line}");
+    if here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).said(&account.id, &who).is_some() {
+        eprintln!("sioul: sorting: an account's mail is sorted {}", if who.is_empty() { "on this device" } else { "by another device" });
     }
     decided
 }
@@ -247,7 +247,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         if let Some(top) = top
             && let Err(e) = Marks::raise(&marks, &account.id, (top.validity, top.uid))
         {
-            eprintln!("sioul: sorting: {}: {e}", account.id);
+            eprintln!("sioul: sorting: an account: {e}");
         }
         return Sorted { filtered: crate::filters::after_fetch(account, new, true), ..Sorted::default() };
     }
@@ -255,7 +255,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     let _held = match sioul_sync::sorting::hold(&state_dir(), &account.id) {
         sioul_sync::sorting::Hold::Here(file) => file,
         sioul_sync::sorting::Hold::Busy => {
-            eprintln!("sioul: sorting: {}: sorted now by another process of this device; left to it", account.id);
+            eprintln!("sioul: sorting: an account: sorted now by another process of this device; left to it");
             return Sorted::default();
         }
     };
@@ -283,7 +283,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     if let Some(mark) = mark
         && let Err(e) = Marks::raise(&marks, &account.id, mark)
     {
-        eprintln!("sioul: sorting: {}: {e}", account.id);
+        eprintln!("sioul: sorting: an account: {e}");
     }
     sorted
 }

@@ -272,12 +272,12 @@ fn read_books(dir: &Path) -> (Vec<Book>, Vec<PathBuf>) {
     for path in paths {
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         if format_of(&text) > FORMAT {
-            eprintln!("Sioul: {}: written by a newer Sioul, read where it can be, never written here", path.display());
+            eprintln!("Sioul: {}: written by a newer Sioul, read where it can be, never written here", crate::logline::file(&path));
             newer.push(path.clone());
         }
         match toml::from_str::<Book>(&text) {
             Ok(book) => books.push(book),
-            Err(e) => eprintln!("Sioul: {}: an invoices' life file that does not read, left as it is: {e}", path.display()),
+            Err(e) => eprintln!("Sioul: {}: an invoices' life file that does not read, left as it is: {e}", crate::logline::file(&path)),
         }
     }
     (books, newer)

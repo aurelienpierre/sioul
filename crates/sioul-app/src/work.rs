@@ -5575,7 +5575,7 @@ pub(crate) fn settle_memos_left() {
             n += 1;
         }
         if let Err(e) = crate::files::create_dir_all(&memos).and_then(|()| crate::files::rename(&beside, &place)) {
-            eprintln!("Sioul: a memo stays where it was recorded ({}): {e}", beside.display());
+            eprintln!("Sioul: a memo stays where it was recorded ({}): {e}", sioul_core::logline::file(&beside));
         }
     }
     let _ = crate::files::remove_dir(&folder);

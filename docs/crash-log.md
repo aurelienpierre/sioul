@@ -23,6 +23,17 @@ No message, address or name. Each line is cleared before it reaches the disk (`c
 
 A name written between nothing cannot be told from other words. So two kinds of lines never enter the log at all: the window's own `console.log` lines (Qt's category `qml`), which may name what a page shows, and web pages' (`js`). Rust's own lines on the error output are not kept either. What remains is code's words: Qt's, the QML engine's, Rust's.
 
+## The system's own log
+
+What Sioul writes on its error output lands outside what it seals: in the session's journal on a Linux desktop, in logcat on a phone, in plain text both times. Since 30 December 2026 nothing of the person's goes there:
+
+- **One door**, `sioul_core::logline`: `eprintln!` in sioul-core, sioul-sync, sioul-learn and sioul-app is `logline::said` (a macro at each crate's root), which clears each line as above, never cuts it, and takes out a file's name whole even when it holds spaces. The measures (`sioul-perf`) keep their numbers.
+- **The lines themselves name nothing**: "an account", a folder's place (`logline::file`), counts and codes. A name between nothing cannot be cleared, so the line never holds it. A refused password's words stay in `hosts.toml`, sealed.
+- **Panics and Qt's messages** (cpp/crashlog.cpp) go through the same door; a web page's line loses the page's address. The window's checks (`SIOUL_GRAB…`), on made-up people, read theirs whole.
+- **On a phone, Java's lines** give an error's kind (`Plain.kind`) or its places in the code (`Plain.of`), never its words, a dose's or an event's key, nor what Rust answered. One line names a file: each read over USB with Diagnosis on, said by its path (docs/android.md).
+- **The command line** answers whole who ran it, and is cleared where its error output is the system's journal (`logline::answered`).
+- **Checked by** `logline_tests::no_line_of_the_system_s_log_names_anything`, which reads every line's code, Rust and Java, and refuses one that names an account, a person, a file, a host or an invoice. It reads names in the code: words another program wrote, between no quotes, may still pass inside an error's text.
+
 ## How it works
 
 `sioul_core::crashlog` (the recorder, the clearing, the journal and the report) and `sioul_app::crash` (the window's side):

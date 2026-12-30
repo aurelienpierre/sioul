@@ -352,7 +352,7 @@ pub fn drafts(account: &Account, password: &str, within: Duration) -> Result<(),
     let server = Server::of(account)?;
     block_on(async {
         if tokio::time::timeout(within, drafts_round(&server, password, account, false, false)).await.is_err() {
-            eprintln!("{}: the drafts on the server: left for the next step", account.id);
+            eprintln!("an account: the drafts on the server: left for the next step");
         }
         Ok(())
     })
@@ -389,7 +389,7 @@ async fn drafts_round(server: &Server, password: &str, account: &Account, say: b
         let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
         let (done, broken) = crate::draftserver::act(&mut session, account, &name, &work, crate::draftserver::Limits::of(&capabilities)).await;
         match &broken {
-            Some(e) => eprintln!("{}: the drafts on the server: {e}", account.id),
+            Some(e) => eprintln!("an account: the drafts on the server: {e}"),
             None => {
                 let _ = session.logout().await;
             }
@@ -399,7 +399,7 @@ async fn drafts_round(server: &Server, password: &str, account: &Account, say: b
     match round.await {
         Ok(said) => said,
         Err(e) => {
-            eprintln!("{}: the drafts on the server: {e}", account.id);
+            eprintln!("an account: the drafts on the server: {e}");
             Vec::new()
         }
     }

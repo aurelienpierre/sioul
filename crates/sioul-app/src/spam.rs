@@ -88,7 +88,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
     // Flagged where it is: written here only, nothing changes on the server; what came now only, never twice.
     for (file, class) in chosen(&judged, &filter, Action::Flag).into_iter().chain(kept).filter(|(file, _)| new.contains(file)) {
         if let Err(e) = sioul_sync::mailbox::flagged(account, &file, class) {
-            eprintln!("sioul: spam: {}: {e:?}", account.id);
+            eprintln!("sioul: spam: an account: {e:?}");
         }
     }
     // Never mail you read already: you saw it where it is (S3).
@@ -104,7 +104,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
                 .filter(|((file, _), result)| match result {
                     Ok(_) => true,
                     Err(e) => {
-                        eprintln!("sioul: spam: {}: {e:?}", account.id);
+                        eprintln!("sioul: spam: an account: {e:?}");
                         failed.push(file.clone());
                         false
                     }
@@ -119,7 +119,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
     if !(again.is_empty() && failed.is_empty())
         && let Err(e) = Retry::note(&path, &account.id, &again, &failed, now)
     {
-        eprintln!("sioul: spam: {}: {e}", account.id);
+        eprintln!("sioul: spam: an account: {e}");
     }
     moved
 }
@@ -284,7 +284,7 @@ fn forged_held_with(account: &Account, new: &[PathBuf], read_words: impl FnOnce(
         None => Ok(()),
     };
     if let Err(e) = noted {
-        eprintln!("sioul: forged mail: {}: {e}", account.id);
+        eprintln!("sioul: forged mail: an account: {e}");
     }
     fetched
 }
@@ -344,7 +344,7 @@ fn forged_after_fetch_with(account: &Account, new: &[PathBuf], travel: bool, rea
     let (account, folder, planned) = match forged_plan_after_words(account, new, travel, read_words) {
         AfterWords::Nothing => return ForgedFetched::default(),
         AfterWords::Unread => {
-            eprintln!("sioul: forged mail: {}: the other devices' words could not be read now; nothing moves", account.id);
+            eprintln!("sioul: forged mail: an account: the other devices' words could not be read now; nothing moves");
             return ForgedFetched { moved: Vec::new(), unread: true };
         }
         AfterWords::Moves { account, folder, planned } => (account, folder, planned),
@@ -357,16 +357,16 @@ fn forged_after_fetch_with(account: &Account, new: &[PathBuf], travel: bool, rea
             let moved = forged::moved(&planned, &ids, &went, jiff::Timestamp::now().as_second(), false);
             let moves = forged::Moves { path: forged::Moves::default_path() };
             if let Err(e) = moves.note(&moved) {
-                eprintln!("sioul: forged mail: {}: {e}", moves.path.display());
+                eprintln!("sioul: forged mail: {}: {e}", sioul_core::logline::file(&moves.path));
             }
             let lines: Vec<(String, Option<String>)> = moved.iter().map(|m| (m.from.clone(), m.message_id.clone())).collect();
             if let Err(e) = sioul_sync::mailbox::note_forged_moves(&account, &lines, &folder) {
-                eprintln!("sioul: forged mail: {}: {e:?}", account.id);
+                eprintln!("sioul: forged mail: an account: {e:?}");
             }
             ForgedFetched { moved, unread: false }
         }
         Err(e) => {
-            eprintln!("sioul: forged mail: {}: {e:?}", account.id);
+            eprintln!("sioul: forged mail: an account: {e:?}");
             ForgedFetched::default()
         }
     }
@@ -461,7 +461,7 @@ pub(crate) fn forged_bring_back(account: &Account) -> usize {
     for (from, files) in by_folder {
         match sioul_sync::mailbox::act_many(account, &password, &files, &[], &sioul_sync::mailbox::Action::Move(from)) {
             Ok(_) => went += files.len(),
-            Err(e) => eprintln!("sioul: forged mail: {}: {e:?}", account.id),
+            Err(e) => eprintln!("sioul: forged mail: an account: {e:?}"),
         }
     }
     went

@@ -311,11 +311,11 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, marking: &Mar
     };
     let outgoing = match written {
         Ok(outgoing) => outgoing,
-        Err(e) => return reply_failed(account, done, e),
+        Err(e) => return reply_failed(done, e),
     };
     match mark(marking) {
         Mark::Taken => return Went::Elsewhere,
-        Mark::Failed(e) => return reply_failed(account, done, e),
+        Mark::Failed(e) => return reply_failed(done, e),
         Mark::Won | Mark::Missing | Mark::Unkept => {}
     }
     match send(&outgoing) {
@@ -323,13 +323,13 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, marking: &Mar
             done.replies += 1;
             Went::Sent
         }
-        Err(e) => reply_failed(account, done, e),
+        Err(e) => reply_failed(done, e),
     }
 }
 
 /// An automatic reply that did not go, counted in `done` with its first reason.
-fn reply_failed(account: &Account, done: &mut Done, e: SyncError) -> Went {
-    eprintln!("sioul: automatic reply: {}: {e:?}", account.id);
+fn reply_failed(done: &mut Done, e: SyncError) -> Went {
+    eprintln!("sioul: automatic reply: an account: {e:?}");
     done.replies_failed += 1;
     done.reply_error.get_or_insert(e);
     Went::Failed

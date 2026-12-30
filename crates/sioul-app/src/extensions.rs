@@ -2139,12 +2139,11 @@ fn read_private_lists() {
                 l.checked = now();
             }
         });
-        let host = lists::host_of(&address);
         let read = store::read_manifest(&address, &address).and_then(|manifest| {
             let current = state::load(&path);
             let (stand, left_out) = lists::standing(&address, &manifest.offers, claimed_ids(&current).as_ref(), &earlier, &current);
             for (id, why) in &left_out {
-                eprintln!("sioul: extensions: the private list of {host}: left out: {id}: {why}");
+                eprintln!("sioul: extensions: a private list: left out: {id}: {why}");
             }
             let kept = Manifest { offers: stand.into_iter().cloned().collect(), ..manifest.clone() };
             apply_from(&kept, &address, &address).map(|_| kept)
@@ -2155,7 +2154,7 @@ fn read_private_lists() {
                 (Some(manifest), None)
             }
             Err(problem) => {
-                eprintln!("sioul: extensions: the private list of {host}: {problem}");
+                eprintln!("sioul: extensions: a private list: {problem}");
                 (None, Some(problem))
             }
         };

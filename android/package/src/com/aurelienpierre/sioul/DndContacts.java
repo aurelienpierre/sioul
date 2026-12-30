@@ -70,7 +70,7 @@ final class DndContacts
             while (rows != null && rows.moveToNext())
                 seen(resolver, found, rows.getLong(0), rows.getString(1), rows.getString(2), rows.getInt(3) != 0);
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Stars: the starred contacts not read: " + e);
+            Log.w(DoseAlarms.TAG, "Stars: the starred contacts not read: " + Plain.kind(e));
         }
         JSONArray people = asked.optJSONArray("people");
         for (int i = 0; people != null && i < people.length(); i++) {
@@ -85,7 +85,7 @@ final class DndContacts
                     while (rows != null && rows.moveToNext())
                         seen(resolver, found, rows.getLong(0), rows.getString(1), rows.getString(2), rows.getInt(3) != 0);
                 } catch (RuntimeException e) {
-                    Log.w(DoseAlarms.TAG, "Stars: a number not looked up: " + e);
+                    Log.w(DoseAlarms.TAG, "Stars: a number not looked up: " + Plain.kind(e));
                 }
             }
         }
@@ -121,7 +121,7 @@ final class DndContacts
                     values.put(value.trim());
             }
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Stars: a contact's data not read: " + e);
+            Log.w(DoseAlarms.TAG, "Stars: a contact's data not read: " + Plain.kind(e));
         }
         return values;
     }
@@ -168,7 +168,7 @@ final class DndContacts
             star.put(ContactsContract.Contacts.STARRED, on ? 1 : 0);
             return resolver.update(contact, star, null, null) > 0;
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Stars: a star not written: " + e);
+            Log.w(DoseAlarms.TAG, "Stars: a star not written: " + Plain.kind(e));
             return false;
         }
     }
@@ -215,7 +215,7 @@ final class DndContacts
                             contact = ContactsContract.Contacts.getLookupUri(id, key).toString();
                     }
                 } catch (RuntimeException e) {
-                    Log.w(DoseAlarms.TAG, "Do not disturb: a number not looked up: " + e);
+                    Log.w(DoseAlarms.TAG, "Do not disturb: a number not looked up: " + Plain.kind(e));
                 }
             }
             JSONObject seen = new JSONObject();
@@ -237,7 +237,7 @@ final class DndContacts
             context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Do not disturb: no app to open a contact: " + e);
+            Log.w(DoseAlarms.TAG, "Do not disturb: no app to open a contact: " + Plain.kind(e));
             return false;
         }
     }
@@ -271,7 +271,7 @@ final class DndContacts
             context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Do not disturb: no Contacts app to add a contact: " + e);
+            Log.w(DoseAlarms.TAG, "Do not disturb: no Contacts app to add a contact: " + Plain.kind(e));
             return false;
         }
     }

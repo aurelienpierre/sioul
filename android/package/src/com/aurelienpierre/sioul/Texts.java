@@ -490,7 +490,7 @@ public final class Texts
         try {
             context.startActivity(new Intent(context, TextsAsk.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException e) {
-            Log.w(TAG, "Texts: Android's question could not be asked: " + e);
+            Log.w(TAG, "Texts: Android's question could not be asked: " + Plain.kind(e));
         }
     }
 
@@ -784,7 +784,7 @@ public final class Texts
                     texts.put(sms(row));
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "Texts: the texts sent could not be read: " + e);
+            Log.w(TAG, "Texts: the texts sent could not be read: " + Plain.kind(e));
         }
         return new JSONObject().put("texts", texts);
     }
@@ -917,7 +917,7 @@ public final class Texts
                 }
             } catch (RuntimeException e) {
                 // A look that failed says so: Rust looks again, never reads it as "not there".
-                Log.w(TAG, "Texts: the multimedia messages sent could not be read: " + e);
+                Log.w(TAG, "Texts: the multimedia messages sent could not be read: " + Plain.kind(e));
                 return new JSONObject().put("found", new JSONArray()).put("error", true);
             }
         }

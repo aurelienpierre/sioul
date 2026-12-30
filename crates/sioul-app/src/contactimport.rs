@@ -93,7 +93,7 @@ pub(crate) fn keep_all(paths: &[PathBuf]) {
             sioul_core::filelock::replace(&dir.join(format!("{}.{extension}", sioul_core::vdir::new_name())), &bytes)
         });
         if let Err(e) = kept {
-            eprintln!("Sioul: {}: {e}", path.display());
+            eprintln!("Sioul: {}: {e}", sioul_core::logline::file(&path));
         }
     }
 }
@@ -542,7 +542,7 @@ fn run_planned(qt: &QtThread, shared: &Arc<Shared>, file: &str, planned: Planned
     if let Some((name, headings, fields)) = keep
         && let Err(problem) = Mappings::keep(&Mappings::default_path(), &name, &headings, &fields)
     {
-        eprintln!("Sioul: the columns kept as {name}: {problem}");
+        eprintln!("Sioul: the columns kept for an import: {problem}");
     }
     // Cleared and closed only while this file is still the one shown: an Escape during the run
     // closed it and showed the next file handed, which stays (review 100 R100-4).

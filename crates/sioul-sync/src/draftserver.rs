@@ -246,7 +246,7 @@ where
                 }
                 Err(words) => {
                     // A file it names could not be read: tried again later, like a refusal, never said.
-                    eprintln!("{}: a draft's copy: {words}", account.id);
+                    eprintln!("an account: a draft's copy: {words}");
                     done.failed.push((draft.id.clone(), rev.clone(), String::new()));
                     continue;
                 }

@@ -1190,11 +1190,13 @@ fn a_waiting_walk_is_dropped_when_a_later_look_finds_nothing_moved() {
 }
 
 /// The task's file written again under another title, its stamp trusted at
-/// once, and the reading updated: something read since the last copy.
+/// once, and the reading updated: something read since the last copy. Never
+/// by the settings' file, which other tests write meanwhile (`looks`): it
+/// moved, everything is read whole and the last copy's time forgotten.
 fn retitled(kept: &mut Kept, place: &Place, title: &str) {
     let path = place.task("rent", title, None);
     settled(&path);
-    let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
     assert!(done.files > 0, "{done:?}");
 }
 

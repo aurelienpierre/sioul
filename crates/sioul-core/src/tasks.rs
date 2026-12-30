@@ -3413,8 +3413,8 @@ impl RepairCutoff {
         if let Ok(text) = crate::files::read_to_string(path) {
             match toml::from_str::<RepairCutoff>(&text) {
                 Ok(kept) if kept.since > 0 => return kept,
-                Ok(_) => eprintln!("sioul: {} holds no cutoff: set again from now", path.display()),
-                Err(e) => eprintln!("sioul: {} does not read ({e}): the routines' repair cutoff is set again from now", path.display()),
+                Ok(_) => eprintln!("sioul: {} holds no cutoff: set again from now", crate::logline::file(&path)),
+                Err(e) => eprintln!("sioul: {} does not read ({e}): the routines' repair cutoff is set again from now", crate::logline::file(&path)),
             }
         }
         let made = RepairCutoff { since: now.saturating_sub(REPAIR_MARGIN) };

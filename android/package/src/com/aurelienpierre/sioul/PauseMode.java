@@ -108,7 +108,7 @@ final class PauseMode
                 return null;
             }
         } catch (JSONException | RuntimeException e) {
-            Log.e(TAG, "Pause: " + verb + " failed: " + e);
+            Log.e(TAG, "Pause: " + verb + " failed: " + Plain.kind(e));
             JSONObject answer = new JSONObject();
             put(answer, "access", accessGranted(context));
             put(answer, "error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());

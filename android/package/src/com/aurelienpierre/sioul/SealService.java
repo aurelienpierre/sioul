@@ -79,7 +79,7 @@ public final class SealService extends Service
         try {
             shown = new JSONObject(json);
         } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Sealing: a note that does not read; the one shown stays. " + e);
+            Log.e(DoseAlarms.TAG, "Sealing: a note that does not read; the one shown stays. " + Plain.kind(e));
             return;
         }
         if (running != null) {
@@ -95,7 +95,7 @@ public final class SealService extends Service
             context.startForegroundService(new Intent(context, SealService.class));
             starting = true;
         } catch (IllegalStateException | SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Sealing: not in the foreground now, tried again with the next note: " + e);
+            Log.w(DoseAlarms.TAG, "Sealing: not in the foreground now, tried again with the next note: " + Plain.kind(e));
         }
     }
 
@@ -140,7 +140,7 @@ public final class SealService extends Service
             Notices.tidy(this, java.util.Collections.singletonList(new Notices.Child(NOTE, null, GROUP, 0)), java.util.Collections.emptySet());
             return true;
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Sealing: not in the foreground: " + e);
+            Log.w(DoseAlarms.TAG, "Sealing: not in the foreground: " + Plain.kind(e));
             return false;
         }
     }

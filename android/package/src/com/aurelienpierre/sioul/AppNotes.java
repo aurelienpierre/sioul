@@ -325,7 +325,7 @@ public final class AppNotes extends NotificationListenerService
                 return null;
             }
         } catch (JSONException | RuntimeException e) {
-            Log.e(TAG, "Notes: " + verb + " failed: " + e);
+            Log.e(TAG, "Notes: " + verb + " failed: " + Plain.kind(e));
             return null;
         }
     }
@@ -398,7 +398,7 @@ public final class AppNotes extends NotificationListenerService
             context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(TAG, "Notes: no page " + page.getAction() + ": " + e);
+            Log.w(TAG, "Notes: no page " + page.getAction() + ": " + Plain.kind(e));
             return false;
         }
     }
@@ -514,7 +514,7 @@ public final class AppNotes extends NotificationListenerService
                         edit.remove(old);
             edit.apply();
         } catch (JSONException | RuntimeException e) {
-            Log.w(TAG, "Notes: a conversation not kept: " + e);
+            Log.w(TAG, "Notes: a conversation not kept: " + Plain.kind(e));
         }
     }
 
@@ -814,7 +814,7 @@ public final class AppNotes extends NotificationListenerService
             }
         } catch (Throwable e) {
             // Sioul's library that does not load, Rust that fails: the notification stays as it came.
-            Log.e(TAG, "Notes: a notification was not decided; it comes as sent.", e);
+            Log.e(TAG, "Notes: a notification was not decided; it comes as sent.", Plain.of(e));
         }
     }
 
@@ -857,7 +857,7 @@ public final class AppNotes extends NotificationListenerService
             snoozeNotification(key, Math.max(1000, ms));
         } catch (RuntimeException e) {
             // The access taken back meanwhile: nothing held.
-            Log.w(TAG, "Notes: not held: " + e);
+            Log.w(TAG, "Notes: not held: " + Plain.kind(e));
         }
     }
 
@@ -1327,7 +1327,7 @@ public final class AppNotes extends NotificationListenerService
             // What Sioul holds now, in its line in the shade.
             line(keys);
         } catch (Throwable e) {
-            Log.e(TAG, "Notes: review (" + reason + "): what is held could not be worked out again; each notification keeps the time it had.", e);
+            Log.e(TAG, "Notes: review (" + reason + "): what is held could not be worked out again; each notification keeps the time it had.", Plain.of(e));
         }
         // The choices may have changed (an app's sound given back, Stop): the channels worked out again.
         channels();
@@ -1847,7 +1847,7 @@ public final class AppNotes extends NotificationListenerService
                 StepService.soon(getApplicationContext());
         } catch (Throwable e) {
             // Sioul's library that does not load, Rust that fails: nothing sent; the step says it in time.
-            Log.e(TAG, "Replies: what is due could not be read; nothing was sent.", e);
+            Log.e(TAG, "Replies: what is due could not be read; nothing was sent.", Plain.of(e));
         }
     }
 

@@ -93,7 +93,7 @@ public final class WakeReceiver extends BroadcastReceiver
                 try {
                     app.startService(new Intent(app, CardPress.class).setAction(NeedNote.KEPT));
                 } catch (RuntimeException e) {
-                    Log.w(DoseAlarms.TAG, "Needs: the wakings kept wait for the next press", e);
+                    Log.w(DoseAlarms.TAG, "Needs: the wakings kept wait for the next press", Plain.of(e));
                 }
             }
             return;

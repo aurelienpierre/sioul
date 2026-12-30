@@ -888,7 +888,7 @@ fn refreshed(endpoint: &str, grant: &Grant, store: &dyn Store, name: &str) -> Re
     if let Some(next) = answer["refresh_token"].as_str().filter(|next| !next.is_empty() && *next != grant.refresh_token) {
         let renewed = Grant { refresh_token: next.to_string(), ..grant.clone() };
         if let Err(e) = save_in(store, name, &renewed) {
-            eprintln!("sioul: Microsoft's new refresh token for {} could not be kept ({e}); the one kept still works until its own end", name.trim_start_matches("microsoft-mail:"));
+            eprintln!("sioul: Microsoft's new refresh token could not be kept ({e}); the one kept still works until its own end");
         }
     }
     Ok((token, answer["expires_in"].as_u64().unwrap_or(3600)))

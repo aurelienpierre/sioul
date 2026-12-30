@@ -133,7 +133,7 @@ final class WakeAlarms
         try {
             list = new JSONObject(json);
         } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Waking: a list that does not read; the one kept stays. " + e);
+            Log.e(DoseAlarms.TAG, "Waking: a list that does not read; the one kept stays. " + Plain.kind(e));
             return;
         }
         if (list.optBoolean("unknown")) {
@@ -192,7 +192,7 @@ final class WakeAlarms
                 alarms.cancel(quiet(context, 0, ""));
         } catch (SecurityException e) {
             // "Alarms & reminders" taken back meanwhile.
-            Log.w(DoseAlarms.TAG, "Waking: Android refused the alarm (" + why + "). " + e);
+            Log.w(DoseAlarms.TAG, "Waking: Android refused the alarm (" + why + "). " + Plain.kind(e));
             return;
         }
         kept(context).edit().putLong(ARMED, ring).apply();
@@ -218,7 +218,7 @@ final class WakeAlarms
             answer = nativeNext(SioulApp.hours(context), ZoneId.systemDefault().getId(), fetch);
         } catch (Throwable e) {
             // Sioul's library that does not load, among others.
-            Log.e(DoseAlarms.TAG, "Waking: Sioul did not answer (" + why + "); the list kept goes on.", e);
+            Log.e(DoseAlarms.TAG, "Waking: Sioul did not answer (" + why + "); the list kept goes on.", Plain.of(e));
         }
         if (answer != null && !answer.isEmpty())
             set(context, answer);
@@ -254,7 +254,7 @@ final class WakeAlarms
             if (exact(context))
                 context.getSystemService(AlarmManager.class).setAlarmClock(new AlarmManager.AlarmClockInfo(again, alarmsShown(context)), ring(context, AGAIN_CODE, again));
         } catch (SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Waking: Android refused the alarm 10 min later. " + e);
+            Log.w(DoseAlarms.TAG, "Waking: Android refused the alarm 10 min later. " + Plain.kind(e));
         }
         return again;
     }
@@ -308,7 +308,7 @@ final class WakeAlarms
         try {
             context.getSystemService(AlarmManager.class).setAlarmClock(new AlarmManager.AlarmClockInfo(at, alarmsShown(context)), trial(context, at, false));
         } catch (SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Waking: no try: Android refused the alarm. " + e);
+            Log.w(DoseAlarms.TAG, "Waking: no try: Android refused the alarm. " + Plain.kind(e));
             return TRY_NO_EXACT;
         }
         Log.i(DoseAlarms.TAG, "Waking: a try at " + Instant.ofEpochMilli(at) + "; the next waking left as it is.");
@@ -324,7 +324,7 @@ final class WakeAlarms
             if (exact(context))
                 context.getSystemService(AlarmManager.class).setAlarmClock(new AlarmManager.AlarmClockInfo(at, alarmsShown(context)), trial(context, at, true));
         } catch (SecurityException e) {
-            Log.w(DoseAlarms.TAG, "Waking: Android refused the try 10 min later. " + e);
+            Log.w(DoseAlarms.TAG, "Waking: Android refused the try 10 min later. " + Plain.kind(e));
         }
         Log.i(DoseAlarms.TAG, "Waking: the try again at " + Instant.ofEpochMilli(at) + ", its last time.");
         return at;
@@ -393,7 +393,7 @@ final class WakeAlarms
         try {
             notifications.notify(QUIET_NOTE, note.build());
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Waking: not shown silently: " + e);
+            Log.w(DoseAlarms.TAG, "Waking: not shown silently: " + Plain.kind(e));
         }
     }
 
@@ -442,7 +442,7 @@ final class WakeAlarms
                 if (at > after)
                     return at;
             } catch (RuntimeException e) {
-                Log.w(DoseAlarms.TAG, "Waking: a usual time that does not read: " + time);
+                Log.w(DoseAlarms.TAG, "Waking: a usual time that does not read");
             }
         }
         return 0;

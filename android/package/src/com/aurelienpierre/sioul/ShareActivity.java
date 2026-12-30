@@ -131,7 +131,7 @@ public final class ShareActivity extends Activity
                     runOnUiThread(this::open);
                     tell();
                 } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                    Log.e(DoseAlarms.TAG, "Sharing: " + (contacts != null ? "a file of contacts" : "a calendar file") + " could not be kept for Sioul: " + e);
+                    Log.e(DoseAlarms.TAG, "Sharing: " + (contacts != null ? "a file of contacts" : "a calendar file") + " could not be kept for Sioul: " + Plain.kind(e));
                     runOnUiThread(() -> Toast.makeText(app, failed(e), Toast.LENGTH_LONG).show());
                 }
                 runOnUiThread(this::finish);
@@ -150,7 +150,7 @@ public final class ShareActivity extends Activity
             JSONObject request = request(intent, id, files.size(), refused);
             write(new File(handed, "incoming/" + id + ".json"), request.toString());
         } catch (JSONException | IOException | RuntimeException e) {
-            Log.e(DoseAlarms.TAG, "Sharing: what was shared could not be kept for Sioul: " + e);
+            Log.e(DoseAlarms.TAG, "Sharing: what was shared could not be kept for Sioul: " + Plain.kind(e));
             Toast.makeText(app, failed(e), Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -390,14 +390,14 @@ public final class ShareActivity extends Activity
                     said.put("error", file.error);
                 }
             } catch (JSONException e) {
-                Log.e(DoseAlarms.TAG, "Sharing: " + e);
+                Log.e(DoseAlarms.TAG, "Sharing: " + Plain.kind(e));
             }
             done.put(said);
         }
         try {
             write(new File(handed, "incoming/" + id + ".done.json"), new JSONObject().put("files", done).toString());
         } catch (JSONException | IOException e) {
-            Log.e(DoseAlarms.TAG, "Sharing: the copied files could not be told to Sioul: " + e);
+            Log.e(DoseAlarms.TAG, "Sharing: the copied files could not be told to Sioul: " + Plain.kind(e));
         }
         Log.i(DoseAlarms.TAG, "Sharing: " + done.length() + " files copied for a draft.");
         tell();

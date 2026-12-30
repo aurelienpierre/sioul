@@ -58,11 +58,22 @@ pub fn folder() -> PathBuf {
 /// The clearing of this profile: Sioul's four folders and the home by their
 /// names, the account's name.
 pub fn scrubber() -> Scrubber {
+    scrubber_of(true)
+}
+
+/// The same for the system's own log (`logline`), the account's name taken
+/// only as the system says it: on a phone the home's folder is `files`, a word
+/// the measures use.
+pub fn log_scrubber() -> Scrubber {
+    scrubber_of(false)
+}
+
+fn scrubber_of(by_home: bool) -> Scrubber {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
     let user = ["USER", "USERNAME", "LOGNAME"]
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
-        .or_else(|| home.as_ref().and_then(|h| h.file_name()).map(|n| n.to_string_lossy().into_owned()));
+        .or_else(|| home.as_ref().filter(|_| by_home).and_then(|h| h.file_name()).map(|n| n.to_string_lossy().into_owned()));
     let folders = [(crate::config::config_dir(), "<config>"), (crate::config::data_dir(), "<data>"), (crate::config::state_dir(), "<state>"), (crate::config::cache_dir(), "<cache>")];
     let mut places: Vec<(&Path, &'static str)> = folders.iter().map(|(p, n)| (p.as_path(), *n)).collect();
     if let Some(home) = &home {
@@ -344,12 +355,13 @@ fn prune(folder: &Path, keep: usize) {
     }
 }
 
-/// Each panic told to `recorder` first, then to the hook that was there.
+/// Each panic told to `recorder` first, then on the error output, cleared
+/// (`logline`): Rust's own hook writes its words whole there. Where in the
+/// code it was is in the report.
 pub fn hook_panics(recorder: Arc<Recorder>) {
-    let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         recorder.panicked(info);
-        before(info);
+        crate::logline::said(format_args!("thread {} {info}", std::thread::current().name().unwrap_or("unnamed")));
     }));
 }
 
