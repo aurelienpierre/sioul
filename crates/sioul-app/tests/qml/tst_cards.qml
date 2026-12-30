@@ -745,6 +745,7 @@ Item {
         // The timer running, as `focus_said` writes it; "" when none runs. Stop clears it.
         property string focusSession: ""
         function sayRound(uid, start, did) { mock.calls.push({ what: "sayRound", uid: uid, start: start, did: did }) }
+        function focusBack(uid) { mock.calls.push({ what: "focusBack", uid: uid }); return "" }
         function focusStop(done, note, did) {
             mock.calls.push({ what: "focusStop", done: done, note: note, did: did })
             mock.focusSession = ""
@@ -3125,6 +3126,30 @@ Item {
             const menu = panel.menu("start")
             verify(menu !== null && (menu.opened || menu.visible), "the menu to start this one")
             menu.close()
+        }
+
+        // While the task goes on in the background its Start says until when, and a press takes it
+        // back in hand; without a time, or once it asked, « Go back to it »; another task's, Start.
+        function test_start_says_what_waits_in_the_background() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const start = root.find(host.taskPanel, "taskStart")
+            const back = Math.floor(new Date(2026, 9, 8, 14, 10).getTime() / 1000)
+            const held = (task, at, asks) => JSON.stringify({ task: "", title: "", start: 0, planned: 0, paused_at: null, paused: 0, stopped: "", background: [{ task: task, title: "", line: "", asks: asks, back_at: at }] })
+            mock.focusSession = held("t1", back, false)
+            compare(start.text, "task-timer-waiting:14:10")
+            compare(start.Accessible.name, "task-timer-waiting-back:14:10")
+            mock.calls = []
+            start.clicked()
+            compare(mock.calls.filter(c => c.what === "focusBack").map(c => c.uid), ["t1"])
+            mock.focusSession = held("t1", 0, false)
+            compare(start.text, "background-back")
+            mock.focusSession = held("t1", back, true)
+            compare(start.text, "background-back")
+            mock.focusSession = held("t2", back, false)
+            compare(start.text, "task-start")
+            mock.focusSession = ""
         }
 
         // Time spent without the timer (TODO 16l): Start's menu ends with « Noter du temps… »

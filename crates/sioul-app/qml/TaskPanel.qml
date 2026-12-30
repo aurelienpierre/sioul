@@ -216,6 +216,11 @@ CardFrame {
     readonly property var timer: typeof panel.sioul.focusSession === "string" && panel.sioul.focusSession !== "" ? JSON.parse(panel.sioul.focusSession) : null
     // This task's timer runs (another task's leaves Start as it is).
     readonly property bool timerHere: panel.timer !== null && panel.uid !== "" && panel.timer.task === panel.uid
+    // This task goes on in the background ({task, title, line, asks, back_at}, a second in Unix
+    // time, 0 for « when I want »); null when it does not. Its Start then reads what it waits for.
+    readonly property var heldHere: panel.timer !== null && panel.uid !== "" && !panel.timerHere ? (panel.timer.background || []).find(h => h.task === panel.uid) || null : null
+    // When it comes back ("14:10"); "" without a time, or once it asked for you.
+    readonly property string heldUntil: panel.heldHere !== null && panel.heldHere.back_at > 0 && panel.heldHere.asks !== true ? Qt.formatTime(new Date(panel.heldHere.back_at * 1000), "HH:mm") : ""
     // Now, moved on each half minute while this task's timer runs, and at once when the timer
     // changes (a stale now counted a minute short).
     property real timerNow: Date.now() / 1000
@@ -1522,6 +1527,9 @@ CardFrame {
             // « En cours · 12 min » or « En pause · 12 min », and a press stops it, as the
             // notification's Stop does (`focusStop`, said with Undo). Another task's timer
             // leaves it Start. Its width is the wider of its two states: nothing jumps.
+            // While the task goes on in the background, it reads « En attente · 14:10 » (« Y
+            // retourner » without a time, or once it asked for you), and a press takes it back
+            // in hand, early or not (tasks' model §4.3).
             Button {
                 id: startButton
 
@@ -1530,19 +1538,22 @@ CardFrame {
                 // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
                 readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
                 readonly property real room: panel.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0) - (taskMoreButton.visible ? 36 + acts.spacing : 0)
-                readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
+                readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth, heldWidth.advanceWidth) + startButton.around <= startButton.room
                 readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
+
+                readonly property string heldWords: panel.heldHere === null ? "" : panel.heldUntil !== "" ? panel.sioul.textWith("task-timer-waiting", "time", panel.heldUntil) : panel.sioul.text("background-back")
+                readonly property string heldShort: panel.heldUntil !== "" ? panel.heldUntil : startButton.heldWords
 
                 objectName: "taskStart"
                 visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
-                text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : panel.sioul.text("task-start")
-                icon.name: panel.timerHere ? "media-playback-stop" : "chronometer-start"
+                text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : startButton.heldWords !== "" ? panel.theme.plain(startButton.roomy ? startButton.heldWords : startButton.heldShort) : panel.sioul.text("task-start")
+                icon.name: panel.timerHere ? "media-playback-stop" : panel.heldHere !== null ? "media-playback-start" : "chronometer-start"
                 icon.color: panel.theme.accentText
                 highlighted: true
                 enabled: panel.canEdit
                 // The wider of its states as they are said here: nothing jumps.
-                Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? timerWidth.advanceWidth : shortWidth.advanceWidth)) + startButton.around
-                Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
+                Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? Math.max(timerWidth.advanceWidth, heldWidth.advanceWidth) : Math.max(shortWidth.advanceWidth, panel.heldHere !== null ? heldShortWidth.advanceWidth : 0))) + startButton.around
+                Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : panel.heldUntil !== "" ? panel.sioul.textWith("task-timer-waiting-back", "time", panel.heldUntil) : panel.heldHere !== null ? startButton.heldWords : startButton.startWords
                 onClicked: {
                     if (panel.timerHere) {
                         const begun = panel.timer.start
@@ -1553,7 +1564,9 @@ CardFrame {
                         panel.roundOffered = true
                         if (!panel.theme.compact)
                             Qt.callLater(() => roundDid.forceActiveFocus())
-                    } else
+                    } else if (panel.heldHere !== null)
+                        panel.focusSaid(panel.sioul.focusBack(panel.uid))
+                    else
                         startMenu.now().popup(startButton, 0, startButton.height)
                 }
 
@@ -1562,6 +1575,18 @@ CardFrame {
 
                     font: startButton.font
                     text: startButton.startWords
+                }
+                TextMetrics {
+                    id: heldWidth
+
+                    font: startButton.font
+                    text: startButton.heldWords
+                }
+                TextMetrics {
+                    id: heldShortWidth
+
+                    font: startButton.font
+                    text: startButton.heldShort
                 }
                 // The widest its running states read: their words with "88 min".
                 TextMetrics {

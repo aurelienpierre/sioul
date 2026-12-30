@@ -90,8 +90,8 @@ msgstr "**Une lettre accentuée** dans le nom d’un contact, le contact d’un 
 
 #. item
 #: docs/guide/status.md:27
-msgid "**10 more minutes** on the phone's notification of a task in the background, beside **Go back to it** ([Tasks](tasks.md#in-the-background))."
-msgstr "**Encore 10 min** sur la notification du téléphone d’une tâche en fond, à côté de **Y retourner** ([Tâches](tasks.md#in-the-background))."
+msgid "**10 more minutes** on the phone's notification of a task in the background, beside **Go back to it**; the task's card says until when it waits ([Tasks](tasks.md#in-the-background))."
+msgstr "**Encore 10 min** sur la notification du téléphone d’une tâche en fond, à côté de **Y retourner** ; la fiche de la tâche dit jusqu’à quand elle attend ([Tâches](tasks.md#in-the-background))."
 
 #. item
 #: docs/guide/status.md:28
