@@ -44,6 +44,8 @@ Popup {
     readonly property var need: card.moment.need || ({ first: [], rest: [], sleep: [] })
     // Tonight's waking as planned ("09:00"), offered to change beside the rest (« Réveil à… »).
     readonly property bool wakeOffered: typeof card.need.wake === "string" && card.need.wake !== ""
+    // « Réveil jeudi 8 octobre à… »: the morning it is for.
+    readonly property string wakeMenu: card.need.wake_text || card.sioul.text("need-wake-menu")
     readonly property var pauses: card.window && card.window.pauses ? card.window.pauses : ({ nothing: false, usual_end: "", can_keep: false })
     // A phone, or a window as narrow: « Sons… » here.
     property bool compact: false
@@ -409,7 +411,7 @@ Popup {
                         // The other rest, and tonight's waking (« Réveil à… », that night alone).
                         visible: (card.need.sleep || []).length > 1 || card.wakeOffered
                         text: "⇕"
-                        Accessible.name: visible ? card.theme.plain((card.need.sleep || []).length > 1 ? card.need.sleep[1].text : card.sioul.text("need-wake-menu")) : ""
+                        Accessible.name: visible ? card.theme.plain((card.need.sleep || []).length > 1 ? card.need.sleep[1].text : card.wakeMenu) : ""
                         ToolTip.visible: hovered
                         ToolTip.text: card.theme.plain(Accessible.name)
                         ToolTip.delay: 600
@@ -434,13 +436,13 @@ Popup {
                                 objectName: "now-wake-at"
                                 visible: card.wakeOffered
                                 height: visible ? implicitHeight : 0
-                                text: card.sioul.text("need-wake-menu")
+                                text: card.theme.plain(card.wakeMenu)
                                 onTriggered: wakePopup.open()
                             }
                         }
                     }
                 }
-                // Tonight's waking, that night alone (B12): its alarm rings then, the night ends then.
+                // The waking to come, that night alone (B12): its alarm rings then, the night ends then.
                 Popup {
                     id: wakePopup
 
@@ -473,7 +475,7 @@ Popup {
                             objectName: "now-wake-field"
                             theme: card.theme
                             sioul: card.sioul
-                            Accessible.name: card.theme.plain(card.sioul.text("need-wake-menu"))
+                            Accessible.name: card.theme.plain(card.wakeMenu)
                             onAccepted: wakePopup.keep()
                         }
                         Button {

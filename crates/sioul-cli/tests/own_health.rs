@@ -78,7 +78,7 @@ fn home() -> PathBuf {
     let block: String = block.lines().map(|l| if l.starts_with("UID:") { "UID:errand-velloxine-block".to_string() } else { l.to_string() }).map(|l| l + "\r\n").collect();
     vdir::write_item(&agenda.dir.join("errand-velloxine-block.ics"), &block).unwrap();
     let ends = now.date().checked_add(jiff::Span::new().days(5)).unwrap();
-    let health = format!("[[prescription]]\nid = \"rx-velloxine\"\ntitle = \"Velloxine 20\"\nprescriber = \"Dr Marrowfield\"\nuntil = {ends}\n\n[[medicine]]\nid = \"velloxine\"\nname = \"Velloxine\"\ndose = \"1 tablet\"\nprescription = \"rx-velloxine\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[[medicine]]\nid = \"paracetamol\"\nname = \"Paracetamol\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = 1790000000\n");
+    let health = format!("[[prescription]]\nid = \"rx-velloxine\"\ntitle = \"Velloxine 20\"\nprescriber = \"Dr Marrowfield\"\nuntil = {ends}\n\n[[medicine]]\nid = \"velloxine\"\nname = \"Velloxine\"\ndose = \"1 tablet\"\nprescription = \"rx-velloxine\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[[medicine]]\nid = \"paracetamol\"\nname = \"Paracetamol\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = 1790000000\n\n[needs]\nmeals_on = true\nsleep_on = true\n");
     std::fs::create_dir_all(root.join("data/sioul")).unwrap();
     std::fs::write(root.join("data/sioul/health.toml"), health).unwrap();
     root
@@ -228,6 +228,21 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let mut server = Served::start(&root);
     let health = server.call("health", json!({}));
     assert!(health["isError"] != true && text(&health).contains("Velloxine"), "{health}");
+    // `need_day` reads its day, its hour and the person's word from the call; a night's waking
+    // answers the morning it rings: the night is keyed by its evening.
+    let day = Zoned::now().date().checked_add(jiff::Span::new().days(3)).unwrap();
+    let unasked = server.call("need_day", json!({ "action": "move", "key": "meal:0", "date": day.to_string(), "at": "09:10" }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person_asked"), "{unasked}");
+    let moved = server.call("need_day", json!({ "action": "move", "key": "meal:0", "date": day.to_string(), "at": "09:10", "person_asked": true }));
+    assert!(moved["isError"] != true && moved["structuredContent"]["changed"] == true, "{moved}");
+    let waking = server.call("need_day", json!({ "action": "wake", "key": "sleep", "date": day.to_string(), "to": "08:15", "person_asked": true }));
+    let morning = day.tomorrow().unwrap();
+    assert_eq!(waking["structuredContent"]["rings_at"].as_str(), Some(format!("{morning}T08:15").as_str()), "{waking}");
+    assert!(text(&waking).contains("08:15") && text(&waking).contains("Wake up on"), "{waking}");
+    let days = sioul_core::needs::Days::load(&root.join("data/sioul/health-days.toml"));
+    let needs = sioul_core::needs::Needs::read(&root.join("data/sioul/health.toml"));
+    let breakfast = needs.blocks_of(day, &jiff::tz::TimeZone::system(), &days, &|_| 0).into_iter().find(|k| k.key == "meal:0").unwrap();
+    assert_eq!(jiff::Timestamp::from_second(breakfast.at).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string(), "09:10", "eaten from the hour said");
     // Every field of a night noted, read and written through MCP (health in the plan H6): only
     // as the person asked; added, a time changed, read with its minutes in bed, deleted.
     let unasked = server.call("update_sleep", json!({ "action": "add", "day": "2026-12-22", "kind": "night", "down": "23:10" }));
@@ -289,6 +304,29 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let none = server.call("readings", json!({ "from": "2026-12-20", "to": "2026-12-24" }));
     assert_eq!(none["structuredContent"]["readings"].as_array().map(Vec::len), Some(0), "{none}");
     assert!(!none.to_string().to_lowercase().contains("apikey"), "never a key");
+    drop(server);
+
+    // A watch's reading of this morning that sets the day, the person's own health open: the day's
+    // weather, what the watch gave and its own line (the closed side: `mcp/tests.rs`,
+    // the_day_s_weather_is_read_and_written_at_the_person_s_word).
+    // On a profile from before: a new one keeps the tasks' row off until it is said.
+    config(&root, true);
+    let mut server = Served::start(&root);
+    // The server's own today's file: its XDG_STATE_HOME is the test's `state` folder (`FOLDERS`),
+    // not this test process's own.
+    let today_path = root.join("state/sioul/today.toml");
+    std::fs::create_dir_all(today_path.parent().unwrap()).unwrap();
+    let mut today = sioul_core::today::Today::load(&today_path, sioul_core::zone::now().date());
+    today.said.clear();
+    today.tapped = sioul_core::today::Weather::Clear;
+    today.watch = format!("{} fog set", today.date);
+    today.save(&today_path).unwrap();
+    let now = server.call("list_tasks", json!({ "view": "now" }));
+    assert_eq!((now["structuredContent"]["weather"].as_str(), now["structuredContent"]["weather_said"].as_str()), (Some("fog"), Some("")), "{now}");
+    assert_eq!(now["structuredContent"]["weather_watch"], json!({ "gave": "fog", "set": true }), "{now}");
+    let line = sioul_core::i18n::Translator::new("en").text("task-weather-reading-set-fog", None);
+    assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(line.as_str()), "{now}");
+    let _ = std::fs::remove_file(&today_path);
     drop(server);
 
     // A persons' store that does not read: the person's health closed everywhere, papers included.

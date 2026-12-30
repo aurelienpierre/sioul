@@ -7697,8 +7697,9 @@ need-say-to-bed = I'm going to bed
 need-say-later = Later
 need-say-not-today = Not today
 need-say-take-back = Undo
-need-say-wake-at = Wake up at { $time }
+need-say-wake-at = Wake up on { $day } at { $time }
 need-wake-menu = Wake up at…
+need-wake-menu-on = Wake up on { $day } at…
 need-wake-set = Set the alarm
 # The needs' card on a phone (health in the plan H5): its channel, and the night's title.
 need-channel = Meals and rest

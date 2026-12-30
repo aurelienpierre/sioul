@@ -201,7 +201,8 @@ fn an_agent_says_bed_and_up_as_the_window_does() {
 /// « Maintenant » does: that night ends then and its alarm rings then, that
 /// night alone, the next night as usual; said in the window with its time.
 /// Without a time, with one that does not read, or one already past, refused,
-/// nothing written.
+/// nothing written. Asked in the morning before the planned waking, or once up,
+/// it is the next night's, never this morning's (R1b1-7); the line names the morning.
 #[test]
 fn an_agent_says_tomorrow_s_waking() {
     let _home = home_lock();
@@ -213,15 +214,30 @@ fn an_agent_says_tomorrow_s_waking() {
     let write = |waking: &str, when: &str| crate::mcp::health::need_written(&s, &path, &needs, "wake_at", "", waking, &at(when), &[]);
     let wednesday = jiff::civil::date(2026, 10, 7);
     let said = write("08:15", "07T21:00").unwrap();
-    assert!(said.as_deref().is_some_and(|line| line.contains("08:15")), "{said:?}");
+    assert!(said.as_deref().is_some_and(|line| line.contains("Wake up on Thursday 8 October at 08:15")), "{said:?}");
     let days = Days::load(&path);
     assert_eq!(days.get(wednesday, "sleep").map(|b| b.wake.clone()), Some("08:15".to_string()), "tonight's: the night starting Wednesday evening");
     let rings: Vec<String> = needs.wakings(&at("07T21:00"), &days, 2).iter().map(|a| jiff::Timestamp::from_second(a.at).unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()).strftime("%d %H:%M").to_string()).collect();
     assert_eq!(rings, ["08 08:15"], "its alarm then, the next night's morning not ticked: {rings:?}");
-    for (waking, when) in [("", "07T21:30"), ("25:00", "07T21:30"), ("06:00", "08T07:00")] {
+    for (waking, when) in [("", "07T21:30"), ("25:00", "07T21:30"), ("00:30", "08T01:00")] {
         assert!(write(waking, when).is_err(), "{waking} at {when}: refused");
     }
     assert_eq!(Days::load(&path), days, "nothing written for a refusal");
+    // Up at 07:30 with the usual waking at 09:00, nothing said: tomorrow's, this morning's left.
+    let late = Needs { sleep: sioul_core::needs::Sleep { wake: "09:00".into(), ..needs.sleep.clone() }, ..needs.clone() };
+    let thursday = jiff::civil::date(2026, 10, 8);
+    for up in [false, true] {
+        let _ = std::fs::remove_file(&path);
+        if up {
+            crate::mcp::health::need_written(&s, &path, &late, "up", "", "", &at("08T07:20"), &[]).unwrap();
+        }
+        let before = Days::load(&path);
+        let said = crate::mcp::health::need_written(&s, &path, &late, "wake_at", "", "08:15", &at("08T07:30"), &[]).unwrap();
+        assert!(said.as_deref().is_some_and(|line| line.contains("Friday 9 October at 08:15")), "{said:?}");
+        let after = Days::load(&path);
+        assert_eq!(after.get(thursday, "sleep").map(|b| b.wake.clone()), Some("08:15".to_string()), "the next night's");
+        assert_eq!(after.get(wednesday, "sleep"), before.get(wednesday, "sleep"), "this morning's as it was");
+    }
     let _ = std::fs::remove_file(&path);
 }
 

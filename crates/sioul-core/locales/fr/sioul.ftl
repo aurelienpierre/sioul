@@ -7726,8 +7726,9 @@ need-say-to-bed = Je vais me coucher
 need-say-later = Plus tard
 need-say-not-today = Pas aujourd’hui
 need-say-take-back = Annuler
-need-say-wake-at = Réveil à { $time }
+need-say-wake-at = Réveil { $day } à { $time }
 need-wake-menu = Réveil à…
+need-wake-menu-on = Réveil { $day } à…
 need-wake-set = Régler le réveil
 # La fiche des besoins sur un téléphone (la santé dans le plan H5) : son canal, et le titre de la nuit.
 need-channel = Repas et repos

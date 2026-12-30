@@ -75,8 +75,9 @@ pub fn health(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// `take_back` (the night's last statement taken back, or `block` back to
 /// usual today). `at`, a time already past, says the night's bedtime or
 /// waking afterwards; `wake_at` (« Demain, réveil à 08:15 », B12) says
-/// tonight's waking to come, `at`: the night ends then and its alarm rings
-/// then, that night alone. The person's own health: open to agents, and said only
+/// the waking to come, `at` (`Needs::night_to_wake`: tonight's, or the next
+/// night's once this one is more than half over or its waking said): that night
+/// ends then and its alarm rings then (`rings_at`), that night alone. The person's own health: open to agents, and said only
 /// when the person asked (`person_asked`). Written as the window writes it,
 /// said there with Undo. The household's health is never reached here: the
 /// meals, naps and nights are the person's own.
@@ -94,8 +95,25 @@ pub fn need_said(s: &Session, args: &Args, action: &str) -> Result<Answer, Strin
     let needs = sioul_core::needs::Needs::read(&Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
     let held = held_today(&now);
     let path = Days::default_path();
+    // Named before the change as the change names it: the night `wake_at` is said for.
+    let night = (action == "wake_at").then(|| needs.night_to_wake(&now, &Days::load(&path)));
     let said = need_written(s, &path, &needs, action, &block, &at, &now, &held)?;
-    Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "action": action, "changed": said.is_some() }) })
+    let mut data = json!({ "action": action, "changed": said.is_some() });
+    if let Some(at) = night.and_then(|night| rings_at(&needs, night, &now, &Days::load(&path))) {
+        data["rings_at"] = json!(at.strftime("%Y-%m-%dT%H:%M").to_string());
+    }
+    Ok(Answer { text: super::settings::told(said.clone()), data })
+}
+
+/// When the alarm of the night starting the evening of `night` rings, on the clock.
+fn rings_at(needs: &sioul_core::needs::Needs, night: jiff::civil::Date, now: &jiff::Zoned, days: &Days) -> Option<jiff::Zoned> {
+    let end = needs.expected_waking(night, now.time_zone(), days)?;
+    Some(jiff::Timestamp::from_second(end).ok()?.to_zoned(now.time_zone().clone()))
+}
+
+/// « Wake up on Thursday 8 October at 08:15 »: a waking said names its morning.
+fn waking_said(s: &Session, at: &jiff::Zoned) -> String {
+    s.say("need-say-wake-at", &[("day", s.tr.day(at.date())), ("time", at.strftime("%H:%M").to_string())])
 }
 
 /// Today's events with their margins, from yesterday to tomorrow night, as the window holds them.
@@ -180,12 +198,12 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
                         let nap = if block.is_empty() { needs.nap_to_say(&today, stamp) } else { Some(block.to_string()) };
                         (now.date(), DayEdit { from: String::new(), ..edit(nap.ok_or("No nap is set in the settings (Settings ▸ Hours): nothing was changed.")?, "now") })
                     }
-                    // Tonight's waking (the night going on, else the next one), its alarm with it.
+                    // The waking to come (`Needs::night_to_wake`), its alarm with it.
                     "wake_at" => {
                         if at.is_empty() {
                             return Err("wake_at says the waking in `at` (\"08:15\"). Nothing was changed.".into());
                         }
-                        (needs.tonight(now, days), DayEdit { key: "sleep".into(), action: "wake".into(), to: at.to_string(), ..DayEdit::default() })
+                        (needs.night_to_wake(now, days), DayEdit { key: "sleep".into(), action: "wake".into(), to: at.to_string(), ..DayEdit::default() })
                     }
                     "later" => (now.date(), DayEdit { from: String::new(), ..edit(named("later")?, "later") }),
                     "not_today" => (now.date(), DayEdit { from: String::new(), ..edit(named("not_today")?, "off") }),
@@ -219,8 +237,9 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
         return problem.map_or(Ok(None), |p| Err(format!("The record of sleep could not be written: {p}")));
     }
     let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
-    // The waking said names its time (« Réveil à 08:15 »); the others are the card's own words.
-    let what = if action == "wake_at" { s.say("need-say-wake-at", &[("time", at.to_string())]) } else { s.tr.text(&format!("need-say-{word}"), None) };
+    // The waking said names its morning and its time; the others are the card's own words.
+    let waking = if action == "wake_at" { rings_at(needs, needs.night_to_wake(now, &days_before), now, &Days::load(path)) } else { None };
+    let what = waking.map_or_else(|| s.tr.text(&format!("need-say-{word}"), None), |at| waking_said(s, &at));
     let line = s.say("agent-need-said", &[("what", what), ("time", time)]);
     super::items::say_in_window(line.clone(), changes);
     Ok(Some(with_record_problem(line, problem)))
@@ -300,8 +319,13 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
     // The day is written: a record that cannot follow never takes its Undo away, and is said (R92-4).
     let problem = if s.config.sleep.noted() { sioul_core::sleep::said_between(&record, &seen.0, &seen.1, now.time_zone()).err() } else { None };
     let changes = changes_of(&path, before_days, years);
+    // A waking to come names the morning it rings: the night is keyed by its evening.
+    let rings = if edit.action == "wake" { rings_at(&needs, date, &now, &seen.1) } else { None };
     let said = (!changes.is_empty()).then(|| {
-        let line = s.say("agent-day-changed", &[("day", date.to_string())]);
+        let line = match &rings {
+            Some(at) => s.say("agent-need-said", &[("what", waking_said(s, at)), ("time", now.strftime("%H:%M").to_string())]),
+            None => s.say("agent-day-changed", &[("day", date.to_string())]),
+        };
         super::items::say_in_window(line.clone(), changes);
         line
     });
@@ -309,7 +333,11 @@ pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(p) => with_record_problem(super::settings::told(said.clone()), Some(p.clone())),
         None => super::settings::told(said.clone()),
     };
-    Ok(Answer { text, data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some(), "record_problem": problem }) })
+    let mut data = json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some(), "record_problem": problem });
+    if let Some(at) = rings {
+        data["rings_at"] = json!(at.strftime("%Y-%m-%dT%H:%M").to_string());
+    }
+    Ok(Answer { text, data })
 }
 
 /// `need_day`'s `at` (B13, 29 December 2026: a light breakfast at 09:10

@@ -988,8 +988,10 @@ fn unfolded(text: &str) -> std::borrow::Cow<'_, str> {
 /// What `wait_reminders` needs of the tasks, from their files' text, for a
 /// phone's alarm clock (`gather_events`): the tasks whose file holds a wait
 /// (`;GAP=`, its lines unfolded) and the tasks those waits name (the one
-/// that waits, or the one it waits for, found by its `UID:`), made tasks
-/// by `parse`, each once; every other file left as it is, never parsed.
+/// that waits, or the one it waits for, found by its `UID:`), then whatever
+/// else those wait for without a gap, written on either side (a task is
+/// free once all it waits for is done); made tasks by `parse`, each once;
+/// every other file left as it is, never parsed.
 fn wait_tasks(files: &[(PathBuf, crate::vdir::Collection, String)], parse: &dyn Fn(&Path, &crate::vdir::Collection, &str) -> Option<Task>) -> Vec<Task> {
     let mut out: Vec<Task> = Vec::new();
     let mut parsed: Vec<usize> = Vec::new();
@@ -999,23 +1001,31 @@ fn wait_tasks(files: &[(PathBuf, crate::vdir::Collection, String)], parse: &dyn 
             parsed.push(at);
         }
     }
-    let named: Vec<String> = out
-        .iter()
-        .flat_map(|t| t.relations.iter().filter(|r| matches!(r.kind.to_ascii_uppercase().as_str(), "FINISHTOSTART" | "NEXT" | "DEPENDS-ON")).map(|r| r.uid.clone()))
-        .filter(|uid| !uid.is_empty() && !out.iter().any(|t| t.uid == *uid))
-        .collect();
-    if named.is_empty() {
+    if out.is_empty() {
         return out;
     }
-    for (at, (path, list, text)) in files.iter().enumerate() {
-        if parsed.contains(&at) {
-            continue;
-        }
-        let flat = unfolded(text);
-        if named.iter().any(|uid| flat.contains(&format!("UID:{uid}")))
-            && let Some(task) = parse(path, list, text).filter(|t| named.contains(&t.uid) && !out.iter().any(|o| o.uid == t.uid))
-        {
-            out.push(task);
+    // Twice: the tasks the waits name, then those the ones that wait also wait for.
+    for ties in [false, true] {
+        let named: Vec<String> = out
+            .iter()
+            .flat_map(|t| t.relations.iter().filter(|r| matches!(r.kind.to_ascii_uppercase().as_str(), "FINISHTOSTART" | "NEXT" | "DEPENDS-ON")).map(|r| r.uid.clone()))
+            .filter(|uid| !uid.is_empty() && !out.iter().any(|t| t.uid == *uid))
+            .collect();
+        let held: Vec<String> = if ties { out.iter().map(|t| t.uid.clone()).filter(|uid| !uid.is_empty()).collect() } else { Vec::new() };
+        for (at, (path, list, text)) in files.iter().enumerate() {
+            if parsed.contains(&at) {
+                continue;
+            }
+            let flat = unfolded(text);
+            // One tied to a task held, in its own lines: `RELATED-TO;…:uid`.
+            let tied = ties && flat.lines().any(|line| line.starts_with("RELATED-TO") && held.iter().any(|uid| line.trim_end().ends_with(&format!(":{uid}"))));
+            if !(tied || named.iter().any(|uid| flat.contains(&format!("UID:{uid}")))) {
+                continue;
+            }
+            if let Some(task) = parse(path, list, text).filter(|t| (tied || named.contains(&t.uid)) && !out.iter().any(|o| o.uid == t.uid)) {
+                out.push(task);
+                parsed.push(at);
+            }
         }
     }
     out
@@ -2111,6 +2121,35 @@ mod tests {
         assert!(tasks.iter().find(|t| t.uid == "wash").is_some_and(|t| t.relations.iter().any(|r| r.uid == "hang" && r.gap == 90)), "the folded wait read whole");
         assert!(!parsed.borrow().iter().any(|p| p == "bank"), "a task no wait ties is never parsed: {:?}", parsed.borrow());
         assert_eq!(parsed.borrow().len(), 4, "each once");
+    }
+
+    /// A task that waits for another one too, without a gap, is not free at its gap's end: that
+    /// other one is read as well, its tie written on either side (review 1b-1, R1b1-8).
+    #[test]
+    fn a_wait_over_says_nothing_while_the_task_waits_for_another_one() {
+        let zone = zone();
+        let list = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "tasks".into(), dir: PathBuf::from("/nonexistent"), name: "Tasks".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+        let file = |uid: &str, extra: &str, done: bool| {
+            let text = crate::tasks::new_task(&crate::tasks::TaskEdit { title: uid.into(), ..Default::default() }, uid, &zone, &at("2026-10-07T08:00")).unwrap();
+            let mut lines = extra.to_string();
+            if done {
+                lines.push_str("COMPLETED:20261007T080000Z\r\n");
+            }
+            let text = text.replacen("END:VTODO", &format!("{lines}END:VTODO"), 1);
+            let text = if done { text.replacen("STATUS:NEEDS-ACTION", "STATUS:COMPLETED", 1) } else { text };
+            (PathBuf::from(format!("/nonexistent/{uid}.ics")), list.clone(), text)
+        };
+        let told = |oven: (&str, bool), bake: &str| {
+            let files = vec![file("oven", oven.0, oven.1), file("dough", "RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT1H:bake\r\n", true), file("bake", bake, false), file("bank", "RELATED-TO;RELTYPE=PARENT:errands\r\n", false)];
+            let tasks = wait_tasks(&files, &|path, list, text| crate::tasks::of_file(path, text, list, &zone));
+            assert!(tasks.iter().all(|t| t.uid != "bank"), "a task tied to none of them: left");
+            assert_eq!(tasks.iter().find(|t| t.uid == "dough").map(|t| t.status), Some(Status::Completed));
+            wait_reminders(&config(), &Translator::new("en"), &at("2026-10-07T12:00"), &tasks, |_| true).len()
+        };
+        let before = "RELATED-TO;RELTYPE=FINISHTOSTART:bake\r\n";
+        assert_eq!(told((before, false), ""), 0, "tied in the one before, not done");
+        assert_eq!(told(("", false), "RELATED-TO;RELTYPE=DEPENDS-ON:oven\r\n"), 0, "tied in the one that waits, not done");
+        assert_eq!(told((before, true), ""), 1, "both done: free");
     }
 
     /// 15dw: the first time a phone carried tells waits, those ended before

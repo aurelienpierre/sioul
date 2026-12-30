@@ -4944,6 +4944,8 @@ fn change_day_seen_at(hours: &crate::hours::Hours, date: &str, edit: &DayEdit, n
     let read = days();
     let needs = load().needs.with_chain(chain_rules());
     let date = match date.trim() {
+        // « Réveil à… » in the morning is the next night's (`Needs::night_to_wake`).
+        "" if edit.key == "sleep" && edit.action == "wake" => Some(needs.night_to_wake(&now, &read)),
         "" if edit.key == "sleep" => Some(needs.tonight(&now, &read)),
         "" => Some(now.date()),
         date => date.parse::<Date>().ok(),
@@ -5582,9 +5584,13 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
     let no_room: Vec<String> = rooms.iter().map(|n| n.key.clone()).collect();
     let words = |list: &[&'static str]| list.iter().map(|action| serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None) })).collect::<Vec<_>>();
     let zone = now.time_zone().clone();
-    // Tonight's waking as planned (the night going on, else the next one), for « Réveil à… »
-    // beside the rest (B12); "" with no night set.
-    let wake = if needs.sleep_on { needs.night_times(needs.tonight(now, days), &zone, days).map(|k| clock(k.end, &zone)).unwrap_or_default() } else { String::new() };
+    // Tonight's waking as planned (the night going on, else the next one), the end of « nuit »;
+    // "" with no night set.
+    let until = if needs.sleep_on { needs.night_times(needs.tonight(now, days), &zone, days).map(|k| clock(k.end, &zone)).unwrap_or_default() } else { String::new() };
+    // The waking « Réveil à… » changes, and its morning named (`Needs::night_to_wake`), beside the rest (B12).
+    let waking = if needs.sleep_on { needs.night_times(needs.night_to_wake(now, days), &zone, days).and_then(|k| jiff::Timestamp::from_second(k.end).ok()).map(|at| at.to_zoned(zone.clone())) } else { None };
+    let wake = waking.as_ref().map(|at| clock(at.timestamp().as_second(), &zone)).unwrap_or_default();
+    let wake_text = waking.map(|at| say("need-wake-menu-on", &[("day", tr().day(at.date()))])).unwrap_or_default();
     let moment = needs.moment(days, kept, &no_room, now, paused);
     // « Je dors » beside « Je mange », always (`Needs::sleep_words`): a list of its own, never
     // `rest`, which the phone's need card takes its buttons from; each with its end, « sieste,
@@ -5603,13 +5609,13 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
             let end = match (*action, &nap_until) {
                 ("nap", Some(until)) => say("sleep-say-nap-until", &[("until", until.clone())]),
                 ("nap", None) => String::new(),
-                _ if !wake.is_empty() => say("sleep-say-night-until", &[("until", wake.clone())]),
+                _ if !until.is_empty() => say("sleep-say-night-until", &[("until", until.clone())]),
                 _ => tr().text("sleep-say-night", None),
             };
             serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None), "end": end })
         })
         .collect();
-    let Some(moment) = moment else { return serde_json::json!({ "sleep": sleep, "wake": wake }) };
+    let Some(moment) = moment else { return serde_json::json!({ "sleep": sleep, "wake": wake, "wake_text": wake_text }) };
     let name = block_name(moment.kind, &moment.key, &moment.name);
     let night = moment.kind == "sleep";
     let line = match moment.state {
@@ -5641,6 +5647,7 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
         "rest": words(&moment.rest),
         "sleep": sleep,
         "wake": wake,
+        "wake_text": wake_text,
     })
 }
 
@@ -9520,6 +9527,7 @@ mod tests {
         assert_eq!(need_moment_of(&needs, &Days::default(), &kept, &[], &noon, true), serde_json::json!({}), "nothing during « It's too much »");
         // Tonight's waking, for « Réveil à… » (B12): as usual, then as that night says.
         assert_eq!(moment["wake"].as_str(), Some("07:00"));
+        assert_eq!(moment["wake_text"], say("need-wake-menu-on", &[("day", tr().day(jiff::civil::date(2026, 10, 8)))]), "its morning named");
         let mut woken = Days::default();
         woken.change(jiff::civil::date(2026, 10, 7), "sleep", |b| b.wake = "08:15".into());
         assert_eq!(need_moment_of(&needs, &woken, &kept, &[], &noon, false)["wake"].as_str(), Some("08:15"));
@@ -9539,6 +9547,8 @@ mod tests {
         let source = include_str!("health.rs");
         let seen = &source[source.find("fn change_day_seen_at(").unwrap()..];
         assert!(seen[..seen.find("\n}\n").unwrap()].contains("\"\" if edit.key == \"sleep\" => Some(needs.tonight(&now, &read)),"), "no date: tonight's night");
+        assert!(seen[..seen.find("\n}\n").unwrap()].contains("edit.action == \"wake\" => Some(needs.night_to_wake(&now, &read)),"), "a waking to come: never the night behind");
+        assert!(card.contains("card.need.wake_text || card.sioul.text(\"need-wake-menu\")"), "the menu names its morning");
     }
 
     /// Review 35 R35-4: « no room left » is marked told (on every device) only when its notice

@@ -1437,6 +1437,20 @@ impl Needs {
             .unwrap_or(today)
     }
 
+    /// The night « Wake up at… » is said for at `now`, with no date: tonight's (`tonight`), or
+    /// the next one once that night is behind: its waking said, or more than half of it as
+    /// planned over. In the morning before the planned waking, a waking to come is tomorrow's.
+    pub fn night_to_wake(&self, now: &Zoned, days: &Days) -> Date {
+        let night = self.tonight(now, days);
+        if !self.sleep_on {
+            return night;
+        }
+        let stamp = now.timestamp().as_second();
+        let up = days.get(night, "sleep").is_some_and(|c| !c.up.is_empty());
+        let behind = up || self.night_times(night, now.time_zone(), days).is_some_and(|k| stamp > k.at + (k.end - k.at) / 2);
+        if behind { night.tomorrow().unwrap_or(night) } else { night }
+    }
+
     /// `night_times`, moved `shift` minutes.
     fn night_at(&self, night: Date, zone: &TimeZone, days: &Days, shift: i64) -> Option<Kept> {
         let change = days.get(night, "sleep");
@@ -3405,6 +3419,17 @@ mod tests {
         let mut later = Days::default();
         one.change_day(&mut later, wednesday, &asked("later"), &half_past, &[]).unwrap();
         assert_eq!(rung(&one.wakings(&half_past, &later, 1)), ["Thu 08 07:45"]);
+        // « Wake up at… » with no date: tonight's until half of the night as planned is over
+        // (00:00 to 07:30: 03:45), then the next night's; the next one too once up.
+        assert_eq!(needs.night_to_wake(&at("2026-10-07T21:00"), &Days::default()), wednesday);
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T00:13"), &Days::default()), wednesday, "after midnight, before sleep");
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T03:44"), &Days::default()), wednesday);
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T03:46"), &Days::default()), thursday);
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T07:00"), &Days::default()), thursday, "before the planned waking");
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T12:00"), &Days::default()), thursday);
+        let mut up = Days::default();
+        needs.change_day(&mut up, wednesday, &asked("up"), &at("2026-10-08T03:00"), &[]).unwrap();
+        assert_eq!(needs.night_to_wake(&at("2026-10-08T03:10"), &up), thursday, "up already");
         // No night set: tonight is today, and nothing rings.
         let none = Needs { sleep_on: false, ..needs.clone() };
         assert_eq!(none.tonight(&late, &Days::default()), thursday);
