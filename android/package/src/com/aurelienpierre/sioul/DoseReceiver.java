@@ -118,6 +118,8 @@ public final class DoseReceiver extends BroadcastReceiver
     /**
      * Rust's decision at a dose's time: the reminder, as Rust says it; or
      * nothing, maybe asked again later (news from another device awaited).
+     * A reminder Rust says is a repeat (`"repeat"`: reminded already, still
+     * not answered) replaces the one shown and sounds again.
      * `fellBack`: this broadcast put up the reminder to check in Sioul at its
      * deadline, over nothing; a late answer that nothing is to show takes
      * that away, never a reminder shown before it.
@@ -133,7 +135,8 @@ public final class DoseReceiver extends BroadcastReceiver
         }
         if (said.optBoolean("show")) {
             String title = said.optString("title");
-            DoseAlarms.remind(context, key, title.isEmpty() ? "Sioul" : title, said.optString("body"), name, said.optString("taken"));
+            DoseAlarms.remind(context, key, title.isEmpty() ? "Sioul" : title, said.optString("body"), name, said.optString("taken"),
+                              DoseAlarms.soundsAgain(said.optBoolean("repeat"), fellBack));
             DoseAlarms.reminded(context, key);
         } else if (fellBack) {
             // The reminder to check in Sioul, said for nothing.
