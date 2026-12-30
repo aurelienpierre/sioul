@@ -45,6 +45,7 @@
 use crate::files::Probe as _;
 use crate::SyncError;
 use crate::dav::{self, DAV};
+use sioul_core::connections::{Log, Round};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -725,6 +726,8 @@ pub struct Login {
 /// open, each request with its own budget (`limits`).
 pub(crate) struct Server {
     agent: ureq::Agent,
+    /// Its requests in the connection log: one line for all of a step.
+    round: Round,
     authorization: String,
     /// The login, for the host's clock (`hostclock`): a password it refused
     /// is never sent again by itself.
@@ -815,6 +818,7 @@ impl Server {
         let password = login.password.as_deref().ok_or(SyncError::NoPassword)?;
         Ok(Server {
             agent: dav::shared_agent(),
+            round: Round::begin(Log::here(), "sharing", &login.user),
             authorization: format!("Basic {}", sioul_core::lines::base64_encode(format!("{}:{password}", login.user).as_bytes())),
             user: login.user.clone(),
             started: Instant::now(),
@@ -823,6 +827,11 @@ impl Server {
             locked_waited: std::sync::atomic::AtomicU64::new(0),
             last_put: std::sync::atomic::AtomicU64::new(0),
         })
+    }
+
+    /// The same for the files kept in clear there (`plain`): the connection log says so.
+    pub(crate) fn of_files(login: &Login, limits: Limits) -> Result<Server, SyncError> {
+        Ok(Server { round: Round::begin(Log::here(), "files", &login.user), ..Server::new(login, limits)? })
     }
 
     pub(crate) fn request(&self, large: bool, method: &str, url: &str, headers: &[(&str, &str)], body: Vec<u8>) -> Result<ureq::http::Response<ureq::Body>, SyncError> {
@@ -839,12 +848,12 @@ impl Server {
         }
         // The host asked to wait, or refused this password: nothing sent (`hostclock`).
         let host = crate::hostclock::of_url(url);
-        crate::hostclock::may_ask(&host, Some(&self.user))?;
+        crate::hostclock::may_ask(&host, Some(&self.user)).inspect_err(|e| self.round.kept_back(&host, e.detail()))?;
         let mut request = ureq::http::Request::builder().method(method).uri(url).header("Authorization", &self.authorization).header("User-Agent", "Sioul");
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        let request = request.body(body).map_err(|e| SyncError::Server(e.to_string()))?;
+        let request = request.extension(self.round.clone()).extension(crate::http::Sent(body.len() as u64)).body(body).map_err(|e| SyncError::Server(e.to_string()))?;
         let request = self.agent.configure_request(request).timeout_connect(Some(self.limits.wait)).timeout_global(Some(whole)).build();
         crate::stalls::ask(self.limits.wait, false);
         let response = self.agent.run(request).map_err(|e| failed(&e))?;
@@ -971,6 +980,7 @@ impl Server {
         }
         let host = crate::hostclock::of_url(url);
         crate::hostclock::may_ask(&host, Some(&self.user)).map_err(|e| {
+            self.round.kept_back(&host, e.detail());
             let kind = if e.wants_password() { "login" } else { "waiting" };
             gave_up(e, kind, 0)
         })?;
@@ -991,6 +1001,8 @@ impl Server {
             .header("Content-Length", total.to_string())
             .header("X-OC-Mtime", modified_s.to_string())
             .header("OC-Checksum", format!("SHA1:{sha1}"))
+            .extension(self.round.clone())
+            .extension(crate::http::Sent(total))
             .body(ureq::SendBody::from_owned_reader(reader))
             .map_err(|e| gave_up(SyncError::Server(e.to_string()), "server", 0))?;
         // Given `whole`, each write `limits.stall` at most; the answer awaited
@@ -1042,7 +1054,7 @@ impl Server {
             status => return Err(SyncError::Server(format!("GET: {status}"))),
         }
         let etag = header(&response, "ETag");
-        let length = response.body().content_length();
+        let length = crate::http::content_length(&response);
         let chunked = header(&response, "Transfer-Encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
         if length.is_some_and(|l| l > cap) {
             return Ok(None);
@@ -1079,7 +1091,7 @@ impl Server {
             404 | 410 | 416 => return Ok(None),
             status => return Err(SyncError::Server(format!("GET: {status}"))),
         };
-        let length = response.body().content_length();
+        let length = crate::http::content_length(&response);
         let mut reader = response.body_mut().with_config().limit(LARGEST).reader();
         let mut bytes = Vec::new();
         let mut piece = vec![0u8; 64 << 10];
@@ -1187,7 +1199,7 @@ impl Server {
             404 | 410 => return Ok(None),
             status => return Err(SyncError::Server(format!("GET: {status}"))),
         }
-        let length = response.body().content_length();
+        let length = crate::http::content_length(&response);
         let chunked = header(&response, "Transfer-Encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
         if length.is_some_and(|l| l > limit) {
             return Ok(None);
@@ -1261,7 +1273,7 @@ impl Server {
             }
             status => return Err(SyncError::Server(format!("GET: {status}"))),
         };
-        let length = response.body().content_length();
+        let length = crate::http::content_length(&response);
         let chunked = header(&response, "Transfer-Encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
         if length.is_some_and(|l| from + l > limit) {
             let _ = crate::files::remove_file(part);

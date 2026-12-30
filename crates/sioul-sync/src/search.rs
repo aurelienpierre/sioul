@@ -160,7 +160,7 @@ fn parts_of(structure: &BodyStructure<'_>, out: &mut Vec<(String, String)>) {
 /// UIDVALIDITY and the UIDs of its copies). At most `limit` come back, the
 /// newest first. `senders` judge who a sender is to you, when a condition asks it.
 pub fn search(account: &Account, password: &str, search: &Search, folders: &[Folder], here: &BTreeMap<String, BTreeSet<(u32, u32)>>, limit: usize, senders: Option<&Senders>) -> Result<Outcome, SyncError> {
-    let server = Server::of(account)?;
+    let server = Server::of(account)?.part("mail-search");
     crate::fetch::block_on(async {
         let mut session = imap::open(&server, password).await?;
         let result = search_in(&mut session, account, search, folders, here, limit, senders).await;
@@ -240,7 +240,7 @@ pub fn bring(account: &Account, password: &str, place: &ServerRef) -> Result<Pat
     if let Some(path) = here(&root, place.origin) {
         return Ok(path);
     }
-    let server = Server::of(account)?;
+    let server = Server::of(account)?.part("mail-search");
     let written = crate::fetch::block_on(async {
         let mut session = imap::open(&server, password).await?;
         let result = bring_in(&mut session, &folder, place.origin, &root, crate::fetch::drafts_of(account, &folder)).await;
@@ -285,7 +285,7 @@ impl sioul_core::mailfind::Servers for OnServers {
 /// (`HEADER Message-ID`, which finds the id inside longer ones too: each
 /// copy's own Message-ID comes back, for the caller to compare whole).
 pub fn with_message_id(account: &Account, password: &str, id: &str, folders: &[Folder]) -> Result<Vec<ServerCopy>, SyncError> {
-    let server = Server::of(account)?;
+    let server = Server::of(account)?.part("mail-search");
     crate::fetch::block_on(async {
         let mut session = imap::open(&server, password).await?;
         let result = with_message_id_in(&mut session, id, folders).await;

@@ -1555,3 +1555,7 @@ sioul-app/src/clientsview.rs	export	1	crate::files::write(&to, bytes)
 sioul-core/src/mailsign/mod.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
 sioul-core/src/mailsign/mod.rs	tidy	1	crate::files::remove_file(folder.join(&name))
 sioul-core/src/mailsign/mod.rs	tidy	1	crate::filelock::replace(unnamed, text.as_bytes())
+
+# sioul-core/src/connections.rs: the connection log, lines added to a file of this device (state), set beside when it is full: no item.
+sioul-core/src/connections.rs	turn	1	crate::files::rename(&self.0, self.older())
+sioul-core/src/connections.rs	append	1	crate::files::OpenOptions::new()

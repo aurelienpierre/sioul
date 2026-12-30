@@ -38,6 +38,7 @@
 //! - [`docs`]: `sioul docs`, Sioul's own documentation, offline and by topic: the index, a page, a section, a search.
 //! - [`devices`]: `sioul devices`, your devices in one table: what each is, when it last shared, what it is for.
 //! - [`issues`]: `sioul issues`, what does not work and needs fixing, on this device and the others.
+//! - [`connections`]: `sioul connections`, the last connections of this device: what left it, and how each went.
 //! - [`tasks`]: tasks, notes, links and focus: `sioul tasks …`, `sioul focus …`, `sioul notes`, `sioul links`.
 //! - [`remind`]: reminders before dates: `sioul remind`, and `--watch` with the window closed.
 //! - [`mcp`]: `sioul mcp`, what Sioul keeps served to AI agents over the Model Context Protocol.
@@ -58,6 +59,7 @@ pub(crate) use sioul_core::sealed::files;
 mod accounts;
 mod agendas;
 mod bookmarks;
+mod connections;
 mod dav;
 mod devices;
 mod issues;
@@ -220,6 +222,8 @@ enum Command {
     },
     /// What does not work and needs fixing, on this device and on your others: accounts, servers, sharing, extensions. Each leaves by itself once it works again.
     Issues(issues::Asked),
+    /// The last connections of this device: which server, what was sent, whether it went through. Kept on this device alone.
+    Connections(connections::Asked),
     /// Mail accounts: add, list, test, change a password, remove.
     #[command(subcommand)]
     Account(accounts::AccountCommand),
@@ -546,6 +550,7 @@ fn main() -> ExitCode {
         Command::Letter { command } => letter::run(&session, command),
         Command::Devices { json, knowing, command } => devices::run(&session, json, knowing, command),
         Command::Issues(asked) => issues::run(&session, &asked),
+        Command::Connections(asked) => connections::run(&session, &asked),
         Command::Account(command) => accounts::run(&session, command),
         Command::Mail(command) => mail::run(&session, command),
         Command::Dav(command) => dav::run(&session, command),

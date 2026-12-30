@@ -71,6 +71,7 @@ use crate::SyncError;
 pub use crate::microsoft::Kind as MicrosoftKind;
 use rustls::pki_types::ServerName;
 use sioul_core::config::Security;
+use sioul_core::connections::{Line, Log};
 use sioul_core::trust;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -609,13 +610,20 @@ pub(crate) fn is_google_mail_with(address: &str, mx: impl Fn(&str) -> Option<Vec
 /// which hickory reads through ConnectivityManager); None when it cannot be
 /// asked or does not answer within `limit`.
 fn mx_hosts(domain: &str, limit: Duration) -> Option<Vec<String>> {
-    bounded(limit, async {
+    let (line, started) = (asked_of_dns("MX", domain), Instant::now());
+    let found = bounded(limit, async {
         let resolver = mail_auth::MessageAuthenticator::new_system_conf().ok()?;
         let none = None::<&mail_auth::common::cache::NoCache<Box<str>, mail_auth::RecordSet<mail_auth::MX>>>;
         let found = resolver.mx_lookup(domain, none).await.ok()?;
         Some(found.rrset.iter().flat_map(|mx| mx.exchanges.iter().map(|host| host.trim_end_matches('.').to_string())).collect())
-    })
-    .flatten()
+    });
+    Log::here().write(if found.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
+    found.flatten()
+}
+
+/// The connection log's line of one question to the DNS.
+fn asked_of_dns(kind: &str, name: &str) -> Line {
+    Line { names: vec![name.to_string()], ..Line::new("discovery").asked(kind) }
 }
 
 /// Runs `work` on a runtime of its own, for at most `limit`: past it, None,
@@ -634,7 +642,8 @@ fn bounded<T>(limit: Duration, work: impl Future<Output = T>) -> Option<T> {
 /// cannot be asked, does not answer within `limit`, or has none.
 fn srv_records(name: &str, limit: Duration) -> Vec<Service> {
     use mail_auth::hickory_resolver::proto::rr::{Name, RData};
-    bounded(limit, async {
+    let (line, started) = (asked_of_dns("SRV", name), Instant::now());
+    let found = bounded(limit, async {
         let Ok(resolver) = mail_auth::MessageAuthenticator::new_system_conf() else { return Vec::new() };
         let Ok(name) = Name::from_str_relaxed(name) else { return Vec::new() };
         let Ok(found) = resolver.resolver().srv_lookup(name).await else { return Vec::new() };
@@ -646,8 +655,9 @@ fn srv_records(name: &str, limit: Duration) -> Vec<Service> {
                 _ => None,
             })
             .collect()
-    })
-    .unwrap_or_default()
+    });
+    Log::here().write(if found.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
+    found.unwrap_or_default()
 }
 
 /// A settings file, within `limit`, the body read included.
@@ -690,7 +700,16 @@ fn shows_its_own_certificate(name: &str, at: (&str, u16), probe: Probe, config: 
         }
         None
     };
-    bounded(limit, check).flatten().unwrap_or(false)
+    let how = match probe {
+        Probe::Tls => "TLS",
+        Probe::Imap => "IMAP",
+        Probe::Smtp => "SMTP",
+    };
+    let (line, started) = (Line::new("discovery").asked(how).at_host(&format!("{}:{}", at.0, at.1)), Instant::now());
+    let shown = bounded(limit, check);
+    // A guess: a server that is not there, or shows another name, is an answer; none in time is not.
+    Log::here().write(if shown.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
+    shown.flatten().unwrap_or(false)
 }
 
 /// SMTP's STARTTLS, up to where TLS begins (RFC 3207): the greeting, EHLO

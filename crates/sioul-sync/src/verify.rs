@@ -35,6 +35,7 @@ use mail_auth::spf::verify::SpfParameters;
 use mail_auth::dmarc::verify::DmarcParameters;
 use mail_auth::{AuthenticatedMessage, AuthenticationResults, DkimOutput, DkimResult, DmarcResult, MX, MessageAuthenticator, Parameters, RecordSet, ResolverCache, Txt};
 use sioul_core::config::sioul_authserv_id;
+use sioul_core::connections::{Line, Log, Round};
 use sioul_core::headers::RawHeaders;
 use sioul_core::trust;
 use std::borrow::Borrow;
@@ -52,6 +53,8 @@ const CHECKS: Duration = Duration::from_secs(20);
 pub struct Verifier {
     authenticator: MessageAuthenticator,
     id: String,
+    /// What it asks of the DNS, in the connection log: one line for all the messages it checks.
+    round: Round,
 }
 
 /// Answers kept for one message's checks, by name: what is asked twice (a
@@ -62,6 +65,15 @@ pub struct Kept<K, V>(Mutex<HashMap<K, V>>);
 impl<K, V> Default for Kept<K, V> {
     fn default() -> Kept<K, V> {
         Kept(Mutex::new(HashMap::new()))
+    }
+}
+
+impl<K: ToString, V> Kept<K, V> {
+    /// The names answered, in order.
+    fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.0.lock().map(|kept| kept.keys().map(ToString::to_string).collect()).unwrap_or_default();
+        names.sort_unstable();
+        names
     }
 }
 
@@ -99,6 +111,22 @@ pub struct Answers {
     pub ptr: Kept<IpAddr, RecordSet<Box<str>>>,
 }
 
+impl Answers {
+    /// The questions these answers came to, for the connection log: how many
+    /// of each kind, and their names. One the DNS had no answer for is kept by
+    /// no cache, and is not counted.
+    fn asked(&self) -> Line {
+        let mut line = Line::new("sender-checks");
+        for (kind, names) in [("TXT", self.txt.names()), ("MX", self.mx.names()), ("A", self.ipv4.names()), ("AAAA", self.ipv6.names()), ("PTR", self.ptr.names())] {
+            if !names.is_empty() {
+                line.how.insert(kind.to_string(), u32::try_from(names.len()).unwrap_or(u32::MAX));
+                line.names.extend(names);
+            }
+        }
+        line
+    }
+}
+
 type Asked<'a, P> = Parameters<'a, P, Kept<Box<str>, Txt>, Kept<Box<str>, RecordSet<MX>>, Kept<Box<str>, RecordSet<Ipv4Addr>>, Kept<Box<str>, RecordSet<Ipv6Addr>>, Kept<IpAddr, RecordSet<Box<str>>>>;
 
 /// A check's parameters, its answers looked for in `answers` first.
@@ -109,7 +137,7 @@ fn asked<P>(params: P, answers: &Answers) -> Asked<'_, P> {
 impl Verifier {
     pub fn new() -> Option<Verifier> {
         let authenticator = MessageAuthenticator::new_system_conf().ok()?;
-        Some(Verifier { authenticator, id: sioul_authserv_id() })
+        Some(Verifier { authenticator, id: sioul_authserv_id(), round: Round::begin(Log::here(), "sender-checks", "") })
     }
 
     /// For checking many messages in one run (the spam filter's training
@@ -122,7 +150,7 @@ impl Verifier {
         options.attempts = 1;
         options.cache_size = options.cache_size.max(16_384);
         let authenticator = MessageAuthenticator::new(config, options).ok()?;
-        Some(Verifier { authenticator, id: sioul_authserv_id() })
+        Some(Verifier { authenticator, id: sioul_authserv_id(), round: Round::begin(Log::here(), "sender-checks", "") })
     }
 
     /// Sioul's results for a message, as `stamp` writes them on top of it
@@ -241,7 +269,10 @@ impl Verifier {
     }
 
     async fn results(&self, raw: &[u8], whole: bool) -> Option<String> {
-        self.results_with(raw, whole, &Answers::default()).await
+        let answers = Answers::default();
+        let results = self.results_with(raw, whole, &answers).await;
+        self.round.add(answers.asked());
+        results
     }
 
     /// `results`, the DNS's answers looked for in `answers` first. A report

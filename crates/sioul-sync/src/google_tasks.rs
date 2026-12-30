@@ -15,13 +15,14 @@
 //! changed on both sides between two syncs: yours is sent, and Google's
 //! answer is what stays.
 
-use crate::http::{Policy, Said};
+use crate::http::{Policy, Said, Sent};
 use crate::SyncError;
 use crate::dav::Report;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 use sioul_core::config::Account;
+use sioul_core::connections::{Log, Round};
 use sioul_core::lines;
 use sioul_core::tasks::{self, Status};
 use sioul_core::vdir::{self, ItemState, Kind, State};
@@ -59,6 +60,8 @@ fn list_id(url: &str) -> &str {
 struct Api<'a> {
     address: &'a str,
     agent: ureq::Agent,
+    /// Its calls in the connection log: one line for a round.
+    round: Round,
     token: Mutex<String>,
     /// Where it is: Google's (`api()`).
     base: String,
@@ -73,7 +76,7 @@ pub(crate) fn agent() -> ureq::Agent {
 
 impl<'a> Api<'a> {
     fn new(address: &'a str) -> Result<Api<'a>, SyncError> {
-        Ok(Api { address, agent: agent(), token: Mutex::new(crate::google::access_token(address, false)?), base: api() })
+        Ok(Api { address, agent: agent(), round: Round::begin(Log::here(), "tasks-google", address), token: Mutex::new(crate::google::access_token(address, false)?), base: api() })
     }
 
     /// One call: its status and its JSON (null when none).
@@ -81,13 +84,16 @@ impl<'a> Api<'a> {
         let url = format!("{}{path}", self.base);
         for attempt in 0..2 {
             let token = self.token.lock().map(|t| t.clone()).unwrap_or_default();
+            let body = body.map(Value::to_string).unwrap_or_default();
             let request = ureq::http::Request::builder()
                 .method(method)
                 .uri(&url)
+                .extension(self.round.clone())
+                .extension(Sent(body.len() as u64))
                 .header("Authorization", format!("Bearer {token}"))
                 .header("User-Agent", "Sioul")
                 .header("Content-Type", "application/json")
-                .body(body.map(Value::to_string).unwrap_or_default())
+                .body(body)
                 .map_err(|e| SyncError::Server(e.to_string()))?;
             let mut response = self.agent.run(request).map_err(|e| SyncError::Network(e.to_string()))?;
             let status = response.status().as_u16();
@@ -644,7 +650,7 @@ mod tests {
     /// The API, at a stand-in.
     fn api_at(base: &str) -> Api<'static> {
         let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().http_status_as_error(false));
-        Api { address: "you@example.org", agent, token: Mutex::new("test-token".into()), base: base.to_string() }
+        Api { address: "you@example.org", agent, round: Round::begin(Log::here(), "tasks-google", "you@example.org"), token: Mutex::new("test-token".into()), base: base.to_string() }
     }
 
     fn sync_once(api: &Api, account: &str) -> Result<Report, SyncError> {

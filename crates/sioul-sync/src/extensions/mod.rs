@@ -22,7 +22,7 @@ pub mod engine;
 pub mod files;
 pub mod signing;
 
-use crate::http::{Policy, Said};
+use crate::http::{Policy, Said, Sent, Whose};
 use engine::{Limits, Outcome, Services, WebAnswer, WebRequest};
 use sioul_core::extensions::manifest::{self, Manifest, Offer};
 use sioul_core::extensions::origin::{self, Origin, Refusal};
@@ -113,20 +113,21 @@ impl Services for Real {
         // No proxy, whatever the environment says (W2): with one, the resolver would check
         // the proxy's address, never the host asked, and a public proxy would reach any.
         let agent = crate::http::agent(Said::new("extensions"), Policy::new().https_only(true).max_redirects(0).http_status_as_error(false).timeout_global(Some(wait)).user_agent(AGENT).no_proxy().public_only());
+        let whose = Whose(self.id.clone());
         let answer = if request.method == "POST" || request.method == "PUT" {
-            let mut asked = if request.method == "PUT" { agent.put(&request.url) } else { agent.post(&request.url) };
+            let mut asked = if request.method == "PUT" { agent.put(&request.url) } else { agent.post(&request.url) }.extension(whose).extension(Sent(request.body.as_ref().map_or(0, |b| b.len() as u64)));
             for (name, value) in &request.headers {
                 asked = asked.header(name.as_str(), value.as_str());
             }
             asked.send(request.body.as_deref().unwrap_or(""))
         } else if request.method == "DELETE" {
-            let mut asked = agent.delete(&request.url);
+            let mut asked = agent.delete(&request.url).extension(whose);
             for (name, value) in &request.headers {
                 asked = asked.header(name.as_str(), value.as_str());
             }
             asked.call()
         } else {
-            let mut asked = agent.get(&request.url);
+            let mut asked = agent.get(&request.url).extension(whose);
             for (name, value) in &request.headers {
                 asked = asked.header(name.as_str(), value.as_str());
             }

@@ -265,7 +265,10 @@ fn email_of(id_token: &str) -> Option<String> {
 /// the keyring.
 pub fn finish(sign_in: SignIn, client_id: &str, client_secret: &str, email: &str, stop: &AtomicBool) -> Result<Grant, SyncError> {
     let purpose = sign_in.purpose;
-    let code = wait_for_code(&sign_in, Duration::from_secs(300), stop)?;
+    let opened = std::time::Instant::now();
+    let code = wait_for_code(&sign_in, Duration::from_secs(300), stop);
+    crate::passage::page(&sign_in.url, email, opened, &code);
+    let code = code?;
     let answer = post(
         TOKEN,
         &[("client_id", client_id.trim()), ("client_secret", client_secret.trim()), ("code", &code), ("code_verifier", &sign_in.verifier), ("grant_type", "authorization_code"), ("redirect_uri", &sign_in.redirect)],

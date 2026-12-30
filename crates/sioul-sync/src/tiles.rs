@@ -8,8 +8,8 @@
 //! through Sioul's HTTP door (`http::agent`, its requests named `map-tiles`)
 //! and hands it back. So every system draws its maps with one TLS stack,
 //! Sioul's own (Qt has none on Android, where the tiles never loaded), and
-//! the tiles leave through the one door where the connection log is to
-//! write each request's line.
+//! the tiles leave through the one door, which writes each request's line in
+//! the connection log: the tile server's name, never which tile.
 //!
 //! It answers only `GET /<token>/<z>/<x>/<y>.png` within the map's bounds
 //! (`asked`): anything else gets a 404 and nothing is fetched. The tile
@@ -377,7 +377,7 @@ mod tests {
         answer.extend_from_slice(&picture);
         let (server, heads) = tile_server(answer);
         let heard = Arc::new(Mutex::new(Vec::new()));
-        let tiles = relay(server, &heard);
+        let tiles = relay(server.clone(), &heard);
         assert!(tiles.address().starts_with("http://127.0.0.1:"), "a port of the loopback");
         let (status, body) = get(&format!("{}3/4/2.png", tiles.address()));
         assert_eq!((status.as_str(), body.as_slice()), ("200 image/png", picture.as_slice()));
@@ -386,6 +386,11 @@ mod tests {
         assert!(asked_of_server[0].starts_with("GET /3/4/2.png HTTP/1.1\r\n"), "one GET of the tile's path: {}", asked_of_server[0]);
         assert!(asked_of_server[0].to_ascii_lowercase().contains(&format!("user-agent: {}\r\n", crate::suggest::AGENT.to_ascii_lowercase())), "Sioul's user agent: {}", asked_of_server[0]);
         assert_eq!(*heard.lock().unwrap(), [Some(Said::new("map-tiles"))], "named at the door");
+        // One line in the connection log: the server's name, never the tile, which says the place.
+        let host = server.trim_start_matches("http://").trim_end_matches('/').to_string();
+        let rows = sioul_core::connections::Log::here().rows(&sioul_core::connections::Asked { most: 20, host, ..Default::default() });
+        assert_eq!(rows.iter().map(|r| (r.line.part.as_str(), r.line.requests(), r.line.down, r.line.err.as_str())).collect::<Vec<_>>(), [("map-tiles", 1, picture.len() as u64, "")]);
+        assert!(!format!("{rows:?}").contains("3/4"), "never which tile: {rows:?}");
         // Not a tile of the relay's: refused, nothing asked of the server.
         let token = tiles.address().trim_end_matches('/').rsplit('/').next().unwrap().to_string();
         assert_eq!(get(&format!("{}3/4/2.png", tiles.address().replace(&token, "another"))).0, "404");
