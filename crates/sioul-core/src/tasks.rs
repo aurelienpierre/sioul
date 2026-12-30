@@ -3743,8 +3743,9 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
 /// once, not three times for each of its files (the reminders' minute read
 /// every task this way: about 3 000 `stat`s each minute at rest).
 pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
-    let mut tasks: Vec<Task> = lists_in(pass).iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
-    mark_all(&mut tasks);
+    let lists = lists_in(pass);
+    let mut tasks: Vec<Task> = lists.iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
+    mark_all_of(&mut tasks, &lists, pass);
     tasks
 }
 
@@ -3753,6 +3754,14 @@ pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
 /// the tasks as read (`elsewhere` back to false first), so that the kept
 /// index (`kept`) marks the same list the same way, however often.
 pub fn mark_all(tasks: &mut [Task]) {
+    let pass = crate::files::Pass::new();
+    mark_all_of(tasks, &lists_in(&pass), &pass);
+}
+
+/// `mark_all` over the task lists already found (`lists`; other calendars
+/// among them mark nothing), in a pass (`files::Pass`): the folders are not
+/// looked through again at each marking.
+pub fn mark_all_of(tasks: &mut [Task], lists: &[Collection], pass: &crate::files::Pass) {
     for task in tasks.iter_mut() {
         task.elsewhere = false;
     }
@@ -3768,7 +3777,7 @@ pub fn mark_all(tasks: &mut [Task]) {
     // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
     mark_given(tasks, &Me::here(), &children);
     // Nor one assigned to nobody in a list someone else shares with you.
-    let shared: std::collections::BTreeSet<String> = lists().iter().filter(|l| shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
+    let shared: std::collections::BTreeSet<String> = lists.iter().filter(|l| l.holds("VTODO") && l.shared_by_in(pass).is_some()).map(|l| format!("{}/{}", l.account, l.id)).collect();
     mark_yours(tasks, &shared, &children);
 }
 

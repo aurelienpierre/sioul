@@ -467,9 +467,10 @@ pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
     let text = match crate::files::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        // Not read at all (the disk, the sealed store), nor known to be no text: `set_aside_unread_in` tells them apart.
         Err(e) => {
             eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
-            return Err(UNREAD.into());
+            return Err(if crate::files::read(&path).is_ok() { UNREAD.into() } else { UNREAD_NOW.into() });
         }
     };
     toml::from_str(&text).map(Some).map_err(|e| {
@@ -483,6 +484,10 @@ pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
 /// it, and Stop sets it aside, its file kept (`set_aside_unread_in`).
 pub const UNREAD: &str = "The timer running could not be read: nothing was written over it. Stop the timer to set it aside (its file is kept), then start again.";
 
+/// What is said of a session file that could not be read at all (the disk, the sealed store): it
+/// may read fine in a moment, so Stop moves nothing either.
+pub const UNREAD_NOW: &str = "The timer running could not be read just now: nothing was changed. Try again in a moment.";
+
 /// A session file whose bytes were read and do not parse, set aside under
 /// another name beside the time's folder (`unread_aside`), its bytes kept
 /// whole, so that a Start goes through and nothing of it is lost: by Stop,
@@ -494,21 +499,22 @@ pub const UNREAD: &str = "The timer running could not be read: nothing was writt
 pub fn set_aside_unread_in(dir: &Path, now: i64) -> Result<Option<PathBuf>, String> {
     let path = running_path(dir);
     crate::filelock::with_lock(&path, || {
-        let text = match crate::files::read_to_string(&path) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            // Read, but no text: bytes that do not parse either.
-            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => None,
-            Err(e) => {
-                eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
-                return Err(UNREAD.into());
-            }
+        // Its bytes, never its text: a sealed store's damage and bytes that are no text are one
+        // kind of error once read as text, and the damaged may read fine a second later.
+        let not_now = |e: std::io::Error| {
+            eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
+            UNREAD_NOW.to_string()
         };
-        if text.is_some_and(|t| toml::from_str::<Running>(&t).is_ok()) {
+        let bytes = match crate::files::read(&path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(not_now(e)),
+        };
+        if std::str::from_utf8(&bytes).is_ok_and(|t| toml::from_str::<Running>(t).is_ok()) {
             return Ok(None);
         }
         let aside = unread_aside(dir, now);
-        crate::files::rename(&path, &aside).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::files::rename(&path, &aside).map_err(not_now)?;
         Ok(Some(aside))
     })
 }
@@ -936,12 +942,17 @@ mod tests {
         std::fs::write(running_path(&dir), broken).unwrap();
         assert_eq!(set_aside_unread_in(&dir, start + 1000), Ok(Some(unread_aside(&dir, start + 1000))));
         assert_eq!(running_read_in(&dir), Ok(None));
+        // Bytes that are no text: read, set aside as well.
+        std::fs::write(running_path(&dir), [0xff, 0xfe, 0x00]).unwrap();
+        assert_eq!(running_read_in(&dir), Err(UNREAD.to_string()), "Stop sets it aside: said so");
+        assert_eq!(set_aside_unread_in(&dir, start + 1050), Ok(Some(unread_aside(&dir, start + 1050))));
         // A file that could not be read at all (here a folder in its place): refused, moved nowhere.
         std::fs::create_dir_all(running_path(&dir)).unwrap();
-        assert_eq!(set_aside_unread_in(&dir, start + 1100), Err(UNREAD.to_string()));
+        assert_eq!(running_read_in(&dir), Err(UNREAD_NOW.to_string()), "never told to press Stop, which would refuse too");
+        assert_eq!(set_aside_unread_in(&dir, start + 1100), Err(UNREAD_NOW.to_string()));
         assert!(running_path(&dir).is_dir() && !unread_aside(&dir, start + 1100).exists(), "a read error moves nothing");
         std::fs::remove_dir_all(&dir).unwrap();
-        for at in [start + 700, start + 1000] {
+        for at in [start + 700, start + 1000, start + 1050] {
             std::fs::remove_file(unread_aside(&dir, at)).unwrap();
         }
     }

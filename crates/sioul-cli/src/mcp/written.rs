@@ -371,7 +371,10 @@ fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<Vec<PathBuf>, St
 }
 
 /// The attachments as rendered, as data: each with its line in the person's words.
+/// A paper or a letter kept from agents since is not named (`filed::attached_from`).
 fn attachments_of(s: &Session, rendered: &letter::Rendered) -> Value {
+    let named = rendered.attachments.iter().any(|l| l.from.starts_with("sioul:"));
+    let consent = named.then(|| access::of(s, &Loaded::read(&s.config)));
     json!(
         rendered
             .attachments
@@ -379,6 +382,9 @@ fn attachments_of(s: &Session, rendered: &letter::Rendered) -> Value {
             .map(|l| {
                 let mut v = serde_json::to_value(l).unwrap_or(Value::Null);
                 v["said"] = json!(l.say(&s.tr, &rendered.paper));
+                if let Some(consent) = &consent {
+                    v["from"] = json!(super::filed::attached_from(&l.from, consent));
+                }
                 v
             })
             .collect::<Vec<_>>()

@@ -307,7 +307,7 @@ pub(super) fn appointment_given(key: &str, value: &Value) -> Result<Option<(Date
 pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -> Map<String, Value> {
     let r = &letter.reading;
     let (sent_on, sent_how, tracking, attachments) = match sioul_core::letter::written::read(all, letter) {
-        Ok((header, _)) if !letter.markdown.is_empty() => (header.sent, header.how, header.tracking, attachments_listed(&header.attachments)),
+        Ok((header, _)) if !letter.markdown.is_empty() => (header.sent, header.how, header.tracking, attachments_listed(&header.attachments, consent)),
         _ => (String::new(), String::new(), String::new(), json!([])),
     };
     let task = Some(links::task_uri(&letter.task)).filter(|uri| !letter.task.is_empty() && consent.allows(uri)).unwrap_or_default();
@@ -345,13 +345,19 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
     fields.into_iter().map(|(key, value)| (key.to_string(), value)).collect()
 }
 
+/// Where an attachment was copied from, as an agent reads it: "" for a paper or a letter kept
+/// from agents since, which is never named.
+pub(super) fn attached_from(from: &str, consent: &Consent) -> String {
+    if from.starts_with("sioul:") && !consent.allows(from) { String::new() } else { from.to_string() }
+}
+
 /// A written letter's attachments as its header lists them, in the order
 /// they print: each its file (beside the letter's source, as
 /// `<letter>.attached.<file>`), where it was copied from, and its options;
 /// read from the header alone, nothing laid out (`render_letter` adds what a
 /// rendering knows: kinds, pages, sizes).
-fn attachments_listed(attachments: &[sioul_core::letter::attach::Attachment]) -> Value {
-    json!(attachments.iter().map(|a| json!({ "file": a.file, "from": a.from, "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>())
+fn attachments_listed(attachments: &[sioul_core::letter::attach::Attachment], consent: &Consent) -> Value {
+    json!(attachments.iter().map(|a| json!({ "file": a.file, "from": attached_from(&a.from, consent), "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>())
 }
 
 /// Each letter field with the named argument of `update_letter` that writes it.

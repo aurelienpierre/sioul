@@ -132,7 +132,12 @@ impl Collection {
     /// unknown. Its server's word first (`State::owned`, `DAV:owner` against
     /// your principal), else Nextcloud's name; never a guess on its title.
     pub fn shared_by(&self) -> Option<String> {
-        let state = State::load(&self.state_path());
+        self.shared_by_in(&crate::files::Pass::new())
+    }
+
+    /// `shared_by`, in a pass (`files::Pass`).
+    pub fn shared_by_in(&self, pass: &crate::files::Pass) -> Option<String> {
+        let state = State::load_in(&self.state_path(), pass);
         let shown = Some(state.owner_name.trim().to_string()).filter(|n| !n.is_empty());
         match (state.owned, owner_named(&self.id)) {
             (Some(true), _) | (None, None) => None,

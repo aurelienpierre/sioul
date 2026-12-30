@@ -1433,7 +1433,7 @@ impl Kept {
                 }
             }
             // Marked as the whole list says, then what waits to be deleted left out (as `work::read_loaded`).
-            crate::tasks::mark_all(&mut tasks);
+            crate::tasks::mark_all_of(&mut tasks, &self.calendars, &crate::files::Pass::new());
             tasks.retain(|t| !hidden.contains(Path::new(&t.key)));
             events.retain(|e| !hidden.contains(Path::new(&e.key)));
             self.made_tasks = Some((tasks, events));

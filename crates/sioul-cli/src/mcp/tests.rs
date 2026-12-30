@@ -7692,6 +7692,16 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     let with_paper = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": ["card.png", { "add": paper }] }));
     assert_ne!(with_paper["isError"], true, "{with_paper}");
     assert_eq!(with_paper["structuredContent"]["attachments"][1]["from"].as_str(), Some(paper.as_str()), "{with_paper}");
+    // The papers kept from agents since: the letter reads as before, the paper no longer named.
+    let papers_off = home.root.join("config/sioul/attached-papers-off.toml");
+    write_config_with(&papers_off, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.papers", "\"off\"");
+    let mut later = Server::new(&papers_off, "en");
+    let got = call(&mut later, "get_letter", json!({ "letter": address }));
+    assert_eq!(got["structuredContent"]["fields"]["attachments"][1]["from"], "", "{got}");
+    let rendered = call(&mut later, "render_letter", json!({ "letter": address }));
+    assert_eq!(rendered["structuredContent"]["attachments"][1]["from"], "", "{rendered}");
+    assert!(!got.to_string().contains(&paper) && !rendered.to_string().contains(&paper), "named nowhere");
+    drop(later);
     // Refused, nothing changed.
     let before = std::fs::read_to_string(&source).unwrap();
     for wrong in [json!([{ "add": "sioul:letter/zeugma-letter" }]), json!([{ "add": "form.pdf" }]), json!(["nothing.pdf"]), json!([{ "file": "card.png", "add": form }]), json!([{ "add": inbox.join("note.txt").display().to_string() }]), json!([{ "file": "card.png", "turn": 45 }])] {

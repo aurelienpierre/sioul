@@ -184,8 +184,8 @@ msgstr "++f5++"
 #. cell
 #: docs/guide/first-steps.md:46
 msgctxt "column: What they do"
-msgid "Refresh everything"
-msgstr "Tout actualiser"
+msgid "[Refresh everything](accounts.md#refresh-everything)"
+msgstr "[Tout actualiser](accounts.md#refresh-everything)"
 
 #. cell
 #: docs/guide/first-steps.md:47
@@ -922,6 +922,10 @@ msgstr "[Les notifications et « Ne pas déranger »](notifications.md) : 
 #: docs/guide/first-steps.md:258
 msgid "[Works with](compatibility.md): the servers, apps and systems Sioul works with, and how far each was tried."
 msgstr "[Fonctionne avec](compatibility.md) : les serveurs, les applications et les systèmes avec lesquels Sioul fonctionne, et jusqu’où chacun a été essayé."
+
+#~ msgctxt "column: What they do"
+#~ msgid "Refresh everything"
+#~ msgstr "Tout actualiser"
 
 #~ msgid "  [![Sioul's window: across the top, its title bar, the status line with the door that says what now is for, a line of news, the sound button, the weather, and apart at its end Too much, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places, the Porch first and marked as the one shown, and at the bottom, Work done and Day done, before sleep, then Accounts, Rules, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")"
 #~ msgstr "  [![La fenêtre de Sioul : en haut, sur toute la largeur, sa barre de titre, la ligne d’état avec la porte qui dit à quoi sert maintenant, une ligne de nouvelles, le bouton des sons, la météo, et à part, à son extrémité, C’est trop, puis les boutons de la fenêtre ; à gauche, une étroite colonne d’icônes, Nouveau (un plus), puis les lieux, le Porche en premier et marqué comme celui affiché, et en bas, Travail fini et Journée finie, avant de dormir, puis Comptes, Règles, Paramètres et Tout actualiser ; à droite, le Porche.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")"

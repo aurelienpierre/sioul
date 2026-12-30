@@ -861,8 +861,8 @@ msgstr "**Laissés de côté** : les fichiers cachés, tout ce dont le nom com
 
 #. item
 #: docs/guide/sharing.md:212
-msgid "**When**: every two minutes while Sioul is open, every five minutes in the background on a phone (with the rest of the sharing), every fifteen on mobile data or a slow line, and at once after you change the setting. On mobile data, a file of a megabyte or more waits for another connection."
-msgstr "**Quand** : toutes les deux minutes quand Sioul est ouvert, toutes les cinq minutes en arrière-plan sur un téléphone (avec le reste du partage), toutes les quinze sur des données mobiles ou une connexion lente, et tout de suite après un changement du réglage. Sur des données mobiles, un fichier d’un mégaoctet ou plus attend une autre connexion."
+msgid "**When**: every two minutes while Sioul is open, every five minutes in the background on a phone (with the rest of the sharing), every fifteen on mobile data or a slow line, and at once after you change the setting or choose **Refresh everything**. On mobile data, a file of a megabyte or more waits for another connection."
+msgstr "**Quand** : toutes les deux minutes quand Sioul est ouvert, toutes les cinq minutes en arrière-plan sur un téléphone (avec le reste du partage), toutes les quinze sur des données mobiles ou une connexion lente, et tout de suite après un changement du réglage ou quand vous choisissez **Tout actualiser**. Sur des données mobiles, un fichier d’un mégaoctet ou plus attend une autre connexion."
 
 #. heading
 #: docs/guide/sharing.md:214

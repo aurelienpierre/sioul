@@ -18,7 +18,23 @@ What each part needs from a server or another program, feature by feature: [Work
 
 ## Since 0.7.1, on main only {#since-the-release}
 
-Nothing yet: when this page was checked, `main` was 0.7.1.
+These changes are on `main` and come with the next version; whether each was tried for real is not on record.
+
+- **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
+- **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
+- **The night your watch measured** is used for a night you said nothing of ([Health](health.md#your-watch)).
+- **Agendas** say whose each is, who sees it and what its server lets you do, on one row each ([Agenda](agenda.md#several-agendas)).
+- **The day's tasks**: household chores are laid first in the hours set for them; a task that today gives no time says why; what was asked for an earlier day stays on today's page, with a filter to show it, hide it or see it alone ([Tasks](tasks.md#the-day)).
+- **Errands go together by place**, with the time to get there and back around them ([Tasks](tasks.md#the-day)).
+- **What comes before an appointment** cannot wait, by itself; it is set aside when the appointment is cancelled or deleted, and comes back with it ([Tasks](tasks.md#a-task-before-an-event)).
+- **Wake up at…** names the morning it is for, and said in the morning it is the next night's ([Health](health.md#the-wake-up-alarm)).
+- **Refresh everything** asks every server, and tries again what one had refused ([Your accounts](accounts.md#refresh-everything)).
+- **Every card's details** are laid out alike: its type with its icon, one height for the fields.
+- **AI agents on a profile from before 15 December 2026**: the Porch says once what they still reach, and opens their settings ([An AI agent](ai-agent.md)).
+- **The invoices of a long history**, brought by an extension, all get their PDF.
+- **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
+- **At rest**, the window and the phone do less work: what is new from another device is read once.
+- **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}
 
@@ -78,7 +94,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 | [Do not disturb](notifications.md#do-not-disturb-on-every-device) on every device | yes | yes | from a computer to an Android phone (7 and 8 October 2026) | — |
 | Do-not-disturb by its reasons, and series paused on holidays, kept as rules alike on every device | yes | yes | unknown | the tests |
 | [Free time and Too much](pauses.md) (until 15 December 2026, Pause) | yes | yes | unknown; the phone's tile never tried | — |
-| [Sleep noted](health.md#sleep-noted), shown to a doctor in large type | yes | yes | unknown | the tests |
+| [Sleep noted](health.md#sleep-noted), shown to a doctor in large type | yes | yes, without the night a watch measured | unknown | the tests |
 | On a phone, one quiet card while a meal, a nap or the night is at its time ([Health](health.md#going-to-bed-getting-up)) | yes | yes | unknown | the tests |
 | [Calls](calls.md) screened on an Android phone | yes | yes | not yet on a phone | Java checks on a computer |
 | Other apps' notifications held on an Android phone | yes | yes | on a phone (8 October 2026) | — |
@@ -96,7 +112,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 |---|---|---|---|---|
 | [Budgets](budgets.md), bank accounts and your bank's exports | yes | yes | unknown | the tests |
 | [Projects, time and invoices](time.md), with Factur-X | yes | yes | unknown | each country's invoices checked by an outside validator (Mustang) in the tests |
-| Clients as things of their own, sealed on a computer's disk | yes | yes | unknown | — |
+| Clients as things of their own, sealed on a computer's disk | yes | yes, without the [Clients page and the files](client-files.md) | unknown | — |
 | [Papers](papers.md), and their renewals | yes | yes | unknown | — |
 | [Supplies](supplies.md), and tasks made from a shop's mail | yes | yes | unknown | — |
 | A supply's items (each lot or box that came in), its code read from an image or a phone's camera | yes | yes | unknown | the tests |

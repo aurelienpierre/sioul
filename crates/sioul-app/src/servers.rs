@@ -784,26 +784,32 @@ fn sharing_json(agenda: &Agenda, sharing: &Sharing, said: &str) -> String {
     json(&serde_json::json!({ "line": sharing_line(agenda, sharing), "sharer": sharing.sharer, "people": sharing.people, "link": sharing.link, "links": sharing.links, "note": note, "said": said, "problem": "" }))
 }
 
+/// Who a share is with, by the last part of its address, as Undo and its line name them.
+fn named(who: &str) -> String {
+    who.rsplit(['/', ':']).next().unwrap_or(who).to_string()
+}
+
 /// Reads or changes an agenda's sharing in a thread of its own; its answer
 /// comes as `agenda_shared(id, JSON)`. Taking a share back is said with Undo
 /// (it shares again); a public link turned on says once what anyone with it sees.
 pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: Change) {
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
     crate::spawn_named("servers", move || {
-        // Who it was shared with, and how, read first, to share it again on Undo.
+        // Who it was shared with, and how, read first, to share it again on Undo. Not read (the
+        // network): the share is taken back all the same, said with no Undo, which would guess
+        // the access and could give more than was there.
         let undo = match &change {
-            Change::Unshare(who) => {
-                let before = ask(&id, &Change::Read).ok().and_then(|(_, s)| s.people.into_iter().find(|p| p.id == *who));
-                let (access, group, role) = before.map_or((Access::Read, false, String::new()), |p| (p.access, p.group, p.role));
-                let name = who.rsplit(['/', ':']).next().unwrap_or(who).to_string();
-                Some((if group { format!("group:{name}") } else { name }, access, role))
-            }
+            Change::Unshare(who) => ask(&id, &Change::Read).ok().and_then(|(_, s)| s.people.into_iter().find(|p| p.id == *who)).map(|p| {
+                let name = named(who);
+                (if p.group { format!("group:{name}") } else { name }, p.access, p.role)
+            }),
             _ => None,
         };
         let answer = match ask(&id, &change) {
             Ok((agenda, mut now)) => {
                 name_by_cards(&mut now, &crate::work::loaded_known(&shared).unwrap_or_default().contacts);
                 let said = match &change {
+                    Change::Unshare(who) if undo.is_none() => say("agenda-unshared", &[("who", named(who))]),
                     Change::Link(true) => tr().text(if now.sharer == Sharer::Google { "agenda-link-google-sees" } else { "agenda-link-nextcloud-sees" }, None),
                     _ => String::new(),
                 };

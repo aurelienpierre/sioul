@@ -182,7 +182,7 @@ impl OAuth {
     pub(crate) fn smtp_refused(self, refusal: &str) -> Option<SyncError> {
         match self {
             OAuth::Google => None,
-            OAuth::Microsoft { .. } => crate::microsoft::smtp_refused(refusal),
+            OAuth::Microsoft { personal } => crate::microsoft::smtp_refused(personal, refusal),
         }
     }
 

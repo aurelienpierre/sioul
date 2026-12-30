@@ -114,6 +114,9 @@ pub const NOT_CONNECTED_PERSONAL: &str = "sync-said-microsoft-not-connected-pers
 pub const NOT_CONNECTED_WORK: &str = "sync-said-microsoft-not-connected-work";
 /// The organisation switched off sending by mail programs (Authenticated SMTP).
 pub const SMTP_OFF: &str = "sync-said-microsoft-smtp-off";
+/// The same refusal on a personal account (Outlook.com): no organisation nor administrator, and
+/// no setting of the person's that changes it (reported for new accounts since 2026).
+pub const SMTP_OFF_PERSONAL: &str = "sync-said-microsoft-smtp-off-personal";
 /// An account signed in with Microsoft whose configuration names another server: nothing sent there.
 pub const OTHER_HOST: &str = "sync-said-microsoft-other-host";
 /// The mailbox did not open with the account Microsoft's page signed in (that account follows).
@@ -1101,10 +1104,11 @@ pub(crate) fn not_connected(personal: bool, refusal: &str) -> Option<SyncError> 
 }
 
 /// Microsoft's SMTP refusal that no token changes: Authenticated SMTP
-/// switched off for the organisation or the mailbox (`5.7.139`).
-pub(crate) fn smtp_refused(refusal: &str) -> Option<SyncError> {
+/// switched off for the organisation or the mailbox (`5.7.139`), a personal
+/// account's said as Outlook.com's own doing.
+pub(crate) fn smtp_refused(personal: bool, refusal: &str) -> Option<SyncError> {
     let off = refusal.contains("5.7.139") || refusal.to_ascii_lowercase().contains("smtpclientauthentication is disabled");
-    off.then(|| SyncError::Said(SMTP_OFF, refusal.trim().to_string()))
+    off.then(|| SyncError::Said(if personal { SMTP_OFF_PERSONAL } else { SMTP_OFF }, refusal.trim().to_string()))
 }
 
 #[cfg(test)]
@@ -1694,11 +1698,17 @@ mod tests {
         assert_eq!(not_connected(false, "user is authenticated but not connected"), Some(SyncError::Said(NOT_CONNECTED_WORK, "user is authenticated but not connected".into())));
         assert_eq!(not_connected(true, "AUTHENTICATE failed."), None);
         let off = "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant. Visit https://aka.ms/smtp_auth_disabled for more information.";
-        assert_eq!(smtp_refused(off), Some(SyncError::Said(SMTP_OFF, off.into())));
-        assert_eq!(smtp_refused("535 5.7.3 Authentication unsuccessful"), None);
+        assert_eq!(smtp_refused(false, off), Some(SyncError::Said(SMTP_OFF, off.into())));
+        assert_eq!(smtp_refused(false, "535 5.7.3 Authentication unsuccessful"), None);
+        let own = "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Mailbox. Visit https://aka.ms/smtp_auth_disabled for more information.";
+        assert_eq!(smtp_refused(true, own), Some(SyncError::Said(SMTP_OFF_PERSONAL, own.into())));
         // Said in both languages, with what to do.
         let en = sioul_core::i18n::Translator::new("en");
         assert!(SyncError::Said(SMTP_OFF, off.into()).sentence(&en, "work").contains("administrator"));
+        for language in ["en", "fr"] {
+            let said = SyncError::Said(SMTP_OFF_PERSONAL, own.into()).sentence(&sioul_core::i18n::Translator::new(language), "home");
+            assert!(said.contains("Outlook.com") && !said.contains("organisation") && !said.contains("dministrat"), "a personal account has none: {said}");
+        }
         assert!(SyncError::Said(NOT_CONNECTED_PERSONAL, String::new()).sentence(&en, "home").contains("IMAP"));
         // Only Microsoft's servers, named exactly, are given a token.
         assert!(is_imap_host("outlook.office365.com") && is_imap_host("Outlook.Office365.com"));

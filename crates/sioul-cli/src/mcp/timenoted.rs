@@ -369,8 +369,11 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // Stop over a session file that does not read: set aside beside it, its bytes kept, so that a Start goes through.
     if action == "stop" && timelog::running_read_in(&dir).is_err() {
-        timelog::set_aside_unread_in(&dir, now)?;
-        let text = said(s.say("agent-timer-unread-set-aside", &[]), changes_since(&dir, &before));
+        let aside = timelog::set_aside_unread_in(&dir, now)?;
+        // The copy beside the folder goes in the same Undo as the file put back.
+        let mut files = changes_since(&dir, &before);
+        files.extend(aside.map(|path| FileChange::of(&path, None)).filter(|c| c.after.is_some()));
+        let text = said(s.say("agent-timer-unread-set-aside", &[]), files);
         return Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": Value::Null }) });
     }
     let Some(running) = running else {
