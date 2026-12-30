@@ -114,7 +114,10 @@
 #   once for each plugging, the key powered off and given back.
 # - DoseAlarmsCheck: what Android holds of the doses' alarms (DoseAlarms.Plan):
 #   two processes handing in either order from one record, a dose asked again
-#   at waking kept, a past one never armed left alone, a first hand arming again.
+#   at waking kept, a past one never armed left alone, a first hand arming again;
+#   and the repeats: a dose reminded and still listed keeps its alarm at its
+#   next repeat, one no longer listed is cancelled, a repeat of a dose long
+#   past is armed, and a repeat's reminder sounds again over the one shown.
 # - CcidCheck: Ccid.java (the key plugged in) against a stand-in reader: the
 #   messages' bytes and sequence numbers, packets and the zero-length one,
 #   answers across transfers, a key waiting for a touch (time extensions),
