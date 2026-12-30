@@ -6320,6 +6320,13 @@ pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
     crate::work::show_work(qt, shared);
     show_health(qt, shared);
     crate::share::exchange(qt, shared);
+    // The takes tied to that meal moved with it: their alarms on a phone, and their
+    // reminders here, follow at once, not a minute late.
+    if sioul_core::medicine_extras::Extras::load_here().any_tie() {
+        crate::alarms::schedule(&shared.hours);
+        let (qt_tick, shared_tick) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("health-tick", move || tick(&qt_tick, &shared_tick));
+    }
     // What reaches you follows the meal's row: the system's do-not-disturb too.
     let hours_kept = shared.hours.clone();
     crate::spawn_named("everywhere", move || crate::everywhere::apply(&hours_kept));
@@ -6745,7 +6752,8 @@ fn late_said(dose: &sioul_core::health::Dose, knowledge: &Knowledge, now: i64, s
         Some(Late::Unconfirmed) => say("dose-doubt-unconfirmed", &[("when", moment_said(due))]),
         None => say("dose-doubt-other", &[("when", moment_said(since))]),
     };
-    let doubt = doubt_unread_with(knowledge, due, since, now, None, Some(&late));
+    let (looked_from, opened_from) = dose.doubt_times(since);
+    let doubt = doubt_unread_with(knowledge, looked_from, opened_from, now, None, Some(&late));
     (say("dose-check-title", &[("dose", named(dose))]), format!("{}. {doubt}", dose.at.strftime("%H:%M")))
 }
 
@@ -6850,8 +6858,118 @@ impl sioul_sync::notify::DoseRecord for DoseNotes {
     fn settled(&mut self) -> bool {
         let _held = state_held();
         let state = record();
+        state.taken.contains_key(&self.key) || state.not_taken.contains_key(&self.key) || sioul_core::doses::answered(&self.key, &state, &records()) != Answered::Open || repeated_at(&self.key) > 0
+    }
+}
+
+/// This computer's latest repeat of each dose in this run, by the dose's
+/// key (Unix seconds; `i64::MAX` once its repeats are over: answered, or
+/// the next dose of its medicine due). A notice of the dose shown before it
+/// is taken away by its own thread (`DoseRecord::settled`, looked at each
+/// half minute): a repeat takes the place of the notice before it, never
+/// stacks on it, and none stays once the repeats are over.
+static REPEATED: std::sync::Mutex<std::collections::BTreeMap<String, i64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// `REPEATED` for the dose `key`; 0 for none.
+fn repeated_at(key: &str) -> i64 {
+    REPEATED.lock().ok().and_then(|repeated| repeated.get(key).copied()).unwrap_or(0)
+}
+
+/// A repeat of `key` noted at `at` (`REPEATED`), the doses of more than two days ago let go.
+fn note_repeated(key: &str, at: i64) {
+    if let Ok(mut repeated) = REPEATED.lock() {
+        let oldest = Timestamp::now().as_second() - sioul_core::dose_repeats::KEPT;
+        repeated.retain(|key, _| due_of(key).is_some_and(|due| due > oldest));
+        repeated.insert(key.to_string(), at);
+    }
+}
+
+/// A dose's repeat as its notice's thread asks of it
+/// (`sioul_sync::notify::DoseRecord`): nothing shared is written, a repeat
+/// being this device's own (`dose_repeats::Repeats`); it goes once, in its
+/// own words, unless the dose was answered meanwhile, and is taken away
+/// once the dose is answered anywhere read here, or once a later repeat
+/// took its place (`REPEATED`).
+struct RepeatNotes {
+    key: String,
+    /// When this repeat was made.
+    at: i64,
+}
+
+impl sioul_sync::notify::DoseRecord for RepeatNotes {
+    fn going(&mut self, going: sioul_sync::notify::Going) -> sioul_sync::notify::Say {
+        // The first: the tick decided it a moment ago, and holds the record's lock (never taken again here).
+        match going {
+            sioul_sync::notify::Going::First => sioul_sync::notify::Say::Own,
+            sioul_sync::notify::Going::Late(_) if self.settled() => sioul_sync::notify::Say::Nothing,
+            sioul_sync::notify::Going::Late(_) => sioul_sync::notify::Say::Own,
+        }
+    }
+
+    fn refused(&mut self) {}
+
+    fn shown(&mut self) {}
+
+    fn unshown(&mut self) {}
+
+    fn pause(&mut self, _until: i64) -> bool {
+        false
+    }
+
+    fn over(&mut self) {}
+
+    fn settled(&mut self) -> bool {
+        if repeated_at(&self.key) > self.at {
+            return true;
+        }
+        let _held = state_held();
+        let state = record();
         state.taken.contains_key(&self.key) || state.not_taken.contains_key(&self.key) || sioul_core::doses::answered(&self.key, &state, &records()) != Answered::Open
     }
+}
+
+/// A dose reminded again on this computer (docs/health.md, "Reminded
+/// again"): one notice in a repeat's words (`dose_repeats::body`: its time,
+/// when it was first reminded, the doubt first when another device may hold
+/// an answer), with « Taken », or « Taken… » past the half hour, when it
+/// was taken then being asked in the window. It takes the place of the
+/// notice before it (`note_repeated`). Its notice under way, for the minute
+/// to wait for with the others.
+#[allow(clippy::too_many_arguments)]
+fn repeat_shown(qt: &QtThread, shared: &Arc<Shared>, health: &Health, state: &HealthState, knowledge: &Knowledge, look: &sioul_core::dose_repeats::Look, last_known: bool, woken: Option<(i64, i64)>, now: &Zoned) -> sioul_sync::notify::Sending {
+    let dose = &look.dose;
+    let stamp = now.timestamp().as_second();
+    let due = dose.at.timestamp().as_second();
+    let (looked_from, opened_from) = dose.doubt_times(news_from(due, woken));
+    let doubt = doubt_unread_with(knowledge, looked_from, opened_from, stamp, None, None);
+    let first = look.first.map(|first| clock(first, now.time_zone())).unwrap_or_default();
+    let title = if doubt.is_empty() { named(dose) } else { say("dose-check-title", &[("dose", named(dose))]) };
+    let body = sioul_core::dose_repeats::body(tr(), &dose.at.strftime("%H:%M").to_string(), &first, &doubt);
+    let (title, body) = as_last_known(dose, title, body, last_known);
+    let body = match taken_lately(&dose.key, health, state, now) {
+        Some(said) => format!("{body} {said}"),
+        None => body,
+    };
+    let key = dose.key.clone();
+    let (qt_taken, shared_taken) = (qt.clone(), Arc::clone(shared));
+    let taken: Box<dyn FnOnce() + Send> = Box::new(move || {
+        // Pressed more than half an hour late: when it was taken is asked, in the window.
+        if is_late(&key) {
+            let _ = qt_taken.queue(move |mut sioul| sioul.as_mut().reminder_opened(QString::from("dose"), QString::default(), QString::from(&key)));
+            return;
+        }
+        let problem = set_taken(&shared_taken.hours, &key, true);
+        let problem = if problem.is_empty() { unmoved_note().unwrap_or_default() } else { problem };
+        if !problem.is_empty() {
+            tell(&qt_taken, &shared_taken, problem);
+        }
+        crate::share::exchange(&qt_taken, &shared_taken);
+    });
+    note_repeated(&dose.key, stamp);
+    let label = tr().text(if stamp - due > GRACE_MINUTES * 60 { "health-taken-when" } else { "health-taken" }, None);
+    // One try, in its own words: a repeat not shown is not made up for, its next slot comes.
+    let again = sioul_sync::notify::Again { end: std::time::Instant::now(), quiet: None, record: Box::new(RepeatNotes { key: dose.key.clone(), at: stamp }) };
+    sioul_sync::notify::remind_dose(&title, &body, (label, taken), again)
 }
 
 /// Whether a dose's reminder may still be shown: neither marked here (taken,
@@ -7005,6 +7123,8 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             }
             let due = dose.at.timestamp().as_second();
             let since = news_from(due, woken);
+            // A take tied to a meal: the doubt looks back from the earlier of its two times (`Dose::doubt_times`).
+            let (looked_from, opened_from) = dose.doubt_times(since);
             // Shown on a device, or answered anywhere read here: nothing to remind.
             if told_now.as_ref().is_some_and(|told| told.shown(&dose.key)) || sioul_core::doses::answered(&dose.key, &state, &answers) != Answered::Open {
                 continue;
@@ -7034,7 +7154,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
                     // Another device's notice sent and not known shown (two
                     // computers each keeping the doses, the sync slow): said first too.
                     let other = told_now.as_ref().and_then(|told| told.maybe_by(&dose.key, &me)).map(|(device, at)| say("dose-doubt-maybe", &[("name", device_word(&named_by(&knowledge, &device), tr())), ("when", moment_said(at))]));
-                    let doubt = doubt_unread_with(&knowledge, due, since, stamp, None, other.as_deref());
+                    let doubt = doubt_unread_with(&knowledge, looked_from, opened_from, stamp, None, other.as_deref());
                     if !doubt.is_empty() && other.is_none() && stamp + 60 < since + first_wait(alarms) {
                         continue;
                     }
@@ -7051,7 +7171,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
                     let reasons: Vec<String> = untold.into_iter().chain((!elsewhere.is_empty()).then(|| elsewhere_said(&elsewhere, since, tr()))).collect();
                     // Never plain: not its first (the seventh review's C2); none to name, said all the same.
                     let first = if reasons.is_empty() { say("dose-doubt-other", &[("when", moment_said(since))]) } else { joined(reasons, tr()) };
-                    let doubt = doubt_unread_with(&knowledge, due, since, stamp, None, Some(&first));
+                    let doubt = doubt_unread_with(&knowledge, looked_from, opened_from, stamp, None, Some(&first));
                     (say("dose-check-title", &[("dose", named(&dose))]), format!("{}. {doubt}", dose.at.strftime("%H:%M")))
                 }
                 Plan::Late(why) => late_said(&dose, &knowledge, stamp, since, why),
@@ -7092,6 +7212,33 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             sending.push((dose.key.clone(), sioul_sync::notify::remind_dose(&title, &body, (tr().text("health-taken", None), taken), again)));
         }
     }
+    // A dose reminded and not answered is reminded again, every so many minutes as its medicine
+    // says, until it is answered, the next dose of its medicine falls due, or twelve hours
+    // passed (`dose_repeats`): by the computer that keeps the doses and has settled, as the
+    // first reminder; never while you sleep or a pause holds the doses, whatever « Doses
+    // during sleep » says (`hours::repeats_wait`). Each slot is tried once, noted in this
+    // device's own memory, shown or not. On a phone, Android's alarm asks (`alarm_decide`).
+    let mut repeating: Vec<sioul_sync::notify::Sending> = Vec::new();
+    if !cfg!(target_os = "android") {
+        use sioul_core::dose_repeats::{Decision, Repeats, Stop};
+        let memory_path = Repeats::default_path();
+        let memory = Repeats::load(&memory_path);
+        let until = crate::hours::repeats_wait(&shared.hours);
+        for look in sioul_core::dose_repeats::reminded_around(&health, &state, &answers, told_now.as_ref(), &memory, &now) {
+            match sioul_core::dose_repeats::held(look.decision, until) {
+                // Not while its first reminder goes this very minute.
+                Decision::Repeat if keeper.mine && keeper.settled && !sending.iter().any(|(key, _)| *key == look.dose.key) => {
+                    if let Err(e) = Repeats::note(&memory_path, &look.dose.key, stamp) {
+                        eprintln!("sioul: a dose's repeat: {e}");
+                    }
+                    repeating.push(repeat_shown(qt, shared, &health, &state, &knowledge, &look, last_known, woken, &now));
+                }
+                // Over: a notice of it still shown here is taken away (`REPEATED`).
+                Decision::Over(Stop::Answered | Stop::NextDose) if repeated_at(&look.dose.key) != i64::MAX => note_repeated(&look.dose.key, i64::MAX),
+                _ => {}
+            }
+        }
+    }
     // Doses due while Sioul ran nowhere, or whose reminder could not be shown:
     // asked about once, as a question on the past, after your other computers
     // were heard from (a dose marked there comes first), and only where you
@@ -7125,19 +7272,24 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     // the phone has; those made on this computer before move there, once.
     let target = errands_list(&health);
     let mut made: Vec<(String, String)> = Vec::new();
-    for errand in health.errands().into_iter().filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
+    // As the stock and the six presets make them (`healthsupplies::errands`): by the stock
+    // when it is counted, by the rhythm else; one task for the medicines of one prescription.
+    for errand in Stock::read().errands(&health, &|key| state.errands.contains_key(key), &now).into_iter().filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
         if state.errands.contains_key(&errand.key) {
             continue;
         }
         let title = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
         // Sioul's own mark makes it an errand on every device (`health::ERRAND`); its
         // category is a plain category the person may change, which means nothing to Sioul.
-        let edit = TaskEdit { title, start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, errand: Some(errand.kind.word().to_string()), ..TaskEdit::default() };
+        // Its note: the usual order, or one medicine a line (`Errand::note`).
+        let edit = TaskEdit { title, notes: errand.note.clone(), start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, errand: Some(errand.kind.word().to_string()), ..TaskEdit::default() };
         let task = match &target {
             Some(list) => work::create_task(qt, shared, &edit, list),
             None => work::no_list(),
         };
         if let Ok(uid) = task {
+            // The other medicines this one task stands for are recorded made with it (`Errand::also`).
+            made.extend(errand.also.iter().map(|also| (also.clone(), uid.clone())));
             made.push((errand.key, uid));
         }
     }
@@ -7182,12 +7334,20 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             sioul_sync::notify::Outcome::Gone => {}
         }
     }
+    // The repeats' first tries waited for the same way, so that each goes in its own words;
+    // what became of them is recorded nowhere shared.
+    for sent in repeating {
+        let _ = sent.outcome(deadline.saturating_duration_since(std::time::Instant::now()));
+    }
     let _held = state_held();
     // What this minute did, written over nothing anyone else wrote meanwhile.
     let problem = change(&shared.hours, |record| note_minute(record, &reminded, &unshown, &maybe, &made, stamp));
     if !problem.is_empty() && (!reminded.is_empty() || !unshown.is_empty() || !maybe.is_empty() || !made.is_empty()) {
         tell(qt, shared, problem);
     }
+    drop(_held);
+    // The medicines' stock follows the doses as this minute left them (`settle_stock`).
+    settle_stock();
 }
 
 #[cfg(test)]
