@@ -393,6 +393,35 @@ jobs:
           # The tray's QML module: said, not stopped on, as Linux desktops may carry their own.
           find AppDir -path '*/Qt/labs/platform/qmldir' | grep -q . || echo "::warning title=Tray::linuxdeploy left out the QML module Qt.labs.platform (the tray)"
           ls -la "$LDAI_OUTPUT"
+      # The AppImage started once with the Qt it carries, on a virtual X11 screen
+      # (linuxdeploy ships the X11 plugin, not the offscreen one), through the same
+      # `shell` picture steps as the Flatpak below. The runner's own Qt is taken off
+      # the library path: the AppImage has to do without it, as on anyone's computer.
+      - name: Start the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          set -o pipefail
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus
+          mkdir -p "$RUNNER_TEMP/start/home" "$RUNNER_TEMP/start/shots" && mkdir -m 700 -p "$RUNNER_TEMP/start/run"
+          status=0
+          env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QML_IMPORT_PATH -u QT_ROOT_DIR \
+              HOME="$RUNNER_TEMP/start/home" XDG_RUNTIME_DIR="$RUNNER_TEMP/start/run" QT_QPA_PLATFORM=xcb \
+              QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 SIOUL_DEMO=1 SIOUL_GRAB="$RUNNER_TEMP/start/shots" \
+              SIOUL_GRAB_STEPS=shell timeout 300 xvfb-run -a dbus-run-session -- ./Sioul-*-x86_64.AppImage 2>&1 | tee "$RUNNER_TEMP/start.log" || status=$?
+          if grep -E "failed to load component|Cannot assign to non-existent property|is not a type|version .Qt_6[^ ]* not found|error while loading shared libraries|Could not (find|load) the Qt platform plugin" "$RUNNER_TEMP/start.log"; then
+            echo "The AppImage does not start with the Qt it carries." >&2
+            exit 1
+          fi
+          # Nothing learnt about the window in this runner: said, the release goes on, as for the Flatpak.
+          if ! grep -q -E "sioul-perf|style: " "$RUNNER_TEMP/start.log"; then
+            echo "::warning::The AppImage could not be started in this runner (status $status): its window was not tried."
+            exit 0
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "The AppImage did not end its steps (status $status)." >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: package-appimage
