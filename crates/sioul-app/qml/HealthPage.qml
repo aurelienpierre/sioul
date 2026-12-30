@@ -13,7 +13,7 @@
 // under its list, or in a column of their own on a wide window
 // (MedicinesSection.qml); their forms open from there. What is set once
 // (where the errands go, the pause to move, the limit on chats) is behind the
-// ⚙; the usual meals, naps and night are in Settings ▸ Hours, and the page
+// ⚙, with how often a dose not marked is reminded again; the usual meals, naps and night are in Settings ▸ Hours, and the page
 // reads its days again when they change there (backend.rs, `save_needs`).
 // Nothing counts what was not done.
 
@@ -167,7 +167,7 @@ Item {
     // first time. The prescriptions it can come with as they are now: the
     // view coming again each minute leaves an open form alone.
     function editMedicine(medicine) {
-        medicineForm.now().edit(medicine, page.prescriptions, { meals: page.shown.meals })
+        medicineForm.now().edit(medicine, page.prescriptions, { meals: page.shown.meals, extras: page.shown.medicine_extras })
     }
 
     function editPrescription(prescription) {

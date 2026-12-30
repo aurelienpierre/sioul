@@ -2,8 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The Health page's settings (its ⚙), set once or rarely, made the first
-// time they open: where the pharmacy and renewal errands go, the pause to
-// move, the limit on chats. The usual meals, naps and night are Settings ▸
+// time they open: where the pharmacy and renewal errands go, how often a
+// dose not marked is reminded again (every medicine's, unless it says its
+// own), the pause to move, the limit on chats. The usual meals, naps and night are Settings ▸
 // Hours' alone, since every page reads the time now. The medicines and the prescriptions are the page's content,
 // changed there (MedicinesSection.qml), as is a day that differs, that day
 // only. On the right of the window, all of a phone's; Escape or a click
@@ -144,6 +145,30 @@ SafePopup {
                     whereKept: lists.map(l => l.kept || null)
                     currentIndex: Math.max(0, lists.findIndex(l => l.id === panel.shown.errands_list))
                     onActivated: index => panel.setting("errands_list", lists[index].id)
+                }
+            }
+
+            // A dose reminded and not marked: reminded again every 15 or 30 minutes, or never.
+            // Every medicine's, unless its own form says otherwise. Shown once Sioul says it.
+            RowLayout {
+                visible: panel.shown.repeat !== undefined
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("dose-repeat-default")
+                    wrapMode: Text.Wrap
+                    color: panel.theme.muted
+                }
+                PlainComboBox {
+                    readonly property var every: [15, 30, 0]
+
+                    objectName: "healthRepeat"
+                    model: [panel.sioul.textWith("dose-repeat-minutes", "minutes", "15"), panel.sioul.textWith("dose-repeat-minutes", "minutes", "30"), panel.sioul.text("dose-repeat-never")]
+                    currentIndex: Math.max(0, every.indexOf(panel.shown.repeat))
+                    Accessible.name: panel.sioul.text("dose-repeat-default")
+                    onActivated: index => panel.setting("repeat", every[index])
                 }
             }
 

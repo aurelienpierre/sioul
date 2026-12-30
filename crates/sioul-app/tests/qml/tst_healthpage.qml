@@ -9,7 +9,9 @@
 // press opening its supply's card; a take tied to a meal in words; « Lire une
 // boîte » opening the scan, the box's card, or « Cette boîte est : »; a
 // medicine's and a prescription's form given the settings' meals, a take's
-// tie saved with it. On a
+// tie saved with it; a medicine's reminders said again, whether it needs a
+// prescription to be bought and the days kept ahead; the ⚙'s default for
+// every medicine. On a
 // stand-in for Sioul that keeps what it is asked. Made-up days far ahead and
 // invented medicines. Run by tools/qml-test.sh.
 
@@ -74,6 +76,14 @@ Item {
             return "{}"
         }
         function papers() { return JSON.stringify({ families: [] }) }
+        // The ⚙'s settings as read, and each one set, [key, value].
+        property var settings: ({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] })
+        property var set: []
+        function healthSettings() { return JSON.stringify(mock.settings) }
+        function setHealth(key, value) {
+            mock.set = mock.set.concat([[key, value]])
+            return ""
+        }
         // A box read (`supplyAct("code-read")`), a supply tied or made (`"box-new"`): kept, answered by the test.
         property var acts: []
         function supplyAct(token, act, json) {
@@ -419,6 +429,108 @@ Item {
             compare(mock.saved[2].edit.takes, [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }])
             compare(Object.keys(mock.saved[2].edit).sort().join(" "), "days dose every from generic hours name paused prescription since strength takes time until", "nothing more sent than before")
             old.destroy()
+        }
+
+        // A medicine's form, where the page says the medicines' other settings are kept: «
+        // Rappeler encore » (every 15 or 30 minutes, once only, as the others); « Ordonnance
+        // nécessaire pour l’acheter », shown as it is read (unsaid, it follows the prescription
+        // chosen) and saved only as the person's own word; without one, « Garder d’avance », in
+        // days; one line while those settings have not joined the other devices. On a phone's
+        // width and a computer's form, nothing past the form's edge.
+        function test_a_medicine_s_form_sets_its_reminders_and_how_it_is_bought() {
+            const inForm = (form, name) => root.found(form.contentItem, c => c.objectName === name)[0]
+            for (const width of [412, 1500]) {
+                mock.saved = []
+                const page = makePage()
+                page.width = width
+                const view = JSON.parse(mock.healthView)
+                view.medicine_extras = { waiting: true }
+                view.prescriptions = [{ id: "rx-1", title: "Thyroid", prescriber: "", until: "", note: "", paper: "", next: [], covers: "", lines: [], medicines: [] }]
+                mock.healthView = JSON.stringify(view)
+                page.takeView()
+                tryCompare(page, "prescriptions", view.prescriptions)
+                // Without a prescription, nothing said of buying it: none needed, ten days kept ahead.
+                page.editMedicine(Object.assign(tiedMedicine(), { repeat: 30, needs_prescription: false, needs_prescription_said: false, ahead_days: 10 }))
+                const form = root.found(page, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+                tryVerify(() => form.opened, 2000)
+                const repeat = inForm(form, "medicineRepeat")
+                const needs = inForm(form, "medicineNeedsPrescription")
+                const ahead = inForm(form, "medicineAhead")
+                compare([repeat.visible, repeat.count, repeat.currentIndex, repeat.textAt(0), repeat.textAt(1), repeat.textAt(2), repeat.textAt(3)], [true, 4, 1, "dose-repeat-every:15", "dose-repeat-every:30", "dose-repeat-once", "dose-repeat-as-others"])
+                compare([needs.visible, needs.checked, needs.text, ahead.visible, ahead.value], [true, false, "medicine-needs-prescription", true, 10])
+                const waiting = inForm(form, "medicineExtrasWaiting")
+                compare([waiting.visible, waiting.text], [true, "medicine-extras-waiting"])
+                waitForRendering(form.contentItem)
+                for (const part of [repeat, needs, ahead, waiting])
+                    verify(part.mapToItem(form.contentItem, part.width, 0).x <= form.contentItem.width + 0.5, part.objectName + " within the form at " + width)
+                form.save()
+                compare([mock.saved[0].edit.repeat, mock.saved[0].edit.ahead_days, mock.saved[0].edit.needs_prescription], [30, 10, undefined], "whether it needs one: not her word, not saved")
+                // Once only; a prescription chosen: needed, unless said otherwise; then said.
+                page.editMedicine(Object.assign(tiedMedicine(), { repeat: 30, needs_prescription: false, needs_prescription_said: false, ahead_days: 10 }))
+                repeat.currentIndex = 2
+                const link = root.found(form.contentItem, c => c instanceof ComboBox && c.count === 2 && c.textAt(0) === "health-no-prescription")[0]
+                link.currentIndex = 1
+                compare([needs.checked, ahead.visible], [true, false], "with a prescription: needed, nothing kept ahead")
+                form.save()
+                compare([mock.saved[1].edit.repeat, mock.saved[1].edit.prescription, mock.saved[1].edit.needs_prescription], [0, "rx-1", undefined])
+                page.editMedicine(Object.assign(tiedMedicine(), { prescription: "rx-1", needs_prescription: true, needs_prescription_said: false, ahead_days: 0 }))
+                compare([repeat.currentIndex, needs.checked, ahead.visible], [3, true, false], "no repeat of its own: as the others")
+                mouseClick(needs)
+                compare([needs.checked, ahead.visible], [false, true], "prescribed, sold freely")
+                ahead.value = 30
+                form.save()
+                compare([mock.saved[2].edit.repeat, mock.saved[2].edit.needs_prescription, mock.saved[2].edit.ahead_days], [null, false, 30])
+                // Her word read back: shown as it is, whatever the prescription, and saved again.
+                page.editMedicine(Object.assign(tiedMedicine(), { prescription: "rx-1", repeat: 0, needs_prescription: false, needs_prescription_said: true, ahead_days: 30 }))
+                compare([repeat.currentIndex, needs.checked, ahead.visible, ahead.value], [2, false, true, 30])
+                form.save()
+                compare(mock.saved[3].edit.needs_prescription, false)
+                // A new medicine: as the others, none needed until a prescription is chosen.
+                page.editMedicine(null)
+                compare([repeat.currentIndex, needs.checked, ahead.value, form.medicineId], [3, false, 0, ""])
+                form.close()
+                // The page does not say they are kept: none of them shown.
+                delete view.medicine_extras
+                mock.healthView = JSON.stringify(view)
+                page.takeView()
+                page.editMedicine(tiedMedicine())
+                compare([repeat.visible, needs.visible, ahead.visible, waiting.visible], [false, false, false, false])
+                form.close()
+                page.destroy()
+            }
+        }
+
+        // The ⚙: « Rappeler une prise non notée », every medicine's unless it says its own: 15
+        // minutes, 30, or never, set in one choice. Not shown until Sioul says the setting.
+        function test_the_gear_sets_how_often_a_dose_not_marked_is_reminded() {
+            for (const width of [412, 1500]) {
+                mock.set = []
+                mock.settings = { movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [], repeat: 30 }
+                const page = makePage()
+                page.width = width
+                const panel = page.settingsPanel()
+                panel.open()
+                tryCompare(panel, "opened", true)
+                const repeat = root.found(panel.contentItem, c => c.objectName === "healthRepeat")[0]
+                compare([repeat.visible, repeat.count, repeat.currentIndex, repeat.textAt(0), repeat.textAt(1), repeat.textAt(2)], [true, 3, 1, "dose-repeat-minutes:15", "dose-repeat-minutes:30", "dose-repeat-never"])
+                compare(root.found(panel.contentItem, c => c.visible && c.text === "dose-repeat-default").length, 1)
+                waitForRendering(panel.contentItem)
+                verify(repeat.mapToItem(panel.contentItem, repeat.width, 0).x <= panel.contentItem.width + 0.5, "within the panel at " + width)
+                mock.settings = Object.assign({}, mock.settings, { repeat: 0 })
+                repeat.activated(2)
+                compare(mock.set, [["repeat", "0"]])
+                compare(repeat.currentIndex, 2, "read again")
+                repeat.activated(0)
+                compare(mock.set[1], ["repeat", "15"])
+                panel.close()
+                // An older reading, without it: not shown.
+                mock.settings = { movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] }
+                panel.open()
+                tryCompare(panel, "opened", true)
+                verify(!repeat.visible)
+                panel.close()
+                page.destroy()
+            }
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.

@@ -8,7 +8,12 @@
 // its own amount when it differs, and whether it goes with a meal:
 // TakesEditor.qml; every few days; every few
 // hours), until when, the prescription it comes with, paused for now; taken
-// out after one question. Made the first time it opens (HealthPage.qml).
+// out after one question. When the page says the medicines' other settings
+// are kept (`extras`): how often a dose not marked is reminded again (every
+// 15 or 30 minutes, once only, or as the others), whether a prescription is
+// needed to buy it (shown as it is read: unsaid, a medicine with a
+// prescription needs one), and, without one, how many days of stock to keep
+// ahead; one line while those settings have not joined the other devices. Made the first time it opens (HealthPage.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -27,6 +32,18 @@ SafeDialog {
     property var prescriptions: []
     // The settings' meals a take can be tied to, as they were when it opened; null: no tie offered.
     property var meals: null
+    // The medicines' other settings are kept ({waiting}: not yet on the other devices); null:
+    // none of them shown, nothing of them saved.
+    property var extras: null
+    // « Rappeler encore »: every 15 minutes, every 30, once only (0), as the others (null).
+    readonly property var repeats: [15, 30, 0, null]
+    // « Ordonnance nécessaire pour l’acheter », as read; said by the person (before, or in this
+    // form): unsaid, it follows the prescription chosen, and nothing of it is saved.
+    property bool needsRead: false
+    property bool needsSaid: false
+    property bool needsTouched: false
+    property bool needsOwn: false
+    readonly property bool needs: form.needsTouched ? form.needsOwn : form.needsSaid ? form.needsRead : link.currentIndex > 0
     property string medicineId: ""
     property string problem: ""
     readonly property var everies: ["day", "days", "hours"]
@@ -36,10 +53,18 @@ SafeDialog {
     signal saved
 
     // `medicine` as the page lists it, null for a new one; the prescriptions it can come with;
-    // what else the page knows ({meals}: the settings' meals), when it does.
+    // what else the page knows, when it does ({meals}: the settings' meals; {extras}: the
+    // medicines' other settings are kept).
     function edit(medicine, prescriptions, more) {
         form.prescriptions = prescriptions
         form.meals = more && Array.isArray(more.meals) ? more.meals : null
+        form.extras = more && more.extras ? more.extras : null
+        repeat.currentIndex = Math.max(0, form.repeats.indexOf(medicine && medicine.repeat !== undefined ? medicine.repeat : null))
+        form.needsRead = medicine ? medicine.needs_prescription === true : false
+        form.needsSaid = medicine ? medicine.needs_prescription_said === true : false
+        form.needsTouched = false
+        needsBox.checked = Qt.binding(() => form.needs)
+        ahead.value = medicine ? medicine.ahead_days || 0 : 0
         form.medicineId = medicine ? medicine.id : ""
         form.problem = ""
         medicineName.text = medicine ? medicine.name : ""
@@ -88,6 +113,14 @@ SafeDialog {
             until: until.date,
             prescription: link.currentIndex > 0 ? form.prescriptions[link.currentIndex - 1].id : "",
             paused: paused.checked
+        }
+        // The other settings, only where they are kept; whether it needs a prescription, only
+        // as the person's own word.
+        if (form.extras !== null) {
+            edit.repeat = form.repeats[repeat.currentIndex]
+            edit.ahead_days = ahead.value
+            if (form.needsTouched || form.needsSaid)
+                edit.needs_prescription = needsBox.checked
         }
         const answer = JSON.parse(form.sioul.saveMedicine(form.medicineId, JSON.stringify(edit)))
         if (answer.error) {
@@ -271,6 +304,23 @@ SafeDialog {
                 }
             }
 
+            // A dose reminded and not marked is reminded again: how often, for this medicine.
+            Label {
+                visible: repeat.visible
+                Layout.maximumWidth: 170
+                text: form.sioul.text("dose-repeat-setting")
+                wrapMode: Text.Wrap
+                color: form.theme.muted
+            }
+            PlainComboBox {
+                id: repeat
+
+                objectName: "medicineRepeat"
+                visible: form.extras !== null
+                Layout.fillWidth: true
+                model: [form.sioul.textWith("dose-repeat-every", "minutes", "15"), form.sioul.textWith("dose-repeat-every", "minutes", "30"), form.sioul.text("dose-repeat-once"), form.sioul.text("dose-repeat-as-others")]
+                Accessible.name: form.sioul.text("dose-repeat-setting")
+            }
             Label {
                 text: form.sioul.text("health-field-until")
                 color: form.theme.muted
@@ -306,6 +356,51 @@ SafeDialog {
                 Layout.fillWidth: true
                 model: [form.sioul.text("health-no-prescription")].concat(form.prescriptions.map(p => form.theme.plain(p.title)))
             }
+            // Whether a pharmacy asks for a prescription: when it does not, it is bought at any
+            // time, and some days of it are kept ahead.
+            Item {
+                visible: grid.columns > 1 && needsBox.visible
+                Layout.preferredHeight: 1
+            }
+            WrapCheckBox {
+                id: needsBox
+
+                objectName: "medicineNeedsPrescription"
+                visible: form.extras !== null
+                Layout.fillWidth: true
+                text: form.sioul.text("medicine-needs-prescription")
+                onToggled: {
+                    form.needsOwn = needsBox.checked
+                    form.needsTouched = true
+                }
+            }
+            Label {
+                visible: aheadRow.visible
+                Layout.maximumWidth: 170
+                text: form.sioul.text("medicine-ahead")
+                wrapMode: Text.Wrap
+                color: form.theme.muted
+            }
+            RowLayout {
+                id: aheadRow
+
+                visible: form.extras !== null && !needsBox.checked
+                spacing: 6
+
+                SpinBox {
+                    id: ahead
+
+                    objectName: "medicineAhead"
+                    from: 0
+                    to: 365
+                    editable: true
+                    Accessible.name: form.sioul.text("medicine-ahead")
+                }
+                Label {
+                    text: form.sioul.text("medicine-ahead-days")
+                    color: form.theme.muted
+                }
+            }
             Item {
                 visible: grid.columns > 1
                 Layout.preferredHeight: 1
@@ -315,6 +410,17 @@ SafeDialog {
 
                 visible: form.medicineId !== ""
                 text: form.sioul.text("health-pause")
+            }
+            // These settings wait until every device of the sharing reads them: said, in one line.
+            Label {
+                objectName: "medicineExtrasWaiting"
+                visible: form.extras !== null && form.extras.waiting === true
+                Layout.columnSpan: grid.columns
+                Layout.fillWidth: true
+                text: form.sioul.text("medicine-extras-waiting")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: form.theme.muted
             }
             Label {
                 visible: form.problem !== ""
