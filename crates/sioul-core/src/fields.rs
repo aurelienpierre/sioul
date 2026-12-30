@@ -642,6 +642,7 @@ const DRAFT_FORM: &[FormRule] = &[
     ("dropped", ReadWrite, "", "For a forward: the original's attachments left out, by their index."),
     ("sign", ReadWrite, "", "Signed with the person's OpenPGP key when they send it."),
     ("encrypt", ReadWrite, "", "Encrypted to every recipient's key when sent; an answer to encrypted mail stays encrypted."),
+    ("signature_below", ReadWrite, "", "The signature of the address it leaves from goes below the text at Send: never written in body too."),
     ("links", ReadWrite, "", "Addresses of what it belongs with, each open to agents, as draft_message takes them."),
     ("for_task", ReadOnly, "Set by a task's own Write…: sending it marks that task done.", ""),
     ("invoice", ReadOnly, "Set by an invoice's Write the mail: sending it marks that invoice sent.", ""),
@@ -1569,6 +1570,7 @@ mod tests {
             dropped: vec![1],
             sign: true,
             encrypt: true,
+            signature_below: true,
             links: vec!["sioul:task/t1".into()],
             for_task: "t1".into(),
             invoice: "2026-001".into(),
@@ -1582,7 +1584,7 @@ mod tests {
         };
         check("draft", serde_json::to_value(draft).unwrap());
         assert_eq!(writable("message"), ["read", "flagged", "folder", "junk", "standing", "topic_id"]);
-        for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "links"] {
+        for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "signature_below", "links"] {
             assert!(writable("draft").iter().any(|w| w == written), "draft: {written}");
         }
         for never in ["id", "kind", "in_reply_to", "references", "for_task", "invoice", "calendar", "outbox", "queued", "waiting"] {

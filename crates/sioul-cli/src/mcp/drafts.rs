@@ -106,7 +106,7 @@ pub fn get_draft(s: &Session, args: &Args) -> Result<Answer, String> {
 /// other file, among them Sioul's own (a message, a record: a message goes
 /// by forwarding it). The draft's copy goes to the mail server's Drafts by
 /// itself, and to its recipients at Send: so only what the agent may read.
-fn attachable(s: &Session, consent: &sioul_core::consent::Consent, path: &Path) -> Result<PathBuf, String> {
+pub(super) fn attachable(s: &Session, consent: &sioul_core::consent::Consent, path: &Path) -> Result<PathBuf, String> {
     let shown = one_line(&path.display().to_string());
     let wrong = || format!("“{shown}” is no file an agent may attach: a draft carries a note of the notes folder, a paper's or a letter's file, each open to agents; a message goes by forwarding it.");
     if !path.is_absolute() {
@@ -190,6 +190,7 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
                 }
                 new.encrypt = encrypt;
             }
+            "signature_below" => new.signature_below = fields::read::<bool>(key, value)?,
             "links" => {
                 let known = write::known_all(&loaded.world(), consent, &fields::read::<Vec<String>>(key, value)?)?;
                 write::may_write(consent, &write::projects_among(&known))?;
@@ -198,10 +199,15 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
             other => return Err(format!("“{}” of a draft is not written here.", one_line(other))),
         }
     }
-    // The address it goes from changed, its words not: the signature follows, as in the window.
-    if new.account != draft.account && !changed.contains_key("body") {
-        let signature = |id: &str| s.config.account(id).and_then(|a| a.signature.as_deref());
-        new.body = Draft::signature_swapped(&new.body, signature(&draft.account), signature(&new.account));
+    // The address it goes from changed, its words not: a signature typed in the text follows, as in
+    // the window; the one below it is the address's own already.
+    if new.account != draft.account && !new.signature_below && !changed.contains_key("body") {
+        let signature = |id: &str| s.config.account(id).map(|a| sioul_core::mailsign::typed_in(&new.body, a)).unwrap_or_default();
+        let before = signature(&draft.account);
+        if !before.is_empty() {
+            let after = signature(&new.account);
+            new.body = Draft::signature_swapped(&new.body, Some(&before), Some(&after));
+        }
     }
     Ok(new)
 }
@@ -249,6 +255,6 @@ pub fn delete_draft(s: &Session, args: &Args) -> Result<Answer, String> {
 /// The `fields` argument of update_draft: every field it writes, described.
 pub(super) fn fields_schema() -> Value {
     let mut schema = fields::schema("draft");
-    schema["description"] = json!("Any field of the draft, as get_draft's `fields` gives them, merged over it: account, to, cc, bcc, subject, body, attachments, dropped, sign, encrypt, links; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
+    schema["description"] = json!("Any field of the draft, as get_draft's `fields` gives them, merged over it: account, to, cc, bcc, subject, body, attachments, dropped, sign, encrypt, signature_below, links; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
     schema
 }

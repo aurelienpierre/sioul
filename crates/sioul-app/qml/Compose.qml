@@ -42,6 +42,12 @@ Item {
     property bool problem: false
     // Sent or discarded: the main window says it, with "Undo".
     property bool leaving: false
+    // The address it leaves from, with its signature (mail.rs, `SenderView`).
+    readonly property var sender: compose.draft ? (compose.draft.accounts.find(a => a.id === (compose.draft.accounts.length > 1 ? from.currentValue : compose.draft.account)) || null) : null
+    // Its signature goes below the text when the message is sent: drawn there, never typed.
+    property bool signatureBelow: compose.draft !== null && compose.draft.signature_below === true
+    readonly property bool hasSignature: compose.sender !== null && compose.sender.has_signature === true
+    readonly property bool signatureShown: compose.signatureBelow && compose.hasSignature
     // What OpenPGP allows: signing with your key, encrypting to every recipient's.
     property var protection: compose.draft ? compose.draft.protection : ({ can_sign: false, can_encrypt: false, missing: [] })
     // The security key that signs for this address has an expired certificate.
@@ -110,8 +116,21 @@ Item {
             subject: subject.text,
             body: body.text,
             sign: sign.checked,
-            encrypt: encrypt.checked
+            encrypt: encrypt.checked,
+            signature_below: compose.signatureBelow
         })
+    }
+
+    // The signature below the text, or not, for this message alone.
+    function setSignature(below) {
+        compose.signatureBelow = below
+        autosave.restart()
+    }
+
+    // Its words and links typed at the end of the text, to be changed there; its pictures stay out.
+    function writeSignature() {
+        compose.replaceTail(compose.sioul.signatureSwapped(body.text, "", compose.sender.signature))
+        compose.setSignature(false)
     }
 
     // Saved off the window's thread (the drafts' writer): "Saved at 14:02" and what can be
@@ -431,12 +450,13 @@ Item {
                     // Said as what it chooses, then what it holds (Qt names a combo box by its text alone).
                     Accessible.name: compose.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: compose.sioul.text("compose-from"), value: from.displayText }))
                     Component.onCompleted: from.currentIndex = compose.draft ? from.indexOfValue(compose.draft.account) : 0
-                    // The address chosen last: its signature below the text gives way to the new one's.
+                    // The address chosen last: its signature typed in the text gives way to the new
+                    // one's; the one drawn below the text is the new address's already.
                     property string sentFrom: ""
                     onActivated: {
                         const before = from.sentFrom !== "" ? from.sentFrom : compose.draft.account
                         const signature = account => (compose.draft.accounts.find(a => a.id === account) || { signature: "" }).signature
-                        const swapped = compose.sioul.signatureSwapped(body.text, signature(before), signature(from.currentValue))
+                        const swapped = compose.signatureBelow || signature(before) === "" ? body.text : compose.sioul.signatureSwapped(body.text, signature(before), signature(from.currentValue))
                         if (swapped !== body.text)
                             compose.replaceTail(swapped)
                         from.sentFrom = from.currentValue
@@ -574,7 +594,7 @@ Item {
                         width: previewScroll.availableWidth
                         // Markdown made HTML in Rust as it leaves (compose::mail_html): HTML written in it shows as words, a picture
                         // rich on purpose: from elsewhere as a link, one of this computer as its words, as the recipients get it.
-                        text: compose.previewing ? compose.sioul.mailPreview(body.text).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
+                        text: compose.previewing ? (compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true
@@ -586,11 +606,58 @@ Item {
                 }
             }
 
-            // What goes below the text when it is sent: it names the sender answered, plain text.
+            // What goes below the text when it is sent: the signature, with what may be done of it;
+            Link {
+                id: signatureLine
+
+                objectName: "composeSignature"
+                visible: compose.signatureShown
+                theme: compose.theme
+                text: compose.sioul.text("compose-signature")
+                font.pixelSize: 13
+                onActivated: signatureMenu.popup(signatureLine, 0, signatureLine.height)
+
+                SioulMenu {
+                    id: signatureMenu
+
+                    objectName: "composeSignatureMenu"
+
+                    MenuItem {
+                        text: compose.sioul.text("compose-signature-none")
+                        onTriggered: compose.setSignature(false)
+                    }
+                    MenuItem {
+                        // A signature of pictures alone has nothing to type.
+                        visible: compose.sender !== null && (compose.sender.signature || "") !== ""
+                        height: visible ? implicitHeight : 0
+                        text: compose.sioul.text("compose-signature-write")
+                        onTriggered: compose.writeSignature()
+                    }
+                }
+            }
             Label {
+                visible: compose.signatureShown && compose.sender.signature_missing === true
+                Layout.fillWidth: true
+                text: compose.sioul.text("compose-signature-picture-missing")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: compose.theme.muted
+                font.pixelSize: 13
+            }
+            Link {
+                objectName: "composeSignatureAdd"
+                visible: compose.hasSignature && !compose.signatureBelow && (compose.sender.signature === "" || !body.text.includes("-- \n" + compose.sender.signature))
+                theme: compose.theme
+                text: compose.sioul.text("compose-signature-add")
+                font.pixelSize: 13
+                onActivated: compose.setSignature(true)
+            }
+            // then the message answered: it names its sender, plain text.
+            Label {
+                objectName: "composeBelow"
                 visible: compose.draft !== null && compose.draft.below !== ""
                 Layout.fillWidth: true
-                text: compose.draft ? compose.draft.below : ""
+                text: compose.draft ? (compose.signatureShown ? compose.draft.then : compose.draft.below) : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: compose.theme.muted

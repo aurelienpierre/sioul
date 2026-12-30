@@ -352,6 +352,7 @@ pub mod mailnote;
 pub mod mask;
 // mailpass: readers of every message kept on this device, each read once (money, topics).
 pub mod mailpass;
+pub mod mailsign;
 pub mod mailto;
 // mealtie: a cooking tied « Avant » a meal, laid in its getting-ready time (docs/tasks.md, « A cooking and its meal »).
 pub mod mealtie;

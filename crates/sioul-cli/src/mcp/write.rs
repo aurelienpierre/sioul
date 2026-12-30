@@ -1592,7 +1592,7 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     // A copy of the message answered stays with the draft: it may be archived before the answer leaves.
     draft.keep_original()?;
     draft.body = body;
-    draft.add_signature(account.signature.as_deref());
+    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
     draft.links = links;
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.
     let encrypted = sioul_core::maildir::read_one(&path).and_then(|c| c.headers.first("Content-Type").map(|t| t.trim().to_ascii_lowercase().starts_with("multipart/encrypted"))).unwrap_or(false);
@@ -1620,7 +1620,7 @@ pub fn draft_message(s: &Session, args: &Args) -> Result<Answer, String> {
     draft.cc = cc;
     draft.subject = subject;
     draft.body = body;
-    draft.add_signature(account.signature.as_deref());
+    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
     draft.links = links;
     draft_saved(s, &draft, "")
 }

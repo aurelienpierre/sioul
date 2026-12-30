@@ -2061,6 +2061,58 @@ fn an_account_s_forged_mail_fields_are_read_and_written() {
     let _ = std::fs::remove_file(path);
 }
 
+/// An address's signature through `edit_config`: its links checked and
+/// written whole, its photo a picture an agent may attach, made small and
+/// kept under its own name, never a path; anything else refused, nothing written.
+#[test]
+fn an_account_s_signature_is_read_and_written() {
+    use super::sections;
+    use base64::Engine as _;
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "account" }));
+    let keys = listed["structuredContent"]["keys"].as_array().unwrap();
+    for key in ["account[].signature", "account[].signature_photo", "account[].signature_logo", "account[].signature_links", "account[].signature_pictures_in_replies"] {
+        assert!(keys.iter().any(|k| k["key"] == key && k["access"] == "read and written"), "{key}: {listed}");
+    }
+    let path = home.root.join("config/sioul/config-signature.toml");
+    let notes = home.root.join("store");
+    std::fs::copy(&home.config, &path).unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let set = |ask: Value| sections::set_in(&s, &path, &super::tools::Args::of(ask.as_object().unwrap()));
+    let account = || sioul_core::config::Config::load(&path).unwrap().account("home").unwrap().clone();
+    // One pixel, in the notes folder.
+    let pixel = base64::engine::general_purpose::STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==").unwrap();
+    let photo = notes.join("signature-photo.png");
+    std::fs::write(&photo, pixel).unwrap();
+    std::fs::write(notes.join("signature-words.txt"), "no picture").unwrap();
+    set(json!({ "fields": { "account.home.signature_photo": photo.display().to_string(), "account.home.signature_links": ["example.org", "Call <+33 1 23 45 67 89>"] } })).unwrap_or_else(|e| panic!("{e}"));
+    let written = account();
+    let name = written.signature_photo.clone().unwrap();
+    assert!(sioul_core::mailsign::is_name(&name) && sioul_core::mailsign::kept(&sioul_core::mailsign::folder(), &name).is_some(), "{name}: kept by its own name");
+    assert_eq!(written.signature_links, ["example.org <https://example.org>", "Call <tel:+33123456789>"]);
+    // Its own name given back: as it is.
+    set(json!({ "key": "account.home.signature_photo", "value": name })).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(account().signature_photo.as_deref(), Some(name.as_str()));
+    let before = std::fs::read(&path).unwrap();
+    for (key, value) in [
+        ("signature_logo", json!(notes.join("signature-words.txt").display().to_string())),
+        ("signature_logo", json!(home.config.display().to_string())),
+        ("signature_logo", json!("../../etc/passwd")),
+        ("signature_links", json!(["Site <javascript:alert(1)>"])),
+    ] {
+        let refused = set(json!({ "key": format!("account.home.{key}"), "value": value })).map(|_| ()).unwrap_err();
+        assert!(refused.contains("Nothing was changed"), "{key} = {value}: {refused}");
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), before, "nothing written");
+    set(json!({ "key": "account.home.signature_photo", "value": null })).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(account().signature_photo, None);
+    for made in [photo, notes.join("signature-words.txt"), path] {
+        let _ = std::fs::remove_file(made);
+    }
+}
+
 /// A message without a Message-ID is read by its address
 /// (`sioul:mail/<account>/<digest>`), which search_mail gives; one whose
 /// Message-ID another sender reused says so; a message not here, its

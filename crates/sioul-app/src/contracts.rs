@@ -241,7 +241,7 @@ pub(crate) fn letter(id: &str) -> String {
         draft.subject = say("contract-letter-subject", &[("title", contract.title.clone()), ("reference", reference.clone())]).trim().to_string();
         draft.body = say("contract-letter-body", &[("title", contract.title.clone()), ("party", if contract.party.is_empty() { contract.title.clone() } else { contract.party.clone() }), ("reference", reference)]);
         draft.links = vec![format!("sioul:contract/{}", contract.id)];
-        draft.add_signature(account.signature.as_deref());
+        draft.signature_below = true;
         draft.save()?;
         Ok(draft.id)
     })();

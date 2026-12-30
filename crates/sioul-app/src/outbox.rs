@@ -561,7 +561,7 @@ fn check_served(now: i64, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) ->
 fn take_over(path: &Path, text: &str, taken: &[String], cancelled: bool, nudge: &dyn Fn(&str)) -> Option<(String, String)> {
     let marked = organizer::left_to_you_now(text, taken);
     let organizer = organizer_in(&marked);
-    let (account, signature) = account_for(&organizer).map(|a| (a.id, a.signature)).unwrap_or_default();
+    let account = account_for(&organizer).map(|a| a.id).unwrap_or_default();
     let to: Vec<Guest> = organizer::every_guest(&marked).into_iter().filter(|g| taken.iter().any(|t| t.eq_ignore_ascii_case(&g.address))).collect();
     let series = organizer::guests_of(&marked);
     let (whole, apart): (Vec<Guest>, Vec<Guest>) = to.iter().cloned().partition(|g| series.iter().any(|s| s.address.eq_ignore_ascii_case(&g.address)));
@@ -574,7 +574,7 @@ fn take_over(path: &Path, text: &str, taken: &[String], cancelled: bool, nudge: 
     let mut saved: Vec<Draft> = Vec::new();
     for (to, ics) in messages {
         let Some(ics) = ics.filter(|_| !to.is_empty()) else { continue };
-        let mut draft = queued(organizer::draft(&account, signature.as_deref(), &to, &marked, ics, cancelled, tr()));
+        let mut draft = queued(organizer::draft(&account, &to, &marked, ics, cancelled, tr()));
         draft.after_sync = Some(path.to_path_buf());
         draft.taken_from = organizer::written_mark(text);
         match draft.save() {
@@ -719,7 +719,7 @@ pub(crate) fn send_now_with(path: &Path, keep: &dyn Fn(&Draft) -> Result<(), Str
     }
     let uid = uid_of(&text);
     let organizer = organizer_in(&text);
-    let (account, signature) = account_for(&organizer).map(|a| (a.id, a.signature)).unwrap_or_default();
+    let account = account_for(&organizer).map(|a| a.id).unwrap_or_default();
     let series = organizer::guests_of(&text);
     let (whole, apart): (Vec<Guest>, Vec<Guest>) = to.iter().cloned().partition(|g| series.iter().any(|s| s.address.eq_ignore_ascii_case(&g.address)));
     let addresses: Vec<String> = apart.iter().map(|g| g.address.clone()).collect();
@@ -727,7 +727,7 @@ pub(crate) fn send_now_with(path: &Path, keep: &dyn Fn(&Draft) -> Result<(), Str
     let mut made = Vec::new();
     for (guests, ics) in [(whole, organizer::request(&text)), (apart, organizer::request_for(&text, &addresses))] {
         let Some(ics) = ics.filter(|_| !guests.is_empty()) else { continue };
-        let mut draft = queued(organizer::draft(&account, signature.as_deref(), &guests, &text, ics, false, tr()));
+        let mut draft = queued(organizer::draft(&account, &guests, &text, ics, false, tr()));
         // Asked now: no change to undo before it leaves.
         draft.queued -= DELAY;
         made.push(draft);

@@ -1870,7 +1870,8 @@ CardFrame {
             visible: panel.listCount > 1
             // A task just made moves once it is read (a moment).
             enabled: panel.canEdit && (panel.making || !panel.fresh)
-            word: listPill.shown ? listPill.shown.name : ""
+            // Its name alone: no owner nor place, unless two are the same (`vdir::short_names`).
+            word: listPill.shown ? listPill.shown.short || listPill.shown.name : ""
             Accessible.name: panel.sioul.textWith("task-pill-list", "name", listPill.word)
             chosen: listMenu.item !== null && listMenu.item.visible
             onClicked: listMenu.now().popup(listPill, 0, listPill.height)
@@ -2770,13 +2771,22 @@ CardFrame {
                         }
                     }
                 }
-                RowLayout {
+                // On one line while the field keeps 180 points; else « Puis attendre » goes under it.
+                GridLayout {
+                    id: waitLine
+
+                    readonly property bool oneLine: !thenWait.offered || waitLine.width >= waitWay.implicitWidth + thenWait.implicitWidth + 180 + 2 * waitLine.columnSpacing
+
                     visible: panel.canEdit
                     Layout.fillWidth: true
-                    spacing: 6
+                    columns: waitLine.oneLine ? 3 : 2
+                    columnSpacing: 6
+                    rowSpacing: 6
 
                     // The way: « Attend » or « Libère ».
                     PlainComboBox {
+                        id: waitWay
+
                         objectName: "taskWaitWay"
                         // As wide as its longer word, never the usual 140 pt: the field beside it
                         // keeps the room on a phone (review 7 N2).
@@ -2937,7 +2947,6 @@ CardFrame {
                         }
                     }
                 }
-                }
                 // The next wait added (« Puis attendre », TODO 15at.1, docs/tasks.md,
                 // "A wait's longest time and its end"): one button on its line, saying what it will be, and its popup:
                 // « Au moins » (minutes to calendar months: "the answer comes within two
@@ -2948,7 +2957,9 @@ CardFrame {
 
                     objectName: "taskThenWait"
                     // A gap is said from either end of a task made; not held for what a new one frees.
-                    visible: panel.canEdit && !(panel.freeing && (panel.fresh || panel.making))
+                    readonly property bool offered: panel.canEdit && !(panel.freeing && (panel.fresh || panel.making))
+                    visible: thenWait.offered
+                    Layout.columnSpan: waitLine.oneLine ? 1 : 2
                     enabled: panel.keeps("waits")
                     opacity: panel.keeps("waits") ? 1 : 0.45
                     flat: true
@@ -3024,6 +3035,7 @@ CardFrame {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -4042,7 +4054,7 @@ CardFrame {
                     delegate: MenuItem {
                         required property var modelData
 
-                        text: panel.theme.plain(modelData.tasks ? modelData.name : modelData.name + "  ·  " + panel.sioul.text("task-list-greyed")).replace(/&/g, "&&")
+                        text: panel.theme.plain(modelData.tasks ? modelData.short || modelData.name : (modelData.short || modelData.name) + "  ·  " + panel.sioul.text("task-list-greyed")).replace(/&/g, "&&")
                         enabled: modelData.tasks === true
                         checkable: true
                         checked: panel.detail !== null && modelData.id === panel.detail.list

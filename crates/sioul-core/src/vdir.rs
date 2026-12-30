@@ -114,6 +114,16 @@ impl Collection {
         if self.takes_both() { format!("{name} · {place} · {}", tr.text("collection-events-and-tasks", None)) } else { format!("{name} · {place}") }
     }
 
+    /// Its name alone, for a card's pill (`short_names`): Nextcloud writes the
+    /// owner after the name of one shared with you ("Club (Sam)"), taken off.
+    pub fn bare_name(&self) -> &str {
+        let name = self.name.trim();
+        if owner_named(&self.id).is_none() {
+            return name;
+        }
+        name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).map(|(bare, _)| bare.trim()).filter(|bare| !bare.is_empty()).unwrap_or(name)
+    }
+
     /// Whose it is when someone else shares it with you (the person's word
     /// of 15 December 2026: a calendar shared with the person sat among their own):
     /// its owner's name as far as Sioul knows it (Nextcloud's
@@ -275,7 +285,28 @@ impl Collection {
     }
 }
 
-/// Where sync keeps what it knows of a collection.
+/// The names of `among`, in its order, for a card that offers them: each its
+/// name alone (`bare_name`), and only where two are the same what tells them
+/// apart, its owner when someone shares it with you, else where it is kept
+/// ("Club · Sam", "Club · example.org"); its whole `label` if that is not enough.
+pub fn short_names(among: &[Collection], config: &crate::config::Config, tr: &crate::i18n::Translator) -> Vec<String> {
+    let same = |names: &[String], name: &str| names.iter().filter(|n| n.to_lowercase() == name.to_lowercase()).count() > 1;
+    let bare: Vec<String> = among.iter().map(|c| c.bare_name().to_string()).collect();
+    let told: Vec<String> = among
+        .iter()
+        .zip(&bare)
+        .map(|(c, name)| {
+            if !same(&bare, name) {
+                return name.clone();
+            }
+            let place = c.place(config);
+            let apart = c.shared_by().filter(|owner| !owner.is_empty()).unwrap_or(if place.is_empty() { tr.text("collection-here", None) } else { place });
+            format!("{name} · {apart}")
+        })
+        .collect();
+    among.iter().zip(&told).map(|(c, name)| if same(&told, name) { c.label(config, tr) } else { name.clone() }).collect()
+}
+
 /// The owner Nextcloud names in the id of a collection shared with you
 /// (`personal_shared_by_sam` → "Sam"), its first letter in capitals;
 /// None when the id says no such thing.
@@ -286,6 +317,7 @@ pub fn owner_named(id: &str) -> Option<String> {
     Some(letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default())
 }
 
+/// Where sync keeps what it knows of a collection.
 pub fn state_path(account: &str, kind: Kind, id: &str) -> PathBuf {
     state_dir().join("dav").join(account).join(kind.folder()).join(format!("{id}.toml"))
 }
@@ -2454,6 +2486,25 @@ mod tests {
             let _ = std::fs::remove_dir_all(&calendar);
         }
         assert!(replace_items(&[], &[], Path::new("nowhere.ics"), "").is_err());
+    }
+
+    /// A card says a list by its name alone: no owner, neither Nextcloud's
+    /// "(Sam)" nor Sioul's; what tells two apart only where their names are the same.
+    #[test]
+    fn a_card_says_a_list_by_its_name_alone() {
+        crate::config::stand_ins_only();
+        let tr = crate::i18n::Translator::new("en");
+        let config = crate::config::Config::default();
+        let list = |account: &str, id: &str, name: &str| Collection { kind: Kind::Calendars, account: account.into(), id: id.into(), dir: PathBuf::new(), name: name.into(), color: None, read_only: false, components: Vec::new() };
+        let shared = list("short-a.example.org", "club_shared_by_sam_louyot", "Club (Sam)");
+        assert_eq!(short_names(&[shared.clone(), list(LOCAL, "work", "Work (old)")], &config, &tr), ["Club", "Work (old)"], "your own words in brackets stay");
+        let twice = short_names(&[shared.clone(), list(LOCAL, "club", "club"), list(LOCAL, "home", "Home")], &config, &tr);
+        assert_eq!(twice, ["Club · Sam_louyot".to_string(), format!("club · {}", tr.text("collection-here", None)), "Home".to_string()]);
+        let mut other = shared.clone();
+        other.account = "short-b.example.org".into();
+        let labels = short_names(&[shared.clone(), other.clone()], &config, &tr);
+        assert_eq!(labels, [shared.label(&config, &tr), other.label(&config, &tr)], "one owner on two servers: the whole label");
+        assert_ne!(labels[0], labels[1]);
     }
 
     /// What a calendar takes, events, tasks or both (21 October 2026): a

@@ -274,6 +274,7 @@ mod senders;
 mod series;
 mod servers;
 mod share;
+mod signatures;
 // A site's login filled from Bitwarden on a phone, through the window's vault (docs/android.md, "Sites").
 mod sitefill;
 mod sites;

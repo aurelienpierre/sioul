@@ -438,7 +438,7 @@ fn draft_invitation(config: &Config, agenda: &Agenda, child: &str, method: &str,
     let (subject, body) = if method == "CANCEL" { ("holder-invite-cancel-subject", "holder-invite-cancel-body") } else { ("holder-invite-subject", "holder-invite-body") };
     draft.subject = say(subject, &pairs);
     draft.body = say(body, &pairs);
-    draft.add_signature(account.signature.as_deref());
+    draft.signature_below = true;
     draft.calendar = Some(ics);
     draft.links = vec![address];
     Ok(draft)

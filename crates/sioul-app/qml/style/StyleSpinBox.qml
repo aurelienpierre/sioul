@@ -8,7 +8,7 @@
 // nothing newer than 6.9, but for its border and its menu: a number you type
 // is a field, the palette's `base` (the theme's `field`) within the theme's
 // `edge`, and with the focus 2 points of its `focusEdge`; the menu (cut,
-// copy, paste) as StyleTextField.qml's. Every size is Basic's.
+// copy, paste) as StyleTextField.qml's. As high as a field: 32 points, 44 to the finger on a touch screen.
 
 import QtQuick
 import QtQuick.Controls.impl
@@ -27,9 +27,13 @@ T.SpinBox {
     // Note: the width of the indicators are calculated into the padding
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentItem.implicitWidth + leftPadding + rightPadding)
-    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-                             implicitContentHeight + topPadding + bottomPadding,
-                             up.implicitIndicatorHeight, down.implicitIndicatorHeight)
+    implicitHeight: Math.max(implicitBackgroundHeight, implicitContentHeight + topPadding + bottomPadding,
+                             up.implicitIndicatorHeight, down.implicitIndicatorHeight) + topInset + bottomInset
+
+    // At a field's height (StyleTextField.qml): 32 points drawn, 44 to the finger on a touch screen.
+    readonly property bool touchScreen: control.sioulTheme !== undefined && control.sioulTheme.touch === true
+    topInset: control.touchScreen ? 6 : 0
+    bottomInset: control.touchScreen ? 6 : 0
 
     leftPadding: padding + (control.mirrored ? (up.indicator ? up.indicator.width : 0) : (down.indicator ? down.indicator.width : 0))
     rightPadding: padding + (control.mirrored ? (down.indicator ? down.indicator.width : 0) : (up.indicator ? up.indicator.width : 0))
@@ -46,7 +50,7 @@ T.SpinBox {
         z: 2
         text: control.displayText
         clip: width < implicitWidth
-        padding: 6
+        padding: 4
 
         font: control.font
         color: control.palette.text
@@ -70,8 +74,9 @@ T.SpinBox {
         }
 
         Rectangle {
+            y: control.topInset
             width: parent.width
-            height: parent.height
+            height: parent.height - control.topInset - control.bottomInset
             visible: control.activeFocus
             color: "transparent"
             border.color: control.sioulTheme ? control.sioulTheme.focusEdge : control.palette.highlight
@@ -81,9 +86,10 @@ T.SpinBox {
 
     up.indicator: Rectangle {
         x: control.mirrored ? 0 : control.width - width
-        height: control.height
-        implicitWidth: 40
-        implicitHeight: 40
+        y: control.topInset
+        height: control.height - control.topInset - control.bottomInset
+        implicitWidth: control.touchScreen ? 44 : 32
+        implicitHeight: 32
         color: control.up.pressed ? control.palette.mid : control.palette.button
         border.color: enabled ? control.palette.text : control.palette.mid
         border.width: control.highContrast ? 1 : 0
@@ -106,9 +112,10 @@ T.SpinBox {
 
     down.indicator: Rectangle {
         x: control.mirrored ? parent.width - width : 0
-        height: control.height
-        implicitWidth: 40
-        implicitHeight: 40
+        y: control.topInset
+        height: control.height - control.topInset - control.bottomInset
+        implicitWidth: control.touchScreen ? 44 : 32
+        implicitHeight: 32
         color: control.down.pressed ? control.palette.mid : control.palette.button
         border.color: enabled ? control.palette.text : control.palette.mid
         border.width: control.highContrast ? 1 : 0

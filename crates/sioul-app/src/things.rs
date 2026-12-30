@@ -921,13 +921,6 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
     Value::Object(out)
 }
 
-/// A field's value in words, as its pill or its block shows it: "" when it has none (its
-/// pill then says the field's name, faint). In the window's language (`words_in`).
-#[cfg(test)]
-fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
-    words_in(tr(), spot, value, options)
-}
-
 /// `words_of` in the language of `tr`: an amount is money, with its two decimals and the
 /// true minus (« −12,45 € », review 51–53 R5153-1); a number a plain one (« 3 », « 12,5 »).
 fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> String {
@@ -1843,6 +1836,13 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
         }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// A field's value in words, as its pill or its block shows it: "" when it has none (its
+/// pill then says the field's name, faint). In the window's language (`words_in`).
+#[cfg(test)]
+fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
+    words_in(tr(), spot, value, options)
 }
 
 #[cfg(test)]

@@ -2606,9 +2606,21 @@ pub struct Account {
     /// Encryption for SMTP submission: `tls` or `starttls`.
     #[serde(default)]
     pub smtp_security: Security,
-    /// Added below what you write, in Markdown.
+    /// The words of its signature, below what you write, in Markdown (`mailsign`).
     #[serde(default)]
     pub signature: Option<String>,
+    /// The signature's photo, beside its words: a kept picture's name (`mailsign::Picture::name`), never a path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature_photo: Option<String>,
+    /// The signature's logo, below its words: a kept picture's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature_logo: Option<String>,
+    /// The signature's links, in their order: "Site <https://example.org>" each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signature_links: Vec<String>,
+    /// The signature's photo and logo go with replies too, not with new messages and forwards alone.
+    #[serde(default)]
+    pub signature_pictures_in_replies: bool,
     /// Minutes between two fetches of this account, when it should come more or less often than the rest.
     #[serde(default)]
     pub fetch_minutes: Option<u32>,
@@ -2679,6 +2691,10 @@ impl Account {
             smtp_port: None,
             smtp_security: Security::Tls,
             signature: None,
+            signature_photo: None,
+            signature_logo: None,
+            signature_links: Vec::new(),
+            signature_pictures_in_replies: false,
             fetch_minutes: None,
             shield: false,
             shield_ai: false,
@@ -3761,8 +3777,22 @@ pub fn set_colour(path: &Path, id: &str, colour: Option<u8>) -> Result<(), Strin
 /// How many colours an address's mark may take (Theme.qml's tints).
 pub const PALETTE: usize = 8;
 
-/// Sets your name as recipients see it and your signature (Markdown); empty removes them.
-pub fn set_writing(path: &Path, id: &str, name: &str, signature: &str) -> Result<(), String> {
+/// Your name as recipients see it and your signature, as the form « Name and signature » gives them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Writing {
+    pub name: String,
+    /// In Markdown.
+    pub signature: String,
+    /// Kept pictures' names, "" for none.
+    pub photo: String,
+    pub logo: String,
+    /// As `Account::signature_links` holds them.
+    pub links: Vec<String>,
+    pub pictures_in_replies: bool,
+}
+
+/// Sets your name as recipients see it and your signature; what is empty is removed.
+pub fn set_writing(path: &Path, id: &str, writing: &Writing) -> Result<(), String> {
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(path, || {
         let mut doc = read_document(path)?;
@@ -3771,12 +3801,22 @@ pub fn set_writing(path: &Path, id: &str, name: &str, signature: &str) -> Result
             .and_then(Item::as_array_of_tables_mut)
             .and_then(|accounts| accounts.iter_mut().find(|t| t.get("id").and_then(Item::as_str) == Some(id)))
             .ok_or_else(|| format!("{}: no account {id}", path.display()))?;
-        for (key, text) in [("name", name.trim()), ("signature", signature.trim())] {
+        for (key, text) in [("name", writing.name.trim()), ("signature", writing.signature.trim()), ("signature_photo", writing.photo.trim()), ("signature_logo", writing.logo.trim())] {
             if text.is_empty() {
                 table.remove(key);
             } else {
                 table[key] = value(text);
             }
+        }
+        if writing.links.is_empty() {
+            table.remove("signature_links");
+        } else {
+            table["signature_links"] = value(writing.links.iter().map(String::as_str).collect::<toml_edit::Array>());
+        }
+        if writing.pictures_in_replies {
+            table["signature_pictures_in_replies"] = value(true);
+        } else {
+            table.remove("signature_pictures_in_replies");
         }
         write_document(path, &doc)
     })
