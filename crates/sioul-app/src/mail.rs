@@ -2688,12 +2688,18 @@ fn perform_moving(work: &Work, shared: &Shared, moved: &mut Vec<(PathBuf, PathBu
         }
         Work::Batch { account, files, remote, action } => {
             let pairs: Vec<(String, sioul_core::card::ImapOrigin)> = remote.iter().map(|p| (p.folder.clone(), p.origin)).collect();
-            match secret::password(account).and_then(|p| mailbox::act_many(account, &p, files, &pairs, action)) {
-                Ok(followed) => {
-                    moved.extend(followed);
-                    nudge(shared, &account.id);
-                    crate::mailsearch::forget(&remote.iter().map(ServerRef::key).collect::<Vec<_>>());
-                    None
+            match secret::password(account).map(|p| mailbox::act_many_told(account, &p, files, &pairs, action)) {
+                Ok(acted) => {
+                    // What moved before a refusal is followed all the same: an open message keeps its file.
+                    let some = !acted.done.is_empty();
+                    moved.extend(acted.moved);
+                    if some || acted.problem.is_none() {
+                        nudge(shared, &account.id);
+                    }
+                    if acted.problem.is_none() {
+                        crate::mailsearch::forget(&remote.iter().map(ServerRef::key).collect::<Vec<_>>());
+                    }
+                    acted.problem.map(|e| e.sentence(tr(), &account.id))
                 }
                 Err(e) => Some(e.sentence(tr(), &account.id)),
             }

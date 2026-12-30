@@ -3174,6 +3174,14 @@ fn search_mail_leaves_spam_out_while_the_spam_tools_are_closed() {
     let found = call(&mut open, "search_mail", json!({ "account": "box-s" }));
     assert_eq!(uris(&found), ["mid:flagged-s@lottery.example", "mid:junk-s@ads.example", "mid:notjunk-s@ads.example", "mid:plain-s@example.org"].map(String::from).into_iter().collect(), "{found}");
     assert_eq!(found["structuredContent"]["spam_left_out"], 0);
+    // The Porch leaves the same mail out of its lanes, and counts it.
+    let keys = |answer: &Value| answer["structuredContent"]["lanes"].as_array().unwrap().iter().filter(|l| !l["items"].as_array().unwrap().is_empty()).map(|l| l["key"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let asked = json!({ "open": true, "all": true });
+    let whole = call(&mut open, "porch", asked.clone());
+    assert!(keys(&whole).iter().any(|k| k == "junk") && whole["structuredContent"]["spam_left_out"] == 0, "{whole}");
+    let less = call(&mut closed, "porch", asked);
+    assert!(!keys(&less).iter().any(|k| k == "junk" || k == "forged"), "{less}");
+    assert!(less["structuredContent"]["spam_left_out"] == 1 && text(&less).contains("1 spam left out") && !less.to_string().contains("lottery prize"), "{less}");
 }
 
 /// A paper letter of a project closed to agents, put into the agenda

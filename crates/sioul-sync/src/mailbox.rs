@@ -1197,11 +1197,42 @@ const SET: usize = 200;
 /// new folder, `follow`). A folder that fails is said (the first problem),
 /// the others are still done. Returns where moved files went.
 pub fn act_many(account: &Account, password: &str, files: &[PathBuf], remote: &[(String, ImapOrigin)], action: &Action) -> Result<Moved, SyncError> {
+    let acted = act_many_told(account, password, files, remote, action);
+    acted.problem.map_or(Ok(acted.moved), Err)
+}
+
+/// What an act on several messages came to (`act_many_told`).
+#[derive(Debug, Default)]
+pub struct Acted {
+    /// The files the act was done on, by the names they were given with,
+    /// whether the server said where they went or not.
+    pub done: Vec<PathBuf>,
+    /// Where moved files went here.
+    pub moved: Moved,
+    /// The first problem met: the messages not in `done` are where they were.
+    pub problem: Option<SyncError>,
+}
+
+/// `act_many`, which says what was done even when a part failed: what a
+/// caller keeps for its Undo and in the logs holds the messages that did
+/// move before the server refused the rest.
+pub fn act_many_told(account: &Account, password: &str, files: &[PathBuf], remote: &[(String, ImapOrigin)], action: &Action) -> Acted {
+    let mut acted = Acted::default();
+    if let Err(e) = act_many_into(account, password, files, remote, action, &mut acted) {
+        acted.problem = Some(e);
+    }
+    acted
+}
+
+fn act_many_into(account: &Account, password: &str, files: &[PathBuf], remote: &[(String, ImapOrigin)], action: &Action, acted: &mut Acted) -> Result<(), SyncError> {
     if said(action).is_some() || matches!(action, Action::Filtered(_) | Action::BroughtBack) {
-        let (mut first, mut followed) = (None, Vec::new());
+        let mut first = None;
         for file in files {
             match act(account, password, file, action) {
-                Ok(moved) => followed.extend(moved),
+                Ok(moved) => {
+                    acted.done.push(file.clone());
+                    acted.moved.extend(moved);
+                }
                 Err(e) => {
                     first.get_or_insert(e);
                 }
@@ -1210,7 +1241,7 @@ pub fn act_many(account: &Account, password: &str, files: &[PathBuf], remote: &[
         if !remote.is_empty() {
             first.get_or_insert(SyncError::Said(said::OPEN_FIRST, String::new()));
         }
-        return first.map_or(Ok(followed), Err);
+        return first.map_or(Ok(()), Err);
     }
     let known = folders(&account.id);
     // By folder, then UIDVALIDITY: the UIDs, and the files that follow.
@@ -1237,7 +1268,7 @@ pub fn act_many(account: &Account, password: &str, files: &[PathBuf], remote: &[
     // Archived already: nothing to do (as `act`).
     groups.retain(|_, (folder, _)| !(*action == Action::Archive && matches!(folder.role, Role::Archive | Role::All)));
     if groups.is_empty() {
-        return first.map_or(Ok(Vec::new()), Err);
+        return first.map_or(Ok(()), Err);
     }
     // Each file's address, read before it moves: noted as on its way before each command (`Intent`).
     let moving = kept_with(action, "", Role::Other).is_none();
@@ -1279,8 +1310,8 @@ pub fn act_many(account: &Account, password: &str, files: &[PathBuf], remote: &[
         Ok(done)
     })?;
     // Done on the server: the copies here follow, a moved set into its folder at once (`follow_all`).
-    let mut followed = Vec::new();
     for (role, files, went) in done {
+        acted.done.extend(files.iter().map(|(file, _)| file.clone()));
         let mut moving = Vec::new();
         for (asked, uid) in files {
             let Some(file) = maildir::locate(&asked) else { continue };
@@ -1296,10 +1327,10 @@ pub fn act_many(account: &Account, password: &str, files: &[PathBuf], remote: &[
             }
         }
         if let Some(went) = went.filter(|_| !moving.is_empty()) {
-            followed.extend(follow_all(account, &went.folder, moving));
+            acted.moved.extend(follow_all(account, &went.folder, moving));
         }
     }
-    first.map_or(Ok(followed), Err)
+    first.map_or(Ok(()), Err)
 }
 
 /// Takes a message off its folder for good: marked deleted, then expunged.

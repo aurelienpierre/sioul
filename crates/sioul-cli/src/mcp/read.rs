@@ -188,6 +188,11 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
     let gathered = items.len();
     items.retain(|t| consent.allows_mail(t.card.message_id.as_deref(), Some(&t.card)));
     let closed = gathered - items.len();
+    // Spam and forged mail, while the spam tools are closed: left out and counted, as `search_mail` leaves them.
+    let spam_open = sioul_core::agents::Access::of(&s.config).reach("spam").reads();
+    let all_kinds = items.len();
+    items.retain(|t| spam_open || !matches!(t.lane, porch::Lane::SetAside | porch::Lane::Review | porch::Lane::Forged));
+    let spam_out = all_kinds - items.len();
     for t in &mut items {
         cited_for_agents(t, &consent);
     }
@@ -226,14 +231,20 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         lanes.push(json!({ "key": lane.key, "title": lane.title, "items": rows, "more": more }));
     }
-    let closed = if shown.open { closed } else { 0 };
+    let (closed, spam_out) = if shown.open { (closed, spam_out) } else { (0, 0) };
     if let Some(note) = access::left_out(closed) {
         lines.push(String::new());
         lines.push(note);
     }
+    lines.extend(spam_left_out_line(spam_out));
     let codes: Vec<Value> = shown.right_now.iter().map(|c| json!({ "title": c.title, "validity": c.validity })).collect();
-    let data = json!({ "open": shown.open, "closed": shown.closed, "summary": shown.summary, "status": shown.status, "right_now": codes, "lanes": lanes, "kept_from_agents": closed });
+    let data = json!({ "open": shown.open, "closed": shown.closed, "summary": shown.summary, "status": shown.status, "right_now": codes, "lanes": lanes, "kept_from_agents": closed, "spam_left_out": spam_out });
     Ok(Answer { text: self::rows(&lines).trim().to_string(), data })
+}
+
+/// The line that says how much spam an answer leaves out, while the spam tools are closed.
+fn spam_left_out_line(count: usize) -> Option<String> {
+    (count > 0).then(|| format!("({count} spam left out: spam is closed to agents here.)"))
 }
 
 /// What the person opened to agents, for mail: the projects, their routes and Sioul's ties.
@@ -410,9 +421,7 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("… {} more", total - limit));
     }
     lines.extend(access::left_out(closed));
-    if spam_left_out > 0 {
-        lines.push(format!("({spam_left_out} spam left out: spam is closed to agents here.)"));
-    }
+    lines.extend(spam_left_out_line(spam_left_out));
     Ok(Answer { text: self::rows(&lines), data: json!({ "messages": rows, "total": total, "kept_from_agents": closed, "spam_left_out": spam_left_out }) })
 }
 

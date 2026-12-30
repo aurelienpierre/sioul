@@ -155,17 +155,17 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
         let files: Vec<PathBuf> = found.iter().map(|p| p.file.clone()).collect();
         // Each message's Message-ID, read before it moves, for its line in the list of moves.
         let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::spam::labels::message_id_of(f)).collect();
-        match mailbox::act_many(account, &password, &files, &[], &Action::Move(chosen.to_string())) {
-            Ok(went) => {
-                // Kept whether the server said where they went or not (no UIDPLUS): found again by their ids.
-                let noted: Vec<Moved> = forged::moved(&found, &ids, &went, now, true);
-                moves.note(&noted).map_err(|e| format!("{}: {e}", moves.path.display()))?;
-                let lines: Vec<(String, Option<String>)> = noted.iter().map(|m| (m.from.clone(), m.message_id.clone())).collect();
-                mailbox::note_forged_moves(account, &lines, chosen).map_err(|e| e.sentence(&s.tr, &account.id))?;
-                println!("  {}", s.say("forged-scan-moved", &[("n", noted.len().to_string()), ("folder", crate::one_line(chosen))]));
-            }
-            Err(e) => problems.push(e.sentence(&s.tr, &account.id)),
+        let acted = mailbox::act_many_told(account, &password, &files, &[], &Action::Move(chosen.to_string()));
+        // Kept whether the server said where they went or not (no UIDPLUS): found again by their ids;
+        // what moved before a refusal is kept too, for `undo`.
+        let noted: Vec<Moved> = forged::moved(&found, &ids, &acted.done, &acted.moved, now, true);
+        if !noted.is_empty() {
+            moves.note(&noted).map_err(|e| format!("{}: {e}", moves.path.display()))?;
+            let lines: Vec<(String, Option<String>)> = noted.iter().map(|m| (m.from.clone(), m.message_id.clone())).collect();
+            mailbox::note_forged_moves(account, &lines, chosen).map_err(|e| e.sentence(&s.tr, &account.id))?;
+            println!("  {}", s.say("forged-scan-moved", &[("n", noted.len().to_string()), ("folder", crate::one_line(chosen))]));
         }
+        problems.extend(acted.problem.map(|e| e.sentence(&s.tr, &account.id)));
     }
     if problems.is_empty() { Ok(()) } else { Err(problems.join("\n")) }
 }
@@ -238,10 +238,9 @@ fn undo(s: &Session, all: bool) -> Result<(), String> {
         let files: Vec<PathBuf> = located.iter().map(|(_, now)| now.clone()).collect();
         let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
         // Back where each was, and nothing said of them: they stay marked there, and never move again (`forged::Remembered`).
-        match mailbox::act_many(account, &password, &files, &[], &Action::Move(from.to_string())) {
-            Ok(_) => back.extend(located.iter().map(|(kept, _)| kept.clone())),
-            Err(e) => problems.push(e.sentence(&s.tr, &account.id)),
-        }
+        let acted = mailbox::act_many_told(account, &password, &files, &[], &Action::Move(from.to_string()));
+        back.extend(located.iter().filter(|(_, now)| acted.done.contains(now)).map(|(kept, _)| kept.clone()));
+        problems.extend(acted.problem.map(|e| e.sentence(&s.tr, &account.id)));
     }
     moves.forget(&back).map_err(|e| format!("{}: {e}", moves.path.display()))?;
     println!("{}", s.say("forged-undo-done", &[("n", back.len().to_string())]));

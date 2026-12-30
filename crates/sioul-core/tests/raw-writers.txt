@@ -1118,7 +1118,7 @@ sioul-sync/src/mailbox.rs	save	1	crate::files::write(&path, text)
 sioul-sync/src/mailbox.rs	reconcile	1	crate::files::remove_file(&path)
 sioul-sync/src/mailbox.rs	finish	1	crate::files::remove_file(&file)
 sioul-sync/src/mailbox.rs	follow_all_with	1	crate::files::remove_file(file)
-sioul-sync/src/mailbox.rs	act_many	1	crate::files::remove_file(&file)
+sioul-sync/src/mailbox.rs	act_many_into	1	crate::files::remove_file(&file)
 
 # sioul-sync/src/sorting.rs: the lock that says which device sorts an account's mail (state, this device's own): no item.
 sioul-sync/src/sorting.rs	hold	1	crate::files::OpenOptions::new()

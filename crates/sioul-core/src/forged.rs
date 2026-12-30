@@ -468,16 +468,18 @@ pub struct Moved {
     pub scan: bool,
 }
 
-/// What a move of `planned` left, as this device keeps it (`Moves`): each
-/// planned message's Message-ID (`ids`, read before it moved) and its file
+/// What a move of `planned` left, as this device keeps it (`Moves`), of the
+/// files it was done on (`done`: a server can refuse a part): each
+/// message's Message-ID (`ids`, read before it moved) and its file
 /// now when the server said where it went (`went`: before and after), else
 /// its file before, found again by its Message-ID (`locate`). A server
 /// without UIDPLUS says nowhere: its moves are kept all the same (review of
 /// dde0aba0, S1).
-pub fn moved(planned: &[Planned], ids: &[Option<String>], went: &[(PathBuf, PathBuf)], at: i64, scan: bool) -> Vec<Moved> {
+pub fn moved(planned: &[Planned], ids: &[Option<String>], done: &[PathBuf], went: &[(PathBuf, PathBuf)], at: i64, scan: bool) -> Vec<Moved> {
     planned
         .iter()
         .zip(ids)
+        .filter(|(p, _)| done.contains(&p.file))
         .map(|(p, id)| {
             let file = went.iter().find(|(before, _)| *before == p.file).map_or_else(|| p.file.clone(), |(_, after)| after.clone());
             Moved { at, account: p.account.clone(), from: p.from.clone(), message_id: id.clone(), file, scan }
@@ -767,7 +769,10 @@ mod tests {
         let planned = |file: &str| Planned { account: "home".into(), file: root.join("cur").join(file), from: "INBOX".into(), claims: Some("Exemple".into()), domain: "web.example".into() };
         let (a, b) = (planned("1.eml"), planned("2.eml"));
         let after = root.join(".Usurpations").join("cur").join("9.eml");
-        let kept = moved(&[a.clone(), b.clone()], &[Some("a@web.example".into()), Some("b@web.example".into())], &[(a.file.clone(), after.clone())], 50, true);
+        let kept = moved(&[a.clone(), b.clone()], &[Some("a@web.example".into()), Some("b@web.example".into())], &[a.file.clone(), b.file.clone()], &[(a.file.clone(), after.clone())], 50, true);
+        // The server refused the second: only what moved is kept.
+        let part = moved(&[a.clone(), b.clone()], &[Some("a@web.example".into()), Some("b@web.example".into())], &[a.file.clone()], &[(a.file.clone(), after.clone())], 50, true);
+        assert_eq!(part.iter().map(|m| m.file.clone()).collect::<Vec<_>>(), [after.clone()]);
         assert_eq!(kept.iter().map(|m| (m.file.clone(), m.scan)).collect::<Vec<_>>(), vec![(after, true), (b.file.clone(), true)], "both kept, the second where it was");
         // The second's copy came into the folder for forged mail under a name of its own: found by its id.
         std::fs::create_dir_all(root.join(".Usurpations").join("cur")).unwrap();

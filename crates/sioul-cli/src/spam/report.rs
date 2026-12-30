@@ -420,6 +420,9 @@ fn label_lines(s: &Session, l: &sioul_learn::labels::Summary) -> Vec<String> {
     if l.unsure > 0 {
         lines.push(s.say("spam-labels-unsure", &[("n", l.unsure.to_string())]));
     }
+    if l.forged > 0 {
+        lines.push(s.say("spam-labels-forged", &[("n", l.forged.to_string())]));
+    }
     lines
 }
 
