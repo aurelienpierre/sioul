@@ -23,10 +23,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The full views that keep a display, by the name the file gives them.
-pub const VIEWS: &[&str] = &["mail", "tasks", "routines", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
+pub const VIEWS: &[&str] = &["mail", "tasks", "day", "routines", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
 
 /// The fields of a view's display, as the file and the agents name them.
-pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns"];
+pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns", "passed"];
 
 /// The columns the supplies' inventory may show (« Colonnes », SuppliesTable.qml), beside
 /// `fields.<id>`, a field of the person's own.
@@ -70,6 +70,10 @@ pub struct Display {
     /// the table's usual columns. Older devices read past it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<String>,
+    /// « Date passée » (Tasks' full views, and « La journée » as the view "day"): what was asked
+    /// before today and is still open; empty, shown with the rest; "hidden"; "only". Older devices read past it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passed: String,
 }
 
 /// The file, in Sioul's state folder.
@@ -156,6 +160,7 @@ pub fn with_field(mut display: Display, field: &str, value: &str) -> Result<Disp
         "sort" => display.sort = value.trim().to_string(),
         "reverse" => display.reverse = yes_or_no(field, value)?,
         "columns" => display.columns = list(value),
+        "passed" => display.passed = value.trim().to_string(),
         other => return Err(format!("“{other}” is none of a view's display fields: {}.", FIELDS.join(", "))),
     }
     Ok(display)
@@ -171,6 +176,7 @@ pub fn words_of(view: &str, field: &str) -> Option<&'static [&'static str]> {
         ("agenda", "sort") => Some(&["", "category"]),
         // The tab « Routines »'s states (chores-routines §5.1): « À faire », « Au repos », « Arrêtées ».
         ("routines", "states") => Some(&["today", "resting", "stopped"]),
+        ("tasks" | "day", "passed") => Some(&["", "hidden", "only"]),
         _ => None,
     }
 }
@@ -178,7 +184,7 @@ pub fn words_of(view: &str, field: &str) -> Option<&'static [&'static str]> {
 /// A field's words checked against the view's own (`words_of`).
 fn view_words(view: &str, field: &str, value: &str) -> Result<(), String> {
     let Some(words) = words_of(view, field) else { return Ok(()) };
-    let said: Vec<String> = if field == "sort" { vec![value.trim().to_string()] } else { list(value) };
+    let said: Vec<String> = if matches!(field, "sort" | "passed") { vec![value.trim().to_string()] } else { list(value) };
     match said.iter().find(|w| !words.contains(&w.as_str())) {
         Some(wrong) => Err(format!("“{wrong}” is no word of the {view} view's {field}: {}.", words.iter().map(|w| if w.is_empty() { "nothing (the usual)" } else { *w }).collect::<Vec<_>>().join(", "))),
         None => Ok(()),
@@ -196,7 +202,7 @@ fn in_view_words(view: &str, field: &str, value: &str) -> String {
         let w = w.trim().to_lowercase();
         if view == "agenda" && w == "canceled" { "cancelled".to_string() } else { w }
     };
-    if field == "sort" { word(value) } else { list(value).iter().map(|w| word(w)).collect::<Vec<_>>().join(",") }
+    if matches!(field, "sort" | "passed") { word(value) } else { list(value).iter().map(|w| word(w)).collect::<Vec<_>>().join(",") }
 }
 
 /// One field of one view set in the file at `path`; whether it changed.
@@ -206,6 +212,10 @@ pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result
     // The tab « Routines » keeps its states alone: its domains and categories are the tasks' view's.
     if view == "routines" && field != "states" {
         return Err(format!("The routines' view keeps its states alone (today, resting, stopped); its {field} is the tasks' view's: set it there."));
+    }
+    // « La journée » keeps « Date passée » alone, which only Tasks' views have.
+    if (view == "day") != (field == "passed") && !(view == "tasks" && field == "passed") {
+        return Err(if view == "day" { format!("The day's page keeps « Date passée » alone (passed): it has no {field}.") } else { format!("The {view} view has no « Date passée »: only the tasks' and the day's do.") });
     }
     let value = in_view_words(view, field, value);
     view_words(view, field, &value)?;
@@ -236,6 +246,7 @@ pub fn field_text(display: &Display, field: &str) -> String {
         "sort" => display.sort.clone(),
         "reverse" => if display.reverse { "yes" } else { "no" }.to_string(),
         "columns" => display.columns.join(","),
+        "passed" => display.passed.clone(),
         _ => String::new(),
     }
 }
@@ -282,6 +293,14 @@ mod tests {
             assert_eq!(set_field_in(&file, "tasks", field, value), Ok(true), "{field}");
             assert_eq!(field_text(&of(&file, "tasks"), field), value, "{field}");
         }
+        // « Date passée » is the tasks' and the day's page's, which keeps nothing else (TODO 15ed).
+        for view in ["tasks", "day"] {
+            assert_eq!(set_field_in(&file, view, "passed", "Only"), Ok(true), "{view}");
+            assert_eq!(field_text(&of(&file, view), "passed"), "only", "{view}");
+            assert!(set_field_in(&file, view, "passed", "late").is_err(), "{view}");
+            assert_eq!(set_field_in(&file, view, "passed", ""), Ok(true), "{view}: back to the usual");
+        }
+        assert!(set_field_in(&file, "day", "sort", "due").is_err() && set_field_in(&file, "mail", "passed", "only").is_err());
         // Columns are the supplies' inventory's alone (review 34 R34-10): refused for tasks.
         assert!(set_field_in(&file, "tasks", "columns", "name").is_err());
         assert_eq!(set_field_in(&file, "tasks", "areas", "leisure, work"), Ok(true));

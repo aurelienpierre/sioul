@@ -313,6 +313,7 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         appointments: Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone())),
         // The forecast kept at the weather's place: what « Par temps sec » is laid by (conditions §1.3).
         forecast: sioul_core::weather::read_kept(&crate::backend::weather_cache()),
+        own_places: sioul_core::itinerary::own_names(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), tr()),
     })
 }
 
@@ -749,6 +750,11 @@ impl PlanShown {
     /// any program (`vdir::calendars_stamp`).
     pub(crate) fn current(&self) -> bool {
         self.stamp == sioul_core::timeline::Stamp::now()
+    }
+
+    /// The tasks put off for today (« Pas aujourd'hui »).
+    pub(crate) fn aside(&self) -> &BTreeSet<String> {
+        &self.desk.today.aside
     }
 
     /// The plan's one read of the calendars (`Desk::read`), and the plan.
@@ -1220,7 +1226,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             tell(&qt, &shared, crate::taskhead::vanished_said(name));
         }
         let planning = std::time::Instant::now();
-        let desk = Desk::new(fresh, &shared);
+        let mut desk = Desk::new(fresh, &shared);
         let planned_in = planning.elapsed();
         // Counts and times only (docs/building.md, "Timing lines").
         eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planned_in.as_millis(), read_in.as_millis());
@@ -1244,6 +1250,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         keep_off_newly_shared(&qt, &shared, &desk.loaded, &now);
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
+        // Today laid once, for the day, the agenda and Now: an errand waits there for its hour.
+        let today_laid = today_laid_out(&desk, &shared);
+        desk.plan.errand_hours = sioul_core::dayview::errand_hours(sioul_core::zone::now().date(), &today_laid, &desk.plan);
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
@@ -1275,7 +1284,6 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             Some((step, uid)) => (say("first-step-line", &[("day", capitalized(&tr().text(&format!("weekday-{}", today.date().weekday().to_monday_one_offset()), None))), ("step", step.to_string())]), uid.to_string()),
             None => (String::new(), String::new()),
         };
-        let today_laid = today_laid_out(&desk, &shared);
         let shown = TasksShown {
             view: state.clone(),
             kinds: kinds_offered(),

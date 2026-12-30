@@ -4827,6 +4827,16 @@ Item {
             const line = root.find(editor.contentItem, "taskWhenTight")
             verify(line !== null && line.visible, "said in the date's editor")
             compare(line.text, said)
+            verify(!root.find(editor.contentItem, "taskWhenNoTime").visible, "today gives it a time: nothing said")
+            // Why today gives it no time: the same place, the pill left as it is.
+            const full = "No time for it today: its hours are already taken."
+            panel.detail = Object.assign({}, panel.detail, { card: Object.assign({}, panel.detail.card, { tight: "", no_time: full }) })
+            wait(20)
+            const why = root.find(editor.contentItem, "taskWhenNoTime")
+            verify(why.visible && !line.visible, "said in the date's editor")
+            compare(why.text, full)
+            verify(!pill.tinted, "no warm pill for it")
+            compare(pill.Accessible.description, full)
             editor.close()
         }
 

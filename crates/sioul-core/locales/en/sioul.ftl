@@ -2010,9 +2010,20 @@ task-steps-left = { $Count } of { $total } { $n ->
 task-steps-total = Its steps add up to { $estimate }.
 task-part-of = Part of: { $title }
 task-tight = At this pace, the plan ends after { $date }. Doing it sooner, making it smaller or handing it over would keep the date.
+task-date-passed = The date asked, { $date }, is behind. Another date, or the task closed, would say where it stands.
+# Why today does not lay a task (`plan::WhyNot`), said in its date's editor.
+task-why-no-hours = No hours are set for what it is for: the plan gives it no time.
+task-why-day-closed = No time for it today: the day is closed.
+task-why-place-shut = No time for it today: its place is not open long enough in your hours.
+task-why-sky = No time for it today: not enough daylight or dry weather in its hours.
+task-why-day-heavy = No time for it today: the day already holds enough.
+task-why-too-short = No time for it today: its hours have no moment long enough.
+task-why-day-full = No time for it today: its hours are already taken.
+task-why-kept-free = No time for it today: what is left of its hours is kept free.
 task-done-on = Done { $date }
 task-set-aside-on = Set aside { $date }, its appointment over
 task-set-aside-over = Set aside, its appointment over
+task-cancelled-with = Cancelled with its appointment
 task-unblocks = Frees { $count } other { $n ->
         [one] step
        *[other] steps
@@ -3017,6 +3028,10 @@ set-ai-reach-write = Read and write
 set-ai-open-unsaid = What you have not set yet
 set-ai-open-unsaid-help = Off: each type you never set, things in no project and each new project stay kept from agents until you open them here. On: they open, as they did before 15 December 2026. A profile made since that day starts off; an older one keeps what its agents reached.
 set-ai-open-unsaid-printed = Off: what you never set stays kept from agents.
+# The Porch's card, once, on a profile from before 15 December 2026, and its two buttons.
+agents-kept-said = This profile is from before 15 December 2026. Whatever you have not set is still open to the AI agents you connect, as it was then, your texts aside. A profile made since starts closed. You can choose what they reach.
+agents-kept-see = See what they reach
+agents-kept-leave = Leave it so
 set-ai-type-mail = Mail and drafts
 set-ai-type-tasks = Tasks, routines and reminders
 set-ai-type-agenda = Agenda
@@ -10444,6 +10459,7 @@ appointment-more = and { $n } more
 appointment-getting-there = Getting there
 appointment-coming-back = Coming back
 appointment-set-aside = Set aside after it
+appointment-cancelled-with = Cancelled with it
 appointment-bring-back = Bring back
 task-brought-back = “{ $title }” is back.
 leg-before = Before { $appointment } ({ $time })
@@ -12295,6 +12311,8 @@ rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
 rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
+rules-action-task-cancel-preparation = cancel what prepares it
+rules-action-task-restore-preparation = open again what prepares it
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-call-template = call a template for that time
@@ -12680,6 +12698,8 @@ rule-preset-name-turn-skipped-frees-first = A turn skipped frees what it waited 
 rule-preset-name-time-blocks-end-done = A task done frees its time blocks
 rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
+rule-preset-name-preparation-cancelled = A preparation cancelled with its appointment
+rule-preset-name-preparation-back = A preparation back with its appointment
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
 rule-preset-name-call-closes-task = A call closes its task
@@ -12747,6 +12767,8 @@ rule-heading-event-moves = When an event moves
 rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
 rule-heading-event-is-over = When an event is over
+rule-heading-event-is-cancelled = When an event is cancelled
+rule-heading-event-is-restored = When a cancelled event is back
 rule-heading-movement-appears = When a money movement appears
 rule-heading-movement-did-not-leave = When a payment did not leave on its day
 rule-when-message-says = When a message{ $from } { $says }{ $rest }
@@ -13111,6 +13133,8 @@ rule-do-event-end = { $same ->
        *[yes] end it
     }
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
+rule-do-task-cancel-preparation = cancel the tasks that prepare it, with their open steps
+rule-do-task-restore-preparation = open again the tasks cancelled with it
 rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-call-template = call the template { $template } as a task of its own for that time
@@ -13244,6 +13268,8 @@ rule-preset-turn-skipped-frees-first = When a turn is skipped, what it waited fo
 rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
 rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
+rule-preset-preparation-cancelled = When an appointment is cancelled, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
+rule-preset-preparation-back = When a cancelled appointment is back, the tasks cancelled with it are open again.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
 rule-preset-conflict-said = When someone else's change makes two events clash, it is said once.
@@ -13305,6 +13331,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
         [event-is-cancelled] An event was cancelled: { $title }
+        [event-is-restored] A cancelled event is back: { $title }
         [event-changes] An event changed: { $title }
         [event-is-deleted] An event was removed: { $title }
         [note-is-made] A note was made: { $title }
@@ -14281,6 +14308,7 @@ background-called-back = { $title }: { $minutes } min have passed.
 background-back = Go back to it
 background-more = 10 more minutes
 rules-event-event-is-cancelled = is cancelled
+rules-event-event-is-restored = is back after being cancelled
 rules-event-event-changes = changes
 rules-event-event-is-deleted = is removed
 rules-event-note-is-made = is made
@@ -14382,6 +14410,11 @@ rule-act-ended = { $wrote ->
        *[yes] { $Subject }: its time block under way ends now.
     }
 rule-act-unblocked = { $Subject }: a time block to come taken out.
+rule-act-unprepared = { $wrote ->
+        [no] { $Subject } was cancelled: nothing of what prepared it was left to cancel.
+       *[yes] { $Subject } is cancelled: what prepared it too.
+    }
+rule-act-prepared-again = { $Subject } is back: what prepares it too.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.
@@ -15597,6 +15630,10 @@ view-select-all-counted = Select all ({ $n })
 view-let-go = Clear the selection
 view-more-actions = More actions
 view-memo-recording = Audio memo
+view-filter-passed = Date passed
+view-filter-passed-shown = Dates passed shown
+view-filter-passed-hidden = Dates passed hidden
+view-filter-passed-only = Only dates passed
 view-filter-state = State
 view-filter-areas = Area
 view-filter-category = Category
@@ -16098,6 +16135,7 @@ day-offer-event = Appointment
 day-hours = The hours
 day-page = The page
 day-go-to = Go to a day…
+day-from-before = From before
 day-back-today = Today
 day-line-task = Make it a task
 day-line-event = Make it an appointment
@@ -16111,6 +16149,7 @@ day-row-by = before { $hour }
 day-row-until = until { $hour }
 day-row-until-day = until { $day }, { $hour }
 day-row-minutes = { $minutes } min
+day-row-asked = asked for { $date }
 day-row-later = later today
 day-row-tick = Done: { $title }
 day-line-open = Open

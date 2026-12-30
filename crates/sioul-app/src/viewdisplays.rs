@@ -52,6 +52,7 @@ fn as_json(display: &Display) -> serde_json::Value {
         "own": display.own,
         "sort": display.sort,
         "reverse": display.reverse,
+        "passed": display.passed,
     })
 }
 

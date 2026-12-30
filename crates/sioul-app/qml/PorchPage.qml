@@ -1403,6 +1403,14 @@ Item {
                     theme: page.theme
                 }
 
+                // A profile from before 15 December 2026: what AI agents still reach, said once.
+                AgentsKept {
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    window: page.window
+                }
+
                 // An optional feature switched off whose data came back: offered once (OfferCard.qml).
                 OfferCard {
                     Layout.fillWidth: true

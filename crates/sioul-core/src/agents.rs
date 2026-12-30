@@ -160,7 +160,7 @@ pub fn type_of_setting(key: &str) -> Option<&'static str> {
     let id = match section {
         "account" | "accounts" | "accounts_off" | "mail" | "known_senders" | "blocked_senders" | "porch" | "filed_words" => "mail",
         "spam" => "spam",
-        "tasks" | "planning" | "routines" => "tasks",
+        "tasks" | "planning" | "routines" | "travel" => "tasks",
         "agenda" | "office_hours" | "time_off" | "vacations" => "agenda",
         "contacts" => "contacts",
         // The notes folder's place, written `case_store` in the file (`Config::notes_root`): what
@@ -205,6 +205,14 @@ fn legacy(mcp: &McpSettings, id: &str) -> Option<bool> {
 /// switch once Sioul has it (branch health-open: unsaid, it reads this).
 pub fn opens_unsaid(mcp: &McpSettings) -> bool {
     mcp.open_unsaid
+}
+
+/// Whether the person is still to be told, once, that this profile keeps the
+/// access agents had before 15 December 2026 (`opens_unsaid`, written by
+/// `config::migrate_agents_defaults`): open, never answered (`[mcp]
+/// earlier_said`), AI agents on. The Porch's card says it (`AgentsKept.qml`).
+pub fn earlier_to_say(config: &Config) -> bool {
+    opens_unsaid(&config.mcp) && !config.mcp.earlier_said && general_switch(config) != Some(false)
 }
 
 /// How far agents reach type `id`, as `[mcp]` says it: the person's word in
@@ -595,6 +603,10 @@ mod tests {
         assert_eq!(new.mask(), Mask::ALL);
         assert!(new.kept_kinds().contains(&Kind::Mail) && new.kept_kinds().contains(&Kind::Draft) && new.kept_kinds().contains(&Kind::Text));
         assert_eq!(new.reach_of_kind(Kind::Web), Reach::Write, "a web page is no one's type: as agents are, on");
+        // Said once, on a profile from before alone, never with agents off.
+        let to_say = |text: &str| earlier_to_say(&toml::from_str::<Config>(text).unwrap());
+        assert!(to_say("[mcp]\nopen_unsaid = true\n") && !to_say("") && !to_say("[mcp]\nopen_unsaid = false\n"));
+        assert!(!to_say("[mcp]\nopen_unsaid = true\nearlier_said = true\n") && !to_say("[features]\nai = false\n[mcp]\nopen_unsaid = true\n"));
         let before = Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), None, None);
         for t in &TYPES {
             let expected = if t.id == "texts" { Reach::Off } else { Reach::Write };

@@ -100,6 +100,7 @@ const SETTINGS: &[Setting] = &[
     own("spam.train_network", "[spam]\ntrain_network = \"any\"\n", "[spam]\ntrain_network = \"unmetered\"\n"),
     row("tasks", How::Entry, "[tasks]\nlist = \"cloud/tasks\"\n"),
     row("tasks.kind", How::Element, "[[tasks.kind]]\nid = \"k1\"\nlabel = \"Call\"\n"),
+    row("travel", How::Entry, "[travel]\nunknown = 15\n"),
     row("planning", How::Entry, "[planning]\nwindow_days = 7\n"),
     row("agenda", How::Entry, "[agenda]\nday_start = 8\n\n[agenda.calendars.\"cloud/family\"]\narea = \"leisure\"\n"),
     own("agenda.time_zone", "[agenda]\ntime_zone = \"Asia/Tokyo\"\n", "[agenda]\ntime_zone = \"Europe/Paris\"\n"),

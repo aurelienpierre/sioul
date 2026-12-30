@@ -2031,9 +2031,20 @@ task-steps-left = { $Countf } { $n ->
 task-steps-total = Ses étapes font { $estimate } en tout.
 task-part-of = Fait partie de : { $title }
 task-tight = À ce rythme, le plan finit après le { $date }. La faire plus tôt, la réduire ou la confier garderait la date.
+task-date-passed = La date demandée, le { $date }, est passée. Une autre date, ou la tâche fermée, dirait où elle en est.
+# Pourquoi aujourd’hui ne pose pas une tâche (`plan::WhyNot`), dit dans l’éditeur de sa date.
+task-why-no-hours = Aucune heure n’est réglée pour ce type de tâche : le plan ne lui donne pas de moment.
+task-why-day-closed = Pas de moment pour elle aujourd’hui : la journée est fermée.
+task-why-place-shut = Pas de moment pour elle aujourd’hui : son lieu n’est pas ouvert assez longtemps dans vos heures.
+task-why-sky = Pas de moment pour elle aujourd’hui : pas assez de jour ou de temps sec dans ses heures.
+task-why-day-heavy = Pas de moment pour elle aujourd’hui : la journée est déjà assez chargée.
+task-why-too-short = Pas de moment pour elle aujourd’hui : ses heures n’ont pas de moment assez long.
+task-why-day-full = Pas de moment pour elle aujourd’hui : ses heures sont déjà prises.
+task-why-kept-free = Pas de moment pour elle aujourd’hui : ce qui reste de ses heures est gardé libre.
 task-done-on = Faite le { $date }
 task-set-aside-on = Mise de côté le { $date }, son rendez-vous passé
 task-set-aside-over = Mise de côté, son rendez-vous passé
+task-cancelled-with = Annulée avec son rendez-vous
 task-unblocks = Libère { $n ->
         [one] une autre étape
        *[other] { $countf } autres étapes
@@ -3046,6 +3057,10 @@ set-ai-reach-write = Lecture et écriture
 set-ai-open-unsaid = Ce que vous n’avez pas encore réglé
 set-ai-open-unsaid-help = Désactivé : chaque type que vous n’avez jamais réglé, les choses d’aucun projet et chaque nouveau projet restent gardés des agents jusqu’à ce que vous les ouvriez ici. Activé : ils s’ouvrent, comme avant le 15 décembre 2026. Un profil créé depuis ce jour commence désactivé ; un profil plus ancien garde ce que ses agents atteignaient.
 set-ai-open-unsaid-printed = Désactivé : ce que vous n’avez jamais réglé reste hors de leur portée.
+# La carte du Porche, une fois, sur un profil d’avant le 15 décembre 2026, et ses deux boutons.
+agents-kept-said = Ce profil date d’avant le 15 décembre 2026. Ce que vous n’avez pas réglé reste ouvert aux agents d’IA que vous connectez, comme alors, vos SMS mis à part. Un profil créé depuis commence fermé. Vous pouvez choisir ce qu’ils atteignent.
+agents-kept-see = Voir ce qu’ils atteignent
+agents-kept-leave = Laisser ainsi
 set-ai-type-mail = Courriels et brouillons
 set-ai-type-tasks = Tâches, routines et rappels
 set-ai-type-agenda = Agenda
@@ -10505,6 +10520,7 @@ appointment-more = et { $n } de plus
 appointment-getting-there = Y aller
 appointment-coming-back = Au retour
 appointment-set-aside = Mis de côté après lui
+appointment-cancelled-with = Annulé avec lui
 appointment-bring-back = Reprendre
 task-brought-back = « { $title } » est de retour.
 leg-before = Avant { $appointment } ({ $time })
@@ -12764,6 +12780,8 @@ rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
 rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
+rules-action-task-cancel-preparation = annuler ce qui le prépare
+rules-action-task-restore-preparation = rouvrir ce qui le prépare
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
 rules-action-task-call-template = appeler un modèle pour cette date
@@ -13149,6 +13167,8 @@ rule-preset-name-turn-skipped-frees-first = Un tour sauté rend facultatif ce qu
 rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
 rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
+rule-preset-name-preparation-cancelled = Une préparation annulée avec son rendez-vous
+rule-preset-name-preparation-back = Une préparation rétablie avec son rendez-vous
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
 rule-preset-name-call-closes-task = Un appel clôt sa tâche
@@ -13216,6 +13236,8 @@ rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
 rule-heading-event-is-over = Quand un événement est fini
+rule-heading-event-is-cancelled = Quand un événement est annulé
+rule-heading-event-is-restored = Quand un événement annulé est rétabli
 rule-heading-movement-appears = Quand un mouvement d’argent apparaît
 rule-heading-movement-did-not-leave = Quand un paiement n’est pas parti à sa date
 rule-when-message-says = Quand un courriel{ $from } { $says }{ $rest }
@@ -13580,6 +13602,8 @@ rule-do-event-end = { $same ->
        *[yes] le finir
     }
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
+rule-do-task-cancel-preparation = annuler les tâches qui le préparent, avec leurs étapes ouvertes
+rule-do-task-restore-preparation = rouvrir les tâches annulées avec lui
 rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
 rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
@@ -13713,6 +13737,8 @@ rule-preset-turn-skipped-frees-first = Quand un tour est sauté, ce qu’il atte
 rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
+rule-preset-preparation-cancelled = Quand un rendez-vous est annulé, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
+rule-preset-preparation-back = Quand un rendez-vous annulé est rétabli, les tâches annulées avec lui sont rouvertes.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
 rule-preset-conflict-said = Quand le changement de quelqu’un d’autre fait se chevaucher deux événements, c’est dit une fois.
@@ -13774,6 +13800,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
+        [event-is-restored] Un événement annulé est rétabli : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
         [note-is-made] Une note a été créée : { $title }
@@ -14746,6 +14773,7 @@ background-called-back = { $title } : { $minutes } min sont passées.
 background-back = Y retourner
 background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
+rules-event-event-is-restored = est rétabli après une annulation
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé
 rules-event-note-is-made = est créée
@@ -14847,6 +14875,11 @@ rule-act-ended = { $wrote ->
        *[yes] { $Subject } : son créneau en cours finit maintenant.
     }
 rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
+rule-act-unprepared = { $wrote ->
+        [no] { $Subject } a été annulé : rien de ce qui le préparait n’était à annuler.
+       *[yes] { $Subject } est annulé : ce qui le préparait aussi.
+    }
+rule-act-prepared-again = { $Subject } est rétabli : ce qui le prépare aussi.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
@@ -16069,6 +16102,10 @@ view-select-all-counted = Tout sélectionner ({ $n })
 view-let-go = Ne plus sélectionner
 view-more-actions = Plus d’actions
 view-memo-recording = Mémo vocal
+view-filter-passed = Date passée
+view-filter-passed-shown = Dates passées montrées
+view-filter-passed-hidden = Dates passées masquées
+view-filter-passed-only = Dates passées seulement
 view-filter-state = État
 view-filter-areas = Domaine
 view-filter-category = Catégorie
@@ -16570,6 +16607,7 @@ day-offer-event = Rendez-vous
 day-hours = Les heures
 day-page = La page
 day-go-to = Aller à un jour…
+day-from-before = D’avant
 day-back-today = Aujourd’hui
 day-line-task = En faire une tâche
 day-line-event = En faire un rendez-vous
@@ -16583,6 +16621,7 @@ day-row-by = avant { $hour }
 day-row-until = jusqu’à { $hour }
 day-row-until-day = jusqu’à { $day }, { $hour }
 day-row-minutes = { $minutes } min
+day-row-asked = demandé pour { $date }
 day-row-later = plus tard aujourd’hui
 day-row-tick = Fait : { $title }
 day-line-open = Ouvrir

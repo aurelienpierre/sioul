@@ -1962,7 +1962,7 @@ CardFrame {
 
                     Label {
                         Layout.topMargin: 4
-                        text: card.sioul.text("appointment-set-aside")
+                        text: card.sioul.text(card.status === "cancelled" ? "appointment-cancelled-with" : "appointment-set-aside")
                         textFormat: Text.PlainText
                         font.bold: true
                         color: card.theme.text

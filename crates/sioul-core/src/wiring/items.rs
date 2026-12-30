@@ -255,6 +255,9 @@ impl Engine<'_> {
         let written: BTreeSet<String> = out.done.iter().filter(|d| d.act.wrote).flat_map(|d| [objects::base_of(&d.act.result).to_string(), objects::base_of(&d.act.object).to_string()]).collect();
         if !written.is_empty() {
             let mut own: Vec<Act> = Vec::new();
+            // A preparation cancelled with its appointment (phase 28) may have a time block to come: the preset
+            // that frees it (B.6) hears it at the next pass, this device's memory left as it was for that.
+            let cancelled: BTreeSet<&str> = out.done.iter().filter(|d| d.act.wrote && d.act.act == "unprepared").map(|d| d.act.result.as_str()).collect();
             for item in (self.reread)(kinds).iter().filter(|i| written.contains(&i.address)) {
                 // What the write itself raised (a change, a move, a date put off, a box ticked), named from the new
                 // state as every device names it, is recorded done for each rule hooked on it: a device that
@@ -263,13 +266,18 @@ impl Engine<'_> {
                 if let (Some(before), Some(happened)) = (memory.seen.get(&item.address), declare::of(item.kind).and_then(|t| t.happened)) {
                     for happening in happened(item, Some(before), &moment).into_iter().filter(|h| h.object != item.address) {
                         for (rule, _) in rules.iter().filter(|(r, _)| r.when.kind == item.kind && r.when.event == happening.event) {
+                            if cancelled.contains(item.address.as_str()) && rule.then.kind == "event" && rule.then.action == "end" {
+                                continue;
+                            }
                             let object = crate::wiring::dispatch::once_object(rule, happening.event, &happening.object, Some(happening.at));
                             own.push(Act { at: now * 1000, rule: rule.id.clone(), object, ..Act::default() });
                         }
                     }
                 }
                 memory.first.entry(item.address.clone()).or_insert(now);
-                memory.seen.insert(item.address.clone(), Mark::of(item, whole.contains(item.kind)));
+                if !cancelled.contains(item.address.as_str()) || !memory.seen.contains_key(&item.address) {
+                    memory.seen.insert(item.address.clone(), Mark::of(item, whole.contains(item.kind)));
+                }
             }
             if let Err(e) = acts::append(&self.place.log(), &own) {
                 out.problems.push(e);

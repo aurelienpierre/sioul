@@ -76,6 +76,9 @@ pub(crate) struct PageShown {
     pub today: bool,
     /// What Sioul places on the day: appointments, then tasks.
     pub placed: Vec<Placed>,
+    /// Today, « D'avant »: what was asked before today and is still open (`days::from_before`).
+    #[serde(default)]
+    pub before: Vec<Placed>,
     /// The day's lines.
     pub lines: Vec<LineRow>,
     /// The earlier written days, the oldest first (up to the number asked).
@@ -197,6 +200,15 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
             row.put_back_said = sioul_core::taskview::put_back_words(&cx, &row.key);
         }
     }
+    let mut before = shown.as_ref().map(|s| days::placed_from_before(date, laid.as_ref(), &loaded.tasks, &later, s.aside(), &sioul_core::agendas::out_of_plan(&config))).unwrap_or_default();
+    // A date asked that is behind is said as the date it was (docs/tasks.md).
+    for row in placed.iter_mut().chain(before.iter_mut()) {
+        if let Ok(asked) = row.asked.parse() {
+            let mut args = sioul_core::i18n::args();
+            args.set("date", tr().day_in(asked, today));
+            row.asked_said = tr().text("day-row-asked", Some(&args));
+        }
+    }
     // The time budget to an hour of today, in the page's head (T8).
     let by_hour = laid.as_ref().map(|laid| crate::work::hour_budget_line(days::by_the_hour(laid, &days::of_the_day(date, &zone, Some(laid), &loaded.tasks, &later), now.timestamp().as_second()))).unwrap_or_default();
     let mut page = PageShown {
@@ -204,6 +216,7 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
         title: day_title(date, today),
         today: date == today,
         placed,
+        before,
         lines: Vec::new(),
         earlier: Vec::new(),
         more: false,

@@ -1984,7 +1984,9 @@ CardFrame {
                 readonly property string tight: panel.card && panel.card.tight ? panel.card.tight : ""
                 tint: whenPill.tight !== "" ? panel.theme.warm : "transparent"
                 Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
-                Accessible.description: whenPill.tight
+                // Why today gives it no time (`plan::WhyNot`): in the same editor, never a row of the card's.
+                readonly property string noTime: panel.card && panel.card.no_time ? panel.card.no_time : ""
+                Accessible.description: whenPill.tight !== "" ? whenPill.tight : whenPill.noTime
                 chosen: whenEditor.item !== null && whenEditor.item.visible
                 onClicked: whenEditor.now().ask(whenPill)
             },
@@ -4270,6 +4272,17 @@ CardFrame {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: panel.theme.warm
+                    }
+                    Label {
+                        objectName: "taskWhenNoTime"
+                        visible: whenPill.noTime !== ""
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        text: whenPill.noTime
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: panel.theme.muted
                     }
                     Label {
                         text: panel.sioul.text("task-field-due")

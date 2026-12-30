@@ -29,10 +29,15 @@ struct Stand {
     failure: Option<String>,
     /// The body every request answers, in place of "you asked …".
     body: Option<Vec<u8>>,
+    /// How long each request takes to reach the service, and when each did.
+    slow: Duration,
+    reached: Vec<std::time::Instant>,
 }
 
 impl Services for Stand {
     fn web(&mut self, request: &WebRequest, _: Duration, _: usize) -> Result<WebAnswer, &'static str> {
+        std::thread::sleep(self.slow);
+        self.reached.push(std::time::Instant::now());
         if let Some(words) = &self.network_fails {
             self.failure = Some(words.clone());
             return Err("network");
@@ -979,6 +984,14 @@ fn the_service_s_pace_makes_a_request_wait() {
     assert!(started.elapsed() >= Duration::from_millis(350), "the third waited for the span: {:?}", started.elapsed());
     assert_eq!(stand.asked.len(), 3);
     assert!(answers(outcome).iter().all(|a| a["status"] == 200));
+    // Counted as the service counts, when requests arrive: a first request slow to arrive (its
+    // connection opened) leaves the span there later than it was sent here.
+    let one = Limits { pace: Some((1, Duration::from_millis(200))), ..small() };
+    let stand = Stand { slow: Duration::from_millis(120), ..Stand::default() };
+    let (_, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], asked: Asked::Timer }, false), stand, &one, false);
+    assert_eq!(stand.reached.len(), 3);
+    // From one arrival to the next: the span, and the way of the second (counted from the sending, 200 ms in all).
+    assert!(stand.reached.windows(2).all(|two| two[1].duration_since(two[0]) >= Duration::from_millis(300)), "{:?}", stand.reached);
     // A wait longer than the call has left: refused at once, said in the log.
     let short = Limits { pace: Some((1, Duration::from_secs(3_600))), ..small() };
     let started = std::time::Instant::now();

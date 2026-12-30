@@ -339,6 +339,8 @@ pub mod invoice;
 pub mod languages;
 pub mod looks;
 pub mod lines;
+// Errands and places: what is done elsewhere, gathered by place, never between two others (docs/tasks.md, "Errands and places").
+pub mod itinerary;
 // A task's or an event's place by pointer: a card's address, one of your places (docs/tasks.md, "Where").
 pub mod location;
 pub mod letter;

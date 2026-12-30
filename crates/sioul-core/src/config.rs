@@ -128,6 +128,10 @@ pub struct Config {
     /// Task lists, estimates and alarms: how Sioul presents and schedules your tasks.
     #[serde(default)]
     pub tasks: TaskSettings,
+    /// Getting to places Sioul compares and never locates (`[travel]`, docs/tasks.md, "Errands
+    /// and places"). An older Sioul ignores the table.
+    #[serde(default)]
+    pub travel: TravelSettings,
     /// What a day holds, as the plan learns it (`[planning]`, docs/capacity.md).
     #[serde(default)]
     pub planning: PlanningSettings,
@@ -1097,6 +1101,15 @@ pub struct DrySettings {
     pub gusts: Option<u32>,
 }
 
+/// The time to get to a place (`itinerary`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct TravelSettings {
+    /// Minutes kept to go to an errand's place, and as many to come back, where the task says
+    /// none itself (20 when unsaid, 0 for none, 120 at most).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub unknown: Option<u32>,
+}
+
 /// A threshold as written by hand or by a later Sioul (review 20, R20-9.3): a
 /// whole number, or a decimal one rounded (`rain_mm = 0.5`); anything else,
 /// or a number out of the type's range, reads as unsaid, never failing the
@@ -2026,6 +2039,11 @@ pub struct McpSettings {
     /// configuration file is born with it false (`read_document`).
     #[serde(default)]
     pub open_unsaid: bool,
+    /// The card that says what agents still reach on a profile from before
+    /// 15 December 2026 was answered (`agents::earlier_to_say`), on any
+    /// device: once. A profile it never concerns has it unsaid.
+    #[serde(default)]
+    pub earlier_said: bool,
     /// The spam filter's tools (`spam_status`… `spam_label`): its numbers,
     /// its worst errors, what it would do, the review queue, a label, the
     /// corpus's download and a training run apart. Unsaid, as `open_unsaid`
@@ -2113,7 +2131,7 @@ impl McpSettings {
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
+        McpSettings { open_unsaid: false, earlier_said: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
     }
 }
 

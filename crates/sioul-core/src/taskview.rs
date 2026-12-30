@@ -650,6 +650,9 @@ pub struct CardView {
     pub kind: String,
     /// The plan cannot keep its date at this pace, said once and calmly.
     pub tight: String,
+    /// Why today gives it no time (`plan::WhyNot`), in words; "" when it does, for a task that
+    /// waits (`waits` says it), and for what the plan lays nowhere.
+    pub no_time: String,
     pub in_loop: bool,
     /// "Done Thursday 1 October".
     pub done_on: String,
@@ -725,9 +728,26 @@ pub fn pin_view(cx: &Context, uid: &str) -> Option<PinView> {
     Some(PinView { when: pinned_when(cx, pin), at, minutes: pin.minutes(), key: pin.key.clone(), read_only: pin.read_only })
 }
 
-/// Set aside by an appointment over and not brought back (`pairs::closing`).
+/// Set aside by an appointment over (`pairs::closing`) or cancelled
+/// (`pairs::cancelling`), and not brought back.
 fn set_aside(task: &Task) -> bool {
     task.status == Status::Cancelled && !task.set_aside.is_empty() && !task.brought_back
+}
+
+/// The words of why today gives a task no time; "" for a wait, which the card says already.
+fn why_key(why: crate::plan::WhyNot) -> &'static str {
+    use crate::plan::WhyNot;
+    match why {
+        WhyNot::Waits => "",
+        WhyNot::NoHours => "task-why-no-hours",
+        WhyNot::DayClosed => "task-why-day-closed",
+        WhyNot::PlaceShut => "task-why-place-shut",
+        WhyNot::Sky => "task-why-sky",
+        WhyNot::DayHeavy => "task-why-day-heavy",
+        WhyNot::TooShort => "task-why-too-short",
+        WhyNot::DayFull => "task-why-day-full",
+        WhyNot::KeptFree => "task-why-kept-free",
+    }
 }
 
 /// A task in words.
@@ -759,9 +779,12 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let parent = if parent_uid.is_empty() { String::new() } else { cx.say("task-part-of", &[("title", cx.title(&parent_uid))]) };
     let spent = cx.spent.get(&task.uid).copied().unwrap_or(0);
     let tight = match (planned.tight, task.due_date(), planned.finish) {
+        // Its date behind already: said plainly, never as a pace that would pass it (nothing is « late »).
+        (true, Some(due), Some(_)) if due < cx.today => cx.say("task-date-passed", &[("date", cx.tr.day_month(due))]),
         (true, Some(due), Some(_)) => cx.say("task-tight", &[("date", cx.tr.day_month(due))]),
         _ => String::new(),
     };
+    let no_time = planned.why_not_today.map(why_key).filter(|key| !key.is_empty()).map(|key| cx.tr.text(key, None)).unwrap_or_default();
     let done_on = match (task.status, task.completed) {
         (Status::Completed, Some(at)) => Timestamp::from_second(at).map(|t| cx.say("task-done-on", &[("date", cx.tr.day(t.to_zoned(crate::zone::current()).date()))])).unwrap_or_default(),
         _ => String::new(),
@@ -769,6 +792,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     // A mark without its end (written by 4d7bab4, or by a program that drops parameters): no date said.
     let set_aside = match Timestamp::from_second(task.set_aside_end).ok().filter(|_| task.set_aside_end > 0) {
         _ if !set_aside(task) => String::new(),
+        _ if task.cancelled_with => cx.tr.text("task-cancelled-with", None),
         Some(t) => cx.say("task-set-aside-on", &[("date", cx.tr.day(t.to_zoned(crate::zone::current()).date()))]),
         None => cx.tr.text("task-set-aside-over", None),
     };
@@ -804,6 +828,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         tags: task.categories.clone(),
         kind: task.kind.clone(),
         tight,
+        no_time,
         in_loop: planned.in_loop,
         after: task.after,
         non_negotiable: task.non_negotiable,
@@ -1033,8 +1058,19 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let stamp = cx.offices.now.as_ref().map_or_else(|| Timestamp::now().as_second(), |z| z.timestamp().as_second());
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
     // A cooking tied to a meal waits for its meal's getting-ready time the same way (`Plan::cooking`).
-    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).or_else(|| cx.plan.cooking.get(&t.uid)).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
-    let free: Vec<&Task> = sooner.into_iter().chain(later).collect();
+    // An errand waits the same way for the hour today's layout gives it, or for another day when it
+    // gives none (`Plan::errand_hours`; docs/tasks.md, "Errands and places"): never one under way or
+    // not negotiable, nor those of the place the person is supposed to be at, which come first.
+    let soon = stamp + 15 * 60;
+    let stop = |t: &Task| cx.plan.items.get(&t.uid).map_or("", |p| p.stop.as_str());
+    let here = crate::itinerary::supposed_at(cx.tasks, stamp, stop);
+    let at_hand = |t: &Task| here.contains(stop(t)) && !cx.plan.later.contains(&t.uid);
+    let hours = cx.plan.errand_hours.as_ref().filter(|(date, _)| *date == cx.today).map(|(_, hours)| hours);
+    let errand_waits = |t: &Task| hours.is_some_and(|hours| cx.planned(&t.uid).is_some_and(|p| !p.errand.is_empty()) && hours.get(&t.uid).is_none_or(|at| *at > soon)) && t.status != Status::InProcess && !firm_today(t) && !at_hand(t);
+    let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).or_else(|| cx.plan.cooking.get(&t.uid)).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).map_or_else(|| errand_waits(t), |at| at > soon));
+    let (first, sooner): (Vec<&Task>, Vec<&Task>) = if here.is_empty() { (Vec::new(), sooner) } else { sooner.into_iter().partition(|t| firm_today(t) || at_hand(t)) };
+    let (firm, there): (Vec<&Task>, Vec<&Task>) = first.into_iter().partition(|t| firm_today(t));
+    let free: Vec<&Task> = firm.into_iter().chain(there).chain(sooner).chain(later).collect();
     // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {
         let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(*t)).collect();
@@ -2100,6 +2136,35 @@ mod tests {
         assert!(plain.pinned.is_empty() && plain.pinned_time.is_empty());
     }
 
+    /// A date asked already behind is said as it is, never « the plan ends after » it (TODO 15ct 10);
+    /// why today gives a task no time is said in words, a wait by its own line alone.
+    #[test]
+    fn a_date_behind_and_a_day_without_time_are_said_plainly() {
+        use crate::plan::{Planned, WhyNot};
+        let today: Date = "2026-12-28".parse().unwrap();
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let said = |due: &str, why: Option<WhyNot>| {
+            let tasks = vec![Task { due: due.into(), non_negotiable: true, ..task("form", "The form") }];
+            let planned = Planned { uid: "form".into(), tight: true, finish: Some(today), why_not_today: why, ..Planned::default() };
+            let plan = crate::plan::Plan { items: BTreeMap::from([("form".to_string(), planned)]), ..crate::plan::Plan::default() };
+            let cx = Context { filter: &filter, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let shown = card(&cx, &tasks[0]);
+            (shown.tight, shown.no_time)
+        };
+        let (tight, no_time) = said("2026-12-23", None);
+        assert!(tight.starts_with("The date asked, ") && tight.contains("23") && no_time.is_empty(), "{tight}");
+        assert!(said("2026-12-30", None).0.starts_with("At this pace, "));
+        assert_eq!(said("2026-12-30", Some(WhyNot::DayFull)).1, tr.text("task-why-day-full", None));
+        assert_eq!(said("2026-12-30", Some(WhyNot::Waits)).1, "");
+        for lang in ["en", "fr"] {
+            let tr = Translator::new(lang);
+            for why in [WhyNot::NoHours, WhyNot::DayClosed, WhyNot::PlaceShut, WhyNot::Sky, WhyNot::DayHeavy, WhyNot::TooShort, WhyNot::DayFull, WhyNot::KeptFree] {
+                assert_ne!(tr.text(why_key(why), None), why_key(why), "{lang}: {}", why.id());
+            }
+        }
+    }
+
     /// The tasks page's filter by whom a task is assigned to: by address, or
     /// by card for someone without one, either form of the card; the choices
     /// the people of open tasks, the most assigned first, each once.
@@ -2374,6 +2439,38 @@ mod tests {
         // 10:00: open all day long, nothing said.
         let morning = now_at("2026-11-23T10:00[Europe/Paris]");
         assert!(morning.office_note.is_empty() && !morning.why.iter().any(|w| w.starts_with("Closes soon")), "{:?}", morning.why);
+    }
+
+    /// An errand waits for the hour today's layout gives it, behind what is for now; proposed a
+    /// quarter of an hour before, alone, under way, or where the person is supposed to be.
+    #[test]
+    fn an_errand_waits_for_its_hour() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let at = |when: &str| when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let first = |when: &str, tasks: &[Task], hour: Option<&str>| {
+            let today = "2026-11-23".parse().unwrap();
+            let settings = Settings { places: Some(crate::itinerary::Known { leg: 20, ..Default::default() }), ..Settings::default() };
+            let mut plan = plan(tasks, today, &settings, &BTreeMap::new(), &BTreeSet::new());
+            plan.errand_hours = Some((today, hour.map(|h| ("shop".to_string(), at(h).timestamp().as_second())).into_iter().collect()));
+            let offices = Offices { open: true, next: String::new(), now: Some(at(when)), cards: Default::default(), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() };
+            let cx = Context { filter: &filter, offices, tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new()).now.map(|card| card.uid).unwrap_or_default()
+        };
+        let shop = Task { location: "Exemple Market".into(), priority: 1, ..task("shop", "Buy bread") };
+        let desk = task("desk", "Sort the letters");
+        let both = [shop.clone(), desk.clone()];
+        let six = Some("2026-11-23T18:00");
+        assert_eq!(first("2026-11-23T16:30", &both, six), "desk");
+        assert_eq!(first("2026-11-23T17:50", &both, six), "shop");
+        assert_eq!(first("2026-11-23T16:30", &both, None), "desk", "today gives it no time");
+        assert_eq!(first("2026-11-23T16:30", std::slice::from_ref(&shop), six), "shop", "nothing else is free");
+        let started = Task { status: Status::InProcess, ..shop.clone() };
+        assert_eq!(first("2026-11-23T16:30", &[started, desk.clone()], six), "shop");
+        // Another errand there ticked ten minutes ago: this one comes first, whatever its rank.
+        let ticked = Task { status: Status::Completed, completed: Some(at("2026-11-23T16:20").timestamp().as_second()), location: "exemple market".into(), ..task("milk", "Buy milk") };
+        assert_eq!(first("2026-11-23T16:30", &[Task { priority: 9, ..shop }, Task { priority: 1, ..desk }, ticked], six), "shop");
     }
 
     /// Conditions §3: Now offers a step in daylight and dry weather with until when they hold,
@@ -2672,7 +2769,9 @@ mod tests {
         let back = Task { set_aside: "visit".into(), brought_back: true, ..task("back", "Brought back") };
         // A mark without its end (review of 468a123, §3.8): no empty date said.
         let unended = Task { status: Status::Cancelled, set_aside: "visit".into(), ..task("unended", "Call the clinic") };
-        let tasks = vec![aside, dropped, back, unended];
+        // Cancelled with its appointment: said so, never as over (TODO 15aw).
+        let with = Task { status: Status::Cancelled, set_aside: "visit".into(), set_aside_end: 1_793_280_600, cancelled_with: true, ..task("with", "Print the form") };
+        let tasks = vec![aside, dropped, back, unended, with];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
         let everything = Filter::default();
@@ -2680,10 +2779,11 @@ mod tests {
         let rows = |done: bool| -> Vec<(String, String)> { list(&cx, "project", done, "", Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| (r.title.clone(), r.set_aside.clone()))).collect() };
         let mut shown = rows(true);
         shown.sort();
-        assert_eq!(shown.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back", "Call the clinic", "Find the card"], "set aside, and the open one");
+        assert_eq!(shown.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back", "Call the clinic", "Find the card", "Print the form"], "set aside, and the open one");
+        assert!(shown.iter().any(|(t, said)| t == "Print the form" && said == "Cancelled with its appointment"), "{shown:?}");
         assert!(shown.iter().any(|(t, said)| t == "Find the card" && said.starts_with("Set aside") && said.contains("29 October")), "{shown:?}");
         assert!(shown.iter().any(|(t, said)| t == "Call the clinic" && said == "Set aside, its appointment over"), "{shown:?}");
-        assert!(shown.iter().all(|(t, said)| t == "Find the card" || t == "Call the clinic" || said.is_empty()));
+        assert!(shown.iter().all(|(t, said)| t != "Brought back" || said.is_empty()));
         assert_eq!(rows(false).iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["Brought back"], "with the open ones alone, not listed");
     }
 

@@ -985,6 +985,9 @@ pub struct Task {
     /// UTC), Unix seconds; 0 when unsaid. Moved later than this, the
     /// appointment gives it back (`pairs::closing`).
     pub set_aside_end: i64,
+    /// Set aside because its appointment was cancelled, not over
+    /// (`;CANCELLED=TRUE` on that line, `pairs::cancelling`).
+    pub cancelled_with: bool,
     /// Its list: name, "account/id", colour, and whether it can be changed.
     pub list: String,
     pub list_id: String,
@@ -1606,6 +1609,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.set_aside = value.trim().to_string();
                 task.brought_back = lines::param(line, "BROUGHT-BACK").is_some_and(|b| b.trim().eq_ignore_ascii_case("TRUE"));
                 task.set_aside_end = lines::param(line, "END").and_then(|e| crate::moves::read_utc(&e)).unwrap_or(0);
+                task.cancelled_with = lines::param(line, "CANCELLED").is_some_and(|c| c.trim().eq_ignore_ascii_case("TRUE"));
             }
             // A whole number; another program's decimal read to the nearest.
             SORT_ORDER => task.sort_order = value.trim().parse::<i64>().ok().or_else(|| value.trim().parse::<f64>().ok().filter(|v| v.is_finite() && v.abs() < 9e15).map(|v| v.round() as i64)),

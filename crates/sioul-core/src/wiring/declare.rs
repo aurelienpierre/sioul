@@ -68,8 +68,9 @@ use serde::Serialize;
 /// night a watch measured starts the day, and a short one is said. Phase 26 (`READINGS`, the
 /// owner's decision of 28 December 2026): the morning's reading of a watch
 /// lowers the day (`none/lighten-day`, preset J.4), kept on every device by
-/// `readings::weigh`.
-pub const PHASE: u8 = MEASURED_NIGHT;
+/// `readings::weigh`. Phase 28 (`CANCELLED`): what prepares an appointment is
+/// cancelled and comes back with it.
+pub const PHASE: u8 = CANCELLED;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -520,8 +521,9 @@ pub fn at_fetch_act(act: &str) -> bool {
 /// the status line: a call's time added to its person's task (the task is
 /// yours to edit); what followed an appointment that moved (moving it back
 /// brings what follows it back with it, and a follower's date put back by
-/// itself would no longer follow its appointment: review of bindings-1, M5).
-pub const NO_UNDO: &[&str] = &["joined", "followed"];
+/// itself would no longer follow its appointment: review of bindings-1, M5);
+/// what came back with its appointment (cancelling it cancels them again).
+pub const NO_UNDO: &[&str] = &["joined", "followed", "prepared-again"];
 
 /// The acts a device on an older phase does again by itself after their
 /// Undo, its module reading the state they changed (a time block of a task
@@ -970,6 +972,33 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_prepared),
             records: &["prepared"],
         },
+        // What prepares an appointment cancelled (preset D.8, phase 28), and the same once it stands again (D.9).
+        ActionDecl {
+            id: "cancel-preparation",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-not-yet"],
+            phase: CANCELLED,
+            run: Some(super::kept::run_cancel_preparation),
+            back: Some(super::kept::back_prepared),
+            records: &["unprepared"],
+        },
+        ActionDecl {
+            id: "restore-preparation",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: false,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only"],
+            phase: CANCELLED,
+            run: Some(super::kept::run_restore_preparation),
+            back: None,
+            records: &["prepared-again"],
+        },
         // After a turn skipped (phase 13, TODO 15m): what waited for that turn skips its own, link by link
         // (`turns::skipped_from`), its steps open again and its turn kept in the record; never a task you
         // may only read, nor a health errand.
@@ -1103,7 +1132,7 @@ const EVENT: TypeDecl = TypeDecl {
     happened: Some(super::objects::event_happened),
     yours: true,
     // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -2048,6 +2077,9 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("supply", "resupply") => &["supply/runs-low"],
         // What prepared an appointment, set aside once it is over (phase 12).
         ("task", "set-aside-preparation") => &["event/is-over"],
+        // What prepares it, cancelled and back with it (phase 28).
+        ("task", "cancel-preparation") => &["event/is-cancelled"],
+        ("task", "restore-preparation") => &["event/is-restored"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
         ("task", "follow-hours") => &["task/follows-hours"],
         // The list to bring follows what the things need and what people have (phase 21).
@@ -2167,10 +2199,11 @@ pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) ->
 /// too (review of bindings-1, H2). A task's time blocks freed each time it is
 /// done or set aside (`event/end`); a bigger task closed each time its last
 /// step is done (`on_itself`); what follows an appointment each time it moves
-/// (`task/set-date` with its `day`). Each such act is named by the moment of
+/// (`task/set-date` with its `day`); what prepares an appointment cancelled,
+/// and back, each time it is. Each such act is named by the moment of
 /// the change, the same on every device: a completion, a file's own stamp.
 pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, with_day: bool) -> bool {
-    matches!((then_kind, action), ("event", "end")) || on_itself(when_kind, event, then_kind, action) || (then_kind == "task" && action == "set-date" && with_day)
+    matches!((then_kind, action), ("event", "end") | ("task", "cancel-preparation" | "restore-preparation")) || on_itself(when_kind, event, then_kind, action) || (then_kind == "task" && action == "set-date" && with_day)
 }
 
 /// The phase of the acts that follow a task or an appointment, which moved
@@ -2265,6 +2298,15 @@ pub const READINGS: u8 = 26;
 /// `short-night-said`, `readings::short_night`). A Sioul of phase 26 keeps
 /// such rules and never runs them.
 pub const MEASURED_NIGHT: u8 = 27;
+
+/// Phase 28 (30 December 2026, TODO 15aw): what prepares an appointment is
+/// cancelled with it (`event/is-cancelled` → `task/cancel-preparation`, preset
+/// D.8 `preparation-cancelled`, `pairs::cancelling`), and open again once it
+/// stands again (`event/is-restored` → `task/restore-preparation`, preset D.9
+/// `preparation-back`, `pairs::given_back_where`). A Sioul of phase 27 keeps
+/// such rules and never runs them. The one number to change if the branches
+/// land in another order.
+pub const CANCELLED: u8 = 28;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2700,6 +2742,9 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("guests", "missing", &[]), ("all-day", "missing", &[])], ..preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside-preparation"), FOLLOWING) },
     // The tasks paired with an appointment moved, and its journeys, follow its day (phase 12).
     PresetDecl { with: &[("day", "from:start")], ..preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), FOLLOWING) },
+    // The tasks that prepare an appointment cancelled with it, and open again with it (phase 28, TODO 15aw).
+    preset(crate::pairs::PREPARATION_CANCELLED, "D.8", ("event", "is-cancelled"), ("task", "cancel-preparation"), CANCELLED),
+    preset(crate::pairs::PREPARATION_BACK, "D.9", ("event", "is-restored"), ("task", "restore-preparation"), CANCELLED),
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -2854,6 +2899,8 @@ pub const BY_ENGINE: &[&str] = &[
     "bigger-task-closes",
     "preparation-set-aside",
     "paired-task-follows",
+    crate::pairs::PREPARATION_CANCELLED,
+    crate::pairs::PREPARATION_BACK,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -3230,6 +3277,7 @@ mod tests {
                 ("event", "is-over"),
                 ("event", "starts-soon"),
                 ("event", "is-cancelled"),
+                ("event", "is-restored"),
                 ("event", "changes"),
                 ("event", "is-deleted"),
                 ("event", "names-office"),
@@ -3320,6 +3368,8 @@ mod tests {
                 ("task", "add-step"),
                 ("task", "set-aside"),
                 ("task", "set-aside-preparation"),
+                ("task", "cancel-preparation"),
+                ("task", "restore-preparation"),
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
                 ("task", "call-template"),

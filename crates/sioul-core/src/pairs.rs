@@ -1231,6 +1231,98 @@ pub fn closing_where(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned
     (change, waiting)
 }
 
+/// The preset of a preparation cancelled with its appointment (D.8).
+pub const PREPARATION_CANCELLED: &str = "preparation-cancelled";
+
+/// The preset of a preparation back with its appointment (D.9).
+pub const PREPARATION_BACK: &str = "preparation-back";
+
+/// What a cancelled appointment cancels with it (tasks model §5.5, the
+/// owner's word of 15 December 2026; preset `preparation-cancelled`): each
+/// open task tied « Avant » to it and every step still open under it, set
+/// aside (`CANCELLED`, never `COMPLETED`), marked
+/// `X-SIOUL-SET-ASIDE;END=<its end>;CANCELLED=TRUE:<its UID>`, so that a
+/// device that still has it standing gives nothing back (`given_back_where`,
+/// an older Sioul's too), and `back_with` does once it stands again. A step
+/// done stays done. Left open, with what is under it and the tasks above it:
+/// what was made, or made a step, once the appointment was cancelled (to find
+/// another time, say), what was brought back from it, what comes back by
+/// itself (a routine), a step that prepares another appointment, and what you
+/// may only read. Only once the list of each was read whole since the
+/// cancellation (`moves::Pull`), so that a step done elsewhere is read first:
+/// with the change, whether something waits for it. Stamped with `at`, the
+/// appointment's own stamp of its change, or the task's last change when that
+/// is later: the same bytes on every device. Nothing for an appointment that
+/// repeats (its times are cancelled one by one), nor one cancelled once over.
+pub fn cancelling(tasks: &[Task], event: &EventRef, at: i64, now: &Zoned, local: crate::moves::Pull) -> (Vec<(PathBuf, String)>, bool) {
+    let (mut written, mut waiting) = (Vec::new(), false);
+    if !event.cancelled || event.recurring || event.anchor.is_some() || event.uid.is_empty() || (event.end > 0 && event.end <= at) {
+        return (written, waiting);
+    }
+    let zone = now.time_zone();
+    let pulled = |path: &str| {
+        let pull = crate::moves::Pull::of_with(Path::new(path), local);
+        !pull.syncs || pull.began.is_some_and(|began| began > at)
+    };
+    let end = if event.end > 0 { event.end } else { at };
+    let mark = format!("{SET_ASIDE};END={};CANCELLED=TRUE:{}", crate::moves::utc(end), event.uid);
+    for preparation in preparations_of(tasks, event).into_iter().filter(|t| t.status.is_open() && !t.after) {
+        // It, then its steps, then theirs, each with its file as it is now; none for one left open,
+        // whose own steps are left as they are.
+        let mut family: Vec<(&Task, Option<(String, Task)>)> = Vec::new();
+        let mut to_read: Vec<&Task> = vec![preparation];
+        let mut next = 0;
+        while let Some(task) = to_read.get(next).copied() {
+            next += 1;
+            let step = task.uid != preparation.uid;
+            let read = crate::files::read_to_string(&task.key).ok().and_then(|t| tasks::task_of_text(&t, zone).map(|f| (t, f))).filter(|(_, fresh)| {
+                // A step's place may say a little later than it was made (a gap each,
+                // `tasks::SEQUENCE_GAP`): made a step since only when it was changed since too.
+                let made_after = fresh.created > at || (step && fresh.modified > at && fresh.placed_at().is_some_and(|placed| placed > at));
+                let another = step && appointment_of(fresh).is_some_and(|other| other != event.uid);
+                !fresh.status.is_open() || !(task.read_only || made_after || another || fresh.set_aside == event.uid || fresh.comes_back())
+            });
+            if read.is_some() {
+                for under in tasks::steps_of(tasks, &task.uid) {
+                    if to_read.iter().all(|t| t.uid != under.uid) {
+                        to_read.push(under);
+                    }
+                }
+            }
+            family.push((task, read));
+        }
+        if !family.iter().all(|(t, _)| pulled(&t.key)) {
+            waiting = true;
+            continue;
+        }
+        // The tasks with something left open under them; read backwards, each comes after what is under it.
+        let mut held: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for (task, read) in family.into_iter().rev() {
+            if read.as_ref().is_some_and(|(_, fresh)| !fresh.status.is_open()) {
+                continue;
+            }
+            let dropped = read.filter(|_| !held.contains(task.uid.as_str())).and_then(|(text, fresh)| {
+                let when = jiff::Timestamp::from_second(at.max(fresh.modified)).ok()?.to_zoned(zone.clone());
+                let dropped = tasks::set_status(&text, Status::Cancelled, zone, &when).ok()?;
+                tasks::replace_lines(&dropped, |l| crate::lines::name(l) == SET_ASIDE, vec![mark.clone()], &when).ok()
+            });
+            match dropped {
+                Some(text) => written.push((PathBuf::from(&task.key), text)),
+                None => held.extend(task.parent()),
+            }
+        }
+    }
+    (written, waiting)
+}
+
+/// What an appointment cancelled had set aside, given back now that it
+/// stands again (preset `preparation-back`): `given_back_where` for the
+/// appointment `uid` alone, whether it now ends later or not, while it ends
+/// after now.
+pub fn back_with(tasks: &[Task], events: &[EventRef], now: &Zoned, uid: &str) -> Vec<(PathBuf, String)> {
+    given_back_of(tasks, events, now, &|u| u == uid, true)
+}
+
 /// Whether a task's time block lies beyond the events read (`events`, the
 /// coming days alone): its block links' own files, named by their UID in a
 /// calendar (`blocks` writes `<uid>.ics`), one not begun keeping it pinned
@@ -1269,12 +1361,20 @@ fn pinned_beyond(task: &Task, events: &[EventRef], stamp: i64, zone: &TimeZone) 
 /// rules' engine gives back what the appointment that moved set aside
 /// (preset `paired-task-follows`, phase 12), the module what it does not claim.
 pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives: &dyn Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
+    given_back_of(tasks, events, now, gives, false)
+}
+
+/// `given_back_where`; `stands_again`: the appointment was cancelled and is
+/// back, so what it cancelled (`Task::cancelled_with`) comes back whatever
+/// its end, stamped with its own last change, the cancellation's.
+fn given_back_of(tasks: &[Task], events: &[EventRef], now: &Zoned, gives: &dyn Fn(&str) -> bool, stands_again: bool) -> Vec<(PathBuf, String)> {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();
     let mut out = Vec::new();
     for task in tasks.iter().filter(|t| t.status == Status::Cancelled && !t.set_aside.is_empty() && !t.brought_back && !t.read_only && gives(&t.set_aside)) {
         let Some(event) = events.iter().find(|e| e.uid == task.set_aside && e.anchor.is_none() && !e.recurring && !e.cancelled) else { continue };
-        if event.end > 0 && (event.end <= task.set_aside_end || event.end <= stamp) {
+        let whatever_end = stands_again && task.cancelled_with;
+        if event.end > 0 && ((!whatever_end && event.end <= task.set_aside_end) || event.end <= stamp) {
             continue;
         }
         if let Some(whole) = task.parent().and_then(|p| tasks.iter().find(|t| t.uid == p))
@@ -1289,12 +1389,12 @@ pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives:
         // Its file as it is now.
         let Some((text, fresh)) = crate::files::read_to_string(&task.key).ok().and_then(|t| tasks::task_of_text(&t, zone).map(|f| (t, f))) else { continue };
         let end = appointment.instants.end;
-        if fresh.status != Status::Cancelled || fresh.set_aside != task.set_aside || fresh.brought_back || end <= fresh.set_aside_end || end <= stamp {
+        if fresh.status != Status::Cancelled || fresh.set_aside != task.set_aside || fresh.brought_back || (!whatever_end && end <= fresh.set_aside_end) || end <= stamp {
             continue;
         }
         // The set-aside's own stamp (END): the same bytes whatever the server did to the
         // appointment's, and "moved later, then back" consistent (review of 468a123, §3.1).
-        let changed = if fresh.set_aside_end > 0 { fresh.set_aside_end } else { fresh.modified };
+        let changed = if fresh.set_aside_end > 0 && !fresh.cancelled_with { fresh.set_aside_end } else { fresh.modified };
         let Ok(at) = jiff::Timestamp::from_second(changed).map(|t| t.to_zoned(zone.clone())) else { continue };
         let Some(back) = tasks::set_status(&text, Status::NeedsAction, zone, &at).ok().and_then(|t| tasks::remove_lines(&t, |l| crate::lines::name(l) == SET_ASIDE, &at).ok()) else { continue };
         // Tied to it: its date follows the appointment as it is now, in the same write.
@@ -1308,8 +1408,8 @@ pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives:
 
 /// What bringing back `uid` writes (Bring back, and a set-aside row ticked
 /// open: review of 468a123, §3.8): it open again, never set aside again, and
-/// its task when that was set aside with it (the same mark, not brought
-/// back). Empty when it is not set aside so, or is read-only.
+/// each task above it set aside with it (the same mark, not brought back);
+/// cancelled with its appointment, its steps cancelled with it too. Empty when it is not set aside so, or is read-only.
 pub fn bringing_back(all: &[Task], uid: &str, now: &Zoned) -> Vec<(PathBuf, String)> {
     let back = |task: &Task| crate::files::read_to_string(&task.key).ok().and_then(|text| brought_back(&text, now)).map(|t| (PathBuf::from(&task.key), t));
     let Some(task) = all.iter().find(|t| t.uid == uid).filter(|t| !t.read_only) else { return Vec::new() };
@@ -1317,8 +1417,25 @@ pub fn bringing_back(all: &[Task], uid: &str, now: &Zoned) -> Vec<(PathBuf, Stri
     if written.is_empty() {
         return written;
     }
-    if let Some(whole) = task.parent().and_then(|p| all.iter().find(|t| t.uid == p)).filter(|w| !w.read_only && w.set_aside == task.set_aside && !w.brought_back) {
+    let with_it = |t: &Task| !t.read_only && t.set_aside == task.set_aside && !t.brought_back;
+    // Every task above it set aside with it: never an open step under one set aside.
+    let mut seen = vec![task.uid.as_str()];
+    let mut above = task.parent();
+    while let Some(whole) = above.and_then(|p| all.iter().find(|t| t.uid == p)).filter(|w| with_it(w) && !seen.contains(&w.uid.as_str())) {
         written.extend(back(whole));
+        seen.push(&whole.uid);
+        above = whole.parent();
+    }
+    // Cancelled with its appointment, a task comes back with what was cancelled under it.
+    let mut under = if task.cancelled_with { vec![task] } else { Vec::new() };
+    while let Some(whole) = under.pop() {
+        for step in tasks::steps_of(all, &whole.uid).into_iter().filter(|s| with_it(s) && s.cancelled_with) {
+            if !seen.contains(&step.uid.as_str()) {
+                seen.push(&step.uid);
+                written.extend(back(step));
+                under.push(step);
+            }
+        }
     }
     written
 }

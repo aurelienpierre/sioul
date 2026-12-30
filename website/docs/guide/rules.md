@@ -173,7 +173,7 @@ A condition can read what a message is: a code, a bill, an order, a payment made
 A rule can start from what you keep yourself, each with what can happen to it:
 
 - **A task** is made, is done, comes due, is put off (its date asked moved later), changes, is set aside, has its last step done, or is removed. Its conditions read its title's words, its list, its project, its tags, its contact, whether it holds a draft, what it is for (work, admin, leisure, personal), its type, its priority, its estimate, what it takes, whether it has a date asked or comes back, its place, whether its time is billed, its notes' words, and whether it plans supplies.
-- **An appointment** is made, moves, starts soon (a quarter of an hour before), is over, is cancelled, changes, or is removed. Its conditions read its title, its calendar, its project, its guests, its place, its category, whether it lasts the whole day or is to be confirmed, its contact.
+- **An appointment** is made, moves, starts soon (a quarter of an hour before), is over, is cancelled, is back after being cancelled, changes, or is removed. Its conditions read its title, its calendar, its project, its guests, its place, its category, whether it lasts the whole day or is to be confirmed, its contact.
 - **A note** is made, changes, has a box ticked, or is removed. Its conditions read its title, its folder, its tags, and whether its header ties it to something.
 - **A contact** is added, changes, has a birthday within a week, or is removed. Its conditions read its name, its organisation, its groups, its address book, whether it has an email address or a phone number, its address.
 

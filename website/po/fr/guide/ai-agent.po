@@ -297,8 +297,8 @@ msgstr "Allumer des règles, allumer une réponse automatique, quitter des liste
 
 #. item
 #: docs/guide/ai-agent.md:118
-msgid "On a new profile, nothing reaches an agent until you open it. If you used Sioul before 15 December 2026, what your agents reached stays as it was."
-msgstr "Sur un nouveau profil, rien ne parvient à un agent tant que vous ne l’ouvrez pas. Si vous vous serviez de Sioul avant le 15 décembre 2026, ce qu’atteignaient vos agents reste comme avant."
+msgid "On a new profile, nothing reaches an agent until you open it. If you used Sioul before 15 December 2026, what your agents reached stays as it was: a card on the Porch says it once, with **See what they reach**, which opens these settings, and **Leave it so**."
+msgstr "Sur un nouveau profil, rien ne parvient à un agent tant que vous ne l’ouvrez pas. Si vous vous serviez de Sioul avant le 15 décembre 2026, ce qu’atteignaient vos agents reste comme avant : une carte du Porche le dit une fois, avec **Voir ce qu’ils atteignent**, qui ouvre ces réglages, et **Laisser ainsi**."
 
 #. paragraph
 #: docs/guide/ai-agent.md:120

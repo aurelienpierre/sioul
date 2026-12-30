@@ -32,6 +32,8 @@ QtObject {
             "client": "user-properties",
             "type": "text-x-generic",
             "year": "view-calendar-day",
+            // The dates asked that are behind (Tasks).
+            "passed": "view-calendar-day",
             // "More criteria…", and "Filters" where the line folds.
             "more": "view-filter",
             "sort": "view-sort"

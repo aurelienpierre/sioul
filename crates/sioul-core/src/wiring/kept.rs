@@ -395,9 +395,15 @@ pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result
     if change.written.is_empty() {
         return Ok(vec![Doing { act: Act { act: "prepared".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() }]);
     }
+    write_prepared(e, c, "prepared", change.written)
+}
+
+/// The tasks that prepare an appointment, each written as `written` says and
+/// recorded as an act `act` with the state it had.
+fn write_prepared(e: &Engine<'_>, c: &mut Call<'_, '_>, act: &str, written: Vec<(std::path::PathBuf, String)>) -> Result<Vec<Doing>, &'static str> {
     // Every file read before any is written: one that no longer reads leaves them all as they were.
     let mut planned = Vec::new();
-    for (path, after) in change.written {
+    for (path, after) in written {
         let before = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-task")?;
         let task = crate::tasks::task_of_text(&before, &e.zone).ok_or("rules-refused-no-task")?;
         planned.push((path, before, after, task));
@@ -407,10 +413,62 @@ pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result
         if c.mode != Mode::Preview {
             crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
         }
-        let act = Act { act: "prepared".into(), result: links::task_uri(&task.uid), wrote: true, list: list_of(e, &path), digest: digest(after.as_bytes()), was: format!("{:?}", task.status), ..c.base.clone() };
+        let act = Act { act: act.into(), result: links::task_uri(&task.uid), wrote: true, list: list_of(e, &path), digest: digest(after.as_bytes()), was: format!("{:?}", task.status), ..c.base.clone() };
         doings.push(Doing { act, files: vec![FileChange { path, before: Some(before), after: Some(after) }], ..Doing::default() });
     }
     Ok(doings)
+}
+
+/// The appointment a rule is told of, as its file says it now, when a task
+/// of this device's lists is tied to it (`tied`); and the events read.
+fn appointment_told(e: &Engine<'_>, c: &Call<'_, '_>, tied: impl Fn(&str) -> bool) -> Result<Option<(crate::agenda::EventRef, Vec<crate::agenda::EventRef>)>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-pair")?;
+    let uid = links::id_of(&item.address);
+    if !tied(&uid) {
+        return Ok(None);
+    }
+    let mut events = crate::agenda::event_refs_of(&appointment_calendars(e, &item.list));
+    if !events.iter().any(|ev| ev.uid == uid) {
+        events = crate::agenda::event_refs();
+    }
+    Ok(events.iter().find(|ev| ev.uid == uid).cloned().map(|event| (event, events)))
+}
+
+/// What prepares an appointment, cancelled with it (preset D.8, phase 28):
+/// `pairs::cancelling`, stamped with the appointment's own stamp of that
+/// change, else the moment the act keeps. Nothing prepares it on this device:
+/// nothing recorded. A list not read whole since: the act waits and is tried
+/// again, nothing written; tried again with nothing left to do (it stands
+/// again), it is recorded, so that it ends there. Each task written is an act
+/// `unprepared`, its Undo the one of an appointment over (`back_prepared`).
+pub fn run_cancel_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let tasks = every_task(e);
+    let Some((event, _)) = appointment_told(e, c, |_| tasks.iter().any(|t| t.status.is_open()))? else { return Ok(Vec::new()) };
+    let now = e.now.timestamp().as_second();
+    let at = match objects::change_stamp(event.modified, now) {
+        stamp if stamp == event.modified => stamp,
+        _ => c.at.unwrap_or(now),
+    };
+    let (written, waiting) = crate::pairs::cancelling(&tasks, &event, at, &e.now, e.local_pull);
+    if waiting {
+        return Err("rules-refused-not-yet");
+    }
+    if written.is_empty() && c.mode == Mode::Retry {
+        return Ok(vec![Doing { act: Act { act: "unprepared".into(), result: links::event_uri(&event.uid), ..c.base.clone() }, ..Doing::default() }]);
+    }
+    write_prepared(e, c, "unprepared", written)
+}
+
+/// What an appointment had set aside, open again now that it stands again
+/// (preset D.9, phase 28), by the rule an appointment moved later follows
+/// (`pairs::back_with`): the same bytes on every device. Nothing to
+/// give back: nothing recorded. Each task written is an act
+/// `prepared-again`, with no Undo of its own (`declare::NO_UNDO`).
+pub fn run_restore_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let tasks = every_task(e);
+    let Some((event, events)) = appointment_told(e, c, |uid| tasks.iter().any(|t| t.set_aside == uid))? else { return Ok(Vec::new()) };
+    let written = crate::pairs::back_with(&tasks, &events, &e.now, &event.uid);
+    write_prepared(e, c, "prepared-again", written)
 }
 
 /// What follows an appointment that moved (preset D.2): the open tasks

@@ -88,9 +88,11 @@ label = "Holidays"
 # in no project, the spam filter's tools and each new project, until you
 # open them (a configuration Sioul starts says it). A profile from before
 # 15 December 2026 has open_unsaid = true written once, so that what its
-# agents reached stays as it was.
+# agents reached stays as it was; the Porch says it once (earlier_said, written
+# when you answer).
 # [mcp]
 # open_unsaid = false
+# earlier_said = true
 # outside_projects = true
 # spam = true
 #

@@ -55,6 +55,7 @@ def seed(profile: pathlib.Path, manifest: pathlib.Path, standin: pathlib.Path):
         kept.mkdir(parents=True, exist_ok=True)
         (kept / "trial.toml").write_text("read_only = false\n", encoding="utf-8")
         settings += f'\n[extensions.addressbooks]\n{json.dumps(offer["id"] + "/" + contacts["set"])} = "local/trial"\n'
+    settings += trial.get("settings", "")
     with (config / "config.toml").open("a", encoding="utf-8") as written:
         written.write(settings)
 
