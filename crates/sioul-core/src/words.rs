@@ -1608,6 +1608,23 @@ pub fn write_list(config_path: &Path, path: &str, wanted: &[String], shipped: &[
     })
 }
 
+/// The first word of `wanted` too short to look for: one letter or one digit,
+/// which half of all mail holds. None for a list whose shipped words have such
+/// a word themselves ("a", "l'"), nor for one that was yours already (`yours`):
+/// it never keeps the rest of the list from being changed. A sign ("€") or a
+/// character of a script that writes whole words with one is no such word.
+pub fn too_short<'a>(wanted: &'a [String], shipped: &[String], yours: &[String]) -> Option<&'a str> {
+    let one = |word: &str| {
+        let word = folded(word);
+        let mut letters = word.chars();
+        letters.next().is_some_and(|c| c.is_ascii_alphanumeric()) && letters.next().is_none()
+    };
+    if shipped.iter().any(|w| one(w)) {
+        return None;
+    }
+    wanted.iter().find(|w| one(w) && !yours.iter().any(|y| folded(y) == folded(w))).map(|w| w.trim())
+}
+
 /// Takes every change of a recogniser out ("codes": `[words.codes…]`): back to the shipped lists.
 pub fn reset(config_path: &Path, recogniser: &str) -> Result<(), String> {
     // Read, changed and written under the file's lock, which the sharing takes too.
@@ -2276,6 +2293,19 @@ mod tests {
     /// written as the differences from the packs and the brand data; a wrong
     /// domain, a shared provider, a brand unknown without domains refused,
     /// nothing written.
+    /// One letter or digit alone is no word to look for; a sign, a list whose shipped words are
+    /// that short, and a word that was yours already are left alone.
+    #[test]
+    fn a_word_of_one_letter_is_refused() {
+        let words = |list: &[&str]| list.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        let shipped = words(&["code", "mot de passe"]);
+        assert_eq!(too_short(&words(&["code", " É "]), &shipped, &shipped), Some("É"));
+        assert_eq!(too_short(&words(&["7"]), &shipped, &shipped), Some("7"));
+        assert_eq!(too_short(&words(&["ok", "€", "码", ""]), &shipped, &shipped), None);
+        assert_eq!(too_short(&words(&["code", "x", "otp"]), &shipped, &words(&["code", "x"])), None, "yours before");
+        assert_eq!(too_short(&words(&["y"]), &words(&["a", "the"]), &[]), None, "a list of such words");
+    }
+
     #[test]
     fn a_brand_is_set_removed_and_reset_in_your_words() {
         let path = scratch("brand-writers");

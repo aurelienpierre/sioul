@@ -9945,6 +9945,7 @@ set-words-languages-help = Each language ticked adds its words to every list bel
 set-words-countries = Countries
 set-words-countries-help = The names of each country ticked: its public bodies, its banks' approval services, its brands.
 set-words-whole = Whole words; capitals and accents do not matter.
+words-too-short = “{ $word }” is a single letter: nearly every message holds it. Give a whole word.
 set-words-reset = Back to the defaults
 words-language-en = English
 words-language-en-in = English

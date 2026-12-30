@@ -9997,6 +9997,7 @@ set-words-languages-help = Chaque langue cochée ajoute ses mots à chaque liste
 set-words-countries = Pays
 set-words-countries-help = Les noms de chaque pays coché : ses organismes publics, les services de validation de ses banques, ses marques.
 set-words-whole = Mots entiers ; les majuscules et les accents ne comptent pas.
+words-too-short = « { $word } » est une seule lettre : presque tous les messages la contiennent. Donnez un mot entier.
 set-words-reset = Revenir aux mots par défaut
 words-language-en = Anglais
 words-language-en-in = en anglais

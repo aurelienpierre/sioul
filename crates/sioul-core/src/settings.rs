@@ -1979,13 +1979,23 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
                 _ if none => &[],
                 _ => return Err(format!("{key}: a list expected")),
             };
+            let compared = crate::words::compared(config);
+            let shipped = &compared.shipped;
+            // Refused before anything is written: a single letter is in nearly every mail.
+            if !crate::words::MAPS.contains(&path)
+                && let Some(word) = crate::words::too_short(wanted, shipped.list(path), compared.yours.list(path))
+            {
+                let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or("en"));
+                let mut args = crate::i18n::args();
+                args.set("word", word.to_string());
+                return Err(tr.text("words-too-short", Some(&args)));
+            }
             // The older whole list goes: the difference says it from now on.
             if path == "senders.automatic" && config.filed_words.is_some() {
                 set_value(config_path, "filed_words", &SettingValue::Text(String::new()))?;
             }
-            let shipped = crate::words::compared(config).shipped;
             if crate::words::MAPS.contains(&path) {
-                crate::words::write_names(config_path, path, &named_entries(path, wanted)?, &names_at(&shipped, path))
+                crate::words::write_names(config_path, path, &named_entries(path, wanted)?, &names_at(shipped, path))
             } else {
                 crate::words::write_list(config_path, path, wanted, shipped.list(path))
             }
@@ -2775,6 +2785,18 @@ mod tests {
         assert!(crate::words::Words::of(&config).brands.brands.iter().any(|(n, d)| n == "Ma Banque" && d.len() == 2));
         chips.push("Sans Domaine".into());
         assert!(apply(&path, &config, "words.brands.brands", &SettingValue::Texts(chips)).is_err());
+        // A single letter refused, said in words, the file left as it was; a word of two kept, and a list
+        // whose own words are that short takes one.
+        let before = std::fs::read_to_string(&path).unwrap();
+        let with = |list: &str, word: &str| {
+            let mut words = crate::words::compared(&config).yours.list(list).to_vec();
+            words.push(word.into());
+            SettingValue::Texts(words)
+        };
+        let refused = apply(&path, &config, "words.codes.code", &with("codes.code", " É ")).unwrap_err();
+        assert!(refused.contains('É') && !refused.contains("words-too-short"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+        apply(&path, &config, "words.codes.code", &with("codes.code", "mdp")).unwrap();
         // One language at least; then lines taken back to the packs.
         assert!(apply(&path, &config, "words.languages", &serde_json::from_str("[]").unwrap()).is_err());
         apply(&path, &config, "words.languages", &SettingValue::Texts(vec!["en".into()])).unwrap();
