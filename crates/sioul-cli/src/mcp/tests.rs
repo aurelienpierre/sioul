@@ -33,7 +33,7 @@ use std::sync::OnceLock;
 /// The test home: its root, and its configuration file.
 pub(crate) struct Home {
     root: PathBuf,
-    config: PathBuf,
+    pub(crate) config: PathBuf,
 }
 
 /// Made once, before any test reads a path: every test starts here.

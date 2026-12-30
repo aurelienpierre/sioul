@@ -1505,6 +1505,8 @@ sioul-cli/src/mcp/routines.rs	add_converted	1	crate::files::remove_file(&file)
 sioul-cli/src/mcp/routines.rs	take_preset	1	crate::files::remove_file(&done.path)
 # sioul-core/src/agendaview.rs: the agenda's « together » choices, a TOML record of this device under its lock: no item.
 sioul-core/src/agendaview.rs	set_together_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/agendaview.rs: the agendas whose owner a contact's card gave on this device, once each, in the same record under its lock: no item.
+sioul-core/src/agendaview.rs	owner_given_in	1	crate::filelock::replace(path, written.as_bytes())
 # sioul-core/src/days.rs: a day's page (Markdown in the notes) and the copy it joined: no item.
 sioul-core/src/days.rs	write_join	1	crate::files::write(&path, page)
 sioul-core/src/days.rs	write_join	1	crate::files::remove_file(copy)
