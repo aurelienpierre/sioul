@@ -283,7 +283,7 @@ pub fn clean_folder(path: &str) -> String {
 }
 
 /// Whether `folder` is `within` or below it.
-fn under(folder: &str, within: &str) -> bool {
+pub fn under(folder: &str, within: &str) -> bool {
     folder == within || folder.starts_with(&format!("{within}/"))
 }
 
