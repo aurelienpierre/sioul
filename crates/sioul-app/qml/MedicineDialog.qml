@@ -5,7 +5,8 @@
 // your word for it), its generic name (INN) and strength, optional, for a
 // doctor or a pharmacist; its dose, when
 // it is taken (at set times each day, its takes as rows, each its time and
-// its own amount when it differs: TakesEditor.qml; every few days; every few
+// its own amount when it differs, and whether it goes with a meal:
+// TakesEditor.qml; every few days; every few
 // hours), until when, the prescription it comes with, paused for now; taken
 // out after one question. Made the first time it opens (HealthPage.qml).
 
@@ -24,6 +25,8 @@ SafeDialog {
     // opened: not bound to the page's view, which a minute's change would
     // give again and the list's choice with it.
     property var prescriptions: []
+    // The settings' meals a take can be tied to, as they were when it opened; null: no tie offered.
+    property var meals: null
     property string medicineId: ""
     property string problem: ""
     readonly property var everies: ["day", "days", "hours"]
@@ -32,9 +35,11 @@ SafeDialog {
     // Saved or taken out: the page reads its medicines again.
     signal saved
 
-    // `medicine` as the page lists it, null for a new one; the prescriptions it can come with.
-    function edit(medicine, prescriptions) {
+    // `medicine` as the page lists it, null for a new one; the prescriptions it can come with;
+    // what else the page knows ({meals}: the settings' meals), when it does.
+    function edit(medicine, prescriptions, more) {
         form.prescriptions = prescriptions
+        form.meals = more && Array.isArray(more.meals) ? more.meals : null
         form.medicineId = medicine ? medicine.id : ""
         form.problem = ""
         medicineName.text = medicine ? medicine.name : ""
@@ -45,7 +50,7 @@ SafeDialog {
         medicineDose.text = medicine ? (medicine.usual !== undefined ? medicine.usual : medicine.dose) || "" : ""
         const schedule = medicine ? medicine.schedule : { every: "day", times: ["08:00"] }
         every.currentIndex = Math.max(0, form.everies.indexOf(schedule.every))
-        takes.load(medicine && schedule.every === "day" ? medicine.takes : [])
+        takes.load(medicine && schedule.every === "day" ? medicine.takes : [], medicine ? medicine.ties_lost || [] : [])
         everyDays.value = schedule.every === "days" ? schedule.days : 2
         everyHours.value = schedule.every === "hours" ? schedule.hours : 6
         dayTime.text = schedule.every === "days" ? schedule.time : "08:00"
@@ -62,6 +67,11 @@ SafeDialog {
 
     function save() {
         const kind = form.everies[every.currentIndex]
+        // Two takes tied the same way to one meal: said under the takes, nothing saved.
+        if (kind === "day" && takes.refused !== "") {
+            form.problem = takes.refused
+            return
+        }
         const today = Qt.formatDate(new Date(), "yyyy-MM-dd")
         const edit = {
             name: medicineName.text,
@@ -184,6 +194,12 @@ SafeDialog {
                 sioul: form.sioul
                 theme: form.theme
                 usual: medicineDose.text.trim()
+                meals: form.meals
+                // The refusal said in the form's last line goes once the takes are put right.
+                onRefusedChanged: {
+                    if (takes.refused === "")
+                        form.problem = ""
+                }
             }
             Label {
                 visible: every.currentIndex === 1

@@ -167,11 +167,11 @@ Item {
     // first time. The prescriptions it can come with as they are now: the
     // view coming again each minute leaves an open form alone.
     function editMedicine(medicine) {
-        medicineForm.now().edit(medicine, page.prescriptions)
+        medicineForm.now().edit(medicine, page.prescriptions, { meals: page.shown.meals })
     }
 
     function editPrescription(prescription) {
-        prescriptionForm.now().edit(prescription)
+        prescriptionForm.now().edit(prescription, page.shown.meals)
     }
 
     // A prescription's medicines (its id), or all those taken now (""),

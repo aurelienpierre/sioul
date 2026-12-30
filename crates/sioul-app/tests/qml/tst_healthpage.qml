@@ -7,7 +7,9 @@
 // day, never the day shown: its "15 min later", its menu (the alarm's switch)
 // and its form. The medicines' column: a medicine's stock in its line, a
 // press opening its supply's card; a take tied to a meal in words; « Lire une
-// boîte » opening the scan, the box's card, or « Cette boîte est : ». On a
+// boîte » opening the scan, the box's card, or « Cette boîte est : »; a
+// medicine's and a prescription's form given the settings' meals, a take's
+// tie saved with it. On a
 // stand-in for Sioul that keeps what it is asked. Made-up days far ahead and
 // invented medicines. Run by tools/qml-test.sh.
 
@@ -61,6 +63,17 @@ Item {
         }
         function dayReviewLine(date) { return "null" }
         function textCounted(key, n) { return key + " " + n }
+        // A medicine's and a prescription's form saved: what was sent, kept.
+        property var saved: []
+        function saveMedicine(id, json) {
+            mock.saved = mock.saved.concat([{ what: "medicine", id: id, edit: JSON.parse(json) }])
+            return "{}"
+        }
+        function savePrescription(id, json) {
+            mock.saved = mock.saved.concat([{ what: "prescription", id: id, edit: JSON.parse(json) }])
+            return "{}"
+        }
+        function papers() { return JSON.stringify({ families: [] }) }
         // A box read (`supplyAct("code-read")`), a supply tied or made (`"box-new"`): kept, answered by the test.
         property var acts: []
         function supplyAct(token, act, json) {
@@ -325,6 +338,87 @@ Item {
                 compare([mock.status, shell.opened.length, mock.acts.length], ["supplies-code-none", 2, 7])
                 page.destroy()
             }
+        }
+
+        // A medicine as its form reads it: every day, two takes, the second tied to lunch.
+        function tiedMedicine() {
+            return { id: "thyro", name: "Thyrolan", generic: "", strength: "", since: "", usual: "1 tablet", dose: "1 tablet", schedule: { every: "day", times: ["08:00", "12:30"] }, takes: [{ time: "08:00", amount: "" }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }], ties_lost: ["07:30"], until: "", prescription: "", paused: false, precise: "", amount: "1 tablet", quiet: false, when: "08:00  ·  with lunch", ends: "" }
+        }
+        // The page's view with that medicine, its prescription, and the settings' meals when `meals` is given.
+        function tiedView(page, meals) {
+            const view = JSON.parse(mock.healthView)
+            view.medicines = [tiedMedicine()]
+            view.prescriptions = [{ id: "rx-1", title: "Thyroid", prescriber: "", until: "", note: "", paper: "", next: [], covers: "", lines: [], medicines: [tiedMedicine()] }]
+            if (meals)
+                view.meals = meals
+            mock.healthView = JSON.stringify(view)
+            page.takeView()
+            tryCompare(page, "medicines", view.medicines)
+        }
+
+        // A medicine's form and a prescription's are given the settings' meals as the page's view
+        // has them: each take shows its tie, and the tie is saved with the take. Two takes tied
+        // the same way to one meal: nothing saved, said in the form. A view without the meals:
+        // the forms as they were, the takes saved as {time, amount}.
+        function test_a_form_ties_a_take_to_a_meal_and_saves_it() {
+            const meals = [{ id: "0", name: "Breakfast", at: "07:30", end: "08:00" }, { id: "1", name: "Lunch", at: "12:30", end: "13:15" }]
+            const editorOf = form => root.found(form.contentItem, c => c.takes !== undefined && c.usualTime !== undefined)[0]
+            const whens = form => root.found(form.contentItem, c => c.objectName === "takeWhen")
+            mock.saved = []
+            const page = makePage()
+            page.width = 412
+            tiedView(page, meals)
+            page.editMedicine(page.medicines[0])
+            const form = root.found(page, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+            tryVerify(() => form.opened, 2000)
+            const editor = editorOf(form)
+            compare(editor.meals, meals, "the settings' meals, as the page's view has them")
+            compare(editor.lost, ["07:30"])
+            tryVerify(() => whens(form).length === 2 && whens(form)[1].visible, 2000)
+            compare(whens(form).map(c => c.currentIndex), [0, 2])
+            // The first take, before breakfast: saved with its tie and its time.
+            whens(form)[0].activated(1)
+            form.save()
+            compare(mock.saved.length, 1)
+            compare([mock.saved[0].what, mock.saved[0].id], ["medicine", "thyro"])
+            compare(mock.saved[0].edit.takes, [{ time: "07:00", amount: "", meal: "0", when: "before", minutes: 30 }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }])
+            // Two takes with lunch: refused, nothing saved, the form still open.
+            page.editMedicine(page.medicines[0])
+            whens(form)[0].activated(2)
+            root.found(form.contentItem, c => c.objectName === "takeMeal")[0].activated(1)
+            form.save()
+            compare([mock.saved.length, form.opened, form.problem], [1, true, "take-meal-twice:Lunch"])
+            whens(form)[0].activated(0)
+            compare(form.problem, "", "put right: no longer said")
+            form.close()
+            // The prescription's form: its medicines' takes through the same editor.
+            page.editPrescription(page.prescriptions[0])
+            const rx = root.found(page, c => c.prescriptionId !== undefined && c.addMedicine !== undefined)[0]
+            tryVerify(() => rx.opened && whens(rx).length === 2, 2000)
+            compare(editorOf(rx).meals, meals)
+            compare(whens(rx).map(c => c.currentIndex), [0, 2])
+            whens(rx)[0].activated(2)
+            root.found(rx.contentItem, c => c.objectName === "takeMeal")[0].activated(1)
+            rx.save()
+            compare([mock.saved.length, rx.opened, rx.problem], [1, true, "take-meal-twice:Lunch"], "refused there too")
+            whens(rx)[0].activated(3)
+            rx.save()
+            compare(mock.saved.length, 2)
+            compare(mock.saved[1].edit.medicines[0].takes, [{ time: "13:15", amount: "", meal: "1", when: "after", minutes: 0 }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }])
+            page.destroy()
+            // A view that does not say the meals: no choice, and takes as they were sent before.
+            const old = makePage()
+            tiedView(old, null)
+            const plain = Object.assign(tiedMedicine(), { takes: [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }] })
+            old.editMedicine(plain)
+            const oldForm = root.found(old, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+            tryVerify(() => oldForm.opened, 2000)
+            compare(editorOf(oldForm).meals, null)
+            compare(whens(oldForm).filter(c => c.visible).length, 0)
+            oldForm.save()
+            compare(mock.saved[2].edit.takes, [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }])
+            compare(Object.keys(mock.saved[2].edit).sort().join(" "), "days dose every from generic hours name paused prescription since strength takes time until", "nothing more sent than before")
+            old.destroy()
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.

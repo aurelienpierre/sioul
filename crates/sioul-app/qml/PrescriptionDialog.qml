@@ -35,12 +35,15 @@ SafeDialog {
     // The papers to tie it to, {id, title}: none first, then the wallet's,
     // its Health family first; a paper tied that is not found here kept as it is.
     property var papers: []
+    // The settings' meals a take can be tied to (TakesEditor.qml), as they were when it opened; null: no tie offered.
+    property var meals: null
 
     // Saved or taken out: the page reads its prescriptions again.
     signal saved
 
     // `prescription` as the page lists it, with its medicines; null for a new one.
-    function edit(prescription) {
+    function edit(prescription, meals) {
+        form.meals = Array.isArray(meals) ? meals : null
         form.prescriptionId = prescription ? prescription.id : ""
         form.problem = ""
         what.text = prescription ? prescription.title : ""
@@ -62,7 +65,7 @@ SafeDialog {
         paperChoice.currentIndex = Math.max(0, choices.findIndex(c => c.id === tied))
         medicines.clear()
         for (const m of (prescription && prescription.medicines ? prescription.medicines : []))
-            medicines.append({ medicineId: m.id, name: m.name, generic: m.generic || "", strength: m.strength || "", dose: m.usual !== undefined ? m.usual : m.dose || "", every: m.schedule.every, when: m.when || "", removed: false, takes: JSON.stringify(m.takes || []) })
+            medicines.append({ medicineId: m.id, name: m.name, generic: m.generic || "", strength: m.strength || "", dose: m.usual !== undefined ? m.usual : m.dose || "", every: m.schedule.every, when: m.when || "", removed: false, takes: JSON.stringify(m.takes || []), lost: JSON.stringify(m.ties_lost || []), refused: "" })
         form.open()
         what.forceActiveFocus()
     }
@@ -70,7 +73,7 @@ SafeDialog {
     // A row for a new medicine, at set times each day, its name to type.
     function addMedicine() {
         form.focusNew = true
-        medicines.append({ medicineId: "", name: "", generic: "", strength: "", dose: "", every: "day", when: "", removed: false, takes: "[]" })
+        medicines.append({ medicineId: "", name: "", generic: "", strength: "", dose: "", every: "day", when: "", removed: false, takes: "[]", lost: "[]", refused: "" })
     }
 
     // The rows as the form gives them (`health::PrescribedEdit`): each row writes
@@ -79,6 +82,11 @@ SafeDialog {
         const rowsNow = []
         for (let i = 0; i < medicines.count; i++) {
             const m = medicines.get(i)
+            // Two takes tied the same way to one meal (said in its row): nothing saved.
+            if (!m.removed && m.every === "day" && m.refused !== "") {
+                form.problem = m.refused
+                return
+            }
             rowsNow.push({ id: m.medicineId, name: m.name, generic: m.generic, strength: m.strength, dose: m.dose, takes: m.every === "day" ? JSON.parse(m.takes) : [], removed: m.removed })
         }
         const paper = paperChoice.currentIndex >= 0 && paperChoice.currentIndex < form.papers.length ? form.papers[paperChoice.currentIndex].id : ""
@@ -228,6 +236,7 @@ SafeDialog {
                     required property string when
                     required property bool removed
                     required property string takes
+                    required property string lost
                     required property string generic
                     required property string strength
                     // On a phone, the generic name and strength unfolded by a tap.
@@ -362,8 +371,10 @@ SafeDialog {
                             sioul: form.sioul
                             theme: form.theme
                             usual: doseField.text.trim()
-                            Component.onCompleted: takesEditor.load(JSON.parse(medicine.takes))
+                            meals: form.meals
+                            Component.onCompleted: takesEditor.load(JSON.parse(medicine.takes), JSON.parse(medicine.lost))
                             onEdited: medicines.setProperty(medicine.index, "takes", JSON.stringify(takesEditor.takes()))
+                            onRefusedChanged: medicines.setProperty(medicine.index, "refused", takesEditor.refused)
                         }
                         // Every few days or hours: when, in words; its form changes it.
                         Label {
