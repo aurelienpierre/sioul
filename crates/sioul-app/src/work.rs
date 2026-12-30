@@ -4807,6 +4807,9 @@ fn focus_now_in(shared: &Shared, dir: &Path, stopped: &Path) -> String {
         if let Err(e) = sioul_core::background::tidy_in(dir, &sioul_core::background::closed_of(tasks, now), now) {
             eprintln!("sioul: the tasks in the background: {e}");
         }
+        if let Err(e) = sioul_core::background::tidy_waits_in(dir, tasks) {
+            eprintln!("sioul: the steps that wait in the background: {e}");
+        }
     }
     let plan = plan_shown();
     let none = BTreeMap::new();

@@ -57,6 +57,10 @@ pub const MORE_MINUTES: u32 = 10;
 pub const VERB_BACK: &str = "background-back:";
 pub const VERB_MORE: &str = "background-more:";
 
+/// The preset that puts the next step in the background while a short wait
+/// runs (`wiring::kept::run_wait_in_background`, `wait_in`).
+pub const SHORT_WAIT: &str = "short-wait-in-background";
+
 /// One task in the background.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Held {
@@ -83,6 +87,12 @@ pub struct Held {
     /// When they asked, Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_at: Option<i64>,
+    /// The UID of the step whose end started its wait, when the wait put it
+    /// there (`wait_in`): its time to come back is the wait's end, which the
+    /// wait's own reminder says (`reminders::wait_reminders`), never twice.
+    /// "" when you put it there, or chose another time since.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub waits: String,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -319,6 +329,7 @@ pub fn put_in(dir: &Path, stopped: &Path, task: &str, now: i64, back_at: Option<
     change_in(dir, |bg| {
         let held = bg.held.entry(task.to_string()).or_insert_with(|| Held { since: now, ..Held::default() });
         held.back_at = back_at.filter(|at| *at > now);
+        held.waits.clear();
         if !left.is_empty() {
             held.line = left;
         }
@@ -332,6 +343,51 @@ pub fn put_in(dir: &Path, stopped: &Path, task: &str, now: i64, back_at: Option<
         None => e,
     })?;
     Ok(ended)
+}
+
+/// Puts `task` in the background for the wait that the end of the step
+/// `first` started at `since`, until it ends at `back_at` (the rules' preset
+/// `short-wait-in-background`). Nothing for a task in hand, or there already.
+/// Whether it was put there.
+pub fn wait_in(dir: &Path, task: &str, first: &str, since: i64, back_at: i64) -> Result<bool, String> {
+    if task.trim().is_empty() || timelog::running_in(dir).is_some_and(|r| r.task == task) || load_in(dir)?.held.contains_key(task) {
+        return Ok(false);
+    }
+    change_in(dir, |bg| {
+        if bg.held.contains_key(task) {
+            return Ok(false);
+        }
+        bg.held.insert(task.to_string(), Held { since, back_at: Some(back_at), waits: first.to_string(), ..Held::default() });
+        Ok(true)
+    })
+}
+
+/// A task its wait put in the background (`wait_in`) taken out, no stretch
+/// kept: the rule undone, or the step before opened again. Nothing once you
+/// put it there yourself, or chose another time. Whether it was there.
+pub fn wait_over_in(dir: &Path, task: &str) -> Result<bool, String> {
+    if load_in(dir)?.held.get(task).is_none_or(|h| h.waits.is_empty()) {
+        return Ok(false);
+    }
+    change_in(dir, |bg| {
+        let waits = bg.held.get(task).is_some_and(|h| !h.waits.is_empty());
+        if waits {
+            bg.held.remove(task);
+        }
+        Ok(waits)
+    })
+}
+
+/// The tasks a wait put in the background whose step before is open again
+/// (ticked by mistake) taken out. A task that comes back stays open after
+/// each turn: it says nothing here. How many.
+pub fn tidy_waits_in(dir: &Path, tasks: &[Task]) -> Result<usize, String> {
+    let open_again = |first: &str| tasks.iter().any(|t| t.uid == first && t.status.is_open() && t.repeat.is_empty());
+    let gone: Vec<String> = load_in(dir)?.held.into_iter().filter(|(_, h)| !h.waits.is_empty() && open_again(&h.waits)).map(|(task, _)| task).collect();
+    for task in &gone {
+        wait_over_in(dir, task)?;
+    }
+    Ok(gone.len())
 }
 
 /// Brings `task` back in hand at `now`: its stretch in the background
@@ -385,6 +441,7 @@ pub fn more_in(dir: &Path, task: &str, now: i64, minutes: u32) -> Result<bool, S
     change_in(dir, |bg| {
         let Some(held) = bg.held.get_mut(task) else { return Ok(false) };
         held.back_at = Some(now + i64::from(minutes.max(1)) * 60);
+        held.waits.clear();
         Ok(true)
     })
 }

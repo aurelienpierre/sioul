@@ -437,6 +437,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `asks` | read and written | `timer ask`'s `words`, one line. | what |
 | `asked_by` | read and written | `timer ask`: "agent". | what |
 | `asked_at` | read and written | `timer ask`. | what |
+| `waits` | read and written | The preset `short-wait-in-background`: the UID of the step whose end started its wait. | what |
 | `task` | read only | What names it. | what |
 | `title` | read only | Its task's. | what |
 | `when` | read only | `since` in the person's time zone. | what |

@@ -12961,6 +12961,7 @@ rules-action-task-mark-firm = la marquer « Non négociable »
 rules-action-task-unmark-firm = retirer la marque « Non négociable » posée par une règle
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
+rules-action-task-wait-in-background = mettre en fond ce qui la suit, le temps d’une attente courte
 rules-action-task-call-template = appeler un modèle pour cette date
 rules-action-task-hand-over = préparer les affaires à remettre au changement
 rules-action-task-set-aside = la mettre de côté
@@ -13793,6 +13794,7 @@ rule-do-task-mark-firm = la marquer « Non négociable » : gardée à sa 
 rule-do-task-unmark-firm = retirer sa marque « Non négociable », quand une règle l’a posée
 rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
+rule-do-task-wait-in-background = mettre en fond ce qui la suit, le temps d’une attente courte
 rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
 rule-do-task-call-template-plain = appeler un modèle comme tâche à part pour cette date
 rule-do-task-hand-over = préparer les affaires à remettre, quand le tour d’avant était à quelqu’un d’autre
@@ -14962,7 +14964,9 @@ rule-if-task-in-background = { $test ->
        *[exists] en fond
     }
 rule-preset-name-background-asks-told = Une tâche en fond vous rappelle
+rule-preset-name-short-wait-in-background = Une attente courte passe en fond
 rule-preset-background-asks-told = Quand une tâche mise en fond vous demande (l’heure choisie pour y revenir est venue, ou un agent ou un programme dit qu’elle a besoin de vous), Sioul le dit une fois, quand le mode Ne pas déranger le permet, avec « Y retourner », et « Encore 10 min » pour une heure choisie.
+rule-preset-short-wait-in-background = Quand une tâche ou une étape est faite et que la suivante l’attendait avec un délai de moins de trois heures (une levée, une machine), la suivante passe en fond jusqu’à la fin de son attente : le minuteur la montre, avec les minutes qui restent. La fin de l’attente est dite par son propre rappel, une fois. Une attente plus longue reste dans le plan.
 # Une tâche en fond vous demande (le préréglage des règles) : son titre et les minutes qu’on lui a données ; les deux boutons de la notification.
 background-called-back = { $title } : { $minutes } min sont passées.
 background-back = Y retourner
@@ -16585,6 +16589,10 @@ rules-param-way = La façon (à pied, à vélo, en voiture, en bus, en train, au
 rules-refused-has-journey = Ce rendez-vous a déjà un trajet de ce côté.
 rules-refused-journey-of-journey = Un trajet ne prend pas de trajet à lui.
 rules-refused-journey-all-day = Un rendez-vous d’une journée entière n’a pas d’heure de départ : ajoutez son trajet à la main.
+rule-act-waiting = { $wrote ->
+        [no] { $Subject } est faite : aucune attente courte à mettre en fond.
+       *[yes] { $Result } attend en fond jusqu’à son heure.
+    }
 rule-act-way-kept = { $wrote ->
         [no] { $Subject } : sa durée n’est retenue pour aucun lieu.
        *[yes] { $Subject } : sa durée est retenue.

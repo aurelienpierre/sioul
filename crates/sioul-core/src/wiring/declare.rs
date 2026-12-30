@@ -73,8 +73,9 @@ use serde::Serialize;
 /// appointment is marked not negotiable when it is tied, and no longer when
 /// it is untied. Phase 30 (`JOURNEY_TIMES`): the length of a journey planned is
 /// kept for the two places it joins. Phase 31 (`HANDOVERS`): a turn that
-/// passes from one holder to another calls its bag (`task/hand-over`).
-pub const PHASE: u8 = HANDOVERS;
+/// passes from one holder to another calls its bag (`task/hand-over`). Phase
+/// 32 (`SHORT_WAITS`): a short wait between two steps goes in the background.
+pub const PHASE: u8 = SHORT_WAITS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1065,6 +1066,21 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_free_waited_turn),
             back: Some(super::kept::back_turn),
             records: &["freed"],
+        },
+        // The next step in the background while a wait under three hours runs (phase 32): the time
+        // record's own state, no task's file written.
+        ActionDecl {
+            id: "wait-in-background",
+            group: "self",
+            params: &[],
+            writes: Writes::Mode,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-task"],
+            phase: SHORT_WAITS,
+            run: Some(super::kept::run_wait_in_background),
+            back: Some(super::kept::back_wait_in_background),
+            records: &["waiting"],
         },
         // « Avant chaque fois » (phase 17): a time of an appointment comes, a template is called for it as a
         // task of its own, tied to that time with its window (`eachtime`), several the same day included;
@@ -2149,6 +2165,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What prepares an appointment cannot wait, while it is tied to it (phase 29).
         ("task", "mark-firm") => &["task/is-tied"],
         ("task", "unmark-firm") => &["task/is-untied"],
+        // The step that follows a step done, while its short wait runs (phase 32).
+        ("task", "wait-in-background") => &["task/is-done"],
         // The minutes of a journey, kept for its two places (phase 30).
         ("event", "keep-journey-time") => &["event/journey-planned"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
@@ -2404,6 +2422,13 @@ pub const JOURNEY_TIMES: u8 = 30;
 /// holder who releases, between their turn's end and the next one's start. A
 /// Sioul of phase 30 keeps such a rule and never runs it.
 pub const HANDOVERS: u8 = 31;
+
+/// Phase 32 (30 December 2026, the tasks' model §4.3): a step done, the next
+/// one waits in the background when its wait is under three hours
+/// (`task/wait-in-background`, preset C.15 `short-wait-in-background`,
+/// `background::wait_in`). A Sioul of phase 31 keeps such a rule and never
+/// runs it; it reads the task in the background as one put there by hand.
+pub const SHORT_WAITS: u8 = 32;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2825,6 +2850,8 @@ const PRESETS: &[PresetDecl] = &[
     // so (TODO 15p). Said once, when the moment allows it (do-not-disturb, a pause), with Go back
     // to it, and Ten more minutes for a return time. Only while it is still in the background.
     PresetDecl { conditions: &[("in-background", "exists", &[])], with: &[("level", "now")], ..preset("background-asks-told", "C.13", ("task", "asks-for-you"), ("none", "tell"), BACKGROUND) },
+    // A step done and the next one waits under three hours: it waits in the background (phase 32).
+    preset(crate::background::SHORT_WAIT, "C.15", ("task", "is-done"), ("task", "wait-in-background"), SHORT_WAITS),
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
     // A task done or set aside: its time blocks to come go, one under way ends then (phase 12).
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
@@ -3015,6 +3042,7 @@ pub const BY_ENGINE: &[&str] = &[
     "external-invoice-event",
     "external-invoice-billing",
     "background-asks-told",
+    crate::background::SHORT_WAIT,
     "office-card-for-task",
     "office-card-for-event",
     "office-hours-on-card",
@@ -3075,8 +3103,9 @@ pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 /// (B.17, decided 28 December 2026 as B.16 was, the no-overhead rule) is
 /// quiet too: « Je mange » is the act, the cooking's end follows it. So are
 /// D.10 and D.11: the tie is the act, and the card shows the mark; and D.12:
-/// saving the journey is the act.
-pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS];
+/// saving the journey is the act; and C.15: the step's tick is the act, and
+/// the timer shows what waits.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS, crate::background::SHORT_WAIT];
 
 /// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
 /// is said in the rule's history alone (`QUIET_PRESETS`).
@@ -3484,6 +3513,7 @@ mod tests {
                 ("task", "unmark-firm"),
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
+                ("task", "wait-in-background"),
                 ("task", "call-template"),
                 ("task", "hand-over"),
                 ("task", "follow-hours"),

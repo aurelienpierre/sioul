@@ -499,6 +499,15 @@ Test: `kept_tests::a_rule_adds_a_journey_once`.
 
 Test: `eachtime_tests::a_turn_after_another_holder_s_calls_the_bag`.
 
+**Phase 32 (`SHORT_WAITS`, 30 December 2026): a short wait goes in the background.** `declare::PHASE` is `declare::SHORT_WAITS`, 32. One action, `task/wait-in-background`, on `task/is-done`:
+
+- **C.15 `short-wait-in-background`** (on until turned off): each open task whose waits have all started, the last to end lasting under three hours, goes in the background from the step's end until the wait's ([tasks.md](tasks.md#in-the-background)). Left as they are: the task in hand, one in the background already, a task assigned to others alone, a health errand, a wait in calendar months, a wait already over (a device that learns of the tick late). Act `waiting`; its Undo takes the step out. No task's file is written.
+- **Said once**: the entry's return time raises no `asks-for-you`; the wait's reminder says it, as its « À la fin » asks.
+- **Quiet**, as D.10: the tick is the act, and the timer shows what waits.
+- **Older devices**: a Sioul of phase 31 or before keeps such a rule and never runs it; it shows the step as one put there by hand, and says its end a second time.
+
+Test: `turns_tests::a_short_wait_goes_in_the_background`.
+
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 
 - **D.10 `preparation-firm`**: `task/is-tied` (tied, tied to another, or made so) → `task/mark-firm` (`pairs::made_firm`): « Non négociable » and the line that says the rule set it ([tasks.md](tasks.md#not-negotiable)). Nothing written on a task marked already, nor on one whose mark the rule set was taken off. Act `firm`; its Undo takes the mark off, for good.

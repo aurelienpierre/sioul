@@ -735,6 +735,47 @@ fn skipped_task(c: &Call, tasks: &[Task]) -> Result<Task, &'static str> {
     tasks.iter().find(|t| t.uid == uid).cloned().ok_or("rules-refused-no-task")
 }
 
+/// The next step put in the background while a short wait runs (phase 32,
+/// preset `short-wait-in-background`): a step done, each open task whose waits
+/// are now all started, the last to end lasting under three hours
+/// (`background::OPEN_ENDED_CEILING`), goes there from the step's end until the
+/// wait's. The task in hand, one there already, someone else's and a health
+/// errand are left as they are; a wait already over puts nothing there. No
+/// task's file is written: the background travels by itself.
+pub fn run_wait_in_background(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let tasks = every_task(e);
+    let done = skipped_task(c, &tasks)?;
+    let now = e.now.timestamp().as_second();
+    let errands = objects::recorded_errands();
+    let waits_for = crate::reminders::waits_by_task(&tasks);
+    let dir = crate::timelog::folder();
+    let mut doings = Vec::new();
+    for task in tasks.iter().filter(|t| t.status.is_open() && !t.not_yours && !crate::health::is_errand(t, &errands)) {
+        let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
+        if !waits.iter().any(|(first, _)| first.uid == done.uid) {
+            continue;
+        }
+        let Some((end, last, gap)) = crate::reminders::wait_ends(task, waits, &e.zone, e.now.date()) else { continue };
+        if end <= now || gap.months > 0 || gap.minutes <= 0 || gap.minutes >= i64::from(crate::background::OPEN_ENDED_CEILING) {
+            continue;
+        }
+        let wrote = c.mode == Mode::Preview || crate::background::wait_in(&dir, &task.uid, &last.uid, end - gap.minutes * 60, end).map_err(|_| "rules-refused-write")?;
+        let result = links::task_uri(&task.uid);
+        let named = vec![(result.clone(), task.title.clone())];
+        doings.push(Doing { act: Act { act: "waiting".into(), result, wrote, ..c.base.clone() }, named, ..Doing::default() });
+    }
+    if doings.is_empty() {
+        return Ok(nothing_after(c, "waiting"));
+    }
+    Ok(doings)
+}
+
+/// The step its wait put in the background taken out of it.
+pub fn back_wait_in_background(act: &Act, _u: &Undoing) -> Result<bool, String> {
+    crate::background::wait_over_in(&crate::timelog::folder(), &links::id_of(&act.result))?;
+    Ok(true)
+}
+
 /// Nothing to do after a turn skipped: recorded once, written nowhere, so that
 /// the pass never asks it again (`wrote = false`).
 fn nothing_after(c: &Call, act: &str) -> Vec<Doing> {

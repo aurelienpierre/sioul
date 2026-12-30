@@ -905,6 +905,49 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
     out
 }
 
+/// What each task waits for, by the UID of the one that waits (the check of
+/// ef8c0ca, low 16): written in the task that comes first (its FINISHTOSTART
+/// or NEXT names the one that waits, RFC 9253 §4, as `tasks::set_gap` writes
+/// it), or in the one that waits (its DEPENDS-ON), as the plan reads both
+/// (`plan::Graph`); with each wait's gap (0: none).
+pub fn waits_by_task(tasks: &[Task]) -> std::collections::HashMap<&str, Vec<(&Task, crate::tasks::Gap)>> {
+    let by_uid: std::collections::HashMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    let mut waits_for: std::collections::HashMap<&str, Vec<(&Task, crate::tasks::Gap)>> = std::collections::HashMap::new();
+    for first in tasks {
+        for r in first.relations.iter().filter(|r| matches!(r.kind.to_ascii_uppercase().as_str(), "FINISHTOSTART" | "NEXT")) {
+            waits_for.entry(r.uid.as_str()).or_default().push((first, r.wait()));
+        }
+    }
+    for waiting in tasks {
+        for r in waiting.relations.iter().filter(|r| r.kind.eq_ignore_ascii_case("DEPENDS-ON")) {
+            if let Some(first) = by_uid.get(r.uid.as_str()) {
+                waits_for.entry(waiting.uid.as_str()).or_default().push((first, r.wait()));
+            }
+        }
+    }
+    waits_for
+}
+
+/// When the last of `task`'s `waits` (`waits_by_task`) ends, the task waited
+/// for and its gap: none while one of them is not done, or without a gap. A
+/// gap in calendar months ends that many months on, at the same hour
+/// (`Gap::end_after`); one too long to be a time waits for nothing.
+pub fn wait_ends<'a>(task: &Task, waits: &[(&'a Task, crate::tasks::Gap)], zone: &jiff::tz::TimeZone, today: jiff::civil::Date) -> Option<(i64, &'a Task, crate::tasks::Gap)> {
+    if !waits.iter().any(|(_, gap)| gap.minutes > 0) {
+        return None;
+    }
+    // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
+    // turn done, after this task's previous turn, ends the wait as a task done does.
+    let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
+        if first.status == Status::Completed {
+            return gap.end_after(first.completed?, zone);
+        }
+        crate::turns::end_after_turn(task, first, gap, zone).filter(|_| !crate::turns::waits_for_turn(task, first, today))
+    };
+    let ends: Option<Vec<(i64, &'a Task, crate::tasks::Gap)>> = waits.iter().map(|(first, gap)| Some((ended(first, *gap)?, *first, *gap))).collect();
+    ends?.into_iter().max_by_key(|(end, _, _)| *end)
+}
+
 /// The waits after a step done, among `tasks`: once, when the task is free
 /// (every task it waits for done, `Status::Completed` as the plan takes it,
 /// or its turn done) and the longest of its waits is over, at that end,
@@ -921,45 +964,13 @@ pub fn wait_reminders(config: &Config, tr: &Translator, now: &Zoned, tasks: &[Ta
         return out;
     }
     let zone = now.time_zone().clone();
-    // What each task waits for, read once a call, by the task that waits (the
-    // check of ef8c0ca, low 16): written in the task that comes first (its
-    // FINISHTOSTART or NEXT names the one that waits, RFC 9253 §4, as
-    // `tasks::set_gap` writes it), or in the one that waits (its DEPENDS-ON),
-    // as the plan reads both (`plan::Graph`); with each wait's gap (0: none).
-    let by_uid: std::collections::HashMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
-    let mut waits_for: std::collections::HashMap<&str, Vec<(&Task, crate::tasks::Gap)>> = std::collections::HashMap::new();
-    for first in tasks {
-        for r in first.relations.iter().filter(|r| matches!(r.kind.to_ascii_uppercase().as_str(), "FINISHTOSTART" | "NEXT")) {
-            waits_for.entry(r.uid.as_str()).or_default().push((first, r.wait()));
-        }
-    }
-    for waiting in tasks {
-        for r in waiting.relations.iter().filter(|r| r.kind.eq_ignore_ascii_case("DEPENDS-ON")) {
-            if let Some(first) = by_uid.get(r.uid.as_str()) {
-                waits_for.entry(waiting.uid.as_str()).or_default().push((first, r.wait()));
-            }
-        }
-    }
+    let waits_for = waits_by_task(tasks);
     // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
     let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
         let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
-        // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
-        // turn done, after this task's previous turn, ends the wait as a task done does.
-        let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
-            if first.status == Status::Completed {
-                return gap.end_after(first.completed?, &zone);
-            }
-            crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
-        };
-        if !(waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some())) {
-            continue;
-        }
-        // The gap is the task file's: one too long to be a time waits for nothing; one in
-        // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-        let ends: Option<Vec<(i64, &Task, crate::tasks::GapEnd)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first, gap.end))).collect();
         // « Ne rien dire » on the wait that ends last (TODO 15at.1): the task is free, and nothing is said.
-        if let Some((end, last, _)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _, _)| *end)).filter(|(_, _, said)| *said != crate::tasks::GapEnd::Quiet)
+        if let Some((end, last, _)) = wait_ends(task, waits, &zone, now.date()).filter(|(_, _, gap)| gap.end != crate::tasks::GapEnd::Quiet)
             && task.created <= end
             && waits.iter().all(|(first, _)| first.created <= end)
         {

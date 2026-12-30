@@ -126,7 +126,7 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "background",
         &[
-            group("what", WHAT, &["task", "title", "since", "when", "back_at", "line", "planned", "asks", "asked_by", "asked_at"]),
+            group("what", WHAT, &["task", "title", "since", "when", "back_at", "line", "planned", "asks", "asked_by", "asked_at", "waits"]),
         ],
     ),
     (

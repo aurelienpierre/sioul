@@ -41,6 +41,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **With a keyboard**, Alt+Left and Alt+Right move an event or a block of time by a day in the Agenda, and Ctrl+Up and Ctrl+Down go from conversation to conversation in Mail ([The keys](first-steps.md#keys)). Tried with stand-ins only.
 - **A task spread over hours** (bread, laundry, a letter that waits for its answer) says under each step the wait it starts, until when at the latest the next one can be done, and both its lengths: "45 min of work over 26 h" ([Tasks](tasks.md)). Tried with stand-ins only.
+- **A short wait between two steps** (under three hours) puts the next step in the background by itself, with the minutes left on the timer ([Tasks](tasks.md#in-the-background)). Tried with stand-ins only.
 - **The window no longer waits** while a text is sent, a conversation archived or deleted, a picture of a text opened, a scan linked, a printed invoice copied or "How was it?" written: each is made aside, and what you typed stays until it is done. Words of a text that could not be sent come back to its box. Tried with stand-ins only.
 - **On a phone, a notification about a setting** (do not disturb, the people who reach you, address books, languages) opens that setting. Tried with stand-ins only.
 - **What agents changed**: a dated list of the last 30 days in Settings ▸ AI agents, with Undo while it can be ([An AI agent](ai-agent.md)). Tried with stand-ins only.

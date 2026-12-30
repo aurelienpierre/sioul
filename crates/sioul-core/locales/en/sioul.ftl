@@ -12476,6 +12476,7 @@ rules-action-task-mark-firm = mark it « Not negotiable »
 rules-action-task-unmark-firm = take off the mark « Not negotiable » a rule set
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
+rules-action-task-wait-in-background = put what follows it in the background while a short wait runs
 rules-action-task-call-template = call a template for that time
 rules-action-task-hand-over = prepare the things to take at a handover
 rules-action-task-set-aside = set it aside
@@ -13308,6 +13309,7 @@ rule-do-task-mark-firm = mark it « Not negotiable »: kept on its date, before 
 rule-do-task-unmark-firm = take off its mark « Not negotiable », when a rule set it
 rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
+rule-do-task-wait-in-background = put what follows it in the background while a short wait runs
 rule-do-task-call-template = call the template { $template } as a task of its own for that time
 rule-do-task-call-template-plain = call a template as a task of its own for that time
 rule-do-task-hand-over = prepare the things to take, when the turn before was another holder's
@@ -14481,7 +14483,9 @@ rule-if-task-in-background = { $test ->
        *[exists] in the background
     }
 rule-preset-name-background-asks-told = A task in the background calls you back
+rule-preset-name-short-wait-in-background = A short wait goes in the background
 rule-preset-background-asks-told = When a task you put in the background asks for you (the time you chose to come back has come, or an agent or a program says it needs you), Sioul says so once, when do-not-disturb allows it, with Go back to it, and Ten more minutes for a time you chose.
+rule-preset-short-wait-in-background = When a task or a step is done and the next one waits less than three hours for it (a rise, a machine), the next one goes in the background until its wait ends: the timer shows it, with the minutes left. The end of the wait is said by its own reminder, once. A longer wait stays in the plan.
 # A task in the background asks for you (the rules' preset): its title and the minutes it was given; the notice's two buttons.
 background-called-back = { $title }: { $minutes } min have passed.
 background-back = Go back to it
@@ -16097,6 +16101,10 @@ rules-param-way = The way (on foot, by bike, by car, by bus, by train, other)
 rules-refused-has-journey = This appointment has a journey on that side already.
 rules-refused-journey-of-journey = A journey takes no journey of its own.
 rules-refused-journey-all-day = An appointment of a whole day has no hour to leave at: add its journey by hand.
+rule-act-waiting = { $wrote ->
+        [no] { $Subject } is done: no short wait to put in the background.
+       *[yes] { $Result } waits in the background until its time.
+    }
 rule-act-way-kept = { $wrote ->
         [no] { $Subject }: its time is kept for no place.
        *[yes] { $Subject }: how long it takes is kept.

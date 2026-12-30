@@ -368,6 +368,7 @@ const TIMER_FACTS: &[Fact] = &[
 const BACKGROUND_FORM: &[FormRule] = &[
     ("since", ReadWrite, "", "Set when it goes in the background (timer, action background); a stretch counts from it."),
     ("back_at", ReadWrite, "", "Set by timer's background (minutes or at) and more: the person is called back then, once, by the preset background-asks-told."),
+    ("waits", ReadWrite, "", "Set by the preset short-wait-in-background: the UID of the step whose end started its wait; the wait's own reminder then says its end. Empty once a time is chosen."),
     ("asks", ReadWrite, "", "Set by timer's ask: someone else's words, plain text, cut to one line."),
 ];
 
@@ -1487,7 +1488,7 @@ mod tests {
         };
         check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), did: "the draft".into(), kind: Some(crate::timelog::Kind::Typed), other: crate::later::Later::default() }).unwrap());
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
-        check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3) }).unwrap());
+        check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3), waits: "first".into() }).unwrap());
         check("background-stretch", serde_json::to_value(crate::background::Stretch { task: "t-1".into(), start: 1, minutes: 15, ended: "hand".into(), corrected: true }).unwrap());
         check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }], ..Default::default() }).unwrap());
         check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), outcome: Some("Planted".into()), waiting_for: Some("The council".into()), look_again: Some("2030-01-15".into()), record: Some("Garden/plan.md".into()), created: Some("2029-01-01T09:00:00Z".into()), changed: Some("2029-06-01T09:00:00Z".into()) }).unwrap());

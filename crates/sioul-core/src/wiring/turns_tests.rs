@@ -242,3 +242,79 @@ fn undo_of_a_skip_takes_back_what_followed_it() {
     assert!(BOTH.iter().all(|id| record.undone(&format!("preset:{id}"), &object)), "neither rule acts on that skip again");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// C.15 (phase 32): a step done, the next one waits in the background while
+/// its wait is under three hours, once, quietly, called back by the wait's
+/// own reminder alone. A longer wait, a wait already over and a task that
+/// still waits for another stay out. Ticked by mistake or undone, it leaves;
+/// a time chosen since keeps it there. Off: nothing.
+#[test]
+fn a_short_wait_goes_in_the_background() {
+    use crate::background::{self, SHORT_WAIT};
+    let dir = scratch("short-wait");
+    let list = list(&dir);
+    let time = crate::timelog::folder();
+    let names = ["mix", "fold", "bake", "wash", "late", "both", "first"].map(|n| format!("short-{n}-{}", std::process::id()));
+    let [mix, fold, bake, wash, late, both, first] = &names;
+    let write = |uid: &str, gaps: &[(&str, i64)]| {
+        let edit = TaskEdit { title: uid.into(), ..TaskEdit::default() };
+        let mut text = crate::tasks::new_task(&edit, uid, &jiff::tz::TimeZone::UTC, &at("2026-11-23T08:00")).unwrap();
+        for (next, minutes) in gaps {
+            text = crate::tasks::set_gap(&text, next, crate::tasks::Gap::minutes(*minutes), &at("2026-11-23T08:00")).unwrap();
+        }
+        crate::vdir::write_item(&list.dir.join(format!("{uid}.ics")), &text).unwrap();
+    };
+    let done = |uid: &str, when: &str| {
+        let text = crate::tasks::set_status(&text_of(&list, uid), Status::Completed, &jiff::tz::TimeZone::UTC, &at(when)).unwrap();
+        crate::vdir::write_item(&list.dir.join(format!("{uid}.ics")), &text).unwrap();
+    };
+    // Mix, then an hour, then fold; the bake waits a night, « late » ten minutes, « both » for the first too.
+    write(mix, &[(fold.as_str(), 60), (bake.as_str(), 180), (both.as_str(), 30)]);
+    write(wash, &[(late.as_str(), 10)]);
+    write(first, &[(both.as_str(), 30)]);
+    for uid in [fold, bake, late, both] {
+        write(uid, &[]);
+    }
+    let (mut desk, mut phone, mut off) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")), Memory::load(&dir.join("off.json")));
+    for (device, memory) in [("desk", &mut desk), ("phone", &mut phone), ("off", &mut off)] {
+        assert!(wrote(&pass(&dir, device, memory, &[])).is_empty());
+    }
+    done(mix, "2026-11-23T11:40");
+    done(wash, "2026-11-23T11:40");
+    assert!(wrote(&pass(&dir, "off", &mut off, &[])).is_empty() && !background::read_in(&time).held.contains_key(fold), "off: nothing");
+    let out = pass(&dir, "desk", &mut desk, &[SHORT_WAIT]);
+    assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+    assert_eq!(wrote(&out), [(format!("preset:{SHORT_WAIT}"), "waiting".to_string(), format!("sioul:task/{fold}"))]);
+    let held = background::read_in(&time).held;
+    let (from, to) = (at("2026-11-23T11:40").timestamp().as_second(), at("2026-11-23T12:40").timestamp().as_second());
+    assert_eq!(held.get(fold).map(|h| (h.since, h.back_at, h.waits.as_str())), Some((from, Some(to), mix.as_str())));
+    assert!([bake, late, both].iter().all(|uid| !held.contains_key(*uid)), "{held:?}");
+    assert!(wrote(&pass(&dir, "phone", &mut phone, &[SHORT_WAIT])).is_empty(), "once across devices");
+    assert!(declare::said_quietly(&format!("preset:{SHORT_WAIT}")));
+    // Its end is the wait's reminder's to say, never a second notice; a time chosen since is said as any other.
+    let asked = |now: i64| {
+        let mut items = steps_counted(&tasks_of(&list));
+        crate::wiring::objects::in_background(&mut items, &background::read_in(&time), now);
+        items.into_iter().find(|i| i.address == format!("sioul:task/{fold}")).is_some_and(|i| i.memo.contains_key("asked"))
+    };
+    assert!(!asked(to + 60));
+    let told = crate::reminders::wait_reminders(&crate::config::Config::default(), &Translator::new("en"), &at("2026-11-23T12:00"), &tasks_of(&list), |_| true);
+    assert!(told.iter().any(|r| r.at == to && r.title == *fold), "{told:?}");
+    // Undone, it leaves; put back by the next step's end, a mistaken tick undone takes it out.
+    let act = out.done.iter().find(|d| d.act.wrote).unwrap().act.clone();
+    assert!(engine::undo(&act, &place(&dir, "desk"), None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    assert!(!background::read_in(&time).held.contains_key(fold));
+    assert!(background::wait_in(&time, fold, mix, from, to).unwrap() && !background::wait_in(&time, fold, mix, from, to).unwrap());
+    background::tidy_waits_in(&time, &tasks_of(&list)).unwrap();
+    assert!(background::read_in(&time).held.contains_key(fold), "the step before is done: it stays");
+    write(mix, &[(fold.as_str(), 60)]);
+    background::tidy_waits_in(&time, &tasks_of(&list)).unwrap();
+    assert!(!background::read_in(&time).held.contains_key(fold), "ticked by mistake");
+    // Ten more minutes: the person's own time, called back then, and never taken out for them.
+    background::wait_in(&time, fold, mix, from, to).unwrap();
+    background::more_in(&time, fold, to, 10).unwrap();
+    background::tidy_waits_in(&time, &tasks_of(&list)).unwrap();
+    assert!(!background::wait_over_in(&time, fold).unwrap() && asked(to + 600));
+    background::change_in(&time, |bg| Ok(bg.held.remove(fold))).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

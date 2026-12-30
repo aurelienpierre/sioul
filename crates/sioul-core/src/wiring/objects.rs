@@ -303,7 +303,8 @@ pub fn in_background(items: &mut [Item], background: &crate::background::Backgro
             item.memo.insert("back-at", at.to_string());
             item.memo.insert("away", ((at - held.since).max(0) / 60).to_string());
         }
-        if let Some(asked) = held.asked(now) {
+        // The end of its own wait is said by the wait's reminder (`background::Held::waits`): never a second time here.
+        if let Some(asked) = held.asked(now).filter(|_| held.waits.is_empty() || held.asked_by_someone(now)) {
             item.memo.insert("asked", asked.to_string());
             if held.asked_by_someone(now) && !held.asks.is_empty() {
                 item.memo.insert("asks", held.asks.clone());
