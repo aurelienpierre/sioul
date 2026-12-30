@@ -10275,6 +10275,8 @@ agent-agenda-show-changed = { $value ->
        *[off] An AI agent turned off “{ $choice }” in the agenda's Filters on this device.
     }
 agent-view-display-changed = An AI agent set “{ $field }” of the view “{ $view }” to { $value } on this device.
+agent-device-shares = An AI agent made this computer share “{ $part }” with your other devices, as you asked.
+agent-device-shares-no-more = An AI agent made this computer stop sharing “{ $part }”, as you asked. Nothing is taken out elsewhere.
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-brand-set = An AI agent changed the brand “{ $name }” in your words.
 agent-brand-removed = An AI agent took the brand “{ $name }” out of your words.
@@ -16171,6 +16173,7 @@ set-days-enter-task = A task
 
 # An agent wrote on a day's page (bullet journal 15o).
 agent-day-written = An agent wrote on the page of { $day }.
+agent-day-reviewed = An AI agent wrote how { $day } went, as you asked.
 
 # « La journée », the page one writes on (bullet journal 15o, the window's page).
 day-write = A line

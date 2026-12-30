@@ -10336,6 +10336,8 @@ agent-agenda-show-changed = { $value ->
        *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
     }
 agent-view-display-changed = Un agent d’IA a réglé « { $field } » de la vue « { $view } » sur { $value }, sur cet appareil.
+agent-device-shares = Un agent d’IA a mis cet ordinateur à partager « { $part } » avec vos autres appareils, à votre demande.
+agent-device-shares-no-more = Un agent d’IA a arrêté le partage de « { $part } » par cet ordinateur, à votre demande. Rien n’est retiré ailleurs.
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
 agent-brand-set = Un agent d’IA a modifié la marque « { $name } » dans vos mots.
 agent-brand-removed = Un agent d’IA a retiré la marque « { $name } » de vos mots.
@@ -16649,6 +16651,7 @@ set-days-enter-task = Une tâche
 
 # Un agent a écrit sur la page d’une journée (bullet journal 15o).
 agent-day-written = Un agent a écrit sur la page du { $day }.
+agent-day-reviewed = Un agent IA a écrit comment s’est passé le { $day }, à votre demande.
 
 # « La journée », la page où l’on écrit (bullet journal 15o, la page de la fenêtre).
 day-write = Une ligne

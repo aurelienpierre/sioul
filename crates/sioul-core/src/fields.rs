@@ -1242,6 +1242,7 @@ const DEVICE_FACTS: &[Fact] = &[
     ("number_android", ReadOnly, "String", "The number its entry says Android gives; \"\" none.", OF_THE_DEVICE, ""),
     ("calls_offered", ReadOnly, "bool", "Its card has a section Calls: a phone, or a device that screens calls.", OF_THE_DEVICE, ""),
     ("reads_calls_lines", ReadOnly, "bool", "Its Sioul reads a phone's own table of calls.", OF_THE_DEVICE, ""),
+    ("shares", ReadOnly, "BTreeMap<String,bool>", "What it shares with your other devices, part by part; null when it does not say.", "Chosen on each device alone: this computer's, one part at a time through the devices tool (set shares.<part>: on or off).", ""),
     ("dnd", ReadOnly, "Option<Device>", "Its do-not-disturb as it last wrote it (kind, name, pressed, on, until, why, silenced, line, at, via, mode…); null when it never wrote one.", "Written by that device alone, as its switch and its system say.", ""),
 ];
 

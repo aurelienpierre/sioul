@@ -134,7 +134,7 @@ pub(super) fn mark_held(value: &Value) -> Option<&'static str> {
 /// that `unmasked` did not take back to what it hides: written, it would
 /// erase what the mark hides (`items::refuse_marks`, the same rule for the
 /// named arguments; `tools::call`, for every other argument of a write).
-fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
+pub(super) fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
     match mark_held(value) {
         Some(mark) => Err(format!("“{key}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it, or leave “{key}” as it is; the hidden parts are changed in Sioul's window.")),
         None => Ok(()),
