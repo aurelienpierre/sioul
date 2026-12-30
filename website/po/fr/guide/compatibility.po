@@ -481,31 +481,51 @@ msgid "Mail"
 msgstr "Courriels"
 
 #. cell
-#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91 docs/guide/compatibility.md:114 docs/guide/compatibility.md:147 docs/guide/compatibility.md:157 docs/guide/compatibility.md:185 docs/guide/compatibility.md:198 docs/guide/compatibility.md:206 docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
+#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91
+#: docs/guide/compatibility.md:114 docs/guide/compatibility.md:147
+#: docs/guide/compatibility.md:157 docs/guide/compatibility.md:185
+#: docs/guide/compatibility.md:198 docs/guide/compatibility.md:206
+#: docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
 msgctxt "table: Feature"
 msgid "Feature"
 msgstr "Fonction"
 
 #. cell
-#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91 docs/guide/compatibility.md:114 docs/guide/compatibility.md:147 docs/guide/compatibility.md:157 docs/guide/compatibility.md:185 docs/guide/compatibility.md:198 docs/guide/compatibility.md:206 docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
+#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91
+#: docs/guide/compatibility.md:114 docs/guide/compatibility.md:147
+#: docs/guide/compatibility.md:157 docs/guide/compatibility.md:185
+#: docs/guide/compatibility.md:198 docs/guide/compatibility.md:206
+#: docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
 msgctxt "table: Feature"
 msgid "What it needs"
 msgstr "Ce qu’il faut"
 
 #. cell
-#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91 docs/guide/compatibility.md:114 docs/guide/compatibility.md:147 docs/guide/compatibility.md:157 docs/guide/compatibility.md:185 docs/guide/compatibility.md:198 docs/guide/compatibility.md:206 docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
+#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91
+#: docs/guide/compatibility.md:114 docs/guide/compatibility.md:147
+#: docs/guide/compatibility.md:157 docs/guide/compatibility.md:185
+#: docs/guide/compatibility.md:198 docs/guide/compatibility.md:206
+#: docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
 msgctxt "table: Feature"
 msgid "Tested with"
 msgstr "Testé avec"
 
 #. cell
-#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91 docs/guide/compatibility.md:114 docs/guide/compatibility.md:147 docs/guide/compatibility.md:157 docs/guide/compatibility.md:185 docs/guide/compatibility.md:198 docs/guide/compatibility.md:206 docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
+#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91
+#: docs/guide/compatibility.md:114 docs/guide/compatibility.md:147
+#: docs/guide/compatibility.md:157 docs/guide/compatibility.md:185
+#: docs/guide/compatibility.md:198 docs/guide/compatibility.md:206
+#: docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
 msgctxt "table: Feature"
 msgid "Expected with"
 msgstr "Attendu avec"
 
 #. cell
-#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91 docs/guide/compatibility.md:114 docs/guide/compatibility.md:147 docs/guide/compatibility.md:157 docs/guide/compatibility.md:185 docs/guide/compatibility.md:198 docs/guide/compatibility.md:206 docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
+#: docs/guide/compatibility.md:56 docs/guide/compatibility.md:91
+#: docs/guide/compatibility.md:114 docs/guide/compatibility.md:147
+#: docs/guide/compatibility.md:157 docs/guide/compatibility.md:185
+#: docs/guide/compatibility.md:198 docs/guide/compatibility.md:206
+#: docs/guide/compatibility.md:214 docs/guide/compatibility.md:224
 msgctxt "table: Feature"
 msgid "Limits"
 msgstr "Limites"
@@ -583,7 +603,8 @@ msgid "IDLE, which most servers have"
 msgstr "IDLE, que la plupart des serveurs ont"
 
 #. cell
-#: docs/guide/compatibility.md:60 docs/guide/compatibility.md:61 docs/guide/compatibility.md:95
+#: docs/guide/compatibility.md:60 docs/guide/compatibility.md:61
+#: docs/guide/compatibility.md:95
 msgctxt "column: Expected with"
 msgid "most servers"
 msgstr "la plupart des serveurs"
@@ -740,7 +761,6 @@ msgstr "un mot de passe d’application, créé sur account.apple.com, sous «�
 
 #. cell
 #: docs/guide/compatibility.md:66
-#| msgctxt "column: Tested with"
 msgctxt "column: Tested with"
 msgid "its refusal of a password recognised, in tests, against stand-ins only"
 msgstr "son refus d’un mot de passe reconnu, dans les tests, contre des doublures seulement"
@@ -1073,7 +1093,8 @@ msgid "the standard's requests to make, rename and remove them"
 msgstr "les requêtes de la norme pour les créer, les renommer et les supprimer"
 
 #. cell
-#: docs/guide/compatibility.md:99 docs/guide/compatibility.md:104 docs/guide/compatibility.md:105 docs/guide/compatibility.md:106
+#: docs/guide/compatibility.md:99 docs/guide/compatibility.md:104
+#: docs/guide/compatibility.md:105 docs/guide/compatibility.md:106
 msgctxt "column: Tested with"
 msgid "stand-ins only"
 msgstr "des imitations seulement"
@@ -1402,7 +1423,8 @@ msgid "Google's page, in your browser"
 msgstr "la page de Google, dans votre navigateur"
 
 #. cell
-#: docs/guide/compatibility.md:116 docs/guide/compatibility.md:117 docs/guide/compatibility.md:118
+#: docs/guide/compatibility.md:116 docs/guide/compatibility.md:117
+#: docs/guide/compatibility.md:118
 msgctxt "column: Expected with"
 msgid "Google"
 msgstr "Google"
@@ -1544,7 +1566,8 @@ msgid "Nextcloud Tasks, on the web"
 msgstr "Nextcloud Tasks, sur le web"
 
 #. cell
-#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129 docs/guide/compatibility.md:130 docs/guide/compatibility.md:131
+#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129
+#: docs/guide/compatibility.md:130 docs/guide/compatibility.md:131
 msgctxt "column: Steps"
 msgid "shown as subtasks"
 msgstr "montrées comme sous-tâches"
@@ -1556,13 +1579,16 @@ msgid "kept"
 msgstr "gardées"
 
 #. cell
-#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129 docs/guide/compatibility.md:130 docs/guide/compatibility.md:131 docs/guide/compatibility.md:132
+#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129
+#: docs/guide/compatibility.md:130 docs/guide/compatibility.md:131
+#: docs/guide/compatibility.md:132
 msgctxt "column: Links, kinds, costs, ratings"
 msgid "kept"
 msgstr "gardés"
 
 #. cell
-#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129 docs/guide/compatibility.md:131 docs/guide/compatibility.md:132
+#: docs/guide/compatibility.md:128 docs/guide/compatibility.md:129
+#: docs/guide/compatibility.md:131 docs/guide/compatibility.md:132
 msgctxt "column: How sure"
 msgid "**expected**"
 msgstr "**attendu**"
