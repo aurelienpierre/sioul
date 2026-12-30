@@ -1330,9 +1330,22 @@ fn figures(gross: Option<Money>, net: Option<Money>, fees: &[Fee]) -> Option<(Op
 /// budget may be chosen, whatever the hour. `origin`: the comment above it.
 pub fn make(root: &Path, tr: &crate::i18n::Translator, new: &New, origin: &str, today: Date) -> Result<Act, String> {
     make_line(root, tr, new, "", origin, today)?.map_err(|held| {
+        let line = Ledger::load(root).ok().and_then(|l| l.lines.into_iter().find(|l| l.id == held));
+        let mut args = crate::i18n::args();
+        args.set("what", line.as_ref().map_or_else(|| new.label.trim().to_string(), |l| if l.label.trim().is_empty() { tr.money(l.amount) } else { l.label.trim().to_string() }));
+        args.set("day", crate::moneyview::short_day(tr, line.map_or(new.day, |l| l.date)));
+        tr.text("movement-message-counted", Some(&args))
+    })
+}
+
+/// `make` for a command or an agent: a message counted already is answered
+/// with the address of the movement that counts it, which they can act on;
+/// the window's sentence names it by its words and its day.
+pub fn make_for_agent(root: &Path, tr: &crate::i18n::Translator, new: &New, origin: &str, today: Date) -> Result<Act, String> {
+    make_line(root, tr, new, "", origin, today)?.map_err(|held| {
         let mut args = crate::i18n::args();
         args.set("address", crate::links::movement_uri(&format!("line:{held}")));
-        tr.text("movement-message-counted", Some(&args))
+        tr.text("movement-message-counted-address", Some(&args))
     })
 }
 

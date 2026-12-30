@@ -102,7 +102,8 @@ fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
     // The subject's own money words first: a refund or a bill whose subject also holds a parcel
     // phrase (« Your refund for order #4417 is on its way », « Invoice for your Premium package »)
     // stays one; the parcel's veto counts only when the subject names no payment (review 101 R101-11).
-    if let Some(kind) = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)) {
+    let unmade = not_made(words, &subject);
+    if let Some(kind) = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject).filter(|_| !unmade)) {
         return Some(kind);
     }
     if words.kinds.said_in(&card.subject, &words.kinds.parcel) {
@@ -110,7 +111,8 @@ fn kind_of(words: &Words, card: &Card, start: &str) -> Option<PaymentKind> {
     }
     order_subject(words, &subject).or_else(|| {
         let start = Indexed::new(fold(start));
-        let kind = kind_in(words, &start)?;
+        // « Payment for your order failed »: its text's « your receipt » pays nothing either.
+        let kind = kind_in(words, &start).filter(|k| !(unmade && *k == PaymentKind::Paid))?;
         let an_order = words.payments.order_words.iter().any(|w| find_word(&subject, w, 0).is_some());
         // An order waiting for its payment (« Montant à régler … avant le 5 janvier ») stays a bill
         // to pay: only an invoice's own words make it the order's invoice (review 101 R101-12).
@@ -343,6 +345,18 @@ fn paid_in_subject(words: &Words, folded: &[char]) -> Option<PaymentKind> {
     (said(&words.payments.paid_in_subject) || said(&words.payments.transfer)).then_some(PaymentKind::Paid)
 }
 
+/// Whether a subject says the payment it names was not made: refused, failed,
+/// cancelled or still waiting, by the words a bank writes as a row's status
+/// (`BankWords::skipped`, `BankWords::pending`, each the start of a word:
+/// "cancel" reads "cancelled") or a refused payment's own (`kinds.payment_refused`).
+fn not_made(words: &Words, folded: &[char]) -> bool {
+    let starts_a_word = |w: &str| {
+        let w: Vec<char> = crate::words::folded(w).chars().collect();
+        !w.is_empty() && (0..folded.len()).any(|i| (i == 0 || !folded[i - 1].is_alphanumeric()) && folded[i..].starts_with(&w))
+    };
+    words.bank.skipped.iter().chain(&words.bank.pending).any(|w| starts_a_word(w)) || words.kinds.payment_refused.iter().any(|w| find_word(folded, &crate::words::folded(w), 0).is_some())
+}
+
 /// "Commande FR000000 confirmée": the order and its confirmation, apart.
 fn order_subject(words: &Words, folded: &[char]) -> Option<PaymentKind> {
     let said = |list: &[String]| list.iter().any(|w| find_word(folded, w, 0).is_some());
@@ -464,6 +478,11 @@ mod tests {
         assert!(!is_transfer(&words, &order.subject));
         let english = card("Shop <no-reply@shop.example>", "Payment for your order #5512", "Total: €42.50");
         assert_eq!(super::detect(&words, &english).map(|p| p.kind), Some(PaymentKind::Paid));
+        // The same words for a payment that was not made pay nothing.
+        for subject in ["Payment for your order #5512 failed", "Payment for order 5512: declined", "Payment for your order was cancelled", "Paiement de votre commande A-55120 refusé", "Paiement de la commande A-55120 en attente"] {
+            let unpaid = card("Shop <no-reply@shop.example>", subject, "Total: €42.50. Your receipt will follow.");
+            assert_ne!(super::detect(&words, &unpaid).map(|p| p.kind), Some(PaymentKind::Paid), "{subject}");
+        }
         let payee = card("Ma Banque <notifications@bank.example>", "Votre liste de destinataires a changé", "Exemple SA figure désormais parmi vos destinataires.");
         assert_eq!(super::detect(&words, &payee), None);
         let received = card("Ma Banque <notifications@bank.example>", "Vous avez reçu un virement", "Vous avez reçu un virement de 64,00 €.");

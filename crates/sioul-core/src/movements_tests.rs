@@ -818,8 +818,11 @@ fn one_message_makes_one_line() {
     assert_eq!(written.lines.len(), 1, "{:?}", written.lines);
     // An agent's movement tied to it: refused, the movement that counts it named.
     let new = acts::New { budget: "work".into(), day: day("2026-10-21"), net: Some(Money(-8730)), label: "Receipt".into(), ties: vec!["mid:receipt@bakery.example".into()], ..Default::default() };
-    let refused = acts::make(&root, &tr, &new, "By an agent", day("2026-11-09")).unwrap_err();
+    let refused = acts::make_for_agent(&root, &tr, &new, "By an agent", day("2026-11-09")).unwrap_err();
     assert!(refused.contains(&format!("line:{first}")), "{refused}");
+    // The window names it as you know it, never by its address.
+    let refused = acts::make(&root, &tr, &new, "By hand", day("2026-11-09")).unwrap_err();
+    assert!(refused.contains("“Receipt”") && refused.contains("21") && !refused.contains("line:") && !refused.contains("sioul:"), "{refused}");
     assert_eq!(Ledger::load(&root).unwrap().lines.len(), 1);
     // Another part of the message (another amount), or the same amount another day: written.
     let part = acts::Payment { amount: -17.40, ..payment.clone() }.record(&root, day("2026-11-09"), "From mail, its other part").unwrap();

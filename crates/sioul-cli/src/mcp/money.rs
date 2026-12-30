@@ -216,7 +216,7 @@ pub fn add_movement(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let files = before(&o.root);
     let origin = s.say("movement-origin-agent", &[("date", today.to_string())]);
-    let act = acts::make(&o.root, &s.tr, &new, &origin, today)?;
+    let act = acts::make_for_agent(&o.root, &s.tr, &new, &origin, today)?;
     let amount = moneylist::signed(&s.tr, new.net.or(new.gross).unwrap_or_default());
     say_in_window(window_line(s, "agent-movement-made", &[("who", new.label.clone()), ("amount", amount)], &act.said), changed(files));
     Ok(Answer { text: [act.said.as_str(), act.address.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n"), data: json!({ "movement": act.address, "said": act.said }) })

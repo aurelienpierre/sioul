@@ -253,7 +253,7 @@ pub(crate) fn run(s: &Session, command: MovementCommand) -> Result<(), String> {
                 note: note.unwrap_or_default(),
                 ties: tie,
             };
-            said(acts::make(&root, &s.tr, &new, &origin, today)?);
+            said(acts::make_for_agent(&root, &s.tr, &new, &origin, today)?);
         }
         MovementCommand::Change { address, who, budget, gross, net, fee: fees, on, paid_on, note, planned, account } => {
             let change = acts::Change {
