@@ -315,7 +315,7 @@ Item {
             verify(find(block, "supplyReadAnother").visible, "a box added: the next one offered")
             // Started: what is left in it.
             block.ask("received")
-            mouseClick(started)
+            started.toggle(); started.toggled()
             verify(started.checked)
             const which = find(block, "supplyBoxWhich")
             verify(which.visible && !find(block, "supplyMovedAsk").visible)
@@ -328,7 +328,7 @@ Item {
             // Started: what is missing from it.
             block.ask("received")
             verify(!started.checked, "closed again at each « Reçu… »")
-            mouseClick(started)
+            started.toggle(); started.toggled()
             which.activated(1)
             find(block, "supplyMovedField").text = "18"
             block.moved()

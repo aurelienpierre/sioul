@@ -7713,7 +7713,9 @@ mod tests {
     /// The keys a hand gives Android now (`alarms_coming`), with their tags.
     fn coming_now() -> Vec<(String, String)> {
         let coming: Vec<serde_json::Value> = serde_json::from_str(&alarms_coming().unwrap()).unwrap();
-        coming.iter().map(|a| (a["key"].as_str().unwrap_or_default().to_string(), a["replaces"].as_str().unwrap_or_default().to_string())).collect()
+        // A dose already reminded is listed again for its repeat (`"repeat": true`): these tests
+        // look at first reminders alone.
+        coming.iter().filter(|a| a["repeat"] != true).map(|a| (a["key"].as_str().unwrap_or_default().to_string(), a["replaces"].as_str().unwrap_or_default().to_string())).collect()
     }
 
     /// The A4 check, #6: a medicine at a set time whose time moves after
