@@ -954,6 +954,9 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // Your rules: what another device undid taken back here, what waits tried again, the
     // papers kept unchecked read where an antivirus can (`arrivals::settle_in_background`).
     crate::arrivals::settle_in_background(hours);
+    // The medicines' stock follows the doses as this exchange left them: the lines they ask
+    // for, in this device's own file of movements (`healthsupplies::settle`).
+    crate::health::settle_stock();
     // Reachable, or someone on Always through, brought by this exchange: a round now, if it turned
     // due (review of phase 2, L4); its exchange is the one just done.
     if mail.is_none() {

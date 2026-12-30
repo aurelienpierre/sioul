@@ -319,6 +319,22 @@ fn waking_at(hours: &Hours, now: &Zoned) -> Option<i64> {
     mode.until.filter(|_| sleeps).map(|until| until.timestamp().as_second())
 }
 
+/// Until when a dose's repeat waits now (Unix seconds): waking, while you
+/// sleep (a night or a nap as lived), whatever « Doses during sleep » says,
+/// since that choice is the first reminder's and a repeat never wakes
+/// anyone; in five minutes, while a pause holds the doses (it ends when you
+/// come back, as `waking` says it); none otherwise. Never before a minute
+/// from now.
+pub(crate) fn repeats_wait(hours: &Hours) -> Option<i64> {
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let mode = hours_mode_at(hours, &now);
+    if mode.sleeps() {
+        return Some(mode.until.as_ref().map_or(stamp + 5 * 60, |until| until.timestamp().as_second()).max(stamp + 60));
+    }
+    (mode.paused() && doses_silent_at(hours, &attention(), &now)).then_some(stamp + 5 * 60)
+}
+
 /// When the sleep that ended within the last half hour began (Unix seconds),
 /// when doses stay silent during sleep: the doses due since then waited for
 /// waking, and are reminded now; the same for a pause holding doses, at
