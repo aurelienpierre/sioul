@@ -2207,6 +2207,57 @@ fn the_places_wait_for_a_device_that_has_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// How long your own ways take (`TRAVEL`), gated as the places: each device's
+/// own until both say they read the store; then a time said on one and a
+/// journey planned on the other, for one pair of places, both stay on both,
+/// and a time taken off goes from both.
+#[test]
+fn your_own_ways_wait_for_a_device_that_reads_them() {
+    use sioul_core::anchors::Way;
+    use sioul_core::ways::{HOME, Ways, pair};
+    let base = scratch("travel-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let shop = pair(HOME, "words:exemple market, 1 st. example").unwrap();
+    let ways = |c: &Computer| Ways::load(&c.path(TRAVEL));
+    let change = |c: &Computer, change: &dyn Fn(&mut Ways)| {
+        Ways::change_in(&c.path(TRAVEL), change).unwrap();
+    };
+    change(&desk, &|w| w.say(&shop, Way::Bike, Some(35), Some(6000)));
+    change(&phone, &|w| w.learn(&shop, Way::Bike, 25, "journey-1", Some(6000)));
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert_eq!((ways(&desk).minutes(&shop, Way::Bike), ways(&phone).minutes(&shop, Way::Bike)), (Some(35), Some(25)), "each its own: {}", phone.read(TRAVEL));
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
+    });
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let held = ways(c);
+        assert_eq!((held.minutes(&shop, Way::Bike), held.pairs[&shop]["bike"].planned()), (Some(35), vec![25]), "{}: {}", c.id, c.read(TRAVEL));
+    }
+    change(&phone, &|w| w.say(&shop, Way::Bike, None, None));
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(ways(c).minutes(&shop, Way::Bike), Some(25), "{}: {}", c.id, c.read(TRAVEL));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

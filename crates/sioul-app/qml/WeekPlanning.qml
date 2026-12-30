@@ -244,7 +244,7 @@ ColumnLayout {
         const boxes = []
         for (let i = 0; i < things.count; i++) {
             const row = things.get(i)
-            if (row.kind === "night" || row.kind === "gain" || row.kind === "for-you" || row.kind === "slack" || row.kind === "leg" || row.edge !== "")
+            if (row.kind === "night" || row.kind === "gain" || row.kind === "for-you" || row.kind === "slack" || row.kind === "travel" || row.kind === "leg" || row.edge !== "")
                 continue
             boxes.push({ key: row.key, day: row.day, box: planning.boxOf(row) })
         }
@@ -366,6 +366,8 @@ ColumnLayout {
             // A meeting you organize: moving it tells every guest, said first (decision 8 of the event card).
             tells: can.tells === true,
             owner: item.owner || "",
+            // A way between two places Sioul knows: what says how long it takes you (WayTime.qml).
+            way: item.way || null,
             srcKey: src.key || "",
             srcStart: src.start || 0,
             recurring: src.recurring === true,
@@ -480,7 +482,7 @@ ColumnLayout {
     // What Show leaves out on this device.
     function shown(row) {
         const hide = planning.hide || {}
-        if (hide.steps && (row.kind === "step" || row.kind === "done" || row.kind === "gain" || row.kind === "slack"))
+        if (hide.steps && (row.kind === "step" || row.kind === "done" || row.kind === "gain" || row.kind === "slack" || row.kind === "travel"))
             return false
         // A time for you shows and hides with meals and the night (docs/areas.md, "Time for you").
         if (hide.needs && (row.kind === "meal" || row.kind === "nap" || row.kind === "night" || row.kind === "for-you"))
@@ -1088,7 +1090,7 @@ ColumnLayout {
 
     // Time for you and the time kept free: empty stretches, for the "+" and a double click.
     function empty(row) {
-        return row.kind === "gain" || row.kind === "slack" || row.kind === "for-you"
+        return row.kind === "gain" || row.kind === "slack" || row.kind === "travel" || row.kind === "for-you"
     }
 
     // A thing chosen: its times over it, the keyboard on it, its grips; the "+" gone.
@@ -2273,7 +2275,7 @@ ColumnLayout {
                     readonly property bool isNight: card.kind === "night"
                     readonly property bool isNeed: card.kind === "meal" || card.kind === "nap"
                     readonly property bool isStep: card.kind === "step"
-                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack" || card.kind === "for-you"
+                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack" || card.kind === "travel" || card.kind === "for-you"
                     // A ride or a walk around an appointment (part E): a quiet line in its lead, never a card.
                     readonly property bool isLeg: card.kind === "leg"
                     // Something still to do before this appointment (`preparing`).
@@ -2919,7 +2921,7 @@ ColumnLayout {
             required property string beyond
             readonly property bool isTitle: line.kind === "day-title"
             readonly property bool isLine: line.kind === "doses-line" || line.kind === "plan-line" || line.kind === "more-line" || line.kind === "free"
-            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "for-you" || line.kind === "slack" || line.kind === "night" || line.kind === "done" || line.mark === "end"
+            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "for-you" || line.kind === "slack" || line.kind === "travel" || line.kind === "night" || line.kind === "done" || line.mark === "end"
             // The middle of what the row shows: where a line starts, or ends at its mark.
             readonly property real middle: line.height - 4 - shown.implicitHeight / 2
             // The lines of the events over several days through the row, down the list's left
@@ -3060,7 +3062,7 @@ ColumnLayout {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 14
-                        font.italic: line.kind === "gain" || line.kind === "for-you" || line.kind === "slack"
+                        font.italic: line.kind === "gain" || line.kind === "for-you" || line.kind === "slack" || line.kind === "travel"
                         color: line.quiet ? planning.theme.muted : planning.theme.text
                     }
                 }

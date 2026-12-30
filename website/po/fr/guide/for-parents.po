@@ -103,148 +103,158 @@ msgstr "**Un tour changé à la main** : sa carte dit « Avec Sam jusqu’à
 msgid "**Who takes it?** follows the turn at the event's hour when a rotation is about a child ([below](#one-adult-for-each-event))."
 msgstr "**Qui s’en charge ?** suit le tour à l’heure de l’événement quand un roulement concerne un enfant ([plus bas](#one-adult-for-each-event))."
 
-#. heading
+#. item
+#: docs/guide/for-parents.md:30
+msgid "**The things to take**: turn on **Prepare the things to take at each handover** and write the usual things, one per line, in a task list you may share with the other parent. A week before each handover, a task lists them, from the end of one turn to the start of the next, for whoever hands over. Add what goes along this time in its notes. Each of you ticks from your own program."
+msgstr "**Les affaires à emporter** : activez **Préparer les affaires à remettre à chaque changement** et écrivez les affaires habituelles, une par ligne, dans une liste de tâches que vous pouvez partager avec l’autre parent. Une semaine avant chaque changement, une tâche les énumère, de la fin d’un tour au début du suivant, pour qui remet. Ajoutez dans ses notes ce qui part cette fois. Chacun coche depuis son propre programme."
+
+#. item
 #: docs/guide/for-parents.md:31
+msgid "**It reminds until everything is ticked**: the evening before, that morning, half an hour before, then at its time, each notice naming what is still missing. Any task can do the same: turn on **Someone depends on it** on its card, and give it a date with an hour."
+msgstr "**Elle rappelle jusqu’à ce que tout soit coché** : la veille au soir, le matin même, une demi-heure avant, puis à l’heure dite, chaque notification nommant ce qui manque encore. Toute tâche peut en faire autant : activez **Quelqu’un en dépend** sur sa fiche, et donnez-lui une date avec une heure."
+
+#. heading
+#: docs/guide/for-parents.md:33
 msgid "One adult for each event"
 msgstr "Un adulte pour chaque événement"
 
 #. paragraph
-#: docs/guide/for-parents.md:33
+#: docs/guide/for-parents.md:35
 msgid "Nothing to set. An event that comes into a child's agenda with nobody to take it is asked about once, under the Agenda's head line: \"Tom: “Dentist”, Tuesday 10 November at 10:00. Who takes it?\", with who usually takes that kind, else who has the child that day, proposed first. **Later** asks once more at your next admin time, then never."
 msgstr "Rien à régler. Un événement qui arrive dans l’agenda d’un enfant sans personne pour s’en charger est demandé une fois, sous la ligne de tête de l’Agenda : « Tom : « Dentiste », mardi 10 novembre à 10:00. Qui s’en charge ? », avec, proposé en premier, qui se charge d’habitude de ce type, sinon qui a l’enfant ce jour-là. **Plus tard** le redemande une fois à votre prochain temps de démarches, puis jamais."
 
 #. item
-#: docs/guide/for-parents.md:35
+#: docs/guide/for-parents.md:37
 msgid "**Me** puts a stand-in in your own agenda, which follows the child's event (moved, renamed, cancelled), with your time around it, your reminder and your rides; in a work agenda, a health or school event says only \"Away\"."
 msgstr "**Moi** met une doublure dans votre propre agenda, qui suit l’événement de l’enfant (déplacé, renommé, annulé), avec votre temps autour, votre rappel et vos trajets ; dans un agenda de travail, un événement de santé ou d’école dit seulement « Absence »."
 
 #. item
-#: docs/guide/for-parents.md:36
+#: docs/guide/for-parents.md:38
 msgid "**Ask Sam to take it**: with Sioul, the other parent's own asks them; without it, an invitation waits in your Drafts until you send it. If they cannot, it is open again, said to you once."
 msgstr "**Demander à Sam de s’en charger** : avec Sioul, celui de l’autre parent le lui demande ; sans lui, une invitation attend dans vos brouillons que vous l’envoyiez. S’il ne peut pas, l’événement est de nouveau ouvert, et vous le dit une fois."
 
 #. item
-#: docs/guide/for-parents.md:37
+#: docs/guide/for-parents.md:39
 msgid "**A kind can keep its holder**: \"Sam takes Tom's dentist\", in the child's agenda's **Details…**. After the dentist's or a check-up you took, \"Book Tom's next dentist appointment\" comes in the child's list, to whoever holds that kind; one switch turns these off."
 msgstr "**Un type peut garder qui s’en charge** : « Sam se charge du dentiste de Tom », dans les **Détails…** de l’agenda de l’enfant. Après le dentiste ou un bilan dont vous vous êtes chargé·e, « Prendre le prochain rendez-vous de dentiste de Tom » arrive dans la liste de l’enfant, pour qui se charge de ce type ; un interrupteur les arrête."
 
 #. item
-#: docs/guide/for-parents.md:38
+#: docs/guide/for-parents.md:40
 msgid "**Tasks** in a child's list (a winter coat) work the same: one is in your plan when you take it, never when someone else does. [Children's events](agenda.md#childrens-events)"
 msgstr "Les **tâches** de la liste d’un enfant (un manteau d’hiver) marchent de même : elle est dans votre plan quand vous vous en chargez, jamais quand quelqu’un d’autre le fait. [Les événements des enfants](agenda.md#childrens-events)"
 
 #. heading
-#: docs/guide/for-parents.md:40
+#: docs/guide/for-parents.md:42
 msgid "The week, looked at once"
 msgstr "La semaine, regardée une fois"
 
 #. item
-#: docs/guide/for-parents.md:42
+#: docs/guide/for-parents.md:44
 msgid "**Who does what**, beside each child's agenda in **Agendas**, shows the week: each event and task with who takes it, \"Nobody yet\" when nobody does; **What I take** keeps yours, across children. [Children's events](agenda.md#childrens-events)"
 msgstr "**Qui fait quoi**, à côté de l’agenda de chaque enfant dans **Agendas**, montre la semaine : chaque événement et chaque tâche avec qui s’en charge, « Personne encore » quand personne ne le fait ; **Ce dont je me charge** garde les vôtres, tous enfants confondus. [Les événements des enfants](agenda.md#childrens-events)"
 
 #. item
-#: docs/guide/for-parents.md:43
+#: docs/guide/for-parents.md:45
 msgid "**A short look each week**, if it helps: an event of your own, \"The children's week\", repeating, a quarter of an hour, when you read **Who does what**, answer what is open, and look at what each appointment needs before. The plan lays no step in it."
 msgstr "**Un court regard chaque semaine**, si cela aide : un événement à vous, « La semaine des enfants », qui se répète, un quart d’heure, où vous lisez **Qui fait quoi**, répondez à ce qui est ouvert, et regardez ce qu’il faut avant chaque rendez-vous. Le plan n’y pose aucune étape."
 
 #. heading
-#: docs/guide/for-parents.md:45
+#: docs/guide/for-parents.md:47
 msgid "What to bring"
 msgstr "Ce qu’il faut emporter"
 
 #. item
-#: docs/guide/for-parents.md:47
+#: docs/guide/for-parents.md:49
 msgid "**To an appointment.** On the child's event, its card's **+ ▸ To do before**, a task with its list: \"Bring: health booklet, carte Vitale\". Your reminder to leave names the things not ticked yet, three at most; tick them at the desk. [A list to tick](tasks.md#a-list-to-tick), [An appointment and what leads to it](going-further.md#an-appointment-and-its-steps)"
 msgstr "**À un rendez-vous.** Sur l’événement de l’enfant, **+ ▸ À faire avant** sur sa carte, une tâche avec sa liste : « À emporter : carnet de santé, carte Vitale ». Votre rappel pour partir nomme ce qui n’est pas encore coché, trois choses au plus ; cochez-les au guichet. [Une liste à cocher](tasks.md#a-list-to-tick), [Un rendez-vous et ce qui y mène](going-further.md#an-appointment-and-its-steps)"
 
 #. item
-#: docs/guide/for-parents.md:48
+#: docs/guide/for-parents.md:50
 msgid "**The bag between two homes.** A task, \"Léa's bag for Sam's\", with its list to tick (sports kit, flute, a copy of the carte Vitale), tied to the turn with **+ ▸ Frees something else**, so that its date follows the turn. **Not needed this time** on an item is neither done nor missed. [A task before an event](tasks.md#a-task-before-an-event)"
 msgstr "**Le sac entre deux maisons.** Une tâche, « Le sac de Léa pour chez Sam », avec sa liste à cocher (affaires de sport, flûte, une copie de la carte Vitale), liée au tour par **+ ▸ Libère autre chose**, pour que sa date suive le tour. **Pas besoin cette fois** sur un élément n’est ni fait ni manqué. [Une tâche avant un événement](tasks.md#a-task-before-an-event)"
 
 #. item
-#: docs/guide/for-parents.md:49
+#: docs/guide/for-parents.md:51
 msgid "**A bag before each turn, by itself.** A rule on the Rules page can make it: when an event of the children's agenda whose title says \"with Sam\" has a time within a week, make a task from your model \"Léa's bag\", tied to that turn, from 19:00 the day before, by 07:30 that day. Each turn gets its own task, its list unticked. [A task before an event](tasks.md#a-task-before-an-event), [Rules](rules.md)"
 msgstr "**Un sac avant chaque tour, tout seul.** Une règle de la page Règles peut le faire : quand un événement de l’agenda des enfants dont le titre dit « avec Sam » a une heure dans la semaine, faire une tâche de votre modèle « Le sac de Léa », liée à ce tour, à partir de 19:00 la veille, pour 07:30 ce jour-là. Chaque tour reçoit sa propre tâche, sa liste décochée. [Une tâche avant un événement](tasks.md#a-task-before-an-event), [Les règles](rules.md)"
 
 #. item
-#: docs/guide/for-parents.md:50
+#: docs/guide/for-parents.md:52
 msgid "**The morning that cannot slip.** \"Children dressed, bags packed\" before 8:10: a task with steps and a date asked with its hour, marked **Not negotiable** in the pill of its date. The plan keeps it on its day whatever the day holds. [Not negotiable](tasks.md#not-negotiable)"
 msgstr "**Le matin qui ne peut pas glisser.** « Enfants habillés, sacs prêts » avant 8:10 : une tâche avec ses étapes et une date demandée avec son heure, marquée **Non négociable** dans la pastille de sa date. Le plan la garde sur son jour quoi que tienne la journée. [Non négociable](tasks.md#not-negotiable)"
 
 #. item
-#: docs/guide/for-parents.md:51
+#: docs/guide/for-parents.md:53
 msgid "**Rides.** On the appointment's card, **+ ▸ Journey**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)"
 msgstr "**Les trajets.** Sur la carte du rendez-vous, **+ ▸ Trajet** ; quand un parent dépose l’enfant et l’autre le reprend, **Qui ramène Tom**. [Y aller, et en revenir](going-further.md#getting-there-and-back)"
 
 #. heading
-#: docs/guide/for-parents.md:53
+#: docs/guide/for-parents.md:55
 msgid "A child's papers"
 msgstr "Les papiers d’un enfant"
 
 #. paragraph
-#: docs/guide/for-parents.md:55
+#: docs/guide/for-parents.md:57
 msgid "In **Papers**, a paper's **For** names the child: identity card, carte Vitale, health booklet, each with where it stands, also on the child's page. At 16 and at 18, one line on the child's page says what passes to them, and **What Sioul keeps about Tom…** makes one PDF of their papers, agendas and letters, with a folder of the papers' files, for you to hand to them. [Papers](papers.md#papers), [Your people](contacts.md#household)"
 msgstr "Dans **Papiers**, le champ **Pour** d’un papier nomme l’enfant : carte d’identité, carte Vitale, carnet de santé, chacun avec où il en est, aussi sur la page de l’enfant. À 16 et à 18 ans, une ligne sur la page de l’enfant dit ce qui lui revient, et **Ce que Sioul garde sur Tom…** fait un PDF de ses papiers, agendas et lettres, avec un dossier des fichiers de ses papiers, à lui remettre. [Les papiers](papers.md#papers), [Vos proches](contacts.md#household)"
 
 #. heading
-#: docs/guide/for-parents.md:57
+#: docs/guide/for-parents.md:59
 msgid "AI agents and your children"
 msgstr "Les agents d’IA et vos enfants"
 
 #. paragraph
-#: docs/guide/for-parents.md:59
+#: docs/guide/for-parents.md:61
 msgid "A child, like each of your people, is **Kept from AI agents** until you open them, in **Settings ▸ AI agents**, where their page's words lead: **Open to AI agents, not their health**, or **Open to AI agents, their health too** (their health papers, and the health and dentist appointments of their agendas). For the other parent, an agent gets times free for both of you, never their busy times, and only once you opened that parent to agents. [Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)"
 msgstr "La page d’un enfant, comme celle de chacun de vos proches, dit **Gardée des agents d’IA** tant que vous ne l’ouvrez pas dans **Paramètres ▸ Agents d’IA**, où mènent ces mots : **Ouverte aux agents d’IA, pas sa santé**, ou **Ouverte aux agents d’IA, sa santé aussi** (ses papiers de santé, et les rendez-vous de santé et de dentiste de ses agendas). Pour l’autre parent, un agent reçoit les moments libres pour vous deux, jamais ses heures occupées, et seulement une fois ce parent ouvert aux agents. [Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)"
 
 #. heading
-#: docs/guide/for-parents.md:61
+#: docs/guide/for-parents.md:63
 msgid "A day with Sioul"
 msgstr "Une journée avec Sioul"
 
 #. paragraph
-#: docs/guide/for-parents.md:63
+#: docs/guide/for-parents.md:65
 msgid "Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exempleville. **Alternate weeks**, handovers through school on Fridays. A Thursday, the day before Léa goes to Sam's."
 msgstr "Noa, Léa (12 ans) et Sam, l’autre parent de Léa, dans la ville inventée d’Exempleville. **Une semaine sur deux**, les relais par l’école le vendredi. Un jeudi, la veille du départ de Léa chez Sam."
 
 #. item
-#: docs/guide/for-parents.md:65
+#: docs/guide/for-parents.md:67
 msgid "**07:30.** **What comes**: Léa's lessons from the school's link, read again in the night, Thursday's 15:00 lesson now at 16:00; Noa's own day under them. Nothing rang for the timetable: Léa's lessons are Léa's time, not Noa's."
 msgstr "**7 h 30.** **Ce qui vient** : les cours de Léa venus du lien de l’école, relus dans la nuit, le cours de 15:00 du jour désormais à 16:00 ; la journée de Noa dessous. Rien n’a sonné pour l’emploi du temps : les cours de Léa sont le temps de Léa, pas celui de Noa."
 
 #. item
-#: docs/guide/for-parents.md:66
+#: docs/guide/for-parents.md:68
 msgid "**09:00**, Noa's admin hours. Under the Agenda's head line, once: \"Léa: “Orthodontist”, Tuesday 10:00. Who takes it?\", Sam proposed first, since Tuesday falls in Sam's turn. **Ask Sam to take it**."
 msgstr "**9 h**, les heures de démarches de Noa. Sous la ligne de tête de l’Agenda, une fois : « Léa : « Orthodontiste », mardi 10:00. Qui s’en charge ? », Sam proposé en premier, puisque mardi tombe dans le tour de Sam. **Demander à Sam de s’en charger**."
 
 #. item
-#: docs/guide/for-parents.md:67
+#: docs/guide/for-parents.md:69
 msgid "**09:10.** The school's mail about a trip becomes a task, \"Sign Léa's trip form\", asked for Friday; the plan places it in admin hours."
 msgstr "**9 h 10.** Le courriel de l’école sur une sortie devient une tâche, « Signer l’autorisation de sortie de Léa », demandée pour vendredi ; le plan la place aux heures de démarches."
 
 #. item
-#: docs/guide/for-parents.md:68
+#: docs/guide/for-parents.md:70
 msgid "**13:20.** The dentist, which Noa takes. The reminder said when to leave, which bus, and \"Bring: health booklet, carte Vitale\"; both are ticked at the desk. Back home, \"Book Léa's next dentist appointment\" waits in Léa's list."
 msgstr "**13 h 20.** Le dentiste, dont Noa se charge. Le rappel a dit quand partir, quel bus, et « À emporter : carnet de santé, carte Vitale » ; les deux sont cochés au guichet. De retour, « Prendre le prochain rendez-vous de dentiste de Léa » attend dans la liste de Léa."
 
 #. item
-#: docs/guide/for-parents.md:69
+#: docs/guide/for-parents.md:71
 msgid "**17:30.** \"Léa's bag for Sam's\", made by the rule a week ago and tied to tomorrow's turn, is the step on **Now**, its list open; the flute is **Not needed this time**."
 msgstr "**17 h 30.** « Le sac de Léa pour chez Sam », fait par la règle il y a une semaine et lié au tour de demain, est l’étape de **Maintenant**, sa liste ouverte ; la flûte est **Pas besoin cette fois**."
 
 #. item
-#: docs/guide/for-parents.md:70
+#: docs/guide/for-parents.md:72
 msgid "**Evening.** Nothing of the school or the other home reaches Noa. **Who does what** is there if Noa looks, with no score."
 msgstr "**Le soir.** Rien de l’école ni de l’autre maison n’atteint Noa. **Qui fait quoi** est là si Noa regarde, sans score."
 
 #. heading
-#: docs/guide/for-parents.md:72
+#: docs/guide/for-parents.md:74
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/for-parents.md:74
+#: docs/guide/for-parents.md:76
 msgid "The research on parents, children and two homes is in the developers' notes: [what the research says](../dev/research.md), findings 46 to 59, [Agendas](../dev/research/agendas.md) and [Persons](../dev/research/persons.md), and on the Contacts page's [Why it works this way](contacts.md#why-it-works-this-way)."
 msgstr "La recherche sur les parents, les enfants et les deux maisons est dans les notes des développeurs : [ce que dit la recherche (en anglais)](../dev/research.md), constats 46 à 59, [Agendas (en anglais)](../dev/research/agendas.md) et [Persons (en anglais)](../dev/research/persons.md), et dans le [Pourquoi cela fonctionne ainsi](contacts.md#why-it-works-this-way) de la page Contacts."
 

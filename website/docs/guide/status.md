@@ -27,6 +27,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The day's tasks**: household chores are laid first in the hours set for them; a task that today gives no time says why; what was asked for an earlier day stays on today's page, with a filter to show it, hide it or see it alone ([Tasks](tasks.md#the-day)).
 - **Errands go together by place**, with the time to get there and back around them ([Tasks](tasks.md#the-day)).
 - **An office's exceptional closures** are kept on its card, and nothing is planned there on those days ([Contacts](contacts.md#opening-hours)).
+- **The time to get to places**, worked out on your device once you say how you usually go, and errands put on the way of an appointment ([Tasks](tasks.md#the-day)).
 - **What comes before an appointment** cannot wait, by itself; it is set aside when the appointment is cancelled or deleted, and comes back with it ([Tasks](tasks.md#a-task-before-an-event)).
 - **Wake up at…** names the morning it is for, and said in the morning it is the next night's ([Health](health.md#the-wake-up-alarm)).
 - **Refresh everything** asks every server, and tries again what one had refused ([Your accounts](accounts.md#refresh-everything)).

@@ -2076,6 +2076,28 @@ capacity-gain-slot = Time for you
 capacity-gain-suggestion = Perhaps: { $title }
 capacity-slack = Kept free, in case steps take longer
 task-why-started = You started it.
+# $time is "17:35", $about one of travel-about-….
+# An errand waits for a day that passes near it; $day "Thursday 5 November".
+task-on-the-way-of = { $day }, on the way of { $title }.
+task-on-the-way = { $day }, on your way.
+task-done-at = This time: { $place }.
+task-why-leave = Leave around { $time }, { $about }.
+# A way worked out from the places Sioul knows.
+travel-about-walk = about { $minutes } min on foot
+travel-about-bike = about { $minutes } min by bike
+travel-about-car = about { $minutes } min by car
+travel-about-other = about { $minutes } min
+travel-band = On the way, { $about }
+way-time-ask = The time this way takes you…
+way-time-title = How long does this way take you?
+way-time-minutes = minutes, door to door
+way-time-help = Kept for both directions, on all your devices: the plan uses it from now on.
+way-time-planned = The journeys you planned there say { $minutes } min.
+way-time-forget = Work it out again
+way-time-said = This way takes you { $minutes } min.
+way-time-back = The time of this way is worked out again.
+way-time-wrong = From 1 to 1440 minutes.
+way-time-no-way = Say how you usually go first: Settings ▸ Tasks, Getting around.
 task-why-due = Its date is { $date }: { $left }.
 task-why-chain = { $title }, which waits for it, has a date: { $date }.
 task-why-unblocks = It frees { $count } other { $n ->
@@ -2103,6 +2125,11 @@ task-office-hours = Only while it is open
 task-detail-where = Where and when
 task-detail-billing = Billing
 task-place-none = Place…
+task-place-another = Another possible place…
+task-place-or = Or { $place }
+task-place-or-remove = Take off { $place }
+task-way = How you go
+task-way-usual = As usual
 task-pill-place = Place: { $name }
 task-daylight = In daylight
 task-dry = In dry weather
@@ -2934,6 +2961,17 @@ set-dry-rain-chance-help = A task "In dry weather" goes only where every hour it
 set-dry-rain-mm = Rain falling, at most
 set-dry-min-temperature = Temperature, at least
 set-dry-gusts = Gusts under
+set-travel-group = Getting around
+set-travel-way = How you usually go
+set-travel-way-help = Sioul then keeps about the time each way takes, from the places it knows: around an errand, and around an appointment that has no journey. Nothing is sent. By bus or by train, add the journey yourself.
+set-travel-way-unsaid = Not said: no time is worked out
+set-travel-speed = Your speed, door to door
+set-travel-speed-help = The way is counted half as long again as the straight line, and rounded up to five minutes.
+set-travel-speed-own = Your own ways say { $speed } km/h: it is used until you set one here.
+set-travel-dry = Trips in dry weather
+set-travel-dry-help = An errand on foot or by bike waits for a dry hour, its way back too. On its date asked, it goes at the least bad one.
+set-travel-daylight = Trips in daylight
+set-travel-daylight-help = An errand on foot or by bike goes and comes back in daylight.
 notes-folder-what = Your notes folder is a folder of plain Markdown notes, on this device, that stays yours: other programs, a notes editor among them, may open it and sync it, and Sioul links to it and never owns it. Choose the folder to use: an empty one to begin with, or one you already keep notes in.
 notes-folder-what-short = A folder of plain Markdown notes on this device, that stays yours. Choose an empty one, or one you already keep notes in.
 notes-folder-unreadable = Your notes folder cannot be read: { $path }. Perhaps it is on a drive that is not plugged in, or it was moved or renamed. Plug the drive in and this page fills by itself within a minute, or choose the folder again.
@@ -5818,6 +5856,14 @@ share-format-older = One of your devices runs an older Sioul, which does not rea
 ## Reminders before dates
 reminder-asked = Asked for { $date }
 reminder-wait = The wait after “{ $before }” is over.
+reminder-dependant-evening = For tomorrow at { $time }.
+reminder-dependant-tomorrow = For tomorrow.
+reminder-dependant-morning = For today at { $time }.
+reminder-dependant-today = For today.
+reminder-dependant-soon = { $time }, { $in }.
+reminder-dependant-from = From { $time }.
+reminder-dependant-now = It is time.
+reminder-dependant-things = Not ticked: { $things }.
 reminder-waits-over = { $n ->
         [one] A wait is over
        *[other] { $n } waits are over
@@ -5909,6 +5955,8 @@ set-reminders-contract-notice = A contract's last day of notice
 set-reminders-contract-notice-help = Two weeks before the last day to give notice on a contract that renews each year.
 set-reminders-invoice-due = An unpaid invoice's due day
 set-reminders-invoice-due-help = On the due day of an invoice you issued that is not paid yet, when work starts.
+set-reminders-dependant = What someone depends on
+set-reminders-dependant-help = A task with “Someone depends on it”: the evening before, that morning, half an hour before and at its time, while something on its list is not ticked. The mark on the task turns it on.
 set-reminders-closed = With Sioul's window closed
 set-reminders-closed-help = Your session starts a small watcher (“sioul remind --watch”) that tells reminders when the window is closed; nothing else runs. Each reminder still comes once.
 paper-reminder = { $title }: valid until { $date }
@@ -6060,6 +6108,10 @@ task-firm-eased = To make room, the plan moved some of today's other steps to la
 task-non-negotiable = Not negotiable
 task-non-negotiable-help = Kept on its date asked and before its hour, whatever the day holds and however you feel; its steps come in their order. The rest of that day gets lighter.
 task-non-negotiable-no-date = Give it a date asked, with an hour if it must be done by one: without a date, nothing holds it.
+task-dependant = Someone depends on it
+task-dependant-help = For someone in your care: a child, a parent, an animal. Its reminders come at every time of the day, name what is not ticked, and stop once everything is.
+task-dependant-no-date = Give it a date asked, with an hour: without a date, nothing reminds you of it.
+loss-dependant = that someone depends on it
 loss-non-negotiable = that it is not negotiable
 task-rest-offer = After something heavy, something that gives back:
 task-mode-day = The day
@@ -8981,6 +9033,8 @@ attention-row-purchases = A purchase or a payment by mail
 attention-row-purchases-help = An order, a bill, a payment made or received, a refund, from a sender Sioul proved, even sent like a newsletter. Its row decides, whoever sends it; a blocked sender, never.
 attention-row-doses = Doses
 attention-row-doses-help = A dose's reminder at its time, and the question on doses due while Sioul was closed. Held in sleep or a pause, it comes when you wake or come back.
+attention-row-dependant = A dependant's needs
+attention-row-dependant-help = The reminders of a task marked “Someone depends on it”, while something on its list is not ticked. In a pause, the first ones wait for your return and the last ones come.
 attention-row-wake = The alarm at waking
 attention-row-wake-help = The alarm at waking set in Settings ▸ Hours, on Android.
 attention-row-alarms = An event's alarms
@@ -9011,6 +9065,7 @@ attention-row-app-at-once = Apps set to At once
 attention-row-app-at-once-help = The apps and browser sites you set to At once.
 attention-lock-blocked = Fixed: the blocked never reach you, on any channel, even on your Always through list.
 attention-lock-doses = Fixed: a dose comes at its time, you set it, and it is never dropped. Only sleep and a pause may hold it, until you wake or come back.
+attention-lock-dependant = Fixed: after its time it is too late. Only sleep and a pause may hold it; in a pause its last step comes all the same.
 attention-lock-codes = Fixed: you just asked for it, and it lasts minutes. Holding it would only break the sign-in or the payment you started, so it comes at once at every hour, by mail or by text, on your phone and on your computers.
 attention-lock-alarms = Fixed: an alarm you set. The pause and do-not-disturb both promise that alarms still come.
 attention-lock-wake = Fixed: an alarm you set rings, whatever the time.
@@ -9628,6 +9683,7 @@ attention-from = { $channels } from { $who }
 attention-what-reminders = your reminders
 attention-what-codes = the codes and links you ask for
 attention-what-doses = your doses
+attention-what-dependant = a dependant's needs
 attention-what-wake = the alarm at waking
 attention-what-alarms = your events' alarms
 attention-what-before = Sioul's reminders before your events
@@ -12371,6 +12427,7 @@ rules-action-task-unmark-firm = take off the mark « Not negotiable » a rule se
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-call-template = call a template for that time
+rules-action-task-hand-over = prepare the things to take at a handover
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -12405,6 +12462,7 @@ rules-param-from-time = From what time
 rules-param-by-days = By so many days away
 rules-param-by-time = By what time
 rules-param-waits-for = Waits for the turn of
+rules-param-rotation = The rotation
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
@@ -12756,6 +12814,7 @@ rule-preset-name-paired-task-follows = A paired task follows its appointment
 rule-preset-name-preparation-cancelled = A preparation cancelled with its appointment
 rule-preset-name-preparation-back = A preparation back with its appointment
 rule-preset-name-preparation-firm = What prepares an appointment cannot wait
+rule-preset-name-journey-times-kept = Remember how long my journeys take
 rule-preset-name-preparation-unfirm = A preparation untied can wait again
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
@@ -12825,6 +12884,7 @@ rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
+rule-heading-event-journey-planned = When you plan a journey
 rule-heading-event-is-restored = When a cancelled event is back
 rule-heading-task-is-tied = When a task is to be done before an appointment
 rule-heading-task-is-untied = When a task is no longer before an appointment
@@ -13200,6 +13260,7 @@ rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link 
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-call-template = call the template { $template } as a task of its own for that time
 rule-do-task-call-template-plain = call a template as a task of its own for that time
+rule-do-task-hand-over = prepare the things to take, when the turn before was another holder's
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -13332,6 +13393,7 @@ rule-preset-paired-task-follows = When an appointment moves, the date of its pai
 rule-preset-preparation-cancelled = When an appointment is cancelled or deleted, or one time of a repeating one, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
 rule-preset-preparation-back = When an appointment cancelled or deleted is back, or one time of a repeating one, the tasks cancelled with it are open again.
 rule-preset-preparation-firm = When you say that a task comes before an appointment, it is marked « Not negotiable »: it stays on its date asked, before its hour. A mark you take off on a task stays off.
+rule-preset-journey-times-kept = When you add a journey to an appointment, or change it, its length is kept for home and that place. The middle one of the last five replaces the rough time, both ways. Only the places’ names and the minutes are kept.
 rule-preset-preparation-unfirm = When a task no longer comes before an appointment, the mark « Not negotiable » that Sioul had set goes too. A mark you set yourself stays.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
@@ -13361,6 +13423,7 @@ rules-refused-no-site = No site of yours is announced by its sender.
 rules-refused-no-code = No code came from its sender in the twenty minutes before.
 rules-refused-no-sent = The message it reports is not here.
 rules-refused-no-task = No open task was waiting for this message.
+rules-refused-no-rotation = That rotation is no longer in the settings.
 rules-model-payment-refused = A payment refused
 rules-model-payment-refused-prefix = Payment refused:
 rule-act-site = { $wrote ->
@@ -13394,6 +13457,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
         [event-is-cancelled] An event was cancelled: { $title }
+        [event-journey-planned] A journey is planned: { $title }
         [event-is-restored] A cancelled event is back: { $title }
         [event-changes] An event changed: { $title }
         [event-is-deleted] An event was removed: { $title }
@@ -14373,6 +14437,7 @@ background-called-back = { $title }: { $minutes } min have passed.
 background-back = Go back to it
 background-more = 10 more minutes
 rules-event-event-is-cancelled = is cancelled
+rules-event-event-journey-planned = a journey is planned, or its length changes
 rules-event-event-is-restored = is back after being cancelled
 rules-event-event-changes = changes
 rules-event-event-is-deleted = is removed
@@ -14502,6 +14567,10 @@ rule-act-skipped = { $wrote ->
        *[yes] This turn of { $Subject } skipped: { $Result } skips its own too.
     }
 rule-act-called = { $wrote ->
+        [no] { $Result } was there already.
+       *[yes] { $Result } made for { $Subject }.
+    }
+rule-act-handed = { $wrote ->
         [no] { $Result } was there already.
        *[yes] { $Result } made for { $Subject }.
     }
@@ -15959,7 +16028,9 @@ journey-invite = Invite them…
 # Journeys in the rules (phase 19, journeys J6).
 rules-field-event-serves = is a journey of an appointment
 rules-field-event-journey-way = its way of travelling (on foot, by bike, by car, by bus, by train, other)
+rules-action-event-keep-journey-time = keep how long it takes
 rules-action-event-add-journey = add a journey to it
+rule-do-event-keep-journey-time = keep how long it takes, for its two places
 rule-do-event-add-journey = add a journey to it, before it unless the rule says after, as long and by the way the rule says
 rules-action-event-propose-times = propose times
 rule-do-event-propose-times = tell you up to three times free for you and the people it names
@@ -15972,6 +16043,10 @@ rules-param-way = The way (on foot, by bike, by car, by bus, by train, other)
 rules-refused-has-journey = This appointment has a journey on that side already.
 rules-refused-journey-of-journey = A journey takes no journey of its own.
 rules-refused-journey-all-day = An appointment of a whole day has no hour to leave at: add its journey by hand.
+rule-act-way-kept = { $wrote ->
+        [no] { $Subject }: its time is kept for no place.
+       *[yes] { $Subject }: how long it takes is kept.
+    }
 rule-act-journey = { $wrote ->
         [no] { $Subject }: its journey was there already.
        *[yes] { $Subject }: a journey made for it.
@@ -16289,6 +16364,14 @@ rotation-preset-two-two-three = 2-2-3
 rotation-start-day = From Monday
 rotation-through-school = Handovers through school
 rotation-lay = Lay the turns
+rotation-bag = Prepare the things to take at each handover
+rotation-bag-help = A task a week ahead, in the plan of whoever hands over. What is not ticked reminds until it is.
+rotation-bag-items = The usual things, one per line
+rotation-bag-list = In this task list
+rotation-bag-empty = Write at least one thing to take, or turn the bag off.
+handover-bag = The usual bag
+handover-task = { $about }: the things to take to { $holder }
+handover-task-plain = The things to take to { $holder }
 rotation-holder-name = Name
 rotation-holder-address = Address
 

@@ -188,6 +188,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         kind: "call".into(),
         office_hours: true,
         non_negotiable: true,
+        dependant: true,
         office_times: "mo-fr 09:00-12:00".into(),
         area: "admin".into(),
         billable: Some(true),
@@ -234,6 +235,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "kind": "write",
         "office_hours": false,
         "non_negotiable": false,
+        "dependant": false,
         "office_times": "",
         "area": "work",
         "billable": false,
@@ -274,6 +276,9 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         // The person's places instead of a card's address: the home or the work of whoever does it.
         "place": { "mine": ["home", "work"] },
+        // Another place where it may be done, a card's, and how one goes there (docs/tasks.md, "Trips").
+        "other_places": [{ "contact": "urn:uuid:alex-fields", "words": "Alex Fields" }],
+        "way": "car",
         // Its conditions (docs/tasks.md, "When: in daylight, in dry weather"): in daylight, in dry weather, dry four hours after.
         "daylight": true,
         "dry": true,
@@ -802,6 +807,9 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         // Review 19, R19-7: a label Sioul does not read, an id the profile does not hold.
         (json!({ "task": uid, "fields": { "place": { "mine": ["garden"] } } }), "“place” is"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["me/zz-nowhere"] } } }), "No place of the person's has the id"),
+        (json!({ "task": uid, "fields": { "other_places": [{ "contact": "", "address": "work" }] } }), "“other_places” is a list"),
+        (json!({ "task": uid, "fields": { "other_places": [{ "contact": "sioul:contact/nobody-here" }] } }), "Sioul knows nothing"),
+        (json!({ "task": uid, "fields": { "way": "rocket" } }), "“way” is walk"),
         // Review 33 R33-1: a part of a place (an address's label alone) is no place: never merged.
         (json!({ "task": uid, "fields": { "place": { "address": "work" } } }), "given whole"),
         (json!({ "task": uid, "fields": { "dry": true, "dry_after": 2000 } }), "“dry_after” is how many minutes"),

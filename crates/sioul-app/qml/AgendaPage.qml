@@ -896,13 +896,15 @@ Item {
         if (row.kind === "event" || row.kind === "block" || row.kind === "leg") {
             page.window.cardHost.eventMenu(row)
         } else if ((row.kind === "step" || row.kind === "done") && row.owner !== "") {
-            page.stepTarget = { owner: row.owner, title: row.title, held: row.certainty === "held" }
+            page.stepTarget = { owner: row.owner, title: row.title, held: row.certainty === "held", way: row.way || null }
             stepMenu.now().popup()
         } else if (row.kind === "meal" || row.kind === "nap" || row.kind === "night") {
             page.window.cardHost.needMenu(row)
         } else if (row.kind === "for-you" && (row.owner || "") !== "") {
             page.forYouMenuOf(row)
-        } else if (row.kind !== "gain" && row.kind !== "slack" && row.kind !== "for-you") {
+        } else if (row.kind === "travel" && row.way) {
+            wayTime.now().ask(row.way)
+        } else if (row.kind !== "gain" && row.kind !== "slack" && row.kind !== "travel" && row.kind !== "for-you") {
             page.window.openCard(row)
         }
     }
@@ -2125,7 +2127,19 @@ Item {
         }
     }
 
-    // A step's menu: open its task; given its time by hand, back to the plan.
+    // How long a way takes you: from a band « On the way », or an errand's menu.
+    Later {
+        id: wayTime
+
+        sourceComponent: Component {
+            WayTime {
+                sioul: page.sioul
+                theme: page.theme
+            }
+        }
+    }
+
+    // A step's menu: open its task; given its time by hand, back to the plan; the time its way takes.
     Later {
         id: stepMenu
 
@@ -2140,6 +2154,13 @@ Item {
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("day-let-plan")
                     onTriggered: page.said(page.sioul.setTaskAt(page.stepTarget.owner, ""))
+                }
+                MenuItem {
+                    objectName: "stepWayTime"
+                    visible: page.stepTarget !== null && (page.stepTarget.way || null) !== null
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("way-time-ask")
+                    onTriggered: wayTime.now().ask(page.stepTarget.way)
                 }
             }
         }

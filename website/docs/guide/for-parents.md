@@ -27,6 +27,8 @@ In **Agenda ⚙ ▸ Your agendas**, an agenda's card offers **Rotation**: what i
 
 - **A turn changed by hand**: its card says "With Sam until Monday 8:30", what the pattern had when it was changed, and gives the turn to the other holder as agreed already, with **Undo**.
 - **Who takes it?** follows the turn at the event's hour when a rotation is about a child ([below](#one-adult-for-each-event)).
+- **The things to take**: turn on **Prepare the things to take at each handover** and write the usual things, one per line, in a task list you may share with the other parent. A week before each handover, a task lists them, from the end of one turn to the start of the next, for whoever hands over. Add what goes along this time in its notes. Each of you ticks from your own program.
+- **It reminds until everything is ticked**: the evening before, that morning, half an hour before, then at its time, each notice naming what is still missing. Any task can do the same: turn on **Someone depends on it** on its card, and give it a date with an hour.
 
 ## One adult for each event {#one-adult-for-each-event}
 

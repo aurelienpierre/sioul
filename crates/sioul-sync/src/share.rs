@@ -590,6 +590,21 @@ pub const PLACES_READS: &str = "places";
 /// What a device's entry says once its Sioul has the places in its state folder (`devices::Entry::reads["places"]`).
 pub const PLACES_SHARED: u32 = 1;
 
+/// How long the person's own ways take (`sioul_core::ways`): each pair of
+/// places, each way of going and each thing known of them an entry of its own
+/// (the person's word, the five last journeys planned, whole), so that a time
+/// said on one device and a journey planned on another both stay.
+static TRAVEL_RULES: Rules = Rules { keyed: &[], whole: &[], local: &[], next: None };
+
+/// The person's own ways, in the data folder, with the settings.
+pub const TRAVEL: &str = "data/travel.toml";
+
+/// Their name in a device's entry (`devices::Entry::reads`).
+pub const TRAVEL_READS: &str = "travel";
+
+/// What a device's entry says once its Sioul reads them (`devices::Entry::reads["travel"]`).
+pub const TRAVEL_SHARED: u32 = 1;
+
 /// Whether store `store` travels at `level`: at least one other device
 /// counts (`present`, the devices `turns_shared` counts), and every one of
 /// them says in its sealed entry that its Sioul reads that store at that
@@ -1822,6 +1837,8 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // Where your contacts' addresses are on a map: travels once every other device says it
         // reads the store (`all_read`); an older Sioul keeps its own in its cache folder.
         file("settings", PLACES, s.join(sioul_core::places::FILE), Shape::Toml(&PLACES_RULES)),
+        // How long your own ways take: travels once every other device says it reads the store (`all_read`).
+        file("settings", TRAVEL, d.join(sioul_core::ways::FILE), Shape::Toml(&TRAVEL_RULES)),
         // The lists you left and the conflicts set aside, each an entry: travel once every other
         // device says it has their stores (`answers_shared`).
         file("settings", UNSUBSCRIBED, s.join(sioul_core::unsubscribe::RECORD_FILE), Shape::Toml(&UNSUBSCRIBED_RULES)),
@@ -4653,6 +4670,12 @@ struct Memory {
     /// back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     places_open: bool,
+    /// How long the person's own ways take (`TRAVEL`) travelled from here
+    /// once every device said it reads the store (`all_read`), as
+    /// `places_open`. Missing: not yet. An older Sioul writes the memory
+    /// back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    travel_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -8956,6 +8979,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if places && !memory.places_open && all_read(sharing, &memory, now_ms, PLACES_READS, PLACES_SHARED) {
         memory.places_open = true;
     }
+    let travel = stores.iter().any(|s| s.name == TRAVEL);
+    if travel && !memory.travel_open && all_read(sharing, &memory, now_ms, TRAVEL_READS, TRAVEL_SHARED) {
+        memory.travel_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -8983,6 +9010,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == SLEEP && !memory.sleep_open)
             || (s.name == READINGS && !memory.readings_open)
             || (s.name == PLACES && !memory.places_open)
+            || (s.name == TRAVEL && !memory.travel_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

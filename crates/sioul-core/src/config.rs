@@ -1121,9 +1121,26 @@ pub struct TravelSettings {
     /// none itself (20 when unsaid, 0 for none, 120 at most).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub unknown: Option<u32>,
+    /// How many days an errand with no date waits for a trip that passes near it (7 when unsaid, 0
+    /// for none, 30 at most).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub wait: Option<u32>,
+    /// A trip on foot or by bicycle goes in dry weather alone, by the limits of `[tasks.dry]`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry: bool,
+    /// A trip on foot or by bicycle goes in daylight alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub daylight: bool,
     /// The speed of each way.
     #[serde(default, skip_serializing_if = "SpeedSettings::is_unsaid")]
     pub speed: SpeedSettings,
+}
+
+impl TravelSettings {
+    /// `detour` as taken.
+    pub fn detour(&self) -> f64 {
+        self.detour.filter(|d| d.is_finite()).unwrap_or(crate::itinerary::DETOUR).clamp(1.0, 5.0)
+    }
 }
 
 /// How fast the person goes, km/h (`[travel.speed]`).
@@ -1141,6 +1158,17 @@ pub struct SpeedSettings {
 }
 
 impl SpeedSettings {
+    /// The speed of a way, said or not; a bus, a train and another way have none.
+    pub fn of(&self, way: crate::anchors::Way) -> u32 {
+        use crate::anchors::Way;
+        match way {
+            Way::Walk => self.walk.unwrap_or(4),
+            Way::Bike => self.bike.unwrap_or(15),
+            Way::Car => self.car.unwrap_or(25),
+            Way::Bus | Way::Train | Way::Other => 0,
+        }
+    }
+
     fn is_unsaid(&self) -> bool {
         *self == SpeedSettings::default()
     }

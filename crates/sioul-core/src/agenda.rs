@@ -1983,6 +1983,7 @@ pub fn items(occurrences: &[Occurrence], zone: &TimeZone, errand: &dyn Fn(&str) 
                 // A meeting with others that is a task's time block is its task's too: kept with it, counted once with it.
                 // A leg: its appointment's UID.
                 owner: if leg { o.leg_of.clone() } else { o.task.clone() },
+                way: None,
                 holds_time: o.holds_time(),
             }
         })

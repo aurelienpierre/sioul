@@ -11,6 +11,7 @@ The evening reminder of tomorrow's events (the working day before) is no longer 
 |---|---|---|
 | An event that makes you busy, before it | 15 minutes before it, counted before its time to get ready and get there (Agenda ⚙ ▸ **Before an event**; each event its own, a free one too): "14:00 · Dentist, in 15 minutes", the place below | no |
 | An event's own alarms (VALARM, set by you, your phone or whoever invited you) | at their time | no |
+| A task someone depends on, while something of its list is not ticked ([tasks.md](tasks.md#someone-depends-on-it)) | the evening before, that morning, half an hour before, then at its time | no |
 | A date asked (a task's due date) | when work starts, 2 working days before (Settings ▸ Reminders) | unless the task is yours (quiet time keeps it) |
 | A wait over (a step done, then "wait 14 days for the answer"; Tasks ⚙ ▸ **A wait over**) | when the wait ends, whatever the hour, once the task is free (every task it waits for done; the longest wait); held as any notice (do-not-disturb, sleep, the quiet hours), and on a phone too | the same |
 | A payment you make yourself (a planned line of a budget, a letter's bill, a recurring payment marked "You pay it yourself") or an invoice you send ("You send its invoice"), saying whether the account holds it ([accounting.md](accounting.md), "The bank") | when work starts, 2 working days before (Budgets ⚙ ▸ **Payments planned: working days before**) | no |

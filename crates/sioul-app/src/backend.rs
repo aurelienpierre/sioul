@@ -2277,6 +2277,16 @@ pub mod qobject {
         #[qinvokable]
         fn for_you_day(self: Pin<&mut Sioul>, edit: &QString) -> QString;
 
+        /// What is known of how long a way takes you (JSON: pair, by; `ways::known`), for the
+        /// form that says it: { own, planned }, minutes or null.
+        #[qinvokable]
+        fn way_known(self: &Sioul, asked: &QString) -> QString;
+
+        /// How long a way takes you, said (JSON: pair, by, minutes; null: the rough time again;
+        /// `ways::say_time`): "Undo" offered; returns what went wrong, else "".
+        #[qinvokable]
+        fn say_way_time(self: Pin<&mut Sioul>, asked: &QString) -> QString;
+
         /// A meal or a nap had already, today, before its time (JSON: date, key,
         /// from, "" for ending now): "Undo" offered (`health::had_need`).
         #[qinvokable]
@@ -9902,9 +9912,10 @@ impl qobject::Sioul {
     }
 
     fn save_rotation(self: Pin<&mut Self>, json: &QString) -> QString {
-        match crate::rotations::checked(&json.to_string()) {
-            Ok(rotation) => {
-                crate::rotations::save(&self.qt_thread(), &self.shared(), rotation);
+        let json = json.to_string();
+        match crate::rotations::checked(&json).and_then(|r| crate::rotations::bag_given(&json).map(|b| (r, b))) {
+            Ok((rotation, bag)) => {
+                crate::rotations::save(&self.qt_thread(), &self.shared(), rotation, bag);
                 QString::default()
             }
             Err(problem) => QString::from(&problem),
@@ -11785,6 +11796,14 @@ impl qobject::Sioul {
 
     fn for_you_day(self: Pin<&mut Self>, edit: &QString) -> QString {
         QString::from(&crate::foryou::change_day(&self.qt_thread(), &self.shared(), &edit.to_string()))
+    }
+
+    fn way_known(&self, asked: &QString) -> QString {
+        QString::from(&crate::ways::known(&asked.to_string()))
+    }
+
+    fn say_way_time(self: Pin<&mut Self>, asked: &QString) -> QString {
+        QString::from(&crate::ways::say_time(&self.qt_thread(), &self.shared(), &asked.to_string()))
     }
 
     fn change_need(self: Pin<&mut Self>, edit: &QString) -> QString {

@@ -100,7 +100,7 @@ const SETTINGS: &[Setting] = &[
     own("spam.train_network", "[spam]\ntrain_network = \"any\"\n", "[spam]\ntrain_network = \"unmetered\"\n"),
     row("tasks", How::Entry, "[tasks]\nlist = \"cloud/tasks\"\n"),
     row("tasks.kind", How::Element, "[[tasks.kind]]\nid = \"k1\"\nlabel = \"Call\"\n"),
-    row("travel", How::Entry, "[travel]\nunknown = 15\n"),
+    row("travel", How::Entry, "[travel]\nway = \"bike\"\ndetour = 1.3\nunknown = 15\n\n[travel.speed]\nbike = 13\n"),
     row("planning", How::Entry, "[planning]\nwindow_days = 7\n"),
     row("agenda", How::Entry, "[agenda]\nday_start = 8\n\n[agenda.calendars.\"cloud/family\"]\narea = \"leisure\"\n"),
     own("agenda.time_zone", "[agenda]\ntime_zone = \"Asia/Tokyo\"\n", "[agenda]\ntime_zone = \"Europe/Paris\"\n"),
@@ -293,6 +293,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.reads.insert(SLEEP_READS.to_string(), SLEEP_SHARED);
         e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
         e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
+        e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -531,6 +532,7 @@ const STORES: &[StoreRow] = &[
     store("state/porch.toml", "settings", Check::Key),
     store(APART, "settings", Check::Key),
     store(PLACES, "settings", Check::Test("the_places_wait_for_a_device_that_has_them")),
+    store(TRAVEL, "settings", Check::Test("your_own_ways_wait_for_a_device_that_reads_them")),
     store(UNSUBSCRIBED, "settings", Check::Key),
     store(SET_ASIDE, "settings", Check::Key),
     store(NOTICES, "settings", Check::Test("the_notices_words_wait_for_a_device_that_has_their_store")),

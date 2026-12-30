@@ -31,7 +31,18 @@ pub(crate) fn view(asked: &str) -> String {
         ..Rotation::default()
     });
     let presets: Vec<serde_json::Value> = rotation::PRESETS.iter().map(|id| serde_json::json!({ "id": id, "words": tr().text(&format!("rotation-preset-{id}"), None) })).collect();
-    serde_json::json!({ "rotation": rotation, "exists": found.is_some(), "presets": presets }).to_string()
+    // The usual bag, and the task lists it may be made in (the one in use alone once it is made).
+    let bag = found.as_ref().map(|r| sioul_core::bag::read(&r.id, &sioul_core::wiring::store::path())).unwrap_or_default();
+    let usual = crate::work::target_list("").ok().map(|c| format!("{}/{}", c.account, c.id)).unwrap_or_default();
+    let lists: Vec<serde_json::Value> = sioul_core::tasks::lists()
+        .into_iter()
+        .filter(|c| !c.read_only)
+        .map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr())))
+        .filter(|(id, _)| bag.list.is_empty() || *id == bag.list)
+        .map(|(id, words)| serde_json::json!({ "id": id, "words": words }))
+        .collect();
+    let bag = sioul_core::bag::Bag { list: if bag.list.is_empty() { usual } else { bag.list.clone() }, ..bag };
+    serde_json::json!({ "rotation": rotation, "exists": found.is_some(), "presets": presets, "bag": bag, "lists": lists }).to_string()
 }
 
 /// The Monday on or after `day`.
@@ -65,9 +76,23 @@ pub(crate) fn checked(json: &str) -> Result<Rotation, String> {
     Ok(rotation)
 }
 
-/// `rotation` saved in the settings and laid in its agenda, one change said
+/// The usual bag as the form gives it (`bag`), checked: on with nothing in it is refused.
+pub(crate) fn bag_given(json: &str) -> Result<Option<sioul_core::bag::Bag>, String> {
+    let given: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if given["bag"].is_null() {
+        return Ok(None);
+    }
+    let bag: sioul_core::bag::Bag = serde_json::from_value(given["bag"].clone()).map_err(|e| e.to_string())?;
+    if bag.on && bag.items.iter().all(|i| i.trim().is_empty()) {
+        return Err(tr().text("rotation-bag-empty", None));
+    }
+    Ok(Some(bag))
+}
+
+/// `rotation` saved in the settings and laid in its agenda, with its usual
+/// bag (`sioul_core::bag`), one change said
 /// with Undo (the settings and every file put back). On a thread of its own.
-pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, rotation: Rotation) {
+pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, rotation: Rotation, bag: Option<sioul_core::bag::Bag>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("rotation-save", move || {
         let path = config_path();
@@ -93,10 +118,25 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, rotation: Rotation) {
         args.set("count", count);
         args.set("calendar", calendar.label(&load_config(), tr()));
         let laid = tr().text("rotation-laid", Some(&args));
-        let line = cut.map_or(laid.clone(), |problem| format!("{problem} {laid}"));
+        let mut line = cut.map_or(laid.clone(), |problem| format!("{problem} {laid}"));
+        // The usual bag and its rule; a problem said first, the turns laid all the same.
+        let rules_path = sioul_core::wiring::store::path();
+        let list = crate::work::target_list("").ok();
+        let bagged = bag.map(|bag| sioul_core::bag::set(&rotation, &bag, list.as_ref(), &rules_path, "", tr(), &sioul_core::zone::now()));
+        let bagged = match bagged {
+            Some(Err(problem)) => {
+                line = format!("{problem} {line}");
+                sioul_core::bag::Set::default()
+            }
+            Some(Ok(set)) => set,
+            None => sioul_core::bag::Set::default(),
+        };
         let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+        crate::work::show_work(&qt, &shared);
         crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
-            if said.put_back() {
+            let bag_back = sioul_core::bag::undo(&bagged, &rules_path, sioul_core::zone::now().timestamp().as_second()).unwrap_or(false);
+            crate::work::show_work(qt, shared);
+            if said.put_back() && bag_back {
                 crate::agenda::show_agenda(qt, shared);
                 String::new()
             } else {

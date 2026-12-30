@@ -196,6 +196,60 @@ pub fn location_line(text: &str, place: &Place, for_event: bool) -> Option<Strin
     Some(format!("{head}:{}", lines::escape(text)))
 }
 
+/// Another place where a task may be done as well (docs/tasks.md, "Trips"): a line each, as
+/// `LOCATION` holds the first (`;ALTREP`, `;X-SIOUL-ADR`, its words).
+pub const OTHER_PLACE: &str = "X-SIOUL-PLACE-ALT";
+
+/// The most other places of one task.
+pub const OTHER_PLACES: usize = 3;
+
+/// A card's address where a task may be done as well as at its `LOCATION`: a shop or another.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtherPlace {
+    /// The card (`Place::contact`).
+    pub contact: String,
+    /// Which of its addresses (`Place::address`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub address: String,
+    /// Its words: the card's name and its address.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
+}
+
+impl OtherPlace {
+    pub fn place(&self) -> Place {
+        Place { mine: Vec::new(), contact: self.contact.clone(), address: self.address.clone() }.tidy()
+    }
+
+    /// Its line; None without a card.
+    pub fn line(&self) -> Option<String> {
+        let place = self.place();
+        if place.contact.is_empty() {
+            return None;
+        }
+        location_line(&self.words, &place, false).map(|line| line.replacen("LOCATION", OTHER_PLACE, 1))
+    }
+
+    /// What its line says; None for one that points to no card.
+    pub fn read(line: &str) -> Option<OtherPlace> {
+        let place = of_line(line);
+        (!place.contact.is_empty()).then(|| OtherPlace { contact: place.contact, address: place.address, words: words_of(line) })
+    }
+}
+
+/// A task's other places as kept: each card's address once, never its own place, three at most.
+pub fn others_tidy(others: &[OtherPlace], own: &Place) -> Vec<OtherPlace> {
+    let mut out: Vec<OtherPlace> = Vec::new();
+    let same = |a: &Place, b: &Place| a.card_key() == b.card_key() && a.address == b.address;
+    for other in others {
+        let place = other.place();
+        if !place.contact.is_empty() && !same(&place, &own.tidy()) && !out.iter().any(|o| same(&o.place(), &place)) && out.len() < OTHER_PLACES {
+            out.push(OtherPlace { contact: place.contact, address: place.address, words: one_line(other.words.trim()) });
+        }
+    }
+    out
+}
+
 /// A task's concept lines for its own places (`PLACE_CONCEPT`), in order.
 pub fn concept_lines(place: &Place) -> Vec<String> {
     place.tidy().mine.iter().map(|token| crate::tasks::concept_line(&format!("{PLACE_CONCEPT}{token}"))).collect()

@@ -3119,6 +3119,7 @@ mod tests {
             data.join("links.toml"),
             data.join(sioul_core::own_time::FILE),
             data.join(sioul_core::meeting_lines::FILE),
+            data.join(sioul_core::ways::FILE),
             config.join(sioul_core::everywhere::PEOPLE_FILE),
             state.join(sioul_core::everywhere::SWITCH_FILE),
             state.join(sioul_core::duplicates::NOT_THE_SAME_FILE),

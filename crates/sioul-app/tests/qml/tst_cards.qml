@@ -2813,6 +2813,37 @@ Item {
             verify(!did.visible)
         }
 
+        // Trips: a shop's task says another shop where it may be done, taken off by a press, and how
+        // one goes there; at home, no other place is offered.
+        function test_another_place_and_the_way() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t15" })
+            wait(50)
+            const panel = host.taskPanel
+            verify(root.find(panel, "taskAnotherPlace").visible)
+            const last = () => {
+                const saved = mock.calls.filter(c => c.what === "saveTask")
+                return saved.length > 0 ? saved[saved.length - 1].edit : null
+            }
+            mock.calls = []
+            const way = root.find(panel, "taskWay")
+            compare(way.currentIndex, 0, "as usual while unsaid")
+            way.activated(3)
+            wait(20)
+            compare(last().way, "car")
+            panel.change("other_places", [{ contact: "sioul:contact/other", address: "", words: "Other Shop" }])
+            wait(20)
+            compare(last().other_places.length, 1)
+            const other = root.find(panel, "taskOtherPlace")
+            verify(other !== null && other.visible)
+            other.clicked()
+            wait(20)
+            compare(last().other_places.length, 0)
+            host.show({ kind: "step", owner: "t14" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskAnotherPlace").visible)
+        }
+
         // Places §3 and conditions §3: a task with a place shows its pill (its short name) and «
         // Où et quand » with its ticks, « sec encore » only while dry is ticked, the plan's line
         // once; « Facturation » apart, shown only when said; a task with no place shows neither.

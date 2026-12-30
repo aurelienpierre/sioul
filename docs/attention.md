@@ -40,13 +40,13 @@ One row per kind, with no who (`attention::Kind`), in five groups:
 
 | Group | Rows (their id) |
 |---|---|
-| What you set or asked for | codes and links you asked for (`codes`), doses (`doses`), the alarm at waking (`wake`), an event's alarms (`alarms`) |
+| What you set or asked for | codes and links you asked for (`codes`), doses (`doses`), the alarm at waking (`wake`), an event's alarms (`alarms`), a task someone depends on (`dependant`) |
 | Reminders | Sioul's reminder before an event (`before`), dates, waits, payments, papers (`dates`); the row of events the working day before (`day-before`), which nothing told since 13 November 2026, taken out on 28 November 2026 ([§7](#7-the-configuration)) |
 | Your day | meals, naps and the night (`needs`), the pause to move (`move`), "Work hours are over" (`work-over`), the time running (`time`) |
 | Sites, on a computer | sites gathered (`sites`), a site in real time (`sites-live`), a call in a site (`site-calls`) |
 | Other apps, on a phone | automatons (`app-automatons`), apps and browser sites set to At once (`app-at-once`) |
 
-Thirty-nine rows in all (`Row::ALL`, `ROWS`), with ids such as `mail.people`, `mail.safe`, `calls.hidden`, `messages.groups`, `codes`.
+Forty-two rows in all (`Row::ALL`, `ROWS`), with ids such as `mail.people`, `mail.safe`, `calls.hidden`, `messages.groups`, `codes`.
 
 **Other apps' own rows, on a phone** (8 October 2026: each app that sends notifications mapped to its times, for example Discord let through during work hours). Besides the rows of the matrix, a row per app (`app.<package>`) and per conversation in one (`conversation.<key>`, the key `appnotes::talk_key` makes of its app and its id), with the same nine columns. Each cell takes **At once** (●), **At the gathered times** (◎), **Held** (○) or **As usual** (=), and says as usual until set: an app nobody chose for has no row, and nothing changes for it. As usual reads, column by column, the row the notification takes otherwise: its person's Messages row (Mail's for a mail app, Calls' for a missed call), the groups', the automatons', the apps set to At once; as Always through's = reads their own row. So "Discord: through during Work, held otherwise" is ● under Work and ○ under every other column; ● under Work alone lets it through at work and leaves the rest as usual. Read as any row (`Attention::level`'s rule): the least strict of the time's columns, then the stricter of that and each layer that holds; a layer's ● lets it through that layer (do-not-disturb's cell ● for Discord: through while do-not-disturb holds, at the times its row lets it through), its = holds it as the layer holds everyone else's messages.
 
@@ -192,6 +192,7 @@ A mail app's notification on a phone takes the Mail rows (◑ held, since a phon
 | A security alert by mail (`security-alerts`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ○ |
 | A purchase or a payment by mail (`purchases`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ○ |
 | Doses | **●** | **●** | **●** | **●** | ● | ● | **●** | **●** | **●** |
+| What someone depends on (`dependant`, 30 December 2026; in a pause, its first notices wait and the last ones come, `reminders::LAST_STEPS`) | **●** | **●** | **●** | **●** | ◐ | ○ | **●** | **●** | **●** |
 | The alarm at waking | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** |
 | An event's alarms | ● | ● | ● | ● | ◐ | **●** | ◐ | ● | **●** |
 | Reminders before an event | ● | ● | ● | ● | ◐ | ● | ◐ | ● | ● |

@@ -569,6 +569,12 @@ pub const OFFICE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/office
 /// hour, whatever the room, the budgets, the day's weather or the heavy count.
 pub const NON_NEGOTIABLE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/plan/non-negotiable";
 
+/// Someone in your care depends on it (« Quelqu'un en dépend », docs/tasks.md,
+/// "Someone depends on it"): its reminders press until everything on its list
+/// is ticked. Only ever set by a person, a form or a rule: never inferred from
+/// words. A concept line, kept and ignored by what does not know it.
+pub const DEPENDANT_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/dependant";
+
 /// Played step by step, each step moves on by itself when its time is up
 /// (« Pas à pas », chores-routines R7: what a sequence's `auto` was). A
 /// concept line, kept and ignored by what does not know it.
@@ -819,6 +825,10 @@ pub struct Task {
     /// (concepts `…/needs/place/…`) or a card's address (`LOCATION`'s
     /// `ALTREP` and `X-SIOUL-ADR`); empty for words alone.
     pub place: crate::location::Place,
+    /// The other places where it may be done (`X-SIOUL-PLACE-ALT`): the plan takes the one on the way.
+    pub other_places: Vec<crate::location::OtherPlace>,
+    /// How one goes there (`X-SIOUL-WAY`, `anchors::Way`); None: as the person usually goes.
+    pub way: Option<crate::anchors::Way>,
     /// Done in daylight only (« De jour », `conditions::DAYLIGHT_CONCEPT`).
     pub daylight: bool,
     /// Done in dry weather only (« Par temps sec », `conditions::DRY_CONCEPT`).
@@ -855,6 +865,8 @@ pub struct Task {
     /// their order, on its date asked and before its hour, whatever the day
     /// holds (`plan`, docs/tasks.md, "Not negotiable").
     pub non_negotiable: bool,
+    /// Someone in your care depends on it (`DEPENDANT_CONCEPT`).
+    pub dependant: bool,
     /// Marked so by the rule of what prepares an appointment (`pairs::FIRM_BY_TIE`):
     /// the mark goes with the tie; without the mark, the person took it off.
     pub firm_by_tie: bool,
@@ -1461,6 +1473,8 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                     (task.place.contact, task.place.address) = (pointed.contact, pointed.address);
                 }
             }
+            crate::location::OTHER_PLACE => task.other_places.extend(crate::location::OtherPlace::read(line)),
+            crate::anchors::WAY => task.way = crate::anchors::Way::parse(value),
             "STATUS" => {
                 task.status = Status::read(value);
                 has_status = true;
@@ -1485,6 +1499,9 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 }
                 if value.trim() == NON_NEGOTIABLE_CONCEPT {
                     task.non_negotiable = true;
+                }
+                if value.trim() == DEPENDANT_CONCEPT {
+                    task.dependant = true;
                 }
                 if value.trim() == PLAY_AUTO_CONCEPT {
                     task.play_auto = true;
@@ -1758,6 +1775,12 @@ pub struct TaskEdit {
     /// forecast says dry by the thresholds of Tasks ⚙ (`conditions::DryLimits`).
     #[serde(default)]
     pub dry: bool,
+    /// The other places where it may be done, three at most (`Task::other_places`).
+    #[serde(default)]
+    pub other_places: Vec<crate::location::OtherPlace>,
+    /// How one goes there: "walk", "bike", "car", "bus", "train", "other"; "" as usual (`Task::way`).
+    #[serde(default)]
+    pub way: String,
     /// Minutes it must stay dry after it (« sec encore … après »), at most a
     /// day; 0 none. Only with `dry`.
     #[serde(default)]
@@ -1793,6 +1816,9 @@ pub struct TaskEdit {
     /// date asked and before its hour, whatever the day holds.
     #[serde(default)]
     pub non_negotiable: bool,
+    /// Someone in your care depends on it: its reminders press until its list is ticked.
+    #[serde(default)]
+    pub dependant: bool,
     /// Played step by step, each step moves on by itself when its time is up (R7).
     #[serde(default)]
     pub play_auto: bool,
@@ -2000,6 +2026,8 @@ impl TaskEdit {
             location: task.location.clone(),
             // Nothing: none to keep, so that a task without one reads back as written.
             place: Some(task.place.clone()).filter(|p| !p.is_empty()),
+            other_places: task.other_places.clone(),
+            way: task.way.map_or("", crate::anchors::Way::id).to_string(),
             daylight: task.daylight,
             dry: task.dry,
             dry_after: task.dry_after,
@@ -2013,6 +2041,7 @@ impl TaskEdit {
             kind: task.kind.clone(),
             office_hours: task.office_hours,
             non_negotiable: task.non_negotiable,
+            dependant: task.dependant,
             play_auto: task.play_auto,
             office_times: task.office_times.clone(),
             area: task.area.clone(),
@@ -2070,6 +2099,8 @@ impl TaskEdit {
             location: self.location.trim().to_string(),
             // An empty place given is « take it off » (review 19, R19-4); None, « left out ».
             place: self.place.as_ref().map(crate::location::Place::tidy),
+            other_places: crate::location::others_tidy(&self.other_places, &self.place.clone().unwrap_or_default()),
+            way: crate::anchors::Way::parse(&self.way).map_or("", crate::anchors::Way::id).to_string(),
             dry_after: if self.dry { self.dry_after.min(24 * 60) } else { 0 },
             start: self.start.trim().to_string(),
             due: self.due.trim().to_string(),
@@ -2577,6 +2608,8 @@ struct Changed {
     location: bool,
     /// The person's places (concept lines, `location::PLACE_CONCEPT`).
     mine: bool,
+    others: bool,
+    way: bool,
     /// Its conditions: daylight, dry and the time after (`conditions`).
     conditions: bool,
     status: bool,
@@ -2589,6 +2622,7 @@ struct Changed {
     kind: bool,
     office: bool,
     non_negotiable: bool,
+    dependant: bool,
     play_auto: bool,
     office_times: bool,
     area: bool,
@@ -2616,6 +2650,8 @@ impl Changed {
             // Its words or the card they point to.
             location: old.location != new.location || card_of(old) != card_of(new),
             mine: mine_of(old) != mine_of(new),
+            others: old.other_places != new.other_places,
+            way: old.way != new.way,
             conditions: (old.daylight, old.dry, old.dry_after) != (new.daylight, new.dry, new.dry_after),
             status: old.status != new.status,
             start: old.start != new.start,
@@ -2627,6 +2663,7 @@ impl Changed {
             kind: old.kind != new.kind,
             office: old.office_hours != new.office_hours,
             non_negotiable: old.non_negotiable != new.non_negotiable,
+            dependant: old.dependant != new.dependant,
             play_auto: old.play_auto != new.play_auto,
             office_times: old.office_times != new.office_times || old.office_hours != new.office_hours,
             area: old.area != new.area,
@@ -2649,7 +2686,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, others: true, way: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, dependant: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2657,6 +2694,8 @@ impl Changed {
             "SUMMARY" => self.title,
             "DESCRIPTION" => self.notes,
             "LOCATION" => self.location,
+            crate::location::OTHER_PLACE => self.others,
+            crate::anchors::WAY => self.way,
             "STATUS" | "COMPLETED" | "PERCENT-COMPLETE" => self.status,
             "DTSTART" | START => self.start || self.due,
             "DUE" | "DURATION" => self.start || self.due,
@@ -2712,6 +2751,12 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     if changed.mine {
         out.extend(crate::location::concept_lines(&edit.place.clone().unwrap_or_default()));
     }
+    if changed.others {
+        out.extend(edit.other_places.iter().filter_map(crate::location::OtherPlace::line));
+    }
+    if changed.way && !edit.way.is_empty() {
+        out.push(format!("{}:{}", crate::anchors::WAY, edit.way.to_ascii_uppercase()));
+    }
     if changed.conditions {
         if edit.daylight {
             out.push(concept_line(crate::conditions::DAYLIGHT_CONCEPT));
@@ -2747,6 +2792,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.non_negotiable && edit.non_negotiable {
         out.push(concept_line(NON_NEGOTIABLE_CONCEPT));
+    }
+    if changed.dependant && edit.dependant {
+        out.push(concept_line(DEPENDANT_CONCEPT));
     }
     if changed.play_auto && edit.play_auto {
         out.push(concept_line(PLAY_AUTO_CONCEPT));
@@ -2860,6 +2908,89 @@ pub fn new_task(edit: &TaskEdit, uid: &str, zone: &TimeZone, now: &Zoned) -> Res
 /// Lines rewritten at every change (RFC 5545 §3.8.7).
 const STAMPS: &[&str] = &["DTSTAMP", "LAST-MODIFIED", "SEQUENCE"];
 
+/// The mark of the alarms Sioul writes on a task someone depends on, for a
+/// holder whose program is not Sioul (`needed_alarms`).
+const NEEDED_ALARM: &str = "X-SIOUL-ALARM:dependant";
+
+/// `source` without the alarms of `needed_alarms`.
+fn without_needed_alarms(source: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(source.len());
+    let mut from: Option<usize> = None;
+    for line in source {
+        let is = |words: &str| line.trim().eq_ignore_ascii_case(words);
+        if is("BEGIN:VALARM") {
+            from = Some(out.len());
+        }
+        out.push(line.clone());
+        if is("END:VALARM")
+            && let Some(start) = from.take()
+            && out[start..].iter().any(|l| l.trim().eq_ignore_ascii_case(NEEDED_ALARM))
+        {
+            out.truncate(start);
+        }
+    }
+    out
+}
+
+/// The text without the alarms Sioul writes for another holder's program, for
+/// a merge: they are made again from what it gives.
+pub(crate) fn unalarmed(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("X-SIOUL-ALARM") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let source = lines::unfold(text);
+    let bare = without_needed_alarms(&source);
+    if bare.len() == source.len() { std::borrow::Cow::Borrowed(text) } else { std::borrow::Cow::Owned(lines::fold(&bare)) }
+}
+
+/// The alarms of a task someone depends on (`DEPENDANT_CONCEPT`) given to
+/// someone else, for their own program (the custody design's §6.5): the
+/// evening before at 19:00, that morning at 7:00 and half an hour before,
+/// each naming what is not ticked as Sioul last wrote it, with no word of
+/// Sioul's language in them. Written again at every change, taken out once
+/// everything is ticked or the task is done. Sioul rings none of them: its
+/// own steps come from the mark (`reminders::dependant_reminders`).
+pub(crate) fn needed_alarms(text: String, zone: &TimeZone) -> String {
+    needed_alarms_for(text, zone, &|| {
+        let me = Me::here();
+        Box::new(move |who| me.other(who))
+    })
+}
+
+/// `needed_alarms`, who is someone else given (read only when the task may carry any).
+fn needed_alarms_for(text: String, zone: &TimeZone, others: &dyn Fn() -> Box<dyn Fn(&Assignee) -> bool>) -> String {
+    if !text.contains("sioul/needs/dependant") && !text.contains(NEEDED_ALARM) {
+        return text;
+    }
+    let source = lines::unfold(&text);
+    let mut out = without_needed_alarms(&source);
+    let task = task_of_text(&text, zone).filter(|t| t.dependant && t.status.is_open() && t.due.contains('T') && !t.assigned_to.is_empty());
+    let given = task.filter(|t| {
+        let other = others();
+        t.assigned_to.iter().all(|who| other(who))
+    });
+    if let Some(task) = given
+        && let Some(due) = instant_of(&task.due, zone)
+        && let Some(end) = out.iter().rposition(|l| l.trim().eq_ignore_ascii_case("END:VTODO"))
+    {
+        let items = crate::checklist::items(&task.notes);
+        let open: Vec<&str> = items.iter().filter(|i| i.mark == crate::checklist::Mark::Open).map(|i| i.text.as_str()).collect();
+        let ready = instant_of(&task.start, zone).filter(|from| task.start.contains('T') && *from < due).unwrap_or(due);
+        let day = jiff::Timestamp::from_second(ready).ok().map(|t| t.to_zoned(zone.clone()).date());
+        let at = |day: Option<Date>, hour: i8| day.and_then(|d| d.at(hour, 0, 0, 0).to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
+        if items.is_empty() || !open.is_empty() {
+            let words = if open.is_empty() { task.title.clone() } else { format!("{}: {}", task.title, open.join(", ")) };
+            let soon = ready - 30 * 60;
+            let steps: Vec<i64> = [at(day.and_then(|d| d.yesterday().ok()), 19), at(day, 7).filter(|m| *m < soon), Some(soon)].into_iter().flatten().collect();
+            let alarms = steps.into_iter().flat_map(|step| ["BEGIN:VALARM".to_string(), "ACTION:DISPLAY".to_string(), format!("TRIGGER;VALUE=DATE-TIME:{}", crate::moves::utc(step)), format!("DESCRIPTION:{}", lines::escape(&words)), NEEDED_ALARM.to_string(), "END:VALARM".to_string()]);
+            let tail = out.split_off(end);
+            out.extend(alarms);
+            out.extend(tail);
+        }
+    }
+    if out == source { text } else { lines::fold(&out) }
+}
+
 /// The task's text with the main VTODO's lines that `keep` refuses dropped and
 /// `added` put in, before its alarms; the stamps written again. Nothing
 /// dropped and nothing added: the text as it was. Written so, its contacts
@@ -2897,7 +3028,7 @@ fn rewrite(text: &str, keep: impl Fn(&str) -> bool, added: Vec<String>, now: &Zo
         }
         out.push(line.clone());
     }
-    Ok(lines::fold(&out))
+    Ok(needed_alarms(lines::fold(&out), now.time_zone()))
 }
 
 /// The task's text with the form's changes: only the lines of what changed
@@ -3006,6 +3137,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 !((changed.kind && kind_of_concept(value).is_some())
                     || (changed.office && value.trim() == OFFICE_CONCEPT)
                     || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
+                    || (changed.dependant && value.trim() == DEPENDANT_CONCEPT)
                     || (changed.play_auto && value.trim() == PLAY_AUTO_CONCEPT)
                     || (changed.gathers && value.trim() == crate::supplyneeds::GATHERS_CONCEPT)
                     || (changed.brings && value.trim() == crate::supplyneeds::BRINGS_CONCEPT)
@@ -4073,6 +4205,66 @@ mod tests {
         assert!(!read.play_auto && read.non_negotiable, "{off}");
     }
 
+    /// The alarms for a holder whose program is not Sioul: three, each naming what is not ticked,
+    /// written again at each change, gone once everything is ticked; never told by Sioul, never a
+    /// difference between two versions of a list.
+    #[test]
+    fn a_task_given_to_another_holder_carries_its_alarms() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now = "2026-12-20T12:00[Europe/Paris]".parse::<Zoned>().unwrap();
+        let source = |notes: &str| {
+            let edit = TaskEdit { title: "The bag".into(), notes: notes.into(), dependant: true, due: "2026-12-26T18:00".into(), ..TaskEdit::default() };
+            new_task(&edit, "bag", &zone, &now).unwrap()
+        };
+        let made = source("- [ ] Kits\n- [ ] The flute, its book");
+        assert_eq!(needed_alarms(made.clone(), &zone), made, "yours: Sioul tells you itself");
+        let marked = |text: &str| text.matches("X-SIOUL-ALARM:dependant").count();
+        let block = |at: &str, words: &str| format!("BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:{at}\r\nDESCRIPTION:{words}\r\n{NEEDED_ALARM}\r\nEND:VALARM\r\n");
+        let carried = made.replace("END:VTODO", &format!("{}END:VTODO", block("20261225T180000Z", "The bag: Kits")));
+        assert_eq!((marked(&carried), task_of_text(&carried, &zone).unwrap().alarms.len()), (1, 0), "never told by Sioul");
+        // Given to Parent B: three, each once however often it is written, what is ticked left out,
+        // none once everything is; an agenda program reads them, Sioul does not.
+        let sam = Assignee { name: "Parent B".into(), address: "b@example.org".into(), contact: String::new() };
+        let to_sam = |notes: &str| {
+            let edit = TaskEdit { assigned_to: vec![sam.clone()], notes: notes.into(), ..TaskEdit::of(&task_of_text(&made, &zone).unwrap()) };
+            let text = apply(&made, &edit, &zone, &now).unwrap();
+            needed_alarms_for(text, &zone, &|| Box::new(|who| who.address == "b@example.org"))
+        };
+        let given = to_sam("- [x] Kits\n- [ ] The flute, its book");
+        assert_eq!(marked(&given), 3, "{given}");
+        for at in ["20261225T180000Z", "20261226T060000Z", "20261226T163000Z"] {
+            assert!(given.contains(&block(at, "The bag: The flute\\, its book")), "{at}: {given}");
+        }
+        assert_eq!(needed_alarms_for(given.clone(), &zone, &|| Box::new(|_| true)), given);
+        assert!(task_of_text(&given, &zone).unwrap().alarms.is_empty());
+        assert_eq!(marked(&to_sam("- [x] Kits\n- [x] The flute, its book")), 0);
+        // No longer another's (this device knows of no one else here): taken out at the next change.
+        let edit = TaskEdit { title: "Bag".into(), ..TaskEdit::of(&task_of_text(&carried, &zone).unwrap()) };
+        assert_eq!(marked(&apply(&carried, &edit, &zone, &now).unwrap()), 0);
+        assert_eq!(unalarmed(&carried), made.as_str());
+        // Two versions whose alarms differ by what each had ticked still merge.
+        let theirs = carried.replace("- [ ] Kits", "- [x] Kits").replace("The bag: Kits", "The bag: The flute");
+        let (merged, _) = crate::checklist::merge_calendar_from(Some(carried.as_str()), &carried.replace("- [ ] The flute", "- [x] The flute"), &theirs).expect("merged");
+        assert!(merged.contains("- [x] Kits") && merged.contains("- [x] The flute"), "{merged}");
+    }
+
+    /// Someone in your care depends on it: a concept line of its own, written when set, read back,
+    /// kept when another field changes, taken off alone, and never read into the task's words.
+    #[test]
+    fn what_someone_depends_on_is_a_mark_of_its_own() {
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let plain = new_task(&TaskEdit { title: "The child's bag, medicines, urgent".into(), ..TaskEdit::default() }, "p", &zone, &now).unwrap();
+        assert!(!task_of_text(&plain, &zone).unwrap().dependant, "never inferred: {plain}");
+        let made = new_task(&TaskEdit { title: "The bag".into(), dependant: true, non_negotiable: true, ..TaskEdit::default() }, "d", &zone, &now).unwrap();
+        let task = task_of_text(&made, &zone).unwrap();
+        assert!(task.dependant && TaskEdit::of(&task).dependant, "{made}");
+        let retitled = apply(&made, &TaskEdit { title: "The usual bag".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(lines::unfold(&retitled).iter().filter(|l| l.ends_with(DEPENDANT_CONCEPT)).count(), 1, "{retitled}");
+        let off = apply(&retitled, &TaskEdit { dependant: false, ..TaskEdit::of(&task_of_text(&retitled, &zone).unwrap()) }, &zone, &now).unwrap();
+        let read = task_of_text(&off, &zone).unwrap();
+        assert!(!read.dependant && read.non_negotiable, "{off}");
+    }
+
     /// Not negotiable (docs/tasks.md, "Not negotiable"): a concept line of its
     /// own, written when set, read back, kept when another field changes, taken
     /// off without touching the kind, "needs an open office" or another
@@ -4248,6 +4440,34 @@ mod tests {
         let read = task_of_text(&dropped, &zone).unwrap();
         assert!(read.place.is_empty() && read.location == "Boulangerie, 3 rue Haute");
         assert_eq!(apply(&dropped, &TaskEdit::of(&read), &zone, &now).unwrap(), dropped, "nothing changed, nothing written");
+    }
+
+    /// The other shops where a task may be done and how one goes there (docs/tasks.md, "Trips"): lines
+    /// of their own, kept whole by a form that does not know them, taken off when asked.
+    #[test]
+    fn a_task_s_other_places_and_way_are_written_and_kept() {
+        use crate::location::{OtherPlace, Place};
+        let (zone, now) = (paris(), now());
+        let other = |uid: &str, words: &str| OtherPlace { contact: format!("sioul:contact/{uid}"), address: "work".into(), words: words.into() };
+        let own = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
+        // Its own place again, one said twice and a fourth: left out.
+        let others = vec![other("c-1", "Shop one"), other("c-2", "Shop two, 5 rue Basse"), other("c-2", "Shop two"), other("c-3", "Shop three"), other("c-4", "Shop four"), other("c-5", "Shop five")];
+        let edit = TaskEdit { title: "Bread".into(), location: "Shop one".into(), place: Some(own), other_places: others, way: "car".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "t-others", &zone, &now).unwrap();
+        let task = task_of_text(&text, &zone).unwrap();
+        let words = |task: &Task| task.other_places.iter().map(|o| o.words.clone()).collect::<Vec<_>>();
+        assert_eq!(words(&task), ["Shop two, 5 rue Basse", "Shop three", "Shop four"], "{text}");
+        assert_eq!((task.way, task.location.as_str()), (Some(crate::anchors::Way::Car), "Shop one"));
+        assert_eq!(apply(&text, &TaskEdit::of(&task), &zone, &now).unwrap(), text, "nothing changed, nothing written");
+        // The title alone changed: the lines come back as they were.
+        let lines_of = |text: &str| lines::unfold(text).into_iter().filter(|l| l.starts_with("X-SIOUL-PLACE-ALT") || l.starts_with("X-SIOUL-WAY")).collect::<Vec<_>>();
+        let renamed = apply(&text, &TaskEdit { title: "Bread and milk".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!((lines_of(&renamed), lines_of(&text).len()), (lines_of(&text), 4));
+        // One taken off, then all, and the usual way again.
+        let fewer = TaskEdit { other_places: task.other_places[1..].to_vec(), ..TaskEdit::of(&task) };
+        assert_eq!(words(&task_of_text(&apply(&text, &fewer, &zone, &now).unwrap(), &zone).unwrap()), ["Shop three", "Shop four"]);
+        let none = apply(&text, &TaskEdit { other_places: Vec::new(), way: String::new(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert!(lines_of(&none).is_empty(), "{none}");
     }
 
     /// Review 20, R20-1: the window's save (`changed_over` from what the card read) with the

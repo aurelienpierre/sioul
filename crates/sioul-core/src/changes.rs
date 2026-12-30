@@ -215,7 +215,7 @@ pub fn kinds_of_file(path: &Path, now: Option<&str>, back: Option<&str>) -> Vec<
     let in_folder = |folder: &str| path.components().any(|part| part.as_os_str() == folder);
     match name {
         crate::persons::FILE => vec![Kind::Persons],
-        crate::own_time::FILE | crate::meeting_lines::FILE => vec![Kind::Calendars],
+        crate::own_time::FILE | crate::meeting_lines::FILE | crate::ways::FILE => vec![Kind::Calendars],
         crate::papers::MANIFEST => vec![Kind::Papers],
         crate::budget::LEDGER | crate::bank::MANIFEST | crate::contracts::MANIFEST | crate::movements::STORE => vec![Kind::Money],
         crate::projects::FILE | crate::projects::OLD_FILE => vec![Kind::Projects],

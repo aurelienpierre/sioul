@@ -3236,6 +3236,63 @@ CardFrame {
                     Accessible.name: panel.sioul.text("task-detail-where")
                     onClicked: placeEditor.now().ask(placeButton)
                 }
+                // The other shops where it may be done as well: the plan takes the one on the way
+                // (docs/tasks.md, "Trips"); one pressed is taken off.
+                Repeater {
+                    model: panel.edit !== null ? (panel.edit.other_places || []) : []
+
+                    delegate: Button {
+                        id: otherPlace
+
+                        required property var modelData
+                        required property int index
+
+                        objectName: "taskOtherPlace"
+                        Layout.fillWidth: true
+                        flat: true
+                        enabled: panel.canEdit
+                        icon.name: "edit-delete-remove"
+                        icon.color: panel.theme.muted
+                        text: panel.theme.plain(panel.sioul.textWith("task-place-or", "place", otherPlace.modelData.words || ""))
+                        Accessible.name: panel.sioul.textWith("task-place-or-remove", "place", otherPlace.modelData.words || "")
+                        onClicked: panel.change("other_places", panel.edit.other_places.filter((o, i) => i !== otherPlace.index))
+                    }
+                }
+                Button {
+                    id: anotherPlace
+
+                    objectName: "taskAnotherPlace"
+                    visible: panel.edit !== null && !!panel.edit.place && (panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3
+                    flat: true
+                    enabled: panel.canEdit
+                    icon.name: "list-add"
+                    icon.color: panel.theme.text
+                    text: panel.sioul.text("task-place-another")
+                    onClicked: anotherPlaceEditor.now().ask(anotherPlace)
+                }
+                // How one goes there, when not as usual (Tasks ⚙, « Getting around »).
+                RowLayout {
+                    visible: panel.edit !== null && ((panel.edit.location || "") !== "" || (panel.edit.way || "") !== "")
+                    spacing: 8
+
+                    Label {
+                        text: panel.sioul.text("task-way")
+                        color: panel.theme.muted
+                    }
+                    PlainComboBox {
+                        id: wayChoice
+
+                        readonly property var ways: ["", "walk", "bike", "car", "bus", "train", "other"]
+
+                        objectName: "taskWay"
+                        Layout.fillWidth: true
+                        enabled: panel.canEdit
+                        model: wayChoice.ways.map(w => panel.sioul.text(w === "" ? "task-way-usual" : "journey-way-" + w))
+                        currentIndex: panel.edit !== null ? Math.max(0, wayChoice.ways.indexOf(panel.edit.way || "")) : 0
+                        Accessible.name: panel.sioul.text("task-way")
+                        onActivated: index => panel.change("way", wayChoice.ways[index])
+                    }
+                }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 12
@@ -4043,6 +4100,26 @@ CardFrame {
             }
         }
     }
+    // The same editor for another possible place: a card alone, words name none.
+    Later {
+        id: anotherPlaceEditor
+
+        sourceComponent: Component {
+            EventPlaceEditor {
+                sioul: panel.sioul
+                theme: panel.theme
+                width: Math.min(400, panel.width - 2 * panel.pad)
+                location: ""
+                writable: panel.canEdit
+                mapOffered: false
+                forEvent: false
+                onPointerChosen: (place, words) => {
+                    if (panel.edit !== null && (place.contact || "") !== "")
+                        panel.change("other_places", (panel.edit.other_places || []).concat([{ contact: place.contact, address: place.address || "", words: words }]))
+                }
+            }
+        }
+    }
     // The lists that keep tasks: another moves it there, its steps with it; a calendar that
     // keeps no task is shown greyed, with why. A new task is made there once it has its line.
     Later {
@@ -4612,6 +4689,31 @@ CardFrame {
                             panel.change("non_negotiable", firmSwitch.checked)
                             firmSwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.non_negotiable === true)
                         }
+                    }
+                    // Someone in your care depends on it (docs/tasks.md, "Someone depends on it"): its
+                    // reminders press until its list is all ticked. Yours to say, never guessed.
+                    Switch {
+                        id: dependantSwitch
+
+                        objectName: "taskDependant"
+                        Layout.columnSpan: 2
+                        enabled: panel.canEdit && panel.keeps("dependant")
+                        opacity: panel.keeps("dependant") ? 1 : 0.45
+                        text: panel.sioul.text("task-dependant")
+                        checked: panel.edit !== null && panel.edit.dependant === true
+                        onToggled: {
+                            panel.change("dependant", dependantSwitch.checked)
+                            dependantSwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.dependant === true)
+                        }
+                    }
+                    Label {
+                        objectName: "taskDependantHelp"
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        text: panel.sioul.text(dependantSwitch.checked && panel.edit !== null && !panel.edit.due ? "task-dependant-no-date" : "task-dependant-help")
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        color: panel.theme.muted
                     }
                     // What it holds, or what it needs to hold: a date asked.
                     Label {

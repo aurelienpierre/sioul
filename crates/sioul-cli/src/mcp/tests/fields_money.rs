@@ -657,6 +657,16 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("tasks.dry.gusts", json!(30)),
         // The way to an errand's place, where the task says none.
         ("travel.unknown", json!(0)),
+        // How the person goes, and what a stop on the way may cost.
+        ("travel.way", json!("bike")),
+        ("travel.speed.bike", json!(13)),
+        ("travel.detour", json!(1.3)),
+        ("travel.join", json!(0.4)),
+        ("travel.join_most", json!(10)),
+        // An errand with no date waits for a day near its place; a trip in daylight or dry weather.
+        ("travel.wait", json!(3)),
+        ("travel.dry", json!(true)),
+        ("travel.daylight", json!(true)),
     ];
     for (key, value) in &written {
         let answer = set(json!({ "key": key, "value": value })).unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -701,6 +711,9 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("tasks.dry.rain_chance", json!(150), "a whole number from 0 to 100"),
         ("tasks.dry.gusts", json!(300), "a whole number from 0 to 200"),
         ("travel.unknown", json!(121), "a whole number from 0 to 120"),
+        ("travel.way", json!("boat"), "one of \"walk\""),
+        ("travel.speed.car", json!(0), "a whole number from 1 to 130"),
+        ("travel.detour", json!(0.5), "a number from 1"),
         ("tasks.dry.min_temperature", json!(-40), "a whole number from -30 to 40"),
     ] {
         let refused = set(json!({ "key": key, "value": value })).err().expect("refused");

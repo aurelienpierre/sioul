@@ -373,6 +373,7 @@ pub fn item(dated: &Dated, today: Date, tr: &Translator) -> Item {
         colour: None,
         address: if health { String::new() } else { dated.address.clone() },
         owner: if dated.kind == Kind::Task { dated.key.clone() } else { String::new() },
+        way: None,
         holds_time: false,
     }
 }

@@ -297,7 +297,7 @@ fn shows(consent: &Consent, world: &World, uri: &str) -> bool {
 }
 
 /// A contact the agent may see: one without a card, or a card open to it.
-fn shows_contact(consent: &Consent, uri: &str) -> bool {
+pub(super) fn shows_contact(consent: &Consent, uri: &str) -> bool {
     uri.trim().is_empty() || consent.allows(&super::items::contact_address(uri))
 }
 
@@ -373,6 +373,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     // to them, its words too (review 33 R33-4).
     record.insert("place".into(), json!(edit.place.as_ref().filter(|p| shows_contact(consent, &p.contact))));
     record.insert("location".into(), json!(location_shown(consent, edit.place.as_ref(), &edit.location)));
+    record.insert("other_places".into(), json!(edit.other_places.iter().filter(|p| shows_contact(consent, &p.contact)).collect::<Vec<_>>()));
     record.insert("also_remind".into(), json!(edit.also_remind.clone().unwrap_or_default()));
     record.insert("sort_order".into(), json!(task.sort_order));
     let (at, minutes) = super::items::planned_of(s, task);
@@ -977,6 +978,23 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
             }
             "location" => next.location = one_line(&next.location),
             "place" => place_checked(&world, consent, &mut next.place, &mut next.location, false, patch.contains_key("location"))?,
+            "other_places" => {
+                if was.other_places.iter().any(|p| !shows_contact(consent, &p.contact)) {
+                    return Err("One of this task's other places is a card kept from agents: they are changed in Sioul's window. Nothing was written.".into());
+                }
+                let most = sioul_core::location::OTHER_PLACES;
+                if next.other_places.len() > most || next.other_places.iter().any(|p| p.contact.trim().is_empty()) {
+                    return Err(format!("“other_places” is a list of at most {most} {{\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"}}: the other shops where the task may be done, besides its “place”. Nothing was written."));
+                }
+                for other in &mut next.other_places {
+                    let (mut place, mut words) = (Some(other.place()), String::new());
+                    place_checked(&world, consent, &mut place, &mut words, false, false)?;
+                    other.words = words;
+                }
+            }
+            "way" if !next.way.trim().is_empty() && sioul_core::anchors::Way::parse(next.way.trim()).is_none() => {
+                return Err(format!("“way” is walk, bike, car, bus, train or other, or \"\" for the person's usual way; not “{}”.", one_line(&next.way)));
+            }
             "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
             "categories" => next.categories = next.categories.iter().map(|c| one_line(c)).filter(|c| !c.trim().is_empty()).collect(),
             "kind" if !next.kind.trim().is_empty() => {
@@ -1069,7 +1087,7 @@ const PLACE_KEYS: [&str; 3] = ["mine", "contact", "address"];
 pub(super) fn place_keys_known(value: &Value) -> Result<(), String> {
     let Some(given) = value.as_object() else { return Ok(()) };
     match given.keys().find(|key| !PLACE_KEYS.contains(&key.as_str())) {
-        Some(stray) => Err(format!("{PLACE_SHAPE}; it takes no “{}”: several places are the person's own only, in “mine”. Nothing was written.", one_line(stray))),
+        Some(stray) => Err(format!("{PLACE_SHAPE}; it takes no “{}”: several places are the person's own, in “mine”, or a task's other shops, in “other_places”. Nothing was written.", one_line(stray))),
         None => Ok(()),
     }
 }

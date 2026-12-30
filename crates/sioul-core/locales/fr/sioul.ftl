@@ -2096,6 +2096,28 @@ capacity-gain-slot = Du temps pour vous
 capacity-gain-suggestion = Peut-être : { $title }
 capacity-slack = Gardé libre, si des étapes prennent plus longtemps
 task-why-started = Vous l’avez commencée.
+# $time is "17:35", $about one of travel-about-….
+# An errand waits for a day that passes near it; $day "Thursday 5 November".
+task-on-the-way-of = { $day }, sur le chemin de { $title }.
+task-on-the-way = { $day }, sur votre chemin.
+task-done-at = Cette fois : { $place }.
+task-why-leave = Partir vers { $time }, { $about }.
+# A way worked out from the places Sioul knows.
+travel-about-walk = environ { $minutes } min à pied
+travel-about-bike = environ { $minutes } min à vélo
+travel-about-car = environ { $minutes } min en voiture
+travel-about-other = environ { $minutes } min
+travel-band = En route, { $about }
+way-time-ask = Le temps que vous prend ce trajet…
+way-time-title = Combien de temps vous prend ce trajet ?
+way-time-minutes = minutes, de porte à porte
+way-time-help = Gardé pour l’aller et le retour, sur tous vos appareils : le plan s’en sert désormais.
+way-time-planned = Les trajets que vous y avez prévus disent { $minutes } min.
+way-time-forget = Le calculer à nouveau
+way-time-said = Ce trajet vous prend { $minutes } min.
+way-time-back = Le temps de ce trajet est calculé à nouveau.
+way-time-wrong = De 1 à 1440 minutes.
+way-time-no-way = Dites d’abord comment vous vous déplacez d’habitude : Paramètres ▸ Tâches, Déplacements.
 task-why-due = Sa date est le { $date } : { $left }.
 task-why-chain = { $title }, qui l’attend, a une date : le { $date }.
 task-why-unblocks = Elle libère { $n ->
@@ -2123,6 +2145,11 @@ task-office-hours = Seulement quand c’est ouvert
 task-detail-where = Où et quand
 task-detail-billing = Facturation
 task-place-none = Lieu…
+task-place-another = Un autre lieu possible…
+task-place-or = Ou { $place }
+task-place-or-remove = Retirer { $place }
+task-way = Comment vous y allez
+task-way-usual = Comme d’habitude
 task-pill-place = Lieu : { $name }
 task-daylight = De jour
 task-dry = Par temps sec
@@ -2963,6 +2990,17 @@ set-dry-rain-chance-help = Une tâche « Par temps sec » va seulement là o
 set-dry-rain-mm = Pluie qui tombe, au plus
 set-dry-min-temperature = Température, au moins
 set-dry-gusts = Rafales sous
+set-travel-group = Déplacements
+set-travel-way = Comment vous allez d’habitude
+set-travel-way-help = Sioul garde alors à peu près le temps de chaque trajet, d’après les lieux qu’il connaît : autour d’une course, et autour d’un rendez-vous sans trajet. Rien n’est envoyé. En bus ou en train, ajoutez le trajet vous-même.
+set-travel-way-unsaid = Non dit : aucun temps n’est calculé
+set-travel-speed = Votre vitesse, de porte à porte
+set-travel-speed-help = Le trajet est compté moitié plus long que la ligne droite, et arrondi aux cinq minutes au-dessus.
+set-travel-speed-own = D’après vos trajets : { $speed } km/h, tant que vous n’en réglez pas une ici.
+set-travel-dry = Trajets par temps sec
+set-travel-dry-help = Une course à pied ou à vélo attend une heure sèche, retour compris. À sa date demandée, elle se fait à la moins mauvaise.
+set-travel-daylight = Trajets de jour
+set-travel-daylight-help = Une course à pied ou à vélo se fait de jour, retour compris.
 notes-folder-what = Votre dossier de notes est un dossier de simples notes Markdown, sur cet appareil, qui reste le vôtre : d’autres logiciels, un éditeur de notes parmi eux, peuvent l’ouvrir et le synchroniser, et Sioul s’y lie et ne le possède jamais. Choisissez le dossier à utiliser : un dossier vide pour commencer, ou celui où vous gardez déjà des notes.
 notes-folder-what-short = Un dossier de notes Markdown simples sur cet appareil, qui reste le vôtre. Choisissez-en un vide, ou un où vous gardez déjà des notes.
 notes-folder-unreadable = Votre dossier de notes ne peut pas être lu : { $path }. Il est peut-être sur un disque qui n’est pas branché, ou il a été déplacé ou renommé. Branchez le disque et cette page se remplit d’elle-même en moins d’une minute, ou choisissez de nouveau le dossier.
@@ -5844,6 +5882,14 @@ share-format-older = L’un de vos appareils a un Sioul plus ancien, qui ne lit 
 ## Rappels avant les dates
 reminder-asked = Demandé pour { $date }
 reminder-wait = L’attente après « { $before } » est finie.
+reminder-dependant-evening = Pour demain à { $time }.
+reminder-dependant-tomorrow = Pour demain.
+reminder-dependant-morning = Pour aujourd’hui à { $time }.
+reminder-dependant-today = Pour aujourd’hui.
+reminder-dependant-soon = { $time }, { $in }.
+reminder-dependant-from = À partir de { $time }.
+reminder-dependant-now = C’est l’heure.
+reminder-dependant-things = Pas coché : { $things }.
 reminder-waits-over = { $n ->
         [one] Une attente est finie
        *[other] { $n } attentes sont finies
@@ -5935,6 +5981,8 @@ set-reminders-contract-notice = Le dernier jour de préavis d’un contrat
 set-reminders-contract-notice-help = Deux semaines avant le dernier jour pour donner son préavis, sur un contrat renouvelé chaque année.
 set-reminders-invoice-due = L’échéance d’une facture impayée
 set-reminders-invoice-due-help = Le jour d’échéance d’une facture émise qui n’est pas encore payée, au début du travail.
+set-reminders-dependant = Ce dont quelqu’un dépend
+set-reminders-dependant-help = Une tâche avec « Quelqu’un en dépend » : la veille au soir, le matin même, une demi-heure avant et à l’heure dite, tant que quelque chose de sa liste n’est pas coché. C’est la case de la tâche qui l’active.
 set-reminders-closed = Fenêtre de Sioul fermée
 set-reminders-closed-help = Votre session lance un petit veilleur (« sioul remind --watch ») qui dit les rappels quand la fenêtre est fermée ; rien d’autre ne tourne. Chaque rappel ne vient toujours qu’une fois.
 paper-reminder = { $title } : valable jusqu’au { $date }
@@ -6086,6 +6134,10 @@ task-firm-eased = Pour faire de la place, le plan a déplacé d’autres étapes
 task-non-negotiable = Non négociable
 task-non-negotiable-help = Gardée à sa date demandée et avant son heure, quoi que contienne la journée et quelle que soit votre forme ; ses étapes viennent dans leur ordre. Le reste de ce jour s’allège d’autant.
 task-non-negotiable-no-date = Donnez-lui une date demandée, avec une heure si elle doit être faite avant : sans date, rien ne la retient.
+task-dependant = Quelqu’un en dépend
+task-dependant-help = Pour une personne ou un animal dont vous prenez soin. Ses rappels viennent à toute heure de la journée, nomment ce qui n’est pas coché, et cessent quand tout l’est.
+task-dependant-no-date = Donnez-lui une date demandée, avec une heure : sans date, rien ne vous la rappelle.
+loss-dependant = que quelqu’un en dépend
 loss-non-negotiable = qu’elle est non négociable
 task-rest-offer = Après quelque chose de lourd, quelque chose qui recharge :
 task-mode-day = La journée
@@ -9032,6 +9084,8 @@ attention-row-purchases = Un achat ou un paiement par courriel
 attention-row-purchases-help = Une commande, une facture, un paiement fait ou reçu, un remboursement, d’un expéditeur que Sioul a prouvé, même envoyé comme une infolettre. Cette ligne décide, quel que soit l’expéditeur ; un expéditeur bloqué, jamais.
 attention-row-doses = Médicaments
 attention-row-doses-help = Le rappel d’un médicament à son heure, et la question sur les médicaments dus pendant que Sioul était fermé. Retenu pendant le sommeil ou une pause, il vient au réveil ou à votre retour.
+attention-row-dependant = Les besoins d’une personne à charge
+attention-row-dependant-help = Les rappels d’une tâche marquée « Quelqu’un en dépend », tant que quelque chose de sa liste n’est pas coché. Pendant une pause, les premiers attendent votre retour et les derniers viennent.
 attention-row-wake = Le réveil
 attention-row-wake-help = Le réveil au lever réglé dans Paramètres ▸ Heures, sur Android.
 attention-row-alarms = Les alarmes d’un événement
@@ -9062,6 +9116,7 @@ attention-row-app-at-once = Applications réglées sur Tout de suite
 attention-row-app-at-once-help = Les applications et les sites du navigateur que vous avez réglés sur Tout de suite.
 attention-lock-blocked = Fixe : les bloqués ne vous joignent jamais, sur aucun canal, même sur votre liste Passent toujours.
 attention-lock-doses = Fixe : un médicament vient à son heure, c’est vous qui l’avez réglé, et il n’est jamais abandonné. Seuls le sommeil et une pause peuvent le retenir, jusqu’à votre réveil ou votre retour.
+attention-lock-dependant = Fixe : après l’heure, il est trop tard. Seuls le sommeil et une pause peuvent le retenir ; pendant une pause, le dernier rappel vient quand même.
 attention-lock-codes = Fixe : vous venez de le demander, et il ne vaut que quelques minutes. Le retenir ne ferait que casser la connexion ou le paiement que vous avez commencé : il vient donc tout de suite, à toute heure, par courriel comme par SMS, sur votre téléphone comme sur vos ordinateurs.
 attention-lock-alarms = Fixe : une alarme que vous avez réglée. La pause et « Ne pas déranger » promettent toutes deux que les alarmes viennent toujours.
 attention-lock-wake = Fixe : un réveil que vous avez réglé sonne, quel que soit le moment.
@@ -9680,6 +9735,7 @@ attention-from = { $channels } { $who }
 attention-what-reminders = vos rappels
 attention-what-codes = les codes et liens que vous demandez
 attention-what-doses = vos médicaments
+attention-what-dependant = les besoins d’une personne à charge
 attention-what-wake = le réveil
 attention-what-alarms = les alarmes de vos événements
 attention-what-before = les rappels de Sioul avant vos événements
@@ -12852,6 +12908,7 @@ rules-action-task-unmark-firm = retirer la marque « Non négociable » pos�
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
 rules-action-task-call-template = appeler un modèle pour cette date
+rules-action-task-hand-over = préparer les affaires à remettre au changement
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12886,6 +12943,7 @@ rules-param-from-time = À partir de quelle heure
 rules-param-by-days = Au plus tard à tant de jours
 rules-param-by-time = Au plus tard à quelle heure
 rules-param-waits-for = Attend le tour de
+rules-param-rotation = Le roulement
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
@@ -13237,6 +13295,7 @@ rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-preparation-cancelled = Une préparation annulée avec son rendez-vous
 rule-preset-name-preparation-back = Une préparation rétablie avec son rendez-vous
 rule-preset-name-preparation-firm = Ce qui prépare un rendez-vous ne peut pas attendre
+rule-preset-name-journey-times-kept = Retenir la durée de mes trajets
 rule-preset-name-preparation-unfirm = Une préparation détachée peut de nouveau attendre
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
@@ -13306,6 +13365,7 @@ rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
+rule-heading-event-journey-planned = Quand vous prévoyez un trajet
 rule-heading-event-is-restored = Quand un événement annulé est rétabli
 rule-heading-task-is-tied = Quand une tâche est à faire avant un rendez-vous
 rule-heading-task-is-untied = Quand une tâche n’est plus à faire avant un rendez-vous
@@ -13681,6 +13741,7 @@ rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’atten
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
 rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
 rule-do-task-call-template-plain = appeler un modèle comme tâche à part pour cette date
+rule-do-task-hand-over = préparer les affaires à remettre, quand le tour d’avant était à quelqu’un d’autre
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -13813,6 +13874,7 @@ rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de
 rule-preset-preparation-cancelled = Quand un rendez-vous est annulé ou supprimé, ou une date d’un rendez-vous qui se répète, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
 rule-preset-preparation-back = Quand un rendez-vous annulé ou supprimé est rétabli, ou une date d’un rendez-vous qui se répète, les tâches annulées avec lui sont rouvertes.
 rule-preset-preparation-firm = Quand vous dites qu’une tâche est à faire avant un rendez-vous, elle est marquée « Non négociable » : elle reste à la date demandée, avant son heure. Une marque que vous retirez d’une tâche ne revient pas.
+rule-preset-journey-times-kept = Quand vous ajoutez un trajet à un rendez-vous, ou le modifiez, sa durée est retenue pour chez vous et ce lieu. Celle du milieu des cinq dernières remplace le temps estimé, dans les deux sens. Seuls les noms des lieux et les minutes sont gardés.
 rule-preset-preparation-unfirm = Quand une tâche n’est plus à faire avant un rendez-vous, la marque « Non négociable » posée par Sioul part aussi. Une marque que vous avez posée vous-même reste.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
@@ -13842,6 +13904,7 @@ rules-refused-no-site = Aucun de vos sites n’est annoncé par son expéditeur.
 rules-refused-no-code = Aucun code n’est venu de son expéditeur dans les vingt minutes d’avant.
 rules-refused-no-sent = Le message dont il parle n’est pas ici.
 rules-refused-no-task = Aucune tâche ouverte n’attendait ce message.
+rules-refused-no-rotation = Ce roulement n’est plus dans les réglages.
 rules-model-payment-refused = Un paiement refusé
 rules-model-payment-refused-prefix = Paiement refusé :
 rule-act-site = { $wrote ->
@@ -13875,6 +13938,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
+        [event-journey-planned] Un trajet est prévu : { $title }
         [event-is-restored] Un événement annulé est rétabli : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
@@ -14850,6 +14914,7 @@ background-called-back = { $title } : { $minutes } min sont passées.
 background-back = Y retourner
 background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
+rules-event-event-journey-planned = un trajet est prévu, ou sa durée change
 rules-event-event-is-restored = est rétabli après une annulation
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé
@@ -14979,6 +15044,10 @@ rule-act-skipped = { $wrote ->
        *[yes] Ce tour de { $Subject } est sauté : { $Result } saute aussi le sien.
     }
 rule-act-called = { $wrote ->
+        [no] { $Result } existait déjà.
+       *[yes] { $Result } faite pour { $Subject }.
+    }
+rule-act-handed = { $wrote ->
         [no] { $Result } existait déjà.
        *[yes] { $Result } faite pour { $Subject }.
     }
@@ -16443,7 +16512,9 @@ journey-invite = L’inviter…
 # Les trajets dans les règles (phase 19, trajets J6).
 rules-field-event-serves = est le trajet d’un rendez-vous
 rules-field-event-journey-way = sa façon de se déplacer (à pied, à vélo, en voiture, en bus, en train, autre)
+rules-action-event-keep-journey-time = retenir sa durée
 rules-action-event-add-journey = lui ajouter un trajet
+rule-do-event-keep-journey-time = retenir sa durée, pour ses deux lieux
 rule-do-event-add-journey = lui ajouter un trajet, avant lui sauf si la règle dit après, de la durée et de la façon que la règle dit
 rules-action-event-propose-times = proposer des moments
 rule-do-event-propose-times = vous dire jusqu’à trois moments libres pour vous et les personnes qu’il nomme
@@ -16456,6 +16527,10 @@ rules-param-way = La façon (à pied, à vélo, en voiture, en bus, en train, au
 rules-refused-has-journey = Ce rendez-vous a déjà un trajet de ce côté.
 rules-refused-journey-of-journey = Un trajet ne prend pas de trajet à lui.
 rules-refused-journey-all-day = Un rendez-vous d’une journée entière n’a pas d’heure de départ : ajoutez son trajet à la main.
+rule-act-way-kept = { $wrote ->
+        [no] { $Subject } : sa durée n’est retenue pour aucun lieu.
+       *[yes] { $Subject } : sa durée est retenue.
+    }
 rule-act-journey = { $wrote ->
         [no] { $Subject } : son trajet était déjà là.
        *[yes] { $Subject } : un trajet a été créé pour lui.
@@ -16773,6 +16848,14 @@ rotation-preset-two-two-three = 2-2-3
 rotation-start-day = Depuis le lundi
 rotation-through-school = Relais par l’école
 rotation-lay = Poser les tours
+rotation-bag = Préparer les affaires à remettre à chaque changement
+rotation-bag-help = Une tâche une semaine avant, dans le plan de qui remet. Ce qui n’est pas coché est rappelé jusqu’à l’être.
+rotation-bag-items = Les affaires habituelles, une par ligne
+rotation-bag-list = Dans cette liste de tâches
+rotation-bag-empty = Écrivez au moins une chose à emporter, ou désactivez le sac.
+handover-bag = Le sac habituel
+handover-task = { $about } : les affaires à porter chez { $holder }
+handover-task-plain = Les affaires à porter chez { $holder }
 rotation-holder-name = Nom
 rotation-holder-address = Adresse
 

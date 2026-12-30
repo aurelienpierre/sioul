@@ -43,13 +43,15 @@ pub struct Point {
     pub lon: i32,
     /// A town's centre, for a place somewhere in it.
     pub coarse: bool,
+    /// Which place of the plan's it is (`Known::located`): what the person's own times go by; 0 none.
+    pub id: u32,
 }
 
 impl Point {
     /// The point at these degrees; None outside the Earth's.
     pub fn at(lat: f64, lon: f64, coarse: bool) -> Option<Point> {
         let whole = |degrees: f64| (degrees * 1e6).round() as i32;
-        (lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0).then(|| Point { lat: whole(lat), lon: whole(lon), coarse })
+        (lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0).then(|| Point { lat: whole(lat), lon: whole(lon), coarse, id: 0 })
     }
 
     /// Metres to `other` in a straight line, over the round Earth.
@@ -78,18 +80,26 @@ impl Pace {
     /// The pace the settings say; None while no way is said, or by a bus, a train or another way,
     /// whose hours are the person's to say.
     pub fn of(travel: &crate::config::TravelSettings) -> Option<Pace> {
-        let way = travel.way.as_deref().and_then(Way::parse)?;
-        let speed = match way {
-            Way::Walk => travel.speed.walk.unwrap_or(4),
-            Way::Bike => travel.speed.bike.unwrap_or(15),
-            Way::Car => travel.speed.car.unwrap_or(25),
-            Way::Bus | Way::Train | Way::Other => return None,
-        };
-        let detour = travel.detour.filter(|d| d.is_finite()).unwrap_or(DETOUR).clamp(1.0, 5.0);
+        Pace::by(travel.way.as_deref().and_then(Way::parse)?, travel)
+    }
+
+    /// The same, going there by `way`.
+    pub fn by(way: Way, travel: &crate::config::TravelSettings) -> Option<Pace> {
+        if !way.when_wanted() {
+            return None;
+        }
+        let speed = travel.speed.of(way);
         let join = travel.join.filter(|j| j.is_finite()).unwrap_or(JOIN).clamp(0.0, 1.0);
-        let straight = (f64::from(speed.clamp(1, 150)) * 1000.0 / detour).round() as u32;
+        let straight = (f64::from(speed.clamp(1, 150)) * 1000.0 / travel.detour()).round() as u32;
         Some(Pace { way, straight, join: (join * 100.0).round() as u32, join_most: travel.join_most.unwrap_or(JOIN_MOST).min(LONGEST_LEG) })
     }
+}
+
+/// The minutes of a rough way, in words: "about 40 min by bike".
+pub fn about(minutes: u32, way: Way, tr: &crate::i18n::Translator) -> String {
+    let mut args = fluent_bundle::FluentArgs::new();
+    args.set("minutes", minutes);
+    tr.text(&format!("travel-about-{}", if way.when_wanted() { way.id() } else { "other" }), Some(&args))
 }
 
 /// What is the person's own among places: how words may name them, where home is.
@@ -125,6 +135,8 @@ pub struct Met<'a> {
 pub struct Sources<'a> {
     pub cards: &'a crate::opening::Cards,
     pub located: &'a crate::places::Places,
+    /// The person's own times between two places.
+    pub ways: &'a crate::ways::Ways,
     /// The weather's place, home's point until home has its own.
     pub weather: Option<(f64, f64)>,
 }
@@ -140,10 +152,14 @@ pub struct Known {
     pub leg: u32,
     /// How the person usually goes; None: nothing is measured, every leg is flat.
     pub pace: Option<Pace>,
+    /// The pace of each way one goes when one wants, for an errand that says its own (`Task::way`).
+    pub paces: Vec<Pace>,
     /// Home's point: where a trip starts and ends.
     pub base: Option<Point>,
     /// The points of the places met, by key (`Spot::At`'s; a town's name alone: `words:` and itself).
     pub points: BTreeMap<String, Point>,
+    /// The person's own times (`ways::Ways`), by way and the ids of both points, the lesser first.
+    pub own_times: BTreeMap<(&'static str, u32, u32), u32>,
 }
 
 /// Where a step or an event happens, as places are compared.
@@ -255,11 +271,12 @@ impl Known {
         Known { own, towns, leg, ..Known::default() }
     }
 
-    /// The same, with the points of the places met and home's: nothing while no way is said. The
-    /// table of communes is unpacked only for words that no other source places.
-    pub fn located(mut self, pace: Option<Pace>, mine: &Mine, met: &[Met], sources: &Sources) -> Known {
-        self.pace = pace;
-        if pace.is_none() {
+    /// The same, with the points of the places met and home's: nothing while no way is said, neither
+    /// as usual nor by an errand (`own_way`). The table of communes is unpacked only for words that no other source places.
+    pub fn located(mut self, travel: &crate::config::TravelSettings, own_way: bool, mine: &Mine, met: &[Met], sources: &Sources) -> Known {
+        self.pace = Pace::of(travel);
+        self.paces = Way::ALL.into_iter().filter_map(|way| Pace::by(way, travel)).collect();
+        if self.pace.is_none() && !own_way {
             return self;
         }
         let point = |at: crate::places::Place| Point::at(at.lat, at.lon, false);
@@ -287,7 +304,63 @@ impl Known {
                 }
             }
         }
+        self.timed(sources.ways)
+    }
+
+    /// The points numbered, home the first, and the person's own times between them.
+    fn timed(mut self, ways: &crate::ways::Ways) -> Known {
+        self.base = self.base.map(|p| Point { id: 1, ..p });
+        for (id, point) in (2..).zip(self.points.values_mut()) {
+            point.id = id;
+        }
+        for (pair, times) in &ways.pairs {
+            let id = |key: &str| if key == crate::ways::HOME { self.base.map(|p| p.id) } else { self.points.get(key).map(|p| p.id) };
+            let Some((a, b)) = crate::ways::places(pair).and_then(|(a, b)| Some((id(a)?, id(b)?))) else { continue };
+            for way in Way::ALL {
+                if let Some(minutes) = times.get(way.id()).and_then(crate::ways::Times::minutes) {
+                    self.own_times.insert((way.id(), a.min(b), a.max(b)), minutes);
+                }
+            }
+        }
         self
+    }
+
+    /// The person's own minutes between two points, as they usually go.
+    fn own_time(&self, from: Point, to: Point) -> Option<u32> {
+        self.own_times.get(&(self.pace?.way.id(), from.id.min(to.id), from.id.max(to.id))).copied()
+    }
+
+    /// Two places met as the person's own times name them (`ways::pair`); None for one with no point.
+    pub fn pair(&self, from: Option<Point>, to: Option<Point>) -> Option<String> {
+        let key = |p: Point| match p.id {
+            0 => None,
+            1 => Some(crate::ways::HOME),
+            id => self.points.iter().find(|(_, q)| q.id == id).map(|(key, _)| key.as_str()),
+        };
+        crate::ways::pair(key(from?)?, key(to?)?)
+    }
+
+    /// How many metres apart the two places of a pair are (`ways::pair`), when both are located.
+    pub fn apart(&self, pair: &str) -> Option<u32> {
+        let at = |key: &str| if key == crate::ways::HOME { self.base } else { self.points.get(key).copied() };
+        let (a, b) = crate::ways::places(pair)?;
+        let (a, b) = (at(a)?, at(b)?);
+        (!a.coarse && !b.coarse).then(|| a.metres(b).round() as u32)
+    }
+
+    /// The same, going by `way`; None: as usual.
+    pub fn by(&self, way: Option<Way>) -> std::borrow::Cow<'_, Known> {
+        use std::borrow::Cow;
+        match way {
+            Some(way) if self.pace.map(|p| p.way) != Some(way) => Cow::Owned(Known { pace: self.paces.iter().copied().find(|p| p.way == way), ..self.clone() }),
+            _ => Cow::Borrowed(self),
+        }
+    }
+
+    /// The minutes a stop at `new` adds to going from home to `at` and back, and its place among
+    /// them: None when it does not join that trip (`joins`).
+    pub fn passes(&self, at: Option<Point>, new: Option<Point>) -> Option<f64> {
+        self.joins(self.base, self.base, &[at?], new?).map(|(_, added)| added)
     }
 
     /// The point of a place met: home's for each of the person's own places; None unknown.
@@ -305,8 +378,12 @@ impl Known {
 
     /// The rough minutes from one point to another, not rounded; None when it cannot be told: no
     /// way said, a point unknown, both somewhere in one town, or farther than one goes that way.
+    /// The person's own time, when it is known, is never rough.
     fn rough(&self, from: Option<Point>, to: Option<Point>) -> Option<f64> {
         let (pace, from, to) = (self.pace?, from?, to?);
+        if let Some(own) = self.own_time(from, to) {
+            return Some(f64::from(own));
+        }
         let metres = from.metres(to);
         let least = match (from.coarse, to.coarse) {
             (true, true) => 1.0,
@@ -319,6 +396,9 @@ impl Known {
 
     /// The rough minutes from one point to another, up to the next five (`rough`).
     pub fn minutes(&self, from: Option<Point>, to: Option<Point>) -> Option<u32> {
+        if let Some(own) = from.zip(to).and_then(|(a, b)| self.own_time(a, b)) {
+            return Some(own);
+        }
         // A hair over five minutes is five: the points are rounded themselves.
         self.rough(from, to).map(|m| ((m - 0.05).max(0.0) / 5.0).ceil() as u32 * 5)
     }
@@ -352,8 +432,7 @@ impl Known {
                 continue;
             }
             let home = i64::from(self.from_home(one.point).unwrap_or(0)) * 60;
-            // The things around it: what overlaps it counts as right beside it.
-            let before = held[..i].iter().max_by_key(|h| h.end);
+            let before = before_it(held, i);
             let after = held.get(i + 1);
             if !one.before {
                 out[i].0 = match before {
@@ -366,6 +445,11 @@ impl Known {
             }
         }
         out
+    }
+
+    /// Where the way before `held[i]` comes from, as `bands` keeps it: the thing before, else home.
+    pub fn comes_from(&self, held: &[Held], i: usize) -> Option<Point> {
+        before_it(held, i).filter(|h| self.straight(h, &held[i])).map_or(self.base, |h| h.point)
     }
 
     /// Where a stop at `new` joins `trip`, the stops between `from` and `to` in their order: the
@@ -402,9 +486,14 @@ impl Known {
     }
 }
 
+/// What comes before `held[i]`: what overlaps it counts as right beside it.
+fn before_it(held: &[Held], i: usize) -> Option<&Held> {
+    held[..i].iter().max_by_key(|h| h.end)
+}
+
 /// The key a place's point is kept by: the card's or the words' (a town's name alone too); None at
 /// one of the person's own places, and for what says nothing.
-fn point_key(place: &Place, words: &str, known: &Known) -> Option<String> {
+pub fn point_key(place: &Place, words: &str, known: &Known) -> Option<String> {
     match key_of(place, words, known)? {
         Spot::Base => None,
         Spot::At(key) => Some(key),
@@ -549,6 +638,31 @@ mod tests {
         assert_eq!(of(Task { location: "https://visio.example.org/r/a".into(), ..Task::default() }), None, "a link is no place");
     }
 
+    /// The person's own time for a pair replaces the rough one, both ways round, by that way alone;
+    /// not rounded, and said even where the rough one is not; each two points name their pair.
+    #[test]
+    fn the_person_s_own_times_replace_the_rough_ones() {
+        let travel = crate::config::TravelSettings { way: Some("bike".into()), ..Default::default() };
+        let paces = Way::ALL.into_iter().filter_map(|w| Pace::by(w, &travel)).collect();
+        let north = |km: f64| Point::at(45.0 + km * 0.008_993_2, 6.0, false).unwrap();
+        let points: BTreeMap<String, Point> = [("words:shop".to_string(), north(4.0)), ("words:pool".into(), north(9.0)), ("words:far".into(), north(80.0))].into();
+        let mut ways = crate::ways::Ways::default();
+        let pair = |a: &str, b: &str| crate::ways::pair(a, b).unwrap();
+        ways.say(&pair(crate::ways::HOME, "words:shop"), Way::Bike, Some(33), None);
+        ways.say(&pair("words:pool", "words:shop"), Way::Car, Some(7), None);
+        ways.say(&pair(crate::ways::HOME, "words:far"), Way::Bike, Some(170), None);
+        let known = Known { pace: Pace::of(&travel), paces, base: Some(north(0.0)), points, ..Known::default() }.timed(&ways);
+        let at = |key: &str| known.points.get(key).copied();
+        assert_eq!((known.minutes(known.base, at("words:shop")), known.minutes(at("words:shop"), known.base)), (Some(33), Some(33)));
+        assert_eq!(known.minutes(at("words:shop"), at("words:pool")), Some(30), "said by car: by bicycle, the rough one");
+        assert_eq!(known.by(Some(Way::Car)).minutes(at("words:pool"), at("words:shop")), Some(7));
+        assert_eq!(known.minutes(known.base, at("words:far")), Some(170));
+        let named = known.pair(at("words:shop"), known.base).unwrap();
+        assert_eq!(named, "home | words:shop");
+        assert_eq!(known.apart(&named).map(|m| (m + 50) / 100), Some(40));
+        assert_eq!(known.apart("home | words:nowhere"), None);
+    }
+
     /// Rule 2: the same words folded are one place; a card by either form of its pointer is one;
     /// a town's name alone is elsewhere and equal to nothing.
     #[test]
@@ -607,5 +721,49 @@ mod tests {
         assert_eq!(legs(Margins::default(), Margins::default(), (None, None), &known), (20, 20));
         assert_eq!(legs(Margins { before: 10, after: 0 }, Margins { before: 10, after: 0 }, (None, None), &known), (0, 20));
         assert_eq!(both(&[(0, 10), (20, 30)], &[(5, 25)]), [(5, 10), (20, 25)]);
+    }
+
+    /// Kilometres north of home, exact or a town's centre.
+    fn at_km(km: f64, coarse: bool) -> Option<Point> {
+        Point::at(45.0 + km * 0.008_993_2, 6.0, coarse)
+    }
+
+    fn by_bike() -> Known {
+        let travel = crate::config::TravelSettings { way: Some("bike".into()), ..Default::default() };
+        Known { leg: FLAT_LEG, pace: Pace::of(&travel), base: at_km(0.0, false), ..Known::default() }
+    }
+
+    /// The straight line, half as long again, at the way's speed, up to the next five minutes; two
+    /// points in one town, one unknown, or too far: nobody can tell.
+    #[test]
+    fn the_minutes_between_two_places() {
+        let known = by_bike();
+        let ways = |km: f64| known.from_home(at_km(km, false));
+        assert_eq!((ways(0.0), ways(0.3), ways(2.5), ways(6.0), ways(-6.0)), (Some(0), Some(5), Some(15), Some(40), Some(40)));
+        assert_eq!(ways(30.0), None, "three hours of bicycle: another way, which a journey says");
+        assert_eq!(known.from_home(None), None);
+        assert_eq!(known.from_home(at_km(2.0, true)), None, "a town's centre so near says nothing");
+        assert_eq!(known.from_home(at_km(8.0, true)), Some(50));
+        assert_eq!(known.minutes(at_km(8.0, true), at_km(8.0, true)), None, "inside one town: unknown, never zero");
+        assert_eq!(Known { pace: None, ..by_bike() }.from_home(at_km(6.0, false)), None);
+        // No way said, or one whose hours are the person's to say; a speed of one's own.
+        let pace = |way: &str, bike: Option<u32>| Pace::of(&crate::config::TravelSettings { way: Some(way.into()), speed: crate::config::SpeedSettings { bike, ..Default::default() }, ..Default::default() });
+        assert_eq!((Pace::of(&crate::config::TravelSettings::default()), pace("train", None), pace("boat", None)), (None, None, None));
+        assert_eq!(Known { pace: pace("bike", Some(30)), ..by_bike() }.from_home(at_km(6.0, false)), Some(20));
+    }
+
+    /// A stop joins a trip where it adds least, under half of its own way there and back and a
+    /// quarter of an hour; the other way, never.
+    #[test]
+    fn what_joins_a_trip() {
+        let known = by_bike();
+        let (home, dinner) = (at_km(0.0, false), at_km(-8.0, false));
+        let joins = |km: f64| known.joins(home, dinner, &[], at_km(km, false).unwrap()).map(|(at, _)| at);
+        assert_eq!((joins(-6.0), joins(-9.0), joins(1.5), joins(-12.0)), (Some(0), Some(0), None, None));
+        let trip = [at_km(2.0, false).unwrap(), at_km(6.0, false).unwrap()];
+        assert_eq!(known.joins(home, home, &trip, at_km(4.0, false).unwrap()).map(|(at, _)| at), Some(1));
+        let mixed = [trip[1], at_km(2.0, false).unwrap(), at_km(4.0, false).unwrap()];
+        assert_eq!(known.orders(home, at_km(8.0, false), &mixed)[0], [1, 2, 0]);
+        assert_eq!(known.orders(home, home, &mixed).len(), 6);
     }
 }

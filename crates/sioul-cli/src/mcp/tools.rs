@@ -62,9 +62,9 @@ pub struct Tool {
     pub run: fn(&Session, &Args) -> Result<Answer, String>,
 }
 
-/// Every tool: the general ones, the brands', the bookmarks', the folder trees', the spam filter's, what the phones share, then what needs fixing, the last connections, what an agent may do and refreshing.
+/// Every tool: the general ones, the brands', the bookmarks', the folder trees', the spam filter's, what the phones share, then what needs fixing, the last connections, how long a way takes, what an agent may do and refreshing.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::folders::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter()).chain(super::issues::TOOLS.iter()).chain(super::connections::TOOLS.iter()).chain(super::allowed::TOOLS.iter()).chain(super::refresh::TOOLS.iter())
+    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::folders::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter()).chain(super::issues::TOOLS.iter()).chain(super::connections::TOOLS.iter()).chain(super::travel::TOOLS.iter()).chain(super::allowed::TOOLS.iter()).chain(super::refresh::TOOLS.iter())
 }
 
 /// The tool with this name.
@@ -3036,7 +3036,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_rotation",
         title: "Change or make a rotation",
-        description: "Writes any field of a rotation (`rotation`: its id, or new), as rotations gives them: about, persons, calendar (account/id of an agenda that takes events and may be written), holders ([{name, address, person, colour}]), pattern ({weeks, start: a Monday, turns: [{name, holder, from: {week, day, time}, to}], rest, through_place, drop, pick}), months; or `preset` (one of rotations' presets, from pattern.start). Checked whole before anything is written. With `lay`: its pattern's event and its turns written in its calendar up to its horizon, never over a turn that exists nor in the past. Said with Undo. Refused for a rotation about a person kept from you. It changes the rotation and, when asked, the turns laid in its agenda.",
+        description: "Writes any field of a rotation (`rotation`: its id, or new), as rotations gives them: about, persons, calendar (account/id of an agenda that takes events and may be written), holders ([{name, address, person, colour}]), pattern ({weeks, start: a Monday, turns: [{name, holder, from: {week, day, time}, to}], rest, through_place, drop, pick}), months, bag ({on, items, list}: what goes along at each hand-over; needs tasks read and written); or `preset` (one of rotations' presets, from pattern.start). Checked whole before anything is written. With `lay`: its pattern's event and its turns written in its calendar up to its horizon, never over a turn that exists nor in the past. Said with Undo. Refused for a rotation about a person kept from you. It changes the rotation and, when asked, the turns laid in its agenda.",
         writes: true,
         idempotent: false,
         open_world: false,

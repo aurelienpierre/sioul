@@ -64,7 +64,10 @@ pub fn rotations(s: &Session, args: &Args) -> Result<Answer, String> {
             })
             .unwrap_or_default();
         lines.push(format!("{} ({}): {} turns in the next {days} days, in {}.", one_line(&r.about), r.id, turns.len(), r.calendar));
-        out.push(json!({ "id": r.id, "fields": serde_json::to_value(r).unwrap_or_default(), "turns": turns }));
+        // The usual bag, a task: nothing of it while tasks are closed to agents.
+        let bag = sioul_core::bag::read(&r.id, &sioul_core::wiring::store::path());
+        let bag = super::reach::type_refusal("tasks", false, &sioul_core::agents::Access::of(&s.config)).is_none().then_some(bag);
+        out.push(json!({ "id": r.id, "fields": serde_json::to_value(r).unwrap_or_default(), "bag": bag, "turns": turns }));
     }
     if lines.is_empty() {
         lines.push("No rotation here.".into());
@@ -78,6 +81,36 @@ pub fn rotations(s: &Session, args: &Args) -> Result<Answer, String> {
 /// A moment for the agent, in the person's time zone.
 fn local(seconds: i64, zone: &jiff::tz::TimeZone) -> String {
     jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
+}
+
+/// The usual bag an agent gives (`bag`: {on, items, list}), over the one there: the list it would
+/// be made in, one agents may write in; none given, none. Refused, before anything is written, while
+/// "Turn rules on" is closed and the bag's rule would go on, with a mark of what Sioul hides, or
+/// while tasks are closed to agents.
+fn bag_given(s: &Session, rotation: &Rotation, given: Option<&Value>) -> Result<Option<(sioul_core::bag::Bag, Option<sioul_core::vdir::Collection>)>, String> {
+    let Some(given) = given.filter(|g| !g.is_null()) else { return Ok(None) };
+    if let Some(refused) = super::reach::type_refusal("tasks", true, &sioul_core::agents::Access::of(&s.config)) {
+        return Err(format!("{refused} The bag is a task. Nothing was changed."));
+    }
+    let stood = sioul_core::bag::read(&rotation.id, &sioul_core::wiring::store::path());
+    let mut whole = serde_json::to_value(&stood).map_err(|e| e.to_string())?;
+    let Value::Object(given) = given else { return Err("“bag” is an object: {on, items, list}. Nothing was changed.".into()) };
+    for (key, value) in given {
+        whole[key] = value.clone();
+    }
+    let bag: sioul_core::bag::Bag = serde_json::from_value(whole).map_err(|e| format!("“bag” does not read: {e}. Nothing was changed."))?;
+    if let Some(mark) = super::fields::mark_held(&json!(bag.items)) {
+        return Err(format!("“bag” holds “{mark}”, what Sioul hides from agents. Nothing was changed."));
+    }
+    if bag.on && bag.items.iter().all(|i| i.trim().is_empty()) {
+        return Err(format!("{} Nothing was changed.", s.tr.text("rotation-bag-empty", None)));
+    }
+    if bag.on && !stood.on && !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::RulesOn) {
+        return Err(super::reach::closed(sioul_core::agents::Protection::RulesOn) + " The bag is called by a rule. Nothing was changed.");
+    }
+    let wanted = if stood.list.is_empty() { bag.list.clone() } else { stood.list.clone() };
+    let list = if bag.on || !stood.list.is_empty() { Some(super::write::target_list(s, (!wanted.is_empty()).then_some(wanted.as_str()))?) } else { None };
+    Ok(Some((bag, list)))
 }
 
 pub fn update_rotation(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -105,7 +138,7 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
     for (key, value) in &fields {
         match key.as_str() {
             "id" => return Err("“id” is the rotation's own: never changed.".into()),
-            "preset" => {}
+            "preset" | "bag" => {}
             // Given back as `rotations` read it, masked, a field keeps what the mask hides; a mark
             // left in it is refused, nothing written (review 83 R83-1).
             "about" | "persons" | "calendar" | "holders" | "pattern" | "months" => {
@@ -116,7 +149,7 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
                 }
                 whole[key] = value;
             }
-            _ => return Err(format!("A rotation takes no field “{}”: about, persons, calendar, holders, pattern, months, preset.", one_line(key))),
+            _ => return Err(format!("A rotation takes no field “{}”: about, persons, calendar, holders, pattern, months, preset, bag.", one_line(key))),
         }
     }
     rotation = serde_json::from_value(whole).map_err(|e| format!("The rotation's fields do not read: {e}."))?;
@@ -138,10 +171,27 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
         return Err(super::access::kept("A rotation about this person"));
     }
     let calendar = calendar_of(s, &rotation.calendar).ok_or_else(|| format!("“calendar”: no agenda “{}” here takes events and may be written (account/id, as agenda_settings gives them). Nothing was changed.", one_line(&rotation.calendar)))?;
+    let bag = bag_given(s, &rotation, fields.get("bag"))?;
     let path = config(s)?;
     let before = crate::files::read_to_string(&path).ok();
     rotation::save_in(&path, &rotation, false)?;
     let mut files = vec![FileChange::of(&path, before)];
+    if let Some((bag, list)) = bag {
+        let rules_path = sioul_core::wiring::store::path();
+        let rules_before = crate::files::read_to_string(&rules_path).ok();
+        match sioul_core::bag::set(&rotation, &bag, list.as_ref(), &rules_path, sioul_core::wiring::store::BY_AGENT, &s.tr, &sioul_core::zone::now()) {
+            Ok(set) => {
+                files.extend(set.files);
+                if set.rule.is_some() {
+                    files.push(FileChange::of(&rules_path, rules_before));
+                }
+            }
+            Err(problem) => {
+                super::items::say_in_window(s.say("agent-rotation-changed", &[("name", one_line(&rotation.about))]), files);
+                return Err(format!("{problem} The rotation was saved, not its bag; Sioul's window says so, with Undo."));
+            }
+        }
+    }
     let mut laid = 0;
     let mut cut = None;
     if args.flag("lay")? {

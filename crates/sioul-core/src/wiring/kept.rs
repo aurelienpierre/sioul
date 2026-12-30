@@ -1052,6 +1052,48 @@ pub fn run_add_journey(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
     Ok(vec![Doing { act, files: vec![FileChange { path: at, before: None, after: Some(made) }], ..Doing::default() }])
 }
 
+/// The minutes of a journey planned, kept for home and its appointment's place
+/// (phase 30, preset `journey-times-kept`, `ways::Ways::learn`), beside
+/// `links.toml`: a journey counts once, however often it is saved. Nothing for
+/// an appointment at home, or whose place says nothing. No event is written.
+pub fn run_keep_journey_time(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let object = objects::base_of(&c.base.object).to_string();
+    let read = |uid: &str| {
+        let (_, path) = event_here(uid)?;
+        let text = crate::files::read_to_string(&path).ok()?;
+        let event = crate::agenda::event_ref(&text, &path.display().to_string(), &e.zone)?;
+        Some((event, text))
+    };
+    let (journey, _) = read(&links::id_of(&object)).ok_or("rules-refused-no-event")?;
+    let (appointment, text) = journey.anchor.as_ref().and_then(|a| read(&a.appointment)).ok_or("rules-refused-no-event")?;
+    let minutes = u32::try_from((journey.end - journey.start) / 60).unwrap_or(0);
+    let mut wrote = false;
+    if let Some(way) = crate::anchors::Way::parse(&journey.way) {
+        let contacts = crate::contacts::all();
+        let place = crate::agenda::place_of(&text);
+        let point = crate::agenda::geo_of(&text).and_then(|(lat, lon)| crate::itinerary::Point::at(lat, lon, false));
+        let ways = e.place.ties.with_file_name(crate::ways::FILE);
+        if let Some((pair, metres)) = crate::ways::from_home(&place, &appointment.location, point, &e.config, &contacts, c.tr) {
+            wrote = true;
+            if c.mode != Mode::Preview {
+                let cards = contacts.iter().filter_map(|c| crate::contacts::card_key(&links::contact_uri(&c.uid))).collect();
+                let kept = crate::ways::Ways::change_in(&ways, |w| {
+                    w.learn(&pair, way, minutes, &journey.uid, metres);
+                    w.forget_gone(&cards);
+                });
+                kept.map_err(|_| "rules-refused-write")?;
+            }
+        }
+    }
+    Ok(vec![Doing { act: Act { act: "way-kept".into(), result: object, wrote, ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// The minutes a journey gave taken out of the person's own ways.
+pub fn back_journey_time(act: &Act, u: &Undoing) -> Result<bool, String> {
+    crate::ways::Ways::change_in(&u.place.ties.with_file_name(crate::ways::FILE), |w| w.unlearn(&links::id_of(&act.result)))?;
+    Ok(true)
+}
+
 /// An appointment a rule made: taken out while it is as the rule left it, with its tie "made from".
 pub fn back_made_event(act: &Act, u: &Undoing) -> Result<bool, String> {
     let uid = links::id_of(&act.result);

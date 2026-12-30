@@ -179,7 +179,11 @@ The day spreads what it asks:
 
 What you do elsewhere goes together by place: the steps of one shop follow each other, with the time to get there and back around them (twenty minutes each way, unless the task says its own), and never between two things that happen somewhere else. **Now** offers such a step when its time comes.
 
-It keeps two slots of **Time for you**, half an hour each:
+Say how you usually go, on foot, by bike or by car (the page's settings ⚙, **Getting around**), and Sioul works out about how long each way takes, from the places it already knows: a contact's address found on the map before, your own places, an event's. Then a shop on the way of an appointment goes just before or just after it, several stops make one trip by the shortest way, and **Now** says when to leave: “Leave around 17:35, about 40 min by bike.” An appointment with no journey keeps about the time to get there and back free. These times are rough: a journey you add, or the task's own time to get there, always wins. When you know better, right-click or long-press the band **On the way** in your agenda, or the errand, and say how long this way takes you: the plan uses it from then on, both ways, on all your devices. The journeys you add to your appointments count too: the middle one of the last five replaces the rough time. The rule **Remember how long my journeys take** does it; turn it off in [Rules](rules.md) and only the times you say are used. A place Sioul cannot locate keeps the twenty minutes. Nothing is sent anywhere.
+
+An errand with no date waits up to a week for a day that passes near its place, and its card says so: “Thursday, on the way of Dentist.” When several shops would do, press **Another possible place…** under the task's place: Sioul takes the one on your way. **How you go** says that you take the car for this one task. In the same settings, **Trips in dry weather** and **Trips in daylight** keep errands on foot or by bike out of the rain and the dark; a date asked still wins.
+
+The day keeps two slots of **Time for you**, half an hour each:
 
 - one right after the day's heaviest step or appointment;
 - one in the evening, once your hours are over.

@@ -194,6 +194,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.reads.insert(sioul_sync::share::READINGS_READS.to_string(), sioul_sync::share::READINGS_SHARED);
         // It keeps your contacts' places in its state folder: they travel once every device says so.
         entry.reads.insert(sioul_sync::share::PLACES_READS.to_string(), sioul_sync::share::PLACES_SHARED);
+        // It reads how long your own ways take: that travels once every device says so.
+        entry.reads.insert(sioul_sync::share::TRAVEL_READS.to_string(), sioul_sync::share::TRAVEL_SHARED);
         // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
         entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

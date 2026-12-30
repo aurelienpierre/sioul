@@ -237,6 +237,9 @@ pub const GATES: &[(&str, Gate)] = &[
     ("issues", Gate::Type(&["settings"])),
     // So does what left this computer, each line behind its part's rows too.
     ("connections", Gate::Type(&["settings"])),
+    // Where tasks are done, and how the plan lays them.
+    ("travel", Gate::Type(&["tasks"])),
+    ("update_travel", Gate::Type(&["tasks"])),
     // What this very page says, so that an agent names the row that keeps something.
     ("access", Gate::Any),
     ("refresh", Gate::Type(&["settings"])),

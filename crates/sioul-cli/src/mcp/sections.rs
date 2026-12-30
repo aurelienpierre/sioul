@@ -90,6 +90,15 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("tasks.dry.gusts", Takes::Whole(0, 200)),
     // The way to an errand's place, where the task says none (docs/tasks.md, "Errands and places").
     ("travel.unknown", Takes::Whole(0, 120)),
+    // How the person goes, and what a stop on the way may cost (docs/tasks.md, "Trips").
+    ("travel.way", Takes::OneOf(&["walk", "bike", "car", "bus", "train", "other"])),
+    ("travel.speed.walk", Takes::Whole(1, 130)),
+    ("travel.speed.bike", Takes::Whole(1, 130)),
+    ("travel.speed.car", Takes::Whole(1, 130)),
+    ("travel.detour", Takes::Number(1.0, 5.0)),
+    ("travel.join", Takes::Number(0.0, 1.0)),
+    ("travel.join_most", Takes::Whole(0, 120)),
+    ("travel.wait", Takes::Whole(0, 30)),
     ("planning.window_days", Takes::Whole(14, 90)),
     ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
     // « La journée » (bullet journal 15o): its pages' folder, one line, and what Enter does.

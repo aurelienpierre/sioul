@@ -822,6 +822,7 @@ Item {
             days[1].timed.push(band("for-you", 420, 500, "capacity-gain-slot", "Music", "for-you:m"))
             days[1].timed.push(band("slack", 600, 660, "capacity-slack", "", ""))
             days[1].timed.push(band("gain", 660, 720, "capacity-gain-slot", "", ""))
+            days[1].timed.push(band("travel", 720, 745, "travel-band", "", ""))
             const planning = makeWeek(data.one ? { days: [days[1]], today: days[1].date } : { days: days, today: days[1].date })
             compare(planning.single, data.one)
             const repeater = root.find(planning, "planningThings")
@@ -832,9 +833,9 @@ Item {
                 }
                 return null
             }
-            const said = { "for-you": "capacity-gain-slot, Music", slack: "capacity-slack", gain: "capacity-gain-slot" }
-            const tipped = { "for-you": "capacity-gain-slot · Music", slack: "capacity-slack", gain: "capacity-gain-slot" }
-            for (const kind of ["for-you", "slack", "gain"]) {
+            const said = { "for-you": "capacity-gain-slot, Music", slack: "capacity-slack", gain: "capacity-gain-slot", travel: "travel-band" }
+            const tipped = { "for-you": "capacity-gain-slot · Music", slack: "capacity-slack", gain: "capacity-gain-slot", travel: "travel-band" }
+            for (const kind of ["for-you", "slack", "gain", "travel"]) {
                 const card = cardOf(kind)
                 verify(card !== null, kind + ": drawn")
                 verify(card.isQuiet, kind + ": a quiet band")

@@ -161,10 +161,11 @@ pub(crate) fn coming(hours: &crate::hours::Hours, now: &Zoned) -> String {
 /// given: the time to leave for an event (Sioul's "before" it); an event's
 /// own alarm only where no calendar app rings it in Sioul's place
 /// (`calendar_rings`: `calendar_app`, the notifications' decision 3); a
-/// wait over (a wash, a dough), at its end, on a phone too (15dw). The
+/// wait over (a wash, a dough), at its end, on a phone too (15dw); what
+/// someone in your care depends on, while something of it is not ticked. The
 /// working day before is made no more (decision 3 too).
 pub(crate) fn told_on_android(kind: Kind, calendar_rings: bool) -> bool {
-    kind == Kind::Before || kind == Kind::Wait || (kind == Kind::Alarm && !calendar_rings)
+    kind == Kind::Before || kind == Kind::Wait || kind == Kind::Dependant || (kind == Kind::Alarm && !calendar_rings)
 }
 
 /// On a phone carried, the first time it tells waits (15dw): those ended
@@ -565,8 +566,10 @@ pub unsafe extern "C" fn sioul_event_coming(hours: *const std::ffi::c_void, zone
 /// take its alarm away. None once it no longer lasts (its event begun).
 fn shown(reminder: &Reminder, now: i64) -> Option<serde_json::Value> {
     let notice = reminder.notice(&tr().text("reminder-open", None));
-    // An event's own alarm Sioul rings here (no calendar app does): to do, passing as its row pierces.
-    let mut json = notice_json(&reminder.key, &notice, reminder.kind == Kind::Alarm, None, now)?;
+    // An event's own alarm Sioul rings here (no calendar app does): to do, passing as its row pierces;
+    // what someone depends on too. Its steps are one notice, told again: tagged by the task.
+    let needed = reminder.kind == Kind::Dependant;
+    let mut json = notice_json(if needed { &reminder.target } else { &reminder.key }, &notice, needed || reminder.kind == Kind::Alarm, None, now)?;
     json["key"] = reminder.key.clone().into();
     Some(json)
 }

@@ -649,7 +649,7 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 62] = [
+    const TOOLS: [&str; 63] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
@@ -664,6 +664,8 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note",
         // The folder trees (the views' redesign, stage 4): letters' and notes' folders, a note moved.
         "change_folder", "move_note",
+        // The person's own time for a way.
+        "update_travel",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     // Every source file of the command line, its tests' modules included (review 68 R68-5: the
@@ -970,8 +972,8 @@ const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
 const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
 const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
-/// The list of what needs fixing and the last connections, then what an agent may do: read only; then refreshing, the last of all.
-const PROBLEMS: &[&str] = &["issues", "connections", "access", "refresh"];
+/// The list of what needs fixing and the last connections, how long a way takes, then what an agent may do: read only; then refreshing, the last of all.
+const PROBLEMS: &[&str] = &["issues", "connections", "travel", "update_travel", "access", "refresh"];
 const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
@@ -994,7 +996,7 @@ fn the_tools_listed() {
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
         assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours" | "find_places" | "change_folder" | "refresh"))), "{name}");
-        let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name) || name == "refresh";
+        let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name) || matches!(name, "refresh" | "update_travel");
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
         if writes {
@@ -3244,6 +3246,9 @@ fn health_never_reaches_an_agent() {
         ("issues", json!({ "issue": "000000000000" }), Refused),
         ("connections", json!({ "failed": true }), Answers),
         ("connections", json!({ "part": "nowhere" }), Refused),
+        ("travel", json!({ "place": "3 rue des Essais, 99999 Exampleville", "way": "walk" }), Answers),
+        ("travel", json!({}), Refused),
+        ("update_travel", json!({ "task": "none-such", "way": "walk", "minutes": 10 }), Refused),
         ("view_display", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
@@ -8430,6 +8435,7 @@ mod groups;
 // The problems to fix, as an agent reads them (docs/issues.md).
 mod connections;
 mod issues;
+mod travel;
 mod refresh;
 
 /// list_tasks' `assigned` (decided on 15 December 2026): the person's own by

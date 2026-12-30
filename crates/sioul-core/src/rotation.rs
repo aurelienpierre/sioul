@@ -184,6 +184,11 @@ pub fn turn_uid(rotation: &str, take: &DateTime) -> String {
     uuid_v5(&NAMESPACE, &format!("turn\n{rotation}\n{}", take.strftime("%Y%m%dT%H%M%S")))
 }
 
+/// A name-based UID in the rotations' namespace, for what else a rotation has (`bag`).
+pub(crate) fn derived(kind: &str, rotation: &str) -> String {
+    uuid_v5(&NAMESPACE, &format!("{kind}\n{rotation}"))
+}
+
 /// The pattern event's UID: the rotation and the pattern's first Monday.
 pub fn pattern_uid(rotation: &str, start: &str) -> String {
     uuid_v5(&NAMESPACE, &format!("pattern\n{rotation}\n{start}"))
@@ -374,7 +379,7 @@ pub fn holder_at(turns: &[ReadTurn], at: i64) -> Option<&ReadTurn> {
 /// laid from this rotation's pattern or by one of its holders (the other
 /// holder's Sioul lays from a rotation of its own id, so its pattern's UID
 /// differs, but by the same holders: review 30 R30-3, R30-11).
-fn arrangement_s(rotation: &Rotation, turn: &ReadTurn) -> bool {
+pub(crate) fn arrangement_s(rotation: &Rotation, turn: &ReadTurn) -> bool {
     let own = pattern_uid(&rotation.id, &rotation.pattern.start);
     turn.marked && (turn.pattern == own || turn.laid.as_ref().is_some_and(|(_, by, _, _)| rotation.holders.iter().any(|h| !h.address.trim().is_empty() && h.address.trim().eq_ignore_ascii_case(by.trim()))))
 }

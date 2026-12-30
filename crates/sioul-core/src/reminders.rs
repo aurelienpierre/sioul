@@ -198,6 +198,9 @@ pub enum Kind {
     /// A reminder you set by hand on an event (`ownremind`, the line
     /// « Rappel »): at its moment, told or rung as you said.
     Own,
+    /// What someone in your care depends on (`dependant_reminders`): a step
+    /// before its time, or its time, while something of it is not ticked.
+    Dependant,
     /// An invoice you issued comes due and is not paid yet (`invoices_due`):
     /// told by the reminders again since step 5 of the model, as a paper's
     /// renewal and a contract's notice are.
@@ -216,7 +219,7 @@ pub fn feature_of(kind: Kind) -> Option<crate::features::Feature> {
         Kind::Paper => Some(Feature::Papers),
         Kind::Threshold | Kind::Declaration | Kind::Invoice => Some(Feature::Invoices),
         Kind::Letter => Some(Feature::Letters),
-        Kind::Event | Kind::Before | Kind::Alarm | Kind::Asked | Kind::Wait | Kind::WorkOver | Kind::Conflict | Kind::Own => None,
+        Kind::Event | Kind::Before | Kind::Alarm | Kind::Asked | Kind::Wait | Kind::WorkOver | Kind::Conflict | Kind::Own | Kind::Dependant => None,
     }
 }
 
@@ -450,6 +453,7 @@ pub fn row_of(kind: Kind) -> attention::Kind {
         Kind::Alarm => attention::Kind::Alarms,
         Kind::Before => attention::Kind::Before,
         Kind::WorkOver => attention::Kind::WorkOver,
+        Kind::Dependant => attention::Kind::Dependant,
         // The working day before's (an older Sioul's: none made since 13 November 2026), its row taken
         // out on 28 November 2026: read as the dates'.
         _ => attention::Kind::Dates,
@@ -478,7 +482,7 @@ impl Reminder {
         };
         let until = match self.kind {
             Kind::Before => self.starts,
-            Kind::Alarm | Kind::Own => Some(self.until),
+            Kind::Alarm | Kind::Own | Kind::Dependant => Some(self.until),
             _ => None,
         };
         // « Sonner »: on a computer, a notice to do on the alarms' row, which stays until touched.
@@ -514,6 +518,7 @@ impl Reminder {
             Kind::Conflict => Some("conflict-said"),
             Kind::Letter => Some("letter-deadline"),
             Kind::Invoice => Some("invoice-due"),
+            Kind::Dependant => Some("dependant"),
             Kind::Own => None,
         }
     }
@@ -562,9 +567,11 @@ impl Reminder {
     /// time now, where the cell says so), and work does not rest for it
     /// (what a thing is for: work's reminders wait while work rests).
     pub fn ready_in(&self, now: i64, holds: &Holds) -> bool {
-        let own = matches!(self.kind, Kind::Alarm | Kind::Before | Kind::Own);
+        let own = matches!(self.kind, Kind::Alarm | Kind::Before | Kind::Own | Kind::Dependant);
         let event = attention::Event::own(row_of(self.kind)).starting(self.starts.filter(|_| own)).for_area(self.work.then_some(crate::areas::Area::WORK)).for_device(holds.areas.get(&self.target).copied());
-        self.at <= now && now < self.until && holds.attention.decide(&event, &holds.now).told
+        // What someone depends on: its last step comes in a pause too, as an event's alarm does.
+        let last = self.kind == Kind::Dependant && matches!(holds.wait, Wait::Paused) && LAST_STEPS.iter().any(|s| self.key.ends_with(s));
+        self.at <= now && now < self.until && (last || holds.attention.decide(&event, &holds.now).told)
     }
 }
 
@@ -691,6 +698,7 @@ fn leaving(event: &Occurrence, events: &[Occurrence], tasks: &[Task], tr: &Trans
     let reference = crate::agenda::EventRef { key: event.key.clone(), uid: event.uid.clone(), ..crate::agenda::EventRef::default() };
     // Every open task before it (several may be, creation design §4), each with its open steps.
     let preparations: Vec<&Task> = crate::pairs::preparations_of(tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+    let needed = preparations.iter().any(|p| p.dependant);
     let steps: Vec<&Task> = preparations.iter().flat_map(|p| crate::tasks::steps_of(tasks, &p.uid)).filter(|s| s.status.is_open()).collect();
     let open: Vec<String> = preparations.into_iter().chain(steps).flat_map(|t| crate::checklist::items(&t.notes)).filter(|i| i.mark == crate::checklist::Mark::Open && crate::checklist::is_bring(&i.group)).map(|i| i.text).collect();
     if leg.is_none() && open.is_empty() {
@@ -706,8 +714,10 @@ fn leaving(event: &Occurrence, events: &[Occurrence], tasks: &[Task], tr: &Trans
     }
     if !open.is_empty() {
         let mut args = crate::i18n::args();
-        args.set("items", open.iter().take(3).cloned().collect::<Vec<_>>().join(", "));
-        args.set("more", open.len().saturating_sub(3));
+        // Three things, but every one of a list someone depends on.
+        let named = if needed { open.len() } else { 3 };
+        args.set("items", open.iter().take(named).cloned().collect::<Vec<_>>().join(", "));
+        args.set("more", open.len().saturating_sub(named));
         lines.push(tr.text("reminder-leave-bring", Some(&args)));
     }
     Some(lines)
@@ -970,6 +980,183 @@ pub fn wait_reminders(config: &Config, tr: &Translator, now: &Zoned, tasks: &[Ta
                 event: None,
                 ..Default::default()
             });
+        }
+    }
+    out
+}
+
+/// The evening before, when the first step of what someone depends on comes
+/// (custody design §6.3), and how long before a night begins it comes at the latest.
+const EVENING: i8 = 19;
+const BEFORE_NIGHT: i64 = 3_600;
+/// The morning's step, where no night is set in Health.
+const MORNING: i8 = 8;
+/// How long before its time the last step comes.
+const SOON: i64 = 30 * 60;
+/// The steps a pause never holds, as their keys end.
+const LAST_STEPS: [&str; 2] = [":soon", ":now"];
+
+/// Whose names the lists' groups hold (« Parent B : »): yours, and the other
+/// holders' of your rotations.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Names {
+    pub mine: Vec<String>,
+    pub others: Vec<String>,
+}
+
+impl Names {
+    /// Yours from your page, a rotation's holder told yours by an address of
+    /// yours; the others from the rotations.
+    pub fn of(config: &Config) -> Names {
+        let me = crate::persons::Persons::load(&crate::persons::Persons::default_path()).me;
+        Names::with(config, &me, &crate::agenda::own_addresses())
+    }
+
+    fn with(config: &Config, me: &crate::persons::Person, own: &[String]) -> Names {
+        let mut names = Names { mine: vec![me.name.clone(), me.full_name.clone()], others: Vec::new() };
+        for holder in config.rotations.iter().flat_map(|r| &r.holders) {
+            let address = holder.address.trim();
+            let yours = !address.is_empty() && own.iter().any(|a| a.eq_ignore_ascii_case(address)) || names.is_mine(&holder.name);
+            if yours { names.mine.push(holder.name.clone()) } else { names.others.push(holder.name.clone()) }
+        }
+        names
+    }
+
+    fn is_mine(&self, group: &str) -> bool {
+        same_name(&self.mine, group)
+    }
+
+    fn is_other(&self, group: &str) -> bool {
+        !self.is_mine(group) && same_name(&self.others, group)
+    }
+}
+
+/// Whether `group` is one of `names`, its capitals and accents aside.
+fn same_name(names: &[String], group: &str) -> bool {
+    let group = crate::words::folded(group.trim());
+    !group.is_empty() && names.iter().any(|n| crate::words::folded(n.trim()) == group)
+}
+
+/// What is not ticked, of a task someone depends on, that is yours to bring:
+/// its list's open items and its open steps (`steps`), in their order; the
+/// things under another holder's name are theirs, and of a task given to
+/// someone else only those under your name are yours. None: nothing presses
+/// you. An empty list: the task itself, which has none.
+pub fn unticked(task: &Task, steps: &[&Task], names: &Names) -> Option<Vec<String>> {
+    if !matches!(task.status, Status::NeedsAction | Status::InProcess) {
+        return None;
+    }
+    let items = crate::checklist::items(&task.notes);
+    let listed = !items.is_empty() || !steps.is_empty();
+    let yours = |group: &str| if task.not_yours { names.is_mine(group) } else { !names.is_other(group) };
+    let mut open: Vec<String> = items.into_iter().filter(|i| i.mark == crate::checklist::Mark::Open && yours(&i.group)).map(|i| i.text).collect();
+    if !task.not_yours {
+        open.extend(steps.iter().filter(|s| s.status.is_open() && !s.not_yours).map(|s| s.title.clone()));
+    }
+    if listed { (!open.is_empty()).then_some(open) } else { (!task.not_yours).then_some(open) }
+}
+
+/// What someone in your care depends on (`Task::dependant`; the custody
+/// design's §6.3 to 6.5): one notice, told again at each step while
+/// something is not ticked, naming each thing and counting none. The steps:
+/// the evening before (at 19:00, or an hour before the night begins), the
+/// morning of it (at waking), half an hour before, then at its time. A task
+/// done in a window (its start and its due both with an hour, a drop-off
+/// between the school's two times) counts its first three from the window's
+/// start, when the things must be ready, and its last at its end. A due
+/// without an hour has the first two alone. `nights`: Health's, around now.
+pub fn dependant_reminders(tr: &Translator, now: &Zoned, tasks: &[Task], nights: &crate::quiet::Blocks, names: &Names) -> Vec<Reminder> {
+    let mut out = Vec::new();
+    let zone = now.time_zone().clone();
+    let stamp = now.timestamp().as_second();
+    for task in tasks.iter().filter(|t| t.dependant && !t.due.is_empty()) {
+        let steps: Vec<&Task> = crate::tasks::steps_of(tasks, &task.uid);
+        let Some(open) = unticked(task, &steps, names) else { continue };
+        let Some((day, end)) = asked_date(&task.due, &zone) else { continue };
+        let hour = |text: &str| text.contains('T').then(|| asked_date(text, &zone)).flatten().map(|(_, at)| at);
+        let due = hour(&task.due);
+        // When the things must be ready: its window's start, else its time.
+        let ready = due.map(|due| hour(&task.start).filter(|from| *from < due).unwrap_or(due));
+        let at = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(zone.clone()));
+        let day = ready.and_then(at).map_or(day, |z| z.date());
+        let on = |date: Date, hour: i8| date.at(hour, 0, 0, 0).to_zoned(zone.clone()).ok().map(|z| z.timestamp().as_second());
+        let sleeps = || nights.kept.iter().filter(|k| k.kind == "sleep");
+        let Some(eve) = day.yesterday().ok().and_then(|eve| on(eve, EVENING)) else { continue };
+        let Some(midday) = on(day, 12) else { continue };
+        // The night between the two days: the last that begins before midday, within the day.
+        let night = sleeps().filter(|k| k.end <= midday && k.end > midday - 86_400).max_by_key(|k| k.end);
+        let evening = night.map_or(eve, |n| eve.min(n.start - BEFORE_NIGHT));
+        let Some(morning) = night.map(|n| n.end).or_else(|| on(day, MORNING)) else { continue };
+        let mut moments: Vec<(&str, i64)> = vec![("evening", evening)];
+        match (ready, due) {
+            (Some(ready), Some(due)) => {
+                let soon = ready - SOON;
+                if morning < soon {
+                    moments.push(("morning", morning));
+                }
+                moments.extend([("soon", soon), ("now", due)]);
+            }
+            _ => moments.push(("morning", morning)),
+        }
+        // After its time, a day more: then it is over, and nothing is said of it.
+        let last = due.map_or(end, |due| due + 86_400);
+        let time = |seconds: i64| at(seconds).map(|z| z.strftime("%H:%M").to_string()).unwrap_or_default();
+        for (place, (step, from)) in moments.iter().enumerate() {
+            let until = moments.get(place + 1).map_or(last, |(_, next)| *next);
+            if until <= stamp || until <= *from {
+                continue;
+            }
+            let mut args = crate::i18n::args();
+            args.set("time", ready.map(time).unwrap_or_default());
+            args.set("in", in_text(tr, ready.unwrap_or(*from) - (*from).max(stamp)));
+            let words = match (*step, ready) {
+                ("evening", Some(_)) => "reminder-dependant-evening",
+                ("evening", None) => "reminder-dependant-tomorrow",
+                ("morning", Some(_)) => "reminder-dependant-morning",
+                ("morning", None) => "reminder-dependant-today",
+                ("soon", _) if ready.is_some_and(|r| r > stamp) => "reminder-dependant-soon",
+                // The window began, and its end has not come.
+                ("soon", _) => "reminder-dependant-from",
+                _ => "reminder-dependant-now",
+            };
+            let mut body = tr.text(words, Some(&args));
+            if !open.is_empty() {
+                let mut args = crate::i18n::args();
+                args.set("things", open.join(", "));
+                body = format!("{body} {}", tr.text("reminder-dependant-things", Some(&args)));
+            }
+            out.push(Reminder {
+                key: format!("dependant:{}:{}:{step}", task.uid, due.unwrap_or(end)),
+                kind: Kind::Dependant,
+                at: *from,
+                until,
+                title: task.title.clone(),
+                body,
+                target: crate::links::task_uri(&task.uid),
+                work: false,
+                starts: ready.or(due),
+                how: How::Stay,
+                ..Default::default()
+            });
+        }
+    }
+    out
+}
+
+/// The tasks someone depends on and their steps, from their files' text, for
+/// a phone's alarm clock (`gather_events`), marked as the whole list says
+/// (`tasks::mark_all_of`: a task given to someone else); the others left
+/// as they are, never parsed.
+fn dependant_tasks(files: &[(PathBuf, crate::vdir::Collection, String)], parse: &dyn Fn(&Path, &crate::vdir::Collection, &str) -> Option<Task>) -> Vec<Task> {
+    let mut out: Vec<Task> = files.iter().filter(|(_, _, text)| unfolded(text).contains(crate::tasks::DEPENDANT_CONCEPT)).filter_map(|(path, list, text)| parse(path, list, text)).collect();
+    let parents: Vec<String> = out.iter().map(|t| t.uid.clone()).filter(|uid| !uid.is_empty()).collect();
+    if parents.is_empty() {
+        return out;
+    }
+    for (path, list, text) in files.iter().filter(|(_, _, text)| text.contains("RELATED-TO")) {
+        let flat = unfolded(text);
+        if parents.iter().any(|p| flat.contains(&format!("RELTYPE=PARENT:{p}")) || flat.contains(&format!("RELATED-TO:{p}"))) {
+            out.extend(parse(path, list, text).filter(|t| t.parent().is_some_and(|p| parents.iter().any(|x| x == p)) && !parents.contains(&t.uid)));
         }
     }
     out
@@ -1367,6 +1554,10 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     let contracts = store.as_deref().and_then(|root| crate::contracts::Contracts::load(root).ok()).map(|c| c.list).unwrap_or_default();
     let money = books.as_ref().map(|b| Money { movements: &b.movements, aheads: &aheads });
     let mut reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    // What someone in your care depends on: its row alone holds it (`attention::Kind::Dependant`).
+    if tasks.iter().any(|t| t.dependant) {
+        reminders.extend(dependant_reminders(tr, now, &tasks, &blocks, &Names::of(config)));
+    }
     // The invoices due (design §14, step 5), and what the rules' engine told of the three dates before
     // they came back here, read as told.
     reminders.extend(by_presets(invoices_due(config, tr, now, &crate::invoice::all_in(&crate::invoice::folder())), config));
@@ -1401,6 +1592,12 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     let tasks = outing_tasks(&files, &events, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
     let mut reminders = event_reminders(config, tr, now, &events, &tasks);
     let mut holds = Holds::of(config, &mode, &blocks, stamp);
+    // What someone depends on, on a phone carried too, with Sioul away.
+    let mut needed = dependant_tasks(&files, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
+    if !needed.is_empty() {
+        crate::tasks::mark_all_of(&mut needed, &crate::tasks::lists_in(&pass), &pass);
+        reminders.extend(dependant_reminders(tr, now, &needed, &blocks, &Names::of(config)));
+    }
     // The waits over, told at their end with Sioul away too, held as `gather` holds them: a work
     // task's wait by what now is for, each task's for its own area on the devices for it.
     let waiting = if config.reminders.waits { wait_tasks(&files, &|path, list, text| crate::tasks::of_file(path, text, list, zone)) } else { Vec::new() };
@@ -2084,6 +2281,46 @@ mod tests {
         assert_eq!(wait_reminders(&config, &tr, &now, &tasks, |_| true), vec![mine]);
         let off: Config = toml::from_str("[reminders]\nwaits = false\n").unwrap();
         assert!(wait_reminders(&off, &tr, &now, &tasks, |_| true).is_empty(), "the switch holds");
+    }
+
+    /// The custody design's §6: what someone depends on is told the evening before, that morning,
+    /// half an hour before and at its time, naming each thing not ticked, and never once all is.
+    #[test]
+    fn what_someone_depends_on_presses_until_it_is_ticked() {
+        let tr = Translator::new("en");
+        let second = |t: &str| at(t).timestamp().as_second();
+        let night = |from: &str, to: &str| crate::needs::Kept { kind: "sleep", key: "sleep".into(), start: second(from), at: second(from), end: second(to), ..Default::default() };
+        let nights = crate::quiet::Blocks { kept: vec![night("2026-10-07T22:00", "2026-10-08T06:30")], sleep: true, night: true, ..Default::default() };
+        let names = Names { mine: vec!["Alex".into()], others: vec!["Sam".into()] };
+        let now = at("2026-10-07T12:00");
+        let notes = "The usual bag:\n- [ ] Sports kits\n- [x] Schoolbags\n- [-] Rain boots\nThis time:\n- [ ] The flute\nSam:\n- [ ] The helmet";
+        let bag = Task { dependant: true, notes: notes.into(), ..task("bag", "2026-10-08T08:30") };
+        let told = |t: &Task, now: &Zoned| dependant_reminders(&tr, now, std::slice::from_ref(t), &nights, &names);
+        let steps = told(&bag, &now);
+        assert_eq!(steps.iter().map(|r| r.at).collect::<Vec<_>>(), ["2026-10-07T19:00", "2026-10-08T06:30", "2026-10-08T08:00", "2026-10-08T08:30"].map(second), "{steps:?}");
+        assert_eq!(steps[0].body, "For tomorrow at 08:30. Not ticked: Sports kits, The flute.", "nothing counted, nothing of the other holder's");
+        assert!(steps[1].body.starts_with("For today at 08:30.") && steps[2].body.starts_with("08:30, in 30 minutes.") && steps[3].body.starts_with("It is time."), "{steps:?}");
+        assert!(steps.windows(2).all(|w| w[0].until == w[1].at && w[0].target == w[1].target), "one notice, replaced at each step");
+        // Not marked, done, or everything ticked: nothing.
+        assert!(told(&Task { dependant: false, ..bag.clone() }, &now).is_empty() && told(&Task { status: Status::Completed, ..bag.clone() }, &now).is_empty());
+        assert!(told(&Task { notes: "- [x] Kits\n- [-] Boots\nSam:\n- [ ] The helmet".into(), ..bag.clone() }, &now).is_empty(), "what is left is the other holder's");
+        // Without a list, the task itself; given to someone else, what stands under your name alone.
+        assert_eq!(told(&Task { notes: String::new(), ..bag.clone() }, &now)[0].body, "For tomorrow at 08:30.");
+        assert!(told(&Task { not_yours: true, ..bag.clone() }, &now).is_empty());
+        let theirs = Task { not_yours: true, notes: "- [ ] Kits\nalex:\n- [ ] The helmet".into(), ..bag.clone() };
+        assert_eq!(told(&theirs, &now)[0].body, "For tomorrow at 08:30. Not ticked: The helmet.");
+        // A drop-off's window: ready by its start, over at its end.
+        let window = Task { start: "2026-10-08T08:30".into(), due: "2026-10-08T16:30".into(), ..bag.clone() };
+        assert_eq!(told(&window, &now).iter().map(|r| r.at).collect::<Vec<_>>(), ["2026-10-07T19:00", "2026-10-08T06:30", "2026-10-08T08:00", "2026-10-08T16:30"].map(second));
+        assert!(told(&window, &at("2026-10-08T10:00"))[0].body.starts_with("From 08:30."));
+        // Without an hour, the evening and the morning alone.
+        assert_eq!(told(&Task { due: "2026-10-08".into(), ..bag.clone() }, &now).iter().map(|r| r.body.split(" Not").next().unwrap().to_string()).collect::<Vec<_>>(), ["For tomorrow.", "For today."]);
+        // Its row: through free time and do-not-disturb; in sleep only what falls then; in a pause its last steps alone.
+        let (evening, soon) = (&steps[0], &steps[2]);
+        assert!(evening.ready(evening.at, Wait::Free { until: i64::MAX }) && evening.ready(evening.at, Wait::Work));
+        assert!(!evening.ready(evening.at, Wait::Sleep { from: second("2026-10-07T18:00"), until: second("2026-10-08T06:30") }), "read at waking: the bag leaves later");
+        assert!(soon.ready(soon.at, Wait::Sleep { from: second("2026-10-07T22:00"), until: second("2026-10-08T09:00") }), "it leaves in the night");
+        assert!(!evening.ready(evening.at, Wait::Paused) && soon.ready(soon.at, Wait::Paused));
     }
 
     /// 15dw: a phone's alarm clock tells the waits with Sioul away, and

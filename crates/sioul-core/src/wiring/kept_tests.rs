@@ -496,6 +496,24 @@ fn a_rule_adds_a_journey_once() {
     let holds_one = crate::wiring::objects::holds_one;
     assert!(holds_one(&condition("serves", "exists", &[]), &read) && holds_one(&condition("journey-way", "is", &["bike"]), &read));
     assert!(!holds_one(&condition("serves", "exists", &[]), &item), "the appointment is no journey");
+    // Phase 30: its minutes kept for home and the workshop's place, once however often it is read,
+    // with nothing on another device's second look; off, nothing; Undo takes them out.
+    let placed = text.replace("SUMMARY:Workshop\r\n", "SUMMARY:Workshop\r\nLOCATION:Exemple Hall\\, 1 Example Street\r\n");
+    std::fs::write(&path, &placed).unwrap();
+    let kept = rule("r-keep", "event", "journey-planned", vec![], ("event", "keep-journey-time"), &[]);
+    let table = dir.join(crate::ways::FILE);
+    let mut memory = Memory::load(&dir.join("memory-ways.json"));
+    engine(&dir, "desk", vec![], vec![]).on_items(std::slice::from_ref(&read), &kinds_of(std::slice::from_ref(&read)), &mut Memory::load(&dir.join("memory-off.json")), &tr);
+    assert!(!table.exists(), "off: nothing kept");
+    let learnt = engine(&dir, "desk", vec![kept.clone()], vec![]).on_items(std::slice::from_ref(&read), &kinds_of(std::slice::from_ref(&read)), &mut memory, &tr);
+    let act = learnt.done.iter().map(|d| &d.act).find(|a| a.act == "way-kept").unwrap_or_else(|| panic!("{:?} {:?}", learnt.done, learnt.refused)).clone();
+    let ways = crate::ways::Ways::load(&table);
+    let pair = ways.pairs.keys().next().cloned().unwrap_or_default();
+    assert!(act.wrote && pair.contains(crate::ways::HOME) && pair.contains("exemple hall"), "{pair}");
+    assert_eq!((ways.minutes(&pair, crate::anchors::Way::Bike), ways.pairs.len()), (Some(20), 1));
+    let undone = Undoing { place: &engine(&dir, "desk", vec![], vec![]).place, places: None, find_list: &|_: &str| None, all_lists: &Vec::new, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(&act, &undone).unwrap());
+    assert!(crate::ways::Ways::load(&table).pairs.is_empty());
     // A journey on the same side asked again by another rule: refused, nothing written.
     let walk = rule("r-walk", "event", "is-made", vec![], ("event", "add-journey"), &[("way", "walk")]);
     let mut fresh = Memory::load(&dir.join("memory-2.json"));

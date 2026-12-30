@@ -1202,6 +1202,21 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     }
     assert_eq!(fields["id"], json!(id), "its id kept");
     assert!(said_about("changed the rotation “Zz the dog”").put_back(), "Undo");
+    // Its usual bag, off at first, refused empty or with a part it has not, made and turned off again.
+    assert_eq!(read().data["rotations"][0]["bag"], json!({ "on": false, "list": "", "items": [] }));
+    let list = call(&mut server, "add_calendar", json!({ "name": "Zz bag tasks", "account": "local", "events": false, "tasks": true }))["structuredContent"]["calendar"].as_str().unwrap_or_default().to_string();
+    for (bag, said) in [(json!({ "on": true }), "Nothing was changed"), (json!({ "colour": "red" }), "does not read"), (json!(true), "an object")] {
+        assert!(update(json!({ "rotation": id, "fields": { "bag": bag } })).is_err_and(|e| e.contains(said)), "{bag}");
+    }
+    let made = update(json!({ "rotation": id, "fields": { "bag": { "on": true, "items": ["Zz kits", "Zz flute"], "list": list } } }));
+    if let Err(refused) = &made {
+        assert!(refused.contains("called by a rule"), "{refused}");
+    } else {
+        let bag = read().data["rotations"][0]["bag"].clone();
+        assert_eq!((bag["on"].as_bool(), &bag["items"]), (Some(true), &json!(["Zz kits", "Zz flute"])));
+        update(json!({ "rotation": id, "fields": { "bag": { "on": false } } })).unwrap();
+        assert_eq!(read().data["rotations"][0]["bag"]["on"], json!(false));
+    }
     assert_eq!(read().data["rotations"][0]["fields"]["about"], json!("Zz children"), "put back");
     let _ = std::fs::remove_file(&path);
     for gone in [place.as_str(), mirror.as_str()] {
@@ -1211,4 +1226,31 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
     }
+}
+
+/// How long a way takes the person (mcp/travel.rs): said for them once, in the window's words with
+/// Undo, read back both ways of asking, taken off; no way of going said, no place, a wrong time refused.
+#[test]
+fn a_way_s_minutes_are_said_for_the_person() {
+    use super::super::travel::{travel, update_travel};
+    let _home = home_lock();
+    let dir = std::env::temp_dir().join(format!("sioul-mcp-travel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    std::fs::write(&path, "[travel]\nway = \"bike\"\n").unwrap();
+    let ask = |tool: fn(&crate::Session, &super::super::tools::Args) -> Result<super::super::tools::Answer, String>, asked: Value| tool(&session_on(&path), &super::super::tools::Args::of(asked.as_object().unwrap()));
+    let there = "3 Quorvelle Lane, Exampleton";
+    assert_eq!(ask(travel, json!({ "place": there })).unwrap().data, json!({ "way": "bike", "minutes": null, "said": null, "journeys": [] }));
+    let said = ask(update_travel, json!({ "place": there, "minutes": 35 })).unwrap();
+    assert_eq!(said.data, json!({ "way": "bike", "minutes": 35, "said": 35, "journeys": [], "changed": true }), "{}", said.text);
+    assert!(said.text.contains("35") && said.text.contains("Undo"), "{}", said.text);
+    assert_eq!(ask(update_travel, json!({ "place": there, "minutes": 35 })).unwrap().data["changed"], json!(false));
+    assert_eq!(ask(travel, json!({ "place": there, "way": "walk" })).unwrap().data["minutes"], json!(null), "another way of going");
+    assert_eq!(ask(update_travel, json!({ "place": there, "minutes": 0 })).unwrap().data["said"], json!(null));
+    for wrong in [json!({ "place": there }), json!({ "place": there, "minutes": 2000 }), json!({ "minutes": 5 }), json!({ "task": "nothing-of-that-uid", "minutes": 5 }), json!({ "place": there, "way": "boat", "minutes": 5 })] {
+        assert!(ask(update_travel, wrong.clone()).is_err(), "{wrong}");
+    }
+    std::fs::write(&path, "").unwrap();
+    assert!(ask(travel, json!({ "place": there })).is_err_and(|e| e.contains("travel.way")));
+    let _ = std::fs::remove_dir_all(&dir);
 }
