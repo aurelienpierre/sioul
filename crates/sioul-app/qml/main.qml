@@ -12,8 +12,9 @@
 // system puts them (TitleBar.qml); on a phone, it is at the bottom. No
 // badges, no counts in the title, no red; the system's dark mode is
 // followed. Everything works from the keyboard: Tab, Enter, Escape, Ctrl+1 to
-// Ctrl+9 and Ctrl+0 (the first ten places, in the menu's order: PlaceOrder.qml),
-// Ctrl+N (new), Ctrl+Z, F5
+// Ctrl+9 (the first nine places, in the menu's order: PlaceOrder.qml), Ctrl+0
+// (Settings), the next tab, place or region and the page's search
+// (WindowKeys.qml), Ctrl+N (new), Ctrl+Z, F5
 // (refresh), F9 (the places' names or their icons only). Whatever links lead
 // to (a task, a message, a note, an event, a contact) opens where it lives.
 // On a phone, or in a window as narrow, the places are pulled over the pages
@@ -359,13 +360,6 @@ SioulWindow {
     property var thingShown: null
 
     // The chain of ties from a thing, by its address (docs/tasks.md, "The chain of ties").
-    // The place at `index` in the menu's order (Ctrl+1 to Ctrl+0), when this device shows that many.
-    function goToPlace(index) {
-        const page = keyOrder.pageAt(index)
-        if (page >= 0)
-            window.page = page
-    }
-
     function openChain(uri) {
         if ((uri || "") === "")
             return
@@ -8917,52 +8911,24 @@ SioulWindow {
         enabled: window.thingShown !== null && (window.thingShown.uri || "") !== ""
         onActivated: window.openChain(window.thingShown.uri)
     }
-    // Ctrl+1 to Ctrl+0: the first ten places in the menu's order (PlaceOrder.qml).
+    // The places in the column's order, and the keys that go somewhere: a place, a tab, the
+    // page's search, the next region (WindowKeys.qml).
     PlaceOrder {
         id: keyOrder
 
         telephony: sioul.telephony === true
         features: sioul.features || ""
     }
-    Shortcut {
-        sequence: "Ctrl+1"
-        onActivated: window.goToPlace(0)
-    }
-    Shortcut {
-        sequence: "Ctrl+2"
-        onActivated: window.goToPlace(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+3"
-        onActivated: window.goToPlace(2)
-    }
-    Shortcut {
-        sequence: "Ctrl+4"
-        onActivated: window.goToPlace(3)
-    }
-    Shortcut {
-        sequence: "Ctrl+5"
-        onActivated: window.goToPlace(4)
-    }
-    Shortcut {
-        sequence: "Ctrl+6"
-        onActivated: window.goToPlace(5)
-    }
-    Shortcut {
-        sequence: "Ctrl+7"
-        onActivated: window.goToPlace(6)
-    }
-    Shortcut {
-        sequence: "Ctrl+8"
-        onActivated: window.goToPlace(7)
-    }
-    Shortcut {
-        sequence: "Ctrl+9"
-        onActivated: window.goToPlace(8)
-    }
-    Shortcut {
-        sequence: "Ctrl+0"
-        onActivated: window.goToPlace(9)
+    WindowKeys {
+        id: windowKeys
+
+        host: window
+        order: keyOrder
+        tabsInBar: barTabs
+        placesRegion: window.railShown || window.placesOpen ? places : null
+        cardRegion: cardHost
+        covered: window.compact && cardHost.open
+        statusRegion: titleBar.item || bottomLine.item
     }
     Shortcut {
         sequence: "Ctrl+N"
@@ -9000,6 +8966,7 @@ SioulWindow {
         id: frame
 
         host: window
+        keys: windowKeys
         anchors.fill: parent
         color: theme.background
 

@@ -16,10 +16,14 @@ Rectangle {
 
     // The window: its `backTaken()`, true when it went back from something.
     required property var host
+    // The window's keys (WindowKeys.qml): a digit's key that nothing took, whatever its layout writes, chooses a place.
+    property var keys: null
 
     focus: true
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Back && frame.host.backTaken())
+            event.accepted = true
+        else if (frame.keys && frame.keys.byPlace(event))
             event.accepted = true
     }
 }

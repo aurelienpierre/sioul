@@ -38,7 +38,12 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 
 | Keys | What they do |
 |---|---|
-| ++ctrl+1++ to ++ctrl+9++, ++ctrl+0++ | the first ten places, in the column's order: Porch, Health, Projects, Mail, Texts, Agenda, Tasks, Contacts, Notes, Papers (a place whose feature is turned off is left out, and those after it move up); each key shows with its place's name |
+| ++ctrl+1++ to ++ctrl+9++ | the first nine places, in the column's order: Porch, Health, Projects, Mail, Texts, Agenda, Tasks, Contacts, Notes (a place whose feature is turned off is left out, and those after it move up); each key shows with its place's name. The keys are those of the row of digits, whatever they write on your keyboard |
+| ++ctrl+0++ | Settings |
+| ++ctrl+page-up++, ++ctrl+page-down++ | The place above, the place below |
+| ++ctrl+tab++, ++ctrl+shift+tab++ | The page's next tab, the one before |
+| ++f6++, ++shift+f6++ | From one part of the window to the next, or back: the places, the top of the page, the page, the card, the status line; each gives the keyboard back where it was |
+| ++ctrl+f++ | The page's search; Down goes from it into the list |
 | ++ctrl+n++ | New ▾ |
 | ++ctrl+g++ | The chain of ties of the thing open ([Ties](ties.md)) |
 | ++ctrl+z++ | Undo, while it is offered |

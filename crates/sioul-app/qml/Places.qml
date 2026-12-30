@@ -132,7 +132,7 @@ Item {
                 id: placesRepeater
 
                 // In the menu's order (PlaceOrder.qml), which the keys Ctrl+1
-                // to Ctrl+0 follow: Porch, Health, Projects, Mail, Texts…;
+                // to Ctrl+9 follow: Porch, Health, Projects, Mail, Texts…;
                 // Texts on a computer (TextsPage.qml, which says how to turn
                 // texts on when they are not read here yet), a phone having
                 // its own SMS app; Bookmarks on computers (BookmarksPage.qml).
@@ -149,7 +149,7 @@ Item {
                     theme: column.theme
                     iconName: placeButton.modelData.iconName
                     name: placeOrder.said(placeButton.modelData.name, column.sioul)
-                    // The first ten places' keys, by their place in the menu.
+                    // The first nine places' keys, by their place in the menu.
                     keys: placeOrder.keyAt(placeButton.index)
                     named: column.named
                     place: true
@@ -279,7 +279,7 @@ Item {
             spacing: footGrid.row ? 4 : 2
 
             Repeater {
-                model: [{ page: 11, name: "ui-accounts", iconName: "user-identity" }, { page: 19, name: "ui-rules", iconName: "run-build" }, { page: 12, name: "ui-parameters", iconName: "settings-configure" }]
+                model: [{ page: 11, name: "ui-accounts", iconName: "user-identity" }, { page: 19, name: "ui-rules", iconName: "run-build" }, { page: 12, name: "ui-parameters", iconName: "settings-configure", keys: "Ctrl+0" }]
 
                 delegate: RailButton {
                     id: sioulButton
@@ -291,6 +291,7 @@ Item {
                     theme: column.theme
                     iconName: sioulButton.modelData.iconName
                     name: column.sioul.text(sioulButton.modelData.name)
+                    keys: sioulButton.modelData.keys || ""
                     place: true
                     current: column.window.page === sioulButton.modelData.page
                     sayTip: column.window.sayRailTip

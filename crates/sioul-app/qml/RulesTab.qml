@@ -64,6 +64,8 @@ ColumnLayout {
     required property var theme
     // The window, for the status line's "Show it" (RulesPage.qml); none in a test without one.
     property var window: null
+    // The page's search, which Ctrl+F goes to (WindowKeys.qml).
+    readonly property Item pageSearch: searchField
 
     // What `rulesView` gives: {rows: [{id, kind, on, switchable, when, whenKey, whenOrder, conditions, then,
     // thenKey, thenName, mark, markText, sentence, problem, unknown, rule, open, openText, lately}],

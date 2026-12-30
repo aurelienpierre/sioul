@@ -5,7 +5,7 @@
 // and a hardware keyboard is attached (`sioul.keyboard`): on a computer, on
 // a tablet with its keyboard, touch screen or not; never on a phone or a
 // tablet without one, held upright or sideways, however wide (16 October
-// 2026: "Ctrl+1 to Ctrl+0 places…" on a phone held sideways, 2400 pixels
+// 2026: "Ctrl+1 to Ctrl+9 places…" on a phone held sideways, 2400 pixels
 // wide). Run by tools/qml-test.sh.
 
 import QtQuick
@@ -23,7 +23,7 @@ Item {
         property bool keyboard: true
 
         function text(key) {
-            return key === "ui-keys" ? "Ctrl+1 to Ctrl+0 places · Ctrl+N new · Ctrl+Z undo · F5 refresh" : key
+            return key === "ui-keys" ? "Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh" : key
         }
     }
 
@@ -86,7 +86,7 @@ Item {
         function test_a_computer_shows_the_keys_when_the_line_has_room() {
             onComputer.room = true
             verify(onComputer.visible)
-            compare(onComputer.text, "Ctrl+1 to Ctrl+0 places · Ctrl+N new · Ctrl+Z undo · F5 refresh")
+            compare(onComputer.text, "Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh")
             onComputer.room = false
             verify(!onComputer.visible)
             onComputer.room = true

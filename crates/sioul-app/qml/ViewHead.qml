@@ -96,6 +96,8 @@ ColumnLayout {
     // The line the list starts under: its y in the head, the same whatever it shows.
     readonly property alias toolsLine: toolsLine
     readonly property alias searchField: searchField
+    // The page's search, which Ctrl+F goes to (WindowKeys.qml).
+    readonly property Item pageSearch: searchField
     readonly property alias filtersSheet: sheet
 
     signal searched(string words)
@@ -105,6 +107,23 @@ ColumnLayout {
     signal letGo
     signal selectEverything
     signal stopRecording
+
+    // The keyboard to the first control after the head: the list's first row.
+    function leave() {
+        let at = searchField
+        for (let i = 0; i < 100; ++i) {
+            at = at.nextItemInFocusChain(true)
+            if (!at || at === searchField)
+                return
+            let within = at
+            while (within && within !== head)
+                within = within.parent
+            if (!within) {
+                at.forceActiveFocus(Qt.TabFocusReason)
+                return
+            }
+        }
+    }
 
     spacing: 8
 
@@ -206,6 +225,8 @@ ColumnLayout {
                 leftPadding: 32
                 Accessible.name: head.sioul.text("ui-search")
                 onTextEdited: head.searched(searchField.text)
+                // Down: out of the head, into what was searched.
+                Keys.onDownPressed: head.leave()
                 // This Escape is the field's, before the card's or the page's beside it.
                 Keys.onShortcutOverride: event => {
                     if (event.key === Qt.Key_Escape && searchField.text !== "")

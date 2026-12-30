@@ -613,7 +613,7 @@ ui-no-accounts = No account yet: add the first one in “Add an account”.
 ui-accounts-reading = Reading your accounts…
 ui-watching = Waiting for new mail.
 ui-no-budgets = No budgets yet: add one here. Sioul keeps them among its own lists, in sioul-budgets.toml.
-ui-keys = Ctrl+1 to Ctrl+0 places · Ctrl+N new · Ctrl+Z undo · F5 refresh
+ui-keys = Ctrl+1 to Ctrl+9 places · Ctrl+0 settings · Ctrl+N new · Ctrl+Z undo · F5 refresh
 
 ## Budgets, itemized.
 fig-so-far = So far

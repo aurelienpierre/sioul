@@ -50,6 +50,7 @@ fn main() {
         "qml/ActionFolds.qml",
         "qml/ActsOff.qml",
         "qml/BackFrame.qml",
+        "qml/WindowKeys.qml",
         "qml/RailButton.qml",
         "qml/Places.qml",
         "qml/PlaceOrder.qml",

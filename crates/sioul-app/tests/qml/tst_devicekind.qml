@@ -128,15 +128,15 @@ Item {
         }
 
         // The menu's order (the owner's word of 4 December 2026): Projects third, the
-        // umbrella of what follows; Ctrl+1 to Ctrl+0 are the first ten places
+        // umbrella of what follows; Ctrl+1 to Ctrl+9 are the first nine places
         // as drawn, the others have no key.
         function test_the_places_in_the_menus_order() {
             const places = createTemporaryObject(placesComponent, root)
             compare(names(places).join(" "), "ui-porch ui-health ui-projects ui-mail texts-page-title ui-agenda ui-tasks ui-contacts ui-notes ui-papers ui-sites ui-bookmarks ui-letters ui-time ui-budgets ui-supplies ui-clients")
             compare(places.repeater.itemAt(0).keys, "Ctrl+1")
             compare(places.repeater.itemAt(2).keys, "Ctrl+3", "Projects")
-            compare(places.repeater.itemAt(9).keys, "Ctrl+0", "Papers, the tenth")
-            compare(places.repeater.itemAt(10).keys, "", "Sites, the eleventh, has none")
+            compare(places.repeater.itemAt(8).keys, "Ctrl+9", "Notes, the ninth")
+            compare(places.repeater.itemAt(9).keys, "", "Papers, the tenth, has none: Ctrl+0 opens Settings")
         }
 
         // A place far down the list, Clients the last, comes into view chosen: as the drawer opens on a

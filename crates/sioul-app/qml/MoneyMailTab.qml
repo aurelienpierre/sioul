@@ -25,6 +25,8 @@ Item {
     required property var sioul
     required property var theme
     required property var window
+    // The page's search, which Ctrl+F goes to (WindowKeys.qml).
+    readonly property Item pageSearch: search
     // What the filters ask: {text, from, to, address, account, budget, tied, way, at_least, at_most, kind}.
     property var asked: ({ text: "", from: "", to: "", address: "", account: "", budget: "", tied: null, way: "", at_least: null, at_most: null, kind: "" })
     // The last page's answer without its rows.

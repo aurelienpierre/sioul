@@ -28,6 +28,8 @@ Item {
 
     // Month and day names in Sioul's language, not the system's.
     readonly property var locale: Qt.locale(page.sioul.text("qt-locale"))
+    // The grids' search, which Ctrl+F goes to (WindowKeys.qml); « Liste » has its head's.
+    readonly property Item pageSearch: gridSearch
     // Read while shown: a page out of sight keeps what it showed, and reads
     // again when it comes back; results landing meanwhile cost nothing.
     property string agendaText: ""

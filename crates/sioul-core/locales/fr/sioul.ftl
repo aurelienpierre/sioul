@@ -636,7 +636,7 @@ ui-no-accounts = Pas encore de compte : ajoutez le premier dans « Ajouter u
 ui-accounts-reading = Lecture de vos comptes…
 ui-watching = En attente de nouveaux courriels.
 ui-no-budgets = Pas encore de budgets : ajoutez-en un ici. Sioul les garde parmi ses propres listes, dans sioul-budgets.toml.
-ui-keys = Ctrl+1 à Ctrl+0 lieux · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
+ui-keys = Ctrl+1 à Ctrl+9 lieux · Ctrl+0 paramètres · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
 
 ## Les budgets, détaillés.
 fig-so-far = Jusqu’ici

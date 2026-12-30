@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The order of the places, the one list the column of places (Places.qml)
-// draws and the keys Ctrl+1 to Ctrl+0 follow (main.qml): Porch, Health,
+// draws and the keys Ctrl+1 to Ctrl+9 follow (WindowKeys.qml): Porch, Health,
 // Projects (the umbrella of what follows), Mail, Texts, Agenda, Tasks,
 // Contacts, Notes, Papers, Sites, Bookmarks, Letters, Time, Budgets,
 // Supplies, and Clients last, under the word you call them (`said`). Rules are not
@@ -73,9 +73,9 @@ QtObject {
     // The places this device shows, in that order.
     readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true) && order.hidden.indexOf(place.name) < 0)
 
-    // The key of the place at `index` among those shown: Ctrl+1 to Ctrl+9, then Ctrl+0; "" past the tenth.
+    // The key of the place at `index` among those shown: Ctrl+1 to Ctrl+9 (Ctrl+0 is Settings); "" past the ninth.
     function keyAt(index) {
-        return index >= 0 && index < 10 ? "Ctrl+" + (index + 1) % 10 : ""
+        return index >= 0 && index < 9 ? "Ctrl+" + (index + 1) : ""
     }
     // The page of the place at `index` among those shown, -1 when there is none.
     function pageAt(index) {
