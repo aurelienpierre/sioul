@@ -314,8 +314,8 @@ msgstr "Chaque bloc est une règle de la page [Règles](rules.md), et cette fich
 
 #. paragraph
 #: docs/guide/projects.md:94
-msgid "The routes a project had before rules show as blocks too. Once every device that shares your rules runs this version, they become rules by themselves, said once with **Undo**, which keeps them routes; until then, the first change you make to one turns that project's routes into rules, all at once and with one **Undo**, as **Convert** does on the Rules page ([Older settings become rules](rules.md#older-settings))."
-msgstr "Les règles qu’un projet avait avant la page Règles se montrent en blocs elles aussi. Une fois que chaque appareil qui partage vos règles a cette version, elles deviennent des règles d’elles-mêmes, dit une fois avec **Annuler**, qui les garde en routes ; d’ici là, le premier changement que vous faites à l’une d’elles change toutes celles de ce projet en règles de la page, d’un coup et avec un seul **Annuler**, comme le fait **Convertir** sur la page Règles ([Les anciens réglages deviennent des règles](rules.md#older-settings))."
+msgid "The routes a project had before rules show as blocks too. The first change you make to one turns that project's routes into rules, all at once and with one **Undo**, as **Convert** does on the Rules page ([Older settings become rules](rules.md#older-settings))."
+msgstr "Les règles qu’un projet avait avant la page Règles se montrent en blocs elles aussi. Le premier changement que vous faites à l’une d’elles change toutes celles de ce projet en règles de la page, d’un coup et avec un seul **Annuler**, comme le fait **Convertir** sur la page Règles ([Les anciens réglages deviennent des règles](rules.md#older-settings))."
 
 #. paragraph
 #: docs/guide/projects.md:96
