@@ -140,7 +140,7 @@ fn addresses_asked(s: &Session, key: &str, given: &[String], was: &[String]) -> 
 
 /// The lines a card's fields are read from, or that Sioul writes itself:
 /// every other line is given as it is (`other_lines`).
-const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", "GEO", "FBURL", "CALURI", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
+const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", "GEO", "FBURL", "CALURI", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER, opening::CLOSED];
 
 /// The card's other lines as written (another program's, vCard 4.0's
 /// GENDER or RELATED…), its picture's left out: kept byte for byte by every write.
@@ -327,7 +327,10 @@ fn hours_asked(was: Option<&Value>, value: &Value) -> Result<CardHours, String> 
     if note.chars().count() > opening::MOST_NOTE {
         return Err(format!("“hours.note” holds at most {} characters.", opening::MOST_NOTE));
     }
-    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, other: set(given.other, "other")?, extra: given.extra }.folded())
+    if given.closed.len() > opening::MOST_CLOSED {
+        return Err(format!("“hours.closed” holds at most {} closures: leave out those that are over.", opening::MOST_CLOSED));
+    }
+    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, other: set(given.other, "other")?, closed: opening::closures(given.closed), extra: given.extra }.folded())
 }
 
 /// What a card's `fields` ask (`given`, over `record` as the agent read it,

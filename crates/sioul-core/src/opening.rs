@@ -14,9 +14,12 @@
 //! X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20:Mo-Fr 09:00-12:00\,14:00-17:00\; PH off
 //! X-SIOUL-PHONE-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20:Mo-Th 09:00-12:00
 //! X-SIOUL-HOURS-NOTE:Closed in August
+//! X-SIOUL-CLOSED:2026 Dec 24 off\; 2026 Dec 28-2027 Jan 02 off
 //! ```
 //!
-//! The phone's hours only when they differ; the free line for what Sioul
+//! The days it is closed besides (`CLOSED`, whole days with their year) are a
+//! line of their own: hours looked up again never lose them, and they close
+//! the counter and the phone alike. The phone's hours only when they differ; the free line for what Sioul
 //! cannot count (seasons, appointments): shown, never computed. Other
 //! programs keep these lines as they keep any `X-` property; an older Sioul
 //! keeps them untouched when it writes the card (`contacts::apply` changes
@@ -63,6 +66,10 @@ pub const PAGE: &str = "X-SIOUL-PAGE";
 /// directory's beside hours you typed): shown beside them, never counted,
 /// until you follow them instead (decided 15 December 2026).
 pub const OTHER: &str = "X-SIOUL-OTHER-HOURS";
+
+/// The days it is closed besides its hours, each a day or a run of days with
+/// their year, in OpenStreetMap's syntax: "2026 Dec 24 off; 2026 Dec 28-2027 Jan 02 off".
+pub const CLOSED: &str = "X-SIOUL-CLOSED";
 
 /// Hours typed by the person.
 pub const TYPED: &str = "typed";
@@ -187,6 +194,86 @@ pub fn web_page(text: &str) -> bool {
     text.to_ascii_lowercase().starts_with("https://") && !text.contains(char::is_whitespace) && text.len() < 500
 }
 
+/// Whole days an office is closed besides its hours, the first and the last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "ClosureSaid")]
+pub struct Closure {
+    pub from: Date,
+    pub to: Date,
+}
+
+/// A closure as it is given: one day alone says no last day.
+#[derive(Deserialize)]
+struct ClosureSaid {
+    from: Date,
+    #[serde(default)]
+    to: Option<Date>,
+}
+
+impl TryFrom<ClosureSaid> for Closure {
+    type Error = String;
+
+    fn try_from(said: ClosureSaid) -> Result<Closure, String> {
+        let closure = Closure { from: said.from, to: said.to.unwrap_or(said.from) };
+        if closure.to < closure.from { Err(format!("closed from {} to {}: the last day comes before the first", closure.from, closure.to)) } else { Ok(closure) }
+    }
+}
+
+impl Closure {
+    pub fn holds(&self, date: Date) -> bool {
+        self.from <= date && date <= self.to
+    }
+
+    /// In OpenStreetMap's syntax: "2026 Dec 24 off", "2026 Dec 28-2027 Jan 02 off".
+    pub fn written(&self) -> String {
+        let day = |d: Date| format!("{} {} {:02}", d.year(), capitalised(MONTHS[usize::from(d.month().unsigned_abs()) - 1]), d.day());
+        if self.from == self.to { format!("{} off", day(self.from)) } else { format!("{}-{} off", day(self.from), day(self.to)) }
+    }
+
+    /// One rule read as days closed: a day with its year, or a run of days
+    /// (its last day may leave out the year or the month it shares with the
+    /// first), then `off` or `closed`. None for anything else: a month alone,
+    /// a day every year, hours.
+    pub fn read(rule: &str) -> Option<Closure> {
+        let lower = rule.trim().to_lowercase();
+        let days = lower.strip_suffix("off").or_else(|| lower.strip_suffix("closed"))?;
+        if !days.ends_with(char::is_whitespace) {
+            return None;
+        }
+        let (first, last) = days.split_once('-').map_or((days, None), |(a, b)| (a, Some(b)));
+        let date = |year: &str, month: &str, day: &str| -> Option<Date> {
+            let year = Some(year).filter(|y| y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit()))?;
+            let month = MONTHS.iter().position(|m| *m == month)? + 1;
+            let day = Some(day).filter(|d| d.len() <= 2 && d.bytes().all(|b| b.is_ascii_digit()))?;
+            Date::new(year.parse().ok()?, i8::try_from(month).ok()?, day.parse().ok()?).ok()
+        };
+        let words = |text: &str| text.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        let first = words(first);
+        let [year, month, day] = first.as_slice() else { return None };
+        let from = date(year, month, day)?;
+        let to = match last.map(words) {
+            None => from,
+            Some(last) => match last.as_slice() {
+                [d] => date(year, month, d)?,
+                [m, d] => date(year, m, d)?,
+                [y, m, d] => date(y, m, d)?,
+                _ => return None,
+            },
+        };
+        (from <= to).then_some(Closure { from, to })
+    }
+}
+
+/// At most this many closures are kept on a card.
+pub const MOST_CLOSED: usize = 100;
+
+/// Closures in order, each once.
+pub fn closures(mut list: Vec<Closure>) -> Vec<Closure> {
+    list.sort();
+    list.dedup();
+    list
+}
+
 /// What a card says of its hours: when it is open, when it answers the
 /// phone (only when that differs), and the free line.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,6 +289,9 @@ pub struct CardHours {
     /// with their source, never counted (`followed` never reads them).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other: Option<Hours>,
+    /// The days it is closed besides (`X-SIOUL-CLOSED`), the counter and the phone alike.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<Closure>,
     /// The text of a second line of the same name (a card merged from two,
     /// another program's): the first counts; these go to the free line at
     /// the next save by the person (`folded`), never lost unseen.
@@ -218,7 +308,18 @@ impl CardHours {
         let text = |l: &String| crate::lines::unescape(crate::lines::value(l)).trim().to_string();
         let hours = |name: &'static str| all(name).next().map(|l| Hours::of_line(l)).filter(|h| !h.value.is_empty());
         let extra: Vec<String> = [OPEN, PHONE, NOTE].into_iter().flat_map(|name| all(name).skip(1).map(text)).filter(|t| !t.is_empty()).map(|t| cut(&t, MOST_NOTE)).collect();
-        CardHours { open: hours(OPEN), phone: hours(PHONE), note: all(NOTE).next().map(text).map(|t| cut(&t, MOST_NOTE)).unwrap_or_default(), other: hours(OTHER), extra }
+        // A part of the line that is no day closed is another program's: it goes to the free line, never lost unseen.
+        let mut extra = extra;
+        let mut closed = Vec::new();
+        for text in all(CLOSED).map(text) {
+            for rule in split_rules(&text).into_iter().map(str::trim).filter(|r| !r.is_empty()) {
+                match Closure::read(rule) {
+                    Some(closure) => closed.push(closure),
+                    None => extra.push(cut(rule, MOST_NOTE)),
+                }
+            }
+        }
+        CardHours { open: hours(OPEN), phone: hours(PHONE), note: all(NOTE).next().map(text).map(|t| cut(&t, MOST_NOTE)).unwrap_or_default(), other: hours(OTHER), closed: closures(closed), extra }
     }
 
     /// The same, the text of its second lines added to the free line (each
@@ -234,7 +335,7 @@ impl CardHours {
 
     /// Nothing at all: no hours, no free line.
     pub fn is_empty(&self) -> bool {
-        self.open.is_none() && self.phone.is_none() && self.note.trim().is_empty() && self.other.is_none() && self.extra.is_empty()
+        self.open.is_none() && self.phone.is_none() && self.note.trim().is_empty() && self.other.is_none() && self.closed.is_empty() && self.extra.is_empty()
     }
 
     /// Whether it holds hours Sioul counts, for a call or not.
@@ -249,7 +350,12 @@ impl CardHours {
         phone.or_else(|| self.open.as_ref().filter(|h| h.counts()).map(|h| (h, false)))
     }
 
-    /// Its lines on a card, in this order: open, phone, the free line.
+    /// The days closed that go with `hours`, one of its sets: the card's own, and those its value says.
+    pub fn closed_with(&self, hours: &Hours) -> Vec<Closure> {
+        closures(self.closed.iter().copied().chain(hours.read().closed).collect())
+    }
+
+    /// Its lines on a card, in this order: open, phone, the free line, another source's hours, the days closed.
     pub fn lines(&self) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(open) = self.open.as_ref().filter(|h| !h.value.trim().is_empty()) {
@@ -264,13 +370,17 @@ impl CardHours {
         if let Some(other) = self.other.as_ref().filter(|h| !h.value.trim().is_empty()) {
             out.push(other.line(OTHER));
         }
+        if !self.closed.is_empty() {
+            let days: Vec<String> = self.closed.iter().map(Closure::written).collect();
+            out.push(format!("{CLOSED}:{}", crate::lines::escape(&days.join("; "))));
+        }
         out
     }
 
     /// Whether a card's line is one of these.
     pub fn is_line(line: &str) -> bool {
         let name = crate::lines::name(line);
-        name == OPEN || name == PHONE || name == NOTE || name == OTHER
+        name == OPEN || name == PHONE || name == NOTE || name == OTHER || name == CLOSED
     }
 }
 
@@ -304,6 +414,8 @@ pub struct Parsed {
     /// a comment without its quotes ("by appointment"). A value Sioul does
     /// not count at all is here whole (cut at `MOST_HOURS`), and counts as no hours.
     pub rest: Vec<String>,
+    /// The days it says are closed, with their year ("2026 Dec 24 off").
+    pub closed: Vec<Closure>,
     /// Why it counts none of it, when there is more to say (`DOUBT_DI`,
     /// `DOUBT_LONG`); "" otherwise.
     pub doubt: &'static str,
@@ -401,11 +513,13 @@ fn weekdays_or_hours(word: &str) -> bool {
     lower == "24/7" || days_of(word).is_some() || (lower.starts_with(|c: char| c.is_ascii_digit()) && !selector(&lower))
 }
 
+/// The syntax's months, lower case, January first.
+const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
 /// One of the syntax's selectors Sioul does not count (lower case): a month
 /// ("aug", "jul-aug", "dec 25" starts so), a week, a year, Easter, school
 /// holidays, the sun's hours, the nth weekday of a month (`mo[1]`).
 fn selector(lower: &str) -> bool {
-    const MONTHS: &[&str] = &["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
     let year = |w: &str| w.len() == 4 && w.chars().all(|c| c.is_ascii_digit());
     MONTHS.iter().any(|m| lower.strip_prefix(m).is_some_and(|after| after.is_empty() || after.starts_with(['-', ',']) || after.starts_with(|c: char| c.is_ascii_digit())))
         || ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"].contains(&lower)
@@ -517,7 +631,8 @@ fn di_in_doubt(text: &str) -> bool {
 /// the hours it names ("Mo-Fr 08:00-18:00; Mo-Fr 12:00-14:00 off": a lunch
 /// break); `open` changes nothing; `PH off` says public holidays are closed,
 /// `PH` with hours that they are open, `PH` in a list of days counts those
-/// days. A rule that selects by what Sioul does not count (a month, a week,
+/// days; a day with its year, or a run of them, `off` closes those days
+/// (`Parsed::closed`). A rule that selects by what Sioul does not count (a month, a week,
 /// sunrise) goes to `rest`, as written; a rule of weekdays and hours it
 /// cannot count, a value too long or a "di" in doubt make the whole value
 /// uncounted, kept whole in `rest`: never half read, never guessed. A value
@@ -528,7 +643,7 @@ pub fn parse(text: &str) -> Parsed {
     if text.is_empty() {
         return out;
     }
-    let uncounted = |doubt: &'static str| Parsed { windows: Vec::new(), holidays_off: true, holidays_said: false, rest: vec![cut(text, MOST_HOURS)], doubt };
+    let uncounted = |doubt: &'static str| Parsed { windows: Vec::new(), holidays_off: true, holidays_said: false, rest: vec![cut(text, MOST_HOURS)], closed: Vec::new(), doubt };
     if text.chars().count() > MOST_HOURS {
         return uncounted(DOUBT_LONG);
     }
@@ -546,6 +661,10 @@ pub fn parse(text: &str) -> Parsed {
     for rule in split_rules(main) {
         let rule = rule.trim();
         if rule.is_empty() {
+            continue;
+        }
+        if let Some(closure) = Closure::read(rule) {
+            out.closed.push(closure);
             continue;
         }
         let (segments, comment) = match rule_of(rule) {
@@ -716,10 +835,12 @@ fn capitalised(word: &str) -> String {
 
 /// A value as Sioul writes it, and the free line's part of it: what it
 /// counts in OpenStreetMap's syntax, `PH off` when public holidays are
-/// closed; what it does not, joined by "; " for the free line.
+/// closed, the days closed after them; what it does not, joined by "; " for the free line.
 pub fn tidied(text: &str) -> (String, String) {
     let parsed = parse(text);
-    (written(&parsed.windows, parsed.holidays_off), parsed.rest.join("; "))
+    let mut parts = vec![written(&parsed.windows, parsed.holidays_off)];
+    parts.extend(parsed.closed.iter().map(Closure::written));
+    (parts.join("; "), parsed.rest.join("; "))
 }
 
 /// The public holidays Sioul knows, from `from` to `until` (Settings ▸ Hours:
@@ -825,22 +946,47 @@ pub enum Whose {
 pub struct Followed {
     pub windows: Vec<AdminWindow>,
     pub holidays_off: bool,
+    /// The days it is closed besides (`CardHours::closed_with`).
+    pub closed: Vec<Closure>,
     pub whose: Whose,
 }
 
 impl Followed {
+    /// Whether it stays shut on `date` whatever its week says: a public
+    /// holiday it keeps, or a day its card says it is closed.
+    pub fn shut_on(&self, holidays: &BTreeSet<Date>, date: Date) -> bool {
+        (self.holidays_off && holidays.contains(&date)) || self.closed.iter().any(|c| c.holds(date))
+    }
+
+    /// Those of `holidays` it is shut on, and the days its card says closed
+    /// from `from` on for `days` days: what the readers of hours take as closed.
+    fn shut(&self, holidays: &BTreeSet<Date>, from: Date, days: i64) -> BTreeSet<Date> {
+        let mut shut = if self.holidays_off { holidays.clone() } else { BTreeSet::new() };
+        shut.extend((0..days).filter_map(|d| from.checked_add(jiff::Span::new().days(d)).ok()).filter(|date| self.closed.iter().any(|c| c.holds(*date))));
+        shut
+    }
+
     /// Open at `now`: until when.
     pub fn open_until(&self, holidays: &BTreeSet<Date>, now: &Zoned) -> Option<Zoned> {
-        open_until(&self.windows, self.holidays_off, holidays, now)
+        // From yesterday: hours past midnight opened then.
+        let from = now.date().yesterday().unwrap_or(now.date());
+        open_until(&self.windows, true, &self.shut(holidays, from, 2), now)
     }
 
+    /// When it opens next: within the coming fortnight, or the fortnight after
+    /// the closure `now` is in ends.
     pub fn next_opening(&self, holidays: &BTreeSet<Date>, now: &Zoned) -> Option<Zoned> {
-        next_opening(&self.windows, self.holidays_off, holidays, now)
+        let shut = self.shut(holidays, now.date(), 16);
+        next_opening(&self.windows, true, &shut, now).or_else(|| {
+            let end = self.closed.iter().filter(|c| c.holds(now.date())).map(|c| c.to).max()?;
+            let after = end.tomorrow().ok()?.to_zoned(now.time_zone().clone()).ok()?;
+            next_opening(&self.windows, true, &self.shut(holidays, after.date(), 16), &after.checked_sub(jiff::Span::new().seconds(1)).ok()?)
+        })
     }
 
-    /// Its spans on `date`, a public holiday closed.
+    /// Its spans on `date`, a public holiday and a day closed with none.
     pub fn spans_on(&self, holidays: &BTreeSet<Date>, date: Date, zone: &jiff::tz::TimeZone) -> Vec<(Zoned, Zoned)> {
-        if self.holidays_off && holidays.contains(&date) {
+        if self.shut_on(holidays, date) {
             return Vec::new();
         }
         window::spans_on(&self.windows, date, zone)
@@ -858,7 +1004,7 @@ impl Followed {
 pub fn hours_for(task: &crate::tasks::Task, cards: &Cards, usual: &[AdminWindow]) -> Followed {
     let own = window::parse_ranges(&task.office_times);
     if !own.is_empty() {
-        return Followed { windows: own, holidays_off: true, whose: Whose::Own };
+        return Followed { windows: own, holidays_off: true, closed: Vec::new(), whose: Whose::Own };
     }
     let call = task.kind == "call";
     let place = task.place.contact.trim();
@@ -868,18 +1014,18 @@ pub fn hours_for(task: &crate::tasks::Task, cards: &Cards, usual: &[AdminWindow]
         && let Some((hours, phone)) = office.hours.followed(false)
     {
         let parsed = hours.read();
-        return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
+        return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), closed: office.hours.closed_with(hours), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
     }
     for office in task.contacts.iter().filter_map(|c| cards.get(&c.uri)) {
         if let Some((hours, phone)) = office.hours.followed(call) {
             let parsed = hours.read();
-            return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
+            return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), closed: office.hours.closed_with(hours), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
         }
     }
     if !place.is_empty() && !call {
-        return Followed { windows: whole_week(), holidays_off: false, whose: Whose::Unknown };
+        return Followed { windows: whole_week(), holidays_off: false, closed: Vec::new(), whose: Whose::Unknown };
     }
-    Followed { windows: usual.to_vec(), holidays_off: true, whose: Whose::Usual }
+    Followed { windows: usual.to_vec(), holidays_off: true, closed: Vec::new(), whose: Whose::Usual }
 }
 
 /// Every day, all day: what a place whose hours are unknown holds back (nothing).
@@ -945,7 +1091,8 @@ pub fn now_line(followed: &Followed, holidays: &BTreeSet<Date>, now: &Zoned, off
         return say(&format!("{lead}open"), &[("time", clock(&until))]);
     }
     let holiday = followed.holidays_off && holidays.contains(&now.date()) && window::open_day(&followed.windows, now.date());
-    let closed = if holiday { format!("{lead}closed-holiday") } else { format!("{lead}closed") };
+    let away = followed.closed.iter().any(|c| c.holds(now.date())) && window::open_day(&followed.windows, now.date());
+    let closed = if away { format!("{lead}closed-days") } else if holiday { format!("{lead}closed-holiday") } else { format!("{lead}closed") };
     let Some(next) = followed.next_opening(holidays, now) else { return say(&format!("{lead}closed-for-now"), &[]) };
     let days = (next.date() - now.date()).get_days();
     let opens = match days {
@@ -955,6 +1102,21 @@ pub fn now_line(followed: &Followed, holidays: &BTreeSet<Date>, now: &Zoned, off
         _ => say("hours-opens-date", &[("date", tr.day(next.date())), ("time", clock(&next))]),
     };
     say(&closed, &[("opens", opens)])
+}
+
+/// The days closed still to come from `today` on, in words: "Closed on
+/// Thursday 24 December", "Closed from Monday 28 December to Saturday 2 January".
+pub fn closed_lines(closed: &[Closure], today: Date, tr: &crate::i18n::Translator) -> Vec<String> {
+    closed
+        .iter()
+        .filter(|c| c.to >= today)
+        .map(|c| {
+            let mut args = fluent_bundle::FluentArgs::new();
+            args.set("from", tr.day(c.from));
+            args.set("to", tr.day(c.to));
+            tr.text(if c.from == c.to { "hours-closed-on" } else { "hours-closed-from" }, Some(&args))
+        })
+        .collect()
 }
 
 /// The hours in words, one line per run of days with the same hours:
@@ -1256,6 +1418,59 @@ mod tests {
         assert_eq!(hours_for(&involving("out", &[], ""), &cards(), &usual).whose, Whose::Usual, "no place, no card: as before");
     }
 
+    /// Days closed with their year: read, written, on a line of their own that
+    /// an older Sioul keeps, and closing the counter and the phone alike.
+    #[test]
+    fn a_day_closed_closes_that_day_alone() {
+        let day = |text: &str| text.parse::<Date>().unwrap();
+        let one = |from: &str, to: &str| Closure { from: day(from), to: day(to) };
+        for (text, closure) in [
+            ("2026 Dec 24 off", one("2026-12-24", "2026-12-24")),
+            ("2026 Dec 28-2027 Jan 02 off", one("2026-12-28", "2027-01-02")),
+            ("2026 dec 24-31 closed", one("2026-12-24", "2026-12-31")),
+            ("2026 Jul 28-Aug 15 off", one("2026-07-28", "2026-08-15")),
+        ] {
+            assert_eq!(Closure::read(text), Some(closure), "{text}");
+            assert_eq!(Closure::read(&closure.written()), Some(closure), "{text}");
+        }
+        for none in ["Dec 25 off", "Aug off", "2026 Dec 24", "2026 Dec 32 off", "2026 Dec 24-20 off", "2026 Dec 24 10:00-12:00 off", "2026 Dec 24-26-28 off", "Mo off", "off", "2026 Dec 24off", ""] {
+            assert_eq!(Closure::read(none), None, "{none}");
+        }
+        // In a value, beside its week: the week counts, the day closed apart, nothing left over.
+        let p = parse("Mo-Fr 09:00-12:00; 2026 Dec 24 off; Aug off");
+        assert_eq!((short(&p).as_str(), p.closed.as_slice(), p.rest.as_slice()), ("mo-fr 09:00-12:00", &[one("2026-12-24", "2026-12-24")][..], &["Aug off".to_string()][..]));
+        assert_eq!(tidied("Mo-Fr 09:00-12:00; 2026 Dec 24 off").0, "Mo-Fr 09:00-12:00; PH off; 2026 Dec 24 off");
+        // On a card: its line, read back the same; what is no day closed goes to the free line.
+        let hours = CardHours { open: Some(Hours { value: "Mo-Fr 09:00-12:00".into(), ..Hours::default() }), phone: Some(Hours { value: "Mo-Fr 08:00-18:00".into(), ..Hours::default() }), closed: vec![one("2026-12-24", "2026-12-24"), one("2026-12-28", "2027-01-02")], ..CardHours::default() };
+        assert_eq!(hours.lines().last().unwrap(), "X-SIOUL-CLOSED:2026 Dec 24 off\\; 2026 Dec 28-2027 Jan 02 off");
+        assert_eq!(CardHours::of(&hours.lines()), hours);
+        let odd = CardHours::of(&["X-SIOUL-CLOSED:2026 Dec 24 off\\; Aug off".to_string()]).folded();
+        assert_eq!((odd.closed.len(), odd.note.as_str()), (1, "Aug off"));
+        // What a task that goes there follows, and one that calls.
+        let cards = Cards(BTreeMap::from([("x".to_string(), Office { uid: "x".into(), name: "Example office".into(), hours: hours.clone(), ..Office::default() })]));
+        let none = BTreeSet::new();
+        let tr = crate::i18n::Translator::new("en");
+        for (kind, opens) in [("out", "9:00"), ("call", "8:00")] {
+            let task = involving(kind, &["x"], "");
+            let followed = hours_for(&task, &cards, &[]);
+            assert!(followed.spans_on(&none, day("2026-12-24"), &jiff::tz::TimeZone::UTC).is_empty(), "{kind}");
+            assert!(!followed.spans_on(&none, day("2026-12-25"), &jiff::tz::TimeZone::UTC).is_empty(), "{kind}: the next day as its week says");
+            let eve = at("2026-12-24T10:00:00[UTC]");
+            assert_eq!(followed.open_until(&none, &eve), None);
+            assert_eq!(now_line(&followed, &none, &eve, None, &tr), format!("Closed exceptionally: opens tomorrow at {opens}"));
+        }
+        // A closure longer than the fortnight looked at: the day it opens again is still said.
+        let long = Followed { windows: window::parse_ranges("mo-fr 9-12"), holidays_off: true, closed: vec![one("2026-08-01", "2026-08-31")], whose: Whose::Usual };
+        assert_eq!(long.next_opening(&none, &at("2026-08-03T10:00:00[UTC]")).unwrap().date(), day("2026-09-01"));
+        // Said while it is to come, no longer once past.
+        let said = closed_lines(&hours.closed, day("2026-12-26"), &tr);
+        assert_eq!(said.len(), 1);
+        assert!(said[0].starts_with("Closed from "), "{said:?}");
+        // As an agent gives it: one day says no last day; a last day before the first is refused.
+        assert_eq!(serde_json::from_str::<Closure>(r#"{"from":"2026-12-24"}"#).unwrap(), one("2026-12-24", "2026-12-24"));
+        assert!(serde_json::from_str::<Closure>(r#"{"from":"2026-12-24","to":"2026-12-20"}"#).is_err());
+    }
+
     fn involving(kind: &str, uids: &[&str], own: &str) -> Task {
         Task { kind: kind.into(), office_hours: true, office_times: own.into(), contacts: uids.iter().map(|u| ContactRef { name: u.to_string(), uri: crate::links::contact_uri(u) }).collect(), ..Task::default() }
     }
@@ -1282,7 +1497,7 @@ mod tests {
     #[test]
     fn open_now_and_next_with_holidays() {
         let hours = parse("Mo-Fr 09:00-12:00,14:00-17:00; PH off");
-        let followed = Followed { windows: hours.windows, holidays_off: true, whose: Whose::Usual };
+        let followed = Followed { windows: hours.windows, holidays_off: true, closed: Vec::new(), whose: Whose::Usual };
         let tr = crate::i18n::Translator::new("en");
         let none = BTreeSet::new();
         // Friday 20 November 2026.
@@ -1301,7 +1516,7 @@ mod tests {
         assert_eq!(day_lines(&followed.windows, &tr), vec!["Monday to Friday: 9:00–12:00, 14:00–17:00"]);
         assert_eq!(day_lines(&followed.windows, &fr), vec!["Du lundi au vendredi\u{202f}: 9:00–12:00, 14:00–17:00"]);
         // Open every hour: "Open all day", never "until 0:00" (review 14).
-        let always = Followed { windows: parse("24/7").windows, holidays_off: false, whose: Whose::Usual };
+        let always = Followed { windows: parse("24/7").windows, holidays_off: false, closed: Vec::new(), whose: Whose::Usual };
         assert_eq!(now_line(&always, &none, &morning, None, &tr), "Open all day");
         assert_eq!(now_line(&always, &none, &morning, Some("Helpline"), &tr), "Helpline: open all day");
     }
@@ -1312,7 +1527,7 @@ mod tests {
     /// checked more than a year ago is stale, a year exactly is not.
     #[test]
     fn the_edges_of_time() {
-        let followed = Followed { windows: parse("Mo-Fr 09:00-12:00").windows, holidays_off: true, whose: Whose::Usual };
+        let followed = Followed { windows: parse("Mo-Fr 09:00-12:00").windows, holidays_off: true, closed: Vec::new(), whose: Whose::Usual };
         let tr = crate::i18n::Translator::new("en");
         let none = BTreeSet::new();
         // Monday 23 November 2026.
@@ -1321,7 +1536,7 @@ mod tests {
         assert!(followed.open_until(&none, &at("2026-11-23T11:59[Europe/Paris]")).is_some());
         assert!(followed.open_until(&none, &at("2026-11-23T12:00[Europe/Paris]")).is_none(), "closed at the minute of closing");
         // Sunday 25 October 2026, the clock goes back at 3:00: a Sunday office opens at 9:00 on the wall.
-        let sunday = Followed { windows: parse("Su 09:00-12:00").windows, holidays_off: true, whose: Whose::Usual };
+        let sunday = Followed { windows: parse("Su 09:00-12:00").windows, holidays_off: true, closed: Vec::new(), whose: Whose::Usual };
         let opens = sunday.next_opening(&none, &at("2026-10-25T01:00[Europe/Paris]")).unwrap();
         assert_eq!((opens.date().to_string(), clock(&opens)), ("2026-10-25".to_string(), "9:00".to_string()));
         assert_eq!(sunday.open_until(&none, &at("2026-10-25T10:00[Europe/Paris]")).map(|z| clock(&z)), Some("12:00".into()));

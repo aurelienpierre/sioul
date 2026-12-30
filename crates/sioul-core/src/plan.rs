@@ -1785,10 +1785,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let best_open = best_of(&(0..n).filter(|&i| open[i]).collect::<Vec<_>>());
     let order = kahn(n, &order_edges, &open, |i| keyed(&best_open, i));
     // The days each task's office opens: its own hours, else its office's card's, else offices' usual days;
-    // and the public holidays it keeps closed.
+    // and the days it is shut besides (public holidays, the days its card says closed).
     let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
     let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
-    let office_closed = |i: usize, day: Date| followed[i].holidays_off && settings.holidays.contains(&day);
+    let office_closed = |i: usize, day: Date| followed[i].shut_on(&settings.holidays, day);
     // The day's test by minutes (places §5): a task that asks its place open, or for daylight or dry
     // weather, goes on a day only when the minutes where its place is open, its conditions hold
     // and its hours are free (meals and times for you aside, today from now) hold its step. A place

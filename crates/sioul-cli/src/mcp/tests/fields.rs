@@ -1292,6 +1292,7 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
             "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "service-public.gouv.fr", "checked": "2026-12-01", "holidays_open": false, "updated": "2026-11-28", "reference": "ex-record-7", "page": "https://lannuaire.service-public.gouv.fr/example/ex-record-7" },
             "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false, "updated": "", "reference": "", "page": "" },
             "other": { "value": "Mo-Fr 08:00-12:00; PH off", "source": "mairie.example.org", "checked": "2026-12-01", "holidays_open": false, "updated": "", "reference": "", "page": "" },
+            "closed": [{ "from": "2026-12-24", "to": "2026-12-24" }, { "from": "2026-12-28", "to": "2027-01-02" }],
             "note": "By appointment"
         },
         "kind": "org",

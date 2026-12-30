@@ -48,6 +48,8 @@ struct HoursView {
     source: String,
     /// Checked more than a year ago.
     stale: bool,
+    /// The days closed still to come its value says ("Closed on Thursday 24 December").
+    closed: Vec<String>,
     /// What is true now: "Open until 12:00"; "" when it counts no hours.
     now: String,
     /// The record's page on its source's site ("See its page"), https; "" none.
@@ -57,9 +59,10 @@ struct HoursView {
     site: String,
 }
 
-fn hours_view(hours: &Hours, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> HoursView {
+/// `card`: the card's own days closed (`CardHours::closed`), which its hours follow and the section says once.
+fn hours_view(hours: &Hours, card: &CardHours, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> HoursView {
     let parsed = hours.read();
-    let followed = opening::Followed { windows: parsed.windows.clone(), holidays_off: hours.holidays_off(), whose: opening::Whose::Usual };
+    let followed = opening::Followed { windows: parsed.windows.clone(), holidays_off: hours.holidays_off(), closed: card.closed_with(hours), whose: opening::Whose::Usual };
     HoursView {
         value: opening::cut(&hours.value, opening::MOST_HOURS),
         short: opening::short_form(&parsed.windows, tr()),
@@ -70,6 +73,7 @@ fn hours_view(hours: &Hours, holidays: &std::collections::BTreeSet<jiff::civil::
         rest: parsed.rest,
         source: opening::source_line(hours, tr()),
         stale: opening::stale(hours, now.date()),
+        closed: opening::closed_lines(&parsed.closed, now.date(), tr()),
         now: opening::now_line(&followed, holidays, now, None, tr()),
         page: if opening::web_page(&hours.page) { hours.page.trim().to_string() } else { String::new() },
         site: String::new(),
@@ -79,7 +83,7 @@ fn hours_view(hours: &Hours, holidays: &std::collections::BTreeSet<jiff::civil::
 /// A set of hours of the State's directory with its links: its page, and
 /// the office's own site (the card's first web address).
 fn directory_view(hours: &Hours, contact: &Contact, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> HoursView {
-    let mut view = hours_view(hours, holidays, now);
+    let mut view = hours_view(hours, &contact.hours, holidays, now);
     if hours.from_directory() {
         view.site = contact.urls.iter().map(|u| u.trim()).find(|u| u.to_ascii_lowercase().starts_with("https://") || u.to_ascii_lowercase().starts_with("http://")).unwrap_or_default().to_string();
     }
@@ -151,7 +155,8 @@ fn map_stopped() -> &'static str {
 }
 
 /// A card's hours section: {name, card ("org", "person", ""), read_only,
-/// open, phone (each a `HoursView` or null), note (its second lines' text
+/// open, phone (each a `HoursView` or null), closed (the days closed still to
+/// come, {from, to} each) and closed_lines (the same in words), note (its second lines' text
 /// added, review 20), numbers, asked (what a lookup would send; null on a
 /// card that is neither an organisation's nor holds hours), mark (the link
 /// "This is an office, a shop or a practice" offered), sources (who it would
@@ -179,8 +184,11 @@ pub(crate) fn contact_hours(key: &str) -> String {
         // "Follow these instead" picks them (`follow`, as a lookup's pick).
         "other": contact.hours.other.as_ref().map(|h| serde_json::json!({ "view": directory_view(h, &contact, &holidays, &now), "follow": as_found(h, &contact.name) })),
         "choices": choices(&contact),
-        "phone": contact.hours.phone.as_ref().map(|h| hours_view(h, &holidays, &now)),
+        "phone": contact.hours.phone.as_ref().map(|h| hours_view(h, &contact.hours, &holidays, &now)),
         "note": contact.hours.clone().folded().note,
+        // The days it is closed besides, those still to come: in words, and as its form changes them.
+        "closed_lines": opening::closed_lines(&contact.hours.closed, now.date(), tr()),
+        "closed": contact.hours.closed.iter().filter(|c| c.to >= now.date()).collect::<Vec<_>>(),
         "numbers": contact.phones.iter().map(|p| p.value.clone()).collect::<Vec<_>>(),
         "mark": asked.is_none() && contact.card != "org" && !contact.read_only,
         "asked": asked,
@@ -260,6 +268,9 @@ struct Typed {
     note: String,
     #[serde(default)]
     holidays_open: bool,
+    /// The days closed, as its rows hold them; None from a form that does not say them: the card's stay.
+    #[serde(default)]
+    closed: Option<Vec<opening::Closure>>,
 }
 
 /// Hours as typed: what Sioul counts, written in the map's syntax (`PH off`
@@ -269,8 +280,10 @@ struct Typed {
 /// source, their day and the part Sioul cannot count (review 20: a save that
 /// changes nothing writes nothing). What it cannot count goes to the free
 /// line (`rest`), the card's former uncounted part too when they change or
-/// are emptied. An empty field takes the hours off.
-fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff::civil::Date, rest: &mut Vec<String>) -> Option<Hours> {
+/// are emptied; the days closed typed among them ("2026 Dec 24 off"), and
+/// those the former value said, go to the card's own (`closed`). An empty
+/// field takes the hours off.
+fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff::civil::Date, rest: &mut Vec<String>, closed: &mut Vec<opening::Closure>) -> Option<Hours> {
     // The card's part Sioul cannot count, when it counts the rest: shown apart in the form, so
     // moved to the free line when the hours change. Hours it counts none of were in the field itself.
     let card_rest = was.map(Hours::read).filter(|p| !p.windows.is_empty()).map(|p| p.rest.join("; ")).unwrap_or_default();
@@ -281,6 +294,7 @@ fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff
         return None;
     }
     let parsed = opening::parse(text);
+    closed.extend(parsed.closed.iter().copied());
     let holidays_off = if parsed.holidays_said { parsed.holidays_off } else { !holidays_tick };
     let typed_rest = parsed.rest.join("; ");
     if let Some(was) = was
@@ -302,23 +316,30 @@ fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff
     if parsed.windows.is_empty() {
         return None;
     }
+    closed.extend(was.map(|w| w.read().closed).unwrap_or_default());
     Some(Hours { value: opening::written(&parsed.windows, holidays_off), source: opening::TYPED.into(), checked: today.to_string(), holidays_open: !holidays_off, ..Hours::default() })
 }
 
 /// The card's hours once the form is saved (`typed`, as JSON) on `today`:
 /// each set as `typed_hours` reads it, what Sioul cannot count added to the
-/// free line (nothing typed dropped), the text of second lines folded in.
+/// free line (nothing typed dropped), the text of second lines folded in;
+/// the days closed as its rows say them, those over before `today` let go.
 fn saved_hours(card: &CardHours, typed: &Typed, today: jiff::civil::Date) -> CardHours {
     let mut rest = Vec::new();
-    let open = typed_hours(&typed.open, card.open.as_ref(), typed.holidays_open, today, &mut rest);
-    let phone = typed_hours(&typed.phone, card.phone.as_ref(), typed.holidays_open, today, &mut rest);
+    let mut closed = typed.closed.clone().unwrap_or_else(|| card.closed.clone());
+    let open = typed_hours(&typed.open, card.open.as_ref(), typed.holidays_open, today, &mut rest, &mut closed);
+    let phone = typed_hours(&typed.phone, card.phone.as_ref(), typed.holidays_open, today, &mut rest, &mut closed);
+    let mut closed = opening::closures(closed);
+    // Only a save that changes them lets go of those that are over: one that changes nothing writes nothing.
+    let coming = |list: &[opening::Closure]| list.iter().copied().filter(|c| c.to >= today).collect::<Vec<_>>();
+    closed = if coming(&closed) == coming(&card.closed) { card.closed.clone() } else { coming(&closed) };
     let mut note = opening::cut(typed.note.trim(), opening::MOST_NOTE);
     for part in rest {
         if !note.contains(&part) {
             note = if note.is_empty() { part } else { format!("{note}; {part}") };
         }
     }
-    CardHours { open, phone, note, other: card.other.clone(), extra: card.extra.clone() }.folded()
+    CardHours { open, phone, note, other: card.other.clone(), closed, extra: card.extra.clone() }.folded()
 }
 
 /// What writing a card's hours did.
@@ -782,6 +803,24 @@ mod tests {
         // The field emptied: the hours taken off the card.
         saved(&shared, &key, &typed("", "", false)).unwrap();
         assert!(card(&key).unwrap().1.hours.is_empty());
+    }
+
+    /// The days closed the form gives are kept on the card, those over let go
+    /// once they change; a day typed among the hours joins them; a form that
+    /// does not say them leaves them; the section says those still to come.
+    #[test]
+    fn days_closed_are_kept_on_the_card() {
+        let card = CardHours { closed: vec![opening::Closure { from: "2026-12-01".parse().unwrap(), to: "2026-12-02".parse().unwrap() }], ..CardHours::default() };
+        let today = "2026-12-20".parse().unwrap();
+        let read = |json: &str| serde_json::from_str::<Typed>(json).unwrap();
+        let said = |hours: &CardHours| hours.closed.iter().map(opening::Closure::written).collect::<Vec<_>>();
+        let given = saved_hours(&card, &read(r#"{"open":"mo-fr 9-12; 2026 Dec 31 off","closed":[{"from":"2026-12-24","to":"2026-12-26"}]}"#), today);
+        assert_eq!(said(&given), ["2026 Dec 24-2026 Dec 26 off", "2026 Dec 31 off"]);
+        assert_eq!((given.open.as_ref().unwrap().value.as_str(), given.note.as_str()), ("Mo-Fr 09:00-12:00; PH off", ""));
+        // Nothing changed among those to come, or nothing said of them: the card's stay as they are.
+        assert_eq!(said(&saved_hours(&card, &read(r#"{"open":"","closed":[]}"#), today)), said(&card));
+        assert_eq!(saved_hours(&given, &read(r#"{"open":"mo-fr 9-12"}"#), today), given);
+        assert!(saved_hours(&given, &read(r#"{"open":"mo-fr 9-12","closed":[]}"#), today).closed.is_empty(), "each taken off");
     }
 
     /// A card from another program, with a part Sioul cannot count, and a

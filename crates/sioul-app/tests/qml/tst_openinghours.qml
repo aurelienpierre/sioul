@@ -873,6 +873,42 @@ Item {
         // waits for its answer; a second Save while it is asked makes nothing; refused, its
         // problem is said and the form stays; saved, it closes and says so; closed meanwhile,
         // a problem goes to the status line.
+        // The days closed: shown on the section, a row each in the form, one added, one taken off,
+        // a day alone saved as a run of itself, a run typed the wrong way round put in order.
+        function test_the_days_closed_are_rows() {
+            const away = Object.assign({}, root.hall, { closed: [{ from: "2026-12-24", to: "2026-12-24" }, { from: "2026-12-28", to: "2027-01-02" }], closed_lines: ["Closed on 24", "Closed from 28 to 2"] })
+            mock.section = JSON.stringify(away)
+            const section = createTemporaryObject(sectionComponent, root, {})
+            tryCompare(root.named(section, "openingHoursClosed1"), "text", "Closed from 28 to 2")
+            mock.saved = []
+            mock.holdActs = false
+            const form = createTemporaryObject(formComponent, root, {})
+            form.edit("/books/hall.vcf", away)
+            form.width = 412
+            tryVerify(() => form.opened, 2000)
+            waitForRendering(form.contentItem)
+            compare(root.inside(form.contentItem, form.contentItem.width), "", "within a phone's width")
+            compare(root.named(form.contentItem, "openingHoursFormClosedFrom0").date, "2026-12-24")
+            root.named(form.contentItem, "openingHoursFormClosedRemove0").clicked()
+            compare(form.closed.length, 1)
+            root.named(form.contentItem, "openingHoursFormClosedAdd").clicked()
+            root.named(form.contentItem, "openingHoursFormClosedAdd").clicked()
+            root.named(form.contentItem, "openingHoursFormClosedAdd").clicked()
+            const typed = (name, date) => {
+                const field = root.named(form.contentItem, name)
+                field.date = date
+                field.edited()
+            }
+            typed("openingHoursFormClosedFrom1", "2027-05-07")
+            typed("openingHoursFormClosedFrom2", "2027-08-20")
+            typed("openingHoursFormClosedTo2", "2027-08-02")
+            mouseClick(root.named(form.footer, "openingHoursFormSave"))
+            compare(mock.saved.length, 1)
+            compare(JSON.stringify(JSON.parse(mock.saved[0]).closed), JSON.stringify([{ from: "2026-12-28", to: "2027-01-02" }, { from: "2027-05-07", to: "2027-05-07" }, { from: "2027-08-02", to: "2027-08-20" }]), "the row left empty is none")
+            tryVerify(() => !form.opened, 2000)
+            mock.section = ""
+        }
+
         function test_the_form_s_save_waits_for_its_answer_once() {
             mock.holdActs = true
             mock.acts = []

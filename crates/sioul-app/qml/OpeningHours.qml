@@ -42,7 +42,7 @@ Section {
     }
     // What the backend said last for this card: null before it answers, or for a card gone.
     readonly property var shown: hours.key !== "" && hours.hoursAsk.text !== "" && hours.hoursAsk.textKey === hours.hoursAsk.kind + " " + hours.hoursAsk.args ? JSON.parse(hours.hoursAsk.text) : null
-    readonly property bool has: hours.shown !== null && (hours.shown.open !== null || hours.shown.phone !== null || (hours.shown.note || "") !== "")
+    readonly property bool has: hours.shown !== null && (hours.shown.open !== null || hours.shown.phone !== null || (hours.shown.note || "") !== "" || (hours.shown.closed || []).length > 0)
     readonly property bool writable: hours.shown !== null && !hours.shown.read_only
     readonly property bool stale: hours.shown !== null && ((hours.shown.open && hours.shown.open.stale) || (hours.shown.phone && hours.shown.phone.stale))
 
@@ -262,6 +262,22 @@ Section {
                 prefix: part.modelData.phone ? "openingHoursPhone" : "openingHours"
                 Layout.fillWidth: true
             }
+        }
+    }
+    // The days it is closed besides, those still to come: the card's own, then those its hours say.
+    Repeater {
+        model: hours.shown === null ? [] : [...new Set((hours.shown.closed_lines || []).concat(hours.shown.open ? hours.shown.open.closed || [] : [], hours.shown.phone ? hours.shown.phone.closed || [] : []))]
+
+        delegate: Label {
+            required property string modelData
+            required property int index
+
+            objectName: "openingHoursClosed" + index
+            Layout.fillWidth: true
+            text: modelData
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: hours.theme.text
         }
     }
     // Another source's hours beside those followed (the State's directory's beside yours): shown, never

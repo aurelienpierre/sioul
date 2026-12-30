@@ -26,6 +26,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Agendas** say whose each is, who sees it and what its server lets you do, on one row each ([Agenda](agenda.md#several-agendas)).
 - **The day's tasks**: household chores are laid first in the hours set for them; a task that today gives no time says why; what was asked for an earlier day stays on today's page, with a filter to show it, hide it or see it alone ([Tasks](tasks.md#the-day)).
 - **Errands go together by place**, with the time to get there and back around them ([Tasks](tasks.md#the-day)).
+- **An office's exceptional closures** are kept on its card, and nothing is planned there on those days ([Contacts](contacts.md#opening-hours)).
 - **What comes before an appointment** cannot wait, by itself; it is set aside when the appointment is cancelled or deleted, and comes back with it ([Tasks](tasks.md#a-task-before-an-event)).
 - **Wake up at…** names the morning it is for, and said in the morning it is the next night's ([Health](health.md#the-wake-up-alarm)).
 - **Refresh everything** asks every server, and tries again what one had refused ([Your accounts](accounts.md#refresh-everything)).
@@ -35,6 +36,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **What AI agents read** weighs less: the essential of a task, an event or a paper first, and its other details by group, when the agent asks for them ([An AI agent](ai-agent.md)).
 - **What AI agents reach** is wider: how a day went, in your words; what each device shares; a refresh; and what you open to them, which they can say by the name of its row ([An AI agent](ai-agent.md)).
 - **From the terminal**, `sioul refresh` and `sioul extensions` ask Sioul's open window to refresh everything, or one extension.
+- **Invoices for care** exempt from VAT, in France, say their own article ([Your country's rules](time.md#your-countrys-rules)).
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
 - **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.

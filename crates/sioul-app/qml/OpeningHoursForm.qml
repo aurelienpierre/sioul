@@ -9,7 +9,8 @@
 // Save; ";" typed in a day is read as ",". One tick, "Open on public
 // holidays" (unticked: closed on those Sioul knows), which `24/7` or hours
 // of their own on public holidays tick. When it answers the phone at other
-// hours, those too; the free line for what Sioul cannot count. Save reads
+// hours, those too; the days it is closed besides, each a day or a run of
+// days; the free line for what Sioul cannot count. Save reads
 // what was typed last first, a word still being composed by a phone's
 // keyboard included. Saved through the contacts' own writer, by the forms'
 // thread (`hoursAct("save")`): what Sioul counts is written in
@@ -36,6 +37,11 @@ SafeDialog {
     property var phoneReading: ({ written: "", lines: [], days: [], rest: [] })
     // What the card holds that Sioul cannot count, kept where it is while its hours do not change.
     property string cardRest: ""
+    // The days closed, a row each: {from, to}, dates as 2026-12-24, "" while not typed. A row
+    // typed in changes its own entry, the list as it is; a row added or taken off makes it anew.
+    property var closed: []
+    // Month and day names in Sioul's language, for the dates' months.
+    readonly property var dateLocale: Qt.locale(form.sioul.text("qt-locale"))
     // The days Sioul cannot count as typed, Monday first: their text stays in their field.
     property var dayDoubts: [false, false, false, false, false, false, false]
     // A day's field or the short form typed into since they were last read: Save reads them first.
@@ -109,6 +115,7 @@ SafeDialog {
         phoneDiffers.checked = shown !== null && shown.phone !== null && shown.phone !== undefined
         phoneForm.text = shown && shown.phone ? (shown.phone.unread ? shown.phone.value : shown.phone.short) : ""
         note.text = shown ? shown.note || "" : ""
+        form.closed = shown ? (shown.closed || []).map(c => ({ from: c.from, to: c.to })) : []
         form.dayDoubts = [false, false, false, false, false, false, false]
         form.readShort()
         form.readPhone()
@@ -189,6 +196,15 @@ SafeDialog {
         return out
     }
 
+    // The days closed as they are saved: a row with no first day is none; no last day, the first
+    // alone; typed the wrong way round, put in order.
+    function closedDays() {
+        return form.closed.filter(c => c.from.length === 10).map(c => {
+            const to = c.to.length === 10 ? c.to : c.from
+            return c.from <= to ? { from: c.from, to: to } : { from: to, to: c.from }
+        })
+    }
+
     function save() {
         if (form.saving !== "")
             return
@@ -204,7 +220,7 @@ SafeDialog {
             if (free.indexOf(day) < 0)
                 free = free === "" ? day : free + "; " + day
         }
-        const typed = { open: shortForm.text, phone: phoneDiffers.checked ? phoneForm.text : "", note: free, holidays_open: holidaysOpen.checked }
+        const typed = { open: shortForm.text, phone: phoneDiffers.checked ? phoneForm.text : "", note: free, holidays_open: holidaysOpen.checked, closed: form.closedDays() }
         form.problem = ""
         form.saving = "hours-save " + form.key + " " + Date.now()
         form.sioul.hoursAct(form.saving, "save", JSON.stringify({ key: form.key, typed: typed }))
@@ -396,6 +412,86 @@ SafeDialog {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: form.theme.text
+                }
+            }
+
+            Section {
+                Layout.fillWidth: true
+                theme: form.theme
+                title: form.sioul.text("hours-form-away")
+
+                Repeater {
+                    model: form.closed
+
+                    // One closure: its first and last day, wrapped on a narrow screen, and the press that takes it off.
+                    delegate: Flow {
+                        id: closure
+
+                        required property var modelData
+                        required property int index
+
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Label {
+                            height: 36
+                            verticalAlignment: Text.AlignVCenter
+                            text: form.sioul.text("hours-form-away-from")
+                            textFormat: Text.PlainText
+                            color: form.theme.muted
+                        }
+                        DateField {
+                            objectName: "openingHoursFormClosedFrom" + closure.index
+                            theme: form.theme
+                            sioul: form.sioul
+                            locale: form.dateLocale
+                            date: closure.modelData.from
+                            pickLabel: form.sioul.text("hours-form-away-first")
+                            onEdited: form.closed[closure.index].from = date
+                        }
+                        Label {
+                            height: 36
+                            verticalAlignment: Text.AlignVCenter
+                            text: form.sioul.text("hours-form-away-to")
+                            textFormat: Text.PlainText
+                            color: form.theme.muted
+                        }
+                        DateField {
+                            objectName: "openingHoursFormClosedTo" + closure.index
+                            theme: form.theme
+                            sioul: form.sioul
+                            locale: form.dateLocale
+                            date: closure.modelData.to
+                            pickLabel: form.sioul.text("hours-form-away-last")
+                            onEdited: form.closed[closure.index].to = date
+                        }
+                        ToolButton {
+                            objectName: "openingHoursFormClosedRemove" + closure.index
+                            icon.name: "edit-delete-remove"
+                            icon.color: form.theme.text
+                            Accessible.name: form.sioul.text("hours-form-away-remove")
+                            ToolTip.visible: hovered
+                            ToolTip.text: Accessible.name
+                            ToolTip.delay: 400
+                            onClicked: form.closed = form.closed.filter((c, i) => i !== closure.index)
+                        }
+                    }
+                }
+                Button {
+                    objectName: "openingHoursFormClosedAdd"
+                    flat: true
+                    text: form.sioul.text("hours-form-away-add")
+                    icon.name: "list-add"
+                    icon.color: form.theme.text
+                    onClicked: form.closed = form.closed.concat([{ from: "", to: "" }])
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: form.sioul.text("hours-form-away-help")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: form.theme.muted
                 }
             }
 

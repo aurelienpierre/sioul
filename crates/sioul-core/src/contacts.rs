@@ -1116,7 +1116,7 @@ pub fn with_hours(text: &str, hours: &crate::opening::CardHours) -> Option<Strin
     let wanted = hours.lines();
     let mut out: Vec<Option<String>> = card.iter().cloned().map(Some).collect();
     let mut added = Vec::new();
-    for name in [crate::opening::OPEN, crate::opening::PHONE, crate::opening::NOTE, crate::opening::OTHER] {
+    for name in [crate::opening::OPEN, crate::opening::PHONE, crate::opening::NOTE, crate::opening::OTHER, crate::opening::CLOSED] {
         let present: Vec<usize> = card.iter().enumerate().filter(|(_, l)| lines::name(l) == name).map(|(i, _)| i).collect();
         for &i in &present {
             out[i] = None;

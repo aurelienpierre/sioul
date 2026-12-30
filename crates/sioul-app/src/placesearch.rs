@@ -90,8 +90,8 @@ pub(crate) fn views(found: Vec<PlaceFound>, contacts: &[Contact], holidays: &std
     found
         .into_iter()
         .map(|place| {
-            let windows = opening::parse(&place.found.hours).windows;
-            let followed = opening::Followed { windows: windows.clone(), holidays_off: !place.found.holidays_open, whose: opening::Whose::Usual };
+            let opening::Parsed { windows, closed, .. } = opening::parse(&place.found.hours);
+            let followed = opening::Followed { windows: windows.clone(), holidays_off: !place.found.holidays_open, closed, whose: opening::Whose::Usual };
             let known = contacts.iter().find(|c| !place.known.is_empty() && c.uid == place.known);
             let (known_name, known_key) = known.map(|c| (c.name.clone(), c.key.clone())).unwrap_or_default();
             PlaceView { now: opening::now_line(&followed, holidays, now, None, tr()), lines: opening::day_lines(&windows, tr()), known_name, known_key, place }
