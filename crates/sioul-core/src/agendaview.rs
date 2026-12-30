@@ -135,9 +135,49 @@ pub fn set_together_in(path: &Path, ids: &[String], colours: &BTreeMap<String, S
     })
 }
 
+/// The agendas a contact card's line gave their owner on this device, by
+/// place (`owners_given`): never given again, so that an Undo stays.
+pub fn owners_given_in(path: &Path) -> std::collections::BTreeSet<String> {
+    let table: toml::Table = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    table.get("owners_given").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// One more agenda whose owner a card gave (`owners_given_in`), under the
+/// file's lock, its other keys kept.
+pub fn owner_given_in(path: &Path, place: &str) -> Result<(), String> {
+    crate::filelock::with_lock(path, || -> Result<(), String> {
+        let text = crate::files::read_to_string(path).unwrap_or_default();
+        let mut table: toml::Table = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut given = owners_given_in(path);
+        if !given.insert(place.to_string()) {
+            return Ok(());
+        }
+        table.insert("owners_given".into(), toml::Value::Array(given.into_iter().map(toml::Value::String).collect()));
+        let written = toml::to_string(&table).map_err(|e| e.to_string())?;
+        if let Some(dir) = path.parent() {
+            crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        crate::filelock::replace(path, written.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An owner a card gave is remembered beside the window's own keys.
+    #[test]
+    fn an_owner_given_by_a_card_is_remembered_with_the_other_keys_kept() {
+        let dir = std::env::temp_dir().join(format!("sioul-owners-given-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("agenda-view.toml");
+        std::fs::write(&path, "steps = false\n").unwrap();
+        owner_given_in(&path, "home/club").unwrap();
+        owner_given_in(&path, "home/club").unwrap();
+        assert_eq!(owners_given_in(&path).into_iter().collect::<Vec<_>>(), ["home/club"]);
+        assert!(!read_in(&path)["steps"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Read with its defaults; one choice set, the window's own keys kept;
     /// the same again changes nothing; an unknown key refused.

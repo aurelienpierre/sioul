@@ -206,8 +206,9 @@ pub fn theirs(who: Who, agendas: &[(String, Option<i64>)], events: &[Occurrence]
 /// `CALURI` line is that card's, or that card's person's when one of your
 /// people names the card (`Person::cards`); else an agenda whose settings
 /// name one of your people (`Agenda::person_id`, after `with_persons`) is
-/// theirs, as it always was. Where the two name different owners the card's
-/// line wins: it is the newer word. Your own mirrors are never anyone's: they
+/// theirs. Whose you said it is wins over a card's line (28 December 2026:
+/// one owner, chosen in one place); the line names it while you said
+/// nothing, or nobody here. Your own mirrors are never anyone's: they
 /// are made from your own events. Each owner's agendas by place, in order.
 pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::BTreeMap<String, String>, contacts: &[crate::contacts::Contact], persons: &crate::persons::Persons) -> std::collections::BTreeMap<Who, Vec<String>> {
     use crate::contacts::address_key;
@@ -225,7 +226,9 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
     for agenda in agendas.iter().filter(|a| !a.mirror && a.events) {
         let by_card = addresses.get(&agenda.id).map(|u| address_key(u)).filter(|k| !k.is_empty()).and_then(|k| by_address.get(&k).cloned());
         let by_settings = (!agenda.person_id.is_empty() && agenda.theirs()).then(|| Who::Person(agenda.person_id.clone()));
-        if let Some(who) = by_card.or(by_settings) {
+        // Said to be yours or a program's: nobody else's, whatever a card says.
+        let nobody = agenda.owner_from == crate::agendas::OwnerFrom::Said && !agenda.whose.a_person();
+        if let Some(who) = by_settings.or(by_card.filter(|_| !nobody)) {
             out.entry(who).or_default().push(agenda.id.clone());
         }
     }
@@ -436,7 +439,8 @@ pub enum OwnerRefused {
 /// is to be written. Reads the cards' files.
 pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, contacts: &[crate::contacts::Contact], wanted: Option<&str>) -> Result<Vec<(std::path::PathBuf, String)>, OwnerRefused> {
     use crate::contacts::{CalendarLine, address_key, with_calendar_line};
-    if agenda.mirror || (agenda.whose == crate::agendas::Whose::Yours && !agenda.read_only()) {
+    let named = wanted.is_some_and(|w| !w.trim().is_empty());
+    if agenda.mirror || (named && agenda.whose == crate::agendas::Whose::Yours && !agenda.read_only()) {
         return Err(OwnerRefused::Yours);
     }
     let address = address.map(str::trim).filter(|a| !a.is_empty()).ok_or(OwnerRefused::NoAddress)?;
@@ -485,6 +489,100 @@ pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, cont
         }
     }
     Ok(out)
+}
+
+/// An agenda's owner as chosen (« À qui il est », 28 December 2026): Sioul's
+/// words and the card's line, decided together before anything is written.
+#[derive(Debug)]
+pub struct OwnerChange<'a> {
+    /// What the settings are to say (`agendas::set_owner`).
+    pub owner: crate::agendas::Owner,
+    /// The card the owner is, when one is here.
+    pub card: Option<&'a crate::contacts::Contact>,
+    /// The cards' files to write (`owner_writes`): the line in that card,
+    /// taken out of any other.
+    pub writes: Vec<(std::path::PathBuf, String)>,
+    /// Why the card keeps no line, when it could not be written: the words
+    /// alone then say the owner.
+    pub left: Option<OwnerRefused>,
+}
+
+/// What `chosen` (« me », « program », "" for its server's word,
+/// `sioul:person/<id>`, `sioul:contact/<UID>`) makes of `agenda`, at
+/// `address`: a card one of your people names is that person; a person's
+/// first card here gets the line. Refused for Sioul's own copy of your busy
+/// times, and for a person or a card not here. Reads the cards' files.
+pub fn owner_change<'a>(agenda: &crate::agendas::Agenda, address: Option<&str>, contacts: &'a [crate::contacts::Contact], persons: &crate::persons::Persons, chosen: &str) -> Result<OwnerChange<'a>, OwnerRefused> {
+    use crate::agendas::Owner;
+    if agenda.mirror {
+        return Err(OwnerRefused::Yours);
+    }
+    let chosen = chosen.trim();
+    let (owner, card) = if chosen.is_empty() {
+        (Owner::Unsaid, None)
+    } else if chosen == "me" {
+        (Owner::Me, None)
+    } else if chosen == "program" {
+        (Owner::Program, None)
+    } else if let Some(uid) = chosen.strip_prefix("sioul:contact/") {
+        let card = contacts.iter().find(|c| !uid.is_empty() && c.uid == uid).ok_or(OwnerRefused::NoCard)?;
+        match persons.persons.iter().find(|p| p.id != crate::persons::ME && p.cards.iter().any(|u| *u == card.uid)) {
+            Some(person) => (Owner::Person(person.id.clone()), Some(card)),
+            None => (Owner::Contact(card.name.clone()), Some(card)),
+        }
+    } else {
+        let id = chosen.strip_prefix("sioul:person/").ok_or(OwnerRefused::NoCard)?;
+        let person = persons.get(id).ok_or(OwnerRefused::NoCard)?;
+        if person.id == crate::persons::ME {
+            (Owner::Me, None)
+        } else {
+            let first = person.cards.iter().find_map(|uid| contacts.iter().find(|c| c.uid == *uid));
+            (Owner::Person(person.id.clone()), first)
+        }
+    };
+    let whose = match &owner {
+        Owner::Me => crate::agendas::Whose::Yours,
+        Owner::Person(_) | Owner::Contact(_) => crate::agendas::Whose::Someone,
+        Owner::Program => crate::agendas::Whose::Shared,
+        Owner::Unsaid => agenda.whose,
+    };
+    // The agenda as it will be: the line's kind and what refuses it follow that.
+    let will_be = crate::agendas::Agenda { whose, ..agenda.clone() };
+    let nobody = || owner_writes(&will_be, address, contacts, None).unwrap_or_default();
+    let (writes, left) = match card {
+        None => (nobody(), None),
+        Some(card) => match owner_writes(&will_be, address, contacts, Some(&card.uid)) {
+            Ok(writes) => (writes, None),
+            // The card cannot say it: Sioul's words do, and no other card says otherwise.
+            Err(refused) => (nobody(), Some(refused)),
+        },
+    };
+    Ok(OwnerChange { owner, card, writes, left })
+}
+
+/// The card one of whose lines names `address`, in `in_owner_order`; none
+/// when no card does.
+pub fn card_naming<'a>(address: Option<&str>, contacts: &'a [crate::contacts::Contact], persons: &crate::persons::Persons) -> Option<&'a crate::contacts::Contact> {
+    use crate::contacts::address_key;
+    let key = address.map(address_key).filter(|k| !k.is_empty())?;
+    in_owner_order(contacts, persons).into_iter().find(|c| c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key))
+}
+
+/// The agendas a card's line names while nobody said whose they are (one
+/// tied before the owner had words, a card someone sent): each one's place
+/// and that card's address, for `owner_change` to give it its owner once.
+/// Never one already given so (`done`, by place), so that an Undo stays;
+/// never one of your own agendas, nor Sioul's own copy.
+pub fn owners_said_by_cards(agendas: &[crate::agendas::Agenda], addresses: &std::collections::BTreeMap<String, String>, contacts: &[crate::contacts::Contact], persons: &crate::persons::Persons, done: &std::collections::BTreeSet<String>) -> Vec<(String, String)> {
+    use crate::agendas::{OwnerFrom, Whose};
+    agendas
+        .iter()
+        .filter(|a| a.events && !a.mirror && a.owner_from != OwnerFrom::Said && !(a.whose == Whose::Yours && !a.read_only()) && !done.contains(&a.id))
+        .filter_map(|a| {
+            let card = card_naming(addresses.get(&a.id).map(String::as_str), contacts, persons)?;
+            Some((a.id.clone(), crate::links::contact_uri(&card.uid)))
+        })
+        .collect()
 }
 
 /// Who reads the card an agenda's address is written into, said in the
@@ -963,6 +1061,7 @@ mod tests {
             events: true,
             tasks: false,
             whose: if person_id.is_empty() { crate::agendas::Whose::Shared } else { crate::agendas::Whose::Partner },
+            owner_from: if person_id.is_empty() { crate::agendas::OwnerFrom::Server } else { crate::agendas::OwnerFrom::Said },
             person: String::new(),
             person_id: person_id.into(),
             area: crate::areas::Area::PERSONAL,
@@ -983,7 +1082,7 @@ mod tests {
     }
 
     #[test]
-    fn owners_come_from_the_card_s_line_then_the_settings_and_the_card_wins() {
+    fn owners_come_from_your_word_then_from_the_card_s_line() {
         let addresses: std::collections::BTreeMap<String, String> = [("a/sam".to_string(), "https://cloud.example.org/remote.php/dav/calendars/sam/busy/".to_string()), ("a/alex".to_string(), "https://cloud.example.org/alex".to_string()), ("a/mine".to_string(), "https://cloud.example.org/mine".to_string())].into();
         let sam_card = crate::contacts::Contact { uid: "c-sam".into(), busy_urls: vec!["webcal://Cloud.Example.org/remote.php/dav/calendars/sam/busy".into()], ..crate::contacts::Contact::default() };
         let lone_card = crate::contacts::Contact { uid: "c-lou".into(), calendar_urls: vec!["https://cloud.example.org/alex/".into()], ..crate::contacts::Contact::default() };
@@ -991,12 +1090,17 @@ mod tests {
         let mut persons = crate::persons::Persons::default();
         persons.persons.push(crate::persons::Person { id: "sam".into(), name: "Sam".into(), cards: vec!["c-sam".into()], ..crate::persons::Person::default() });
         let mirror = crate::agendas::Agenda { mirror: true, ..agenda("a/mine", "") };
-        // a/alex names Sam in its settings, but a card's line says it is Lou's: the card wins.
+        // a/alex names Sam in its settings, and a card's line says it is Lou's: your word wins.
         let agendas = [agenda("a/sam", ""), agenda("a/alex", "sam"), mirror, agenda("a/other", "sam")];
-        let owners = owners(&agendas, &addresses, &[sam_card, lone_card, mirror_card], &persons);
-        assert_eq!(owners.get(&Who::Person("sam".into())), Some(&vec!["a/other".to_string(), "a/sam".to_string()]));
-        assert_eq!(owners.get(&Who::Card("c-lou".into())), Some(&vec!["a/alex".to_string()]));
-        assert_eq!(owners.len(), 2, "a mirror is never anyone's: {owners:?}");
+        let cards = [sam_card, lone_card, mirror_card];
+        let owners = owners(&agendas, &addresses, &cards, &persons);
+        assert_eq!(owners.get(&Who::Person("sam".into())), Some(&vec!["a/alex".to_string(), "a/other".to_string(), "a/sam".to_string()]));
+        assert_eq!(owners.len(), 1, "a mirror is never anyone's: {owners:?}");
+        // Said nothing: the card's line names it. Said a program's: nobody's.
+        let unsaid = agenda("a/alex", "");
+        let said = crate::agendas::Agenda { owner_from: crate::agendas::OwnerFrom::Said, ..unsaid.clone() };
+        assert_eq!(super::owners(&[unsaid], &addresses, &cards, &persons).get(&Who::Card("c-lou".into())), Some(&vec!["a/alex".to_string()]));
+        assert!(super::owners(&[said], &addresses, &cards, &persons).is_empty(), "made by a program, as you said");
     }
 
     /// Step 6, the card's side: each line once, its agenda here when one reads
@@ -1171,6 +1275,60 @@ mod tests {
         assert_eq!(owner_writes(&mine, Some(address), &[sam.clone()], Some("sam")), Err(OwnerRefused::Yours));
         assert_eq!(owner_writes(&theirs, None, &[sam.clone()], Some("sam")), Err(OwnerRefused::NoAddress));
         assert_eq!(owner_writes(&theirs, Some(address), &[sam], Some("nobody")), Err(OwnerRefused::NoCard));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// One choice, one change: Sioul's words and the card's line agree; a card
+    /// that cannot say it is left, the words alone deciding; a card's line
+    /// names an unsaid agenda once, and never over a word.
+    #[test]
+    fn an_owner_chosen_says_the_words_and_the_card_s_line_together() {
+        use crate::agendas::{Agenda, Owner, OwnerFrom, Whose};
+        let dir = std::env::temp_dir().join(format!("sioul-owner-change-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let card = |uid: &str| {
+            let path = dir.join(format!("{uid}.vcf"));
+            let text = format!("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:{uid}\r\nFN:{uid}\r\nEND:VCARD\r\n");
+            std::fs::write(&path, text).unwrap();
+            crate::contacts::Contact { uid: uid.into(), name: uid.into(), key: path.display().to_string(), ..crate::contacts::Contact::default() }
+        };
+        let contacts = [card("c-sam"), card("c-lou")];
+        let mut persons = crate::persons::Persons::default();
+        persons.persons.push(crate::persons::Person { id: "sam".into(), name: "Sam".into(), relation: "partner".into(), cards: vec!["c-sam".into()], ..Default::default() });
+        let address = "https://cloud.example.org/x/";
+        let theirs = agenda("a/x", "");
+        let change = |chosen: &str| owner_change(&theirs, Some(address), &contacts, &persons, chosen);
+        for chosen in ["sioul:contact/c-sam", "sioul:person/sam"] {
+            let change = change(chosen).unwrap();
+            assert_eq!(change.owner, Owner::Person("sam".into()), "a card one of your people names is that person");
+            assert!(change.writes.len() == 1 && change.writes[0].0.ends_with("c-sam.vcf") && change.writes[0].1.contains(address), "{:?}", change.writes);
+        }
+        let lou = change("sioul:contact/c-lou").unwrap();
+        assert_eq!((lou.owner, lou.writes.len(), lou.left), (Owner::Contact("c-lou".into()), 1, None));
+        // One of your own writable agendas becomes theirs: the line follows the choice, not what it was.
+        let mine = Agenda { whose: Whose::Yours, server_read_only: false, access: crate::agendas::Access::Write, ..theirs.clone() };
+        assert_eq!(owner_change(&mine, Some(address), &contacts, &persons, "sioul:person/sam").unwrap().writes.len(), 1);
+        // No address to write: the words alone.
+        let here = owner_change(&theirs, None, &contacts, &persons, "sioul:person/sam").unwrap();
+        assert_eq!((here.writes.len(), here.left), (0, Some(OwnerRefused::NoAddress)));
+        // Yours again: the line is taken out of the card that has it.
+        let (path, text) = change("sioul:person/sam").unwrap().writes.remove(0);
+        std::fs::write(&path, text).unwrap();
+        let tied = [crate::contacts::Contact { busy_urls: vec![address.into()], ..contacts[0].clone() }, contacts[1].clone()];
+        for (chosen, owner) in [("me", Owner::Me), ("program", Owner::Program), ("", Owner::Unsaid)] {
+            let change = owner_change(&theirs, Some(address), &tied, &persons, chosen).unwrap();
+            assert_eq!(change.owner, owner);
+            assert!(change.writes.len() == 1 && !change.writes[0].1.contains(address), "{chosen}: no card says otherwise");
+        }
+        assert_eq!(owner_change(&Agenda { mirror: true, ..theirs.clone() }, Some(address), &contacts, &persons, "me").unwrap_err(), OwnerRefused::Yours);
+        assert_eq!(change("sioul:person/nobody").unwrap_err(), OwnerRefused::NoCard);
+        // A line written before: its agenda found once, while nobody said whose it is.
+        let addresses: std::collections::BTreeMap<String, String> = [("a/x".to_string(), address.to_string())].into();
+        let found = |agenda: Agenda, done: &[&str]| owners_said_by_cards(&[agenda], &addresses, &tied, &persons, &done.iter().map(|d| d.to_string()).collect());
+        assert_eq!(found(theirs.clone(), &[]), [("a/x".to_string(), "sioul:contact/c-sam".to_string())]);
+        assert!(found(theirs.clone(), &["a/x"]).is_empty(), "given once: an Undo stays");
+        assert!(found(Agenda { owner_from: OwnerFrom::Said, ..theirs.clone() }, &[]).is_empty(), "never over a word");
+        assert!(found(mine, &[]).is_empty(), "never your own");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

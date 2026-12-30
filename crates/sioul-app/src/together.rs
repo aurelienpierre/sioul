@@ -261,35 +261,129 @@ pub(crate) fn card_named<'a>(contacts: &'a [sioul_core::contacts::Contact], word
     found.next().is_none().then_some(first)
 }
 
-/// The agenda at `place` tied to the card `words` name (« Un contact… » on
-/// its row in Agenda ⚙ ▸ Vos agendas; "" for nobody): the line written in
-/// that card and taken out of any other (`together::owner_writes`), in one
-/// change; its files for Undo, and the line said, or what went wrong. On a
-/// thread of its own: it reads and writes the cards.
-pub(crate) fn attach(place: &str, words: &str, contacts: &[sioul_core::contacts::Contact]) -> Result<(Vec<sioul_core::agentwrites::FileChange>, String), String> {
+/// What a choice of an agenda's owner wrote, for its line and its Undo.
+#[derive(Debug, Clone)]
+pub(crate) struct OwnerChosen {
+    pub line: String,
+    place: String,
+    /// The agenda's words before.
+    was: sioul_core::agendas::Said,
+    /// The cards it wrote.
+    cards: sioul_core::agentwrites::Said,
+}
+
+impl OwnerChosen {
+    /// Its Undo: the cards as they were while each is still as the choice
+    /// left it, then the agenda's four words; what went wrong, else "".
+    pub(crate) fn put_back(&self, config: &std::path::Path) -> String {
+        if !self.cards.files.is_empty() && !self.cards.put_back() {
+            return tr().text("undo-too-late", None);
+        }
+        sioul_core::agendas::restore_owner(config, &self.place, &self.was).err().unwrap_or_default()
+    }
+}
+
+/// Whose the agenda at `place` is, chosen (« À qui il est »): `words` « me »,
+/// « program », "" for what its server says, one of your people
+/// (`sioul:person/<id>`), or a contact (`sioul:contact/<UID>`, or as typed in
+/// « Un contact… »: `card_named`). Sioul's words and the card's line, for
+/// other programs, in one change (`together::owner_change`). On a thread of
+/// its own: it reads and writes the cards.
+pub(crate) fn choose_owner(place: &str, words: &str, contacts: &[sioul_core::contacts::Contact]) -> Result<OwnerChosen, String> {
     let config = load_config();
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
-    let agenda = sioul_core::agendas::all(&config).into_iter().find(|a| a.id == place).map(|a| a.with_persons(&persons)).ok_or_else(|| tr().text("together-no-agenda", None))?;
-    let card = if words.trim().is_empty() { None } else { Some(card_named(contacts, words).ok_or_else(|| tr().text("together-no-card", None))?) };
+    let agenda = sioul_core::agendas::all(&config).into_iter().find(|a| a.id == place).ok_or_else(|| tr().text("together-no-agenda", None))?;
+    let words = words.trim();
+    let chosen = if words.is_empty() || matches!(words, "me" | "program") || words.starts_with("sioul:person/") {
+        words.to_string()
+    } else {
+        sioul_core::links::contact_uri(&card_named(contacts, words).ok_or_else(|| tr().text("together-no-card", None))?.uid)
+    };
     let addresses = sioul_core::agendas::addresses(&sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars), &config);
-    let writes = together::owner_writes(&agenda, addresses.get(place).map(String::as_str), contacts, card.map(|c| c.uid.as_str())).map_err(|refused| match refused {
-        together::OwnerRefused::Yours => tr().text("together-yours", None),
-        together::OwnerRefused::NoAddress => tr().text("together-no-address", None),
+    let change = together::owner_change(&agenda, addresses.get(place).map(String::as_str), contacts, &persons, &chosen).map_err(|refused| match refused {
+        together::OwnerRefused::NoCard if chosen.starts_with("sioul:person/") => tr().text("person-gone", None),
         together::OwnerRefused::NoCard => tr().text("together-no-card", None),
-        together::OwnerRefused::ReadOnly(_) => tr().text("contact-read-only", None),
+        _ => tr().text("agenda-owner-copy", None),
     })?;
-    let files = sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() }.write()?;
+    let line = owner_line(&agenda.name, &change, &persons);
+    let was = config.agenda.calendars.get(place).cloned().unwrap_or_default();
+    // Sioul's words first: they decide; a card that cannot be written then takes them back.
+    let path = crate::backend::config_path();
+    sioul_core::agendas::set_owner(&path, place, &change.owner, &persons)?;
+    let files = match (sioul_core::composed::Change { written: change.writes, ..sioul_core::composed::Change::default() }).write() {
+        Ok(files) => files,
+        Err(problem) => {
+            let _ = sioul_core::agendas::restore_owner(&path, place, &was);
+            return Err(problem);
+        }
+    };
+    Ok(OwnerChosen { line, place: place.to_string(), was, cards: sioul_core::agentwrites::Said { at: 0, line: String::new(), files } })
+}
+
+/// What the status line says of an owner chosen, and who reads the card it
+/// was written in when its book is shared (review 29 R29-4 as corrected).
+fn owner_line(agenda: &str, change: &together::OwnerChange, persons: &sioul_core::persons::Persons) -> String {
+    use sioul_core::agendas::Owner;
     let mut args = sioul_core::i18n::args();
-    args.set("agenda", agenda.name.clone());
-    args.set("name", card.map(|c| c.name.clone()).unwrap_or_default());
-    let mut line = tr().text(if card.is_some() { "together-attached" } else { "together-detached" }, Some(&args));
-    // Who reads that card, when its book is shared (review 29 R29-4 as corrected): in the same sentence.
-    if let Some(card) = card
-        && let Some(said) = together::audience_line(tr(), &card.name, &sioul_core::contacts::book_seen_by(std::path::Path::new(&card.key)))
-    {
-        line = format!("{line} {said}");
+    args.set("agenda", agenda.to_string());
+    let name = match &change.owner {
+        Owner::Me => return tr().text("agenda-owner-me", Some(&args)),
+        Owner::Program => return tr().text("agenda-owner-program", Some(&args)),
+        Owner::Unsaid => return tr().text("agenda-owner-unsaid", Some(&args)),
+        Owner::Person(id) => persons.get(id).map(|p| p.name.clone()).unwrap_or_default(),
+        Owner::Contact(name) => name.clone(),
+    };
+    args.set("name", name);
+    let line = tr().text("together-attached", Some(&args));
+    match (change.card, &change.left) {
+        // A book that cannot be written: Sioul alone keeps it.
+        (Some(_), Some(together::OwnerRefused::ReadOnly(_))) => format!("{line} {}", tr().text("agenda-owner-card-left", None)),
+        (Some(card), None) => match together::audience_line(tr(), &card.name, &sioul_core::contacts::book_seen_by(std::path::Path::new(&card.key))) {
+            Some(said) => format!("{line} {said}"),
+            None => line,
+        },
+        _ => line,
     }
-    Ok((files, line))
+}
+
+/// An owner chosen, said with its Undo.
+pub(crate) fn offer_owner_back(qt: &crate::backend::QtThread, shared: &std::sync::Arc<crate::backend::Shared>, chosen: OwnerChosen) {
+    crate::mail::offer_back(qt, shared, chosen.line.clone(), move |qt, shared| {
+        let problem = chosen.put_back(&crate::backend::config_path());
+        crate::agenda::show_agenda(qt, shared);
+        problem
+    });
+}
+
+/// The agendas nobody said whose they are and that a card's line names (one
+/// tied by « Un contact… » in 0.6.0, a card someone sent): each given its
+/// owner's words once on this device, said with Undo
+/// (`together::owners_said_by_cards`). Off the window's thread, once the
+/// cards are read; nothing when no card names one.
+pub(crate) fn owners_from_cards(qt: &crate::backend::QtThread, shared: &std::sync::Arc<crate::backend::Shared>) {
+    let Some(loaded) = crate::work::loaded_known(shared) else { return };
+    if !loaded.contacts.iter().any(|c| !c.busy_urls.is_empty() || !c.calendar_urls.is_empty()) {
+        return;
+    }
+    let config = load_config();
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let addresses = sioul_core::agendas::addresses(&sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars), &config);
+    let view = sioul_core::agendaview::path();
+    let done = sioul_core::agendaview::owners_given_in(&view);
+    for (place, card) in together::owners_said_by_cards(&sioul_core::agendas::all(&config), &addresses, &loaded.contacts, &persons, &done) {
+        // Kept first: an owner taken back is never given again.
+        if let Err(problem) = sioul_core::agendaview::owner_given_in(&view, &place) {
+            eprintln!("sioul: {place}: {problem}");
+            continue;
+        }
+        match choose_owner(&place, &card, &loaded.contacts) {
+            Ok(mut chosen) => {
+                chosen.line = format!("{} {}", chosen.line, tr().text("agenda-owner-from-card", None));
+                offer_owner_back(qt, shared, chosen);
+            }
+            Err(problem) => eprintln!("sioul: {place}: {problem}"),
+        }
+    }
 }
 
 /// One calendar line of a card, as its card shows it: the agenda here that

@@ -5025,7 +5025,7 @@ extension-calendar-count = { $count ->
 extension-calendar-folder = dossier { $place }
 extension-calendar-kept = { $name } écrit ses événements dans { $calendar }, bien que cet agenda soit réglé pour vous sur « { $access } ». C’est à qui il est qui décide de ce qui vous parvient ; pour changer ce que vous pouvez en faire, voyez Agenda ⚙ ▸ Vos agendas, sa ligne, « Vous pouvez ».
 extension-agenda-whose = { $whose ->
-        [shared] { $calendar } est un agenda partagé avec vous.
+        [shared] { $calendar } est fait par un programme.
         [child] { $calendar } est l’agenda d’un enfant.
         [parent] { $calendar } est l’agenda de l’autre parent.
         [someone] { $calendar } est l’agenda de quelqu’un d’autre.
@@ -5033,14 +5033,11 @@ extension-agenda-whose = { $whose ->
        *[yours] { $calendar } est votre propre agenda.
     }
 extension-agenda-whose-person = { $calendar } est l’agenda de { $person }.
-extension-agenda-theirs = Ses événements sont les siens : ils ne vous rappellent rien et ne comptent jamais comme votre temps.
+extension-agenda-theirs = Ses événements sont les siens : ils ne vous rappellent rien, et ne prennent votre temps que si vous activez son temps occupé.
 # À côté du calendrier : ces événements comptent-ils comme votre temps occupé (OPAQUE) ou libre (TRANSPARENT).
 agenda-busy-time = Compter comme mon temps occupé
 agenda-busy-time-help = Occupé pendant eux : « Pendant une indisponibilité » de Ne pas déranger s’applique, la disponibilité que vous partagez les montre et le plan garde leur temps.
 agenda-busy-of = { $name } compte comme votre temps occupé
-agenda-busy-legend = Temps occupé : pendant un événement d’un agenda qui compte, vous êtes indisponible. « Pendant une indisponibilité » de Ne pas déranger s’applique, la disponibilité que vous partagez le montre, le plan garde son temps, et le rappel habituel de Sioul vient avant lui. Sur vos propres agendas, là où le serveur garde cette marque (« transparent » dans Nextcloud), l’interrupteur est ce même réglage ; sur celui d’un enfant, un agenda partagé ou un agenda où écrit une extension, l’interrupteur décide et le dit au serveur.
-agenda-busy-legend-short = Temps occupé : pendant un événement d’un agenda qui compte, vous êtes pris.
-agenda-busy-theirs = L’agenda d’une autre personne ne compte jamais comme votre temps.
 agenda-busy-holidays = Un agenda de vacances compte par vos jours de repos, dans Paramètres ▸ Heures.
 agenda-busy-pending = Son serveur l’apprend à sa prochaine synchronisation ; d’ici là, Sioul le compte comme vous l’avez dit.
 agenda-busy-not-yet = Son serveur n’a pas pu l’apprendre maintenant : Sioul le compte comme vous l’avez dit, et le lui dit à la prochaine synchronisation.
@@ -5078,7 +5075,6 @@ agenda-busy-tasks = Une liste de tâches ne tient pas de temps à elle : le cr
 agenda-busy-differs = Son serveur le compte comme votre temps occupé quand on vous invite ; Sioul non, puisque vous n’avez pas dit qu’il compte. Tourner l’interrupteur le dit aussi à son serveur.
 agenda-busy-short-mirror = Copie de Sioul
 agenda-busy-short-tasks = Tâches seulement
-agenda-busy-short-theirs = Pas à vous
 agenda-busy-short-holidays = Jours de repos
 agenda-busy-short-pending = À la prochaine synchronisation
 agenda-busy-short-differs = Son serveur le compte
@@ -5087,8 +5083,7 @@ agenda-whose-short-child = Enfant
 agenda-whose-short-parent = Autre parent
 agenda-whose-short-partner = Partenaire
 agenda-whose-short-someone = Quelqu’un d’autre
-agenda-whose-short-shared = Partagé
-agenda-whose-short-person = { $role } · { $name }
+agenda-whose-short-shared = Fait par un programme
 agenda-area-short-work = Travail
 agenda-area-short-admin = Démarches
 agenda-area-short-leisure = Loisirs
@@ -6200,11 +6195,8 @@ together-times = Moments
 together-wider = Élargir
 together-contact = Un contact…
 together-attached = { $agenda } est désormais celui de { $name }.
-together-detached = { $agenda } n’est plus lié à un contact.
 together-no-agenda = Cet agenda n’est plus là.
 together-no-card = Aucun contact ne répond à ce nom ou à cette adresse.
-together-yours = Cet agenda est le vôtre : il ne va dans la fiche de personne.
-together-no-address = Cet agenda n’est gardé que sur cet appareil : il n’a pas d’adresse à écrire dans une fiche.
 together-card-title = Disponibilités
 together-read = Lire
 together-book-shared = Écrit dans la fiche de { $name } ; ce carnet est partagé avec { $who }.
@@ -6220,7 +6212,7 @@ agendas-group-children = Enfants
 agendas-group-parent = L’autre parent
 agendas-group-partners = Partenaires
 agendas-group-someone = D’autres personnes
-agendas-group-shared = Partagés avec vous
+agendas-group-shared = Faits par un programme
 agendas-kept-hidden = gardé caché
 agenda-keep-hidden = Garder caché sur cet appareil
 agenda-show-again = Montrer de nouveau
@@ -6656,7 +6648,16 @@ agenda-whose-child = À un enfant
 agenda-whose-parent = À l’autre parent
 agenda-whose-partner = À un ou une partenaire
 agenda-whose-someone = À quelqu’un d’autre
-agenda-whose-shared = Partagé avec vous
+agenda-whose-shared = Fait par un programme
+agenda-owner-server = Comme son serveur le dit
+agenda-owner-me = { $agenda } est à vous.
+agenda-owner-program = { $agenda } est fait par un programme : ce n’est le temps de personne.
+agenda-owner-unsaid = À qui est { $agenda } suit de nouveau son serveur.
+agenda-owner-card-left = Sa fiche ne peut pas être modifiée : Sioul seul le garde.
+agenda-owner-from-card = Sa fiche le dit.
+agenda-owner-copy = C’est la copie que Sioul fait de vos heures prises.
+agenda-owner-new-person = Nouvelle personne…
+agenda-owner-contact = Son nom ou son adresse
 agenda-of-person = Agenda de { $person }
 agenda-of-role = { $whose ->
         [child] Agenda d’un enfant

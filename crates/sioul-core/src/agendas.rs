@@ -6,9 +6,9 @@
 //! overlap.
 //!
 //! An agenda is a calendar or a task list (a `vdir` collection of
-//! calendars), named by its place, "account/id". Each says whose it is
-//! (yours, a child's, another parent's, a partner's, or shared with anyone
-//! else), what it is for (the areas' three switches: work alone follows the
+//! calendars), named by its place, "account/id". Each says whose it is, its
+//! owner alone (yours, a person's, or made by a program: `Owner`; a child's
+//! ways come from that person's relation), what it is for (the areas' three switches: work alone follows the
 //! work hours), when a personal one reaches you (all day, or outside work
 //! hours), and what you may do with it (read and write, read only, or its
 //! availability only: busy times without a title, a place or notes).
@@ -36,7 +36,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// Whose an agenda is.
+/// Whose an agenda is, as its readers ask it: yours, a person's (by their
+/// relation), or made by a program (`Shared`, the word the settings keep for it).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Whose {
@@ -51,8 +52,62 @@ pub enum Whose {
     /// Someone else's own: a co-worker's, a friend's (24 November 2026): one
     /// of your people, a name typed, or nobody named.
     Someone,
-    /// Shared with you by anyone else: a club, a team, a subscription.
+    /// Nobody's time: a program makes it (the cards' birthdays, a calendar
+    /// of holidays, one read by its address, Sioul's own copies).
     Shared,
+}
+
+/// Whose an agenda is, as the person chooses it (28 December 2026): the
+/// owner alone. Whether it is a child's, a partner's or another parent's
+/// comes from that person's own page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Owner {
+    Me,
+    /// One of your people, by id (docs/persons.md).
+    Person(String),
+    /// A contact who is none of your people, by their card's name.
+    Contact(String),
+    /// Made by a program: nobody's time.
+    Program,
+    /// Nothing said: as its server says, else yours (`Agenda::of`).
+    Unsaid,
+}
+
+impl Owner {
+    /// The words the settings keep for it (`whose`, `role`, `person`,
+    /// `name`; none: taken out), each one a Sioul 0.6 reads with the same
+    /// behaviour. None for a person who is not here.
+    pub fn words(&self, persons: &crate::persons::Persons) -> Option<[(&'static str, Option<String>); 4]> {
+        let words = |whose: Option<Whose>, someone: bool, person: Option<String>, name: Option<String>| {
+            Some([("whose", whose.map(|w| w.id().to_string())), ("role", someone.then(|| Whose::Someone.id().to_string())), ("person", person), ("name", name)])
+        };
+        match self {
+            Owner::Me => words(Some(Whose::Yours), false, None, None),
+            Owner::Program => words(Some(Whose::Shared), false, None, None),
+            Owner::Unsaid => words(None, false, None, None),
+            Owner::Contact(name) => words(Some(Whose::Shared), true, None, Some(name.trim().to_string()).filter(|n| !n.is_empty())),
+            Owner::Person(id) if id == crate::persons::ME => words(Some(Whose::Yours), false, None, None),
+            Owner::Person(id) => {
+                let person = persons.get(id)?;
+                let whose = Whose::of_relation(person.relation()).unwrap_or(Whose::Someone);
+                let someone = whose == Whose::Someone;
+                words(Some(if someone { Whose::Shared } else { whose }), someone, Some(person.id.clone()), Some(person.name.clone()))
+            }
+        }
+    }
+}
+
+/// Where an agenda's owner comes from (`Agenda::owner_from`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OwnerFrom {
+    /// Your word, in the settings.
+    Said,
+    /// Its server: someone else's, or made by a program there.
+    Server,
+    /// Nothing says otherwise.
+    #[default]
+    Default,
 }
 
 impl Whose {
@@ -79,11 +134,29 @@ impl Whose {
     /// are theirs: they tell you nothing (`reminders`, but an invitation in it
     /// you accepted) and are never your present moment nor your day (`now`,
     /// the Porch, the home card); the Agenda and that person's page show them.
-    /// Never a shared agenda's: a calendar its server keeps read only is
-    /// shared by default (a contacts' birthdays, a club's), and its alarms
-    /// still come; nor a child's, whose holder is told (`holders`).
+    /// Never one a program makes (the cards' birthdays), whose alarms still
+    /// come; nor a child's, whose holder is told (`holders`).
     pub fn another_person(self) -> bool {
         matches!(self, Whose::Partner | Whose::Parent | Whose::Someone)
+    }
+
+    /// A person's agenda: a child's, a partner's, another parent's, someone else's.
+    pub fn a_person(self) -> bool {
+        self == Whose::Child || self.another_person()
+    }
+
+    /// Whose an agenda is by its person's relation (docs/persons.md); none
+    /// while their page says no relation.
+    pub fn of_relation(relation: crate::persons::Relation) -> Option<Whose> {
+        use crate::persons::Relation;
+        match relation {
+            Relation::Unsaid => None,
+            Relation::Me => Some(Whose::Yours),
+            Relation::Child => Some(Whose::Child),
+            Relation::Partner => Some(Whose::Partner),
+            Relation::OtherParent => Some(Whose::Parent),
+            Relation::Parent | Relation::Kin | Relation::Helped => Some(Whose::Someone),
+        }
     }
 }
 
@@ -252,6 +325,24 @@ impl Said {
             _ => Some(whose),
         }
     }
+
+    /// Whose it is as said, its person's relation deciding over the role
+    /// word beside it (their page says it once), with that person; the word
+    /// alone when nobody here is named. None when unsaid.
+    pub fn whose_with<'a>(&self, persons: &'a crate::persons::Persons) -> Option<(Whose, Option<&'a crate::persons::Person>)> {
+        use crate::persons::Relation;
+        let word = self.whose_word()?;
+        let person = match word {
+            Whose::Yours | Whose::Shared => return Some((word, None)),
+            Whose::Child => persons.of_agenda(self, Relation::Child),
+            Whose::Partner => persons.of_agenda(self, Relation::Partner),
+            Whose::Parent => persons.of_agenda(self, Relation::OtherParent),
+            // By key alone: a name typed is matched to nobody.
+            Whose::Someone => self.person.as_deref().map(str::trim).filter(|id| !id.is_empty()).and_then(|id| persons.get(id)),
+        };
+        let whose = person.and_then(|p| Whose::of_relation(p.relation())).filter(|w| w.a_person()).unwrap_or(word);
+        Some((whose, person))
+    }
 }
 
 /// How the other parent of a child's agenda answers (`Said::parent_answers`).
@@ -292,6 +383,8 @@ pub struct Agenda {
     pub events: bool,
     pub tasks: bool,
     pub whose: Whose,
+    /// Where that comes from: your word, its server, or neither.
+    pub owner_from: OwnerFrom,
     /// Whose name, when said ("Léa"); "" for yours. Their person's name when
     /// one is theirs (`with_persons`).
     pub person: String,
@@ -331,18 +424,29 @@ pub struct Agenda {
 impl Agenda {
     /// One collection as an agenda: `said` over the defaults. An agenda in an
     /// account for work alone is for work (its own area, or that of the mail
-    /// account of the same address, when either says so); one its server
-    /// keeps read only is someone else's, for its availability only when its
-    /// events carry no details (`carries_details`), else read only;
-    /// everything else is yours, personal, all day, read and write. Read and
+    /// account of the same address, when either says so); one its server says
+    /// is someone else's is that person's, named as their server names them;
+    /// one a program makes (`made_by_a_program`) or that its server keeps
+    /// read only without saying whose is nobody's; one read only is for its
+    /// availability only when its events carry no details
+    /// (`carries_details`); everything else is yours, personal, all day,
+    /// read and write. Read and
     /// write is never more than the server allows.
     pub fn of(collection: &Collection, said: &Said, config: &Config, server_read_only: bool, details: &dyn Fn() -> bool) -> Agenda {
-        // A calendar subscribed by its address (`subscribed`): yours unless said, read only, never written.
+        // A calendar subscribed by its address (`subscribed`): made by a program unless said, read only, never written.
         let subscribed = collection.account == vdir::SUBSCRIBED;
+        let mirror = is_mirror(config, &collection.account, &collection.id);
         // Someone else's, shared with you (its server's owner, else Nextcloud's name: `Collection::shared_by`),
-        // is shared with you unless you said whose it is (the person's word of 15 December 2026).
+        // is that person's unless you said whose it is (28 December 2026).
         let shared_by = if subscribed { None } else { collection.shared_by() };
-        let whose = said.whose_word().unwrap_or(if (server_read_only && !subscribed) || shared_by.is_some() { Whose::Shared } else { Whose::Yours });
+        let (whose, owner_from) = match said.whose_word() {
+            Some(word) => (word, OwnerFrom::Said),
+            None if subscribed || mirror => (Whose::Shared, OwnerFrom::Default),
+            None if made_by_a_program(&collection.id) => (Whose::Shared, OwnerFrom::Server),
+            None if shared_by.is_some() => (Whose::Someone, OwnerFrom::Server),
+            None if server_read_only => (Whose::Shared, OwnerFrom::Server),
+            None => (Whose::Yours, OwnerFrom::Default),
+        };
         let area = said.area.as_deref().and_then(Area::parse).unwrap_or_else(|| if work_account(config, &collection.account) { Area::WORK } else { Area::PERSONAL });
         let reaches = said.reaches.as_deref().and_then(Reaches::parse).unwrap_or_default();
         let access = match said.access.as_deref().and_then(Access::parse) {
@@ -358,15 +462,12 @@ impl Agenda {
             Some(chosen) => chosen,
             None => Access::Write,
         };
-        // Whose name: what you said, else for one shared with you its owner as Sioul knows it.
+        // Whose name: what you said, else its owner as its server names them.
         let person = if whose == Whose::Yours {
             String::new()
         } else {
-            said.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).or_else(|| shared_by.clone().filter(|_| whose == Whose::Shared)).unwrap_or_default()
+            said.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).or_else(|| shared_by.filter(|_| owner_from == OwnerFrom::Server && whose == Whose::Someone)).unwrap_or_default()
         };
-        let child = whose == Whose::Child;
-        let word = |field: &Option<String>| if child { field.as_deref().map(str::trim).unwrap_or_default().to_string() } else { String::new() };
-        let standing = if child { said.holders.iter().filter_map(|(k, w)| Some((crate::holders::Kind::parse(k)?, crate::holders::Who::parse(w)?))).collect() } else { BTreeMap::new() };
         let mut agenda = Agenda {
             id: place(collection),
             account: collection.account.clone(),
@@ -375,25 +476,38 @@ impl Agenda {
             events: collection.holds("VEVENT"),
             tasks: collection.holds("VTODO"),
             whose,
+            owner_from,
             person,
             person_id: String::new(),
             area,
             reaches,
             access,
             server_read_only,
-            parent: word(&said.parent),
-            parent_address: word(&said.parent_address),
+            parent: String::new(),
+            parent_address: String::new(),
             parent_answers: said.parent_answers.as_deref().and_then(Answers::parse).unwrap_or_default(),
             parent_person: String::new(),
-            standing,
+            standing: BTreeMap::new(),
             titles: said.titles.as_deref().is_some_and(|t| t.trim().eq_ignore_ascii_case("shown")),
             in_plan: !said.keeps_out_of_plan(),
             said: said.clone(),
-            mirror: is_mirror(config, &collection.account, &collection.id),
+            mirror,
             busy_time: BusyTime::default(),
         };
+        agenda.read_child_fields();
         agenda.busy_time = busy_time(&agenda, config, vdir::calendar_server(&collection.account, &collection.id));
         agenda
+    }
+
+    /// What a child's agenda alone says (the other parent, who usually takes
+    /// each kind of its events), read from your words; nothing for any other.
+    fn read_child_fields(&mut self) {
+        let child = self.whose == Whose::Child;
+        let word = |field: &Option<String>| if child { field.as_deref().map(str::trim).unwrap_or_default().to_string() } else { String::new() };
+        self.parent = word(&self.said.parent);
+        self.parent_address = word(&self.said.parent_address);
+        self.parent_person = String::new();
+        self.standing = if child { self.said.holders.iter().filter_map(|(k, w)| Some((crate::holders::Kind::parse(k)?, crate::holders::Who::parse(w)?))).collect() } else { BTreeMap::new() };
     }
 
     /// Not yours: shown, warned of as the matrix says, never holding your time.
@@ -405,7 +519,7 @@ impl Agenda {
     /// November 2026: an event's card, the Agenda's rows, the agents'
     /// `agenda`): "Sam's agenda" for a child's, a partner's, another parent's
     /// or someone else's that names a person, "A partner's agenda" for one
-    /// that names none; "" for yours and for one shared with you.
+    /// that names none; "" for yours and for one a program makes.
     pub fn whose_words(&self, tr: &crate::i18n::Translator) -> String {
         let mut args = crate::i18n::args();
         match self.whose {
@@ -456,29 +570,20 @@ impl Agenda {
         (self.whose, if self.person_id.is_empty() { crate::persons::key(&self.person) } else { self.person_id.clone() })
     }
 
-    /// Its persons (docs/persons.md): whose it is (`Said::person`; with no
-    /// key, its name matched to a person of its relation) and, a child's, the
-    /// other parent (`Said::parent_person`; with no key, `parent` matched to a
+    /// Its persons (docs/persons.md): whose it is (`Said::whose_with`: its
+    /// key, else its name matched to a person of its relation), that
+    /// person's relation giving a child's ways, and, a child's, the other
+    /// parent (`Said::parent_person`; with no key, `parent` matched to a
     /// child's other parent), each shown by their person's name now. A key
     /// that names nobody here gives nobody (`Persons::of_agenda`). Nothing is
     /// written.
     pub fn with_persons(mut self, persons: &crate::persons::Persons) -> Agenda {
-        use crate::persons::Relation;
-        let relation = match self.whose {
-            Whose::Child => Relation::Child,
-            Whose::Partner => Relation::Partner,
-            Whose::Parent => Relation::OtherParent,
-            // Someone else's: one of your people by key, whatever their relation; else the name typed.
-            Whose::Someone => {
-                if let Some(person) = self.said.person.as_deref().map(str::trim).filter(|id| !id.is_empty()).and_then(|id| persons.get(id)) {
-                    self.person_id = person.id.clone();
-                    self.person = person.name.clone();
-                }
-                return self;
-            }
-            Whose::Yours | Whose::Shared => return self,
-        };
-        if let Some(person) = persons.of_agenda(&self.said, relation) {
+        let Some((whose, person)) = self.said.whose_with(persons) else { return self };
+        if whose != self.whose {
+            self.whose = whose;
+            self.read_child_fields();
+        }
+        if let Some(person) = person {
             self.person_id = person.id.clone();
             self.person = person.name.clone();
         }
@@ -590,7 +695,10 @@ pub fn agenda_of(collection: &Collection, config: &Config) -> Agenda {
     let id = place(collection);
     let said = config.agenda.calendars.get(&id).cloned().unwrap_or_default();
     let server = vdir::server_read_only(&collection.account, &collection.id);
-    Agenda::of(collection, &said, config, server, &|| carries_details(&collection.dir)).with_persons(&crate::persons::Persons::cached())
+    let mut agenda = Agenda::of(collection, &said, config, server, &|| carries_details(&collection.dir)).with_persons(&crate::persons::Persons::cached());
+    // Its person's relation may have said more than the word: its busy time follows the owner.
+    agenda.busy_time = busy_time(&agenda, config, vdir::calendar_server(&collection.account, &collection.id));
+    agenda
 }
 
 /// What the readers of a calendar's events need of its agenda, the
@@ -693,9 +801,9 @@ pub enum BusySource {
     /// Nothing said: an agenda of yours counts, one you did not author does not.
     #[default]
     Default,
-    /// Another person's own agenda (a partner's, another parent's, someone
-    /// else's): never your time, not to be changed (24 November 2026).
-    Theirs,
+    /// Sioul's own copy of your busy times (`Agenda::mirror`): it would count
+    /// them twice, not to be changed.
+    Copy,
     /// A calendar of holidays: it acts through your days off alone.
     Holidays,
     /// Your word, kept in Sioul's settings: `Said::busy_time`, a subscribed
@@ -726,15 +834,17 @@ pub struct BusyTime {
 }
 
 impl BusyTime {
-    /// Whether the switch may change it: never for another person's agenda nor a calendar of holidays.
+    /// Whether the switch may change it: never for Sioul's own copy nor a calendar of holidays.
     pub fn changeable(&self) -> bool {
-        !matches!(self.from, BusySource::Theirs | BusySource::Holidays)
+        !matches!(self.from, BusySource::Copy | BusySource::Holidays)
     }
 }
 
 /// Whether `agenda` counts as your busy time (26 November 2026; the rule of
-/// 22 November: another person's time is never yours by default):
-/// 1. another person's own agenda never (`Whose::another_person`);
+/// 22 November: another person's time is never yours by default; since 28
+/// December your word turns it on for theirs too: their events then hold
+/// your time, and still remind you of nothing):
+/// 1. Sioul's own copy of your busy times never;
 /// 2. a calendar subscribed by its address by your word (`engagements`), off
 ///    unless said; a calendar of holidays never (its days off act);
 /// 3. your word (`Said::busy_time`), turned on its row; an extension's choices
@@ -743,12 +853,12 @@ impl BusyTime {
 /// 4. an agenda of yours: its server's mark where its server keeps one
 ///    (Nextcloud's own "transparent" and this switch are one setting), else it
 ///    counts, unless its server says it is someone else's;
-/// 5. a child's or a shared agenda: not unless you said so.
+/// 5. a person's agenda, or one a program makes: not unless you said so.
 pub fn busy_time(agenda: &Agenda, config: &Config, server: Server) -> BusyTime {
     let server_keeps = server.mark.is_some();
     let make = |counts: bool, from: BusySource| BusyTime { counts, from, server_keeps, pending: false, differs: false };
-    if agenda.whose.another_person() {
-        return make(false, BusySource::Theirs);
+    if agenda.mirror {
+        return make(false, BusySource::Copy);
     }
     if agenda.account == vdir::SUBSCRIBED {
         let id = agenda.id.strip_prefix(&format!("{}/", vdir::SUBSCRIBED)).unwrap_or(&agenda.id);
@@ -762,15 +872,13 @@ pub fn busy_time(agenda: &Agenda, config: &Config, server: Server) -> BusyTime {
         // Its server's mark the other way: your word goes there at the next sync.
         return BusyTime { pending: server.mark == Some(word), ..make(word, BusySource::Word) };
     }
-    // A calendar a program makes (Nextcloud's birthdays from the cards): none of its events is
-    // your time, and its server's opaque default counts nothing either: nothing to say of it.
-    if made_by_a_program(agenda) {
-        return make(false, BusySource::Default);
-    }
     match (agenda.whose, server.mark) {
+        // A calendar a program makes (Nextcloud's birthdays from the cards): none of its events is
+        // your time, and its server's opaque default counts nothing either: nothing to say of it.
+        (Whose::Shared, _) => make(false, BusySource::Default),
         (Whose::Yours, Some(transparent)) => make(!transparent, BusySource::Server),
         (Whose::Yours, None) => make(server.owned != Some(false), BusySource::Default),
-        // A child's or a shared one its server counts (opaque) while nothing was said: said on its row.
+        // A person's its server counts (opaque) while nothing was said: said on its row.
         (_, Some(transparent)) => BusyTime { differs: !transparent, ..make(false, BusySource::Default) },
         (_, None) => make(false, BusySource::Default),
     }
@@ -781,12 +889,11 @@ const BIRTHDAYS_FOLDER: &str = "contact_birthdays";
 /// The start of the folders Nextcloud's apps make for themselves.
 const APP_FOLDER_START: &str = "app-generated--";
 
-/// Whether a program, not a person, makes this calendar's events: Nextcloud's
-/// birthdays (made from the cards) and its apps' own calendars, read from the
-/// folder's name for now. Its busy time is never counted by default nor said
-/// to differ from its server's (`busy_time`); your word still decides.
-pub fn made_by_a_program(agenda: &Agenda) -> bool {
-    let folder = agenda.id.strip_prefix(&format!("{}/", agenda.account)).unwrap_or(&agenda.id);
+/// Whether a program of its server, not a person, makes this calendar's
+/// events, by its folder (`Collection::id`): Nextcloud's birthdays (made from
+/// the cards) and its apps' own calendars. Nobody's time unless you say whose
+/// it is (`Agenda::of`).
+pub fn made_by_a_program(folder: &str) -> bool {
     folder == BIRTHDAYS_FOLDER || folder.starts_with(APP_FOLDER_START)
 }
 
@@ -926,10 +1033,23 @@ pub fn set_field(path: &Path, id: &str, field: &str, value: &str) -> Result<(), 
     if field == "whose" {
         let whose = if value.is_empty() { None } else { Some(Whose::parse(value).ok_or_else(|| format!("{value}: yours, child, parent, partner, someone or shared"))?) };
         let someone = whose == Some(Whose::Someone);
-        set_one(path, id, "whose", if someone { Whose::Shared.id() } else { whose.map_or("", Whose::id) })?;
-        return set_one(path, id, "role", if someone { Whose::Someone.id() } else { "" });
+        let word = if someone { Some(Whose::Shared) } else { whose };
+        return write_fields(path, id, &[("whose", word.map(|w| w.id().to_string())), ("role", someone.then(|| Whose::Someone.id().to_string()))]);
     }
-    set_one(path, id, field, value)
+    write_fields(path, id, &[(field, field_word(field, value)?)])
+}
+
+/// Whose an agenda is, chosen (`Owner`): its four words in one write of the
+/// configuration, so that no reader finds half a choice.
+pub fn set_owner(path: &Path, id: &str, owner: &Owner, persons: &crate::persons::Persons) -> Result<(), String> {
+    let words = owner.words(persons).ok_or_else(|| format!("{owner:?}: nobody here"))?;
+    write_fields(path, id, &words)
+}
+
+/// `set_owner`'s Undo: the four words as `was` said them, every other field
+/// of the agenda left as it is now.
+pub fn restore_owner(path: &Path, id: &str, was: &Said) -> Result<(), String> {
+    write_fields(path, id, &[("whose", was.whose.clone()), ("role", was.role.clone()), ("person", was.person.clone()), ("name", was.name.clone())])
 }
 
 /// What turning an agenda's "Counts as busy time" wrote (`set_busy_time`),
@@ -955,7 +1075,7 @@ pub struct BusyWritten {
 /// door too): a calendar subscribed by its address, its `engagements`; any
 /// other, your word (`busy_time`) and the same choice for the extensions
 /// writing into it. None, nothing written, for an agenda not here or one the
-/// switch does not change (another person's, a calendar of holidays:
+/// switch does not change (Sioul's own copy, a calendar of holidays:
 /// `BusyTime::changeable`).
 pub fn set_busy_time(path: &Path, config: &Config, at: &str, counts: bool, tr: &crate::i18n::Translator) -> Result<Option<BusyWritten>, String> {
     let Some(collection) = vdir::collections(Kind::Calendars).into_iter().find(|c| place(c) == at) else { return Ok(None) };
@@ -979,9 +1099,9 @@ pub fn set_busy_time(path: &Path, config: &Config, at: &str, counts: bool, tr: &
     Ok(Some(BusyWritten { subscribed: false, extensions, server_keeps: agenda.busy_time.server_keeps }))
 }
 
-/// `set_field`, one field as it is written.
-fn set_one(path: &Path, id: &str, field: &str, value: &str) -> Result<(), String> {
-    let written: Option<String> = match field {
+/// One field's word as it is written; none to take it out. Refused when it does not read.
+fn field_word(field: &str, value: &str) -> Result<Option<String>, String> {
+    Ok(match field {
         _ if value.is_empty() => None,
         "whose" => Some(Whose::parse(value).ok_or_else(|| format!("{value}: yours, child, parent, partner, someone or shared"))?.id().to_string()),
         "role" if value == Whose::Someone.id() => Some(value.to_string()),
@@ -1003,26 +1123,29 @@ fn set_one(path: &Path, id: &str, field: &str, value: &str) -> Result<(), String
         "plan" if value.eq_ignore_ascii_case("no") => Some("no".to_string()),
         "plan" => return Err(format!("{value}: no, or nothing")),
         _ => return Err(format!("{field}: not a field of an agenda")),
-    };
+    })
+}
+
+/// Fields of an agenda's settings, each written or (none) taken out, in one write of the file.
+fn write_fields(path: &Path, id: &str, fields: &[(&str, Option<String>)]) -> Result<(), String> {
     edit_agenda_table(path, "calendars", |calendars| {
-        match written {
-            Some(text) => {
-                if !calendars.contains_key(id) {
-                    let mut table = toml_edit::Table::new();
-                    table.set_implicit(false);
-                    calendars.insert(id, toml_edit::Item::Table(table));
-                }
-                let table = calendars.get_mut(id).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{id}: not a table"))?;
-                table.insert(field, toml_edit::value(text));
-            }
-            None => {
+        for (field, written) in fields {
+            let Some(text) = written else {
                 if let Some(table) = calendars.get_mut(id).and_then(toml_edit::Item::as_table_like_mut) {
                     table.remove(field);
-                    if table.is_empty() {
-                        calendars.remove(id);
-                    }
                 }
+                continue;
+            };
+            if !calendars.contains_key(id) {
+                let mut table = toml_edit::Table::new();
+                table.set_implicit(false);
+                calendars.insert(id, toml_edit::Item::Table(table));
             }
+            let table = calendars.get_mut(id).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{id}: not a table"))?;
+            table.insert(field, toml_edit::value(text.as_str()));
+        }
+        if calendars.get(id).and_then(toml_edit::Item::as_table_like).is_some_and(|table| table.is_empty()) {
+            calendars.remove(id);
         }
         Ok(())
     })
@@ -2539,8 +2662,8 @@ mod tests {
     fn a_calendar_shared_with_you_is_never_among_yours() {
         let config = Config::default();
         let shared = Agenda::of(&collection("cloud", "club_shared_by_sam", &["VEVENT", "VTODO"]), &Said::default(), &config, false, &|| true);
-        assert_eq!((shared.whose, shared.person.as_str()), (Whose::Shared, "Sam"));
-        assert!(shared.theirs());
+        assert_eq!((shared.whose, shared.person.as_str()), (Whose::Someone, "Sam"), "its server's owner, as its server names them");
+        assert!(shared.theirs() && shared.owner_from == OwnerFrom::Server);
         let said = Said { whose: Some("partner".into()), name: Some("D.".into()), ..Said::default() };
         let named = Agenda::of(&collection("cloud", "club_shared_by_sam", &["VEVENT"]), &said, &config, false, &|| true);
         assert_eq!((named.whose, named.person.as_str()), (Whose::Partner, "D."), "your word first");
@@ -2576,8 +2699,14 @@ mod tests {
         assert!(!of(child.clone(), mark(false)).counts, "a child's agenda on your server: never by its opaque default");
         assert!(of(Said { busy_time: Some("yes".into()), ..child }, mark(false)).counts, "a child's by your word");
         assert!(!of(Said { whose: Some("shared".into()), ..Said::default() }, Server::default()).counts, "a shared one: not unless said");
-        let partner = of(Said { whose: Some("partner".into()), busy_time: Some("yes".into()), ..Said::default() }, mark(false));
-        assert!(!partner.counts && partner.from == BusySource::Theirs && !partner.changeable(), "another person's: never, not to be changed");
+        let partner = Said { whose: Some("partner".into()), ..Said::default() };
+        assert!(!of(partner.clone(), mark(false)).counts && of(partner.clone(), mark(false)).changeable(), "another person's: not by default");
+        assert!(of(Said { busy_time: Some("yes".into()), ..partner }, mark(false)).counts, "another person's by your word");
+        // Sioul's own copy of your busy times: never, whatever is said, not to be changed.
+        let mut copies = Config::default();
+        copies.agenda.availability = Some(crate::availability::Single { account: "a".into(), calendar: "cal".into(), ..Default::default() });
+        let copy = of_with(&copies, "a", "cal", word("yes"), mark(false));
+        assert!(!copy.counts && copy.from == BusySource::Copy && !copy.changeable());
         // A subscribed calendar: its word is `engagements`; holidays never.
         let feeds = config("[agenda.subscriptions.timetable]\nurl = \"https://calendar.example.org/t.ics\"\nengagements = true\n\n[agenda.subscriptions.days]\nurl = \"https://calendar.example.org/h.ics\"\nholidays = \"public\"\nengagements = true\n\n[agenda.subscriptions.club]\nurl = \"https://calendar.example.org/c.ics\"\n");
         assert_eq!(of_with(&feeds, vdir::SUBSCRIBED, "timetable", Said::default(), Server::default()).from, BusySource::Word);
@@ -2596,9 +2725,10 @@ mod tests {
         let opaque_child = of(Said { whose: Some("child".into()), ..Said::default() }, mark(false));
         assert!(!opaque_child.counts && opaque_child.differs && !opaque_child.pending);
         assert!(!of(Said { whose: Some("child".into()), ..Said::default() }, mark(true)).differs, "transparent there too: nothing to say");
-        // A child's or a shared agenda you said counts holds your time; another person's never.
+        // An agenda of theirs you said counts holds your time, for do-not-disturb too.
         let counted = crate::agenda::Occurrence { theirs: true, counted: true, start: 0, end: 3600, ..crate::agenda::Occurrence::default() };
-        assert!(counted.holds_time() && crate::busy::own_event(&counted));
+        assert!(counted.holds_time() && crate::busy::own_event(&counted) && crate::busy::holds_you(&counted));
+        assert!(!crate::busy::holds_you(&crate::agenda::Occurrence { invited: true, ..counted.clone() }), "an invitation there, once accepted alone");
         assert!(!crate::agenda::Occurrence { counted: false, ..counted.clone() }.holds_time());
         // The word is written leniently, read back, and taken out with "".
         let dir = std::env::temp_dir().join(format!("sioul-busy-word-{}", std::process::id()));
@@ -2633,9 +2763,57 @@ mod tests {
         assert!(of("cloud", "contact_birthdays", Said { busy_time: Some("yes".into()), ..Said::default() }, true).counts, "your word decides");
         assert!(of("cloud", "child", Said { whose: Some("child".into()), ..Said::default() }, false).differs, "a child's opaque calendar still says it");
         assert!(of("cloud", "birthdays-of-the-club", Said::default(), false).counts, "only the folder's own name, never a word inside another");
-        let agenda = |account: &str, id: &str| Agenda::of(&collection(account, id, &["VEVENT"]), &Said::default(), &plain, false, &|| true);
-        assert!(made_by_a_program(&agenda("cloud", "contact_birthdays")) && made_by_a_program(&agenda("cloud", "app-generated--x")));
-        assert!(!made_by_a_program(&agenda("contact_birthdays", "personal")), "the account's name is no folder");
+        assert!(made_by_a_program("contact_birthdays") && made_by_a_program("app-generated--x") && !made_by_a_program("personal"));
+    }
+
+    /// One owner, chosen in one place: a person's relation says whether it
+    /// is a child's, a partner's or someone else's, and the words written are
+    /// ones an older Sioul reads the same.
+    #[test]
+    fn an_agenda_s_owner_is_one_choice_and_its_person_s_relation_says_the_rest() {
+        let person = |id: &str, name: &str, relation: &str| crate::persons::Person { id: id.into(), name: name.into(), relation: relation.into(), ..Default::default() };
+        let mut persons = crate::persons::Persons { persons: vec![person("lea", "Léa", "child"), person("sam", "Sam", "partner"), person("kim", "Kim", "kin")], ..Default::default() };
+        let dir = std::env::temp_dir().join(format!("sioul-agenda-owner-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        let read = || -> Said { toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap()).unwrap().agenda.calendars.get("a/cal").cloned().unwrap_or_default() };
+        let words = |said: &Said| [&said.whose, &said.role, &said.person, &said.name].map(|w| w.clone().unwrap_or_default());
+        let shown = |said: &Said, persons: &crate::persons::Persons| {
+            let a = Agenda::of(&collection("a", "cal", &["VEVENT"]), said, &Config::default(), false, &|| true).with_persons(persons);
+            (a.whose, a.person, a.person_id, a.owner_from)
+        };
+        for (owner, written, whose, name, id) in [
+            (Owner::Person("lea".into()), ["child", "", "lea", "Léa"], Whose::Child, "Léa", "lea"),
+            (Owner::Person("kim".into()), ["shared", "someone", "kim", "Kim"], Whose::Someone, "Kim", "kim"),
+            (Owner::Contact(" Lou ".into()), ["shared", "someone", "", "Lou"], Whose::Someone, "Lou", ""),
+            (Owner::Program, ["shared", "", "", ""], Whose::Shared, "", ""),
+            (Owner::Person("sam".into()), ["partner", "", "sam", "Sam"], Whose::Partner, "Sam", "sam"),
+            (Owner::Me, ["yours", "", "", ""], Whose::Yours, "", ""),
+        ] {
+            set_owner(&path, "a/cal", &owner, &persons).unwrap();
+            let said = read();
+            assert_eq!(words(&said), written.map(String::from), "{owner:?}");
+            assert_eq!(shown(&said, &persons), (whose, name.to_string(), id.to_string(), OwnerFrom::Said), "{owner:?}");
+        }
+        assert!(set_owner(&path, "a/cal", &Owner::Person("nobody".into()), &persons).is_err());
+        assert_eq!(words(&read())[0], "yours", "refused: nothing written");
+        set_owner(&path, "a/cal", &Owner::Unsaid, &persons).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("a/cal"), "nothing said: no table left");
+        // Their page says another relation: the agenda follows it, with a child's ways.
+        set_owner(&path, "a/cal", &Owner::Person("kim".into()), &persons).unwrap();
+        set_field(&path, "a/cal", "parent", "Alex").unwrap();
+        let of = |persons: &crate::persons::Persons| Agenda::of(&collection("a", "cal", &["VEVENT"]), &read(), &Config::default(), false, &|| true).with_persons(persons);
+        assert_eq!((of(&persons).whose, of(&persons).parent), (Whose::Someone, String::new()));
+        persons.persons[2].relation = "child".into();
+        assert_eq!((of(&persons).whose, of(&persons).parent.as_str()), (Whose::Child, "Alex"));
+        assert_eq!(of(&persons).with_persons(&persons), of(&persons), "asked twice, the same");
+        // One read by its address, or that a program of its server makes: nobody's until you say.
+        for (account, id, from) in [(vdir::SUBSCRIBED, "club", OwnerFrom::Default), ("a", "contact_birthdays", OwnerFrom::Server)] {
+            let a = Agenda::of(&collection(account, id, &["VEVENT"]), &Said::default(), &Config::default(), true, &|| true);
+            assert_eq!((a.whose, a.owner_from), (Whose::Shared, from));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// I/O audit #12: the configuration as the calendars read it (`read_config`) is looked

@@ -1014,12 +1014,13 @@ pub mod qobject {
         #[qinvokable]
         fn set_together(self: Pin<&mut Sioul>, ids: &QString, colours: &QString);
 
-        /// The agenda at `place` tied to the card `words` name (« Un contact… »
-        /// on its row in Agenda ⚙ ▸ Vos agendas; "" for nobody): the card's
-        /// line written on a thread of its own, said with Undo, or what went
-        /// wrong said in the status line (`together::attach`).
+        /// Whose the agenda at `place` is, chosen in its menu (« À qui il est »): `owner`
+        /// « me », « program », "" for its server's word, `sioul:person/<id>`, or a contact
+        /// (`sioul:contact/<UID>`, or its address or name as typed). Written on a thread of
+        /// its own with the contact's card, said with Undo, or what went wrong said in the
+        /// status line (`together::choose_owner`).
         #[qinvokable]
-        fn attach_agenda(self: Pin<&mut Sioul>, place: &QString, words: &QString);
+        fn set_agenda_owner(self: Pin<&mut Sioul>, place: &QString, owner: &QString);
 
         /// An agenda's « Roulement » saved and laid (custody phase 1,
         /// `rotations::save`): {rotation, preset}; returns what does not fit,
@@ -1090,9 +1091,9 @@ pub mod qobject {
 
         /// An agenda made or subscribed to from its form, by the forms' thread, never the
         /// window's: "new" (part 5, `servers::make`: JSON {account, name, colour, events, tasks,
-        /// whose, person, area, reaches}; answers {place, problem}), "subscribe" (a calendar by
+        /// owner, area, reaches}; answers {place, problem}), "subscribe" (a calendar by
         /// its web address, `subscriptions::subscribe`: JSON {url, name, holidays, days_off,
-        /// after_class, id, whose, person, area}; answers {id, problem}). Told by `thing_written`
+        /// after_class, id, owner, area}; answers {id, problem}). Told by `thing_written`
         /// with `token`, the answer with {kind "agenda", act}.
         #[qinvokable]
         fn agenda_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
@@ -5498,7 +5499,8 @@ pub(crate) fn agendas_setup_view(shared: &Shared) -> String {
     // What each account's last sync said went wrong, the whole account or some of its
     // calendars: the "Synced" of those agendas alone says so, with why.
     let said = shared.dav_said.lock().map(|s| s.clone()).unwrap_or_default();
-    crate::agenda::setup(&said, &crate::mail::hidden_later(shared))
+    let contacts = work::loaded_known(shared).unwrap_or_default();
+    crate::agenda::setup(&said, &crate::mail::hidden_later(shared), &contacts.contacts)
 }
 
 /// A view's settings, as JSON (`settings`): readable from any thread, so that
@@ -9799,25 +9801,16 @@ impl qobject::Sioul {
         }
     }
 
-    fn attach_agenda(self: Pin<&mut Self>, place: &QString, words: &QString) {
-        let (place, words, qt, shared) = (place.to_string(), words.to_string(), self.qt_thread(), self.shared());
-        crate::spawn_named("together-attach", move || {
+    fn set_agenda_owner(self: Pin<&mut Self>, place: &QString, owner: &QString) {
+        let (place, owner, qt, shared) = (place.to_string(), owner.to_string(), self.qt_thread(), self.shared());
+        crate::spawn_named("agenda-owner", move || {
             let loaded = crate::work::loaded(&shared);
-            match crate::together::attach(&place, &words, &loaded.contacts) {
-                Ok((files, line)) => {
-                    let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
-                    crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
-                        if said.put_back() {
-                            crate::agenda::show_agenda(qt, shared);
-                            String::new()
-                        } else {
-                            tr().text("undo-too-late", None)
-                        }
-                    });
-                }
+            match crate::together::choose_owner(&place, &owner, &loaded.contacts) {
+                Ok(chosen) => crate::together::offer_owner_back(&qt, &shared, chosen),
                 Err(problem) => set_status(&qt, problem),
             }
             crate::agenda::show_agenda(&qt, &shared);
+            work::show_work(&qt, &shared);
         });
     }
 
@@ -13275,8 +13268,11 @@ impl qobject::Sioul {
             }
             "app-notes-setup" => Arc::new(crate::appnotes::setup),
             "agendas-setup" => {
-                let shared = self.shared();
-                Arc::new(move || agendas_setup_view(&shared))
+                let (qt, shared) = (self.qt_thread(), self.shared());
+                Arc::new(move || {
+                    crate::together::owners_from_cards(&qt, &shared);
+                    agendas_setup_view(&shared)
+                })
             }
             // Remove…'s card: every item of the agenda read to count it (thousands, sealed).
             "agenda-removal" => {
@@ -15609,8 +15605,6 @@ mod tests {
             ("LettersSection.qml", "section.sioul.personAct(section.forAsked, \"letter-for\",", "token !== section.forAsked"),
             ("DatedCard.qml", "card.sioul.personAct(token, \"make-person-of\",", "hasOwnProperty.call(card.personPending, token)"),
             ("AgendasSetup.qml", "setup.sioul.personAct(setup.personAsked, \"agenda-person\",", "token !== setup.personAsked"),
-            ("NewAgendaForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
-            ("SubscribeForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
             ("ContactsPage.qml", "page.sioul.personAct(page.keepsAsked, \"keeps\",", "token !== page.keepsAsked"),
             ("ContactsPage.qml", "page.sioul.personAct(token, \"end\",", "hasOwnProperty.call(ending.pending, token)"),
         ] {

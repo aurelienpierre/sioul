@@ -155,10 +155,9 @@ struct NewAgenda {
     events: bool,
     #[serde(default)]
     tasks: bool,
+    /// Whose it is, as its menu says it (`together::choose_owner`); "" or « me »: yours.
     #[serde(default)]
-    whose: String,
-    #[serde(default)]
-    person: String,
+    owner: String,
     #[serde(default)]
     area: String,
     #[serde(default)]
@@ -169,8 +168,8 @@ fn yes() -> bool {
     true
 }
 
-/// A new agenda (`text`, JSON: account, name, colour, events, tasks, whose,
-/// person, area, reaches), made here with its role, and on its server by the
+/// A new agenda (`text`, JSON: account, name, colour, events, tasks, owner,
+/// area, reaches), made here with its owner, and on its server by the
 /// next sync (MKCALENDAR, RFC 4791 §5.3.1; Google's `calendars.insert`, its
 /// events only). Returns its place, or what went wrong.
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Result<String, String> {
@@ -195,14 +194,14 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Result<St
     let made = vdir::create(Kind::Calendars, &asked.account, name, colour.as_deref(), &components)?;
     let place = agendas::place(&made);
     let path = crate::backend::config_path();
-    for (field, value) in [("whose", asked.whose.as_str()), ("name", asked.person.as_str()), ("area", asked.area.as_str()), ("reaches", asked.reaches.as_str())] {
-        if !value.trim().is_empty() && !(field == "whose" && value == "yours") {
+    for (field, value) in [("area", asked.area.as_str()), ("reaches", asked.reaches.as_str())] {
+        if !value.trim().is_empty() {
             agendas::set_field(&path, &place, field, value)?;
         }
     }
-    // A child's, a partner's, another parent's: their person found, or made (docs/persons.md).
-    let problem = crate::persons::tie_role(&place);
-    if !problem.is_empty() {
+    if !matches!(asked.owner.trim(), "" | "me")
+        && let Err(problem) = crate::together::choose_owner(&place, &asked.owner, &crate::work::loaded(shared).contacts)
+    {
         tell(qt, shared, problem);
     }
     crate::pim::nudge(shared, &asked.account);

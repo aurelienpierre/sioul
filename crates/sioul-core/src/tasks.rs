@@ -3751,7 +3751,9 @@ pub fn mark_all(tasks: &mut [Task]) {
     mark_parent_areas(tasks);
     // A child's task is in your plan when you take it (several agendas, part 3).
     let config = crate::agendas::read_config();
-    let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| said.whose_word() == Some(crate::agendas::Whose::Child)).map(|(place, _)| place.clone()).collect();
+    let persons = crate::persons::Persons::cached();
+    let child = |said: &crate::agendas::Said| said.whose_with(&persons).is_some_and(|(whose, _)| whose == crate::agendas::Whose::Child);
+    let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| child(said)).map(|(place, _)| place.clone()).collect();
     if !children.is_empty() {
         crate::holders::mark_tasks(tasks, &children, &crate::agenda::own_addresses());
     }

@@ -632,7 +632,7 @@ pub(super) fn agenda_change(agenda: &sioul_core::agendas::Agenda, persons: &siou
             };
             if !busy_changeable(agenda) {
                 return Err(match agenda.busy_time.from {
-                    agendas::BusySource::Theirs => "This is another person's own agenda: it never counts as the person's busy time. Nothing was changed.".to_string(),
+                    agendas::BusySource::Copy => "This is Sioul's own copy of the person's busy times: it never counts again. Nothing was changed.".to_string(),
                     agendas::BusySource::Holidays => "This is a calendar of holidays: it acts through days off, never as busy time. Nothing was changed.".to_string(),
                     _ => "This agenda holds no events: busy time does not apply. Nothing was changed.".to_string(),
                 });

@@ -1320,6 +1320,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Today's meals as the plan before pushed them past today's events (Health's list reads them).
         let shifts_before = plan_shown().filter(|p| p.made_on == made_on).map(|p| p.settings().shifts.clone());
         publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
+        // The cards read: an agenda one of them names gets its owner, once, when nobody said whose it is.
+        crate::together::owners_from_cards(&qt, &shared);
         // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
         crate::taskwrites::plan_read(&shared.task_writes, stamp.written);
         // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
