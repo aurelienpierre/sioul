@@ -115,7 +115,7 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
 2. An agent may set up Sioul for you. Once Sioul holds your accounts, a setting that belongs to a type of thing (your mail accounts, your invoices, your agenda) follows that type's row.
 3. This page says what agents reach, and only you change it. A project and a type must both be open: turn money off, and no project gives an agent your money.
 4. Turning rules on, turning on an automatic reply, leaving mailing lists, setting a reminder that rings and changing how your availabilities are shared are special permissions, each off until you turn it on.
-5. On a new profile, nothing reaches an agent until you open it. If you used Sioul before 15 December 2026, what your agents reached stays as it was.
+5. On a new profile, nothing reaches an agent until you open it. If you used Sioul before 15 December 2026, what your agents reached stays as it was: a card on the Porch says it once, with **See what they reach**, which opens these settings, and **Leave it so**.
 
 **One page decides it all: Settings ▸ AI agents** ([Settings](settings.md#ai-agents)). It holds, in this order, a row for each type of thing (**Off**, **Read**, or **Read and write**), your projects, people and clients, then the protections, each its own switch. No agent can change it. A project's page and a person's page say in words whether agents reach them, and those words lead there.
 

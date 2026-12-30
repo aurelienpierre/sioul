@@ -3057,6 +3057,10 @@ set-ai-reach-write = Lecture et écriture
 set-ai-open-unsaid = Ce que vous n’avez pas encore réglé
 set-ai-open-unsaid-help = Désactivé : chaque type que vous n’avez jamais réglé, les choses d’aucun projet et chaque nouveau projet restent gardés des agents jusqu’à ce que vous les ouvriez ici. Activé : ils s’ouvrent, comme avant le 15 décembre 2026. Un profil créé depuis ce jour commence désactivé ; un profil plus ancien garde ce que ses agents atteignaient.
 set-ai-open-unsaid-printed = Désactivé : ce que vous n’avez jamais réglé reste hors de leur portée.
+# La carte du Porche, une fois, sur un profil d’avant le 15 décembre 2026, et ses deux boutons.
+agents-kept-said = Ce profil date d’avant le 15 décembre 2026. Ce que vous n’avez pas réglé reste ouvert aux agents d’IA que vous connectez, comme alors, vos SMS mis à part. Un profil créé depuis commence fermé. Vous pouvez choisir ce qu’ils atteignent.
+agents-kept-see = Voir ce qu’ils atteignent
+agents-kept-leave = Laisser ainsi
 set-ai-type-mail = Courriels et brouillons
 set-ai-type-tasks = Tâches, routines et rappels
 set-ai-type-agenda = Agenda

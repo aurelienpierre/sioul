@@ -2105,6 +2105,12 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
                 None => Ok(()),
             }
         }
+        // What you have not set yet, chosen by hand: the Porch's card about it has nothing left to say
+        // (`agents::earlier_to_say`).
+        "mcp.open_unsaid" => {
+            set_value(config_path, key, value)?;
+            set_value(config_path, "mcp.earlier_said", &SettingValue::Bool(true))
+        }
         // Your own health on Settings ▸ AI agents (`[me] health_to_agents` in the persons' store,
         // never config.toml): your own act, written as said. The window writes it on the settings'
         // writer with whether the sharing can bring a lost list back (`persons_rebuildable`);
@@ -2973,6 +2979,13 @@ mod tests {
         }
         change(&path, "project.flat.ai", Some(&projects.value), &SettingValue::Text("open".into())).unwrap();
         change(&path, "mcp.show_codes", None, &SettingValue::Bool(true)).unwrap();
+        // The card about an earlier profile's access, answered; the switch itself chosen says as much.
+        let said = || crate::config::Config::load(&path).unwrap().mcp;
+        apply(&path, &crate::config::Config::load(&path).unwrap(), "mcp.earlier_said", &SettingValue::Bool(true)).unwrap();
+        assert!(said().earlier_said);
+        apply(&path, &crate::config::Config::load(&path).unwrap(), "mcp.earlier_said", &SettingValue::Bool(false)).unwrap();
+        apply(&path, &crate::config::Config::load(&path).unwrap(), "mcp.open_unsaid", &SettingValue::Bool(false)).unwrap();
+        assert!(said().earlier_said && !said().open_unsaid);
         let written = Config::load(&path).unwrap();
         assert_eq!((written.mcp.reach.get("mail"), written.mcp.reach.get("phone")), (Some(&Reach::Read), Some(&Reach::Write)), "the phone's messages written by their marks");
         assert_eq!((crate::agents::reach_in(&written.mcp, "texts"), crate::agents::reach_in(&written.mcp, "spam")), (Reach::Read, Reach::Read));

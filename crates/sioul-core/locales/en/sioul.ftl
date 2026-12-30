@@ -3028,6 +3028,10 @@ set-ai-reach-write = Read and write
 set-ai-open-unsaid = What you have not set yet
 set-ai-open-unsaid-help = Off: each type you never set, things in no project and each new project stay kept from agents until you open them here. On: they open, as they did before 15 December 2026. A profile made since that day starts off; an older one keeps what its agents reached.
 set-ai-open-unsaid-printed = Off: what you never set stays kept from agents.
+# The Porch's card, once, on a profile from before 15 December 2026, and its two buttons.
+agents-kept-said = This profile is from before 15 December 2026. Whatever you have not set is still open to the AI agents you connect, as it was then, your texts aside. A profile made since starts closed. You can choose what they reach.
+agents-kept-see = See what they reach
+agents-kept-leave = Leave it so
 set-ai-type-mail = Mail and drafts
 set-ai-type-tasks = Tasks, routines and reminders
 set-ai-type-agenda = Agenda

@@ -2039,6 +2039,11 @@ pub struct McpSettings {
     /// configuration file is born with it false (`read_document`).
     #[serde(default)]
     pub open_unsaid: bool,
+    /// The card that says what agents still reach on a profile from before
+    /// 15 December 2026 was answered (`agents::earlier_to_say`), on any
+    /// device: once. A profile it never concerns has it unsaid.
+    #[serde(default)]
+    pub earlier_said: bool,
     /// The spam filter's tools (`spam_status`… `spam_label`): its numbers,
     /// its worst errors, what it would do, the review queue, a label, the
     /// corpus's download and a training run apart. Unsaid, as `open_unsaid`
@@ -2126,7 +2131,7 @@ impl McpSettings {
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
+        McpSettings { open_unsaid: false, earlier_said: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
     }
 }
 

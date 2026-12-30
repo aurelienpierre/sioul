@@ -5924,6 +5924,8 @@ fn features_json() -> String {
     let today = sioul_core::zone::now().date();
     let offer: Option<Feature> = features::offer_due(&config, &profile, today).filter(|f| features::offer(&config_path(), *f, today).is_ok());
     json["offer"] = offer.map_or(serde_json::Value::Null, |f| serde_json::json!({ "id": f.id(), "line": say("feature-offer", &[("name", f.name(tr()))]) }));
+    // What agents keep reaching on a profile from before 15 December 2026, said once on a computer (AgentsKept.qml).
+    json["agents_kept"] = serde_json::json!(!crate::work::ON_A_PHONE && sioul_core::agents::earlier_to_say(&config));
     json.to_string()
 }
 
