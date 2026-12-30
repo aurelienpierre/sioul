@@ -434,7 +434,6 @@ msgstr "Ce que vous dites de vos nuits et de vos siestes est noté : l’heure
 
 #. paragraph
 #: docs/guide/health.md:152
-msgid "With a watch, its nights you said nothing of are offered under the lines: **Note it** keeps its times, marked “by your watch” and never counted among your hours in bed; **Leave it out** never offers that night again. Say or correct a time, and the line is yours."
 msgid "With a watch, its nights you said nothing of are offered under the lines: **Note it** keeps its times, marked “by your watch” and never counted among your hours in bed; **Leave it out** never offers that night again. Say that night, or correct both its times, and the line is yours."
 msgstr "Avec une montre, ses nuits dont vous n’avez rien dit sont proposées sous les lignes : **La noter** garde ses heures, marquées « selon votre montre » et jamais comptées dans vos heures au lit ; **La laisser de côté** ne propose plus jamais cette nuit. Dites cette nuit, ou corrigez ses deux heures, et la ligne est la vôtre."
 
