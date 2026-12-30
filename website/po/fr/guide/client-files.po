@@ -75,8 +75,8 @@ msgstr "**Aujourd’hui** : les clients des rendez-vous d’aujourd’hui et d
 
 #. item
 #: docs/guide/client-files.md:24
-msgid "**All**: every client, with the day of their last appointment; the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it."
-msgstr "**Tous** : chaque client, avec le jour de son dernier rendez-vous ; les clients archivés sont repliés à la fin. **Rechercher** cherche partout à la fois : les noms, les cartes, les descriptions, les notes, les fiches, les noms des pièces jointes, et le texte des fichiers PDF joints sur un ordinateur. Chaque résultat dit où sont les mots, et l’ouvre."
+msgid "**All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it."
+msgstr "**Tous** : chaque client, avec son entreprise et le dernier jour où il s’est passé quelque chose (un rendez-vous, une fiche, une facture) ; les clients archivés sont repliés à la fin. **Rechercher** cherche partout à la fois : les noms, les cartes, les descriptions, les notes, les fiches, les noms des pièces jointes, et le texte des fichiers PDF joints sur un ordinateur. Chaque résultat dit où sont les mots, et l’ouvre."
 
 #. paragraph
 #: docs/guide/client-files.md:26
@@ -90,8 +90,8 @@ msgstr "La page d’un client"
 
 #. item
 #: docs/guide/client-files.md:30
-msgid "At the top, since when they are a client, their last appointment and the next one. **Edit** opens their card: name, contact cards, billing details."
-msgstr "En haut, depuis quand cette personne est cliente, son dernier rendez-vous et le prochain. **Modifier** ouvre sa carte : nom, cartes de contact, coordonnées de facturation."
+msgid "At the top, since when they are a client, the last day something happened and the next one. **Edit** opens their card: name, contact cards, billing details."
+msgstr "En haut, depuis quand cette personne est cliente, le dernier jour où il s’est passé quelque chose et le prochain. **Modifier** ouvre sa carte : nom, cartes de contact, coordonnées de facturation."
 
 #. item
 #: docs/guide/client-files.md:31

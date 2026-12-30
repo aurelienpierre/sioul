@@ -335,12 +335,21 @@ fn row_part(uri: &str) -> String {
     }
 }
 
+/// The organisation a client is billed as, or the one of their card, when the name shown is another
+/// (a business listed under the name of the person met there).
+fn organisation(base: &Base, client: &Client, name: &str) -> Option<String> {
+    let of_card = client.cards.iter().filter_map(|uid| base.contacts.iter().find(|c| c.uid == *uid)).map(|c| c.org.as_str());
+    std::iter::once(client.billing.name.as_str()).chain(of_card).map(str::trim).find(|o| !o.is_empty()).filter(|o| *o != name.trim()).map(str::to_string)
+}
+
 /// The view's lists: who comes today and tomorrow, every client by name, the archived apart.
 pub fn page(base: &Base, occurrences: &[Occurrence]) -> Page {
     let mut out = Page { visits: visits(base, occurrences), ..Page::default() };
     for c in base.clients.iter().filter(|c| c.listed()) {
-        let line = base.index.facts(&c.id, base.today).last.map(|d| base.say("clients-last-on", "day", base.day_words(d))).unwrap_or_default();
-        let row = ListRow { id: c.id.clone(), name: c.shown_name(base.contacts), line };
+        let last = base.index.facts(&c.id, base.today).last.map(|d| base.say("clients-last-on", "day", base.day_words(d)));
+        let name = c.shown_name(base.contacts);
+        let line = organisation(base, c, &name).into_iter().chain(last).collect::<Vec<_>>().join(" · ");
+        let row = ListRow { id: c.id.clone(), name, line };
         if c.archived.is_some() { out.archived.push(row) } else { out.clients.push(row) }
     }
     let by_name = |row: &ListRow| crate::text::fold(&row.name).into_iter().collect::<String>();
@@ -854,7 +863,7 @@ mod tests {
         let tr = Translator::new("en");
         let zone = TimeZone::UTC;
         let today: Date = "2026-11-24".parse().unwrap();
-        let contacts = vec![card("c-1", "Marie Exemple")];
+        let contacts = vec![Contact { org: "Atelier Exemple".into(), ..card("c-1", "Marie Exemple") }];
         let marie = record::make(&door, "", &["c-1".into()], Billing::default()).unwrap();
         let robin = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap();
         record::archive(&door, &robin.id, Some(today)).unwrap();
@@ -875,6 +884,7 @@ mod tests {
         let occurrences = vec![Occurrence { uid: "e-1".into(), summary: "Facial".into(), start: at("2026-11-24", 14), end: at("2026-11-24", 15), ..Occurrence::default() }];
 
         let lists = page(&base, &occurrences);
+        assert!(lists.clients[0].line.starts_with("Atelier Exemple · "), "under a person's name, whose business: {}", lists.clients[0].line);
         assert_eq!(lists.visits.iter().map(|v| (v.name.as_str(), v.time.as_str(), v.offered, v.tomorrow)).collect::<Vec<_>>(), [("Marie Exemple", "14:00", false, false)]);
         assert_eq!((lists.clients.len(), lists.archived.len()), (1, 1), "the archived apart");
 

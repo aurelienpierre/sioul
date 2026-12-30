@@ -120,7 +120,7 @@ SafeDialog {
                 wrapMode: Text.Wrap
                 color: dialog.theme.muted
             }
-            Flow {
+            RowLayout {
                 visible: dialog.row !== null
                 enabled: !dialog.readOnly
                 Layout.fillWidth: true
@@ -139,11 +139,14 @@ SafeDialog {
                     id: timeField
 
                     objectName: "clientRowTime"
-                    width: 90
+                    Layout.preferredWidth: 90
                     text: dialog.time
                     placeholderText: "14:00"
                     inputMethodHints: Qt.ImhTime
                     Accessible.name: dialog.sioul.text("clients-hour")
+                }
+                Item {
+                    Layout.fillWidth: true
                 }
             }
             Repeater {

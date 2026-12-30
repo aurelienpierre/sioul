@@ -6171,6 +6171,7 @@ SioulWindow {
             // A client's file written whole on a sealed profile (tools/demo/run.sh with SEALED=1; in
             // clear, the page says that no file is kept there): a trade's kinds, a description, a
             // note, a record, each act's problem and what the page then reads said in the log.
+            property int clientsWaited: 0
             property var clientsKinds: ({ kinds: [], folders: [] })
             function clientsSay(what) {
                 const file = window.clientsPage.file || {}
@@ -6186,10 +6187,17 @@ SioulWindow {
                 () => window.clientsPage.tab = "all",
                 () => {},
                 () => grabber.save("clients-all"),
+                // The profiles become clients a moment after the start: the list says it by itself.
                 () => {
-                    grabber.clientsSay("the list")
-                    if (window.clientsPage.shown.clients.length > 0)
-                        window.clientsPage.open(window.clientsPage.shown.clients[0].id)
+                    const first = window.clientsPage.shown.clients[0]
+                    if (first && first.id.startsWith("profile:") && grabber.clientsWaited < 60) {
+                        grabber.clientsWaited += 1
+                        grabber.step -= 1
+                        return
+                    }
+                    grabber.clientsSay("the list, after " + grabber.clientsWaited + " turns")
+                    if (first)
+                        window.clientsPage.open(first.id)
                 },
                 () => {},
                 () => grabber.save("client-empty"),
@@ -6231,7 +6239,7 @@ SioulWindow {
                     grabber.save("client-file")
                 },
                 () => {
-                    const kept = (window.clientsPage.file.databases || []).filter(d => (d.rows || []).length > 0)[0]
+                    const kept = ((window.clientsPage.file || {}).databases || []).filter(d => (d.rows || []).length > 0)[0]
                     if (kept)
                         window.clientsPage.openRow(window.clientsPage.openId, kept.id, kept.rows[0].id, null)
                 },
@@ -6239,7 +6247,7 @@ SioulWindow {
                 () => grabber.saveWindow("client-record"),
                 () => window.clientsPage.closeForms(),
                 () => {
-                    const kept = [].concat(...(window.clientsPage.file.folders || []).map(f => f.notes || []))[0]
+                    const kept = [].concat(...((window.clientsPage.file || {}).folders || []).map(f => f.notes || []))[0]
                     if (kept)
                         window.clientsPage.openNote(window.clientsPage.openId, kept.id, "")
                 },

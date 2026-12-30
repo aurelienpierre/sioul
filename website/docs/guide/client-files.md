@@ -21,13 +21,13 @@ description: Clients in Sioul - the people you work for, under the word you call
 **Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students.
 
 - **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
-- **All**: every client, with the day of their last appointment; the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
+- **All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
 
 **New** ▸ **A client** makes one; so does a contact's card.
 
 ## A client's page {#a-clients-file}
 
-- At the top, since when they are a client, their last appointment and the next one. **Edit** opens their card: name, contact cards, billing details.
+- At the top, since when they are a client, the last day something happened and the next one. **Edit** opens their card: name, contact cards, billing details.
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, each one press away.
