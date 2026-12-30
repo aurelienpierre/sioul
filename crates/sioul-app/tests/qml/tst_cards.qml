@@ -3360,6 +3360,19 @@ Item {
             mock.taskSaves = ""
         }
 
+        // The Menu key and Shift+F10 open the row's menu, by the row; F10 alone does nothing.
+        function test_a_row_s_menu_key_opens_its_menu() {
+            const task = { uid: "menu", title: "Water the plants", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false }
+            const row = createTemporaryObject(taskRowComponent, root, { task: task, width: 600 })
+            const asked = []
+            row.menu.connect(t => asked.push(t.uid))
+            row.forceActiveFocus()
+            keyClick(Qt.Key_Menu)
+            keyClick(Qt.Key_F10, Qt.ShiftModifier)
+            keyClick(Qt.Key_F10)
+            compare(asked, ["menu", "menu"])
+        }
+
         // Enter, either key, opens the row; Ctrl+Enter ticks it, as its circle does, and nothing where
         // the circle can't be pressed or stands for the selection.
         function test_a_row_s_enter_opens_and_ctrl_enter_ticks() {

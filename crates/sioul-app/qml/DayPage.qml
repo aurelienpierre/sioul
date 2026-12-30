@@ -539,6 +539,11 @@ Item {
 
                             height: Math.max(placedItem.narrow && placedItem.words !== "" ? 56 : 44, implicitHeight)
                             onClicked: page.window.openThing({ kind: placedItem.row.kind, uri: placedItem.row.uri, key: placedItem.row.key, start: placedItem.row.start, title: placedItem.row.title })
+                            // The Menu key: its menu, by the row.
+                            Keys.onPressed: event => {
+                                if (!placedItem.event && page.theme.menuKey(event, placedItem))
+                                    page.taskMenuFor(placedItem.row, placedItem)
+                            }
                             onPressAndHold: {
                                 if (!placedItem.event)
                                     page.taskMenuFor(placedItem.row, placedItem)
@@ -582,6 +587,7 @@ Item {
                                     Accessible.checked: placedItem.row.done
                                     onClicked: page.tick(placedItem.row)
                                     Keys.onReturnPressed: page.tick(placedItem.row)
+                                    Keys.onEnterPressed: page.tick(placedItem.row)
                                     contentItem: Item {
                                         Rectangle {
                                             anchors.centerIn: parent
@@ -653,6 +659,11 @@ Item {
                                 else
                                     page.openRow(lineItem.row)
                             }
+                            // The Menu key: its menu, by the row.
+                            Keys.onPressed: event => {
+                                if (page.theme.menuKey(event, lineItem))
+                                    page.menuFor(lineItem.row, lineItem)
+                            }
                             onPressAndHold: page.menuFor(lineItem.row, lineItem)
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
@@ -691,6 +702,11 @@ Item {
                                         page.changing = ""
                                         if (changeField.text.trim() !== "" && changeField.text.trim() !== lineItem.row.words)
                                             page.write("change", lineItem.row, changeField.text.trim())
+                                    }
+                                    // This Escape is the field's, before the card's or the page's beside it.
+                                    Keys.onShortcutOverride: event => {
+                                        if (event.key === Qt.Key_Escape)
+                                            event.accepted = true
                                     }
                                     Keys.onEscapePressed: page.changing = ""
                                 }

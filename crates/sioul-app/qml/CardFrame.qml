@@ -342,6 +342,11 @@ Panel {
                     frame.titleAccepted()
                 }
                 onEditingFinished: frame.endTitle()
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && !frame.making)
+                        event.accepted = true
+                }
                 Keys.onEscapePressed: {
                     // Being made: what was typed goes, the field stays for a title.
                     if (frame.making) {

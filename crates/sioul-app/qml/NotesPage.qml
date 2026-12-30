@@ -1341,6 +1341,11 @@ Item {
                             page.open(row.modelData.note.path)
                     }
 
+                    // The Menu key: its menu, by the row.
+                    Keys.onPressed: event => {
+                        if (!row.heading && page.theme.menuKey(event, row))
+                            noteMenu.now().show(row.modelData.note)
+                    }
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {
                         if (row.heading || noteDrag.active)

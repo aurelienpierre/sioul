@@ -1482,6 +1482,11 @@ ColumnLayout {
     Keys.onRightPressed: event => planning.arrow(event, 1, 0)
     Keys.onReturnPressed: planning.enter()
     Keys.onEnterPressed: planning.enter()
+    // This Escape is the field's, before the card's or the page's beside it.
+    Keys.onShortcutOverride: event => {
+        if (event.key === Qt.Key_Escape && planning.plus !== null)
+            event.accepted = true
+    }
     Keys.onEscapePressed: event => event.accepted = planning.dismiss()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
@@ -1489,6 +1494,13 @@ ColumnLayout {
             if (row)
                 planning.edit(row)
             event.accepted = true
+        } else if (planning.focused() && planning.theme.menuKey(event, planning)) {
+            // The Menu key: the menu of the thing the keyboard is on, by its box.
+            const row = planning.focused()
+            const box = row.kind === "dose" ? planning.markBox(row) : planning.boxOf(row)
+            if (planning.Window.window && "menuAt" in planning.Window.window)
+                planning.Window.window["menuAt"] = hours.contentItem.mapToItem(null, box.x + Math.min(24, box.width / 2), box.y + Math.min(20, box.height / 2))
+            planning.menu(row)
         } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
             planning.turn(event.key === Qt.Key_PageUp ? -1 : 1)
             event.accepted = true

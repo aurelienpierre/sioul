@@ -109,6 +109,13 @@ ColumnLayout {
                 border.color: thing.visualFocus ? related.theme.focus : "transparent"
             }
 
+            // The Menu key: its menu, by the row.
+            Keys.onPressed: event => {
+                if (related.theme.menuKey(event, thing)) {
+                    tieMenu.target = thing.modelData
+                    tieMenu.popup()
+                }
+            }
             // On a touch screen, the menu comes at a long press; letting go then opens nothing.
             onPressAndHold: {
                 thing.Window.window.menuAt = thing.mapToItem(null, thing.pressX, thing.pressY)

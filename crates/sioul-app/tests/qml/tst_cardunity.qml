@@ -157,6 +157,16 @@ Item {
         }
     }
 
+    // The window's Escape (main.qml's): the card closes, whatever holds the keyboard.
+    property bool escapes: false
+    property int escaped: 0
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.escapes
+        onActivated: root.escaped += 1
+    }
+
     // A light card that is not pilled (a call's, a date asked's): the same geometry since
     // card-unity's step 5 (its links' bar was inset by the frame's padding, 14 points).
     Component {
@@ -318,6 +328,28 @@ Item {
 
         // The cards still known wrong, by name; each step of card-unity takes its own off.
         readonly property var known: []
+
+        // Written in place in the window's own card: Escape gives the title back as it was, the card
+        // still open; the next one closes it.
+        function test_a_title_s_escape_gives_it_back_before_the_card_closes() {
+            const card = createTemporaryObject(pilledCard, root, { width: 600, height: 800, titleWritable: true })
+            const said = []
+            card.titleWritten.connect(t => said.push(t))
+            root.escapes = true
+            root.escaped = 0
+            try {
+                card.writeTitle()
+                keyClick(Qt.Key_A)
+                keyClick(Qt.Key_Escape)
+                compare([card.titleEditing, said.length, root.escaped], [false, 0, 0])
+                // The window puts the keyboard back on something shown (SioulWindow.qml).
+                root.forceActiveFocus()
+                keyClick(Qt.Key_Escape)
+                compare(root.escaped, 1)
+            } finally {
+                root.escapes = false
+            }
+        }
 
         function cleanup() {
             shell.compact = false

@@ -45,6 +45,11 @@ ColumnLayout {
         Layout.fillWidth: true
         placeholderText: capture.theme.plain(capture.placeholder)
         Accessible.name: capture.placeholder
+        // This Escape is the field's, before the card's or the page's beside it.
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Escape && line.text !== "")
+                event.accepted = true
+        }
         Keys.onEscapePressed: line.clear()
         onAccepted: {
             if (line.text.trim() === "" || capture.parentUid === "")

@@ -131,6 +131,13 @@ ColumnLayout {
                         border.color: chip.visualFocus ? household.theme.focus : chip.chosen ? household.theme.accent : household.theme.line
                     }
                     onClicked: household.openPerson(slot.modelData.id)
+                    // The Menu key: its menu, by the row.
+                    Keys.onPressed: event => {
+                        if (household.theme.menuKey(event, chip)) {
+                            menu.target = slot.modelData
+                            menu.popup()
+                        }
+                    }
                     // On a touch screen, the menu comes at a long press.
                     onPressAndHold: {
                         const window = household.sioulWindow()

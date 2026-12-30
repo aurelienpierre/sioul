@@ -905,7 +905,9 @@ SafeDialog {
                     event.accepted = dialog.suggestions.length > 0
                     dialog.suggestionAt = Math.max(-1, dialog.suggestionAt - 1)
                 }
-                Keys.onReturnPressed: event => {
+                Keys.onReturnPressed: event => place.takeSuggestion(event)
+                Keys.onEnterPressed: event => place.takeSuggestion(event)
+                function takeSuggestion(event) {
                     event.accepted = dialog.suggestionAt >= 0 && dialog.suggestionAt < dialog.suggestions.length
                     if (event.accepted)
                         dialog.choosePlace(dialog.suggestions[dialog.suggestionAt])
@@ -1054,7 +1056,9 @@ SafeDialog {
                     dialog.guestAt = Math.max(-1, dialog.guestAt - 1)
                 }
                 // Enter adds the suggestion chosen, else what is typed; the form is saved only from an empty field.
-                Keys.onReturnPressed: event => {
+                Keys.onReturnPressed: event => invite.takeGuest(event)
+                Keys.onEnterPressed: event => invite.takeGuest(event)
+                function takeGuest(event) {
                     const typed = dialog.guestAt >= 0 && dialog.guestAt < dialog.guestSuggestions.length ? dialog.guestSuggestions[dialog.guestAt] : invite.text
                     event.accepted = invite.text.trim() !== ""
                     if (event.accepted && dialog.addGuest(typed))

@@ -1657,6 +1657,11 @@ CardFrame {
                         if (beforeField.matches.length > 0)
                             beforeField.take(beforeField.matches[0])
                     }
+                    // This Escape is the field's, before the card's or the page's beside it.
+                    Keys.onShortcutOverride: event => {
+                        if (event.key === Qt.Key_Escape && beforeField.text !== "")
+                            event.accepted = true
+                    }
                     Keys.onEscapePressed: {
                         beforeField.clear()
                         beforeFound.close()

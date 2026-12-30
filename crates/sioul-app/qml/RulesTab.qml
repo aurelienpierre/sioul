@@ -1194,6 +1194,11 @@ ColumnLayout {
             }
             event.accepted = true
         }
+        // This Escape is the field's, before the card's or the page's beside it.
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Escape && tab.chosen.length > 0)
+                event.accepted = true
+        }
         Keys.onEscapePressed: event => {
             event.accepted = tab.chosen.length > 0
             tab.chooseNone()

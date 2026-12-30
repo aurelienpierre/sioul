@@ -1130,6 +1130,11 @@ Item {
                     leftPadding: 32
                     Accessible.name: page.sioul.text("ui-search")
                     onTextEdited: gridWords.restart()
+                    // This Escape is the field's, before the card's or the page's beside it.
+                    Keys.onShortcutOverride: event => {
+                        if (event.key === Qt.Key_Escape && gridSearch.text !== "")
+                            event.accepted = true
+                    }
                     Keys.onEscapePressed: event => {
                         if (gridSearch.text !== "") {
                             gridSearch.text = ""

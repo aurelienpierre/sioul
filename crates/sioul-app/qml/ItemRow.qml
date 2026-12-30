@@ -69,6 +69,11 @@ StyleItemDelegate {
         border.color: row.visualFocus ? row.theme.focus : row.highlighted ? row.theme.line : "transparent"
     }
 
+    // The Menu key: its menu, by the row.
+    Keys.onPressed: event => {
+        if (row.theme.menuKey(event, row))
+            row.menu()
+    }
     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
     onPressAndHold: {
         row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)

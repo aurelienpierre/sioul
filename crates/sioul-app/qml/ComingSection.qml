@@ -151,6 +151,11 @@ ColumnLayout {
                             padding: 4
                             leftPadding: 0
                             Accessible.name: line.modelData.date + ", " + line.modelData.who + ", " + line.modelData.way_words + " " + line.modelData.amount + ", " + line.modelData.state
+                            // The Menu key: its menu, by the row.
+                            Keys.onPressed: event => {
+                                if (section.theme.menuKey(event, line))
+                                    section.menuOf(line.modelData)
+                            }
                             onPressAndHold: section.menuOf(line.modelData, line, line.pressX, line.pressY)
                             // A phone: a tap, not only a long press, opens its menu, where the finger is.
                             onClicked: if (section.compact)

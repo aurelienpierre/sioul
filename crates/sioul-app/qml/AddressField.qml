@@ -60,17 +60,20 @@ TextField {
         else
             event.accepted = false
     }
-    Keys.onReturnPressed: event => {
+    // Enter, on either side of the keyboard, and Tab take the suggestion.
+    function takeSuggestion(event) {
         if (suggestionsPopup.opened && list.currentIndex >= 0)
             field.choose(list.currentIndex)
         else
             event.accepted = false
     }
-    Keys.onTabPressed: event => {
-        if (suggestionsPopup.opened && list.currentIndex >= 0)
-            field.choose(list.currentIndex)
-        else
-            event.accepted = false
+    Keys.onReturnPressed: event => field.takeSuggestion(event)
+    Keys.onEnterPressed: event => field.takeSuggestion(event)
+    Keys.onTabPressed: event => field.takeSuggestion(event)
+    // This Escape is the field's, before the card's or the page's beside it.
+    Keys.onShortcutOverride: event => {
+        if (event.key === Qt.Key_Escape && suggestionsPopup.opened)
+            event.accepted = true
     }
     Keys.onEscapePressed: event => {
         if (suggestionsPopup.opened)

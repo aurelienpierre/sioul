@@ -1701,6 +1701,11 @@ CardFrame {
                     else if (panel.titleEditing)
                         panel.endTitle()
                 }
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && panel.titleEditing)
+                        event.accepted = true
+                }
                 Keys.onEscapePressed: event => {
                     if (panel.titleEditing) {
                         title.text = panel.detail ? panel.detail.edit.title : ""
@@ -1735,6 +1740,11 @@ CardFrame {
                 panel.sioul.sayRound(panel.uid, panel.roundStart, roundDid.text)
             roundDid.text = ""
             panel.roundOffered = false
+        }
+        // This Escape is the field's, before the card's or the page's beside it.
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Escape)
+                event.accepted = true
         }
         Keys.onEscapePressed: {
             roundDid.text = ""
@@ -2463,6 +2473,11 @@ CardFrame {
                         stepOf.search()
                     }
                 }
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && stepOf.text !== "")
+                        event.accepted = true
+                }
                 Keys.onEscapePressed: {
                     stepOf.clear()
                     stepOfFound.close()
@@ -2911,6 +2926,11 @@ CardFrame {
                         waitsFor.clear()
                         waitsFor.matches = []
                         foundPopup.close()
+                    }
+                    // This Escape is the field's, before the card's or the page's beside it.
+                    Keys.onShortcutOverride: event => {
+                        if (event.key === Qt.Key_Escape && waitsFor.text !== "")
+                            event.accepted = true
                     }
                     Keys.onEscapePressed: {
                         waitsFor.clear()

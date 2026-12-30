@@ -110,6 +110,11 @@ ItemDelegate {
         border.color: row.visualFocus ? row.theme.focus : row.picked ? row.theme.accent : row.highlighted ? row.theme.line : "transparent"
     }
 
+    // The Menu key: its menu, by the row.
+    Keys.onPressed: event => {
+        if (row.theme.menuKey(event, row))
+            row.menu(row.task)
+    }
     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
     // In the full list on a touch screen, a long press picks it instead.
     onPressAndHold: {

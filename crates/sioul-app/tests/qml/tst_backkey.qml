@@ -173,13 +173,112 @@ Item {
         }
     }
 
+    // The window's Escape (main.qml's): the card open beside closes, whatever holds the keyboard.
+    property bool cardOpen: false
+    property int cardClosed: 0
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.cardOpen
+        onActivated: root.cardClosed += 1
+    }
+
+    // A page's list with a selection: the list hears its rows' keys.
+    Component {
+        id: listKind
+
+        FocusScope {
+            id: listItem
+
+            property bool selecting: true
+            property alias row: row
+
+            width: 200
+            height: 100
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Escape && listItem.selecting)
+                    event.accepted = true
+            }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Escape && listItem.selecting) {
+                    listItem.selecting = false
+                    event.accepted = true
+                }
+            }
+
+            ItemDelegate {
+                id: row
+
+                width: 200
+                text: "A row"
+            }
+        }
+    }
+
+    Component {
+        id: headKind
+
+        ViewHead {
+            property string words: ""
+
+            width: 400
+            sioul: mock
+            theme: testTheme
+            searchable: true
+            onSearched: text => words = text
+        }
+    }
+
     TestCase {
         name: "BackKey"
         when: windowShown
 
         function init() {
             root.heard = []
+            root.cardOpen = false
+            root.cardClosed = 0
             page.forceActiveFocus()
+        }
+
+        function named(item, name) {
+            if (!item)
+                return null
+            if (item.objectName === name)
+                return item
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; i++) {
+                const found = named(kids[i], name)
+                if (found)
+                    return found
+            }
+            return null
+        }
+
+        // A card open beside a page's search: Escape clears the search the keyboard is in, and
+        // the next one, with nothing left to give back there, closes the card.
+        function test_a_search_s_escape_comes_before_the_card_s() {
+            const head = createTemporaryObject(headKind, page)
+            const field = named(head, "viewSearch")
+            verify(field !== null && field.visible)
+            root.cardOpen = true
+            field.forceActiveFocus()
+            keyClick(Qt.Key_A)
+            compare(head.words, "a")
+            keyClick(Qt.Key_Escape)
+            compare([field.text, head.words, root.cardClosed], ["", "", 0])
+            keyClick(Qt.Key_Escape)
+            compare(root.cardClosed, 1)
+        }
+
+        // The same for a list's selection, its Escape heard from a row.
+        function test_a_selection_s_escape_comes_before_the_card_s() {
+            const list = createTemporaryObject(listKind, page)
+            root.cardOpen = true
+            list.row.forceActiveFocus()
+            keyClick(Qt.Key_Escape)
+            compare([list.selecting, root.cardClosed], [false, 0])
+            keyClick(Qt.Key_Escape)
+            compare(root.cardClosed, 1)
         }
 
         function panelOf(button) {

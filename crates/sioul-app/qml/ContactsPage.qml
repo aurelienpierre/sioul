@@ -743,6 +743,7 @@ Item {
                             page.open(row.modelData.key)
                     }
                     Keys.onReturnPressed: page.open(row.modelData.key)
+                    Keys.onEnterPressed: page.open(row.modelData.key)
 
                     background: Rectangle {
                         color: row.highlighted || row.hovered ? page.theme.surface : "transparent"
@@ -750,6 +751,14 @@ Item {
                         border.color: row.visualFocus ? page.theme.focus : row.highlighted ? page.theme.line : "transparent"
                     }
 
+                    // The Menu key: its menu, by the row.
+                    Keys.onPressed: event => {
+                        if (page.theme.menuKey(event, row)) {
+                            const menu = rowMenu.now()
+                            menu.target = row.modelData
+                            menu.popup()
+                        }
+                    }
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {
                         row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)

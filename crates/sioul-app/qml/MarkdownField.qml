@@ -42,7 +42,10 @@ TextArea {
     }
 
     // The key is this field's before any shortcut's: in a dialog, it finishes the writing, never the dialog.
-    Keys.onShortcutOverride: event => event.accepted = (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier) !== 0
+    Keys.onShortcutOverride: event => {
+        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier))
+            event.accepted = true
+    }
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
             field.finished()

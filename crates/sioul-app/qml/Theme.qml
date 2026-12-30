@@ -418,6 +418,18 @@ QtObject {
     // Fixed-width type: "monospace" names a font on Linux only; Windows and macOS have their own.
     readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : (Qt.platform.os === "osx" || Qt.platform.os === "macos") ? "Menlo" : "monospace"
 
+    // The Menu key, or Shift+F10, pressed on a row: taken, and the window told that its menu
+    // opens by the row, not under a pointer left elsewhere (main.qml's `menuAt`; a bare window has none).
+    function menuKey(event, row): bool {
+        if (event.key !== Qt.Key_Menu && !(event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))
+            return false
+        event.accepted = true
+        const window = row.Window.window
+        if (window && "menuAt" in window)
+            window["menuAt"] = row.mapToItem(null, 24, row.height / 2)
+        return true
+    }
+
     // Words from a message, a site or a server, where Qt guesses HTML from a
     // "<" and has no textFormat to say otherwise (buttons, menu lines,
     // tooltips, dialog titles): a word joiner after each "<" keeps them plain.

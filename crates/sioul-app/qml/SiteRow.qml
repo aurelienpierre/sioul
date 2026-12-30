@@ -42,6 +42,11 @@ ItemDelegate {
     padding: row.narrow ? 4 : row.theme.touch ? 10 : 6
     onClicked: row.chosen()
 
+    // The Menu key: its menu, by the row.
+    Keys.onPressed: event => {
+        if (row.theme.menuKey(event, row))
+            row.menuAsked()
+    }
     // On a touch screen, the menu comes at a long press, where the finger is; letting go then opens nothing.
     onPressAndHold: {
         row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)

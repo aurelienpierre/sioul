@@ -97,7 +97,11 @@ Pane {
     Shortcut {
         sequences: ["Ctrl+Return", "Ctrl+Enter"]
         enabled: foot.visible && foot.finishes && !foot.cautious && foot.mainEnabled && foot.mainText !== "" && (!foot.activeFocusInside || mainButton.activeFocus)
-        onActivated: foot.accepted()
+        onActivated: {
+            // A word a dead key or a phone's keyboard still holds is in its field first.
+            Qt.inputMethod.commit()
+            foot.accepted()
+        }
     }
 
     contentItem: Item {

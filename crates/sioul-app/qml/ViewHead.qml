@@ -206,6 +206,11 @@ ColumnLayout {
                 leftPadding: 32
                 Accessible.name: head.sioul.text("ui-search")
                 onTextEdited: head.searched(searchField.text)
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && searchField.text !== "")
+                        event.accepted = true
+                }
                 Keys.onEscapePressed: event => {
                     if (searchField.text !== "") {
                         searchField.text = ""

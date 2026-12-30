@@ -301,6 +301,11 @@ Item {
                 leftPadding: 0
                 Accessible.name: [line.kind, line.who, line.amount, line.subject, line.became].filter(t => t !== "").join(", ")
                 onClicked: tab.openMessage(line.model)
+                // The Menu key: its menu, by the row.
+                Keys.onPressed: event => {
+                    if (tab.theme.menuKey(event, line))
+                        tab.menuOf(line.model)
+                }
                 onPressAndHold: tab.menuOf(line.model, line, line.pressX, line.pressY)
 
                 TapHandler {

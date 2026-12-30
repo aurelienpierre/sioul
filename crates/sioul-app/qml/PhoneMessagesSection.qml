@@ -379,6 +379,11 @@ ColumnLayout {
                     text: section.drafts[line.key] || ""
                     onTextChanged: section.drafts[line.key] = words.text
                     Accessible.name: placeholderText
+                    // This Escape is the field's, before the card's or the page's beside it.
+                    Keys.onShortcutOverride: event => {
+                        if (event.key === Qt.Key_Escape)
+                            event.accepted = true
+                    }
                     Keys.onPressed: event => {
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                             line.replySaid = section.send(line, words.text)

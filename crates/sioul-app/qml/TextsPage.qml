@@ -1414,6 +1414,7 @@ Item {
                         Keys.onPressed: event => {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                                 event.accepted = true
+                                Qt.inputMethod.commit()
                                 if (sendButton.enabled && !event.isAutoRepeat)
                                     page.send()
                             }

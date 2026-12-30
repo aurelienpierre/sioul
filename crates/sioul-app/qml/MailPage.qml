@@ -1963,6 +1963,11 @@ Item {
                     if (list.atYEnd)
                         Qt.callLater(page.folderMoreRows)
                 }
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && page.selectedKeys.length > 0)
+                        event.accepted = true
+                }
                 Keys.onPressed: event => {
                     if (event.matches(StandardKey.SelectAll)) {
                         page.selectAll()
@@ -2009,6 +2014,11 @@ Item {
                 onCountChanged: {
                     if (boxList.atYEnd)
                         Qt.callLater(page.boxMoreRows)
+                }
+                // This Escape is the field's, before the card's or the page's beside it.
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Escape && page.selectedKeys.length > 0)
+                        event.accepted = true
                 }
                 Keys.onPressed: event => {
                     if (event.matches(StandardKey.SelectAll)) {

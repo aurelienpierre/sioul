@@ -565,6 +565,11 @@ Item {
                     padding: 8
                     highlighted: page.openId === row.modelData.id
                     onClicked: page.open(row.modelData.id)
+                    // The Menu key: its menu, by the row.
+                    Keys.onPressed: event => {
+                        if (page.theme.menuKey(event, row))
+                            page.menuOf(row.modelData)
+                    }
                     // On a touch screen, its menu at a long press, where the finger is.
                     onPressAndHold: {
                         // Sioul's window keeps where the finger is (main.qml's menuAt); a bare window has no such place.

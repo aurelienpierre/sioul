@@ -626,6 +626,14 @@ Item {
                     // Any stretch not billed: changed with a click (its start, its end, what,
                     // its task), or taken out from its menu.
                     onClicked: page.change(entry.modelData)
+                    // The Menu key: its menu, by the row.
+                    Keys.onPressed: event => {
+                        if (entry.modelData.invoice === "" && page.theme.menuKey(event, entry)) {
+                            entryMenu.key = entry.modelData.key
+                            entryMenu.entry = entry.modelData
+                            entryMenu.popup()
+                        }
+                    }
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {
                         entry.Window.window.menuAt = entry.mapToItem(null, entry.pressX, entry.pressY)

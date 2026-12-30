@@ -471,6 +471,11 @@ Item {
                 leftPadding: 0
                 Accessible.name: [line.modelData.title, line.modelData.client, line.modelData.total, line.modelData.status_words].join(", ")
                 onClicked: tab.openRow(line.modelData)
+                // The Menu key: its menu, by the row.
+                Keys.onPressed: event => {
+                    if (!line.modelData.external && tab.theme.menuKey(event, line))
+                        tab.menuOf(line.modelData)
+                }
                 onPressAndHold: {
                     if (!line.modelData.external)
                         tab.menuOf(line.modelData, line, line.pressX, line.pressY)

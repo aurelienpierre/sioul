@@ -214,6 +214,7 @@ SafeDialog {
                     Accessible.selected: kindRow.highlighted
                     onClicked: picker.chooseKind(kindRow.modelData)
                     Keys.onReturnPressed: picker.chooseKind(kindRow.modelData)
+                    Keys.onEnterPressed: picker.chooseKind(kindRow.modelData)
                 }
             }
             ColumnLayout {
@@ -241,6 +242,7 @@ SafeDialog {
                         enabled: !thing.modelData.linked
                         onClicked: picker.choose(thing.modelData)
                         Keys.onReturnPressed: picker.choose(thing.modelData)
+                        Keys.onEnterPressed: picker.choose(thing.modelData)
 
                         contentItem: RowLayout {
                             spacing: 8

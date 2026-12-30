@@ -470,6 +470,11 @@ ColumnLayout {
                         Keys.onEnterPressed: line.entered(cell, slot.field)
                         Keys.onUpPressed: table.focusCell(line.index - 1, slot.field)
                         Keys.onDownPressed: table.focusCell(line.index + 1, slot.field)
+                        // This Escape is the field's, before the card's or the page's beside it.
+                        Keys.onShortcutOverride: event => {
+                            if (event.key === Qt.Key_Escape && cell.text !== table.valueOf(line.row, slot.field))
+                                event.accepted = true
+                        }
                         Keys.onEscapePressed: line.forget(slot.field)
                     }
                 }

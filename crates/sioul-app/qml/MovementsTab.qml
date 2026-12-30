@@ -368,6 +368,11 @@ Item {
                 leftPadding: 0
                 Accessible.name: [line.who, line.amount, line.budget, line.standing].join(", ")
                 onClicked: tab.openMovement(line.address)
+                // The Menu key: its menu, by the row.
+                Keys.onPressed: event => {
+                    if (tab.theme.menuKey(event, line))
+                        tab.menuOf(line.address)
+                }
                 onPressAndHold: tab.menuOf(line.address, line, line.pressX, line.pressY)
 
                 TapHandler {
