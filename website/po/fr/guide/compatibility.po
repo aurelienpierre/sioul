@@ -646,6 +646,18 @@ msgid "What other programs changed"
 msgstr "Ce que les autres programmes ont changé"
 
 #. cell
+#: docs/guide/compatibility.md:62
+msgctxt "column: What it needs"
+msgid "CONDSTORE, which many servers have"
+msgstr "CONDSTORE, que beaucoup de serveurs ont"
+
+#. cell
+#: docs/guide/compatibility.md:62
+msgctxt "column: Tested with"
+msgid "Dovecot, a test server"
+msgstr "Dovecot, un serveur de test"
+
+#. cell
 #: docs/guide/compatibility.md:62 docs/guide/compatibility.md:110
 msgctxt "column: Expected with"
 msgid "any server"
@@ -654,8 +666,8 @@ msgstr "tout serveur"
 #. cell
 #: docs/guide/compatibility.md:62
 msgctxt "column: Limits"
-msgid "read, flagged, moved or deleted elsewhere: seen at each round, by asking every message's flags, which is slower on very big folders"
-msgstr "lu, signalé, déplacé ou supprimé ailleurs : vu à chaque passage, en demandant les marques de chaque courriel, ce qui est plus lent pour les très gros dossiers"
+msgid "read, flagged, moved or deleted elsewhere: seen at each round. Without CONDSTORE, Sioul asks every message's flags each time, which is slower on very big folders"
+msgstr "lu, signalé, déplacé ou supprimé ailleurs : vu à chaque passage. Sans CONDSTORE, Sioul demande chaque fois les marques de chaque courriel, ce qui est plus lent pour les très gros dossiers"
 
 #. cell
 #: docs/guide/compatibility.md:63

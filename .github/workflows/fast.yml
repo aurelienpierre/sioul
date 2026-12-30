@@ -188,12 +188,14 @@ jobs:
           python3 tools/affected-tests.py --ci --part tests --half "$HALF" ${SHARD:+--shard "$SHARD"} \
             --cargo-arg=--profile=fast --cargo-arg=--locked ${BASE:---all} ${BASE:+"$GITHUB_SHA"}
 
-      # Each night, against a mail server of the runner's own (GreenMail, its jar).
+      # Each night, against mail servers of the runner's own (GreenMail's jar, then Dovecot).
       - name: Tests against a mail server
         if: env.WANTED == 'true' && matrix.shard == '1/3' && (github.event_name == 'schedule' || inputs.everything)
         env:
           RUSTFLAGS: -Clink-arg=-fuse-ld=mold
-        run: tools/mail-server-tests.sh
+        run: |
+          sudo apt-get install -y --no-install-recommends dovecot-imapd
+          tools/mail-server-tests.sh
 
   # The window's unit tests, in a D-Bus session of their own. Its QML goes in
   # as bytecode (crates/sioul-app/build.rs, `qml_as_bytecode`), its C++ and

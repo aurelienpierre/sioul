@@ -195,6 +195,8 @@ pub mod remote;
 // The mark an automatic reply leaves on its message at the mail server before it goes (docs/rules.md).
 pub mod replymark;
 pub mod renumbered;
+// Where each mail folder's last look stopped: the next asks its server only what changed.
+mod lastlook;
 pub mod ringer;
 // Signing in to IMAP and SMTP with an access token (XOAUTH2): Google's mail, Microsoft's.
 pub mod sasl;

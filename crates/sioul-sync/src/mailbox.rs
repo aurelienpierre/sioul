@@ -19,6 +19,7 @@
 use crate::files::Probe as _;
 use crate::{SyncError, said};
 use crate::imap::{self, COMMAND, Imap, Server};
+use crate::lastlook::{self, Ask, Look, Opened};
 use async_imap::imap_proto::rfc4315::UidSetMember;
 use async_imap::imap_proto::{RequestId, Response, ResponseCode, Status};
 use async_imap::types::NameAttribute;
@@ -629,35 +630,69 @@ pub fn folder_of(account: &Account, file: &Path) -> Option<Folder> {
 
 /// Brings back what changed on the server since the last sync, for the
 /// messages kept here: their flags, and those deleted or moved elsewhere,
-/// whose local copies go. The folder must be open (`EXAMINE` or `SELECT`).
-pub(crate) async fn reconcile(session: &mut Imap, root: &Path, validity: u32) -> Result<(), SyncError> {
-    let local = local_files(root);
-    let uids: BTreeSet<u32> = local.iter().filter(|(o, _)| o.validity == validity).map(|(o, _)| o.uid).collect();
+/// whose local copies go. The folder must be open (`EXAMINE` or `SELECT`), as
+/// `opened` says. After the look `last`, a server that numbers its changes is
+/// asked only what changed since, when that is safe (`lastlook`); else every
+/// message's flags. The look just made, for the next one: none on a server
+/// that does not number its changes.
+pub(crate) async fn reconcile(session: &mut Imap, root: &Path, opened: &Opened, last: Option<&Look>, now: i64) -> Result<Option<Look>, SyncError> {
+    let local: Vec<(u32, String, PathBuf)> = local_files(root).into_iter().filter(|(o, _)| o.validity == opened.validity).map(|(o, path)| (o.uid, maildir::flags_of(&path), path)).collect();
+    let uids: BTreeSet<u32> = local.iter().map(|(uid, _, _)| *uid).collect();
     if uids.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    let mut server: BTreeMap<u32, String> = BTreeMap::new();
-    {
-        let mut fetches = imap::within(COMMAND, session.uid_fetch(ranges(&uids), "(UID FLAGS)")).await?.map_err(imap::server)?;
-        while let Some(fetch) = fetches.next().await {
-            let fetch = fetch.map_err(imap::server)?;
-            if let Some(uid) = fetch.uid {
-                server.insert(uid, crate::fetch::maildir_flags(fetch.flags()));
+    let here = lastlook::digest(local.iter().map(|(uid, flags, _)| (*uid, flags.as_str())));
+    // The flags the server gives, and the messages it still holds; what neither names is as it was.
+    let (flags, held, whole) = match Look::since(last, opened, &here, now) {
+        Ask::Whole => {
+            let flags = flags_of(session, &uids, None).await?;
+            let held = flags.keys().copied().collect::<BTreeSet<u32>>();
+            (flags, Some(held), now)
+        }
+        Ask::Since { changed, gone } => {
+            let flags = match changed {
+                Some(number) => flags_of(session, &uids, Some(number)).await?,
+                None => BTreeMap::new(),
+            };
+            let held = if gone { Some(imap::within(COMMAND, session.uid_search(format!("UID {}", ranges(&uids)))).await?.map_err(imap::server)?.into_iter().collect::<BTreeSet<u32>>()) } else { None };
+            (flags, held, last.map_or(now, Look::whole))
+        }
+    };
+    let mut left: Vec<(u32, String)> = Vec::with_capacity(local.len());
+    for (uid, now_here, path) in local {
+        if held.as_ref().is_some_and(|held| !held.contains(&uid)) {
+            let _ = crate::files::remove_file(&path);
+            continue;
+        }
+        match flags.get(&uid) {
+            Some(flags) => {
+                if sorted(flags) != sorted(&now_here) {
+                    let _ = maildir::set_flags(&path, flags);
+                }
+                left.push((uid, flags.clone()));
             }
+            None => left.push((uid, now_here)),
         }
     }
-    for (origin, path) in local.into_iter().filter(|(o, _)| o.validity == validity) {
-        match server.get(&origin.uid) {
-            None => {
-                let _ = crate::files::remove_file(&path);
-            }
-            Some(flags) if sorted(flags) != sorted(&maildir::flags_of(&path)) => {
-                let _ = maildir::set_flags(&path, flags);
-            }
-            Some(_) => {}
+    // As the server says them, not as the files are read again: a file that did not follow, or
+    // that you changed meanwhile, is seen by the next look, a whole one.
+    let left = lastlook::digest(left.iter().map(|(uid, flags)| (*uid, flags.as_str())));
+    Ok(Look::made(opened, left, whole))
+}
+
+/// The flags of these messages on the server, as a Maildir writes them: all
+/// of them, or those changed `since` a change number (RFC 7162 §3.1.4.1).
+async fn flags_of(session: &mut Imap, uids: &BTreeSet<u32>, since: Option<u64>) -> Result<BTreeMap<u32, String>, SyncError> {
+    let query = since.map_or_else(|| "(UID FLAGS)".to_string(), |number| format!("(UID FLAGS) (CHANGEDSINCE {number})"));
+    let mut server = BTreeMap::new();
+    let mut fetches = imap::within(COMMAND, session.uid_fetch(ranges(uids), query)).await?.map_err(imap::server)?;
+    while let Some(fetch) = fetches.next().await {
+        let fetch = fetch.map_err(imap::server)?;
+        if let Some(uid) = fetch.uid {
+            server.insert(uid, crate::fetch::maildir_flags(fetch.flags()));
         }
     }
-    Ok(())
+    Ok(server)
 }
 
 fn sorted(flags: &str) -> String {
@@ -2448,6 +2483,89 @@ mod tests {
         assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(2).as_str()) && e.source == labels::Source::Genuine));
         assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(1).as_str()) && e.source == labels::Source::Forged), "your word, forged");
         assert!(!labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(3).as_str())), "Sioul's own move: no word");
+        let _ = std::fs::remove_dir_all(a.maildir_path());
+    }
+
+    /// Against Dovecot (docs/building.md), which numbers its changes, with
+    /// invented mail only: once a folder was looked at whole, the next looks
+    /// ask what changed alone (`lastlook`): a message read, flagged or gone
+    /// elsewhere follows here, one gone as another comes too; a flag changed
+    /// here that the server never heard of brings a whole look, which puts the
+    /// server's back.
+    #[cfg(feature = "insecure-test-tls")]
+    #[test]
+    #[ignore]
+    fn dovecot_a_look_asks_only_what_changed() {
+        use sioul_core::config::Security;
+        let home = crate::dav::stand_in::home();
+        assert!(std::env::var_os("SIOUL_TEST_INSECURE_TLS").is_some(), "this test needs SIOUL_TEST_INSECURE_TLS=1 and a Dovecot (tools/mail-server-tests.sh)");
+        let (pid, stamp) = (std::process::id(), jiff::Timestamp::now().as_second());
+        let mut a = Account::imap(&format!("looks-{pid}"), &format!("looks-{pid}-{stamp}@example.org"), "localhost", 3993, Security::Tls, None);
+        a.maildir = Some(home.join(format!("mail-looks-{pid}")).display().to_string());
+        let server = Server::of(&a).unwrap();
+        // Another device: these commands on the inbox, each a store on a UID, an expunge, or a message put in.
+        enum Do {
+            Store(u32, &'static str),
+            Gone(u32),
+            Put(u32),
+        }
+        let elsewhere = |acts: &[Do]| {
+            crate::fetch::block_on(async {
+                let mut session = imap::open(&server, "x").await?;
+                imap::within(COMMAND, session.select("INBOX")).await?.map_err(imap::server)?;
+                for act in acts {
+                    match act {
+                        Do::Store(uid, flags) => store(&mut session, &uid.to_string(), flags).await?,
+                        Do::Gone(uid) => {
+                            store(&mut session, &uid.to_string(), "+FLAGS.SILENT (\\Deleted)").await?;
+                            let gone: Vec<_> = imap::within(COMMAND, session.expunge()).await?.map_err(imap::server)?.collect().await;
+                            assert_eq!(gone.len(), 1, "{gone:?}");
+                        }
+                        Do::Put(n) => {
+                            let raw = format!("Message-ID: <look-{n}-{pid}@example.org>\r\nFrom: Ana <ana@example.org>\r\nSubject: Look {n}\r\nDate: Mon, 02 Nov 2026 09:00:00 +0100\r\n\r\nHello {n}.\r\n");
+                            imap::within(COMMAND, session.append("INBOX", None, None, raw)).await?.map_err(imap::server)?;
+                        }
+                    }
+                }
+                let _ = session.logout().await;
+                Ok(())
+            })
+            .unwrap();
+        };
+        // The inbox as it is kept here: each UID and its flags; and when it was last looked at whole.
+        let here = || -> BTreeMap<u32, String> { local_files(&a.maildir_path()).into_iter().map(|(o, path)| (o.uid, sorted(&maildir::flags_of(&path)))).collect() };
+        let whole = || lastlook::Looks::load(&state_dir().join("sync").join(format!("{}.looks.toml", a.id))).of("INBOX").map(Look::whole);
+        // A second at least between two looks, to tell a whole one by its time.
+        let look = || {
+            std::thread::sleep(Duration::from_millis(1100));
+            crate::fetch::sync(&a, "x").unwrap();
+        };
+        let flags = |list: &[(u32, &str)]| list.iter().map(|(uid, flags)| (*uid, flags.to_string())).collect::<BTreeMap<_, _>>();
+        elsewhere(&[Do::Put(1), Do::Put(2), Do::Put(3), Do::Put(4)]);
+        look();
+        look();
+        assert_eq!(here(), flags(&[(1, ""), (2, ""), (3, ""), (4, "")]));
+        let first = whole().expect("Dovecot numbers its changes: the look is kept");
+        elsewhere(&[Do::Store(2, "+FLAGS.SILENT (\\Seen)"), Do::Store(3, "+FLAGS.SILENT (\\Seen \\Flagged)")]);
+        look();
+        assert_eq!(here(), flags(&[(1, ""), (2, "S"), (3, "FS"), (4, "")]), "read and flagged elsewhere");
+        elsewhere(&[Do::Store(3, "-FLAGS.SILENT (\\Flagged)"), Do::Gone(1)]);
+        look();
+        assert_eq!(here(), flags(&[(2, "S"), (3, "S"), (4, "")]), "one gone, one flagged no more");
+        look();
+        assert_eq!(whole(), Some(first), "each of these looks asked what changed alone");
+        // One gone while another comes: as many as before.
+        elsewhere(&[Do::Gone(2), Do::Put(5)]);
+        look();
+        look();
+        assert_eq!(here(), flags(&[(3, "S"), (4, ""), (5, "")]));
+        // Changed here alone: the next look is whole, and the server's word comes back.
+        let before = whole().unwrap();
+        let four = local_files(&a.maildir_path()).into_iter().find(|(o, _)| o.uid == 4).unwrap().1;
+        maildir::set_flags(&four, "S").unwrap();
+        look();
+        assert_eq!(here(), flags(&[(3, "S"), (4, ""), (5, "")]));
+        assert!(whole().unwrap() > before, "a whole look");
         let _ = std::fs::remove_dir_all(a.maildir_path());
     }
 

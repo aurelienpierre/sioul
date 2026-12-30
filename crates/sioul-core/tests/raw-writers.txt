@@ -1182,6 +1182,10 @@ sioul-sync/src/renumbered.rs	append	1	crate::files::OpenOptions::new()
 sioul-sync/src/renumbered.rs	save	1	crate::files::write(&temporary, text)
 sioul-sync/src/renumbered.rs	save	1	crate::files::rename(&temporary, path)
 
+# sioul-sync/src/lastlook.rs: where this device's last look at each mail folder stopped (state), under the fetch lock: no item.
+sioul-sync/src/lastlook.rs	save	1	crate::files::write(&temporary, format!("# Sioul: where this device's last look at each mail folder stopped.\n{}", toml::to_string(self).unwrap_or_default()))
+sioul-sync/src/lastlook.rs	save	1	crate::files::rename(&temporary, path)
+
 # sioul-sync/src/scheduling.rs: what a calendar server says of its scheduling (state, no item).
 sioul-sync/src/scheduling.rs	save	1	sioul_core::filelock::replace(&path, text.as_bytes())
 

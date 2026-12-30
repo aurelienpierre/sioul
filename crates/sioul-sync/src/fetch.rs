@@ -17,6 +17,7 @@
 
 use crate::SyncError;
 use crate::imap::{self, COMMAND, Imap, Server};
+use crate::lastlook::{Looks, Opened};
 use crate::mailbox;
 use crate::verify::Verifier;
 use sioul_core::folders::{self, Folder, Role};
@@ -327,6 +328,7 @@ pub fn sync(account: &Account, password: &str) -> Result<Report, SyncError> {
     let server = Server::of(account)?;
     block_on(async {
         let mut session = imap::open(&server, password).await?;
+        asks_for_numbers(&mut session).await?;
         let mut report = fetch_new(&mut session, account).await;
         if let Ok(report) = report.as_mut() {
             let (elsewhere, held_back) = other_folders(&mut session, account).await?;
@@ -476,6 +478,21 @@ pub fn watch(account: &Account, password: &str, control: &Control, mut report: i
     });
 }
 
+/// What the server can do; one that numbers its changes (CONDSTORE, RFC 7162)
+/// is asked to say each folder's highest number as the folder opens
+/// (`ENABLE`, RFC 5161: Dovecot says it only when asked), for the looks that
+/// ask what changed alone (`lastlook`). Refused: whole looks, as without it.
+async fn asks_for_numbers(session: &mut Imap) -> Result<async_imap::types::Capabilities, SyncError> {
+    let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
+    if capabilities.has_str("ENABLE") && capabilities.has_str("CONDSTORE") {
+        match imap::within(COMMAND, session.run_command_and_check_ok("ENABLE CONDSTORE")).await? {
+            Ok(()) | Err(async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_)) => {}
+            Err(e) => return Err(imap::server(e)),
+        }
+    }
+    Ok(capabilities)
+}
+
 /// One connection, kept as long as it lives: fetch, wait for news, fetch again.
 async fn keep_open(
     server: &Server,
@@ -486,7 +503,7 @@ async fn keep_open(
     pause: &mut Duration,
 ) -> Result<(), SyncError> {
     let (mut session, passage) = imap::open_kept(server, password).await?;
-    let has_idle = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?.has_str("IDLE");
+    let has_idle = asks_for_numbers(&mut session).await?.has_str("IDLE");
     // The other folders: at the start, then at each quiet round (five minutes), not at each arrival.
     let mut others_due = true;
     // What a server refused at the drafts' rounds, which run beside this one: said with the next report.
@@ -624,7 +641,15 @@ async fn fetch_folder(session: &mut Imap, account: &Account, folder: &Folder, fu
     if let Some(known) = known
         && full
     {
-        mailbox::reconcile(session, &root, validity).await?;
+        // Only what changed since the last look, where the server numbers its changes (`lastlook`).
+        let looks_path = state_dir().join("sync").join(format!("{}.looks.toml", account.id));
+        let mut looks = Looks::load(&looks_path);
+        let opened = Opened { server: format!("{}@{}:{}", account.login().unwrap_or(""), account.host.as_deref().unwrap_or(""), account.port.unwrap_or(0)), validity, modseq: inbox.highest_modseq, exists: inbox.exists, uid_next: inbox.uid_next };
+        let look = mailbox::reconcile(session, &root, &opened, looks.of(key), jiff::Timestamp::now().as_second()).await?;
+        // A record not written costs a whole look, no more.
+        if looks.keep(key, look) {
+            let _ = looks.save(&looks_path);
+        }
         backfill(session, &mut state, &state_path, key, known, &root, validity, &mut report, drafts_of(account, folder)).await?;
         // A renumbered folder's old copies, once the pass went through, under
         // the fetch lock (the unified mailbox's §5.4, `renumbered`), never in a
