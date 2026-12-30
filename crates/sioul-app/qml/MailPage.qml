@@ -2617,7 +2617,7 @@ Item {
     TextMetrics {
         id: leadMetrics
 
-        font.family: page.theme.windowFamily !== "" ? page.theme.windowFamily : Qt.application.font.family
+        font.family: page.theme.windowFamily !== "" ? page.theme.windowFamily : Application.font.family
         font.pixelSize: 12
         text: "▾ 99"
     }

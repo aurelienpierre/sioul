@@ -22,7 +22,7 @@ ApplicationWindow {
     font.pixelSize: 15
     // The font Settings ▸ Display ▸ « Police » names, else the system's: every control of the
     // window, its popups and its dialogs take it from here (Theme.qml `windowFamily`).
-    font.family: root.theme.windowFamily ? root.theme.windowFamily : Qt.application.font.family
+    font.family: root.theme.windowFamily ? root.theme.windowFamily : Application.font.family
 
     palette.window: root.theme.background
     palette.windowText: root.theme.text

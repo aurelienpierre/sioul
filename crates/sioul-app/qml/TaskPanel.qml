@@ -636,7 +636,7 @@ CardFrame {
         enabled: Qt.platform.os === "android" && panel.detail !== null
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+            if (Application.state === Qt.ApplicationSuspended || Application.state === Qt.ApplicationHidden)
                 panel.goneAway()
         }
     }

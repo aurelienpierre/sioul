@@ -107,7 +107,7 @@ CardFrame {
             card.mapSaid = card.sioul.text("map-said")
         card.readPoint(true)
         // Its map shows in its place's popup, opened here when it was asked from elsewhere.
-        if (placeEditor.item === null || !placeEditor.item.visible)
+        if (!placeEditor.shown)
             placeEditor.now().ask(placePill)
     }
 
@@ -500,7 +500,7 @@ CardFrame {
         enabled: Qt.platform.os === "android" && card.making
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+            if (Application.state === Qt.ApplicationSuspended || Application.state === Qt.ApplicationHidden)
                 card.goneAway()
         }
     }
@@ -984,7 +984,7 @@ CardFrame {
             word: !card.there ? "" : card.isTask ? card.event.list : agendaPill.held && agendaPill.held.short ? agendaPill.held.short : card.event.calendar
             Accessible.name: card.sioul.text("event-calendar") + ": " + agendaPill.word
             Accessible.description: agendaPill.readOnly ? card.reason : ""
-            chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
+            chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.shown
             onClicked: agendaPill.readOnly ? whyPopup.ask(agendaPill, [agendaPill.word, card.event.whose || "", card.event.brought_by || ""].filter(t => t !== "").join("  ·  "), card.reason) : agendaMenu.now().popup(agendaPill, 0, agendaPill.height)
         }
         // What it is for (16u): its agenda's at first, faint; your own word for this event
@@ -1013,7 +1013,7 @@ CardFrame {
             // « Comme son agenda »: its agenda's again.
             backWord: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
             backOn: card.there && card.event.area_own === true
-            chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaPill.menu.item !== null && areaPill.menu.item.visible
+            chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaPill.menu.shown
             // Another person's own event: what it is for, and why it is not changed here.
             onClicked: {
                 if (areaPill.readOnly)
@@ -1062,7 +1062,7 @@ CardFrame {
             word: card.status !== "" ? card.sioul.text("event-status-" + card.status) : ""
             Accessible.name: card.sioul.text("event-status") + ": " + statePill.word
             Accessible.description: statePill.readOnly ? card.reason : ""
-            chosen: statePill.readOnly ? whyPopup.at(statePill) : stateMenu.item !== null && stateMenu.item.visible
+            chosen: statePill.readOnly ? whyPopup.at(statePill) : stateMenu.shown
             onClicked: statePill.readOnly ? whyPopup.ask(statePill, statePill.word, card.reason) : stateMenu.now().popup(statePill, 0, statePill.height)
         }
 
@@ -1087,7 +1087,7 @@ CardFrame {
                 readonly property var conflicts: card.there ? card.event.conflicts || [] : []
                 Accessible.name: card.there ? card.event.when : ""
                 Accessible.description: [whenPill.readOnly ? card.reason : ""].concat(whenPill.conflicts).filter(t => t !== "").join(" ")
-                chosen: whenEditor.item !== null && whenEditor.item.visible
+                chosen: whenEditor.shown
                 // A meeting you organize opens its form, where its guests are told; while it has a
                 // conflict, its time's editor first, which says it and leads to the form (review 39 R39-4).
                 onClicked: card.organized && whenPill.conflicts.length === 0 ? card.edit() : whenEditor.now().ask(whenPill)
@@ -1125,7 +1125,7 @@ CardFrame {
                 word: !card.there ? "" : card.event.location !== "" ? card.event.location.replace(/\s*\n\s*/g, ", ") : card.sioul.text("event-where")
                 Accessible.name: card.sioul.text("event-where") + ": " + placePill.word
                 Accessible.description: placePill.readOnly ? card.reason : ""
-                chosen: placeEditor.item !== null && placeEditor.item.visible
+                chosen: placeEditor.shown
                 onClicked: placeEditor.now().ask(placePill)
             },
             // Its people, you never counted.
@@ -1142,7 +1142,7 @@ CardFrame {
                 iconName: "system-users"
                 word: card.others.length > 0 ? card.others[0].name + (card.others.length > 1 ? " +" + (card.others.length - 1) : "") : ""
                 Accessible.description: guestsPill.readOnly ? card.reason : ""
-                chosen: guestsEditor.item !== null && guestsEditor.item.visible
+                chosen: guestsEditor.shown
                 onClicked: guestsEditor.now().ask(guestsPill)
             },
             // « + »: what the event has not yet.
@@ -1157,7 +1157,7 @@ CardFrame {
                 plain: true
                 word: "+"
                 Accessible.name: card.sioul.text("task-pill-add")
-                chosen: moreMenu.item !== null && moreMenu.item.visible
+                chosen: moreMenu.shown
                 onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
             }
         ]
@@ -2876,8 +2876,9 @@ CardFrame {
                     onTriggered: {
                         card.add("before")
                         Qt.callLater(() => {
-                            if (beforeLoader.item)
-                                beforeLoader.item.forceActiveFocus()
+                            const before = beforeLoader.item as Item
+                            if (before)
+                                before.forceActiveFocus()
                         })
                     }
                 }

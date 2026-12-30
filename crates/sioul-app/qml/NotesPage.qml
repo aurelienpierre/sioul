@@ -99,7 +99,7 @@ Item {
         target: Qt.application
 
         function onStateChanged() {
-            if (Qt.application.state !== Qt.ApplicationActive)
+            if (Application.state !== Qt.ApplicationActive)
                 return
             if (page.askingDocuments) {
                 page.askingDocuments = false
@@ -1812,7 +1812,7 @@ Item {
                                     // rich on purpose: Markdown made HTML in Rust (compose::note_blocks): HTML written in it shows as words, a picture from elsewhere as a link, a box of the checklist as a link that ticks it.
                                     text: page.blockText(block.modelData, page.itemFollowed(block.index), block.modelData.picture ? block.width - 8 : 0)
                                     color: page.theme.text
-                                    font.family: page.theme.readingFamily || page.theme.windowFamily || Qt.application.font.family
+                                    font.family: page.theme.readingFamily || page.theme.windowFamily || Application.font.family
                                     font.pixelSize: page.theme.readingSize
                                     onLinkActivated: link => page.follow(link)
                                     Keys.onPressed: event => page.readingKey(event)

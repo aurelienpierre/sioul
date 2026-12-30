@@ -727,10 +727,11 @@ ColumnLayout {
         default property alias sections: frameColumn.data
 
         parent: Overlay.overlay
-        anchors.centerIn: parent
+        // A pop-up is no item of the layout it is written in.
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
         modal: true
-        width: Math.min(560, frame.roomWidth - 2 * frame.theme.gap)
-        height: Math.min(frameColumn.implicitHeight + 140, frame.roomHeight - 2 * frame.theme.gap)
+        width: Math.min(560, frame.roomWidth - 2 * frame.theme.gap) // qmllint disable Quick.layout-positioning
+        height: Math.min(frameColumn.implicitHeight + 140, frame.roomHeight - 2 * frame.theme.gap) // qmllint disable Quick.layout-positioning
 
         // Each card's title in the one head; each card sets its own foot (DialogFoot).
         header: DialogHead {

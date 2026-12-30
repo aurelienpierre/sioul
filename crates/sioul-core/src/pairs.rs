@@ -2516,7 +2516,7 @@ mod tests {
         let text = crate::appointments::retarget(task, "visit", "new-task", false, &now()).unwrap();
         let read = tasks::task_of_text(&text, &TimeZone::UTC).unwrap();
         assert_eq!((appointment_of(&read), read.due.as_str()), (None, "2026-11-30"));
-        assert!(!text.contains("rel/appointment") && !text.contains(DUE_WAS) && text.contains("VALUE=UID:new-task"), "{text}");
+        assert!(!text.contains("rel/appointment") && !text.contains(DUE_WAS) && text.contains("VALUE=URI:uid:new-task"), "{text}");
     }
 
     /// Check of 96b3cd8, items 1 and 2: "Undo this link" in a Related list unties a

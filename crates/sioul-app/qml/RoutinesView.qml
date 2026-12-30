@@ -9,6 +9,9 @@
 // the Tasks views on the plan's thread (`TasksShown.routines`), narrowed by
 // the head as « Liste » is, never a file on the window's thread; every act is
 // written off it, said with Undo. No count of days, no colour of alert.
+
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts

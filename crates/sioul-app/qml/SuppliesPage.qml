@@ -295,9 +295,9 @@ Item {
                     theme: page.theme
                     kind: "columns"
                     name: page.sioul.text("supplies-columns")
-                    options: inventory.item ? inventory.item.allColumns.filter(c => c.field !== "name").map(c => ({ id: c.field, text: c.word })) : []
-                    chosen: inventory.item ? inventory.item.shownColumns.map(c => c.field).filter(f => f !== "name") : []
-                    usual: inventory.item ? inventory.item.usualColumns.filter(f => f !== "name") : []
+                    options: inventory.made ? inventory.made.allColumns.filter(c => c.field !== "name").map(c => ({ id: c.field, text: c.word })) : []
+                    chosen: inventory.made ? inventory.made.shownColumns.map(c => c.field).filter(f => f !== "name") : []
+                    usual: inventory.made ? inventory.made.usualColumns.filter(f => f !== "name") : []
                     onPicked: ids => page.keepColumns(ids)
                 }
             }
@@ -342,6 +342,9 @@ Item {
             // « Inventaire »: the table, made the first time the tab opens.
             Loader {
                 id: inventory
+
+                // What it holds, once made.
+                readonly property var made: inventory.item
 
                 objectName: "suppliesInventory"
                 active: page.inventoryMade

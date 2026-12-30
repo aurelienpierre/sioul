@@ -79,7 +79,7 @@ SafeDialog {
     // Taller than the window: its content scrolls, the buttons stay.
     height: Math.min(sheet.implicitHeight, (parent ? sheet.roomHeight : 900) - 2 * sheet.theme.gap)
     title: sheet.view ? sheet.view.title : ""
-    onOpened: sheet.footer.mainButton.forceActiveFocus()
+    onOpened: foot.mainButton.forceActiveFocus()
 
     // A long title wraps on a phone rather than ending in "…".
     header: DialogHead {
@@ -241,7 +241,7 @@ SafeDialog {
                     selectByMouse: true
                     placeholderText: sheet.sioul.text("review-memo-hint")
                     color: sheet.theme.text
-                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Qt.application.font.family
+                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Application.font.family
                     font.pixelSize: sheet.theme.readingSize
                     padding: 10
                     background: null
@@ -259,7 +259,7 @@ SafeDialog {
                     selectByMouse: true
                     wrapMode: TextEdit.Wrap
                     color: sheet.theme.text
-                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Qt.application.font.family
+                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Application.font.family
                     font.pixelSize: sheet.theme.readingSize
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
@@ -314,7 +314,7 @@ SafeDialog {
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             // The window's font (« Police »), which a TextEdit does not inherit.
-                            font.family: sheet.theme.windowFamily || Qt.application.font.family
+                            font.family: sheet.theme.windowFamily || Application.font.family
                             color: sheet.theme.text
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }
@@ -326,6 +326,8 @@ SafeDialog {
 
     // Closing the day's review, the way out beside it (the one foot, DialogFoot.qml).
     footer: DialogFoot {
+        id: foot
+
         sioul: sheet.sioul
         theme: sheet.theme
         mainText: sheet.view ? sheet.view.close : ""

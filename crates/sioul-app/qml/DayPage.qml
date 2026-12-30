@@ -650,6 +650,9 @@ Item {
             Loader {
                 id: hoursLoader
 
+                // What it holds, once made.
+                readonly property var made: hoursLoader.item
+
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: page.sideBySide ? page.width * 0.55 : -1
@@ -668,7 +671,7 @@ Item {
                 }
                 onLoaded: {
                     if (page.date !== "")
-                        hoursLoader.item.showDay(page.day)
+                        hoursLoader.made.showDay(page.day)
                 }
             }
         }

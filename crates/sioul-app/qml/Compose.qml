@@ -300,7 +300,7 @@ Item {
         enabled: Qt.platform.os === "android"
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+            if (Application.state === Qt.ApplicationSuspended || Application.state === Qt.ApplicationHidden)
                 compose.goneAway()
         }
     }
@@ -570,7 +570,7 @@ Item {
                         wrapMode: TextArea.Wrap
                         selectByMouse: true
                         color: compose.theme.text
-                        font.family: compose.theme.readingFamily || compose.theme.windowFamily || Qt.application.font.family
+                        font.family: compose.theme.readingFamily || compose.theme.windowFamily || Application.font.family
                         font.pixelSize: compose.theme.readingSize
                         padding: 12
                         background: null
@@ -594,7 +594,7 @@ Item {
                         width: previewScroll.availableWidth
                         // Markdown made HTML in Rust as it leaves (compose::mail_html): HTML written in it shows as words, a picture
                         // rich on purpose: from elsewhere as a link, one of this computer as its words, as the recipients get it.
-                        text: compose.previewing ? (compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
+                        text: compose.previewing ? String(compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true

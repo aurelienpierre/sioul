@@ -198,20 +198,20 @@ Item {
         id: monthLineFont
 
         // The window's font (« Police »), which the rows' labels take from the window.
-        font.family: page.theme.windowFamily || Qt.application.font.family
+        font.family: page.theme.windowFamily || Application.font.family
         font.pixelSize: 12
     }
     FontMetrics {
         id: phoneTimes
 
-        font.family: page.theme.windowFamily || Qt.application.font.family
+        font.family: page.theme.windowFamily || Application.font.family
         font.pixelSize: 12
         font.features: { "tnum": 1 }
     }
     FontMetrics {
         id: wideTimes
 
-        font.family: page.theme.windowFamily || Qt.application.font.family
+        font.family: page.theme.windowFamily || Application.font.family
         font.pixelSize: 14
         font.features: { "tnum": 1 }
     }

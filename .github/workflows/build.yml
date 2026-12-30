@@ -196,14 +196,13 @@ jobs:
 
       # The window's QML linted as one module, with the types this build wrote
       # (tools/lint-qml.sh, docs/qt-quick.md), by the qmllint of the Qt installed
-      # above; its log kept. It fails no run yet: its warnings are cleaned from
-      # this log first, then `continue-on-error` goes.
+      # above; its log kept. One warning fails the run.
       - name: Lint the window's QML
         id: qml-lint
         if: runner.os == 'Linux'
-        continue-on-error: true
         shell: bash
         run: |
+          set -o pipefail
           mkdir -p qml-lint
           QMLLINT="${QT_ROOT_DIR}/bin/qmllint" bash tools/lint-qml.sh 2>&1 | tee qml-lint/lint-qml.log
 

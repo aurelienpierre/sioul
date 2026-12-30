@@ -33,7 +33,7 @@ Pill {
     word: pill.meaning === "" ? pill.sioul.text("task-pill-meaning-empty") : pill.sioul.text("task-meaning-" + pill.meaning)
     faint: pill.meaning === ""
     Accessible.name: pill.sioul.textWith("task-pill-meaning", "name", pill.word)
-    chosen: meaningMenu.item !== null && meaningMenu.item.visible
+    chosen: meaningMenu.shown
     onClicked: meaningMenu.now().popup(pill, 0, pill.height)
 
     Later {

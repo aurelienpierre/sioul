@@ -56,6 +56,9 @@ SafeDialog {
     function record(kind, value) {
         form.typed[kind] = value
     }
+    function fieldAt(index) {
+        return repeater.itemAt(index)
+    }
     // Sign in: the values handed back once, the form closed. A phone's keyboard
     // may still hold the word being typed (its suggestion underlined, not yet in
     // the field's text): it is committed first, and each field's text read as it
@@ -63,10 +66,10 @@ SafeDialog {
     function sendIn() {
         if (form.answered)
             return
-        Qt.inputMethod.commit()
+        InputMethod.commit()
         const values = {}
         for (let i = 0; i < repeater.count; ++i) {
-            const field = repeater.itemAt(i)
+            const field = form.fieldAt(i)
             if (field)
                 values[field.modelData.kind] = field.value()
         }
@@ -123,7 +126,7 @@ SafeDialog {
 
                     // The field's text as it is now (`sendIn`); what its last change said, before it loads.
                     function value() {
-                        return input.item ? String(input.item.text) : (form.typed[field.modelData.kind] || "")
+                        return input.made ? String(input.made.text) : (form.typed[field.modelData.kind] || "")
                     }
 
                     Layout.fillWidth: true
@@ -153,6 +156,9 @@ SafeDialog {
                     // each change is kept by the form.
                     Loader {
                         id: input
+
+                        // What it holds, once made.
+                        readonly property var made: input.item
 
                         objectName: "extensionCred:" + field.modelData.kind
                         Layout.fillWidth: true

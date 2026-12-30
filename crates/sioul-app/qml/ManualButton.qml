@@ -35,9 +35,13 @@ ToolButton {
     // The notes that say something.
     readonly property var shownNotes: (ask.notes || []).filter(note => note && note.text)
 
+    // Its window, whichever it is.
+    function host() {
+        return ask.Window.window
+    }
     // The sheet opened, in the window it is in.
     function open() {
-        const shownIn = ask.Window.window
+        const shownIn = ask.host()
         if (shownIn !== null && typeof shownIn.openManual === "function")
             shownIn.openManual(ask)
     }

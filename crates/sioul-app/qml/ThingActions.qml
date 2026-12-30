@@ -223,7 +223,7 @@ Rectangle {
                 readonly property real besides: (tiesButton.width + tiesButton.contentItem.implicitWidth) / 2 + 3
 
                 active: tiesButton.shown > 0
-                x: Math.max(0, Math.min(tiesButton.width - (tiesBadge.item ? tiesBadge.item.width : 18) - 2, tiesBadge.besides))
+                x: Math.max(0, Math.min(tiesButton.width - (tiesBadge.item ? (tiesBadge.item as Item).width : 18) - 2, tiesBadge.besides))
                 y: actions.iconsOnly ? Math.max(2, tiesButton.height / 2 - 20) : (tiesButton.height - 18) / 2
 
                 sourceComponent: Rectangle {

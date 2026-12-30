@@ -242,7 +242,7 @@ ColumnLayout {
     // The hours as their section shows them (OpeningHours.qml's `shown`), never read again here
     // on the window's thread (review 66 R66-7); a tour that gives none takes the section's.
     function hoursHeld(shown) {
-        return shown !== undefined ? shown : hoursPart.item ? hoursPart.item.shown : null
+        return shown !== undefined ? shown : hoursPart.made ? hoursPart.made.shown : null
     }
     function changeHours(shown) {
         (hoursForm.now() as OpeningHoursForm).edit(block.contactKey, block.hoursHeld(shown))
@@ -297,6 +297,9 @@ ColumnLayout {
     // up, « Rappeler… » a task that follows them.
     Loader {
         id: hoursPart
+
+        // What it holds, once made.
+        readonly property var made: hoursPart.item
 
         objectName: "contactHours"
         active: block.hoursShown && block.contactKey !== ""
