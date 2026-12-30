@@ -2183,7 +2183,7 @@ SioulWindow {
             property string doneUid: ""
             // A page is shown at one tick and saved at the next, since an image is
             // taken at the next frame.
-            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "clipboard": grabber.clipboardSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "idle": grabber.idleSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "reader-files": grabber.readerFileSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "release": grabber.releaseSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
+            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "clipboard": grabber.clipboardSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "idle": grabber.idleSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "reader-files": grabber.readerFileSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "release": grabber.releaseSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "clients": grabber.clientsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
             // The documentation's pictures, on the demo profile (tools/demo/screenshots.sh):
             // each place as it is used, a weekday afternoon. Run again on the profile
             // without hours (make-demo.py --no-hours), where everything comes at once:
@@ -6166,6 +6166,96 @@ SioulWindow {
                 () => grabber.saveWindow("agenda-lea-line"),
                 () => agendaPage.openAgendaLine(""),
                 () => agendaPage.openSettings(false),
+                () => window.close()
+            ]
+            // A client's file written whole on a sealed profile (tools/demo/run.sh with SEALED=1; in
+            // clear, the page says that no file is kept there): a trade's kinds, a description, a
+            // note, a record, each act's problem and what the page then reads said in the log.
+            property var clientsKinds: ({ kinds: [], folders: [] })
+            function clientsSay(what) {
+                const file = window.clientsPage.file || {}
+                console.warn("clients: " + what + ": " + JSON.stringify({ state: window.clientsPage.shown.state, clients: window.clientsPage.shown.clients.length, problem: window.clientsPage.problem, words: (file.description || "").length, records: (file.databases || []).map(d => (d.rows || []).length), notes: (file.folders || []).map(f => (f.notes || []).length), history: (file.history || []).length, found: window.clientsPage.found === null ? -1 : (window.clientsPage.found.found || []).length }))
+            }
+            function clientsAct(name, asked) {
+                window.clientsPage.act(name, asked, answer => console.warn("clients: act " + name + ": " + (answer.problem === "" ? "done" : "PROBLEM " + answer.problem)))
+            }
+            readonly property var clientsSteps: [
+                () => window.page = 20,
+                () => {},
+                () => grabber.save("clients-today"),
+                () => window.clientsPage.tab = "all",
+                () => {},
+                () => grabber.save("clients-all"),
+                () => {
+                    grabber.clientsSay("the list")
+                    if (window.clientsPage.shown.clients.length > 0)
+                        window.clientsPage.open(window.clientsPage.shown.clients[0].id)
+                },
+                () => {},
+                () => grabber.save("client-empty"),
+                () => window.clientsPage.openTemplates(),
+                () => sioul.ask("clients-templates", ""),
+                () => {
+                    const starts = JSON.parse(sioul.ask("clients-templates", "") || '{"starts": []}').starts
+                    grabber.saveWindow("client-templates-none")
+                    if (starts.length > 0)
+                        grabber.clientsAct("start", { trade: starts[0].id })
+                },
+                () => {},
+                () => {},
+                () => sioul.ask("clients-templates", ""),
+                () => {
+                    grabber.clientsKinds = JSON.parse(sioul.ask("clients-templates", "") || '{"kinds": [], "folders": []}')
+                    console.warn("clients: kinds " + grabber.clientsKinds.kinds.length + ", folders " + grabber.clientsKinds.folders.length)
+                    grabber.saveWindow("client-templates")
+                },
+                () => window.clientsPage.closeForms(),
+                () => grabber.clientsAct("description", { client: window.clientsPage.openId, text: "Prefers mornings.", generation: "" }),
+                () => {},
+                () => grabber.clientsAct("note", { client: window.clientsPage.openId, id: "", title: "First visit", text: "A calm talk about the fernery.", folder: (grabber.clientsKinds.folders[0] || { id: "" }).id }),
+                () => {},
+                () => {
+                    const kind = grabber.clientsKinds.kinds[0]
+                    if (!kind)
+                        return
+                    const words = kind.fields.filter(f => f.type === "text" || f.type === "line")[0]
+                    const fields = {}
+                    if (words)
+                        fields[words.id] = "A first session."
+                    grabber.clientsAct("row", { client: window.clientsPage.openId, kind: kind.id, id: "", day: "2026-10-05", time: "14:30", fields: fields, event: "" })
+                },
+                () => {},
+                () => {},
+                () => {
+                    grabber.clientsSay("the file written")
+                    grabber.save("client-file")
+                },
+                () => {
+                    const kept = (window.clientsPage.file.databases || []).filter(d => (d.rows || []).length > 0)[0]
+                    if (kept)
+                        window.clientsPage.openRow(window.clientsPage.openId, kept.id, kept.rows[0].id, null)
+                },
+                () => {},
+                () => grabber.saveWindow("client-record"),
+                () => window.clientsPage.closeForms(),
+                () => {
+                    const kept = [].concat(...(window.clientsPage.file.folders || []).map(f => f.notes || []))[0]
+                    if (kept)
+                        window.clientsPage.openNote(window.clientsPage.openId, kept.id, "")
+                },
+                () => {},
+                () => grabber.saveWindow("client-note"),
+                () => window.clientsPage.closeForms(),
+                () => window.clientsPage.search("fernery"),
+                () => {},
+                () => {
+                    grabber.clientsSay("the search")
+                    grabber.save("client-search")
+                },
+                () => window.clientsPage.askErase(),
+                () => {},
+                () => grabber.saveWindow("client-erase"),
+                () => window.clientsPage.closeForms(),
                 () => window.close()
             ]
             // The Parameters page, from its top to its end.

@@ -330,6 +330,13 @@ Item {
         sioul: page.sioul
         theme: page.theme
     }
+    // Every form closed as Esc does (main.qml's step list « clients »).
+    function closeForms() {
+        rowDialog.close()
+        noteDialog.close()
+        templates.close()
+        eraseAsk.close()
+    }
     function openTemplates() {
         templates.begin()
     }
