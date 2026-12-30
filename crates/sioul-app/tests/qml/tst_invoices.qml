@@ -88,6 +88,8 @@ Item {
         property var changes: []
         property var made: []
         property var paid: []
+        property var reached: []
+        property var given: root.shownInvoice
         property var credited: []
         property var issuedIds: []
         property var required: []
@@ -187,7 +189,7 @@ Item {
             return JSON.stringify({ number: "2026-015", pdf: "/stand-in/Invoices/2026-015 Studio Lumen.pdf", said: "The client’s SIREN: asked from September 2027." })
         }
         function invoiceShown(number) {
-            return JSON.stringify(root.shownInvoice)
+            return JSON.stringify(mock.given)
         }
         function externalInvoiceShown(address) {
             return JSON.stringify(root.externalShown)
@@ -201,6 +203,10 @@ Item {
         }
         function payInvoice(number, paying) {
             mock.paid = mock.paid.concat([{ number: number, paying: JSON.parse(paying) }])
+            return ""
+        }
+        function paymentReached(number, payment, amount) {
+            mock.reached = mock.reached.concat([[number, payment, amount]])
             return ""
         }
         function creditInvoice(number, lines) {
@@ -744,6 +750,41 @@ Item {
             const now = new Date()
             const pad = n => n < 10 ? "0" + n : String(n)
             compare(paying.day, now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()))
+        }
+
+        // An invoice in another currency than the books': Paid… asks what the payment came to
+        // there too, and may leave it for later; a payment already said takes it from its own line.
+        function test_a_payment_in_another_currency_says_what_it_came_to() {
+            const before = mock.given
+            mock.given = Object.assign({}, root.shownInvoice, { currency: "USD", books_currency: "EUR", payments: [{ id: "hand:2026-013/x", words: "$399.50 received on 20 October 2026, by transfer", bank: false, reached: "", reached_text: "" }] })
+            mock.paid = []
+            try {
+                const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+                tab.openInvoice("2026-013")
+                tryVerify(() => named(tab, "invoicePane")[0].visible, 2000)
+                named(tab, "invoicePaid")[0].clicked()
+                tryVerify(() => overlay(tab, "invoicePaidReached").length === 1 && overlay(tab, "invoicePaidReached")[0].visible, 3000)
+                overlay(tab, "invoicePaidSave")[0].clicked()
+                compare(mock.paid.length, 1)
+                verify(!("reached" in mock.paid[0].paying), "left for later")
+                named(tab, "invoicePaid")[0].clicked()
+                tryVerify(() => overlay(tab, "invoicePaidReached")[0].visible, 3000)
+                overlay(tab, "invoicePaidReached")[0].text = "185.20"
+                overlay(tab, "invoicePaidReached")[0].textEdited()
+                overlay(tab, "invoicePaidSave")[0].clicked()
+                compare(mock.paid[1].paying.reached, 185.2)
+                shown(tab, "invoiceReached")[0].clicked()
+                tryVerify(() => overlay(tab, "invoicePaidWhich")[0].visible, 3000)
+                verify(!overlay(tab, "invoicePaidAmount")[0].visible, "its amount in the books' currency alone")
+                overlay(tab, "invoicePaidSave")[0].clicked()
+                compare(mock.reached.length, 0, "nothing typed: nothing said")
+                overlay(tab, "invoicePaidReached")[0].text = "370"
+                overlay(tab, "invoicePaidReached")[0].textEdited()
+                overlay(tab, "invoicePaidSave")[0].clicked()
+                compare(JSON.stringify(mock.reached), JSON.stringify([["2026-013", "hand:2026-013/x", 370]]))
+            } finally {
+                mock.given = before
+            }
         }
 
         // An invoice marked for health printed while where such invoices go is not said: nothing

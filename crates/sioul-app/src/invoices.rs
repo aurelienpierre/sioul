@@ -1005,6 +1005,13 @@ fn means_words(means: &str) -> String {
     sioul_core::books::means_words(tr(), means)
 }
 
+/// The books' currency, for an invoice billed in another: what its payments
+/// came to there is asked (`payment_reached`); "" for one in the books' own.
+fn books_currency(i: &Invoice, config: &sioul_core::config::Config) -> String {
+    let books = sioul_core::books::Settings::of(&config.invoice, None).currency;
+    if i.currency.trim().is_empty() || i.currency.eq_ignore_ascii_case(&books) { String::new() } else { books }
+}
+
 /// An issued invoice's pane: its words, its lines, its payments, its
 /// credit notes, where it stands, what changed outside Sioul (its record
 /// or its kept file: `invoice::outside`), and what may be done with it now.
@@ -1026,10 +1033,13 @@ pub(crate) fn show(number: &str) -> String {
     let deducted_by: Vec<String> = all.iter().filter(|f| f.deposits.iter().any(|d| d.number == i.number)).map(|f| f.number.clone()).collect();
     // A final invoice credited whole gives its deposits back (F17).
     let deducted_now = i.kind == Kind::Deposit && !life::deducted_by(i, &all).is_empty();
+    // In another currency than the books': what each payment came to there, once said.
+    let books = books_currency(i, &load_config());
+    let booked = if books.is_empty() { Default::default() } else { invoice::lives::Lives::load(&folder).booked };
     let payments: Vec<Value> = i
         .payments
         .iter()
-        .map(|p| json!({ "id": p.id, "words": say(if i.kind == Kind::CreditNote { "invoices-paid-back-line" } else { "invoices-paid-line" }, &[("amount", money_in(p.amount, &i.currency)), ("day", long(&p.date)), ("means", means_words(&p.means))]), "bank": !p.line.is_empty() }))
+        .map(|p| json!({ "id": p.id, "reached": booked.get(&p.id).map(|c| say("invoices-reached-line", &[("amount", money_in(*c, &books))])).unwrap_or_default(), "reached_text": booked.get(&p.id).map(|c| amount_text(*c)).unwrap_or_default(), "words": say(if i.kind == Kind::CreditNote { "invoices-paid-back-line" } else { "invoices-paid-line" }, &[("amount", money_in(p.amount, &i.currency)), ("day", long(&p.date)), ("means", means_words(&p.means))]), "bank": !p.line.is_empty() }))
         .collect();
     let left = i.left(&all);
     let lines: Vec<Value> = i.lines.iter().map(|l| json!({ "description": l.description, "amount": money_in(l.amount, &i.currency), "time": l.minutes().filter(|_| !l.sessions.is_empty() || i.older.is_some()).map(duration).unwrap_or_default() })).collect();
@@ -1044,6 +1054,8 @@ pub(crate) fn show(number: &str) -> String {
         "due": if business { long(&i.due) } else { String::new() },
         "total": money_in(i.totals.due, &i.currency),
         "currency": i.currency,
+        // The books' currency when it is another: a payment's « What it came to… » is offered.
+        "books_currency": books,
         "status": status,
         "status_words": tr().text(&format!("invoices-status-{status}"), None),
         "left": left as f64 / 100.0,
@@ -1081,6 +1093,8 @@ struct Paying {
     means: String,
     /// In the invoice's currency: 400.5.
     amount: f64,
+    /// What it came to in the books' currency, for an invoice in another; 0, not said yet.
+    reached: f64,
 }
 
 /// "Paid…" on an invoice (on a credit note, "Paid back…"): a payment of its
@@ -1104,8 +1118,14 @@ pub(crate) fn pay(qt: &QtThread, shared: &Arc<Shared>, number: &str, paying: &st
         Ok(p) => p,
         Err(e) => return e,
     };
-    // Paid in full: its line in the budget made real on that day.
     let all = invoice::all_in(&folder);
+    // What it came to in the books' currency, said with it: the payment stays written if that fails, and says so.
+    let reached = edit::cents(paying.reached);
+    let unsaid = match all.iter().find(|i| i.number == number) {
+        Some(i) if reached > 0 && !books_currency(i, &load_config()).is_empty() => sioul_core::books::book_payment(&folder, &projects::device(), &payment.id, reached, jiff::Timestamp::now().as_millisecond()).err(),
+        _ => None,
+    };
+    // Paid in full: its line in the budget made real on that day.
     let settled = all.iter().find(|i| i.number == number).is_some_and(|i| i.kind != Kind::CreditNote && i.status(&all).settled());
     let link = format!("sioul:invoice/{number}");
     let ledger = projects::store().ok().map(|s| s.root.join(budget::LEDGER));
@@ -1123,6 +1143,38 @@ pub(crate) fn pay(qt: &QtThread, shared: &Arc<Shared>, number: &str, paying: &st
         }
         let problem = life::take_back(&invoice::folder(), &projects::device(), std::slice::from_ref(&payment.id)).err().unwrap_or_default();
         work::refresh(qt, shared);
+        crate::backend::show(qt, shared);
+        problem
+    });
+    if let Some(e) = unsaid {
+        crate::backend::tell(qt, shared, e);
+    }
+    String::new()
+}
+
+/// What the payment `payment` of invoice `number`, in another currency, came
+/// to in the books' own (`books::book_payment`): the last said counts. Said
+/// in the status line with Undo, which gives back what was said before.
+/// Returns what went wrong, else "".
+pub(crate) fn payment_reached(qt: &QtThread, shared: &Arc<Shared>, number: &str, payment: &str, amount: f64) -> String {
+    let cents = edit::cents(amount);
+    if cents <= 0 {
+        return tr().text("invoices-pay-no-amount", None);
+    }
+    let folder = invoice::folder();
+    let Some(found) = invoice::find_in(&folder, number).filter(|i| i.payments.iter().any(|p| p.id == payment)) else { return tr().text("invoice-gone", None) };
+    let books = books_currency(&found, &load_config());
+    if books.is_empty() {
+        return tr().text("books-cli-same-currency", None);
+    }
+    let at = jiff::Timestamp::now().as_millisecond();
+    if let Err(e) = sioul_core::books::book_payment(&folder, &projects::device(), payment, cents, at) {
+        return e;
+    }
+    crate::backend::show(qt, shared);
+    let said = invoice::lives::booked_id(payment, at);
+    crate::mail::offer_back(qt, shared, say("invoices-reached-said", &[("number", number.to_string()), ("amount", money_in(cents, &books))]), move |qt, shared| {
+        let problem = life::take_back(&invoice::folder(), &projects::device(), std::slice::from_ref(&said)).err().unwrap_or_default();
         crate::backend::show(qt, shared);
         problem
     });

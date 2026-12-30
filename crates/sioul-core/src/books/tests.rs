@@ -497,8 +497,8 @@ fn a_foreign_payment_is_never_nothing_received() {
     let q4 = declarations::holding(&i, day("2026-12-20"), &tr).unwrap();
     assert!(q4.least() && q4.declared == 0);
     assert_eq!(declarations::sentences(&tr, &q4, "EUR")[0], "From 1 October 2026 to 31 December 2026: $1,000 received: say what it came to in euros; to declare by 1 February 2027.");
-    assert_eq!(declarations::porch_note(&tr, &q4, "EUR"), "$1,000 received: say what it came to in euros (sioul invoices received).");
-    assert_eq!(declarations::overview_line(&i, day("2026-12-20"), &tr).as_deref(), Some("Turnover received this quarter, excluding VAT: at least €0, to declare by 1 February 2027. $1,000 received: say what it came to in euros (sioul invoices received)."));
+    assert_eq!(declarations::porch_note(&tr, &q4, "EUR"), "$1,000 received: say what it came to in euros (Budgets ▸ Invoices).");
+    assert_eq!(declarations::overview_line(&i, day("2026-12-20"), &tr).as_deref(), Some("Turnover received this quarter, excluding VAT: at least €0, to declare by 1 February 2027. $1,000 received: say what it came to in euros (Budgets ▸ Invoices)."));
 }
 
 /// The VAT summary (design §6): services' VAT on the payments received,

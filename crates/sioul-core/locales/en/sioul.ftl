@@ -11000,8 +11000,8 @@ books-total-taxed = { $name }: { $least ->
    *[no] { $amount }
 } received with VAT, { $without } excluding it.
 books-foreign-not-counted = { $n ->
-    [one] One payment in { $currency } is not counted: say what reached you for it (sioul invoices received).
-   *[other] { $n } payments in another currency are not counted: say what reached you for each (sioul invoices received).
+    [one] One payment in { $currency } is not counted: say what reached you for it (Budgets ▸ Invoices).
+   *[other] { $n } payments in another currency are not counted: say what reached you for each (Budgets ▸ Invoices).
 }
 books-column-day = Day
 books-column-client = Client
@@ -11036,7 +11036,7 @@ books-declare-cfp = Training contribution (CFP): about { $cfp } ({ $rate }).
 books-declare-cfp-unsaid = The training contribution is not counted until your trade is said: commerce, craft or a liberal profession (Settings ▸ Invoices).
 books-declare-unsaid = { $amount } is in no activity said: say yours (Settings ▸ Invoices), and its contributions are estimated.
 books-declare-estimate = Contributions estimated: { $total }.
-books-declare-foreign = { $foreign } received: say what it came to in euros (sioul invoices received).
+books-declare-foreign = { $foreign } received: say what it came to in euros (Budgets ▸ Invoices).
 books-vat-head = { $period }: { $tax } of VAT collected, on { $base } excluding VAT.
 books-vat-nothing = { $period }: no VAT collected.
 books-vat-line = { $name }: { $tax } on { $base }.
@@ -11313,6 +11313,11 @@ invoices-pay-day = On
 invoices-pay-means = By
 invoices-pay-amount = Amount
 invoices-pay-partly = A part of it is a partial payment: the payments add up, and the rest stays not paid yet.
+invoices-reached = What it came to in { $currency }
+invoices-reached-ask = What it came to in { $currency }…
+invoices-reached-help = Read it on your bank's line. Your books count this amount; until it is said, this payment counts in no total and no declaration. Sioul never converts at a rate of its own.
+invoices-reached-line = { $amount } in your books
+invoices-reached-said = { $amount } counted in your books for a payment of invoice { $number }.
 invoices-payments = Payments
 invoices-paid-back-list = Paid back
 invoices-write-mail = Write the mail

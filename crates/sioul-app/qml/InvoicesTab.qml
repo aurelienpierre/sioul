@@ -700,15 +700,30 @@ Item {
             Repeater {
                 model: tab.invoice ? tab.invoice.payments : []
 
-                delegate: CopyText {
+                delegate: ColumnLayout {
+                    id: payment
+
                     required property var modelData
 
-                    objectName: "invoicePayment"
                     Layout.fillWidth: true
-                    sioul: tab.sioul
-                    theme: tab.theme
-                    text: modelData.words
-                    wrapMode: TextEdit.Wrap
+                    spacing: 2
+
+                    CopyText {
+                        objectName: "invoicePayment"
+                        Layout.fillWidth: true
+                        sioul: tab.sioul
+                        theme: tab.theme
+                        text: payment.modelData.words + ((payment.modelData.reached || "") !== "" ? "  ·  " + payment.modelData.reached : "")
+                        wrapMode: TextEdit.Wrap
+                    }
+                    // Billed in another currency: what it came to in the books', said or corrected.
+                    Button {
+                        objectName: "invoiceReached"
+                        visible: tab.invoice !== null && (tab.invoice.books_currency || "") !== ""
+                        flat: true
+                        text: visible ? tab.theme.plain(tab.sioul.textWith("invoices-reached-ask", "currency", tab.invoice.books_currency)) : ""
+                        onClicked: paidForm.now().askReached(tab.invoice, payment.modelData)
+                    }
                 }
             }
             Label {

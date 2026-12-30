@@ -4083,9 +4083,14 @@ pub mod qobject {
         fn external_invoice_act(self: Pin<&mut Sioul>, address: &QString, act: &QString) -> QString;
 
         /// "Paid…" (on a credit note, "Paid back…"): JSON {day, means,
-        /// amount}, with Undo; returns what went wrong.
+        /// amount, reached}, with Undo; returns what went wrong.
         #[qinvokable]
         fn pay_invoice(self: Pin<&mut Sioul>, number: &QString, paying: &QString) -> QString;
+
+        /// What a payment of an invoice in another currency came to in the books'
+        /// (`invoices::payment_reached`), with Undo; returns what went wrong.
+        #[qinvokable]
+        fn payment_reached(self: Pin<&mut Sioul>, number: &QString, payment: &QString, amount: f64) -> QString;
 
         /// "Credit note…": all its lines (JSON []) or some (their places): {"draft"} or {"error"}.
         #[qinvokable]
@@ -13264,6 +13269,10 @@ impl qobject::Sioul {
 
     fn pay_invoice(self: Pin<&mut Self>, number: &QString, paying: &QString) -> QString {
         QString::from(&crate::invoices::pay(&self.qt_thread(), &self.shared(), &number.to_string(), &paying.to_string()))
+    }
+
+    fn payment_reached(self: Pin<&mut Self>, number: &QString, payment: &QString, amount: f64) -> QString {
+        QString::from(&crate::invoices::payment_reached(&self.qt_thread(), &self.shared(), &number.to_string(), &payment.to_string(), amount))
     }
 
     fn credit_invoice(self: Pin<&mut Self>, number: &QString, lines: &QString) -> QString {

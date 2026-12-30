@@ -11495,8 +11495,8 @@ books-total-taxed = { $name } : { $least ->
    *[no] { $amount }
 } encaissés TVA comprise, { $without } hors TVA.
 books-foreign-not-counted = { $n ->
-    [one] Un paiement en { $currency } n’est pas compté : dites ce qu’il vous a rapporté (sioul invoices received).
-   *[other] { $n } paiements en une autre devise ne sont pas comptés : dites ce que chacun vous a rapporté (sioul invoices received).
+    [one] Un paiement en { $currency } n’est pas compté : dites ce qu’il vous a rapporté (Budgets ▸ Factures).
+   *[other] { $n } paiements en une autre devise ne sont pas comptés : dites ce que chacun vous a rapporté (Budgets ▸ Factures).
 }
 books-column-day = Jour
 books-column-client = Client
@@ -11531,7 +11531,7 @@ books-declare-cfp = Contribution à la formation professionnelle (CFP) : envir
 books-declare-cfp-unsaid = La contribution à la formation professionnelle n’est pas comptée tant que votre métier n’est pas dit : commerce, artisanat ou profession libérale (Paramètres ▸ Factures).
 books-declare-unsaid = { $amount } ne relève d’aucune activité dite : dites la vôtre (Paramètres ▸ Factures), et ses cotisations sont estimées.
 books-declare-estimate = Cotisations estimées : { $total }.
-books-declare-foreign = { $foreign } reçus : dites ce que cela a donné en euros (sioul invoices received).
+books-declare-foreign = { $foreign } reçus : dites ce que cela a donné en euros (Budgets ▸ Factures).
 books-vat-head = { $period } : { $tax } de TVA collectée, sur { $base } hors TVA.
 books-vat-nothing = { $period } : aucune TVA collectée.
 books-vat-line = { $name } : { $tax } sur { $base }.
@@ -11808,6 +11808,11 @@ invoices-pay-day = Le
 invoices-pay-means = Par
 invoices-pay-amount = Montant
 invoices-pay-partly = Une partie, c’est un paiement partiel : les paiements s’additionnent, et ce qui reste n’est pas encore payé.
+invoices-reached = Ce que cela a donné en { $currency }
+invoices-reached-ask = Ce que cela a donné en { $currency }…
+invoices-reached-help = Lisez-le sur la ligne de votre banque. Vos livres comptent ce montant ; tant qu’il n’est pas dit, ce paiement ne compte dans aucun total ni aucune déclaration. Sioul ne convertit jamais à un taux à lui.
+invoices-reached-line = { $amount } dans vos livres
+invoices-reached-said = { $amount } comptés dans vos livres pour un paiement de la facture { $number }.
 invoices-payments = Paiements
 invoices-paid-back-list = Remboursements
 invoices-write-mail = Écrire le courriel
