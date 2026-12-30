@@ -17235,7 +17235,7 @@ connection-carries-antivirus = Rien de vous.
 # --- Un geste du quotidien (Paramètres ▸ Heures, sous les repas) ---
 
 gestures-title = Gestes du quotidien
-gestures-help = Se brosser les dents, une crème : ce dont le corps a besoin, lié à un repas ou au soir. Un avis discret à son moment, une ligne dans la carte Maintenant jusqu’à la nuit, et son nom dans l’avis de la nuit. Puis plus rien : ni liste, ni compte, rien de noté.
+gestures-help = Ce dont le corps a besoin chaque jour, lié à un repas ou au soir : un seul avis discret, et rien n’est noté.
 gestures-add = Ajouter un geste du quotidien
 gesture-name-hint = Son nom : dents, une crème…
 gesture-new = Dents

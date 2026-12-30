@@ -16747,7 +16747,7 @@ connection-carries-antivirus = Nothing of yours.
 # --- A gesture of the day (Settings ▸ Hours, under the meals) ---
 
 gestures-title = Gestures of the day
-gestures-help = Brushing your teeth, a cream: what the body needs, tied to a meal or to the evening. One quiet notice at its moment, a line on the card Now until the night begins, and its name in the night's notice. Then nothing: no list, no count, nothing recorded.
+gestures-help = What the body needs each day, tied to a meal or to the evening: one quiet notice, and nothing recorded.
 gestures-add = Add a gesture of the day
 gesture-name-hint = Its name: teeth, a cream…
 gesture-new = Teeth
