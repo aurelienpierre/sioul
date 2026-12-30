@@ -127,8 +127,8 @@ fn with_record(rules: Vec<Rule>, acts: Acts) -> (Vec<Rule>, Acts) {
     if acts.whole() {
         return (rules, acts);
     }
-    for problem in &acts.unread {
-        eprintln!("sioul: rules: nothing done on the server, as the record of acts does not read: {problem}");
+    for problem in acts.problems(&crate::i18n::Translator::new("en")) {
+        eprintln!("sioul: rules: nothing done on the server: {problem}");
     }
     (Vec::new(), acts)
 }

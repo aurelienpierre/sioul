@@ -1476,15 +1476,21 @@ pub(crate) fn log_text(path: &Path) -> Result<String, String> {
 /// none does. What is lost comes back from the other devices' records, once
 /// the sharing is told to join it again (`share::mend_logs`, the one caller).
 /// How many lines it kept; none when it reads, or is not there: nothing is
-/// written then.
+/// written then, nor when it could not be read for a passing reason (a lock,
+/// a disk that does not answer), an error.
 pub fn mend_log(path: &Path) -> Result<Option<usize>, String> {
     crate::filelock::with_lock(path, || {
         match crate::files::read_to_string(path) {
             Ok(_) => return Ok(None),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {}
+            Err(e) => return Err(format!("{}: {e}", path.display())),
         }
-        let kept = log_text(path).unwrap_or_default();
+        let kept = match crate::files::read_lines(path) {
+            Ok(read) => read.map(|read| read.lines.iter().map(|line| format!("{line}\n")).collect::<String>()).unwrap_or_default(),
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => String::new(),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        };
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let fresh = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
         crate::files::write_whole(path, &fresh, &kept).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1492,9 +1498,10 @@ pub fn mend_log(path: &Path) -> Result<Option<usize>, String> {
     })
 }
 
-/// Whether a log is there and does not read whole: a line of it, or all of it.
+/// Whether a log is there and is damaged: a line of it, or all of it. One that
+/// cannot be read for a passing reason is not.
 pub fn log_damaged(path: &Path) -> bool {
-    crate::files::read_to_string(path).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
+    crate::files::read_to_string(path).is_err_and(|e| e.kind() == std::io::ErrorKind::InvalidData)
 }
 
 /// A device's own file in one of the calls' shared folders (`LOG`,

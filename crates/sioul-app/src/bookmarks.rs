@@ -423,7 +423,9 @@ fn folder_removed(door: &dyn Door, path: &str, ids: &[String], remove: &dyn Fn(&
         Ok(listed) => listed.bookmarks,
         Err(e) => return Some(words(&e)),
     };
-    let problem = listed.iter().filter(|mark| ids.contains(&mark.id) && bookmarks::under(&mark.folder, path)).filter_map(|mark| remove(&mark.id)).next();
+    // Each one tried, whatever became of the one before; the first problem said.
+    let problems: Vec<String> = listed.iter().filter(|mark| ids.contains(&mark.id) && bookmarks::under(&mark.folder, path)).filter_map(|mark| remove(&mark.id)).collect();
+    let problem = problems.into_iter().next();
     match bookmarks::remove_folder(door, path, false) {
         // A bookmark in it still (one that came since, or could not be removed): the folder stays.
         Ok(_) | Err(Error::Refused(_)) => problem,

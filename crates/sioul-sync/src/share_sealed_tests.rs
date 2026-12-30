@@ -520,6 +520,8 @@ fn a_damaged_log_mended_gets_its_line_back_and_shares_again() {
     for store in APPENDED {
         assert_eq!(read(&pair.desk, &log_in(store)), text(&[1, 3]), "{store}: the lines that open");
     }
+    let acts = pair.desk.path(RULES_ACTS);
+    assert!(!sioul_core::wiring::acts::Acts::read(&acts).whole(), "no rule acts before the lines lost are back");
     pair.settle();
     let sorted = |device: &Computer, log: &str| {
         let mut lines: Vec<String> = read(device, log).lines().map(str::to_string).collect();
@@ -531,6 +533,7 @@ fn a_damaged_log_mended_gets_its_line_back_and_shares_again() {
             assert_eq!(sorted(device, &log_in(store)), [line(1), line(2), line(3)], "{store}, {}", device.id);
         }
     }
+    assert!(sioul_core::wiring::acts::Acts::read(&acts).whole(), "back: the rules act");
 }
 
 /// On a profile in clear, what comes is written as before: the whole log

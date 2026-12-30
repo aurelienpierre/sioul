@@ -984,6 +984,9 @@ sioul-core/src/wiring/engine.rs	papers	1	crate::files::remove_dir(&folder)
 sioul-core/src/wiring/engine.rs	remove_paper	1	crate::filelock::remove_wiping(&file)
 # sioul-core/src/wiring/dispatch.rs: a paper a rule kept from a message, taken back by Undo (files of Papers): no item.
 sioul-core/src/wiring/dispatch.rs	back_paper	1	crate::files::remove_file(&file)
+# sioul-core/src/wiring/acts.rs: the mark that a mended log's lost lines are awaited, made and taken out (state of the rules): no item.
+sioul-core/src/wiring/acts.rs	await_lines	1	crate::files::write(&mark, b"")
+sioul-core/src/wiring/acts.rs	await_lines	1	crate::files::remove_file(&mark)
 # sioul-core/src/wiring/store.rs: the list of your rules, written whole and read again (settings of the rules): no item.
 sioul-core/src/wiring/store.rs	write	1	crate::files::write(&temporary, &text)
 # sioul-sync/src/antivirus.rs: the antivirus's signatures: no item.

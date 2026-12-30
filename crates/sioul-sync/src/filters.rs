@@ -436,8 +436,8 @@ fn owed_replies(config: &Config, account: &Account, password: &str, mut done: Do
     let acts = acts::Acts::read(&acts::folder());
     // Whom you answered already is not known: what is owed waits, nobody answered twice (`fetch::acting_here`).
     if !acts.whole() {
-        for problem in &acts.unread {
-            eprintln!("sioul: automatic reply: what is owed waits, as the record of acts does not read: {problem}");
+        for problem in acts.problems(&sioul_core::i18n::Translator::new("en")) {
+            eprintln!("sioul: automatic reply: what is owed waits: {problem}");
         }
         return done;
     }
