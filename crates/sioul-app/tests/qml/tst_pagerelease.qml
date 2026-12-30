@@ -380,7 +380,7 @@ Item {
             verify(/readonly property bool playing: media\.playbackState === MediaPlayer\.PlayingState/.test(source("AudioPlayer.qml")), "the player says it sounds")
             verify(/readonly property bool soundPlaying: soundLoader\.item !== null && soundLoader\.item\.playing === true/.test(source("NotesPage.qml")), "Notes asks its sound note's player")
             const calls = source("CallsSection.qml")
-            verify(/readonly property bool sounding: voicemail\.item !== null && voicemail\.item\.playing === true/.test(calls), "each call's voicemail")
+            verify(/readonly property bool sounding: !!voicemail\.made && voicemail\.made\.playing === true/.test(calls), "each call's voicemail")
             verify(/function soundPlaying\(\)/.test(calls), "the calls asked by the Porch")
         }
 

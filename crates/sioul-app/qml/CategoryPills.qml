@@ -84,7 +84,7 @@ Repeater {
         iconOwnColours: categoryPill.look !== null && !!categoryPill.look.coloured
         tint: categoryPill.look !== null && categoryPill.look.colour !== "" ? pills.theme.tagColour(categoryPill.look.colour) : "transparent"
         Accessible.name: pills.sioul.textWith("task-pill-category", "name", categoryPill.word)
-        chosen: pills.editor.item !== null && pills.editor.item.visible && pills.editor.item.at === categoryPill.index
+        chosen: pills.editor.shown && pills.editor.form?.at === categoryPill.index
         onClicked: pills.editor.now().ask(categoryPill, categoryPill.index)
     }
 }

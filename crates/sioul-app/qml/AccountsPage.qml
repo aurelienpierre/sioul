@@ -213,7 +213,7 @@ Item {
     function showGoogle() {
         tabs.currentIndex = 1
         page.googleStepsShown = true
-        addTab.item.showGoogle()
+        addTab.made.showGoogle()
     }
 
     // Android: an account the phone has, chosen in its own list. Its address
@@ -228,10 +228,10 @@ Item {
             if (kind === "com.google") {
                 // Its calendars' form and its mail's, whose server is Google's:
                 // an app password or Google's page, never the account's password.
-                addTab.item.googleFor(name)
+                addTab.made.googleFor(name)
                 page.addMailFor(name)
             } else {
-                addTab.item.davFor(name, false)
+                addTab.made.davFor(name, false)
                 page.addMailFor(name)
             }
         }
@@ -245,14 +245,14 @@ Item {
     // Adding the mail of an address whose calendars are here, with another password: the form, filled.
     function addMailFor(address) {
         tabs.currentIndex = 1
-        addTab.item.mailFor(address)
+        addTab.made.mailFor(address)
         page.lastForm = "mail"
         page.sioul.discover(address)
     }
 
     function addDavFor(address) {
         tabs.currentIndex = 1
-        addTab.item.davFor(address, true)
+        addTab.made.davFor(address, true)
     }
 
     // A mail account signed in with Google or Microsoft, signed in again (or,
@@ -261,7 +261,7 @@ Item {
     // address, the provider's own form.
     function mailAgain(account) {
         tabs.currentIndex = 1
-        addTab.item.mailFor(account.address)
+        addTab.made.mailFor(account.address)
         page.againId = account.id
         page.lastForm = "mail"
         page.sioul.discover(account.address)
@@ -274,11 +274,14 @@ Item {
     function askPassword(account) {
         if (passwordDialog.item === null)
             passwordDialog.setSource("AccountPassword.qml", { sioul: page.sioul, theme: page.theme, keys: page.vaultKeys, held: vaultHeld })
-        passwordDialog.item.ask(account)
+        passwordDialog.made.ask(account)
     }
 
     Loader {
         id: passwordDialog
+
+        // What it holds, once made.
+        readonly property var made: passwordDialog.item
     }
 
     // A key's file: imported once its passphrase, if it has one, is typed.
@@ -391,14 +394,14 @@ Item {
         }
 
         function onFoundChanged() {
-            if (page.found && addTab.item)
-                addTab.item.fillFound(page.found)
+            if (page.found && addTab.made)
+                addTab.made.fillFound(page.found)
         }
 
         function onAccountAdded() {
             vaultHeld.release()
-            if (addTab.item)
-                addTab.item.clear()
+            if (addTab.made)
+                addTab.made.clear()
             tabs.currentIndex = 0
         }
     }
@@ -779,6 +782,9 @@ Item {
             Loader {
                 id: addTab
 
+                // What it holds, once made.
+                readonly property var made: addTab.item
+
                 active: tabs.made[1] === true
                 sourceComponent: Component {
                     ScrollView {
@@ -801,8 +807,8 @@ Item {
                                 page.smtpServerShown = false
                                 // Once the found address's own bindings (its key kept) have followed.
                                 Qt.callLater(() => {
-                                    if (googleMail.item)
-                                        googleMail.item.reset()
+                                    if (googleMail.made)
+                                        googleMail.made.reset()
                                 })
                                 // Google's and Microsoft's mail ask no account password: their own forms instead.
                                 // Nothing found: the server's name is typed first.
@@ -819,8 +825,8 @@ Item {
                                 smtpSecurity.currentIndex = 0
                                 page.smtpServerShown = false
                                 page.againId = ""
-                                if (googleMail.item)
-                                    googleMail.item.reset()
+                                if (googleMail.made)
+                                    googleMail.made.reset()
                                 davAddress.text = ""
                                 davPassword.text = ""
                                 davUrl.text = ""
@@ -940,6 +946,9 @@ Item {
                                         Loader {
                                             id: googleMail
 
+                                            // What it holds, once made.
+                                            readonly property var made: googleMail.item
+
                                             active: page.found !== null && page.found.google === true
                                             visible: active
                                             Layout.fillWidth: true
@@ -954,7 +963,7 @@ Item {
                                                 againId: page.againId
                                                 onStarted: page.lastForm = "mail"
                                                 onDone: {
-                                                    addTab.item.clear()
+                                                    addTab.made.clear()
                                                     page.sioul.found = ""
                                                     tabs.currentIndex = 0
                                                 }

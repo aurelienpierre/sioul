@@ -19,6 +19,7 @@
 // given back the same way, once the content holds it.
 
 import QtQuick
+import QtQuick.Templates as T
 
 Item {
     id: kept
@@ -34,7 +35,7 @@ Item {
     property Item view: null
 
     // The Flickable that scrolls.
-    readonly property Item flick: kept.view === null ? null : kept.view.flicking !== undefined ? kept.view : kept.view.contentItem
+    readonly property Flickable flick: (kept.view as Flickable) ?? (kept.view as T.ScrollView)?.contentItem as Flickable ?? null
     // The place to give back, as kept (its distance from the top, plus one; 0: none), read once;
     // or as the page handed it back.
     readonly property real wanted: kept.given > 0 ? kept.given : kept.writes && kept.sioul && typeof kept.sioul.viewNumber === "function" ? kept.sioul.viewNumber(kept.name) : 0
@@ -54,8 +55,9 @@ Item {
         if (kept.flick.contentHeight > 0 && !late.running)
             late.start()
         // A ListView lays its new rows out at its next polish: laid out now, so that its height holds.
-        if (typeof kept.flick.forceLayout === "function")
-            kept.flick.forceLayout()
+        const rows = kept.flick as ListView
+        if (rows !== null)
+            rows.forceLayout()
         const y = kept.wanted - 1
         if (kept.flick.contentHeight - kept.flick.height < y)
             return
@@ -137,7 +139,7 @@ Item {
         target: Qt.application
 
         function onStateChanged() {
-            if (Qt.application.state !== Qt.ApplicationActive && kept.visible)
+            if (Application.state !== Qt.ApplicationActive && kept.visible)
                 kept.save()
         }
     }

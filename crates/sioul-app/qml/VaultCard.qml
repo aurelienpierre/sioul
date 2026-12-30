@@ -27,7 +27,7 @@ Section {
     id: card
 
     // Sioul's backend (backend.rs): its words in your language and what it does.
-    required property var sioul
+    required sioul
     // What asks a security key (VaultUnlock.qml's `keys`): the window's on a computer, none on a phone.
     property var keys: null
     // "missing" (no account set), "locked" or "unlocked", as the backend says (`bitwardenState`).
@@ -61,7 +61,7 @@ Section {
                 card.rows = JSON.parse(text)
                 // A value written that this reading does not hold: one more reading, at once (R12-5).
                 if (card.pendingSettings.arrived(card.rows))
-                    rowsAsked.againSaid()
+                    card.rowsAsked.againSaid()
             }
         }
     }

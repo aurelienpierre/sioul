@@ -108,7 +108,7 @@ Item {
     // asks (implicit widths), never from what is shown: no loop.
     readonly property int sentenceLeast: 360
     readonly property real sentenceRoomBeside: row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0)
-        - (followUpsTop.item ? followUpsTop.item.implicitWidth + row.spacing : 0) - soundsApplet.implicitWidth - weatherApplet.implicitWidth - 3 * row.spacing
+        - (followUpsTop.item ? (followUpsTop.item as Item).implicitWidth + row.spacing : 0) - soundsApplet.implicitWidth - weatherApplet.implicitWidth - 3 * row.spacing
     readonly property bool sentenceFirst: line.atTop && line.sentence !== "" && (line.sioul.undoLine !== "" || line.statusFresh)
         && line.sentenceRoomBeside < Math.min(sentenceLabel.implicitWidth, line.sentenceLeast)
     // For the documentation's pictures and the tests (main.qml's grabber): the door holds

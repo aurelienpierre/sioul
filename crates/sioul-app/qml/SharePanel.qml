@@ -198,7 +198,7 @@ ColumnLayout {
             if (panel.status.on || !panel.filesAccess)
                 panel.candidates = []
             else
-                candidatesAsked.again()
+                panel.candidatesAsked.again()
         }
     }
     readonly property Asked candidatesAsked: Asked {
@@ -1554,11 +1554,14 @@ ColumnLayout {
     function browse() {
         if (browser.item === null)
             browser.setSource("FolderBrowser.qml", { sioul: panel.sioul, theme: panel.theme })
-        browser.item.begin(folderField.text !== "" ? folderField.text : "/storage/emulated/0/Documents")
+        browser.made.begin(folderField.text !== "" ? folderField.text : "/storage/emulated/0/Documents")
     }
 
     Loader {
         id: browser
+
+        // What it holds, once made.
+        readonly property var made: browser.item
     }
     Connections {
         target: browser.item

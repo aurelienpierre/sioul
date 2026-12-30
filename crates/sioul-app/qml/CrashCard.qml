@@ -54,7 +54,7 @@ Panel {
                 readOnly: true
                 selectByMouse: true
                 // The window's font (« Police »), which a TextEdit does not inherit.
-                font.family: card.theme.windowFamily || Qt.application.font.family
+                font.family: card.theme.windowFamily || Application.font.family
                 font.weight: Font.DemiBold
                 color: card.theme.text
                 selectedTextColor: card.theme.accentText

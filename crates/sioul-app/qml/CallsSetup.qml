@@ -56,7 +56,7 @@ ColumnLayout {
         target: Qt.application
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationActive && setup.visible)
+            if (Application.state === Qt.ApplicationActive && setup.visible)
                 setup.reload()
         }
     }

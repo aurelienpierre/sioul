@@ -48,7 +48,7 @@ Flow {
     }
 
     // What the field holds, added; the field emptied.
-    function add() {
+    function addTyped() {
         const more = row.parse(field.text)
         field.text = ""
         if (more.length > 0)
@@ -116,8 +116,8 @@ Flow {
         placeholderText: "+ " + row.sioul.text("task-assigned-add")
         Accessible.name: row.sioul.text("task-assigned-add")
         lead: row.guests.some(g => !row.people.some(p => (p.address || "").toLowerCase() === g)) ? row.sioul.text("prepare-guests") : ""
-        onPicked: row.add()
-        onAccepted: row.add()
+        onPicked: row.addTyped()
+        onAccepted: row.addTyped()
         onLeadPicked: row.changed(row.people.concat(row.guests.filter(g => !row.people.some(p => (p.address || "").toLowerCase() === g)).map(g => ({ name: "", address: g, contact: "" }))))
     }
 }

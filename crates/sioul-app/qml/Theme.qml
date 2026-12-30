@@ -165,7 +165,7 @@ QtObject {
     // A line of the window's font and 4 points of air above and below inside a
     // frame: 32 at the usual size, taller with a larger font.
     readonly property FontMetrics controlMetrics: FontMetrics {
-        font.family: theme.windowFamily !== "" ? theme.windowFamily : Qt.application.font.family
+        font.family: theme.windowFamily !== "" ? theme.windowFamily : Application.font.family
     }
     readonly property int controlHeight: Math.max(32, Math.ceil(theme.controlMetrics.height) + 14)
     // Inside such a control: 4 above and below, 10 before words (DropDown.qml's), 8

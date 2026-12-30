@@ -1099,7 +1099,7 @@ Item {
                                     selectByMouse: true
                                     persistentSelection: true
                                     wrapMode: TextEdit.Wrap
-                                    font.family: page.theme.readingFamily || page.theme.windowFamily || Qt.application.font.family
+                                    font.family: page.theme.readingFamily || page.theme.windowFamily || Application.font.family
                                     font.pixelSize: page.theme.readingSize
                                     color: page.theme.text
                                     selectionColor: page.theme.accent

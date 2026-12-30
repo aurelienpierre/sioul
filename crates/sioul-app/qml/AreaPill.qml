@@ -36,7 +36,7 @@ Pill {
 
     objectName: pill.name
     iconName: "sioul-areas"
-    chosen: !pill.readOnly && areaMenu.item !== null && areaMenu.item.visible
+    chosen: !pill.readOnly && areaMenu.shown
     onClicked: {
         if (!pill.readOnly)
             areaMenu.now().popup(pill, 0, pill.height)

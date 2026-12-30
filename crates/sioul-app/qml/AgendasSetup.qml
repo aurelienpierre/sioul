@@ -1225,7 +1225,8 @@ ColumnLayout {
 
         objectName: "agendaContactDialog"
         modal: true
-        anchors.centerIn: parent
+        // A pop-up is no item of the layout it is written in.
+        anchors.centerIn: parent // qmllint disable Quick.layout-positioning
         title: setup.sioul.text("together-contact")
 
         header: DialogHead {

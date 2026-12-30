@@ -48,9 +48,12 @@ SafeDialog {
         card.open()
     }
 
+    function host() {
+        return card.parent ? card.parent.Window.window : null
+    }
     // The window, for "Open it" (main.qml's `openThing`); none in a page's tests.
     function opener() {
-        const shown = card.parent ? card.parent.Window.window : null
+        const shown = card.host()
         return shown && typeof shown.openThing === "function" ? shown : null
     }
 

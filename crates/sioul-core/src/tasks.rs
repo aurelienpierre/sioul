@@ -2484,8 +2484,9 @@ pub fn without_gap(text: &str, successor: &str, now: &Zoned) -> Result<String, S
     remove_lines(text, theirs, now)
 }
 
-/// `X-SIOUL-LINK;LINKREL=…;LABEL=…;VALUE=URI:<uri>`, or `VALUE=UID` for
-/// `uid:<uid>`: RFC 9253's LINK under Sioul's own name (`LINK`). A relation
+/// `X-SIOUL-LINK;LINKREL=…;LABEL=…;VALUE=URI:<uri>`, a thing named by its
+/// UID as `uid:<uid>`, never `VALUE=UID`, which servers refuse
+/// (`interop::own_form`): RFC 9253's LINK under Sioul's own name (`LINK`). A relation
 /// that is a URI goes in `X-SIOUL-REL`, quoted, beside `LINKREL=related`
 /// (`REL`).
 pub fn link_line(link: &Link) -> String {
@@ -2498,10 +2499,7 @@ pub fn link_line_with(link: &Link, more: &str) -> String {
     let rel = if rel.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') { format!("LINKREL={rel}") } else { format!("LINKREL=related;{REL}=\"{}\"", lines::param_value(rel).trim_matches('"')) };
     let label = if link.label.is_empty() { String::new() } else { format!(";LABEL={}", lines::param_value(&link.label)) };
     let uri = one_line(&link.uri);
-    match uri.strip_prefix("uid:") {
-        Some(uid) => format!("{LINK};{rel}{label}{more};VALUE=UID:{uid}"),
-        None => format!("{LINK};{rel}{label}{more};VALUE=URI:{uri}"),
-    }
+    format!("{LINK};{rel}{label}{more};VALUE=URI:{uri}")
 }
 
 /// `CONTACT;ALTREP="<uri>":<name>`, a card's address as `urn:uuid:<UID>`

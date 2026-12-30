@@ -248,10 +248,13 @@ ColumnLayout {
     function offIn(id) {
         return (tab.view.rows || []).filter(r => r.section === id && r.on === false).length
     }
+    function rowAt(index) {
+        return rowsRepeater.itemAt(index)
+    }
     // A section's head, by its id (tests and the window's pictures).
     function head(id) {
         for (let i = 0; i < rowsRepeater.count; i++) {
-            const item = rowsRepeater.itemAt(i)
+            const item = tab.rowAt(i)
             if (item && item.objectName === "rulesHead:" + id)
                 return item.head
         }
@@ -1719,8 +1722,9 @@ ColumnLayout {
 
         objectName: "rulesPrivatePreview"
         modal: true
-        width: Math.min(roomWidth, 720)
-        height: Math.min(roomHeight, 720)
+        // A pop-up is no item of the layout it is written in.
+        width: Math.min(roomWidth, 720) // qmllint disable Quick.layout-positioning
+        height: Math.min(roomHeight, 720) // qmllint disable Quick.layout-positioning
         title: tab.sioul.text("rules-private-preview-title")
         onClosed: {
             tab.privatePreview = null

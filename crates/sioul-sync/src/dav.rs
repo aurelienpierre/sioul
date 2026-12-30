@@ -5213,7 +5213,7 @@ mod tests {
             }
             text + "END:VTODO\r\nEND:VCALENDAR\r\n"
         };
-        let (one, two) = ("X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-1", "X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-2");
+        let (one, two) = ("X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:meal-1", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:meal-2");
         dav.put("shared", "shop.ics", &task("20261223T080000Z", "Courses", &[]));
         let client = client();
         sync_one(&client, "lines", &home, "shared").unwrap();
@@ -5229,7 +5229,7 @@ mod tests {
         }
         // Review 26 R26-6: the other person changes it again before the merge reached the server.
         // The merge's base is the server's version it merged with: a second merge, nothing set aside.
-        let three = "X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-3";
+        let three = "X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:meal-3";
         dav.put("shared", "shop.ics", &task("20261223T092000Z", "Courses du samedi", &[two, three]));
         let report = sync_one(&client, "lines", &home, "shared").unwrap();
         assert!(report.conflicts.is_empty(), "two edits in a row merge: {report:?}");
@@ -7234,6 +7234,36 @@ mod tests {
         std::fs::write(&path, &read).unwrap();
         let sent = own_form_of(Kind::Calendars, &path, read);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), sent);
+    }
+
+    /// A server on a sabre/vobject that knows no value type UID (Murena's)
+    /// refuses with a 500 any item holding `VALUE=UID`: a task and its time
+    /// block tied by UID, as Sioul wrote them until 30 December 2026 and still
+    /// waiting here, a new one and a change alike, are sent in the form it
+    /// takes, kept so here, and name the same things.
+    #[test]
+    fn a_tie_by_uid_reaches_a_server_that_refuses_the_value_type() {
+        home();
+        let (dav, home) = Dav::start(&["ties"]);
+        dav.fault(|r: &stand_in::Request| (r.method == "PUT" && sioul_core::lines::unfold(&r.body).iter().any(|l| l.contains("VALUE=UID"))).then_some(Fault::Status(500)));
+        let item = |kind: &str, uid: &str, tie: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:{kind}\r\nUID:{uid}\r\nDTSTAMP:20261224T081912Z\r\nDTSTART:20261224T090000Z\r\nSUMMARY:Errands\r\n{tie}END:{kind}\r\nEND:VCALENDAR\r\n");
+        let tie = |uid: &str| format!("X-SIOUL-LINK;LINKREL=related;VALUE=UID:{uid}\r\n");
+        dav.put("ties", "known.ics", &item("VTODO", "known", ""));
+        let client = client();
+        sync_one(&client, "ties", &home, "ties").unwrap();
+        let dir = folder("ties", "ties");
+        std::fs::write(dir.join("task.ics"), item("VTODO", "task", &tie("block"))).unwrap();
+        std::fs::write(dir.join("block.ics"), item("VEVENT", "block", &tie("task"))).unwrap();
+        std::fs::write(dir.join("known.ics"), item("VTODO", "known", &tie("block"))).unwrap();
+        let report = sync_one(&client, "ties", &home, "ties").unwrap();
+        assert_eq!((report.sent, report.problems.len()), (3, 0), "{report:?}");
+        for (name, named) in [("task.ics", "uid:block"), ("block.ics", "uid:task"), ("known.ics", "uid:block")] {
+            let there = &dav.items("ties")[name];
+            let link = sioul_core::lines::unfold(there).into_iter().find(|l| sioul_core::lines::name(l) == "LINK").unwrap();
+            assert_eq!(link, format!("X-SIOUL-LINK;LINKREL=related;VALUE=URI:{named}"), "{name}");
+            assert_eq!(sioul_core::tasks::link_of(&link).uri, named, "{name}");
+            assert_eq!(&std::fs::read_to_string(dir.join(name)).unwrap(), there, "kept so here: {name}");
+        }
     }
 
     /// Once the list's form is said done: a task in the earlier form moved in

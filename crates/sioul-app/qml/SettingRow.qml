@@ -154,7 +154,7 @@ ColumnLayout {
 
     // Nothing drawn at all: the row that leaves the lists of the mail you called spam while
     // there are none (its panel then shows no frame for it, SettingsPanel.qml).
-    readonly property bool blank: field.theme.settingSilent(field.setting) || field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0) || field.setting.kind === "childrenevents" && !(childrenEvents.item !== null && childrenEvents.item.any) || field.setting.kind === "removedcopies" && !(removedCopies.item !== null && removedCopies.item.any)
+    readonly property bool blank: field.theme.settingSilent(field.setting) || field.setting.kind === "leavespam" && !(!!leaveSpam.made && leaveSpam.made.found.count > 0) || field.setting.kind === "childrenevents" && !(!!childrenEvents.made && childrenEvents.made.any) || field.setting.kind === "removedcopies" && !(!!removedCopies.made && removedCopies.made.any)
 
     // What is printed under its control (Theme.qml, `settingHint`); its whole sentence is its
     // group's « ? » to say (`explained`: the page's Section holds it), else its own, beside its name.
@@ -476,8 +476,11 @@ ColumnLayout {
     Loader {
         id: leaveSpam
 
+        // What it holds, once made.
+        readonly property var made: leaveSpam.item
+
         active: field.setting.kind === "leavespam"
-        visible: active && item !== null && item.found.count > 0
+        visible: active && !!leaveSpam.made && leaveSpam.made.found.count > 0
         Layout.fillWidth: true
 
         sourceComponent: Component {
@@ -737,8 +740,11 @@ ColumnLayout {
     Loader {
         id: childrenEvents
 
+        // What it holds, once made.
+        readonly property var made: childrenEvents.item
+
         active: field.setting.kind === "childrenevents"
-        visible: active && item !== null && item.any
+        visible: active && !!childrenEvents.made && childrenEvents.made.any
         Layout.fillWidth: true
 
         sourceComponent: Component {
@@ -752,8 +758,11 @@ ColumnLayout {
     Loader {
         id: removedCopies
 
+        // What it holds, once made.
+        readonly property var made: removedCopies.item
+
         active: field.setting.kind === "removedcopies"
-        visible: active && item !== null && item.any
+        visible: active && !!removedCopies.made && removedCopies.made.any
         Layout.fillWidth: true
 
         sourceComponent: Component {
@@ -1076,7 +1085,7 @@ ColumnLayout {
                 function browse() {
                     if (browser.item === null)
                         browser.setSource("FolderBrowser.qml", { sioul: field.sioul, theme: field.theme })
-                    browser.item.begin(folderField.text)
+                    browser.made.begin(folderField.text)
                 }
                 // The system's chooser, or on Android Sioul's own.
                 function choose() {
@@ -1113,6 +1122,9 @@ ColumnLayout {
                     // On Android, Sioul's own browser (FolderBrowser.qml): the system's picker refuses the phone's storage.
                     Loader {
                         id: browser
+
+                        // What it holds, once made.
+                        readonly property var made: browser.item
                     }
                     Connections {
                         target: browser.item

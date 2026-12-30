@@ -20,7 +20,7 @@ TextArea {
     // The window's colours, sizes and fonts (Theme.qml).
     required property var theme
     // The family when the reading settings name none: the window's, or a fixed width one.
-    property string family: field.theme.windowFamily || Qt.application.font.family
+    property string family: field.theme.windowFamily || Application.font.family
 
     // Ctrl+Enter: the writing finished, to be shown read.
     signal finished
