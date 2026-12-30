@@ -80,12 +80,17 @@ fn is_token(rel: &str) -> bool {
 /// RFC 9253's own for it: as text, ical4j would send its comma back
 /// escaped); a link's relation that is a URI in `X-SIOUL-REL`, beside
 /// `LINKREL=related`; a RELATED-TO other than a parent, a child or a sibling
-/// as `X-SIOUL-RELATED-TO`. Any other line, one already so included, as it is.
+/// as `X-SIOUL-RELATED-TO`; a link by UID, under either name, by the address
+/// `uid:<UID>` (`by_address`). Any other line, one already so included, as it is.
 pub fn own_form(line: &str) -> String {
     let (head, value) = split(line);
     let all = parts(head);
     let Some((name, params)) = all.split_first() else { return line.to_string() };
     let standard = name.trim().to_ascii_uppercase();
+    let by_uid = |p: &&str| matches!(param_of(p), (n, v) if n == "VALUE" && v.eq_ignore_ascii_case("UID"));
+    if standard == crate::tasks::LINK {
+        return if params.iter().any(by_uid) { by_address(&all, value) } else { line.to_string() };
+    }
     let own = match standard.as_str() {
         "LINK" => crate::tasks::LINK,
         "CONCEPT" => crate::tasks::CONCEPT,
@@ -112,7 +117,20 @@ pub fn own_form(line: &str) -> String {
     if standard == "CONCEPT" && !params.iter().any(|p| param_of(p).0 == "VALUE") {
         out.push("VALUE=URI".into());
     }
+    if standard == "LINK" && params.iter().any(by_uid) {
+        return by_address(&out.iter().map(String::as_str).collect::<Vec<_>>(), value);
+    }
     format!("{}:{value}", out.join(";"))
+}
+
+/// A link's line given `VALUE=UID` (its head's parts, its value), written
+/// `VALUE=URI:uid:<UID>`: RFC 9253's value type UID is unknown to the
+/// sabre/vobject of many servers (4.5.6 and before; Murena's), which refuse
+/// the whole item for it, an X- property's too (500, "Unsupported VALUE
+/// parameter"). Every Sioul reads both as the same link (`tasks::link_of`).
+fn by_address(head: &[&str], value: &str) -> String {
+    let head: Vec<&str> = head.iter().map(|p| if param_of(p).0 == "VALUE" { "VALUE=URI" } else { *p }).collect();
+    format!("{}:uid:{}", head.join(";"), value.trim())
 }
 
 /// What `migrate_text` did to an item.
@@ -339,7 +357,12 @@ mod tests {
         let cases = [
             ("LINK;LINKREL=describedby;LABEL=\"Outbox: 2\";VALUE=URI:sioul:note/admin/form.md", "X-SIOUL-LINK;LINKREL=describedby;LABEL=\"Outbox: 2\";VALUE=URI:sioul:note/admin/form.md"),
             ("LINK;LINKREL=related;VALUE=URI:mid:letter-1@example.org", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:mid:letter-1@example.org"),
-            ("LINK;LINKREL=related;VALUE=UID:event-7", "X-SIOUL-LINK;LINKREL=related;VALUE=UID:event-7"),
+            ("LINK;LINKREL=related;VALUE=UID:event-7", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:event-7"),
+            // Sioul's own line as written before 30 December 2026.
+            (
+                "X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL=\"tag:aurelienpierre.com,2026:sioul/rel/time-block\";VALUE=UID:block-1",
+                "X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL=\"tag:aurelienpierre.com,2026:sioul/rel/time-block\";VALUE=URI:uid:block-1",
+            ),
             (
                 "LINK;LINKREL=\"tag:aurelienpierre.com,2026:sioul/rel/appointment\";X-SIOUL-DUE=20261029;VALUE=URI:sioul:event/doctor",
                 "X-SIOUL-LINK;LINKREL=related;X-SIOUL-REL=\"tag:aurelienpierre.com,2026:sioul/rel/appointment\";X-SIOUL-DUE=20261029;VALUE=URI:sioul:event/doctor",
@@ -361,11 +384,12 @@ mod tests {
         }
         // Sioul's writers write exactly that form.
         let pair = Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
-        assert_eq!(tasks::link_line_with(&pair, ";X-SIOUL-DUE=20261029"), cases[3].1);
+        assert_eq!(tasks::link_line_with(&pair, ";X-SIOUL-DUE=20261029"), cases[4].1);
         assert_eq!(tasks::link_line(&Link { uri: "sioul:note/admin/form.md".into(), label: "Outbox: 2".into(), rel: "describedby".into() }), cases[0].1);
-        assert_eq!(tasks::relation_line("FINISHTOSTART", "answer", 14 * 1440), cases[8].1);
-        assert_eq!(tasks::relation_line("PARENT", "big-one", 0), cases[9].1);
-        assert_eq!(tasks::project_line("taxes-2025"), cases[6].1);
+        assert_eq!(tasks::link_line(&Link { uri: "uid:event-7".into(), label: String::new(), rel: "related".into() }), cases[2].1);
+        assert_eq!(tasks::relation_line("FINISHTOSTART", "answer", 14 * 1440), cases[9].1);
+        assert_eq!(tasks::relation_line("PARENT", "big-one", 0), cases[10].1);
+        assert_eq!(tasks::project_line("taxes-2025"), cases[7].1);
     }
 
     /// The whole task: only its lines of these kinds change, its stamps and

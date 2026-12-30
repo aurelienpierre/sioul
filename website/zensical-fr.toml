@@ -157,7 +157,7 @@ toggle.name = "Couleurs comme le système les a"
 # (overrides/main.html) : le guide décrit main, en avance sur elle. À changer
 # à chaque version, dans zensical.toml aussi.
 [project.extra.release]
-version = "0.7.0"
+version = "0.7.1"
 date = "30 décembre 2026"
 
 # The guide in each language; the developers' notes are in English only.

@@ -5053,7 +5053,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-app"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "cc",
  "cxx",
@@ -5076,7 +5076,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-cli"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -5096,7 +5096,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -5153,7 +5153,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-learn"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "async-imap",
  "fasttext",
@@ -5171,11 +5171,11 @@ dependencies = [
 
 [[package]]
 name = "sioul-manual"
-version = "0.7.0"
+version = "0.7.1"
 
 [[package]]
 name = "sioul-sync"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "aes 0.8.4",
  "aes-gcm",
