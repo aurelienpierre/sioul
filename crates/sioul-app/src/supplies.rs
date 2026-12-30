@@ -57,7 +57,7 @@ fn home(id: &str) -> (Option<PathBuf>, bool) {
 /// none of them (`supplies::change_among`), since a task's line and an
 /// address name a supply by its id alone.
 fn health_ids() -> Vec<String> {
-    health_root().filter(|root| root.is_dir()).and_then(|root| List::load(&root).ok()).map(|list| list.supplies.iter().map(|s| s.id.clone()).collect()).unwrap_or_default()
+    health_root().filter(|root| crate::files::is_dir(root)).and_then(|root| List::load(&root).ok()).map(|list| list.supplies.iter().map(|s| s.id.clone()).collect()).unwrap_or_default()
 }
 
 /// This device's id in the sharing: its own movements' file.
