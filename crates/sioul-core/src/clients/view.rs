@@ -17,7 +17,7 @@ use super::{Error, appointment, file};
 use crate::agenda::{EventRef, Occurrence};
 use crate::contacts::Contact;
 use crate::i18n::Translator;
-use crate::links::Related;
+use crate::links::{self, Related};
 use crate::projectview::{Moment, Named};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -464,9 +464,14 @@ fn named(base: &Base, tie: &Tie) -> Named {
     };
     let when = found.when.or_else(|| tie.day.map(|d| base.start_of(d))).unwrap_or(0);
     let kind = serde_json::to_value(found.kind).ok().and_then(|k| k.as_str().map(str::to_string)).unwrap_or_default();
+    // A project's state in your words: its file holds an id ("open").
+    let detail = match found.detail.as_str() {
+        state @ ("open" | "waiting" | "closed") if found.kind == links::Kind::Project => base.tr.text(&format!("project-status-{state}"), None),
+        _ => found.detail,
+    };
     Named {
         title: if title.trim().is_empty() { found.title } else { title },
-        detail: found.detail,
+        detail,
         date: base.at(when).filter(|_| when > 0).map(|at| base.day_words(at.date())).unwrap_or_default(),
         when,
         kind: if here { kind } else { String::new() },
@@ -898,6 +903,10 @@ mod tests {
         assert_eq!(whole.folders.iter().map(|f| (f.id.as_str(), f.notes.len())).collect::<Vec<_>>(), [("", 0), ("consents", 1)]);
         assert_eq!(whole.tied.iter().map(|t| t.uri.as_str()).collect::<Vec<_>>(), ["sioul:event/e-1"]);
         assert!(whole.history.iter().any(|m| m.kind == "row") && whole.history.windows(2).all(|w| w[0].when >= w[1].when), "one line of time, the newest first");
+        let state = |uri: &str| Related { kind: links::Kind::Project, detail: "open".into(), ..describe(uri) };
+        let french = Translator::new("fr");
+        let project = named(&Base { describe: &state, tr: &french, ..base }, &Tie { other: "sioul:project/site".into(), ..base.index.of_client(&marie.id)[0].clone() });
+        assert_eq!(project.detail, "Ouvert", "a project's state in words, not its id");
         assert_eq!(super::whole(&base, "gone", &crate::clients::Clients::default(), &[]), Err(Error::NotFound));
 
         // The search says where the words are, in words.
