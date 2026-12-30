@@ -195,7 +195,7 @@ public final class DndReceiver extends BroadcastReceiver
             try {
                 work.run();
             } catch (Throwable e) {
-                Log.e(DoseAlarms.TAG, "Do not disturb: not " + what, e);
+                Log.e(DoseAlarms.TAG, "Do not disturb: not " + what, Plain.of(e));
             } finally {
                 held.finish();
             }

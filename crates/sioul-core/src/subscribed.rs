@@ -1014,7 +1014,7 @@ pub fn take(id: &str, subscription: &Subscription, answer: Answer, now: i64) -> 
     // for this one, whatever this one answers (F22): it goes now.
     if !state.address.is_empty() && state.address != address {
         if let Err(e) = vdir::replace_subscribed(id, &display_name(subscription, ""), subscription.colour.as_deref(), &[]) {
-            eprintln!("subscribed calendar {id}: {e}");
+            eprintln!("a subscribed calendar: {e}");
         }
         state = Fetched { tried: state.tried, entry: state.entry, ..Fetched::default() };
     }
@@ -1077,7 +1077,7 @@ pub fn take(id: &str, subscription: &Subscription, answer: Answer, now: i64) -> 
             // Not written here (a full disk): said, and asked again later at growing
             // intervals, never at each minute (F4); the last copy stays.
             if let Err(e) = vdir::replace_subscribed(id, &name, subscription.colour.as_deref(), &feed.items) {
-                eprintln!("subscribed calendar {id}: {e}");
+                eprintln!("a subscribed calendar: {e}");
                 return refused(state, Problem::NotWritten);
             }
             (state.hash, state.changed, state.checked, state.events) = (feed.hash, now, now, feed.items.len());
@@ -1104,7 +1104,7 @@ pub fn settle(config: &Config) -> bool {
         let name = display_name(subscription, &Fetched::load(id).name);
         match vdir::prepare_subscribed(id, &name, subscription.colour.as_deref()) {
             Ok(made) => changed |= made,
-            Err(e) => eprintln!("subscribed: {id}: {e}"),
+            Err(e) => eprintln!("a subscribed calendar: {e}"),
         }
     }
     let here: Vec<String> = crate::files::read_dir(Kind::Calendars.root().join(ACCOUNT)).into_iter().flatten().filter_map(Result::ok).filter(|e| e.path().present_dir()).map(|e| e.file_name().to_string_lossy().to_string()).collect();

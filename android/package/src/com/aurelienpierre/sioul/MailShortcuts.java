@@ -62,7 +62,7 @@ final class MailShortcuts
             accounts = list.optJSONArray("accounts") == null ? new JSONArray() : list.getJSONArray("accounts");
             gone = list.optString("gone", "");
         } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Sharing: the list of addresses does not read; the shortcuts stay as they were. " + e);
+            Log.e(DoseAlarms.TAG, "Sharing: the list of addresses does not read; the shortcuts stay as they were. " + Plain.kind(e));
             return;
         }
         // Never more than Android takes: its limit per activity, less the manifest's ("Pause").
@@ -121,7 +121,7 @@ final class MailShortcuts
             kept.edit().putString(GIVEN, json).apply();
             Log.i(DoseAlarms.TAG, "Sharing: " + made.size() + " addresses offered in the share sheet.");
         } catch (IllegalArgumentException | IllegalStateException e) {
-            Log.e(DoseAlarms.TAG, "Sharing: the addresses could not be offered: " + e);
+            Log.e(DoseAlarms.TAG, "Sharing: the addresses could not be offered: " + Plain.kind(e));
         }
     }
 

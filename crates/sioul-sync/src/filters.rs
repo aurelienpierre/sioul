@@ -329,7 +329,7 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, marking: &Mar
 
 /// An automatic reply that did not go, counted in `done` with its first reason.
 fn reply_failed(account: &Account, done: &mut Done, e: SyncError) -> Went {
-    eprintln!("sioul: automatic reply: {}: {e:?}", account.id);
+    eprintln!("sioul: automatic reply: an account: {e:?}");
     done.replies_failed += 1;
     done.reply_error.get_or_insert(e);
     Went::Failed

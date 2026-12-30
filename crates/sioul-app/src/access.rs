@@ -194,7 +194,7 @@ impl Steps {
         let path = Steps::path();
         let text = serde_json::to_string(self).unwrap_or_default();
         if let Err(e) = sioul_core::filelock::replace(&path, text.as_bytes()) {
-            eprintln!("sioul: restricted settings: {}: {e}", path.display());
+            eprintln!("sioul: restricted settings: {}: {e}", sioul_core::logline::file(&path));
         }
     }
 }

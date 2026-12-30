@@ -1888,9 +1888,9 @@ pub(crate) async fn standard_folders(session: &mut Imap, account: &Account, list
             // Refused by the server (NO, BAD): remembered; a dropped connection is tried at the next sync.
             Err(e @ SyncError::Server(_)) => {
                 REFUSED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert((account.id.clone(), name));
-                eprintln!("{}: the server refused to make the standard folder {name}, not asked again until Sioul starts again: {e:?}", account.id);
+                eprintln!("an account: the server refused to make a standard folder, not asked again until Sioul starts again: {e:?}");
             }
-            Err(e) => eprintln!("{}: the standard folder {name} could not be made: {e:?}", account.id),
+            Err(e) => eprintln!("an account: a standard folder could not be made: {e:?}"),
         }
     }
     save_marked(account, list(session).await?)

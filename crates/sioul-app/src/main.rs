@@ -15,7 +15,7 @@ fn main() {
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
         if let Some((sioul, args)) = std::env::current_exe().ok().and_then(|exe| sioul_app::remind_handover(&exe, &args)) {
             let error = std::os::unix::process::CommandExt::exec(std::process::Command::new(&sioul).args(&args));
-            eprintln!("Sioul: {}: {error}", sioul.display());
+            eprintln!("Sioul: the program that keeps the reminders did not start: {error}");
             std::process::exit(127);
         }
     }

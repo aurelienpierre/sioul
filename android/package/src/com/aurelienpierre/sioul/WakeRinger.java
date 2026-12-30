@@ -110,7 +110,7 @@ public final class WakeRinger extends Service
             context.startForegroundService(new Intent(context, WakeRinger.class).setAction(trial ? WakeAlarms.TRY : WakeAlarms.RING)
                                                .putExtra(WakeAlarms.AT, at).putExtra(WakeAlarms.TRIAL, trial).putExtra(WakeAlarms.LAST, lastTry));
         } catch (RuntimeException e) {
-            Log.e(DoseAlarms.TAG, "Waking: the ringer could not start; it rings from here.", e);
+            Log.e(DoseAlarms.TAG, "Waking: the ringer could not start; it rings from here.", Plain.of(e));
             ringBare(context, at, trial, lastTry);
         }
     }
@@ -174,7 +174,7 @@ public final class WakeRinger extends Service
             else
                 startForeground(NOTE, note(this, at));
         } catch (RuntimeException e) {
-            Log.e(DoseAlarms.TAG, "Waking: Android refused the ringer in the foreground; it rings without it.", e);
+            Log.e(DoseAlarms.TAG, "Waking: Android refused the ringer in the foreground; it rings without it.", Plain.of(e));
             ringBare(this, at, trying, last);
             stopSelf();
             return START_NOT_STICKY;
@@ -306,7 +306,7 @@ public final class WakeRinger extends Service
                 break;
             } catch (IOException | RuntimeException e) {
                 tried.release();
-                Log.w(DoseAlarms.TAG, "Waking: " + sound + " does not play: " + e);
+                Log.w(DoseAlarms.TAG, "Waking: a sound does not play: " + Plain.kind(e));
             }
         }
         started = SystemClock.elapsedRealtime();
@@ -352,7 +352,7 @@ public final class WakeRinger extends Service
                 vibrateAsAlarm(vibrator, effect);
             shaking = vibrator;
         } catch (RuntimeException e) {
-            Log.w(DoseAlarms.TAG, "Waking: no vibration: " + e);
+            Log.w(DoseAlarms.TAG, "Waking: no vibration: " + Plain.kind(e));
         }
     }
 
@@ -385,7 +385,7 @@ public final class WakeRinger extends Service
         try {
             beeps = new ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME);
         } catch (RuntimeException e) {
-            Log.e(DoseAlarms.TAG, "Waking: no sound at all could play.", e);
+            Log.e(DoseAlarms.TAG, "Waking: no sound at all could play.", Plain.of(e));
             return;
         }
         synchronized (WakeRinger.class) {

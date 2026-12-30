@@ -203,6 +203,11 @@
 //! - [`air`]: the air there, hour by hour (the index, pollens, desert dust), and one line for effort outdoors when something is high.
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
 
+/// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
+macro_rules! eprintln {
+    ($($words:tt)*) => { $crate::logline::said(::std::format_args!($($words)*)) };
+}
+
 pub mod accounts;
 pub mod adding;
 pub mod amount;
@@ -272,6 +277,10 @@ pub mod contracts;
 pub mod coredump;
 // crashlog: a crash log on every system, named at the next start (docs/crash-log.md).
 pub mod crashlog;
+// What goes on the error output, the system's own log, cleared of what could be the person's.
+pub mod logline;
+#[cfg(test)]
+mod logline_tests;
 pub mod dated;
 pub mod days;
 pub mod due;

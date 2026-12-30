@@ -319,7 +319,7 @@ public final class StepService extends Service
                 return verb.startsWith("calls-") ? Calls.call(context, verb, asked) : null;
             }
         } catch (JSONException | RuntimeException e) {
-            Log.e(TAG, "Steps: " + verb + " failed: " + e);
+            Log.e(TAG, "Steps: " + verb + " failed: " + Plain.kind(e));
             return null;
         }
     }
@@ -372,7 +372,7 @@ public final class StepService extends Service
                         break;
                 }
             } catch (PackageManager.NameNotFoundException | RuntimeException e) {
-                Log.w(TAG, "Where Sioul was installed from: not said: " + e);
+                Log.w(TAG, "Where Sioul was installed from: not said: " + Plain.kind(e));
             }
         }
         said.put("source", source);
@@ -455,7 +455,7 @@ public final class StepService extends Service
             return true;
         } catch (IllegalStateException | SecurityException e) {
             // Not allowed from the background now: the next start of Sioul's window, or the next restart.
-            Log.w(TAG, "Steps: not started now: " + e);
+            Log.w(TAG, "Steps: not started now: " + Plain.kind(e));
             return false;
         }
     }
@@ -476,7 +476,7 @@ public final class StepService extends Service
         try {
             context.startForegroundService(new Intent(context, StepService.class).setAction(STEP).putExtra("reason", reason));
         } catch (IllegalStateException | SecurityException e) {
-            Log.w(TAG, "Steps: not started again: " + e);
+            Log.w(TAG, "Steps: not started again: " + Plain.kind(e));
         }
     }
 
@@ -634,7 +634,7 @@ public final class StepService extends Service
             Notices.tidy(this, java.util.Collections.singletonList(new Notices.Child(NOTE, null, GROUP, 0)), java.util.Collections.emptySet());
         } catch (RuntimeException e) {
             // Refused (Android 12 and later, from the background): the next start.
-            Log.w(TAG, "Steps: not in the foreground: " + e);
+            Log.w(TAG, "Steps: not in the foreground: " + Plain.kind(e));
             stopSelf();
         }
     }
@@ -839,7 +839,7 @@ public final class StepService extends Service
         try {
             said(new JSONObject(json));
         } catch (JSONException e) {
-            Log.w(TAG, "Steps: words not read: " + e);
+            Log.w(TAG, "Steps: words not read: " + Plain.kind(e));
         }
     }
 
@@ -959,7 +959,7 @@ public final class StepService extends Service
                     words(json);
             } catch (Throwable e) {
                 // Sioul's library that does not load, among others: the step's words come.
-                Log.w(TAG, "Steps: the card not said at once: " + e);
+                Log.w(TAG, "Steps: the card not said at once: " + Plain.kind(e));
             }
         }, "sioul-note").start();
     }
@@ -1135,7 +1135,7 @@ public final class StepService extends Service
             said(answer);
         } catch (Throwable e) {
             // Sioul's library that does not load, a step that failed: tried again at the usual pace.
-            Log.e(TAG, "Steps: a step failed (" + reason + ")", e);
+            Log.e(TAG, "Steps: a step failed (" + reason + ")", Plain.of(e));
             schedule(this, USUAL_S);
         } finally {
             if (!posted && awake.isHeld())

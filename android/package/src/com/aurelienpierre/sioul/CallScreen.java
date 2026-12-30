@@ -33,7 +33,7 @@ public final class CallScreen extends CallScreeningService
             decision = Calls.decide(this, details, System.currentTimeMillis());
         } catch (Throwable e) {
             // Whatever fails, the call rings, as Android would without Sioul.
-            Log.e(Calls.TAG, "Calls: no decision, the call rings.", e);
+            Log.e(Calls.TAG, "Calls: no decision, the call rings.", Plain.of(e));
             decision = Calls.Decision.ring("error");
         }
         CallResponse.Builder response = new CallResponse.Builder();
@@ -45,7 +45,7 @@ public final class CallScreen extends CallScreeningService
         try {
             respondToCall(details, response.build());
         } catch (RuntimeException e) {
-            Log.e(Calls.TAG, "Calls: the answer did not reach Android; the call rings.", e);
+            Log.e(Calls.TAG, "Calls: the answer did not reach Android; the call rings.", Plain.of(e));
             return;
         }
         if (!"outgoing".equals(decision.why))
@@ -58,7 +58,7 @@ public final class CallScreen extends CallScreeningService
             if (!"outgoing".equals(decision.why))
                 StepService.soon(getApplicationContext());
         } catch (RuntimeException e) {
-            Log.w(Calls.TAG, "Calls: a call screened not listed: " + e);
+            Log.w(Calls.TAG, "Calls: a call screened not listed: " + Plain.kind(e));
         }
     }
 }

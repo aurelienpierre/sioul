@@ -233,7 +233,7 @@ fn handover(app: Option<&(String, String)>) {
     if crate::steps::java("notice", &json.to_string()) == true {
         let _ = crate::files::create_dir_all(sioul_core::config::state_dir());
         if let Err(e) = crate::files::write(&path, &word) {
-            eprintln!("{}: {e}", path.display());
+            eprintln!("{}: {e}", sioul_core::logline::file(&path));
         }
     }
 }

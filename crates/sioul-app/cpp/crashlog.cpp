@@ -18,11 +18,14 @@
 #include <QString>
 #include <QtGlobal>
 
+#include <cstddef>
 #include <cstring>
 
 // Rust's side (src/crash.rs): the level as QtMsgType, the category and the
 // words, as C strings that live through the call.
 extern "C" void sioul_crash_qt(int level, const char *category, const char *text);
+// The words cleared of what could be the person's, for the system's own log.
+extern "C" void sioul_log_clear(const char *text, char *out, size_t room);
 
 namespace {
 
@@ -43,8 +46,20 @@ void heard(QtMsgType type, const QMessageLogContext &context, const QString &mes
         const QByteArray words = message.toUtf8();
         sioul_crash_qt(static_cast<int>(type), category, words.constData());
     }
-    if (before)
+    if (!before)
+        return;
+    // The window's checks (SIOUL_GRAB…) read their own lines, on made-up people.
+    static const bool checked = qEnvironmentVariableIsSet("SIOUL_GRAB") || qEnvironmentVariableIsSet("SIOUL_GRAB_STEPS") || qEnvironmentVariableIsSet("SIOUL_GRAB_PHONE");
+    if (checked) {
         before(type, context, message);
+        return;
+    }
+    QByteArray cleared(8192, '\0');
+    sioul_log_clear(message.toUtf8().constData(), cleared.data(), static_cast<size_t>(cleared.size()));
+    // A web page's line says the page's address as its file: left out.
+    const bool page = std::strcmp(category, "js") == 0;
+    const QMessageLogContext place(page ? nullptr : context.file, page ? 0 : context.line, page ? nullptr : context.function, context.category);
+    before(type, place, QString::fromUtf8(cleared.constData()));
 }
 
 } // namespace

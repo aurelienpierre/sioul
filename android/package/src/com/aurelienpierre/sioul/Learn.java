@@ -78,7 +78,7 @@ final class Learn
                     out.put("temperature", tenths);
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "Learn: battery: " + e);
+            Log.w(TAG, "Learn: battery: " + Plain.kind(e));
         }
         PowerManager power = context.getSystemService(PowerManager.class);
         if (power != null) {
@@ -104,7 +104,7 @@ final class Learn
                 return null;
             return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
         } catch (RuntimeException e) {
-            Log.w(TAG, "Learn: network: " + e);
+            Log.w(TAG, "Learn: network: " + Plain.kind(e));
             return null;
         }
     }

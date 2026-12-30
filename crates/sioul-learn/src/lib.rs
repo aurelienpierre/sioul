@@ -47,6 +47,11 @@
 //! - `spamcore`, inside this crate (so not linked from here): the seam to sioul-core's spam module: a corpus record read as the Porch reads the message.
 //! - `synthetic`, for tests only, this crate's and the command line's (so not shown here): invented mail on reserved domains.
 
+/// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
+macro_rules! eprintln {
+    ($($words:tt)*) => { sioul_core::logline::said(::std::format_args!($($words)*)) };
+}
+
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 pub mod auto;

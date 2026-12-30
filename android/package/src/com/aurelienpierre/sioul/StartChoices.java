@@ -40,7 +40,7 @@ public final class StartChoices extends ContentProvider
             else
                 Os.setenv(NO_ACCESSIBILITY, "1", true);
         } catch (ErrnoException e) {
-            Log.w(DoseAlarms.TAG, "Accessibility: the choice could not be made: " + e);
+            Log.w(DoseAlarms.TAG, "Accessibility: the choice could not be made: " + Plain.kind(e));
         }
         return true;
     }

@@ -185,7 +185,7 @@ fn records_and_twice(dir: &Path) -> (Vec<Invoice>, Vec<Twice>) {
             continue;
         }
         let (kept_one, copy) = if own(kept_path, &invoice.number) || !own(&path, &invoice.number) { ((kept_path.clone(), kept.clone()), (path, invoice)) } else { ((path, invoice), (kept_path.clone(), kept.clone())) };
-        eprintln!("Sioul: {} holds invoice {} again, as {} does: two invoices under one number", copy.0.display(), copy.1.number, kept_one.0.display());
+        eprintln!("Sioul: {} holds an invoice again, as {} does: two invoices under one number", crate::logline::file(&copy.0), crate::logline::file(&kept_one.0));
         twice.push(Twice { number: copy.1.number.clone(), kept: kept_one.0.clone(), copy: copy.0.clone(), clients: (kept_one.1.client.first_line().to_string(), copy.1.client.first_line().to_string()) });
         by.insert(kept_one.1.number.clone(), kept_one);
     }

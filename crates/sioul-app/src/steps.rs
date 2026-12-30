@@ -525,7 +525,7 @@ fn mail_round(hours: &crate::hours::Hours, exchanged: std::sync::mpsc::Receiver<
         if let Ok(password) = sioul_sync::secret::password(account)
             && let Err(e) = sioul_sync::fetch::drafts(account, &password, left)
         {
-            eprintln!("sioul: steps: {}: the drafts on the server: {e:?}", account.id);
+            eprintln!("sioul: steps: an account: the drafts on the server: {e:?}");
         }
     }
     fetched.bytes
@@ -647,14 +647,14 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
                         }
                         written.fetch_or(filtered.claims_written, Ordering::Relaxed);
                         if !filtered.problem.is_empty() {
-                            eprintln!("sioul: steps: {}: {}", account.id, filtered.problem);
+                            eprintln!("sioul: steps: an account: {}", filtered.problem);
                         }
                         crate::mailnote::arrived(&hours_kept, &account.id, &report.new, report.first);
                         crate::mailnote::unfiltered(&hours_kept, &account.id, &filtered.tell);
                         came |= !filtered.tell.is_empty();
                         any.fetch_or(came, Ordering::Relaxed);
                     }
-                    Err(e) => eprintln!("sioul: steps: {}: {e:?}", account.id),
+                    Err(e) => eprintln!("sioul: steps: an account: {e:?}"),
                 }
             });
         }

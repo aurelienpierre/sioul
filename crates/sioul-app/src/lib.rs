@@ -123,6 +123,11 @@
 // (`cargo doc --document-private-items`), so the links resolve.
 #![allow(rustdoc::private_intra_doc_links)]
 
+/// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
+macro_rules! eprintln {
+    ($($words:tt)*) => { sioul_core::logline::said(::std::format_args!($($words)*)) };
+}
+
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 // What Android withholds from Sioul on a phone, said in the join's result and on the Porch (docs/android.md).
@@ -465,7 +470,7 @@ fn windows_log() {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     // SAFETY: a zero-terminated UTF-16 name alive for the call, which only reads it; before any thread writes.
     if unsafe { sioul_log_to_file(wide.as_ptr()) } {
-        eprintln!("Sioul {} started at {} (process {})", sioul_core::build::DESCRIBED, jiff::Timestamp::now(), std::process::id());
+        std::eprintln!("Sioul {} started at {} (process {})", sioul_core::build::DESCRIBED, jiff::Timestamp::now(), std::process::id());
     }
 }
 

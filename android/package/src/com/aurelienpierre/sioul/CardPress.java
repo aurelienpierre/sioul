@@ -138,7 +138,7 @@ public final class CardPress extends Service
             try {
                 work.run();
             } catch (Throwable e) {
-                Log.e(DoseAlarms.TAG, "Card: " + what + " not done", e);
+                Log.e(DoseAlarms.TAG, "Card: " + what + " not done", Plain.of(e));
             } finally {
                 done();
             }
