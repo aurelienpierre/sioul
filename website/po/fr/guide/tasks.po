@@ -455,8 +455,8 @@ msgstr "La tâche en main s’arrête là, et ses minutes sont gardées, comme *
 
 #. item
 #: docs/guide/tasks.md:132
-msgid "Under the task in hand, the timer shows one line per task in the background: \"In the background: the build, back in 11 min\". Touch a line to take its task back in hand. On a phone, the same notification carries the lines, never a second one; with nothing in hand, its button is **Go back to it**."
-msgstr "Sous la tâche en main, le minuteur montre une ligne par tâche en fond : « En fond : la construction, retour dans 11 min ». Touchez une ligne pour reprendre sa tâche en main. Sur un téléphone, la même notification porte les lignes, jamais une deuxième ; sans rien en main, son bouton est **Y retourner**."
+msgid "Under the task in hand, the timer shows one line per task in the background: \"In the background: the build, back in 11 min\". Touch a line to take its task back in hand. On a phone, the same notification carries the lines, never a second one; with nothing in hand, its buttons are **Go back to it** and, when you chose a time to come back, **10 more minutes**."
+msgstr "Sous la tâche en main, le minuteur montre une ligne par tâche en fond : « En fond : la construction, retour dans 11 min ». Touchez une ligne pour reprendre sa tâche en main. Sur un téléphone, la même notification porte les lignes, jamais une deuxième ; sans rien en main, ses boutons sont **Y retourner** et, quand vous avez choisi une heure de retour, **Encore 10 min**."
 
 #. item
 #: docs/guide/tasks.md:133

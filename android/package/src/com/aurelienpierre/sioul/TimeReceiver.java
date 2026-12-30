@@ -70,7 +70,7 @@ public final class TimeReceiver extends BroadcastReceiver
     }
 
     /**
-     * The button's action as Rust reads it: "pause", "resume", "stop", "done", "background", "back";
+     * The button's action as Rust reads it: "pause", "resume", "stop", "done", "background", "back", "more";
      * "show" for the phone started or Sioul updated; "" for any other.
      */
     static String word(String action)
@@ -93,6 +93,8 @@ public final class TimeReceiver extends BroadcastReceiver
             return "background";
         if (TimeNote.BACK.equals(action))
             return "back";
+        if (TimeNote.MORE.equals(action))
+            return "more";
         return "";
     }
 }

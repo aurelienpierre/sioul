@@ -38,6 +38,8 @@ final class TimeNote
     static final String BACKGROUND = "com.aurelienpierre.sioul.action.TIME_BACKGROUND";
     /** « Y retourner »: with nothing in hand, the oldest task in the background taken back in hand. */
     static final String BACK = "com.aurelienpierre.sioul.action.TIME_BACK";
+    /** « Encore 10 min »: that task called back ten minutes from now. */
+    static final String MORE = "com.aurelienpierre.sioul.action.TIME_MORE";
 
     private static final String CHANNEL = "time";
     /** The one note, by its number alone: the doses' reminders are known by their key and 1. */
@@ -61,7 +63,8 @@ final class TimeNote
      * case (decided on 22 December 2026): plain Stop stays in Sioul's window
      * and on the computer's card, which keep every button. The tasks in the background are on the same card,
      * a line each at the end of its text; with nothing in hand (`hand`
-     * false), their lines alone and « Y retourner ». A note of an older Rust
+     * false), their lines alone and « Y retourner », with « Encore 10 min » (`more`)
+     * when the oldest has a return time. A note of an older Rust
      * says no `hand`: a task in hand, its two buttons. Plain data, so that the
      * JVM checks it (TimeCardCheck).
      */
@@ -88,7 +91,12 @@ final class TimeNote
             String done = note.optString("done");
             String pause = note.optString("pause");
             String stop = note.optString("stop");
-            if (!note.optBoolean("hand", true)) {
+            // An older Rust says no `more`, nor does one without a return time: no such button.
+            String more = note.optString("more");
+            if (!note.optBoolean("hand", true) && !more.isEmpty()) {
+                actions = new String[] { BACK, MORE };
+                labels = new String[] { background, more };
+            } else if (!note.optBoolean("hand", true)) {
                 actions = new String[] { BACK };
                 labels = new String[] { background };
             } else if (done.isEmpty() && background.isEmpty()) {
