@@ -9,17 +9,18 @@
 # Exits with 1 when qmllint fails or a binding does.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
+target=${CARGO_TARGET_DIR:-$repo/target}
 # The newest build's types, debug or release: each feature set builds in its own folder.
 types=$(ls -t \
-    "$repo"/target/{debug,release}/build/sioul-app-*/out/qt-build-utils/qml_modules/com/aurelienpierre/sioul/plugin.qmltypes \
-    "$repo"/target/{debug,release}/build/sioul-app/*/out/qt-build-utils/qml_modules/com/aurelienpierre/sioul/plugin.qmltypes \
+    "$target"/{debug,release,trial}/build/sioul-app-*/out/qt-build-utils/qml_modules/com/aurelienpierre/sioul/plugin.qmltypes \
+    "$target"/{debug,release,trial}/build/sioul-app/*/out/qt-build-utils/qml_modules/com/aurelienpierre/sioul/plugin.qmltypes \
     2>/dev/null | head -1 || true)
 generated=${types%/com/aurelienpierre/sioul/plugin.qmltypes}
 if [ -z "$types" ]; then
     echo "Build the window first: cargo build --release -p sioul-app (or without --release)" >&2
     exit 1
 fi
-lint=$(mktemp -d "$repo/target/lint-qml.XXXX")
+lint=$(mktemp -d "${TMPDIR:-/tmp}/lint-qml.XXXX")
 trap 'rm -rf "$lint"' EXIT
 module=$lint/com/aurelienpierre/sioul
 mkdir -p "$module/qml/style" "$module/qml-desktop"
