@@ -13,8 +13,12 @@
 // supply made from the code offered only when the code held an expiry or a
 // batch; « Chercher » filling only what is empty, « Comparer », « Archiver »;
 // a field for every supply added and taken off; an answer for another supply
-// said in the status line; nothing past a phone's edge. Run by
-// tools/qml-test.sh.
+// said in the status line; nothing past a phone's edge. A medicine's supply
+// (the health list): its stock in boxes and units and its doses left, per
+// box, per take, the medicine followed; a box received full or started
+// (what is left, what is missing); counted again in boxes and units; a box
+// read twice said, never added twice; « Lire une autre boîte »; no lookup.
+// Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -49,6 +53,8 @@ Item {
         property bool answers: true
         property var lookedUp: []
         property var kept: ({})
+        // What « code-read » answers as its reading (null: nothing read).
+        property var read: null
 
         function text(key) {
             return key
@@ -58,6 +64,9 @@ Item {
         }
         function textArgs(key, args) {
             return key + " " + args
+        }
+        function textCounted(key, n) {
+            return key + " " + n
         }
         function card(id) {
             const s = mock.kept[id]
@@ -83,7 +92,9 @@ Item {
             const answer = { kind: "supply", act: act, id: args.id, problem: mock.problem }
             if (act === "compare")
                 answer.address = "https://shop.example.org/?q=" + args.ean
-            if (act === "field" || act === "compare")
+            if (act === "code-read")
+                answer.read = mock.read
+            if (act === "field" || act === "compare" || act === "code-read")
                 answer.id = ""
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
         }
@@ -103,6 +114,25 @@ Item {
         function openThing(ref) {
             shell.opened = shell.opened.concat([ref])
         }
+        function openCard(ref) {
+            shell.opened = shell.opened.concat([ref])
+        }
+    }
+
+    // A medicine's supply, of the health list: an invented medicine, two boxes, one started.
+    function tablets() {
+        const box = (id, quantity, serial, line) => ({ id: id, quantity: quantity, quantity_text: String(quantity), came_in: "2026-12-30", came_in_text: "", expiry: "2028-03-31", expiry_text: "", batch: "AB12", order: "", order_mail: "", order_mail_title: "", serial: serial, full: 30, line: line })
+        return Object.assign(root.stamps(), {
+            name: "Thyrolan 75", unit: "tablets", ean: "3400930000120", medicine: true, health: true, stock: 42, stock_text: "42 tablets", line: "",
+            per_pack: "30", per_take: "", per_take_reckoned: "1 tablet", followed: { id: "thyro", name: "Thyrolan" }, medicines: [{ id: "thyro", name: "Thyrolan" }, { id: "ferro", name: "Ferrolin" }],
+            left: { words: "1 box and 12 tablets", doses: "42 doses · until 14 February", expired: "1 box past its date", note: "" },
+            planned_tasks: [], history: [], resupplied: null, used_up: [],
+            items: [box("box-b", 12, "71203984512345", "12 of 30 · use by 31 March 2028 · batch AB12"), box("box-a", 30, "", "30 of 30 · use by 31 March 2028 · batch AB12")]
+        })
+    }
+    // What a medicine's box says, read by the scan.
+    function boxRead(more) {
+        return Object.assign({ reading: { kind: "gs1", gtin: "3400930000120", expiry: "2028-06-30", best_before: false, batch: "CD34", serial: "99887766554433", count: null, kilograms: null, link: "", text: "" }, line: "A medicine's code: use by 30 June 2028, batch CD34", product: { id: "stamps", title: "Thyrolan 75" }, count: "", can_look_up: false, nothing: false }, more || {})
     }
 
     function stamps() {
@@ -194,7 +224,207 @@ Item {
             mock.answers = true
             mock.status = ""
             mock.lookedUp = []
+            mock.read = null
             shell.opened = []
+        }
+
+        // A medicine's supply: its stock in boxes and units, how many doses it holds and until
+        // when, what is past its date, in quiet lines; per box, per take (what Sioul reckons with
+        // as its hint) and the medicine followed, each written as one field; each box's row and
+        // its serial in its details; counted again in full boxes and loose units; nothing past
+        // a phone's edge, at 412 and at 360 points.
+        function test_a_medicine_s_card_says_boxes_units_and_doses_left() {
+            mock.kept = { stamps: root.tablets() }
+            const block = made()
+            compare(find(block, "supplyStock").text, "1 box and 12 tablets")
+            const shown = labels(block, [])
+            verify(shown.indexOf("42 doses · until 14 February") >= 0 && shown.indexOf("1 box past its date") >= 0, shown.join(" | "))
+            verify(shown.indexOf("12 of 30 · use by 31 March 2028 · batch AB12") >= 0, "each box's row")
+            verify(find(block, "supplyMedicine").visible)
+            compare(find(block, "supplyPerPack").text, "30")
+            compare([find(block, "supplyPerTake").text, find(block, "supplyPerTake").placeholderText], ["", "1 tablet"], "what it reckons with, as a hint")
+            const followed = find(block, "supplyFollowed")
+            compare([followed.count, followed.currentIndex, followed.textAt(0)], [3, 1, "supplies-medicine-none"])
+            find(block, "supplyPerPack").text = "28"
+            find(block, "supplyPerPack").editingFinished()
+            find(block, "supplyPerTake").text = "2"
+            find(block, "supplyPerTake").editingFinished()
+            followed.activated(0)
+            followed.activated(2)
+            compare(acted("save").map(a => JSON.stringify(a.args.change)).join(" "), [{ per_pack: "28" }, { per_take: "2" }, { medicine: "" }, { medicine: "ferro" }].map(c => JSON.stringify(c)).join(" "))
+            followed.activated(1)
+            compare(acted("save").length, 4, "the medicine it follows already: nothing written")
+            // A box's serial only in its details, and only for a box that has one.
+            verify(!find(block, "supplyLotSerial:box-b").visible)
+            find(block, "supplyLotDetails:box-b").clicked()
+            find(block, "supplyLotDetails:box-a").clicked()
+            compare([find(block, "supplyLotSerial:box-b").visible, find(block, "supplyLotSerial:box-b").text, find(block, "supplyLotSerial:box-a").visible], [true, "71203984512345", false])
+            // « Recompter… »: full boxes and loose units, both sent as typed.
+            find(block, "supplyCountAgain").clicked()
+            compare(find(block, "supplyMovedAsk").text, "supplies-count-boxes-ask")
+            verify(find(block, "supplyLooseField").visible)
+            find(block, "supplyMovedField").text = "2"
+            find(block, "supplyLooseField").text = "12"
+            find(block, "supplyMovedOk").clicked()
+            compare(JSON.stringify(acted("count")[0].args), JSON.stringify({ id: "stamps", quantity: "", boxes: "2", loose: "12" }))
+            tryCompare(block, "asking", "")
+            block.ask("received")
+            find(block, "supplyBoxStarted").toggled()
+            waitForRendering(block)
+            compare(past(block, []).join("; "), "", "nothing past 412 points")
+            block.width = 360
+            waitForRendering(block)
+            const out = []
+            const look = item => {
+                if (!item || !item.visible)
+                    return
+                const right = item.mapToItem(block, item.width, 0).x
+                if (item.width > 0 && right > block.width + 0.5)
+                    out.push((item.objectName || item.text || item.toString()) + " ends at " + Math.round(right))
+                for (const kid of item.children || [])
+                    look(kid)
+            }
+            look(block)
+            compare(out.join("; "), "", "nothing past 360 points")
+            // No box size said: counted in units, as any supply.
+            mock.kept = { stamps: Object.assign(root.tablets(), { per_pack: "" }) }
+            const loose = made()
+            loose.ask("count")
+            verify(!find(loose, "supplyLooseField").visible)
+            find(loose, "supplyMovedField").text = "40"
+            loose.moved()
+            compare(JSON.stringify(acted("count")[1].args), JSON.stringify({ id: "stamps", quantity: "40" }))
+        }
+
+        // « Reçu… » on a medicine's supply counts full boxes; its line « Boîte entamée », closed
+        // until pressed, asks what is left in the box or what is missing from it, one number;
+        // with no box size said, only what is left. A supply of another kind has no such line.
+        function test_a_started_box_asks_left_or_missing() {
+            mock.kept = { stamps: root.tablets() }
+            const block = made()
+            find(block, "supplyReceived").clicked()
+            const started = find(block, "supplyBoxStarted")
+            verify(started.visible && !started.checked, "there, closed")
+            verify(!find(block, "supplyBoxWhich").visible)
+            compare(find(block, "supplyMovedAsk").text, "supplies-received-boxes-ask")
+            verify(!find(block, "supplyReadAnother").visible)
+            find(block, "supplyMovedField").text = "2"
+            find(block, "supplyMovedOk").clicked()
+            compare(JSON.stringify(acted("received")[0].args), JSON.stringify({ id: "stamps", quantity: "", known: {}, boxes: "2" }))
+            tryCompare(block, "asking", "")
+            verify(find(block, "supplyReadAnother").visible, "a box added: the next one offered")
+            // Started: what is left in it.
+            block.ask("received")
+            mouseClick(started)
+            verify(started.checked)
+            const which = find(block, "supplyBoxWhich")
+            verify(which.visible && !find(block, "supplyMovedAsk").visible)
+            compare([which.count, which.currentIndex, which.textAt(0), which.textAt(1)], [2, 0, "supplies-box-left", "supplies-box-missing"])
+            find(block, "supplyMovedField").text = "12"
+            find(block, "supplyItemBatch").text = "AB12"
+            block.moved()
+            compare(JSON.stringify(acted("received")[1].args), JSON.stringify({ id: "stamps", quantity: "", known: { batch: "AB12" }, left: "12" }))
+            tryCompare(block, "asking", "")
+            // Started: what is missing from it.
+            block.ask("received")
+            verify(!started.checked, "closed again at each « Reçu… »")
+            mouseClick(started)
+            which.activated(1)
+            find(block, "supplyMovedField").text = "18"
+            block.moved()
+            compare(JSON.stringify(acted("received")[2].args), JSON.stringify({ id: "stamps", quantity: "", known: {}, missing: "18" }))
+            // No box size said: units as any supply; a started box says what is left, nothing else.
+            mock.kept = { stamps: Object.assign(root.tablets(), { per_pack: "" }) }
+            const loose = made()
+            loose.ask("received")
+            compare(find(loose, "supplyMovedAsk").text, "supplies-received-ask")
+            find(loose, "supplyMovedField").text = "30"
+            loose.moved()
+            compare(JSON.stringify(acted("received")[3].args), JSON.stringify({ id: "stamps", quantity: "30", known: {} }))
+            tryCompare(loose, "asking", "")
+            loose.ask("received")
+            mouseClick(find(loose, "supplyBoxStarted"))
+            verify(!find(loose, "supplyBoxWhich").visible, "what is missing is not offered")
+            compare(find(loose, "supplyMovedAsk").text, "supplies-box-left")
+            find(loose, "supplyMovedField").text = "7"
+            loose.moved()
+            compare(JSON.stringify(acted("received")[4].args), JSON.stringify({ id: "stamps", quantity: "", known: {}, left: "7" }))
+            // Any other supply: as it was.
+            mock.kept = { stamps: root.stamps() }
+            const plain = made()
+            plain.ask("received")
+            verify(!find(plain, "supplyBoxStarted").visible && !find(plain, "supplyMedicine").visible && !find(plain, "supplyReadAnother").visible)
+        }
+
+        // A medicine's supply shows no price, and neither « Chercher » nor « Comparer », whatever
+        // its code; told to look it up or to compare it, it asks nothing.
+        function test_neither_prices_nor_lookups_on_a_medicine() {
+            mock.kept = { stamps: Object.assign(root.tablets(), { ean: "4006381333931", medicine: false }) }
+            const block = made()
+            verify(!find(block, "supplyLookUp").visible && !find(block, "supplyCompare").visible)
+            block.lookUp()
+            block.compare()
+            compare(mock.lookedUp.length, 0, "nothing asked of a product base")
+            compare(acted("compare").length, 0, "nothing given to a search")
+            compare(labels(block, []).filter(words => words.indexOf("1.39") >= 0).length, 0, "no price in its block")
+            // Given a code to look up at its opening: nothing asked either.
+            block.asked = { read: root.boxRead({ can_look_up: true }), lookUp: true }
+            compare(mock.lookedUp.length, 0)
+        }
+
+        // A box read: « Ajouter cette boîte » fills one box with its expiry, batch and serial,
+        // added only on « OK »; with no serial and the lot of a box at home, « Ajouter une autre
+        // boîte de ce lot »; the same serial read again is said, its row opened, nothing offered
+        // to add. « Lire une autre boîte » opens the scan, and what it reads is the next box, or
+        // another medicine's, whose card opens with it.
+        function test_a_box_read_is_added_once_and_another_is_read() {
+            mock.kept = { stamps: root.tablets() }
+            const block = made()
+            block.asked = { read: root.boxRead(), lookUp: false }
+            const add = find(block, "supplyCodeItem")
+            verify(add.visible)
+            compare(add.text, "supplies-box-add")
+            compare(acted("received").length, 0, "nothing added without a press")
+            add.clicked()
+            compare([find(block, "supplyMovedField").text, find(block, "supplyItemExpiry").date, find(block, "supplyItemBatch").text], ["1", "2028-06-30", "CD34"])
+            block.moved()
+            compare(JSON.stringify(acted("received")[0].args), JSON.stringify({ id: "stamps", quantity: "", known: { expiry: "2028-06-30", batch: "CD34", serial: "99887766554433" }, boxes: "1" }))
+            tryCompare(block, "asking", "")
+            verify(!find(block, "supplyFromCode").visible, "used: gone")
+            // A serial typed by nobody: a plain « Reçu… » after it sends none.
+            block.ask("received")
+            find(block, "supplyMovedField").text = "1"
+            block.moved()
+            compare(JSON.stringify(acted("received")[1].args.known), "{}")
+            tryCompare(block, "asking", "")
+            // « Lire une autre boîte »: the scan; the same box read again.
+            const another = find(block, "supplyReadAnother")
+            verify(another.visible)
+            another.clicked()
+            const scan = block.anotherScan()
+            verify(scan !== null && scan.opened, "the scan's card open")
+            mock.read = root.boxRead({ box_known: { item: "box-b", words: "Box already recorded on 30 December" } })
+            scan.read([{ text: "0103400930000120", raw: "", symbology: "]d2", format: "DataMatrix", gs1: true }], false)
+            scan.close()
+            compare([acted("code-read")[0].args.id, acted("code-read")[0].args.codes[0].format], ["stamps", "DataMatrix"])
+            tryVerify(() => find(block, "supplyBoxKnown").visible, 2000, "said")
+            compare(find(block, "supplyBoxKnown").text, "Box already recorded on 30 December")
+            verify(!find(block, "supplyCodeItem").visible, "nothing offered to add")
+            verify(find(block, "supplyLotBatch:box-b").visible, "its row open")
+            verify(!another.visible, "the box read is what is asked now")
+            // No serial, the lot and expiry of a box at home: another box of this lot, on a press.
+            mock.read = root.boxRead({ same_lot: true })
+            block.anotherRead([{ text: "x", format: "DataMatrix" }])
+            tryCompare(find(block, "supplyCodeItem"), "text", "supplies-box-add-same-lot")
+            // Another medicine's box: its card opens with what was read.
+            mock.read = root.boxRead({ product: { id: "ferrolin-80", title: "Ferrolin 80" } })
+            block.anotherRead([{ text: "y", format: "DataMatrix" }])
+            tryVerify(() => shell.opened.length === 1, 2000)
+            compare([shell.opened[0].kind, shell.opened[0].itemId, shell.opened[0].code.read.product.title], ["supply", "ferrolin-80", "Ferrolin 80"])
+            // Nothing read in it: said in the block.
+            mock.read = null
+            block.anotherRead([{ text: "z", format: "QRCode" }])
+            tryCompare(block, "problem", "supplies-code-none")
         }
 
         // Its card is asked, never read on the window's thread; its stock, its lots, its planned

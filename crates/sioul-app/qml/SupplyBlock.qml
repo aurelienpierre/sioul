@@ -11,6 +11,13 @@
 // Comparer » once it has an EAN; « Archiver »; a field for every supply. Its fields are the
 // card's own.
 //
+// A medicine's supply (the health list, `health`): its stock in boxes and units, how many doses
+// it holds and until when, in Rust's words; « Par boîte », « Par prise », « Médicament suivi »;
+// « Reçu… » counts full boxes, its fold « Boîte entamée » asks what is left in the box or what
+// is missing from it; « Recompter… » takes full boxes and loose units; a box's serial in its
+// details; a box read again is said, never added twice; « Lire une autre boîte » after an add.
+// Never « Chercher » nor « Comparer » there. Without `health` the block is as it was.
+//
 // Read off the window's thread (`ask("supply-card")`, `supplies::card`); its acts made by the
 // forms' thread (`supplyAct`, `supplies::act`), each answered by `thingWritten` with its token.
 // No colour of alarm: "low" and "none left" are quiet words. The supply's name, its lots' words
@@ -72,6 +79,23 @@ ColumnLayout {
     readonly property string ean: block.shown ? block.shown.ean || "" : ""
     // A medicine's code never leaves: no « Chercher », no « Comparer » (supplies.rs, `medicine`).
     readonly property bool medicine: block.shown ? block.shown.medicine === true : false
+    // A supply of the health list (`healthsupplies::Shelves`): a medicine's stock, counted in boxes.
+    readonly property bool health: block.shown ? block.shown.health === true : false
+    // Its stock in words, its doses left ({words, doses, expired, note}); null for any other supply.
+    readonly property var dosesLeft: block.health && block.shown.left ? block.shown.left : null
+    // Units in a full box, as typed; "" not said: then nothing is counted in boxes.
+    readonly property string perPack: block.health ? String(block.shown.per_pack || "") : ""
+    readonly property bool boxed: block.perPack !== ""
+    // Health's medicines this supply may follow ([{id, name}]); null when the card does not say.
+    readonly property var medicines: block.health && Array.isArray(block.shown.medicines) ? block.shown.medicines : null
+    readonly property string followed: block.health && block.shown.followed ? block.shown.followed.id || "" : ""
+    // « Boîte entamée », open in « Reçu… »: what is left in the box, or what is missing from it.
+    property bool started: false
+    property bool startedMissing: false
+    // The serial of the box a code filled « Reçu… » with; "" none.
+    property string serialRead: ""
+    // A box was just added: « Lire une autre boîte » is offered.
+    property bool boxAdded: false
 
     // A field of the side card to change (a code's link or note kept): the card writes it,
     // said with « Annuler ».
@@ -95,6 +119,8 @@ ColumnLayout {
         block.lookingUp = false
         block.lookedUp = ""
         block.addingField = false
+        block.started = false
+        block.boxAdded = false
         Qt.callLater(block.reload)
     }
     Component.onCompleted: {
@@ -161,6 +187,10 @@ ColumnLayout {
     function ask(what) {
         block.asking = what
         block.problem = ""
+        block.started = false
+        block.startedMissing = false
+        block.serialRead = ""
+        looseField.text = ""
         movedField.text = ""
         itemExpiry.date = ""
         itemBatch.text = ""
@@ -187,14 +217,64 @@ ColumnLayout {
                 known.expiry = itemExpiry.date
             if (itemBatch.text.trim() !== "")
                 known.batch = itemBatch.text
-            block.act("received", { quantity: movedField.text, known: known }, answer => {
-                if ((answer.problem || "") === "")
+            if (block.health && block.serialRead !== "")
+                known.serial = block.serialRead
+            // A medicine's: full boxes, or one box started (what is left in it, or what is missing).
+            const asked = { quantity: movedField.text, known: known }
+            if (block.health && block.started) {
+                asked.quantity = ""
+                asked[block.startedMissing && block.boxed ? "missing" : "left"] = movedField.text
+            } else if (block.boxed) {
+                asked.quantity = ""
+                asked.boxes = movedField.text
+            }
+            block.act("received", asked, answer => {
+                if ((answer.problem || "") === "") {
                     block.reading = null
+                    block.boxAdded = block.health
+                }
                 done(answer)
             })
+        } else if (block.boxed) {
+            block.act("count", { quantity: "", boxes: movedField.text, loose: looseField.text }, done)
         } else {
             block.act("count", { quantity: movedField.text }, done)
         }
+    }
+
+    // « Par boîte », « Par prise », « Médicament suivi »: one field of the supply, written as typed.
+    function setOwn(field, value) {
+        const change = {}
+        change[field] = value
+        block.act("save", { change: change })
+    }
+
+    // « Lire une autre boîte »: the scan; what it read is this supply's next box, or another
+    // medicine's, whose card opens with it.
+    function readAnother() {
+        block.anotherScan().begin()
+    }
+    // The scan's card, made at its first asking.
+    function anotherScan() {
+        return boxScan.now()
+    }
+    function anotherRead(codes) {
+        block.act("code-read", { codes: codes }, answer => {
+            const read = answer.read || null
+            if ((answer.problem || "") !== "")
+                return
+            if (read === null || read.nothing) {
+                block.problem = block.sioul.text("supplies-code-none")
+                return
+            }
+            if (read.product && read.product.id !== block.supplyId) {
+                if (block.window)
+                    block.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: false } })
+                return
+            }
+            block.boxAdded = false
+            block.take(read, false)
+        })
     }
 
     // What is known of a lot changed, one field at a time.
@@ -256,11 +336,20 @@ ColumnLayout {
         if (!asked || !asked.read || asked === block.taken)
             return
         block.taken = asked
-        block.reading = asked.read
-        block.readingMade = asked.made === true
-        block.lookedUp = ""
+        block.take(asked.read, asked.made === true)
         block.lookUpWanted = asked.lookUp === true && asked.read.can_look_up === true
         block.lookUpIfWanted()
+    }
+    // What a code says, shown; a box already here (its serial read before) opens on its row.
+    function take(read, made) {
+        block.reading = read
+        block.readingMade = made
+        block.lookedUp = ""
+        if (read.box_known && read.box_known.item) {
+            const open = Object.assign({}, block.itemsOpen)
+            open[read.box_known.item] = true
+            block.itemsOpen = open
+        }
     }
     function lookUpIfWanted() {
         if (!block.lookUpWanted || block.shown === null || block.reading === null)
@@ -281,7 +370,9 @@ ColumnLayout {
     // A lot may be added from what the code read says: its product is this one (or none yet), and
     // the code did not make this supply (its count, expiry and batch were its first lot then:
     // review 85 R85-1).
-    readonly property bool codeLot: block.reading !== null && block.reading.reading.gtin !== "" && (block.reading.product === null || block.reading.product.id === block.supplyId) && !block.readingMade
+    readonly property bool codeLot: block.reading !== null && block.reading.reading.gtin !== "" && (block.reading.product === null || block.reading.product.id === block.supplyId) && !block.readingMade && !block.boxKnown
+    // The box read is at home already (the same serial): said, and nothing offered to add.
+    readonly property bool boxKnown: block.reading !== null && !!block.reading.box_known
     readonly property bool codeLink: block.reading !== null && block.reading.reading.link !== "" && block.shown !== null && block.shown.link !== block.reading.reading.link
     readonly property bool codeNote: block.reading !== null && block.reading.reading.text !== "" && block.shown !== null && block.shown.note !== block.reading.reading.text
 
@@ -289,14 +380,16 @@ ColumnLayout {
     function itemFromCode() {
         const r = block.reading.reading
         block.ask("received")
-        movedField.text = block.reading.count
+        // A medicine's box: one box, with its serial.
+        movedField.text = block.boxed ? "1" : block.reading.count
+        block.serialRead = block.health ? r.serial || "" : ""
         itemExpiry.date = r.expiry
         itemBatch.text = r.batch
     }
 
     // « Chercher », on a press: asked of Open Food Facts and its sisters (on a thread of its own).
     function lookUp() {
-        if (block.ean === "" || block.lookingUp || block.medicine)
+        if (block.ean === "" || block.lookingUp || block.medicine || block.health)
             return
         block.lookingUp = true
         block.lookedUp = ""
@@ -333,7 +426,7 @@ ColumnLayout {
 
     // « Comparer »: the browser on a web search for the EAN (Settings ▸ Supplies says which).
     function compare() {
-        if (block.ean !== "" && !block.medicine)
+        if (block.ean !== "" && !block.medicine && !block.health)
             block.act("compare", { ean: block.ean }, answer => {
                 if ((answer.address || "") !== "")
                     Qt.openUrlExternally(answer.address)
@@ -356,7 +449,7 @@ ColumnLayout {
 
     ColumnLayout {
         objectName: "supplyFromCode"
-        visible: block.reading !== null && (block.codeLot || block.codeLink || block.codeNote)
+        visible: block.reading !== null && (block.codeLot || block.codeLink || block.codeNote || block.boxKnown)
         Layout.fillWidth: true
         spacing: 4
 
@@ -374,6 +467,19 @@ ColumnLayout {
             wrapMode: TextEdit.Wrap
             color: block.theme.text
         }
+        // « Boîte déjà enregistrée le 30 décembre »: its row is open below.
+        CopyText {
+            objectName: "supplyBoxKnown"
+            sioul: block.sioul
+            theme: block.theme
+            activeFocusOnTab: false
+            copyButton: false
+            visible: block.boxKnown
+            Layout.fillWidth: true
+            text: block.boxKnown ? block.reading.box_known.words || "" : ""
+            wrapMode: TextEdit.Wrap
+            color: block.theme.text
+        }
         Flow {
             Layout.fillWidth: true
             spacing: 6
@@ -381,8 +487,10 @@ ColumnLayout {
             Button {
                 objectName: "supplyCodeItem"
                 visible: block.codeLot
-                // A lot is the place for an expiry: said so when the code holds one or a batch.
-                text: block.reading && (block.reading.reading.expiry !== "" || block.reading.reading.batch !== "") ? block.sioul.text("supplies-code-add-item-with") : block.sioul.text("supplies-code-add-item")
+                // A medicine's box: « Ajouter cette boîte »; with no serial and the lot and expiry
+                // of a box at home, « Ajouter une autre boîte de ce lot ». Else a lot, the place
+                // for an expiry: said so when the code holds one or a batch.
+                text: block.health ? block.sioul.text(block.reading && block.reading.same_lot === true ? "supplies-box-add-same-lot" : "supplies-box-add") : block.reading && (block.reading.reading.expiry !== "" || block.reading.reading.batch !== "") ? block.sioul.text("supplies-code-add-item-with") : block.sioul.text("supplies-code-add-item")
                 highlighted: true
                 onClicked: block.itemFromCode()
             }
@@ -424,10 +532,31 @@ ColumnLayout {
         objectName: "supplyStock"
         visible: block.shown !== null
         Layout.fillWidth: true
-        text: block.shown ? block.shown.stock_text : ""
+        // A medicine's: « 2 boîtes et 12 comprimés ».
+        text: block.dosesLeft && (block.dosesLeft.words || "") !== "" ? block.dosesLeft.words : block.shown ? block.shown.stock_text : ""
         textFormat: Text.PlainText
+        wrapMode: Text.Wrap
         font.pixelSize: 22
         color: block.theme.text
+    }
+    // « 42 prises · jusqu’au 14 février », « à recompter », « 1 boîte périmée », « baisse à chaque
+    // prise notée »: Rust's words, each a quiet line; no colour, no count of days.
+    Repeater {
+        model: block.dosesLeft ? [block.dosesLeft.doses || "", block.dosesLeft.expired || "", block.dosesLeft.note || ""].filter(words => words !== "") : []
+
+        delegate: CopyText {
+            required property string modelData
+
+            objectName: "supplyDosesLeft"
+            sioul: block.sioul
+            theme: block.theme
+            activeFocusOnTab: false
+            copyButton: false
+            Layout.fillWidth: true
+            text: modelData
+            wrapMode: TextEdit.Wrap
+            color: block.theme.muted
+        }
     }
     CopyText {
         sioul: block.sioul
@@ -481,6 +610,25 @@ ColumnLayout {
             text: block.sioul.text("supplies-arrived-title")
             onClicked: block.ask("arrived")
         }
+        // After a box added: the next one, read at once.
+        Button {
+            objectName: "supplyReadAnother"
+            visible: block.health && block.boxAdded
+            text: block.sioul.text("supplies-box-read-another")
+            onClicked: block.readAnother()
+        }
+    }
+    // A medicine's box received already started: one line, closed until pressed.
+    CheckBox {
+        objectName: "supplyBoxStarted"
+        visible: block.asking === "received" && block.health
+        text: block.sioul.text("supplies-box-started")
+        checked: block.started
+        onToggled: {
+            block.started = checked
+            block.startedMissing = false
+            movedField.text = ""
+        }
     }
     // The number asked in place.
     RowLayout {
@@ -489,10 +637,24 @@ ColumnLayout {
         spacing: 6
 
         Label {
+            objectName: "supplyMovedAsk"
+            visible: !startedWhich.visible
             Layout.fillWidth: true
-            text: block.asking === "count" ? block.sioul.text("supplies-count-ask") : block.sioul.text("supplies-received-ask")
+            text: block.asking === "count" ? block.sioul.text(block.boxed ? "supplies-count-boxes-ask" : "supplies-count-ask") : block.asking === "received" && block.started ? block.sioul.text("supplies-box-left") : block.sioul.text(block.asking === "received" && block.boxed ? "supplies-received-boxes-ask" : "supplies-received-ask")
             wrapMode: Text.Wrap
             color: block.theme.muted
+        }
+        // Whichever number is at hand: what is left in the box, or what is missing from a full
+        // one (only when a full box's count is said).
+        PlainComboBox {
+            id: startedWhich
+
+            objectName: "supplyBoxWhich"
+            visible: block.asking === "received" && block.started && block.boxed
+            Layout.fillWidth: true
+            model: [block.sioul.text("supplies-box-left"), block.sioul.text("supplies-box-missing")]
+            currentIndex: block.startedMissing ? 1 : 0
+            onActivated: index => block.startedMissing = index === 1
         }
         TextField {
             id: movedField
@@ -508,6 +670,28 @@ ColumnLayout {
             text: block.sioul.text("ui-ok")
             highlighted: true
             onClicked: block.moved()
+        }
+    }
+    // A medicine's counted again: the full boxes above, and what the started ones hold.
+    RowLayout {
+        visible: block.asking === "count" && block.boxed
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            Layout.fillWidth: true
+            text: block.sioul.text("supplies-count-loose-ask")
+            wrapMode: Text.Wrap
+            color: block.theme.muted
+        }
+        TextField {
+            id: looseField
+
+            objectName: "supplyLooseField"
+            Layout.preferredWidth: 90
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            horizontalAlignment: Text.AlignRight
+            onAccepted: block.moved()
         }
     }
     // A new lot's expiry and batch, when known (a code fills them).
@@ -541,6 +725,73 @@ ColumnLayout {
             objectName: "supplyItemBatch"
             Layout.fillWidth: true
             placeholderText: block.sioul.text("supplies-field-optional")
+        }
+    }
+
+    // ---------------------------------------------------------------- a medicine's own
+
+    // What a full box holds, what a take uses, and the medicine whose doses lower this stock.
+    GridLayout {
+        objectName: "supplyMedicine"
+        visible: block.health
+        Layout.fillWidth: true
+        Layout.topMargin: block.theme.cardHeadGap
+        columns: block.narrow ? 1 : 2
+        columnSpacing: 10
+        rowSpacing: 6
+
+        Label {
+            text: block.sioul.text("supplies-per-pack")
+            color: block.theme.muted
+        }
+        TextField {
+            objectName: "supplyPerPack"
+            Layout.fillWidth: true
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            text: block.perPack
+            placeholderText: block.theme.plain(block.shown ? block.shown.unit || "" : "")
+            Accessible.name: block.sioul.text("supplies-per-pack")
+            onEditingFinished: {
+                if (text.trim() !== block.perPack)
+                    block.setOwn("per_pack", text.trim())
+            }
+        }
+        Label {
+            text: block.sioul.text("supplies-per-take")
+            color: block.theme.muted
+        }
+        // Unsaid, read from the take's amount: what Sioul reckons with is its hint, put right here.
+        TextField {
+            objectName: "supplyPerTake"
+            Layout.fillWidth: true
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            text: block.health ? String(block.shown.per_take || "") : ""
+            placeholderText: block.theme.plain(block.health ? block.shown.per_take_reckoned || "" : "")
+            Accessible.name: block.sioul.text("supplies-per-take")
+            onEditingFinished: {
+                if (text.trim() !== String(block.shown.per_take || ""))
+                    block.setOwn("per_take", text.trim())
+            }
+        }
+        Label {
+            visible: followedChoice.visible
+            text: block.sioul.text("supplies-medicine-followed")
+            color: block.theme.muted
+        }
+        PlainComboBox {
+            id: followedChoice
+
+            objectName: "supplyFollowed"
+            visible: block.medicines !== null
+            Layout.fillWidth: true
+            model: [block.sioul.text("supplies-medicine-none")].concat((block.medicines || []).map(m => block.theme.plain(m.name)))
+            currentIndex: Math.max(0, (block.medicines || []).findIndex(m => m.id === block.followed) + 1)
+            Accessible.name: block.sioul.text("supplies-medicine-followed")
+            onActivated: index => {
+                const id = index > 0 ? block.medicines[index - 1].id : ""
+                if (id !== block.followed)
+                    block.setOwn("medicine", id)
+            }
         }
     }
 
@@ -678,6 +929,24 @@ ColumnLayout {
                             text: block.sioul.text("supplies-item-order-mail-off")
                             onClicked: block.itemChange(lot.modelData.id, "order_mail", "")
                         }
+                    }
+                    // A medicine's box: its serial, as its code said it. Never typed, never sent.
+                    Label {
+                        visible: (lot.modelData.serial || "") !== ""
+                        text: block.sioul.text("supplies-item-serial")
+                        color: block.theme.muted
+                    }
+                    CopyText {
+                        objectName: "supplyLotSerial:" + lot.modelData.id
+                        visible: (lot.modelData.serial || "") !== ""
+                        Layout.fillWidth: true
+                        sioul: block.sioul
+                        theme: block.theme
+                        activeFocusOnTab: false
+                        copyButton: false
+                        text: lot.modelData.serial || ""
+                        wrapMode: TextEdit.WrapAnywhere
+                        color: block.theme.text
                     }
                     // Counted again, this lot alone: the supply's total follows.
                     Label {
@@ -823,7 +1092,7 @@ ColumnLayout {
 
         Button {
             objectName: "supplyLookUp"
-            visible: block.ean !== "" && !block.medicine
+            visible: block.ean !== "" && !block.medicine && !block.health
             flat: true
             enabled: !block.lookingUp
             text: block.lookingUp ? block.sioul.text("supplies-look-up-asking") : block.sioul.text("supplies-look-up")
@@ -836,7 +1105,7 @@ ColumnLayout {
         }
         Button {
             objectName: "supplyCompare"
-            visible: block.ean !== "" && !block.medicine
+            visible: block.ean !== "" && !block.medicine && !block.health
             flat: true
             text: block.sioul.text("supplies-compare")
             icon.name: "internet-web-browser"
@@ -948,6 +1217,19 @@ ColumnLayout {
                 theme: block.theme
                 chooseOnly: true
                 onChosen: item => block.itemChange(chosenFor, "order_mail", item.uri)
+            }
+        }
+    }
+
+    // « Lire une autre boîte »: the scan's card, made at its first press.
+    Later {
+        id: boxScan
+
+        sourceComponent: Component {
+            CodeScan {
+                sioul: block.sioul
+                theme: block.theme
+                onRead: codes => block.anotherRead(codes)
             }
         }
     }

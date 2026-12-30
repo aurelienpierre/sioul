@@ -7,7 +7,9 @@
 // holds each. Each dose as Health's list says it: today's from the Health
 // job's one read (`doseCards`), another day's plainly from the health file
 // (`doseDay(date)`). Its medicine and amount, the time due, whether it is
-// marked taken and when, the doubt when another device may know (never "not
+// marked taken and when, the meal it goes with ("with lunch"), when it was
+// first reminded while it is open ("Reminded at 08:00."), how many its stock
+// holds, the doubt when another device may know (never "not
 // taken"), the answers that differ to choose between; and its medicine in
 // full (generic name and strength, its times, until when). "Taken" marks it
 // in one press through Health's own path (`setDoseTaken`; past its half hour
@@ -208,6 +210,37 @@ CardFrame {
                 kind: "amount"
                 text: dose.row.dose
                 wrapMode: TextEdit.Wrap
+            }
+            // The meal it is tied to, in Health's words: « avec le déjeuner », « Déjeuner pas aujourd’hui ».
+            Label {
+                objectName: "doseMeal"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: dose.row.meal || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: card.theme.text
+            }
+            // Reminded and not answered yet: when the first reminder came. Never « manqué ».
+            Label {
+                objectName: "doseRemindedAt"
+                visible: !dose.taken && (dose.row.reminded_at || "") !== ""
+                Layout.fillWidth: true
+                text: visible ? card.sioul.textWith("dose-repeat-first", "first", dose.row.reminded_at) : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.features: { "tnum": 1 }
+                color: card.theme.muted
+            }
+            // What its stock holds, when a supply follows its medicine. No colour.
+            Label {
+                objectName: "doseLeft"
+                visible: (dose.row.left || "") !== ""
+                Layout.fillWidth: true
+                text: visible ? card.sioul.textWith("dose-card-left", "left", dose.row.left) : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: card.theme.muted
             }
             // Taken: when, as Health says it.
             Label {
