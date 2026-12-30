@@ -1802,6 +1802,11 @@ impl Override {
         self.turns_nothing() && self.set.is_empty()
     }
 
+    /// A set was chosen, and `id` is not one of it.
+    fn outside(&self, id: &str) -> bool {
+        !self.set.is_empty() && !self.set.contains(id)
+    }
+
     /// No agenda turned on or off against the hours (a set chosen may be kept).
     pub fn turns_nothing(&self) -> bool {
         self.on.is_empty() && self.off.is_empty()
@@ -1839,11 +1844,13 @@ pub fn default_on(agenda: &Agenda, hours: Hours, kept: &BTreeSet<String>) -> boo
 }
 
 /// Whether an agenda is shown now: your word while it holds; else left out
-/// when kept hidden on this device; else the hours' (`default_on`).
+/// when kept hidden on this device; else the hours' (`default_on`). While a
+/// set you chose holds, an agenda outside it stays out until you turn it on,
+/// one added since the choice too, as in the full views (`hidden_by_hand_with_set`).
 pub fn shown(agenda: &Agenda, hours: Hours, over: Option<&Override>, kept: &BTreeSet<String>, now: i64) -> bool {
     match over.filter(|o| o.holds(hours, now)) {
         Some(o) if o.on.contains(&agenda.id) => true,
-        Some(o) if o.off.contains(&agenda.id) => false,
+        Some(o) if o.off.contains(&agenda.id) || o.outside(&agenda.id) => false,
         _ => default_on(agenda, hours, kept),
     }
 }
@@ -1903,6 +1910,9 @@ pub fn turned_by_hand(over: Option<&Override>, agendas: &[Agenda], ids: &[String
 /// beside, so that the Agenda's full views show it alone
 /// (`hidden_by_hand_with_set`). Until work's hours change, as any word of yours.
 pub fn set_chosen(over: Option<&Override>, agendas: &[Agenda], set: &[String], hours: Hours, out: &BTreeSet<String>, now: i64) -> Option<Override> {
+    // The set chosen before says nothing of this one.
+    let over = over.map(|o| Override { set: BTreeSet::new(), ..o.clone() });
+    let over = over.as_ref();
     let (inside, outside): (Vec<String>, Vec<String>) = agendas.iter().map(|a| a.id.clone()).partition(|id| set.contains(id));
     let turned_on = turned(over, agendas, &inside, true, hours, out, now);
     let mut chosen = turned(turned_on.as_ref(), agendas, &outside, false, hours, out, now).unwrap_or(Override { work: hours.work, until: hours.until, ..Override::default() });
@@ -1917,7 +1927,7 @@ pub fn set_chosen(over: Option<&Override>, agendas: &[Agenda], set: &[String], h
 pub fn hidden_by_hand_with_set(agendas: &[Agenda], hours: Hours, over: Option<&Override>, kept: &BTreeSet<String>, now: i64) -> BTreeSet<String> {
     let mut hidden = hidden_by_hand(agendas, hours, over, kept, now);
     if let Some(o) = over.filter(|o| o.holds(hours, now) && !o.set.is_empty()) {
-        hidden.extend(agendas.iter().filter(|a| !o.set.contains(&a.id) && !o.on.contains(&a.id)).map(|a| a.id.clone()));
+        hidden.extend(agendas.iter().filter(|a| o.outside(&a.id) && !o.on.contains(&a.id)).map(|a| a.id.clone()));
     }
     hidden
 }
@@ -1928,7 +1938,8 @@ fn turned_against(over: Option<&Override>, agendas: &[Agenda], ids: &[String], o
         over.on.remove(id);
         over.off.remove(id);
         let Some(agenda) = agendas.iter().find(|a| &a.id == id) else { continue };
-        if on != usual(agenda) {
+        // Outside the set you chose, an agenda is out: turned on, it is said, whatever it does usually.
+        if on != usual(agenda) || (on && over.outside(id)) {
             if on { over.on.insert(id.clone()) } else { over.off.insert(id.clone()) };
         }
     }
@@ -2217,6 +2228,17 @@ mod tests {
         // An agenda ticked on by hand in a full view since: shown there.
         let ticked = turned_by_hand(Some(&chosen), &all, &["a/work".to_string()], true, after, &none, 1_650);
         assert_eq!(ids(hidden_by_hand_with_set(&all, after, ticked.as_ref(), &none, 1_700)), ["a/errands", "a/home"]);
+        // An agenda added since the choice stays out of What comes too, until it is turned on; turned off again, nothing is left of it.
+        let mut later = all.to_vec();
+        later.push(agenda("later", Area::PERSONAL, Reaches::AllDay));
+        assert!(hidden(&later, after, Some(&chosen), &none, 1_600).contains("a/later") && hidden_by_hand_with_set(&later, after, Some(&chosen), &none, 1_600).contains("a/later"));
+        let with_it = turned(Some(&chosen), &later, &["a/later".to_string()], true, after, &none, 1_650).unwrap();
+        assert!(!hidden(&later, after, Some(&with_it), &none, 1_700).contains("a/later"));
+        let without = turned(Some(&with_it), &later, &["a/later".to_string()], false, after, &none, 1_750).unwrap();
+        assert!(hidden(&later, after, Some(&without), &none, 1_800).contains("a/later"));
+        // Another set chosen over it: that one alone.
+        let other = set_chosen(Some(&chosen), &later, &["a/home".to_string()], after, &none, 1_650).unwrap();
+        assert_eq!(ids(hidden(&later, after, Some(&other), &none, 1_700)), ["a/errands", "a/later", "a/tom", "a/work"]);
         // Work's hours begin: the word goes.
         let working = Hours { set: true, work: true, until: Some(9_000) };
         assert!(hidden(&all, working, Some(&chosen), &none, 2_100).is_empty() && hidden_by_hand_with_set(&all, working, Some(&chosen), &none, 2_100).is_empty());
