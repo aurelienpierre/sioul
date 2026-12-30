@@ -35,7 +35,7 @@ ColumnLayout {
     readonly property var emails: (block.record.emails || []).filter(e => e && (e.value || "") !== "")
     readonly property var phones: (block.record.phones || []).filter(e => e && (e.value || "") !== "")
     readonly property bool readOnly: block.record.read_only === true
-    readonly property string uri: block.uid !== "" ? "sioul:contact/" + encodeURIComponent(block.uid) : ""
+    readonly property string uri: block.uid !== "" ? "sioul:contact/" + block.uid : ""
 
     // A person of your household to open (their page in Contacts).
     signal openPerson(string id)
@@ -382,7 +382,7 @@ ColumnLayout {
                 objectName: "contactCalendarRead"
                 visible: line.modelData.place === ""
                 text: block.sioul.text("together-read")
-                onClicked: block.window.subscribeTo(line.modelData.url, block.name, "sioul:contact/" + encodeURIComponent(block.uid))
+                onClicked: block.window.subscribeTo(line.modelData.url, block.name, "sioul:contact/" + block.uid)
             }
         }
     }

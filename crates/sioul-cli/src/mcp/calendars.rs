@@ -18,7 +18,7 @@ use super::settings::{AgendaChange, agenda_change, agenda_written};
 use super::tools::{Answer, Args};
 use crate::{Session, one_line};
 use serde_json::{Map, Value, json};
-use sioul_core::agendas::{self, Agenda, Whose};
+use sioul_core::agendas::{self, Agenda, Owner, OwnerFrom, Whose};
 use sioul_core::agentwrites::FileChange;
 use sioul_core::vdir::{self, Collection, Kind};
 use std::collections::BTreeMap;
@@ -30,11 +30,17 @@ fn collection_of(place: &str) -> Option<Collection> {
 }
 
 /// A calendar's or a task list's whole record, as `agenda_settings` gives
-/// it in `fields`: what the person said of it (`agendas::Said`), its place,
-/// name, colour, what it takes, and where it is kept.
+/// it in `fields`: what the person said of it (`agendas::Said`), whose it
+/// is and where that comes from, who sees it, what its server allows, its
+/// place, name, colour, what it takes, and where it is kept.
 pub(super) fn calendar_record(s: &Session, agenda: &Agenda, collection: &Collection, owners: &Owners) -> Map<String, Value> {
     let mut record = object_of(&agenda.said);
-    record.insert("owner".into(), owners.0.get(&agenda.id).map_or(Value::Null, |uid| json!(sioul_core::links::contact_uri(uid))));
+    let (owner, from) = owner_word(agenda, owners);
+    record.insert("owner".into(), owner);
+    record.insert("owner_from".into(), json!(from));
+    record.insert("seen_by".into(), seen_by(collection, owners));
+    record.insert("server_access".into(), json!(if !agenda.server_read_only { "write" } else if collection.busy_only() { "availability" } else { "read" }));
+    record.insert("kind".into(), json!(if collection.takes("VTODO") && !collection.takes("VEVENT") { "list" } else { "agenda" }));
     record.insert("place".into(), json!(agenda.id));
     record.insert("display_name".into(), json!(collection.name));
     record.insert("colour".into(), json!(collection.color));
@@ -49,67 +55,189 @@ pub(super) fn calendar_fields(s: &Session, agenda: &Agenda, owners: &Owners) -> 
     collection_of(&agenda.id).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c, owners)))
 }
 
-/// Whose each agenda is as a card, by place (shared availability, design
-/// §3): the card whose `FBURL` or `CALURI` line names the agenda's address,
-/// among the cards agents may see; read once for a whole answer.
-pub(super) struct Owners(BTreeMap<String, String>);
+/// Whose it is as `update_calendar` takes it, and where that comes from:
+/// "me", "program", a person's address, or a card's while no person of the
+/// household is named; null when nothing says it here, its server's word
+/// then (`owner_from`).
+fn owner_word(agenda: &Agenda, owners: &Owners) -> (Value, &'static str) {
+    let card = || owners.cards.get(&agenda.id).map(|uid| json!(sioul_core::links::contact_uri(uid)));
+    match agenda.owner_from {
+        OwnerFrom::Said => {
+            let owner = match agenda.whose {
+                Whose::Yours => json!("me"),
+                Whose::Shared => json!("program"),
+                _ if agenda.person_id.is_empty() => card().unwrap_or(Value::Null),
+                _ => json!(sioul_core::persons::uri(&agenda.person_id)),
+            };
+            (owner, "said")
+        }
+        // A card's line from before the owner had words: the window gives it its words once.
+        from => match card() {
+            Some(card) => (card, "card"),
+            None => (Value::Null, if from == OwnerFrom::Server { "server" } else { "default" }),
+        },
+    }
+}
+
+/// Who sees it, as its server last answered on this device: each one's
+/// name there, what they may do, and the one card agents may see that has
+/// that name as an address; and whether anyone with its link reads it. Null
+/// while its server has not said.
+fn seen_by(collection: &Collection, owners: &Owners) -> Value {
+    let state = vdir::State::load(&collection.state_path());
+    if !state.writers_known {
+        return Value::Null;
+    }
+    let people: Vec<Value> = state
+        .shared_with
+        .iter()
+        .map(|who| {
+            let name = who.trim().trim_start_matches("group:");
+            let contact = owners.emails.get(&name.to_lowercase()).and_then(Option::as_ref).map(|uid| sioul_core::links::contact_uri(uid));
+            json!({ "name": name, "contact": contact, "access": if state.writers.contains(who) { "write" } else { "read" } })
+        })
+        .collect();
+    json!({ "people": people, "link": state.published })
+}
+
+/// The cards read once for a whole answer, among those agents may see: the
+/// one whose `FBURL` or `CALURI` line names each agenda's address, by place
+/// (shared availability, design §3); and the card of each e-mail address,
+/// none when several have it.
+pub(super) struct Owners {
+    cards: BTreeMap<String, String>,
+    emails: BTreeMap<String, Option<String>>,
+}
 
 pub(super) fn owners(s: &Session) -> Owners {
     let loaded = sioul_core::links::Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);
-    owners_in(s, &loaded.contacts, &consent)
+    owners_in(s, &loaded.contacts, |uid| consent.allows(&sioul_core::links::contact_uri(uid)))
 }
 
-fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], consent: &sioul_core::consent::Consent) -> Owners {
+fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], seen: impl Fn(&str) -> bool) -> Owners {
     use sioul_core::contacts::address_key;
     let mut by_key: BTreeMap<String, String> = BTreeMap::new();
+    let mut emails: BTreeMap<String, Option<String>> = BTreeMap::new();
     // The window's order (review 29 R29-11): a person's card first, then by UID.
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
-    for card in sioul_core::together::in_owner_order(contacts, &persons).into_iter().filter(|c| consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
+    for card in sioul_core::together::in_owner_order(contacts, &persons).into_iter().filter(|c| seen(&c.uid)) {
         for url in card.busy_urls.iter().chain(&card.calendar_urls) {
             by_key.entry(address_key(url)).or_insert_with(|| card.uid.clone());
         }
+        for email in &card.emails {
+            emails.entry(email.value.trim().to_lowercase()).and_modify(|uid| if uid.as_ref() != Some(&card.uid) { *uid = None }).or_insert_with(|| Some(card.uid.clone()));
+        }
     }
     let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
-    Owners(addresses.iter().filter_map(|(place, url)| by_key.get(&address_key(url)).map(|uid| (place.clone(), uid.clone()))).collect())
+    let cards = addresses.iter().filter_map(|(place, url)| by_key.get(&address_key(url)).map(|uid| (place.clone(), uid.clone()))).collect();
+    Owners { cards, emails }
 }
 
-/// The cards written so that `agenda` is `wanted`'s (`sioul:contact/<UID>`,
-/// its UID, or null for nobody): the line (`FBURL` for an agenda read for
-/// its availability, else `CALURI`) added in that card, and taken out of any
-/// other card that names the agenda. Checked whole before anything is
-/// written: refused for one of your own agendas or a mirror (an agent never
-/// shares your availability), an agenda with no address (kept on this device
-/// only), a card unknown or kept from agents, a card in an address book that
-/// cannot be written.
-fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<(sioul_core::composed::Change, Option<String>), String> {
+/// Every agenda and task list with its whole record, for the person's own
+/// eyes (`sioul agendas`): nothing kept back.
+pub(crate) fn every_record(s: &Session) -> Vec<(Agenda, Map<String, Value>)> {
+    let owners = owners_in(s, &sioul_core::links::Loaded::read(&s.config).contacts, |_| true);
+    let collections = vdir::collections(Kind::Calendars);
+    let record = |a: Agenda| {
+        let record = calendar_record(s, &a, collections.iter().find(|c| agendas::place(c) == a.id)?, &owners);
+        Some((a, record))
+    };
+    agendas::all(&s.config).into_iter().filter_map(record).collect()
+}
+
+/// Whose an agenda is to be, checked whole before anything is written.
+struct OwnerAsked {
+    owner: Owner,
+    /// The cards' files: the line in that person's card, out of any other.
+    writes: Vec<(PathBuf, String)>,
+    /// What the answer says of the cards.
+    told: Vec<String>,
+}
+
+/// Whose `agenda` is made to be, as its row's menu does
+/// (`together::owner_change`): the words of the configuration, and the line
+/// in the owner's card. Refused, nothing written: Sioul's own copy of the
+/// person's busy times; a person or a card unknown or kept from agents;
+/// someone's agenda given to anyone else (what reaches an agent of it
+/// follows that person's switches); a person whose health reaches agents.
+/// The cards are left as they are, and the answer says so, without the
+/// permission « Share your availabilities », for one of the person's own
+/// agendas (its address given to whoever reads the card), for a card kept
+/// from agents and for one whose address book cannot be written.
+fn owner_change(s: &Session, agenda: &Agenda, persons: &sioul_core::persons::Persons, wanted: &Value) -> Result<OwnerAsked, String> {
     use sioul_core::contacts::address_key;
-    use sioul_core::together::OwnerRefused;
-    // A card's calendar lines give that calendar to whoever reads the card: the special permission first.
-    if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability) {
-        return Err(super::sections::AVAILABILITY_CARD_CLOSED.into());
+    use sioul_core::together::{self, OwnerRefused};
+    let wanted = match text_of("owner", wanted)?.as_str() {
+        mine if mine == sioul_core::persons::uri(sioul_core::persons::ME) => "me".to_string(),
+        other => other.to_string(),
+    };
+    let nobody = || format!("“{}” is no one of the household open to agents; `persons` lists them. Nothing was changed.", one_line(&wanted));
+    if !matches!(wanted.as_str(), "" | "me" | "program") && !wanted.starts_with("sioul:person/") && !wanted.starts_with("sioul:contact/") {
+        return Err(format!("“owner” is me, program, a person (sioul:person/…), a contact (sioul:contact/…), or null for what its server says; not “{}”. Nothing was changed.", one_line(&wanted)));
     }
-    let wanted = text_of("owner", wanted)?;
-    let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
-    let address = addresses.get(&agenda.id).cloned();
     let loaded = sioul_core::links::Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);
-    // The cards it touches, the new one and those that name it now: none kept from agents.
-    let key = address.as_deref().map(address_key).unwrap_or_default();
-    let uid = wanted.trim().strip_prefix("sioul:contact/").unwrap_or(wanted.trim()).to_string();
-    let touched = loaded.contacts.iter().filter(|c| (!uid.is_empty() && c.uid == uid) || (!key.is_empty() && c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key)));
-    if touched.into_iter().any(|c| !consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
+    let seen = |uid: &str| consent.allows(&sioul_core::links::contact_uri(uid));
+    if let Some(card) = wanted.strip_prefix("sioul:contact/").and_then(|uid| loaded.contacts.iter().find(|c| c.uid == uid))
+        && !seen(&card.uid)
+    {
         return Err(super::access::kept("This contact"));
     }
-    let writes = sioul_core::together::owner_writes(agenda, address.as_deref(), &loaded.contacts, Some(uid.as_str()).filter(|u| !u.is_empty())).map_err(|refused| match refused {
-        OwnerRefused::Yours => "“owner” is for another person's agenda: this one is yours (or a calendar of busy blocks Sioul keeps for your availability), and an agent never writes your own agenda's address into a card. Nothing was changed.".to_string(),
-        OwnerRefused::NoAddress => "“owner”: this agenda has no address to write in a card (it is kept on this computer only). Nothing was changed.".to_string(),
-        OwnerRefused::NoCard => format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(&wanted)),
-        OwnerRefused::ReadOnly(_) => s.tr.text("contact-read-only", None),
+    if let Some(id) = wanted.strip_prefix("sioul:person/")
+        && !persons.persons.iter().any(|p| p.agents && p.id == id)
+    {
+        return Err(nobody());
+    }
+    let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
+    let address = addresses.get(&agenda.id).map(String::as_str);
+    let change = together::owner_change(agenda, address, &loaded.contacts, persons, &wanted).map_err(|refused| match refused {
+        OwnerRefused::NoCard if wanted.starts_with("sioul:person/") => nobody(),
+        OwnerRefused::NoCard => format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…). Nothing was changed.", one_line(&wanted)),
+        _ => "This is Sioul's own copy of the person's busy times: it is no one's agenda. Nothing was changed.".to_string(),
     })?;
-    // Who reads the card it goes into, when its book is shared: said in the answer.
-    let audience = loaded.contacts.iter().find(|c| !uid.is_empty() && c.uid == uid).and_then(|c| sioul_core::together::audience_line(&s.tr, &c.name, &sioul_core::contacts::book_seen_by(std::path::Path::new(&c.key))));
-    Ok((sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() }, audience))
+    let same = matches!(&change.owner, Owner::Person(id) if *id == agenda.person_id);
+    if agenda.whose.a_person() && !same {
+        return Err("This agenda is someone's own and stays theirs for agents: what reaches an agent of it follows that person's switches. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
+    }
+    if let Owner::Person(id) = &change.owner
+        && !same
+    {
+        // A card may be a person's: they are open to agents, or nothing is written.
+        let person = persons.persons.iter().find(|p| p.agents && p.id == *id).ok_or_else(|| super::access::kept("This contact"))?;
+        if persons.health_open(id) {
+            return Err(format!("{}'s health reaches agents: an agent never gives them another agenda, whose health would then reach agents too. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.", one_line(&person.name)));
+        }
+    }
+    let mut asked = OwnerAsked { owner: change.owner, writes: change.writes, told: Vec::new() };
+    if let (Some(_), Some(left)) = (change.card, &change.left) {
+        asked.told.push(match left {
+            OwnerRefused::ReadOnly(_) => "Their contact card is left as it is: its address book cannot be written.".into(),
+            _ => "Their contact card is left as it is: this agenda has no address to write in it.".into(),
+        });
+    }
+    if asked.writes.is_empty() {
+        return Ok(asked);
+    }
+    let key = address.map(address_key).unwrap_or_default();
+    let kept = loaded.contacts.iter().filter(|c| change.card.is_some_and(|card| card.uid == c.uid) || c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key)).any(|c| !seen(&c.uid));
+    let why = if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability) {
+        Some("writing an agenda's address into a card gives it to whoever reads the card, which needs the person's special permission “Share your availabilities” (Settings ▸ AI agents)")
+    } else if change.card.is_some() && agenda.whose == Whose::Yours {
+        Some("an agent never writes the address of one of the person's own agendas into a card")
+    } else if kept {
+        Some("one of them is kept from agents")
+    } else {
+        None
+    };
+    if let Some(why) = why {
+        asked.writes.clear();
+        asked.told.push(format!("The contact cards are left as they are: {why}. Sioul's settings alone say whose it is."));
+    } else if let Some(card) = change.card {
+        // Who reads the card it goes into, when its book is shared.
+        asked.told.extend(together::audience_line(&s.tr, &card.name, &sioul_core::contacts::book_seen_by(Path::new(&card.key))));
+    }
+    Ok(asked)
 }
 
 /// Whether its name and colour are the person's to change, as Agenda ⚙'s
@@ -305,14 +433,27 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
     if changed.is_empty() {
         return Ok(Answer { text: super::settings::told(None), data: json!({ "calendar": place, "changed": false, "fields": record }) });
     }
-    // Whose it is as a card: the lines in the cards, checked whole before anything is written.
-    let (owner, audience) = changed.remove("owner").map(|wanted| owner_change(s, agenda, &wanted)).transpose()?.map_or((None, None), |(change, audience)| (Some(change), audience));
-    let asked = asked(agenda, &persons, &changed)?;
+    // Whose it is, as its row's menu gives it: checked whole before anything is written.
+    let owner = match changed.remove("owner") {
+        Some(_) if changed.contains_key("whose") || changed.contains_key("person") => return Err("“owner” says whose it is on its own: give it without whose or person. Nothing was changed.".into()),
+        Some(wanted) => Some(owner_change(s, agenda, &persons, &wanted)?),
+        None => None,
+    };
+    // A child's fields given with their owner are checked against whose it will be.
+    let mut will_be = agenda.clone();
+    match owner.as_ref().map(|o| &o.owner) {
+        Some(Owner::Person(id)) => will_be.whose = persons.get(id).and_then(|p| Whose::of_relation(p.relation())).unwrap_or(Whose::Someone),
+        Some(Owner::Contact(_)) => will_be.whose = Whose::Someone,
+        Some(Owner::Me) => will_be.whose = Whose::Yours,
+        Some(Owner::Program) => will_be.whose = Whose::Shared,
+        Some(Owner::Unsaid) | None => {}
+    }
+    let asked = asked(&will_be, &persons, &changed)?;
     if (asked.name.is_some() || asked.colour.is_some()) && !own(agenda, &collection) {
         return Err(format!("{} Nothing was changed.", s.tr.text("agenda-not-yours-to-change", None)));
     }
     // The configuration first found: refused there (no sealed store), nothing is written at all.
-    let path = if asked.said.is_empty() && asked.standing.is_empty() { None } else { Some(config(s)?) };
+    let path = if owner.is_none() && asked.said.is_empty() && asked.standing.is_empty() { None } else { Some(config(s)?) };
     // Its folder's name and colour, then the configuration: one change, one Undo.
     let watched = [collection.dir.join("displayname"), collection.dir.join("color"), collection.state_path()];
     let before: Vec<Option<String>> = watched.iter().map(|p| crate::files::read_to_string(p).ok()).collect();
@@ -323,12 +464,27 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
         vdir::recolour_collection(&collection, colour)?;
     }
     let mut files: Vec<FileChange> = watched.iter().zip(before).map(|(path, was)| FileChange::of(path, was)).collect();
-    if let Some(owner) = owner.filter(|c| !c.is_empty()) {
-        files.extend(owner.write()?);
-    }
     if let Some(path) = &path {
         let was = crate::files::read_to_string(path).ok();
-        let mut written = asked.said.iter().try_for_each(|change| agenda_written(s, path, &agenda.id, change)).and_then(|()| asked.standing.iter().try_for_each(|(kind, who)| agendas::set_standing(path, &agenda.id, *kind, *who)));
+        // Whose it is first: a card that cannot be written then takes it back, as in the window.
+        let mut written = match &owner {
+            None => Ok(()),
+            Some(o) => agendas::set_owner(path, &agenda.id, &o.owner, &persons).and_then(|()| {
+                let cards = sioul_core::composed::Change { written: o.writes.clone(), ..sioul_core::composed::Change::default() };
+                match cards.write() {
+                    Ok(cards) => {
+                        files.extend(cards);
+                        Ok(())
+                    }
+                    Err(problem) => {
+                        let _ = agendas::restore_owner(path, &agenda.id, &agenda.said);
+                        Err(problem)
+                    }
+                }
+            }),
+        }
+        .and_then(|()| asked.said.iter().try_for_each(|change| agenda_written(s, path, &agenda.id, change)))
+        .and_then(|()| asked.standing.iter().try_for_each(|(kind, who)| agendas::set_standing(path, &agenda.id, *kind, *who)));
         // Whose it is, its person or a child's other parent changed: its person found or made, as the window does.
         if written.is_ok() && changed.keys().any(|k| matches!(k.as_str(), "whose" | "person" | "parent")) {
             match tie_role(path, &agenda.id) {
@@ -353,9 +509,9 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
     let line = s.say("agent-calendar-changed", &[("name", one_line(&agenda.name))]);
     super::items::say_in_window(line.clone(), files);
     let mut text = format!("{line} Sioul's window says so, with Undo.");
-    if let Some(audience) = &audience {
+    for told in owner.iter().flat_map(|o| &o.told) {
         text.push(' ');
-        text.push_str(audience);
+        text.push_str(told);
     }
     if asked.name.is_some() || asked.colour.is_some() {
         text.push_str(" Its next sync tells its server.");

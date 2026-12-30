@@ -445,11 +445,15 @@ const CALENDAR_FACTS: &[Fact] = &[
     ("read_only", ReadOnly, "bool", "Its server lets it be read only.", "Its server's: a calendar that can only be read is never written.", ""),
     ("components", ReadOnly, "Vec<String>", "What it takes: VEVENT (events), VTODO (tasks); [] when its server does not say.", "Said when it is made (add_calendar's events and tasks), then its server's.", ""),
     ("kept", ReadOnly, "String", "Where it is kept: \"\" kept here only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
-    ("owner", ReadWrite, "Option<String>", "Whose it is as a card (shared availability): the contact (sioul:contact/<UID>) whose FBURL or CALURI line names its address; null when none, or when that card is kept from agents. A card's line wins over person.", "", "As a line in that card, through the card's writer with Undo: FBURL for an agenda read for its availability, else CALURI; another card's line naming it taken out; null takes it out. Refused for your own agendas and Sioul's mirrors, an agenda kept on this computer only, a card kept from agents or in an address book that cannot be written."),
+    ("owner", ReadWrite, "Option<String>", "Whose it is: me (its events are the person's time); a person (sioul:person/<id>) or a contact (sioul:contact/<UID>), whose events tell nothing and stay out of the day; program (made by a program, a feed, holidays: nobody's time); null while nothing says it but its server.", "", "As the menu « Whose it is » of its row: the configuration's words (agendas::set_owner) and the line in that person's card (FBURL for an agenda read for its availability, else CALURI; another card's taken out), with one Undo; null goes back to its server's word. Given without whose or person. Refused for Sioul's own copies, someone's agenda given to anyone else, and a person or a card kept from agents. The card is left, and the answer says so, without “Share your availabilities”, for one of the person's own agendas and in an address book that cannot be written."),
+    ("owner_from", ReadOnly, "String", "Where owner comes from: said (the person's word), card (a contact card's line names its address), server, default.", "Read from the settings, the cards and its server.", ""),
+    ("seen_by", ReadOnly, "Option<SeenBy>", "Who sees it, as its server last answered on this device: {people: [{name, contact, access (read, write)}], link (anyone with its link reads it)}; null when its server has not said.", "Sharing is the person's own act, in the window: a share tells the other person.", ""),
+    ("server_access", ReadOnly, "String", "What its server allows: write, read, availability (its busy times alone); access is what the person said on top.", "Its server's.", ""),
+    ("kind", ReadOnly, "String", "agenda (Agenda ⚙), or list, a list of tasks alone (Tasks ⚙ ▸ Task lists).", "What it takes says it (components).", ""),
 ];
 
 /// The calendar's read fields (`vdir::Collection`) under another name in the record.
-const CALENDAR_READ_AS: &[(&str, &str)] = &[("kind", "components"), ("account", "place"), ("id", "place"), ("dir", "file"), ("name", "display_name"), ("color", "colour")];
+const CALENDAR_READ_AS: &[(&str, &str)] = &[("account", "place"), ("id", "place"), ("dir", "file"), ("name", "display_name"), ("color", "colour")];
 
 const LINK_FORM: &[FormRule] = &[
     ("uri", ReadOnly, "The address as its line writes it: link and unlink make and undo the tie itself.", ""),
