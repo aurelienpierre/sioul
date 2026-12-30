@@ -254,6 +254,12 @@ pub(crate) fn know_stocks(shared: &Shared) {
     }
 }
 
+/// The supplies as they stand, for a project's page (`projectview::gather`);
+/// none without a lists' folder. I/O: off the window's thread.
+pub(crate) fn stock(shared: &Shared) -> sioul_core::projectview::Stock {
+    root().map(|root| sioul_core::projectview::Stock::read(&root, &device(), stocks_known(shared).unwrap_or_default())).unwrap_or_default()
+}
+
 /// The Supplies page (`SuppliesPage.qml`), as JSON.
 pub(crate) fn page(shared: &Shared) -> String {
     let Some(root) = root() else { return json(&Page::default()) };

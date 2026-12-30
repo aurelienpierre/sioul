@@ -161,11 +161,14 @@ fn listed(rows: Vec<projectview::ProjectRow>, ticked: sioul_core::areas::Area) -
 /// One project's page, as JSON; "" when it is gone. Its "Where things
 /// stand" reads the plan the Tasks job made today (none yet: no next step).
 pub(crate) fn page(shared: &Shared, id: &str) -> String {
-    page_with(shared, id, work::plan_today(shared, false).as_ref())
+    page_with(shared, id, work::plan_today(shared, false).as_ref(), false)
 }
 
-/// One project's page, "Where things stand" read from `plan`.
-fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>) -> String {
+/// One project's page, "Where things stand" read from `plan`. `ties`: off the
+/// window's thread, the tie index of this reading made now when it was not,
+/// and the supplies read, for its papers and its supplies (`projectview::gather`);
+/// without, both lists stay empty.
+fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>, ties: bool) -> String {
     let loaded = loaded(shared);
     let Some(project) = loaded.projects.iter().find(|c| c.id == id) else { return String::new() };
     let config = load_config();
@@ -174,7 +177,15 @@ fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>) -> String {
     let gate = sioul_core::porch::Gate::load(&config, now);
     // Its time left to bill in its client's currency, as its rate (`rate_said`).
     let currency = crate::invoices::rate_currency(project.client.as_deref().unwrap_or_default(), &loaded.contacts);
-    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, &currency, now, tr(), &gate, plan);
+    let mut view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, &currency, now, tr(), &gate, plan);
+    if ties {
+        let built = work::ties_now(shared, &loaded);
+        projectview::gather(&mut view, &loaded, project, &built.world(&loaded), &crate::supplies::stock(shared), tr());
+        // What belongs to an optional feature that is off shows nowhere (docs/features.md).
+        let shown = |named: &projectview::Named| sioul_core::features::of_address(&named.uri).is_none_or(|feature| sioul_core::features::on(&config, feature));
+        view.papers.retain(shown);
+        view.supplies.retain(shown);
+    }
     json(&view)
 }
 
@@ -201,7 +212,7 @@ pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
     // Off the window's thread: the plan of today, made now when the Tasks job has none yet.
     let plan = work::plan_today(shared, true);
     let list: serde_json::Value = serde_json::from_str(&page_rows_with(shared, plan.as_ref())).unwrap_or_default();
-    let mut shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page_with(shared, open, plan.as_ref())).unwrap_or_default() };
+    let mut shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page_with(shared, open, plan.as_ref(), true)).unwrap_or_default() };
     if shown.is_object() {
         // Its rate in its client's currency, the card's answer (review 58 R58-11).
         let currency = crate::invoices::rate_currency(shown["client"].as_str().unwrap_or_default(), &loaded(shared).contacts);

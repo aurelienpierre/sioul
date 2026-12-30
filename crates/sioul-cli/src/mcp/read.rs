@@ -2138,6 +2138,10 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let settings = invoice::life::with_household(&s.config.invoice, &sioul_core::persons::here().me());
     let currency = invoice::life::client_currency(&settings, project.client.as_deref().unwrap_or_default(), &clients, &loaded.contacts);
     let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, &currency, now, &s.tr, &gate, Some(&desk.plan));
+    // Its papers and its supplies, from every tie Sioul knows, made in memory for this answer alone.
+    let built = sioul_core::ties::Built::of(&s.config, &loaded);
+    let stock = s.config.records_root().map(|root| super::filed::project_stock(&root)).unwrap_or_default();
+    projectview::gather(&mut page, &loaded, project, &built.world(&loaded), &stock, &s.tr);
     // What of it belongs to another type's row, left out while that row is off (rule 3).
     let rows_of = Rows::of(s);
     if !rows_of.clients {
@@ -2182,6 +2186,15 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let others = standing.others.len();
     standing.others.retain(|other| allowed(&other.uri));
     closed += others - standing.others.len();
+    // Its papers and its supplies: a type's row off, a feature off, another project closed, all by
+    // `allows`; a supply by its own project too, as the supplies' tools keep it.
+    let listed = page.papers.len() + page.supplies.len();
+    page.papers.retain(|paper| allowed(&paper.uri));
+    page.supplies.retain(|supply| allowed(&supply.uri) && stock.list.get(&supply.key).is_some_and(|s| super::filed::supply_open(&consent, s)));
+    closed += listed - page.papers.len() - page.supplies.len();
+    for draft in page.papers.iter_mut().filter(|p| p.kind == "draft") {
+        draft.title = draft_title(s, &draft.title);
+    }
     // Its mail as everywhere else: subjects masked, hostile mail unnamed; in the lines and in the data.
     let shield = Shield::of(&s.config);
     for moment in page.moments.iter_mut().filter(|m| m.kind == "mail") {
@@ -2196,6 +2209,17 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     counts.extend([&page.time, &page.unbilled].into_iter().filter(|l| !l.is_empty()).cloned());
     lines.push(format!("  {}", counts.join(" · ")));
     lines.extend(standing_lines(s, &page.standing));
+    for (title, listed) in [("project-papers", &page.papers), ("supplies-section", &page.supplies)] {
+        if listed.is_empty() {
+            continue;
+        }
+        lines.push(String::new());
+        lines.push(s.tr.text(title, None));
+        for named in listed {
+            let said = [named.title.as_str(), named.detail.as_str(), named.date.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+            lines.push(format!("  {said}  <{}>", named.uri));
+        }
+    }
     for (coming, title) in [(true, "project-coming"), (false, "project-before")] {
         let moments: Vec<&projectview::Moment> = page.moments.iter().filter(|m| m.coming == coming).take(40).collect();
         if moments.is_empty() {

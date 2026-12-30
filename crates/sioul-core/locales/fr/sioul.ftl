@@ -3775,6 +3775,7 @@ project-next-date = Prochaine date
 project-record = Note ou fichier principal
 project-record-missing = Introuvable sur cet appareil.
 project-others = Ses autres notes et fichiers
+project-papers = Papiers et lettres
 invoice-make = Faire la facture
 invoice-paid = Payée
 invoice-print = Imprimer à nouveau

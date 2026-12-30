@@ -5734,6 +5734,12 @@ fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> (Arc<sioul_core::ties::Bu
     (built, true)
 }
 
+/// The tie index of this reading, made here when it was not (`made_ties`):
+/// off the window's thread alone.
+pub(crate) fn ties_now(shared: &Shared, loaded: &Arc<Loaded>) -> Arc<sioul_core::ties::Built> {
+    made_ties(shared, loaded).0
+}
+
 /// The chain of ties from `uri` (`chain::walk`) with the things whose "+"
 /// was pressed, made on a worker thread and brought to the window by
 /// `chain_ready`; a phone's bounds or a computer's.

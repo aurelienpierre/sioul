@@ -607,7 +607,7 @@ fn device() -> String {
 
 /// Whether a supply reaches agents: by its project and the projects it is
 /// tied to, as a task's supplies are; in none, as things outside projects are.
-fn supply_open(consent: &Consent, supply: &Supply) -> bool {
+pub(super) fn supply_open(consent: &Consent, supply: &Supply) -> bool {
     let mut projects = consent.projects_of(&links::supply_uri(&supply.id));
     projects.insert(supply.project.clone());
     consent.allows_projects(projects.iter().map(String::as_str))
@@ -622,6 +622,11 @@ struct Stock {
 fn stock_of(root: &std::path::Path, loaded: &Loaded) -> Stock {
     let moves = supplies::read_moves(root, &device());
     Stock { latest: supplies::latest(&moves.lines), planned: supplies::planned(&loaded.tasks, &supplies::Stocks::here()) }
+}
+
+/// The supplies as they stand, for a project's page (`projectview::gather`).
+pub(super) fn project_stock(root: &std::path::Path) -> sioul_core::projectview::Stock {
+    sioul_core::projectview::Stock::read(root, &device(), supplies::Stocks::here())
 }
 
 /// A supply's whole record, as agents read it (`get_supply`'s `fields`):

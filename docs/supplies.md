@@ -222,7 +222,6 @@ In the part **Projects and money** of the sharing ([database.md](database.md)), 
 
 ## Not done
 
-- A project's page listing the supplies its routes and tasks use.
 - Named sets ("gift card kit"), the buying price as a sale's cost and a resupply as an expense in the books, one task per supplier for several low supplies, fields read from a mail, a card printed from a template, shops' orders: each on its own word.
 - No product was researched for a comparison: the guide's page has no table of other programs.
 - An item's serial number (GS1 21) is not kept: a box of medicine carries one, but a supply's item is a lot, not a box.

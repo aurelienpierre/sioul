@@ -99,6 +99,12 @@ pub struct ProjectView {
     pub unbilled_amount: String,
     pub moments: Vec<Moment>,
     pub invoices: Vec<InvoiceRow>,
+    /// Its letters, papers, drafts and contracts, by the ties Sioul knows
+    /// (`papers_of`); empty until `gather` is given the tie index's world.
+    pub papers: Vec<Named>,
+    /// The supplies its models of task, its open tasks and its ties name, and
+    /// those whose tasks to resupply come to it (`supplies_of`, by `gather`).
+    pub supplies: Vec<Named>,
     /// Where things stand, at the top of its page (`standing`).
     pub standing: Standing,
 }
@@ -481,8 +487,97 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
                 InvoiceRow { number: i.number.clone(), date: i.date.clone(), total: tr.money_in(i.total(), &i.currency), paid, kind: i.kind.id().into(), status: status.id().into(), note, pay_back }
             })
             .collect(),
+        papers: Vec::new(),
+        supplies: Vec::new(),
         standing,
     }
+}
+
+/// The supplies as they stand, for a project's page: the list, the latest
+/// word of each movement, and whose stock the person keeps.
+#[derive(Debug, Clone, Default)]
+pub struct Stock {
+    pub list: crate::supplies::List,
+    pub latest: BTreeMap<String, crate::supplies::Move>,
+    pub stocks: crate::supplies::Stocks,
+}
+
+impl Stock {
+    /// Read under `root` (the lists' folder), `device` this one's own file of
+    /// movements; a list that does not read holds none (its page says why).
+    pub fn read(root: &std::path::Path, device: &str, stocks: crate::supplies::Stocks) -> Stock {
+        let latest = crate::supplies::latest(&crate::supplies::read_moves(root, device).lines);
+        Stock { list: crate::supplies::List::load(root).unwrap_or_default(), latest, stocks }
+    }
+}
+
+/// What a project's page lists beside its line of time (B18, TODO 33): its
+/// papers and its supplies, from the ties `world` knows (the tie index's
+/// world, `ties::Built::world`: the one that reads the ties the letters, the
+/// papers and the contracts hold) and the supplies as they stand.
+pub fn gather(page: &mut ProjectView, loaded: &Loaded, project: &Project, world: &links::World<'_>, stock: &Stock, tr: &Translator) {
+    let tied = world.related(&links::project_uri(&project.id));
+    page.papers = papers_of(&tied, tr);
+    page.supplies = supplies_of(loaded, project, &tied, stock, tr);
+}
+
+/// Of the things tied to a project, its letters, papers, drafts and
+/// contracts, the newest first, those with no date last: a flat list, each
+/// saying what it is.
+fn papers_of(tied: &[links::Related], tr: &Translator) -> Vec<Named> {
+    let zone = crate::zone::current();
+    let mut out: Vec<Named> = tied
+        .iter()
+        .filter_map(|r| {
+            let (kind, word) = match r.kind {
+                Kind::Letter => ("letter", "chain-kind-letter"),
+                Kind::Paper => ("paper", "chain-kind-paper"),
+                Kind::Draft => ("draft", "chain-kind-draft"),
+                Kind::Contract => ("contract", "chain-kind-contract"),
+                _ => return None,
+            };
+            let day = r.when.and_then(|when| Timestamp::from_second(when).ok()).map(|t| tr.day(t.to_zoned(zone.clone()).date())).unwrap_or_default();
+            let word = tr.text(word, None);
+            let title = if r.title.trim().is_empty() { word.clone() } else { r.title.clone() };
+            let detail = [word, r.detail.trim().to_string()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+            Some(Named { title, detail, date: day, when: r.when.unwrap_or_default(), kind: kind.into(), uri: r.uri.clone(), key: r.key.clone(), about: String::new() })
+        })
+        .collect();
+    out.sort_by(|a, b| b.when.cmp(&a.when).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
+    out
+}
+
+/// The supplies a project uses, by name, each with how many are left: those
+/// of its models of task (what its routes make uses them) and of its open
+/// tasks, those tied to it, and those whose tasks to resupply come to it. One
+/// archived is left out, as in the Supplies page's lists.
+fn supplies_of(loaded: &Loaded, project: &Project, tied: &[links::Related], stock: &Stock, tr: &Translator) -> Vec<Named> {
+    let of_models = project.models.iter().flat_map(|m| &m.supplies);
+    let of_tasks = loaded.tasks.iter().filter(|t| t.status.is_open() && (t.projects.iter().any(|p| p == &project.id) || tied.iter().any(|r| r.uri == links::task_uri(&t.uid)))).flat_map(|t| &t.supplies);
+    let used: std::collections::BTreeSet<&str> = of_models.chain(of_tasks).map(|u| u.id.as_str()).collect();
+    let planned = crate::supplies::planned(&loaded.tasks, &stock.stocks);
+    let mut out: Vec<Named> = stock
+        .list
+        .supplies
+        .iter()
+        .filter(|s| !s.archived && (used.contains(s.id.as_str()) || s.project == project.id || tied.iter().any(|r| r.uri == links::supply_uri(&s.id))))
+        .map(|supply| {
+            let stands = crate::supplies::standing(supply, &stock.latest, &planned);
+            let mut detail = if stands.none_left {
+                tr.text("supplies-none-left", None)
+            } else {
+                let mut args = crate::i18n::args();
+                args.set("quantity", crate::supplies::amount(stands.free, &supply.unit, tr));
+                tr.text("supplies-left", Some(&args))
+            };
+            if stands.low {
+                detail = format!("{detail} · {}", tr.text("supplies-low", None));
+            }
+            Named { title: supply.name_shown().to_string(), detail, kind: "supply".into(), uri: links::supply_uri(&supply.id), key: supply.id.clone(), ..Named::default() }
+        })
+        .collect();
+    out.sort_by_key(|s| s.title.to_lowercase());
+    out
 }
 
 /// It waits: said so (`State::Waiting`), or, open, it has open tasks
@@ -854,6 +949,43 @@ mod tests {
         assert_eq!(said, vec![("deposit", true, true), ("lease", false, false), ("visit", true, false)]);
         // No plan known: as its state says, no next step.
         assert!(standing(&loaded, &flat, &[], None, now, &tr).next.is_none() && !standing(&loaded, &flat, &[], None, now, &tr).waiting);
+    }
+
+    /// B18: a letter, a paper, a draft and a contract tied to a project each
+    /// show on its page, the newest first, and nothing else does; TODO 33:
+    /// the supplies its models and its open tasks use, those tied to it and
+    /// those whose tasks to resupply come to it, never another's nor one archived.
+    #[test]
+    fn a_project_gathers_its_papers_and_its_supplies() {
+        use crate::supplies::{List, Qty, Supply, Use};
+        let tr = Translator::new("en");
+        let tied = |uri: &str, kind: Kind, title: &str, when: Option<i64>| links::Related { uri: uri.into(), kind, title: title.into(), detail: String::new(), when, key: String::new(), how: "link".into(), found: true, program: false, rid: String::new() };
+        let related = [
+            tied("sioul:paper/passport", Kind::Paper, "Passport", None),
+            tied("sioul:letter/l1", Kind::Letter, "Town hall", Some(1_700_000_000)),
+            tied("sioul:draft/d1", Kind::Draft, "", None),
+            tied("sioul:contract/c1", Kind::Contract, "Power", Some(1_750_000_000)),
+            tied("sioul:contact/jane", Kind::Contact, "Jane", None),
+            tied("sioul:task/t9", Kind::Task, "Tied by hand", None),
+            tied("sioul:supply/glue", Kind::Supply, "Glue", None),
+        ];
+        let papers = papers_of(&related, &tr);
+        let said: Vec<(&str, &str)> = papers.iter().map(|p| (p.kind.as_str(), p.title.as_str())).collect();
+        assert_eq!(said, [("contract", "Power"), ("letter", "Town hall"), ("draft", "Draft"), ("paper", "Passport")]);
+        assert!(papers[0].detail.starts_with("Contract") && !papers[0].date.is_empty() && papers[3].date.is_empty(), "{papers:?}");
+
+        let supply = |id: &str| Supply { id: id.into(), name: id.into(), ..Supply::default() };
+        let list = List {
+            supplies: vec![supply("stamps"), supply("cards"), supply("glue"), supply("other"), Supply { archived: true, ..supply("ink") }, Supply { project: "shop".into(), ..supply("boxes") }, supply("tape"), supply("done")],
+            skipped: 0,
+        };
+        let uses = |id: &str| vec![Use::of(id, Qty::whole(1))];
+        let task = |uid: &str, project: &str, supply: &str| Task { uid: uid.into(), projects: if project.is_empty() { Vec::new() } else { vec![project.into()] }, supplies: uses(supply), ..Task::default() };
+        let project = Project { id: "shop".into(), models: vec![crate::projects::Model { id: "send".into(), supplies: [uses("stamps"), uses("ink")].concat(), ..Default::default() }], ..Project::default() };
+        let loaded = Loaded { tasks: vec![task("t1", "shop", "cards"), task("t2", "else", "other"), task("t9", "", "tape"), Task { status: Status::Completed, ..task("t3", "shop", "done") }], ..Loaded::default() };
+        let found = supplies_of(&loaded, &project, &related, &Stock { list, ..Stock::default() }, &tr);
+        assert_eq!(found.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["boxes", "cards", "glue", "stamps", "tape"]);
+        assert_eq!((found[0].detail.as_str(), found[0].uri.as_str()), ("none left", "sioul:supply/boxes"));
     }
 
     /// A project's page takes mail as the Porch does: what it sets aside

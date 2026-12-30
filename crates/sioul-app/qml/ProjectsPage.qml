@@ -380,6 +380,22 @@ Item {
                 page.reload()
         }
 
+        // Its papers, its letters and its supplies, here or elsewhere.
+        function onPapersChanged() {
+            if (page.visible)
+                page.reload()
+        }
+
+        function onLettersChanged() {
+            if (page.visible)
+                page.reload()
+        }
+
+        function onSuppliesChanged() {
+            if (page.visible)
+                page.reload()
+        }
+
         // Its drafts and invoices, here or elsewhere.
         function onInvoicesChanged() {
             if (page.visible)
@@ -1013,6 +1029,86 @@ Item {
                             theme: page.theme
                             window: page.window
                             project: page.openId
+                        }
+                    }
+
+                    // Its letters, papers, drafts and contracts: a flat list, each opened where it lives.
+                    Label {
+                        objectName: "projectPapersHead"
+                        visible: page.shown !== null && (page.shown.papers || []).length > 0
+                        Layout.topMargin: 6
+                        text: page.sioul.text("project-papers")
+                        font.weight: Font.DemiBold
+                        color: page.theme.text
+                    }
+                    Repeater {
+                        model: page.shown ? page.shown.papers || [] : []
+
+                        delegate: ItemDelegate {
+                            id: kept
+
+                            required property var modelData
+
+                            objectName: "projectPaper"
+                            Layout.fillWidth: true
+                            padding: 2
+                            onClicked: page.openNamed(kept.modelData)
+
+                            contentItem: RowLayout {
+                                spacing: 8
+
+                                Icon {
+                                    iconName: page.theme.kindIcons[kept.modelData.kind] || "insert-link"
+                                    size: 16
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: [kept.modelData.title, kept.modelData.detail, kept.modelData.date].filter(t => t !== "").join("  ·  ")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: page.theme.text
+                                }
+                            }
+                        }
+                    }
+
+                    // The supplies its models, its tasks and its ties use, with how many are left.
+                    Label {
+                        objectName: "projectSuppliesHead"
+                        visible: page.shown !== null && (page.shown.supplies || []).length > 0
+                        Layout.topMargin: 6
+                        text: page.sioul.text("supplies-section")
+                        font.weight: Font.DemiBold
+                        color: page.theme.text
+                    }
+                    Repeater {
+                        model: page.shown ? page.shown.supplies || [] : []
+
+                        delegate: ItemDelegate {
+                            id: supply
+
+                            required property var modelData
+
+                            objectName: "projectSupply"
+                            Layout.fillWidth: true
+                            padding: 2
+                            onClicked: page.window.openSupply(supply.modelData.key)
+
+                            contentItem: RowLayout {
+                                spacing: 8
+
+                                Icon {
+                                    iconName: "sioul-supplies"
+                                    size: 16
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: [supply.modelData.title, supply.modelData.detail, supply.modelData.date].filter(t => t !== "").join("  ·  ")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: page.theme.text
+                                }
+                            }
                         }
                     }
 

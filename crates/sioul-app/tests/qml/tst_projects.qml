@@ -38,6 +38,9 @@ Item {
         signal tasksChanged
         signal projectsChanged
         signal invoicesChanged
+        signal papersChanged
+        signal lettersChanged
+        signal suppliesChanged
         signal sharedIn(string stores)
         // An invoice's « Payée » (`datedAct`), made by the forms' thread and told by
         // `thingWritten`: recorded, answered by the test itself.
@@ -155,6 +158,7 @@ Item {
         // The side cards the page opened (side cards, step 4).
         property var cards: []
         function openCard(ref) { shell.cards = shell.cards.concat([ref]) }
+        function openSupply(id) { shell.opened = shell.opened.concat(["supply " + id]) }
         function openFile(url) { shell.opened = shell.opened.concat(["file " + url]) }
     }
 
@@ -686,6 +690,29 @@ Item {
             page.open("thesis")
             named(page, "projectAgents").activated()
             compare(mock.opened, ["settings:project", "settings:ai"])
+        }
+
+        // Its letters, papers, drafts and contracts in one flat list, and its supplies with how many
+        // are left (B18, TODO 33): each opens its thing; neither heading without any; a letter tied
+        // to it elsewhere reads the page again.
+        function test_a_project_s_papers_and_supplies() {
+            const row = (kind, title, detail, date) => ({ title: title, detail: detail, date: date, when: 0, kind: kind, uri: "sioul:" + kind + "/x", key: "x", about: "" })
+            mock.shownExtra = { papers: [row("contract", "Power", "Contract", "5 January"), row("letter", "Town hall", "Letter", ""), row("draft", "Hello", "Draft", ""), row("paper", "Permit", "Paper", "")], supplies: [row("supply", "Stamps", "3 left", "")] }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            tryVerify(() => all(page, i => i.objectName === "projectPaper").length === 4, 2000, "a letter, a paper, a draft and a contract each show")
+            verify(named(page, "projectPapersHead").visible && named(page, "projectSuppliesHead").visible)
+            const papers = all(page, i => i.objectName === "projectPaper")
+            papers[1].clicked()
+            named(page, "projectSupply").clicked()
+            compare(shell.opened, ["letter sioul:letter/x", "supply x"])
+            const reads = mock.reads
+            mock.lettersChanged()
+            verify(mock.reads > reads, "read again")
+            mock.shownExtra = ({})
+            page.open("garden")
+            tryVerify(() => !named(page, "projectPapersHead").visible && !named(page, "projectSuppliesHead").visible, 2000, "nothing tied, no heading")
         }
 
         // Invoices switched off (Settings ▸ Features): a client's project offers no invoice to
