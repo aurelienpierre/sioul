@@ -68,7 +68,7 @@ public final class Companion extends Activity
             @Override
             public void onFailure(CharSequence error)
             {
-                Log.w(AppNotes.TAG, "Notes: the link to a device was not asked: " + error);
+                Log.w(AppNotes.TAG, "Notes: Android did not ask for the link to a device.");
                 finish();
             }
         };

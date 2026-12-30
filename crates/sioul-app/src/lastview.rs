@@ -252,7 +252,7 @@ pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::S
                 if !shared.start.shows_kept(view) {
                     continue;
                 }
-                eprintln!("Sioul: {view:?} from the last view had no fresh view in {} s: taken away", STALE_AT_MOST.as_secs());
+                eprintln!("Sioul: {:?} from the last view had no fresh view in {} s: taken away", view, STALE_AT_MOST.as_secs());
                 match view {
                     crate::perf::View::Porch => sioul.as_mut().set_porch(empty.clone()),
                     crate::perf::View::Tasks => sioul.as_mut().set_tasks(empty.clone()),

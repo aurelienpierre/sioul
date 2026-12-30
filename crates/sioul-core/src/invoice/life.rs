@@ -1299,7 +1299,7 @@ pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &N
             Ok(())
         });
         if let Err(refused) = undone {
-            eprintln!("sioul: invoice {}: {refused}", invoice.number);
+            eprintln!("sioul: an invoice: {refused}");
         }
     };
     // Its time marked, or a credit note's cancelled time freed.

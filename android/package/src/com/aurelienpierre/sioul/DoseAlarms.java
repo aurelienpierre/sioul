@@ -138,7 +138,7 @@ final class DoseAlarms
             load(context);
             nativeZone(SioulApp.hours(context), java.time.ZoneId.systemDefault().getId());
         } catch (Throwable e) {
-            Log.e(TAG, "Doses: not handed again after a change of zone. " + e);
+            Log.e(TAG, "Doses: not handed again after a change of zone. " + Plain.kind(e));
         }
     }
 
@@ -216,7 +216,7 @@ final class DoseAlarms
         try {
             doses = new JSONArray(json);
         } catch (JSONException e) {
-            Log.e(TAG, "Doses: the list of alarms does not read; those given before stay. " + e);
+            Log.e(TAG, "Doses: the list of alarms does not read; those given before stay. " + Plain.kind(e));
             return;
         }
         FileLock held = null;
@@ -233,7 +233,7 @@ final class DoseAlarms
             armedHere = true;
             keepRecord(context, plan.record);
         } catch (IOException e) {
-            Log.e(TAG, "Doses: the alarms' record could not be held; those given before stay. " + e);
+            Log.e(TAG, "Doses: the alarms' record could not be held; those given before stay. " + Plain.kind(e));
             return;
         } finally {
             release(held);
@@ -258,7 +258,7 @@ final class DoseAlarms
             schedule(context, doses);
             Log.i(TAG, "Doses: " + doses.length() + " alarms given again (" + why + ").");
         } catch (IOException e) {
-            Log.e(TAG, "Doses: the alarms' record could not be held; none given again. " + e);
+            Log.e(TAG, "Doses: the alarms' record could not be held; none given again. " + Plain.kind(e));
         } finally {
             release(held);
         }
@@ -273,7 +273,7 @@ final class DoseAlarms
             held = lockRecord(context);
             keepRecord(context, Plan.againIn(record(context), key, at, name));
         } catch (IOException e) {
-            Log.e(TAG, "Doses: the alarms' record could not be held; the alarm is given all the same. " + e);
+            Log.e(TAG, "Doses: the alarms' record could not be held; the alarm is given all the same. " + Plain.kind(e));
         } finally {
             release(held);
         }
@@ -287,7 +287,7 @@ final class DoseAlarms
             held = lockRecord(context);
             keepRecord(context, Plan.rangIn(record(context), key, System.currentTimeMillis(), android.os.Process.myPid(), boot(context)));
         } catch (IOException e) {
-            Log.e(TAG, "Doses: the alarms' record could not be held; its ring not noted. " + e);
+            Log.e(TAG, "Doses: the alarms' record could not be held; its ring not noted. " + Plain.kind(e));
         } finally {
             release(held);
         }
@@ -318,7 +318,7 @@ final class DoseAlarms
                     if (process.pid == pid)
                         return true;
         } catch (RuntimeException e) {
-            Log.w(TAG, "Doses: Sioul's processes could not be listed. " + e);
+            Log.w(TAG, "Doses: Sioul's processes could not be listed. " + Plain.kind(e));
         }
         return false;
     }
@@ -331,7 +331,7 @@ final class DoseAlarms
                 if (key.equals(shown.getTag()) && shown.getId() == REMINDER)
                     return true;
         } catch (RuntimeException e) {
-            Log.w(TAG, "Doses: the shade could not be read. " + e);
+            Log.w(TAG, "Doses: the shade could not be read. " + Plain.kind(e));
         }
         return false;
     }
@@ -349,7 +349,7 @@ final class DoseAlarms
                     left.put(doses.opt(i));
             keepRecord(context, left);
         } catch (IOException e) {
-            Log.e(TAG, "Doses: the alarms' record could not be held. " + e);
+            Log.e(TAG, "Doses: the alarms' record could not be held. " + Plain.kind(e));
         } finally {
             release(held);
         }
@@ -618,7 +618,7 @@ final class DoseAlarms
                 return new JSONArray(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
             return new JSONArray(kept(context).getString(LIST, "[]"));
         } catch (IOException | JSONException e) {
-            Log.w(TAG, "Doses: the alarms' record does not read; taken as none, every dose armed again. " + e);
+            Log.w(TAG, "Doses: the alarms' record does not read; taken as none, every dose armed again. " + Plain.kind(e));
             return new JSONArray();
         }
     }

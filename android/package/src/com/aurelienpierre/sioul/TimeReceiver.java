@@ -65,7 +65,7 @@ public final class TimeReceiver extends BroadcastReceiver
             Log.i(DoseAlarms.TAG, "Time: " + action + (note == null || note.isEmpty() ? ", no session left." : ", done."));
         } catch (Throwable e) {
             // Sioul's library that does not load, among others: the note stays as it was.
-            Log.e(DoseAlarms.TAG, "Time: " + action + " not done", e);
+            Log.e(DoseAlarms.TAG, "Time: " + action + " not done", Plain.of(e));
         }
     }
 

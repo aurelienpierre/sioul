@@ -78,7 +78,7 @@ public final class CallsSetup extends Activity
                     startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), ASK);
                     return;
                 } catch (ActivityNotFoundException | SecurityException e) {
-                    Log.w(Calls.TAG, "Calls: Android's question could not be asked: " + e);
+                    Log.w(Calls.TAG, "Calls: Android's question could not be asked: " + Plain.kind(e));
                 }
             }
         }

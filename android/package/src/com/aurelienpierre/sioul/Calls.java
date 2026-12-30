@@ -488,7 +488,7 @@ final class Calls
             cachedSize = size;
             return cached;
         } catch (JSONException | RuntimeException e) {
-            Log.w(TAG, "Calls: the table does not read; calls ring. " + e);
+            Log.w(TAG, "Calls: the table does not read; calls ring. " + Plain.kind(e));
             cached = null;
             return null;
         }
@@ -635,7 +635,7 @@ final class Calls
                 return name == null ? "" : name;
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "Calls: a number not looked up in the contacts: " + e);
+            Log.w(TAG, "Calls: a number not looked up in the contacts: " + Plain.kind(e));
         }
         return null;
     }
@@ -1280,7 +1280,7 @@ final class Calls
             while (cursor != null && cursor.moveToNext() && rows.length() < max)
                 rows.put(historyRow(cursor.getLong(0), cursor.getLong(1), cursor.getInt(2), cursor.isNull(3) ? "" : cursor.getString(3), cursor.getInt(4)));
         } catch (SecurityException | IllegalArgumentException e) {
-            Log.w(TAG, "Calls: the call history not read: " + e);
+            Log.w(TAG, "Calls: the call history not read: " + Plain.kind(e));
         }
         return answer;
     }
@@ -1395,7 +1395,7 @@ final class Calls
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(TAG, "Calls: no page for " + intent.getAction() + ": " + e);
+            Log.w(TAG, "Calls: no page for " + intent.getAction() + ": " + Plain.kind(e));
             return false;
         }
     }

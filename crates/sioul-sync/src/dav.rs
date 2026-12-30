@@ -1091,7 +1091,7 @@ fn sync_with(client: &Client, account: &Account) -> Result<Report, SyncError> {
             // Never after a sync that failed: a card gone there may still be here, read as unmarked (H4).
             for collection in listed.iter().filter(|l| whole.contains(&l.id)) {
                 if let Err(e) = keep_stars(client, &account.id, collection, jiff::Timestamp::now().as_second()) {
-                    eprintln!("sioul: stars: {}: {e}", collection.name);
+                    eprintln!("sioul: stars: an address book: {e}");
                 }
             }
         }

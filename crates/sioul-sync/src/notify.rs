@@ -1357,7 +1357,7 @@ fn write_saved(path: &std::path::Path, file: &SavedFile) {
         let _ = crate::files::create_dir_all(folder);
     }
     if let Err(e) = sioul_core::filelock::replace(path, text.as_bytes()) {
-        eprintln!("sioul: notices: {}: {e}", path.display());
+        eprintln!("sioul: notices: {}: {e}", sioul_core::logline::file(&path));
     }
 }
 

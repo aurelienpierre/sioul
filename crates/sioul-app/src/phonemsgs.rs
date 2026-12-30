@@ -95,7 +95,7 @@ pub(crate) fn note(json: &str, posted: &Posted, kind: &Kind, who: Option<Who>, c
         Ok(0) => offered,
         Ok(written) => {
             // Never what it says, nor who: how many, and the app.
-            eprintln!("sioul: phone messages: {written} line(s) for your computers ({})", posted.package);
+            eprintln!("sioul: phone messages: {written} line(s) for your computers");
             true
         }
         Err(e) => {

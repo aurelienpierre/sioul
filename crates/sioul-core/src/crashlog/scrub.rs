@@ -83,6 +83,22 @@ impl Scrubber {
         cut(&numbers(&words.join(" ")), LINE_MOST)
     }
 
+    /// `text` as the system's own log may hold it (`logline`): cleared as
+    /// `line` clears it, and what follows a folder's path gone too, to the
+    /// next ": " (a file's name may hold spaces). Never cut; the measures
+    /// (`sioul-perf`) keep their numbers.
+    pub fn log_line(&self, text: &str) -> String {
+        let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let quoted = quotes(&self.user(&addresses(&self.places(&flat))));
+        let words = whole_paths(&quoted);
+        if text.starts_with("sioul-perf") { words } else { numbers(&words) }
+    }
+
+    /// A file's path by its place alone, whatever its name holds.
+    pub fn place(&self, path: &str) -> String {
+        cleared(&self.places(path)).unwrap_or_else(|| "a file".to_string())
+    }
+
     fn places(&self, text: &str) -> String {
         let mut text = text.to_string();
         for (prefix, name) in &self.places {
@@ -160,6 +176,23 @@ fn word(word: &str) -> String {
         return String::new();
     }
     paths(&links(word))
+}
+
+/// Each word cleared (`word`), and the words after a folder's path taken for
+/// the rest of its name, to the one that ends with ":".
+fn whole_paths(text: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut words = text.split(' ');
+    while let Some(w) = words.next() {
+        let kept = word(w);
+        // A link holds no space, but a file's as Qt writes it.
+        let hidden = kept != w && !kept.contains("crates/") && !kept.contains("<crates>") && (links(w) == w || w.contains("file:"));
+        out.push(kept);
+        if hidden && !w.ends_with(':') && words.by_ref().any(|rest| rest.ends_with(':')) {
+            out.last_mut().expect("just pushed").push(':');
+        }
+    }
+    out.join(" ")
 }
 
 /// Each mail address made `<address>`; an `@` that begins none, `(at)`.
@@ -305,7 +338,9 @@ fn numbers(text: &str) -> String {
                 break;
             }
         }
-        if digits >= 6 {
+        // A size keeps its digits: "1234567 bytes".
+        let size = chars[end..].iter().take(5).collect::<String>() == " byte";
+        if digits >= 6 && !size {
             // A sign before it goes with it.
             if out.ends_with('+') {
                 out.pop();
@@ -382,6 +417,25 @@ mod tests {
         assert_eq!(s.line("at 0x00007ff6a1b2c3d4 in Qt6Quick.dll, version 6.11.2, line 1203"), "at 0x00007ff6a1b2c3d4 in Qt6Quick.dll, version 6.11.2, line 1203");
         assert_eq!(s.line("the folder of JEANNE is gone"), "the folder of <user> is gone");
         assert_eq!(s.line("@ alone and a @handle"), "(at) alone and a (at)handle");
+    }
+
+    #[test]
+    fn the_system_s_log_gets_no_file_s_name_and_keeps_the_measures() {
+        let s = scrubber();
+        assert_eq!(s.log_line("sioul: /home/jeanne/Documents/Mes impôts 2026/avis.pdf: denied"), "sioul: ~/…: denied");
+        assert_eq!(s.log_line("a memo stays (/home/jeanne/.local/share/sioul/notes/Mon amie Zoé.ogg)"), "a memo stays (<data>/notes/…");
+        assert_eq!(s.log_line("kept in /home/jeanne/.local/state/sioul/hosts.toml: full"), "kept in <state>/hosts.toml: full");
+        assert_eq!(s.log_line("Cannot open: file:///home/jeanne/Images/Ma fille.jpg"), "Cannot open: file:…");
+        assert_eq!(s.log_line("GET https://dav.example.org/cal/ failed"), "GET https:… failed");
+        assert_eq!(s.log_line("an account: Server(\"450 jeanne.dupont@example.org greylisted\")"), "an account: Server(\"…\")");
+        assert_eq!(s.log_line("sioul-perf: step net: all 2513408/120345 in 3016 ms"), "sioul-perf: step net: all 2513408/120345 in 3016 ms");
+        assert_eq!(s.log_line("3 fetched (2513408 bytes), call 0612345678"), "3 fetched (2513408 bytes), call <number>");
+        // What is cleared once stays as it is, and nothing after it goes.
+        let place = s.place("/home/jeanne/.local/share/sioul/calendars/Garde des enfants/a b.ics");
+        assert_eq!(place, "<data>/calendars/…");
+        assert_eq!(s.log_line(&format!("waiting for {place} for 12 s")), "waiting for <data>/calendars/… for 12 s");
+        assert_eq!(s.place("/home/jeanne/Mes papiers/edf.pdf"), "~/…");
+        assert_eq!(s.place("edf.pdf"), "a file");
     }
 
     #[test]

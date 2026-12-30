@@ -612,7 +612,7 @@ fn readable(text: &str, aside: &std::path::Path) -> Vec<Kept> {
     let values: Vec<serde_json::Value> = match serde_json::from_str(text) {
         Ok(values) => values,
         Err(e) => {
-            eprintln!("task writes: a list that does not read ({e}): set aside in {}", aside.display());
+            eprintln!("task writes: a list that does not read ({e}): set aside in {}", sioul_core::logline::file(&aside));
             set_aside_unread(aside, vec![serde_json::Value::String(text.to_string())]);
             return Vec::new();
         }
@@ -625,7 +625,7 @@ fn readable(text: &str, aside: &std::path::Path) -> Vec<Kept> {
         }
     }
     if !unread.is_empty() {
-        eprintln!("task writes: {} change(s) this Sioul cannot read (a newer Sioul's): set aside in {}", unread.len(), aside.display());
+        eprintln!("task writes: {} change(s) this Sioul cannot read (a newer Sioul's): set aside in {}", unread.len(), sioul_core::logline::file(&aside));
         set_aside_unread(aside, unread);
     }
     kept
@@ -646,7 +646,7 @@ fn set_aside_unread(aside: &std::path::Path, entries: Vec<serde_json::Value>) {
         write_aside(aside, &all)
     });
     if let Err(e) = written {
-        eprintln!("task writes: {}: {e}", aside.display());
+        eprintln!("task writes: {}: {e}", sioul_core::logline::file(&aside));
     }
 }
 
@@ -684,7 +684,7 @@ fn retry_unread(aside: &std::path::Path) -> Vec<Kept> {
         Ok::<Vec<Kept>, String>(kept)
     });
     taken.unwrap_or_else(|e| {
-        eprintln!("task writes: {}: {e}", aside.display());
+        eprintln!("task writes: {}: {e}", sioul_core::logline::file(&aside));
         Vec::new()
     })
 }

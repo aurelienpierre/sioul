@@ -136,7 +136,7 @@ fn write_and_read(shared: &Shared, path: &std::path::Path) {
     let waiting = shared.view_displays.waiting.lock().map(|mut w| std::mem::take(&mut *w)).unwrap_or_default();
     for (view, display) in &waiting {
         if let Err(e) = viewdisplay::set_in(path, view, display) {
-            eprintln!("sioul: what the view {view} shows could not be kept ({e}): kept at the next change");
+            eprintln!("sioul: what a view shows could not be kept ({e}): kept at the next change");
         }
     }
     let mut all = viewdisplay::read_in(path);

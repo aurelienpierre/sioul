@@ -586,7 +586,7 @@ pub(crate) fn listen() -> bool {
         }
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => false,
         Err(e) => {
-            eprintln!("Sioul: {}: {e}; another Sioul started now would open beside this one.", path.display());
+            eprintln!("Sioul: {}: {e}; another Sioul started now would open beside this one.", sioul_core::logline::file(&path));
             true
         }
     }
@@ -845,7 +845,7 @@ fn hand_over_at(path: &std::path::Path, addresses: &[String], calendars: &[std::
         pipe::GetNamedPipeServerSessionId(talk.raw(), &mut theirs) != 0 && pipe::ProcessIdToSessionId(pipe::GetCurrentProcessId(), &mut ours) != 0 && theirs == ours
     };
     if !same_session {
-        eprintln!("Sioul: {} is held by a program of another session: not handed over.", path.display());
+        eprintln!("Sioul: {} is held by a program of another session: not handed over.", sioul_core::logline::file(&path));
         return HandOver::NoneOpen;
     }
     // SAFETY: as above.

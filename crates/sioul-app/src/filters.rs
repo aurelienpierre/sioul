@@ -707,7 +707,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     };
     let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing(&config, account));
     if !done.failed.is_empty() {
-        eprintln!("sioul: filters: {}: {:?}", account.id, done.failed.iter().map(|(_, f)| f).collect::<Vec<_>>());
+        eprintln!("sioul: filters: an account: {:?}", done.failed.iter().map(|(_, f)| f).collect::<Vec<_>>());
     }
     let trashed = sioul_sync::filters::trashed_by_rules(&done);
     let mut lines: Vec<String> = Vec::new();

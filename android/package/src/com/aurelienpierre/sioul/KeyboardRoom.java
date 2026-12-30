@@ -60,7 +60,7 @@ final class KeyboardRoom
                 });
                 decor.requestApplyInsets();
             } catch (RuntimeException e) {
-                Log.w(TAG, "The keyboard's room: not followed: " + e);
+                Log.w(TAG, "The keyboard's room: not followed: " + Plain.kind(e));
             }
         });
     }

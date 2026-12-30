@@ -712,14 +712,14 @@ pub(crate) fn background_step(config: &Config) {
         let Some(account) = config.accounts.iter().find(|a| a.id == *account && a.is_dav()) else { continue };
         let ids: Vec<String> = ids.iter().cloned().collect();
         if let Err(e) = sioul_sync::dav::check_named(account, &ids) {
-            eprintln!("availability: {}: {e:?}", account.id);
+            eprintln!("availability: an account: {e:?}");
         }
     }
     for account in keep(config, now()) {
         let Some(account) = config.accounts.iter().find(|a| a.id == account) else { continue };
         let mirrors: Vec<String> = config.agenda.availabilities.iter().flat_map(|a| a.mirrors.iter()).filter(|m| m.account == account.id).map(|m| m.calendar.clone()).collect();
         if let Err(e) = sioul_sync::dav::check_named(account, &mirrors) {
-            eprintln!("availability: {}: {e:?}", account.id);
+            eprintln!("availability: an account: {e:?}");
         }
     }
 }
@@ -1000,7 +1000,7 @@ pub(crate) fn marks(config: &Config) -> Vec<String> {
                     with_memo(|m| m.tried.remove(&key));
                 }
                 Err(problem) => {
-                    eprintln!("availability: {key}: {problem}");
+                    eprintln!("availability: a mirror: {problem}");
                     with_memo(|m| m.tried.insert(key.clone(), now));
                 }
             }

@@ -115,6 +115,11 @@
 #[cfg(all(feature = "insecure-test-tls", not(debug_assertions)))]
 compile_error!("insecure-test-tls accepts any certificate: for test builds only, never with --release");
 
+/// Every line on the error output cleared of what could be the person's (`sioul_core::logline`).
+macro_rules! eprintln {
+    ($($words:tt)*) => { sioul_core::logline::said(::std::format_args!($($words)*)) };
+}
+
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 #[cfg(target_os = "android")]

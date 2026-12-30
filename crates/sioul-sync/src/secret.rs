@@ -207,7 +207,7 @@ fn held<T>(path: &std::path::Path, wait: std::time::Duration, f: impl FnOnce() -
                 Err(Errno::INTR) => continue,
                 Err(Errno::WOULDBLOCK) if std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(25)),
                 Err(Errno::WOULDBLOCK) => {
-                    eprintln!("sioul: {BUSY} ({}) for {} s: this read or write is given up", path.display(), wait.as_secs_f32());
+                    eprintln!("sioul: {BUSY} ({}) for {} s: this read or write is given up", sioul_core::logline::file(&path), wait.as_secs_f32());
                     return Err(Busy);
                 }
                 Err(_) => break false,
@@ -215,7 +215,7 @@ fn held<T>(path: &std::path::Path, wait: std::time::Duration, f: impl FnOnce() -
         },
     };
     if !locked {
-        eprintln!("sioul: the keyring's lock could not be taken ({}): its secret read or written without it", path.display());
+        eprintln!("sioul: the keyring's lock could not be taken ({}): its secret read or written without it", sioul_core::logline::file(&path));
     }
     struct Release;
     impl Drop for Release {

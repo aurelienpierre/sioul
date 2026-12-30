@@ -100,7 +100,7 @@ public class HomeCard extends AppWidgetProvider
                 else
                     super.onReceive(context, intent);
             } catch (RuntimeException e) {
-                Log.e(DoseAlarms.TAG, "Home card: a broadcast not handled", e);
+                Log.e(DoseAlarms.TAG, "Home card: a broadcast not handled", Plain.of(e));
             } finally {
                 main.removeCallbacks(letGo);
                 letGo.run();
@@ -186,14 +186,14 @@ public class HomeCard extends AppWidgetProvider
                 Bundle options = manager.getAppWidgetOptions(id);
                 manager.updateAppWidget(id, ALL.equals(kind) ? HomeCardToday.views(context, lines, options) : views(context, kind, id));
             } catch (RuntimeException e) {
-                Log.e(DoseAlarms.TAG, "Home card: not drawn", e);
+                Log.e(DoseAlarms.TAG, "Home card: not drawn", Plain.of(e));
             }
         }
         if (!ALL.equals(kind)) {
             try {
                 manager.notifyAppWidgetViewDataChanged(ids, R.id.sioul_home_card_list);
             } catch (RuntimeException e) {
-                Log.e(DoseAlarms.TAG, "Home card: its list not read again", e);
+                Log.e(DoseAlarms.TAG, "Home card: its list not read again", Plain.of(e));
             }
         }
         schedule(context, Math.min(lines.next, HomeCardRows.nextChange(card, now)));

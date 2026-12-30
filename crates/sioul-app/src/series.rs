@@ -127,8 +127,8 @@ fn round(why: &str) -> usize {
             let Some(new) = series::keep(&text, &days, from, to, &zone) else { continue };
             match vdir::write_item(&item, &new) {
                 Ok(()) => changed += 1,
-                // Said by its file's name alone, and why it was refused (a calendar you only read).
-                Err(e) => eprintln!("series ({why}): {}: {e}", item.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+                // Said by its folder's place alone, and why it was refused (a calendar you only read).
+                Err(e) => eprintln!("series ({why}): {}: {e}", sioul_core::logline::file(&item)),
             }
         }
     }

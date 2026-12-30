@@ -64,7 +64,7 @@ pub(crate) fn set(qt: &QtThread, shared: &Arc<Shared>, place: &str, counts: bool
         let (qt, place) = (qt.clone(), place.to_string());
         crate::spawn_named("busytime", move || {
             if let Err(problem) = push(&load_config(), &place) {
-                eprintln!("sioul: busy time: {place}: {problem}");
+                eprintln!("sioul: busy time: a calendar: {problem}");
                 crate::backend::set_status(&qt, say("agenda-busy-not-yet", &[]));
             }
             let _ = qt.queue(|mut sioul| sioul.as_mut().agendas_changed());
@@ -136,7 +136,7 @@ pub(crate) fn keep_account(account: &str) {
                 }
             }
             Err(problem) => {
-                eprintln!("sioul: busy time: {place}: {problem}");
+                eprintln!("sioul: busy time: a calendar: {problem}");
                 if let Ok(mut tried) = TRIED.lock() {
                     tried.insert(place.clone(), now);
                 }

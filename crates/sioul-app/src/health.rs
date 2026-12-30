@@ -2230,7 +2230,7 @@ pub(crate) fn show_health(qt: &QtThread, shared: &Arc<Shared>) {
         let (view, missed, needs, today, cards) = views(&shared.hours, &crate::mail::hidden_pim(shared));
         let (marks, read_at) = (dose_marks_json(&today, &TimeZone::system()), shown_read_at(&today));
         if cfg!(target_os = "android") {
-            eprintln!("sioul: health: {} medicines, {} prescriptions", load().medicines.len(), load().prescriptions.len());
+            eprintln!("sioul: health: its views made");
         }
         let _ = qt.queue(move |mut sioul| {
             sioul.as_mut().set_health_view(QString::from(&view));

@@ -468,12 +468,12 @@ pub fn running_read_in(dir: &Path) -> Result<Option<Running>, String> {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
-            eprintln!("sioul: the time running: {}: {e}", path.display());
+            eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
             return Err(UNREAD.into());
         }
     };
     toml::from_str(&text).map(Some).map_err(|e| {
-        eprintln!("sioul: the time running: {}: {e}", path.display());
+        eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
         UNREAD.to_string()
     })
 }
@@ -500,7 +500,7 @@ pub fn set_aside_unread_in(dir: &Path, now: i64) -> Result<Option<PathBuf>, Stri
             // Read, but no text: bytes that do not parse either.
             Err(e) if e.kind() == std::io::ErrorKind::InvalidData => None,
             Err(e) => {
-                eprintln!("sioul: the time running: {}: {e}", path.display());
+                eprintln!("sioul: the time running: {}: {e}", crate::logline::file(&path));
                 return Err(UNREAD.into());
             }
         };

@@ -321,7 +321,7 @@ pub(crate) fn ask_due_at(records: &str, serving: &str, path: &Path, today: jiff:
                     stepped.answered += 1;
                 }
                 Err(e) => {
-                    eprintln!("sioul: public services' hours: {}: {e}", question.sent());
+                    eprintln!("sioul: public services' hours: {e}");
                     book.failed_today(&question, today);
                     stepped.failed += 1;
                 }

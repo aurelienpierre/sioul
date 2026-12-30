@@ -162,7 +162,7 @@ fn say(what: &str, folder: &str) {
     let seen = said.entry(place.clone()).or_default();
     *seen += 1;
     if *seen == 1 {
-        eprintln!("sioul-store: the window's thread {place}");
+        eprintln!("sioul-store: the window's thread {}", place);
     }
 }
 
