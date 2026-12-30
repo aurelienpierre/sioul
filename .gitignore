@@ -22,6 +22,10 @@ venv/
 *.pem
 *.key
 *.p12
+# Public certificates, and the keys of invented people that S/MIME's tests read.
+!crates/sioul-core/data/email-authorities.pem
+!crates/sioul-core/tests/fixtures/smime/**/*.pem
+!crates/sioul-core/tests/fixtures/smime/own/*.p12
 client_secret*.json
 # What packaging writes inside the tree.
 /build/
