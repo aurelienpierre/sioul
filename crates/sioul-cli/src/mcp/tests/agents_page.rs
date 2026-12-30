@@ -54,6 +54,9 @@ fn a_type_s_row_decides_its_tools() {
     for gone in ["draft_reply", "draft_message", "search_notes", "read_note", "add_note", "meal_now"] {
         assert!(!listed.iter().any(|n| n == gone), "{gone} not listed: {listed:?}");
     }
+    // The resources follow: a note's is not listed, a message's is.
+    let templates = super::ask(&mut page, "resources/templates/list", json!({})).to_string();
+    assert!(!templates.contains("sioul:note/") && templates.contains("mid:"), "{templates}");
     let kept = refused(&mut page, "read_note", json!({ "note": "sioul:note/notes/letters.md" }));
     assert!(kept.contains("“Notes” is kept from agents") && kept.contains("Settings ▸ AI agents"), "{kept}");
     let read_only = refused(&mut page, "draft_reply", json!({ "message": "mid:letter-1@housing.example", "body": "Thank you." }));

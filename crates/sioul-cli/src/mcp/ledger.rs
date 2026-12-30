@@ -3,11 +3,11 @@
 
 //! The budgets' file, record by record, for agents (the standing rule of 12
 //! December 2026; docs/mcp.md, "Every field"): budgets, recurring payments,
-//! reserves and bank accounts, each read whole (`money_records`, every
+//! reserves, bank accounts and the rules for their movements, each read whole (`money_records`, every
 //! field of its table, `sioul_core::fields`), changed (`update_money_record`)
 //! or made (`add_money_record`) through the writers the window's cards use:
 //! `budget::save_budget`, `budget::change_preset` and `record_preset`,
-//! `accounts::save_reserve`, `accounts::save_bank_account`. Each write is
+//! `accounts::save_reserve`, `accounts::save_bank_account`, `accounts::save_split`. Each write is
 //! said in the window with Undo. These are records, never payments: nothing
 //! moves money.
 //!
@@ -31,7 +31,7 @@ use sioul_core::links::{self, Kind, Loaded};
 use std::path::PathBuf;
 
 /// The records of the budgets' file: each kind's table, its list in the file, and its words.
-pub(super) const KINDS: &[(&str, &str, &str)] = &[("budget", "budget", "budget"), ("recurring", "preset", "recurring payment"), ("reserve", "reserve", "reserve"), ("money-account", "bank_account", "bank account")];
+pub(super) const KINDS: &[(&str, &str, &str)] = &[("budget", "budget", "budget"), ("recurring", "preset", "recurring payment"), ("reserve", "reserve", "reserve"), ("money-account", "bank_account", "bank account"), ("bank-rule", "split", "bank rule")];
 
 /// The budgets' file as an agent may reach it.
 struct Opened {
@@ -75,8 +75,27 @@ impl Opened {
             "recurring" => self.file.presets.get(at).is_some_and(|p| self.open.contains(&p.budget) && self.consent.allows_projects(projects_in(&p.links).iter().map(String::as_str))),
             "reserve" => self.file.reserves.get(at).is_some_and(|r| self.consent.allows_projects(projects_in(&r.links).iter().map(String::as_str))),
             "money-account" => self.file.bank_accounts.get(at).is_some_and(|a| self.consent.allows_projects(projects_in(&a.links).iter().map(String::as_str))),
+            // By its ends: the budget it fills, the reserve, the bank accounts it names, each open.
+            "bank-rule" => self.file.splits.get(at).is_some_and(|r| {
+                let account = |id: &str| self.file.bank_accounts.iter().position(|a| a.id == id).is_none_or(|at| self.shows("money-account", at));
+                (r.account.is_empty() || account(&r.account)) && r.transfer.as_deref().is_none_or(account) && self.opens(&rule_to(r))
+            }),
             _ => false,
         }
+    }
+
+    /// Whether where a bank rule sends a movement (`budget:<id>`…) is open to
+    /// agents; an end the file no longer holds hides nothing.
+    fn opens(&self, to: &str) -> bool {
+        let (kind, id) = to.split_once(':').unwrap_or_default();
+        let place = match kind {
+            "budget" => ("budget", self.file.budgets.iter().position(|b| b.id == id)),
+            "preset" => ("recurring", self.file.presets.iter().position(|p| p.id.as_deref() == Some(id))),
+            "reserve" => ("reserve", self.file.reserves.iter().position(|r| r.id == id)),
+            "transfer" => ("money-account", self.file.bank_accounts.iter().position(|a| a.id == id)),
+            _ => return true,
+        };
+        place.1.is_none_or(|at| self.shows(place.0, at))
     }
 
     /// A record's key: its id, else (a recurring payment an older Sioul wrote) `#<place>`.
@@ -85,6 +104,7 @@ impl Opened {
             "recurring" => sioul_core::movements::preset_key(&self.file, at),
             "budget" => self.file.budgets.get(at).map(|b| b.id.clone()).unwrap_or_default(),
             "reserve" => self.file.reserves.get(at).map(|r| r.id.clone()).unwrap_or_default(),
+            "bank-rule" => self.file.splits.get(at).map(|r| if r.id.is_empty() { format!("#{at}") } else { r.id.clone() }).unwrap_or_default(),
             _ => self.file.bank_accounts.get(at).map(|a| a.id.clone()).unwrap_or_default(),
         }
     }
@@ -95,6 +115,7 @@ impl Opened {
             "budget" => self.file.budgets.len(),
             "recurring" => self.file.presets.len(),
             "reserve" => self.file.reserves.len(),
+            "bank-rule" => self.file.splits.len(),
             _ => self.file.bank_accounts.len(),
         };
         let words = words_of(kind);
@@ -103,6 +124,23 @@ impl Opened {
             Some(_) => Err(access::kept(&format!("This {words}"))),
             None => Err(format!("No {words} “{}” here: money_records gives them, each by its id.", one_line(key))),
         }
+    }
+}
+
+/// Where a bank rule sends a movement, as its card writes it (`accounts::SplitEdit::to`).
+fn rule_to(rule: &budget::Split) -> String {
+    [("budget", &rule.budget), ("preset", &rule.preset), ("reserve", &rule.reserve), ("transfer", &rule.transfer)].into_iter().find_map(|(kind, id)| id.as_ref().map(|id| format!("{kind}:{id}"))).unwrap_or_default()
+}
+
+/// What a record is called in a line: its label, its title, a bank rule's words or where it goes.
+fn name_of(kind: &str, record: &Map<String, Value>) -> String {
+    match kind {
+        "recurring" => text_at(record, "label"),
+        "bank-rule" => {
+            let words = texts_at(record, "words").unwrap_or_default().join(", ");
+            if words.is_empty() { text_at(record, "to") } else { words }
+        }
+        _ => text_at(record, "title"),
     }
 }
 
@@ -177,6 +215,12 @@ fn record(o: &Opened, kind: &str, at: usize, bank: &sioul_core::bank::Bank, mask
         "reserve" => {
             let status = o.file.reserve_status(&o.file.reserves[at], today);
             out.insert("status".into(), json!({ "balance_now": units(status.balance_now), "year_end": units(status.year_end), "months_left": status.months_left }));
+            let covers: Vec<Value> = o.file.covers.iter().filter(|c| c.reserve == o.file.reserves[at].id && o.open.contains(&c.budget)).map(|c| json!({ "budget": c.budget, "sweep": c.sweep })).collect();
+            out.insert("covers".into(), json!(covers));
+        }
+        "bank-rule" => {
+            out.insert("to".into(), json!(rule_to(&o.file.splits[at])));
+            out.insert("place".into(), json!(at + 1));
         }
         _ => {
             let account = &o.file.bank_accounts[at];
@@ -205,7 +249,7 @@ pub fn money_records(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(kind) = &asked
         && !KINDS.iter().any(|(k, _, _)| k == kind)
     {
-        return Err(format!("“kind” is budget, recurring, reserve or money-account, not “{}”.", one_line(kind)));
+        return Err(format!("“kind” is budget, recurring, reserve, money-account or bank-rule, not “{}”.", one_line(kind)));
     }
     let only = args.text("id")?;
     let bank = bank_of(s);
@@ -224,7 +268,7 @@ pub fn money_records(s: &Session, args: &Args) -> Result<Answer, String> {
                 continue;
             }
             let fields = record(&o, kind, at, &bank, mask::of(s));
-            let name = fields.get("title").or_else(|| fields.get("label")).and_then(Value::as_str).unwrap_or_default().to_string();
+            let name = name_of(kind, &fields);
             lines.push(format!("{words} {} <{key}>", one_line(&name)));
             out.push(json!({ "kind": kind, "id": key, "fields": fields }));
         }
@@ -411,6 +455,7 @@ fn write(s: &Session, o: &Opened, kind: &str, key: &str, merged: &Map<String, Va
             };
             sioul_core::accounts::save_reserve(&o.path, key, &edit, sioul_core::zone::now().date())
         }
+        "bank-rule" => write_rule(o, key, merged),
         _ => {
             let ties = texts_at(merged, "links")?;
             ties_checked(o, &ties)?;
@@ -436,10 +481,57 @@ fn write(s: &Session, o: &Opened, kind: &str, key: &str, merged: &Map<String, Va
     }
 }
 
+/// A bank rule written, as its account's card writes one: each end there and
+/// open to agents. Returns its id, given now to a rule an older Sioul made.
+fn write_rule(o: &Opened, key: &str, merged: &Map<String, Value>) -> Result<String, String> {
+    use sioul_core::accounts::{SplitEdit, SplitShown, save_split};
+    let (account, direction, to) = (text_at(merged, "account"), text_at(merged, "direction"), text_at(merged, "to"));
+    let words = texts_at(merged, "words")?;
+    if !matches!(direction.as_str(), "" | "credit" | "debit") {
+        return Err(format!("“direction” is credit, debit or \"\", not “{}”.", one_line(&direction)));
+    }
+    if words.is_empty() && direction.is_empty() {
+        return Err("A bank rule needs words, or a direction: without either it would take every movement.".into());
+    }
+    let ends = if account.is_empty() { vec![to.clone()] } else { vec![to.clone(), format!("transfer:{account}")] };
+    for end in &ends {
+        let (kind, id) = end.split_once(':').unwrap_or_default();
+        let there = match kind {
+            "budget" => o.file.budgets.iter().any(|b| b.id == id),
+            "preset" => !id.is_empty() && o.file.presets.iter().any(|p| p.id.as_deref() == Some(id)),
+            "reserve" => o.file.reserves.iter().any(|r| r.id == id),
+            "transfer" => o.file.bank_accounts.iter().any(|a| a.id == id),
+            _ => return Err("“to” is budget:<id>, preset:<id>, reserve:<id> or transfer:<id>, the ids as money_records gives them.".into()),
+        };
+        if !there {
+            return Err(format!("No such record “{}”: money_records gives them, each by its id.", one_line(id)));
+        }
+        if !o.opens(end) {
+            return Err(access::kept("What this rule names"));
+        }
+    }
+    let at = if key.is_empty() { None } else { Some(o.find("bank-rule", key)?) };
+    let shown = at.and_then(|at| o.file.splits.get(at).map(|r| (at, r))).map(|(at, r)| SplitShown {
+        id: r.id.clone(),
+        place: at,
+        words: r.words.clone(),
+        direction: r.direction.map_or("", |d| if d == budget::Direction::Credit { "credit" } else { "debit" }).into(),
+        to: rule_to(r),
+    });
+    save_split(&o.path, shown.as_ref(), &SplitEdit { account, words, direction, to })?;
+    if let Some(shown) = shown.filter(|s| !s.id.is_empty()) {
+        return Ok(shown.id);
+    }
+    // Its new id: the only one the file did not hold.
+    let root = o.path.parent().ok_or("The budgets' file has no folder.")?;
+    let now = Ledger::load(root)?;
+    now.splits.iter().map(|r| r.id.clone()).find(|id| !id.is_empty() && !o.file.splits.iter().any(|r| r.id == *id)).ok_or_else(|| "The rule was written, and changed meanwhile: read the rules again.".into())
+}
+
 /// The kind asked, one of `KINDS`.
 fn kind_of(args: &Args) -> Result<String, String> {
     let kind = args.needed("kind")?;
-    if KINDS.iter().any(|(k, _, _)| *k == kind) { Ok(kind) } else { Err(format!("“kind” is budget, recurring, reserve or money-account, not “{}”.", one_line(&kind))) }
+    if KINDS.iter().any(|(k, _, _)| *k == kind) { Ok(kind) } else { Err(format!("“kind” is budget, recurring, reserve, money-account or bank-rule, not “{}”.", one_line(&kind))) }
 }
 
 /// The window's line for a record made or changed.
@@ -451,6 +543,8 @@ fn window_line(s: &Session, kind: &str, made: bool, name: &str) -> String {
         ("recurring", false) => "agent-recurring-changed",
         ("reserve", true) => "agent-reserve-made",
         ("reserve", false) => "agent-reserve-changed",
+        ("bank-rule", true) => "agent-bank-rule-made",
+        ("bank-rule", false) => "agent-bank-rule-changed",
         (_, true) => "agent-bank-account-made",
         (_, false) => "agent-bank-account-changed",
     };
@@ -479,7 +573,7 @@ pub fn update_money_record(s: &Session, args: &Args) -> Result<Answer, String> {
     let before = crate::files::read_to_string(&o.path).ok();
     let written = write(s, &o, &kind, &key, &merged, &changed)?;
     let change = FileChange::of(&o.path, before);
-    let name = text_at(&merged, if kind == "recurring" { "label" } else { "title" });
+    let name = name_of(&kind, &merged);
     let line = window_line(s, &kind, false, &name);
     if change.before != change.after {
         say_in_window(line.clone(), vec![change]);
@@ -504,9 +598,13 @@ pub fn add_money_record(s: &Session, args: &Args) -> Result<Answer, String> {
         Value::Object(map) => map,
         _ => Map::new(),
     };
-    let name = text_at(&merged, if kind == "recurring" { "label" } else { "title" });
+    let name = name_of(&kind, &merged);
     if name.is_empty() {
-        return Err(format!("A {} needs a {}.", words_of(&kind), if kind == "recurring" { "label" } else { "title" }));
+        return Err(format!("A {} needs {}.", words_of(&kind), match kind.as_str() {
+            "recurring" => "a label",
+            "bank-rule" => "words, or a direction, and “to”: where such a movement counts",
+            _ => "a title",
+        }));
     }
     let before = crate::files::read_to_string(&o.path).ok();
     let written = write(s, &o, &kind, "", &merged, &changed)?;

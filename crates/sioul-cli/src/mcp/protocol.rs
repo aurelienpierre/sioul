@@ -250,7 +250,9 @@ impl Server {
             "tools/list" => Ok(json!({ "tools": self.offered().map(tools::listing).collect::<Vec<_>>() })),
             "tools/call" => self.call(params),
             "resources/list" => {
-                let mut resources: Vec<Value> = RESOURCES.iter().map(Resource::listing).collect();
+                // Those a closed row keeps are not listed, as their tool is not (`offered`).
+                let open: Vec<&str> = self.offered().map(|t| t.name).collect();
+                let mut resources: Vec<Value> = RESOURCES.iter().filter(|r| open.contains(&r.tool)).map(Resource::listing).collect();
                 resources.push(json!({
                     "uri": super::docs::INDEX_URI,
                     "name": "documentation-index",
@@ -281,7 +283,10 @@ impl Server {
                 }));
                 Ok(json!({ "resources": resources }))
             }
-            "resources/templates/list" => Ok(json!({ "resourceTemplates": TEMPLATES.iter().map(Template::listing).collect::<Vec<_>>() })),
+            "resources/templates/list" => {
+                let open: Vec<&str> = self.offered().map(|t| t.name).collect();
+                Ok(json!({ "resourceTemplates": TEMPLATES.iter().filter(|t| open.contains(&t.tool)).map(Template::listing).collect::<Vec<_>>() }))
+            }
             "resources/read" => self.read_resource(params),
             // `initialized`, `cancelled`: nothing to do, nothing to answer.
             m if m.starts_with("notifications/") => Ok(json!({})),

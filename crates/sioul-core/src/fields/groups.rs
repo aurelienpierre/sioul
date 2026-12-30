@@ -253,13 +253,19 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "reserve",
         &[
-            group("what", WHAT, &["id", "title", "balance", "as_of", "floor", "delay_days", "links", "status"]),
+            group("what", WHAT, &["id", "title", "balance", "as_of", "floor", "delay_days", "links", "status", "covers"]),
         ],
     ),
     (
         "money-account",
         &[
             group("what", WHAT, &["id", "title", "kind", "fills", "floor", "topped_up_by", "exports", "links", "balance"]),
+        ],
+    ),
+    (
+        "bank-rule",
+        &[
+            group("what", WHAT, &["id", "account", "words", "direction", "to", "place"]),
         ],
     ),
     (
@@ -474,6 +480,7 @@ mod tests {
             ("recurring", "A recurring payment's fields"),
             ("reserve", "A reserve's fields"),
             ("money-account", "A bank account's fields"),
+            ("bank-rule", "A bank rule's fields"),
             ("movement", "A movement's fields"),
             ("invoice", "An invoice's fields"),
             ("client", "A client's fields"),

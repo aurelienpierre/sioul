@@ -372,6 +372,7 @@ const MONEY_RECORDS: &[(&str, &str, &str)] = &[
     ("recurring", "budget::PresetEdit", "budget::Preset"),
     ("reserve", "accounts::ReserveEdit", "budget::Reserve"),
     ("money-account", "accounts::BankAccountEdit", "budget::BankAccount"),
+    ("bank-rule", "accounts::SplitEdit", "budget::Split"),
     ("invoice", "invoice::record::Invoice", "invoice::record::Invoice"),
     ("client", "clients::record::Client", "clients::record::Client"),
     ("rule", "wiring::store::Rule", "wiring::store::Rule"),

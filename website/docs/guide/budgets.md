@@ -217,7 +217,7 @@ Your bank's site can be kept in [Sites](sites.md): Sioul fills your login from B
 
 ### With an AI agent {#with-an-ai-agent}
 
-If you connect an AI agent ([Using an AI agent](ai-agent.md)), it can read what this page says: each account's sentences, each budget in words, what is coming and the reserves, every movement and the mail about money, in the budgets you opened to it; and your books, the payments of the projects and budgets you opened to it only, the thresholds only when nothing is kept from it. It reads your contracts too (with whom, when each renews, its notice, what it covers; never your number with them), while things in no project are open to it. When you ask, it can write, change or remove a movement as the window does, each said in the window with **Undo**; these are records, never payments: it cannot move money, and it sees account numbers masked.
+If you connect an AI agent ([Using an AI agent](ai-agent.md)), it can read what this page says: each account's sentences, each budget in words, what is coming and the reserves, every movement and the mail about money, in the budgets you opened to it; and your books, the payments of the projects and budgets you opened to it only, the thresholds only when nothing is kept from it. It reads your contracts too (with whom, when each renews, its notice, what it covers; never your number with them), while things in no project are open to it. When you ask, it can write, change or remove a movement as the window does, each said in the window with **Undo**, and add or change the rules that say in which budget a bank account's movements count; these are records, never payments: it cannot move money, and it sees account numbers masked.
 
 ## Why it works this way {#why-it-works-this-way}
 

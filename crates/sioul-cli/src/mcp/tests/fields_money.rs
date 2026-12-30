@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 use sioul_core::fields;
 
 /// The types this file guards (`fields::table`), beside `tests/fields.rs`'s.
-pub(super) const GUARDED: &[&str] = &["budget", "recurring", "reserve", "money-account", "movement", "invoice", "client", "rule", "setting"];
+pub(super) const GUARDED: &[&str] = &["budget", "recurring", "reserve", "money-account", "bank-rule", "movement", "invoice", "client", "rule", "setting"];
 
 /// A record read through MCP: every field the table gives agents in it, and no other.
 fn complete(fields: &Value, kind: &str) -> Map<String, Value> {
@@ -142,6 +142,26 @@ fn every_field_of_the_money_records_is_read_and_written_through_mcp() {
     assert_eq!(changed["isError"], false, "{changed}");
     reads_as_written(&complete(&records(&mut server, "money-account", Some(&account))[0]["fields"], "money-account"), &written, "money-account");
     every_writable_written("money-account", &written, &[]);
+
+    // A rule for that account's movements, made to the reserve, then sent to the budget.
+    let made = call(&mut server, "add_money_record", json!({ "kind": "bank-rule", "fields": { "words": ["zz guard grocer"], "to": format!("reserve:{reserve}") } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let rule = made["structuredContent"]["id"].as_str().unwrap().to_string();
+    let written = object(json!({ "account": account, "words": ["zz guard grocer", "zz guard baker"], "direction": "debit", "to": format!("budget:{budget}") }));
+    let changed = call(&mut server, "update_money_record", json!({ "kind": "bank-rule", "id": rule, "fields": written }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    reads_as_written(&complete(&records(&mut server, "bank-rule", Some(&rule))[0]["fields"], "bank-rule"), &written, "bank-rule");
+    every_writable_written("bank-rule", &written, &[]);
+    for (fields, why) in [
+        (json!({ "to": "budget:zeugma" }), "kept from agents"),
+        (json!({ "to": "budget:none-such" }), "No such record"),
+        (json!({ "to": "elsewhere" }), "“to” is"),
+        (json!({ "words": [], "direction": "" }), "needs words"),
+    ] {
+        let refused = call(&mut server, "update_money_record", json!({ "kind": "bank-rule", "id": rule, "fields": fields }));
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{fields}: {refused}");
+    }
+    assert!(said_about("zz guard grocer, zz guard baker").put_back(), "Undo");
     let closed = call(&mut server, "update_money_record", json!({ "kind": "money-account", "id": account, "fields": { "fills": ["zeugma"] } }));
     assert!(closed["isError"] == true && text(&closed).contains("kept from agents"), "{closed}");
     let unknown = call(&mut server, "update_money_record", json!({ "kind": "money-account", "id": account, "fields": { "colour": "red" } }));

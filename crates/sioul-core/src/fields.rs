@@ -74,7 +74,7 @@ pub struct Field {
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
     "task", "event", "routine", "reminder", "project", "time", "timer", "background", "background-stretch", "link", "calendar", "contact", "person", "message", "draft", "text", "text-draft", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
-    "movement", "invoice", "external-invoice", "client", "rule", "setting", "recurring", "reserve",
+    "movement", "invoice", "external-invoice", "client", "rule", "setting", "recurring", "reserve", "bank-rule",
 ];
 
 /// The types without a table yet, each with the step of the plan that brings
@@ -696,6 +696,7 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
         "recurring" => Some((RECURRING_FORM, RECURRING_FACTS, &[])),
         "reserve" => Some((RESERVE_FORM, RESERVE_FACTS, &[])),
         "money-account" => Some((ACCOUNT_FORM, ACCOUNT_FACTS, &[])),
+        "bank-rule" => Some((BANK_RULE_FORM, BANK_RULE_FACTS, BANK_RULE_READ_AS)),
         "invoice" => Some((INVOICE_FORM, INVOICE_FACTS, &[])),
         "client" => Some((CLIENT_FORM, CLIENT_FACTS, &[])),
         "rule" => Some((RULE_FORM, RULE_FACTS, &[])),
@@ -850,7 +851,23 @@ const RESERVE_FORM: &[FormRule] = &[
 const RESERVE_FACTS: &[Fact] = &[
     ("id", ReadOnly, "String", "Its id: the budgets it covers and the bank accounts it tops up name it by it.", "Made once from its title when it is added.", ""),
     ("status", ReadOnly, "ReserveStatus", "Its balance now and how long it lasts, as the budgets' page says it.", "Computed from its balance, its day and the transfers since.", ""),
+    ("covers", ReadOnly, "Vec<Cover>", "The budgets whose shortfall it covers at the end of each period, each {budget, sweep}; sweep: their surplus goes back into it.", "Written in the budgets' file by hand: no card of the window writes it.", ""),
 ];
+
+/// A rule for a bank account's movements (`[[split]]`), as its account's card writes one.
+const BANK_RULE_FORM: &[FormRule] = &[
+    ("account", ReadWrite, "", "The bank account whose movements it reads, by its id; \"\" for all."),
+    ("words", ReadWrite, "", "Whole: any of them in a movement's label, case and accents aside. None: every movement of its direction."),
+    ("direction", ReadWrite, "", "credit (money in), debit (money out), or \"\" either; one of the two when it has no words."),
+    ("to", ReadWrite, "", "Where such a movement counts: budget:<id>, preset:<a recurring payment's id>, reserve:<id>, or transfer:<a bank account's id>, in no budget."),
+];
+
+const BANK_RULE_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id; \"\" for a rule an older Sioul made, until it is changed or shared.", "Made once when it is added.", ""),
+    ("place", ReadOnly, "usize", "Its place among the rules, from 1: the first that holds decides.", "A rule made goes last.", ""),
+];
+
+const BANK_RULE_READ_AS: &[(&str, &str)] = &[("budget", "to"), ("preset", "to"), ("reserve", "to"), ("transfer", "to")];
 
 const ACCOUNT_FORM: &[FormRule] = &[
     ("kind", ReadWrite, "", "bank, paypal, stripe, other, or a processor Sioul knows (presets/processors.json); \"\" a bank."),
@@ -1642,7 +1659,7 @@ mod tests {
     }
 
     /// Money's records, clients and rules (step 6 of the plan of 12 December 2026).
-    const STEP_6: [&str; 7] = ["budget", "recurring", "reserve", "money-account", "invoice", "client", "rule"];
+    const STEP_6: [&str; 8] = ["budget", "recurring", "reserve", "money-account", "bank-rule", "invoice", "client", "rule"];
 
     /// Each step-6 record's table holds every field of its structs once; no
     /// rule names a field gone; each field read only or internal says why;
@@ -1699,7 +1716,7 @@ mod tests {
         assert!(!writable("client").contains(&"kept_from_agents".to_string()) && readable("client").contains(&"kept_from_agents".to_string()));
         assert!(!readable("client").contains(&"generation".to_string()), "the store's handle: internal");
         assert!(!writable("rule").contains(&"on".to_string()), "a rule's switch: the person's until step 9 opens it");
-        for kind in ["budget", "recurring", "reserve", "money-account", "movement"] {
+        for kind in ["budget", "recurring", "reserve", "money-account", "bank-rule", "movement"] {
             assert!(!writable(kind).is_empty(), "{kind}");
         }
         assert!(!writable("budget").contains(&"id".to_string()) && writable("budget").contains(&"since".to_string()) && writable("budget").contains(&"links".to_string()));
@@ -1732,6 +1749,7 @@ mod tests {
             ("recurring", "#### A recurring payment's fields"),
             ("reserve", "#### A reserve's fields"),
             ("money-account", "#### A bank account's fields"),
+            ("bank-rule", "#### A bank rule's fields"),
             ("movement", "#### A movement's fields"),
             ("invoice", "#### An invoice's fields"),
             ("client", "#### A client's fields"),

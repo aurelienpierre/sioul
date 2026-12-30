@@ -1152,14 +1152,14 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "money_records",
         title: "Budgets, recurring payments, reserves, bank accounts",
-        description: "The records of the budgets' file, each with the essential, and its fields in `fields`, by the `groups` asked for (a reserve and a bank account whole), as its card in Money holds it: budgets, recurring payments, reserves and bank accounts, with where each stands. `kind` and `id` narrow it. Read-only. What is kept from agents is left out and counted.",
+        description: "The records of the budgets' file, each with the essential, and its fields in `fields`, by the `groups` asked for (a reserve, a bank account and a bank rule whole), as its card in Money holds it: budgets, recurring payments, reserves, bank accounts, and the rules that say where a bank account's movements count, with where each stands. `kind` and `id` narrow it. Read-only. What is kept from agents is left out and counted.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account"], "description": "One kind of record; all by default." },
+                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account", "bank-rule"], "description": "One kind of record; all by default." },
                     "id": { "type": "string", "description": "One record, by its id (a recurring payment an older Sioul wrote without one: #<its place>)." }
                 }),
                 &[],
@@ -2668,7 +2668,7 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account"], "description": "What kind of record." },
+                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account", "bank-rule"], "description": "What kind of record." },
                     "id": { "type": "string", "description": "Its id, as money_records gives it." },
                     "fields": ledger::schema()
                 }),
@@ -2687,7 +2687,7 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account"], "description": "What kind of record." },
+                    "kind": { "type": "string", "enum": ["budget", "recurring", "reserve", "money-account", "bank-rule"], "description": "What kind of record." },
                     "fields": ledger::schema()
                 }),
                 &["kind", "fields"],
