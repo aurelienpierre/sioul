@@ -3095,10 +3095,14 @@ impl Windows {
         self.exchange(c, true, None)
     }
 
-    /// Exchanges until one has nothing to do: that one, and the last that ran whole.
-    fn settle(&self, c: &Computer) -> (Outcome, Outcome) {
-        // Its look for the sealed files made now, not in the middle of what follows.
+    /// Eleven minutes on: each device's look for the sealed files is due, and
+    /// a note gone since before counts as taken out (`EMPTIED_WAIT`).
+    fn later(&self) {
         self.now.set(self.now.get() + 11 * MINUTE);
+    }
+
+    /// Exchanges until one has nothing to do: that one, and the one before it.
+    fn settle(&self, c: &Computer) -> (Outcome, Outcome) {
         let mut last = self.turn(c);
         for _ in 0..5 {
             let next = self.turn(c);
@@ -3138,12 +3142,17 @@ fn a_window_s_exchange_with_nothing_new_is_passed_over_and_hides_no_change() {
     w.turn(desk);
     w.turn(phone);
     assert_eq!(w.note(phone, "admin/lease.md"), "the lease\n");
+    // Both due at the same time, so that nothing falls due in the middle of what follows:
+    // an exchange that runs whole there runs for the change made.
     let settle = || {
+        w.later();
         w.settle(desk);
         w.settle(phone);
     };
     settle();
+    w.later();
     let (idle, last) = w.settle(phone);
+    assert!(!last.quiet, "one that ran whole");
     assert_eq!(said(&idle), said(&last));
     assert_eq!((idle.sent, idle.received, idle.written.len()), (0, 0, 0));
     let kept = memory_stamps_of(phone);
@@ -3175,10 +3184,21 @@ fn a_window_s_exchange_with_nothing_new_is_passed_over_and_hides_no_change() {
     settle();
     std::fs::rename(w.notes(desk).join("plan.md"), w.notes(desk).join("plans.md")).unwrap();
     across("a note renamed");
+    assert_eq!(w.note(phone, "plans.md"), "the plan\n");
+    // Its old name, gone, is held ten minutes (`EMPTIED_WAIT`): no exchange is passed over meanwhile, and it goes then.
+    let gone = |what: &str| {
+        for _ in 0..3 {
+            let held = w.turn(desk);
+            assert!(!held.quiet && held.sent == 0, "{what}, held: {held:?}");
+        }
+        w.later();
+        across(what);
+    };
+    gone("the old name of a note renamed");
     assert_eq!((w.note(phone, "plans.md"), w.note(phone, "plan.md")), ("the plan\n".to_string(), String::new()));
     settle();
     std::fs::remove_file(w.notes(desk).join("admin/deposit.md")).unwrap();
-    across("a note taken out");
+    gone("a note taken out");
     assert_eq!(w.note(phone, "admin/deposit.md"), "");
     // Written in place, its folder told by the watch: at once. Untold: at the next whole listing, as ever.
     settle();
@@ -3239,6 +3259,7 @@ fn a_name_clash_stays_said_by_the_exchanges_passed_over() {
     w.turn(desk);
     w.turn(phone);
     let (idle, last) = w.settle(phone);
+    assert!(!last.quiet, "one that ran whole");
     assert_eq!(idle.problems.iter().filter(|p| p.starts_with("share-name-clash:")).count(), 1, "{idle:?}");
     assert_eq!((idle.pending, said(&idle)), (1, said(&last)));
     w.done();
@@ -3295,24 +3316,26 @@ fn a_window_s_quiet_exchange_is_the_same_as_a_whole_one() {
             let (d, n) = (rng.below(2) as usize, rng.below(6));
             match rng.below(100) {
                 // A note made or saved, or taken out.
-                0..=9 => {
+                0..=5 => {
                     let gone = rng.below(4) == 0;
                     for w in 0..2 {
                         let at = notes(w, d).join(if n % 2 == 0 { "admin" } else { "" }).join(format!("note-{n}.md"));
                         // Made anew, never written in place: its folder's time says it.
                         let _ = std::fs::remove_file(&at);
                         if !gone {
+                            // An exchange that takes a folder's last note out takes the folder out too.
+                            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
                             std::fs::write(&at, format!("note {n} at step {step}\n")).unwrap();
                         }
                     }
                 }
                 // A setting.
-                10..=14 => {
+                6..=7 => {
                     for w in &worlds {
                         w.devices[d].write("state/health-state.toml", &format!("[taken]\n\"a@{n}\" = {step}\n"));
                     }
                 }
-                15..=19 => now += 11 * MINUTE,
+                8..=11 => now += 11 * MINUTE,
                 _ => {
                     let outs: Vec<Outcome> = (0..2)
                         .map(|w| {
