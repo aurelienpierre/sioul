@@ -181,7 +181,7 @@ fn protocol_words(text: &str) -> String {
 
 /// The names a server may quote when it refuses an item or a request.
 fn of_a_protocol(word: &str) -> bool {
-    const NAMES: [&str; 92] = [
+    const NAMES: [&str; 91] = [
         // iCalendar: its parts, its properties, its parameters and their values.
         "VCALENDAR", "VEVENT", "VTODO", "VJOURNAL", "VFREEBUSY", "VTIMEZONE", "VALARM", "STANDARD", "DAYLIGHT", "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "DUE", "COMPLETED", "CREATED", "LAST-MODIFIED", "SEQUENCE", "STATUS", "SUMMARY", "DESCRIPTION", "LOCATION", "GEO",
         "CLASS", "TRANSP", "PRIORITY", "PERCENT-COMPLETE", "RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID", "ORGANIZER", "ATTENDEE", "ATTACH", "CATEGORIES", "RELATED-TO", "CONTACT", "URL", "TRIGGER", "ACTION", "REPEAT", "TZID", "TZOFFSETFROM", "TZOFFSETTO", "TZNAME", "TZURL",
@@ -189,7 +189,7 @@ fn of_a_protocol(word: &str) -> bool {
         // vCard.
         "VCARD", "FN", "N", "NICKNAME", "PHOTO", "BDAY", "ANNIVERSARY", "GENDER", "ADR", "TEL", "EMAIL", "IMPP", "LANG", "TZ", "TITLE", "ROLE", "LOGO", "ORG", "MEMBER", "RELATED", "NOTE", "SOUND", "KEY", "REV",
         // HTTP and WebDAV.
-        "PUT", "PROPFIND", "REPORT", "MKCALENDAR", "PROPPATCH",
+        "PUT", "PROPFIND", "REPORT", "PROPPATCH",
     ];
     // As a protocol writes them: in capitals. `Note` between quotes may be a title.
     NAMES.contains(&word) || (word.len() <= 40 && word.strip_prefix("X-SIOUL-").is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_uppercase() || b == b'-')))

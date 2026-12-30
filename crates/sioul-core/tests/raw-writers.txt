@@ -769,6 +769,9 @@ sioul-core/src/publicservices.rs	save	1	crate::files::write_whole(path, &tempora
 # sioul-core/src/quiet.rs: the hours' overrides (quiet.toml): no item.
 sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.read, self)
 
+# sioul-core/src/issues/mod.rs: the list of what does not work and needs fixing, kept on this device (state): no item.
+sioul-core/src/issues/mod.rs	save	1	crate::filelock::replace(path, text.as_bytes())
+
 # sioul-core/src/refused.rs: the log of items that did not reach their server, kept on this device (state): no item.
 sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 
