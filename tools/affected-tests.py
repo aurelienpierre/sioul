@@ -560,6 +560,9 @@ def plan_for(files: list[str], index: Index, base: str | None, head: str | None)
         if len(parts) >= 3 and parts[0] == "crates" and parts[1] in index.crates:
             index.whole(parts[1], plan, f"{rel}: no Rust file names it, so the whole crate", with_dependents=False)
             continue
+        if rel == "tools/open-store.py":
+            plan.unit("sioul-sync", "lib", "storekey", f"{rel} opens the store these tests make")
+            continue
         if rel.startswith("tools/") or rel.startswith("presets/") or rel.startswith("data/") or rel.startswith("examples/"):
             plan.why.append(f"{rel}: no test reads it")
             continue

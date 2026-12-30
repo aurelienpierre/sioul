@@ -157,7 +157,7 @@ jobs:
           # and failed the update; nothing installed here comes from it.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev mold
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev mold python3-nacl
 
       # The crates Sioul is made of, compiled: saved from main, and from a
       # branch once when main holds none for these versions yet.
@@ -182,6 +182,8 @@ jobs:
           HALF: ${{ matrix.half }}
           SHARD: ${{ matrix.shard }}
           RUSTFLAGS: -Clink-arg=-fuse-ld=mold
+          # tools/open-store.py opens a store the sharing's tests make: PyNaCl must be there.
+          SIOUL_OPEN_STORE_TEST: '1'
         run: |
           python3 tools/affected-tests.py --ci --part tests --half "$HALF" ${SHARD:+--shard "$SHARD"} \
             --cargo-arg=--profile=fast --cargo-arg=--locked ${BASE:---all} ${BASE:+"$GITHUB_SHA"}

@@ -102,6 +102,15 @@ pub(crate) enum StoreCommand {
         /// An empty folder of your own, outside Sioul's folders.
         #[arg(long)]
         to: PathBuf,
+        /// A copied profile rather than this computer's: a home folder (.config/sioul, .local/share/sioul…), or one holding config, data and state. Opened with a way back, asked for; nothing goes into this computer's keyring.
+        #[arg(long, value_name = "FOLDER")]
+        from: Option<PathBuf>,
+        /// The copy opened with its recovery code rather than its passphrase.
+        #[arg(long, requires = "from", conflicts_with = "card")]
+        code: bool,
+        /// The copy opened with your security key rather than its passphrase.
+        #[arg(long, requires = "from")]
+        card: bool,
         /// The clients' files too, each client's records also as a database (records.sqlite) and as tables (CSV).
         #[arg(long)]
         clients: bool,
@@ -195,6 +204,25 @@ fn open(s: &Session) -> Result<Store, String> {
     };
     // n is the store's own (`Store::set_versions`), the same for every process.
     Store::open(&folders, &key, Options::for_profile("cli")).map_err(|e| said(s, "", &e))
+}
+
+/// A copied profile's store, opened with one of its own ways back, asked for:
+/// its passphrase, else `code` or `card`. This computer's keyring is neither
+/// asked nor written.
+fn open_copy(s: &Session, folders: &Folders, code: bool, card: bool) -> Result<Store, String> {
+    let ask = |words: &str| rpassword::prompt_password(s.say(words, &[])).map(zeroize::Zeroizing::new).map_err(|e| e.to_string());
+    let key = if card {
+        storekey::recover_with_card(folders, &ask("store-reopen-pin")?, sioul_sync::securitykey::readers())
+    } else if code {
+        storekey::recover_with_code(folders, &ask("store-reopen-code")?)
+    } else {
+        storekey::recover_with_passphrase(folders, &ask("store-passphrase")?)
+    };
+    let key = key.map_err(|e| match e {
+        KeyError::Missing => s.say("store-from-no-way", &[]),
+        other => key_said(s, &other),
+    })?;
+    Store::open(folders, &key, Options::for_profile("cli")).map_err(|e| said(s, "", &e))
 }
 
 /// What a path needs to be named or written out: a client's file `--clients`, health and the person's own keys `--any`.
@@ -363,7 +391,15 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
         StoreCommand::Unseal { to, any, clients } => unseal(s, &to, any, clients),
         StoreCommand::Reopen { when, code, card } => reopen(s, when.as_deref(), code, card),
         StoreCommand::BringIn { path, any, clients } => bring_in(s, &path, any, clients),
-        StoreCommand::Export { to, clients } => export(s, &to, clients),
+        StoreCommand::Export { to, from: None, clients, .. } => export(s, &Folders::of_profile(), &to, clients, &|| open(s)),
+        StoreCommand::Export { to, from: Some(from), code, card, clients } => {
+            let folders = Folders::copied(&from).ok_or_else(|| s.say("store-from-none", &[("folder", from.display().to_string())]))?;
+            // This computer's own folders are never written into either.
+            if sealed::export::check_folder(&Folders::of_profile(), &to) == Err(sealed::export::Refused::Inside) {
+                return Err(s.say("store-unseal-inside", &[]));
+            }
+            export(s, &folders, &to, clients, &|| open_copy(s, &folders, code, card))
+        }
     }
 }
 
@@ -427,19 +463,18 @@ fn reopen(s: &Session, when: Option<&str>, code: bool, card: bool) -> Result<(),
     Ok(())
 }
 
-/// Every file Sioul keeps written in clear under `to`, in the layout Sioul has
+/// Every file of the profile in `folders` written in clear under `to`, in the layout Sioul has
 /// always used (config/, data/, state/, cache/), each in its standard format:
 /// TOML, iCalendar, vCard, Maildir, JSON, PDF. Health and the person's own
 /// keys go too (it is their copy); a client's file only with `--clients`, its
 /// records then also as a database and as tables (`clientsdb`).
-fn export(s: &Session, to: &Path, clients: bool) -> Result<(), String> {
-    let folders = Folders::of_profile();
-    match sealed::export::check_folder(&folders, to) {
+fn export(s: &Session, folders: &Folders, to: &Path, clients: bool, open: &dyn Fn() -> Result<Store, String>) -> Result<(), String> {
+    match sealed::export::check_folder(folders, to) {
         Err(sealed::export::Refused::Inside) => return Err(s.say("store-unseal-inside", &[])),
         Err(sealed::export::Refused::NotEmpty) => return Err(s.say("store-unseal-not-empty", &[("folder", to.display().to_string())])),
         Ok(()) => {}
     }
-    let store = open(s)?;
+    let store = open()?;
     let done = sealed::export::export_profile(&store, to, clients, &|_, _| {})?;
     let damaged = done.damaged;
     eprintln!("{}", s.say("store-exported", &[("count", done.written.to_string()), ("folder", to.display().to_string())]));
@@ -719,6 +754,33 @@ pub(crate) fn settings(s: &Session, command: SettingsCommand) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A copied profile found by what it holds: a home folder, a folder of
+    /// four, `store.toml`'s second copy alone; anything else is said.
+    #[test]
+    fn a_copied_profile_is_found_and_opened_with_its_way_back() {
+        let base = std::env::temp_dir().join(format!("sioul-export-from-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = Folders { config: base.join("home/.config/sioul"), data: base.join("home/.local/share/sioul"), state: base.join("home/.local/state/sioul"), cache: base.join("home/.cache/sioul") };
+        let key = sealed::RootKey::generate();
+        let store = Store::create(&home, &key, Options::default()).unwrap();
+        store.write(&LogicalPath::new("config/config.toml").unwrap(), b"language = \"fr\"\n", How::default()).unwrap();
+        drop(store);
+        storekey::keep_passphrase_way(&home, &key, "four long words of mine", "").unwrap();
+        assert_eq!(Folders::copied(&base.join("home")), Some(home.clone()));
+        assert_eq!(Folders::copied(&base), None);
+        std::fs::remove_file(home.store_file()).unwrap();
+        let copy = Folders::copied(&base.join("home")).expect("its second copy is enough");
+        let session = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        let opened = || {
+            let key = storekey::recover_with_passphrase(&copy, "four long words of mine").map_err(|e| key_said(&session, &e))?;
+            Store::open(&copy, &key, Options::default()).map_err(|e| said(&session, "", &e))
+        };
+        assert!(export(&session, &copy, &copy.data.join("out"), false, &opened).is_err(), "never inside the copy");
+        export(&session, &copy, &base.join("out"), false, &opened).unwrap();
+        assert_eq!(std::fs::read(base.join("out/config/config.toml")).unwrap(), b"language = \"fr\"\n");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// Review of batch-12-04c, S1: a key's passphrase copied beside it on a
     /// sealed profile never goes out with `export`, and a key set aside with

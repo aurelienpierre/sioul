@@ -84,6 +84,6 @@ Most of what you keep is already outside Sioul:
 
 **What does not hold yet, said plainly:**
 
-- Today, only Sioul opens its sealed files. Their format is written down in the developers' notes, and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id), but no general-purpose tool reads it: write them out with the commands above while Sioul still runs on one of your computers.
+- No general-purpose tool opens Sioul's sealed files. Two things do: `sioul store export --from <copy> --to <folder>`, on any computer with Sioul, and, without Sioul, a small program in its repository, `tools/open-store.py`. Both need a way back kept beforehand in Settings ▸ Sealing: a passphrase or a recovery code (a security key too, for the first). With none, only your computer's keyring opens them. Their format is [written down](../dev/store-format.md), and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id).
 - A phone has no command line: on a phone alone, what only Sioul keeps is reached through Sioul. Your mail, agendas, tasks, contacts and notes are not concerned.
 - Your rules and mail filters run only in Sioul: another program keeps their file but does not run them.

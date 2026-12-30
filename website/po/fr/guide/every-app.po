@@ -793,8 +793,8 @@ msgstr "**Ce qui ne tient pas encore, dit simplement :**"
 
 #. item
 #: docs/guide/every-app.md:87
-msgid "Today, only Sioul opens its sealed files. Their format is written down in the developers' notes, and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id), but no general-purpose tool reads it: write them out with the commands above while Sioul still runs on one of your computers."
-msgstr "Aujourd’hui, seul Sioul ouvre ses fichiers scellés. Leur format est décrit dans les notes des développeurs, et chacune de ses pièces est un standard publié (XChaCha20-Poly1305, HKDF, Argon2id), mais aucun outil courant ne le lit : écrivez-les en clair avec les commandes ci-dessus tant que Sioul fonctionne sur l’un de vos ordinateurs."
+msgid "No general-purpose tool opens Sioul's sealed files. Two things do: `sioul store export --from <copy> --to <folder>`, on any computer with Sioul, and, without Sioul, a small program in its repository, `tools/open-store.py`. Both need a way back kept beforehand in Settings ▸ Sealing: a passphrase or a recovery code (a security key too, for the first). With none, only your computer's keyring opens them. Their format is [written down](../dev/store-format.md), and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id)."
+msgstr "Aucun outil d’usage général n’ouvre les fichiers scellés de Sioul. Deux choses les ouvrent : `sioul store export --from <copie> --to <dossier>`, sur tout ordinateur où Sioul est installé, et, sans Sioul, un petit programme de son dépôt, `tools/open-store.py`. Les deux demandent un moyen de retour gardé d’avance dans Paramètres ▸ Scellement : une phrase de passe ou un code de récupération (une clé de sécurité aussi, pour le premier). Sans aucun, seul le trousseau de votre ordinateur les ouvre. Leur format est [mis par écrit](../dev/store-format.md), et chacune de ses parties est un standard publié (XChaCha20-Poly1305, HKDF, Argon2id)."
 
 #. item
 #: docs/guide/every-app.md:88
@@ -805,3 +805,6 @@ msgstr "Un téléphone n’a pas de ligne de commande : sur un téléphone seu
 #: docs/guide/every-app.md:89
 msgid "Your rules and mail filters run only in Sioul: another program keeps their file but does not run them."
 msgstr "Vos règles et vos filtres de courriel ne tournent que dans Sioul : un autre logiciel garde leur fichier mais ne les exécute pas."
+
+#~ msgid "Today, only Sioul opens its sealed files. Their format is written down in the developers' notes, and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id), but no general-purpose tool reads it: write them out with the commands above while Sioul still runs on one of your computers."
+#~ msgstr "Aujourd’hui, seul Sioul ouvre ses fichiers scellés. Leur format est décrit dans les notes des développeurs, et chacune de ses pièces est un standard publié (XChaCha20-Poly1305, HKDF, Argon2id), mais aucun outil courant ne le lit : écrivez-les en clair avec les commandes ci-dessus tant que Sioul fonctionne sur l’un de vos ordinateurs."

@@ -14414,6 +14414,8 @@ store-unsealed = { $count ->
     [one] 1 fichier écrit en clair dans { $folder }.
    *[other] { $count } fichiers écrits en clair dans { $folder }.
 }
+store-from-none = { $folder } ne contient pas de profil scellé : donnez un dossier personnel copié (avec .config/sioul et .local/share/sioul), ou un dossier qui contient config, data et state.
+store-from-no-way = Aucun moyen de retour de ce genre n’a été gardé pour cette copie : sur l’ordinateur dont elle vient, Paramètres ▸ Scellement en garde un.
 store-exported = { $count ->
     [one] 1 fichier écrit en clair dans { $folder }, dans son format standard.
    *[other] { $count } fichiers écrits en clair dans { $folder }, chacun dans son format standard (TOML, iCalendar, vCard, Maildir, JSON).

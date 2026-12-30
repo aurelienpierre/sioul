@@ -226,6 +226,16 @@ impl Folders {
         Folders { config: base.join("config"), data: base.join("data"), state: base.join("state"), cache: base.join("cache") }
     }
 
+    /// A copied profile's folders (`sioul store export --from`): a home
+    /// folder or a copy of one, where Sioul keeps its own under `.config`,
+    /// `.local/share`, `.local/state` and `.cache` on Linux; else a folder
+    /// holding `config`, `data`, `state` and `cache`. None when a copy of
+    /// `store.toml` is in neither.
+    pub fn copied(base: &Path) -> Option<Folders> {
+        let home = Folders { config: base.join(".config/sioul"), data: base.join(".local/share/sioul"), state: base.join(".local/state/sioul"), cache: base.join(".cache/sioul") };
+        [Folders::under(base), home].into_iter().find(|f| f.store_file().is_file() || f.sealed(Root::Data).join("store.toml").is_file())
+    }
+
     pub fn of(&self, root: Root) -> &Path {
         match root {
             Root::Config => &self.config,

@@ -222,6 +222,7 @@ nav = [
       { "Health" = "dev/health.md" },
       { "Several devices" = "dev/database.md" },
       { "The sealed store" = "dev/store.md" },
+      { "The sealed store's format" = "dev/store-format.md" },
       { "The crash log" = "dev/crash-log.md" },
       { "The list of problems" = "dev/issues.md" },
       { "The connection log" = "dev/connections.md" },

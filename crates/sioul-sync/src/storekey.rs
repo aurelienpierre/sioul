@@ -1100,6 +1100,11 @@ pub fn from_passphrase(folders: &Folders, passphrase: &str) -> Result<RootKey, K
     Ok(RootKey::from_bytes(key))
 }
 
+/// The store opened by another program (`tools/open-store.py`): Linux, where CI installs what it needs.
+#[cfg(all(test, target_os = "linux"))]
+#[path = "open_store_tests.rs"]
+mod open_store_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;

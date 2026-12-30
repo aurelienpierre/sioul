@@ -13932,6 +13932,8 @@ store-unsealed = { $count ->
     [one] 1 file written plain in { $folder }.
    *[other] { $count } files written plain in { $folder }.
 }
+store-from-none = { $folder } holds no sealed profile: give a copied home folder (with .config/sioul and .local/share/sioul), or a folder holding config, data and state.
+store-from-no-way = No such way back was kept for this copy: on the computer it comes from, Settings ▸ Sealing keeps one.
 store-exported = { $count ->
     [one] 1 file written in clear in { $folder }, in its standard format.
    *[other] { $count } files written in clear in { $folder }, each in its standard format (TOML, iCalendar, vCard, Maildir, JSON).
