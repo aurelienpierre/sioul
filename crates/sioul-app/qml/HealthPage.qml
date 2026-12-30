@@ -176,8 +176,17 @@ Item {
 
     // A prescription's medicines (its id), or all those taken now (""),
     // read-only over the whole window, for a doctor or a pharmacist.
+    // Read off the window's thread (`actOff` "health-professional").
     function showProfessional(id) {
-        professional.now().show(page.sioul.healthForProfessional(id))
+        page.actsOff.act("health-professional", { prescription: id }, () => page.sioul.healthForProfessional(id), view => {
+            if (view.problem)
+                page.sioul.status = view.problem
+            else
+                professional.now().show(JSON.stringify(view))
+        })
+    }
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: page.sioul
     }
 
     // The view, for the window's pictures; closed.

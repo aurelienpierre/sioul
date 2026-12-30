@@ -390,11 +390,16 @@ Item {
                             text: page.shown.inbox !== "" ? page.sioul.text("letters-open-folder") : page.sioul.text("letters-choose-folder")
                             enabled: page.place
                             onTriggered: {
-                                const folder = page.shown.inbox !== "" ? page.sioul.lettersFolder() : ""
-                                if (folder !== "")
-                                    Qt.openUrlExternally(page.theme.fileUrl(folder))
-                                else
+                                if (page.shown.inbox === "") {
                                     page.openSettings()
+                                    return
+                                }
+                                section.withFolder(folder => {
+                                    if (folder !== "")
+                                        Qt.openUrlExternally(page.theme.fileUrl(folder))
+                                    else
+                                        page.openSettings()
+                                })
                             }
                         }
                     ]

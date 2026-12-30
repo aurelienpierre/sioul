@@ -1227,14 +1227,26 @@ CardFrame {
 
     // How it was, kept as felt (only that, read from the file itself: what
     // else the task says is left as it is on disk).
+    // Shown at once, so that a second tile tapped meanwhile keeps the first; not written, said,
+    // and the task read again as it is.
+    readonly property ActsOff feltActs: ActsOff {
+        sioul: panel.sioul
+    }
     function keepFelt(values) {
-        const said = panel.sioul.setFelt(panel.uid, JSON.stringify(values))
-        if (said !== "") {
-            error.text = said
-            return
-        }
+        const uid = panel.uid
         error.text = ""
         panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { felt: values }), felt_on: panel.today() })
+        panel.feltActs.act("felt", { uid: uid, felt: values }, () => JSON.stringify({ problem: panel.sioul.setFelt(uid, JSON.stringify(values)) }), answer => {
+            const said = answer.problem || ""
+            if (said === "")
+                return
+            if (panel.uid !== uid) {
+                panel.sioul.status = said
+                return
+            }
+            error.text = said
+            panel.reload()
+        })
     }
 
     function minutesText(m) {

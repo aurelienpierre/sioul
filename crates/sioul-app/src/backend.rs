@@ -1307,10 +1307,14 @@ pub mod qobject {
         /// "spam-card" {again} ({said}: `spam_card_away`), "bring-back" {uid} (`bring_back`'s JSON),
         /// "batch" {things, asked} (`change_things`' JSON), "phone-messages" {verb, args} (the
         /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
-        /// "reply", "take-back", "block"), "texts" {verb, args} (the Porch's "send", "again"). A file
-        /// chosen in a dialog is read on a
+        /// "reply", "take-back", "block"), "texts" {verb, args} (`texts::call`: the Porch's "send",
+        /// "again", what the Texts page writes or opens), "letters-folder" ({folder}),
+        /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
+        /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
+        /// (`invoice_again`'s JSON). A file chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
         /// "pgp-import" {url, passphrase} ({problem}), "letters-add" {files} ({said}),
+        /// "letters-link" {files} (`letters_link`'s JSON),
         /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
         /// {id, source, items: [{url, options}]} ({source, error}, `writing::attach` in turn),
         /// "bank-import" {file, account} ({ok, said}). Answered by `acted_off(token, answer)`;
@@ -6886,6 +6890,14 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             }
             answer
         }
+        // What a press reads or writes, its answer waited for: the letters' folder, made if it is
+        // not there yet; the medicines for a doctor or a pharmacist, read only; a task as « How was
+        // it? » reads it, and what it felt; an issued invoice's kept file, copied where invoices go.
+        "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
+        "health-professional" => crate::health::for_professional(&text("prescription")),
+        "task-read" => work::task(shared, &text("uid")),
+        "felt" => serde_json::json!({ "problem": work::set_felt(qt, shared, &text("uid"), &asked["felt"].to_string()) }).to_string(),
+        "invoice-again" => crate::projects::invoice_again(&text("number")),
         // Several tasks or events changed in one act (the lists' selection bar, `batch::apply`):
         // every file read and written here, never on the window's thread (data-loss brief 3).
         "batch" => crate::batch::apply(qt, shared, &asked["things"].to_string(), &asked["asked"].to_string()),
@@ -6898,7 +6910,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
 }
 
 /// The acts of `Sioul::act_off` that read a file chosen in a dialog (`chosen_act_made`).
-const CHOSEN_ACTS: [&str; 5] = ["pgp-import", "letters-add", "letter-look", "letter-attach", "bank-import"];
+const CHOSEN_ACTS: [&str; 6] = ["pgp-import", "letters-add", "letters-link", "letter-look", "letter-attach", "bank-import"];
 
 /// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
 /// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
@@ -6918,6 +6930,12 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
         },
         // Scans chosen here copied into the letters' folder, to be read at a coming minute.
         "letters-add" => serde_json::json!({ "said": crate::letters::add(&asked["files"].to_string()) }).to_string(),
+        // Scans linked where they are, to be read at a coming minute; those a phone cannot link, given back.
+        "letters-link" => {
+            let (said, add) = crate::letters::link(&asked["files"].to_string());
+            let _ = qt.queue(|mut sioul| sioul.as_mut().letters_changed());
+            serde_json::json!({ "said": said, "add": add }).to_string()
+        }
         "letter-look" => crate::writing::look(&text("id"), &text("source"), &text("url"), &text("pages")),
         // Each file attached in turn, each on the source the one before gave; the first that
         // fails stops the rest, the source as the ones before left it.
@@ -16302,7 +16320,7 @@ mod tests {
         let spawned = asked.find("crate::spawn_named(\"chosen\"").expect("on a thread of their own");
         assert!(chosen < spawned && asked[spawned..].find("chosen_act_made(").is_some_and(|at| at < asked[spawned..].find("return;").unwrap()), "{asked}");
         let made = source.split("\nfn chosen_act_made(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        for (act, door) in [("\"pgp-import\"", "crypto::import("), ("\"letters-add\"", "crate::letters::add("), ("\"letter-look\"", "crate::writing::look("), ("\"letter-attach\"", "crate::writing::attach("), ("\"bank-import\"", "crate::bank::import(")] {
+        for (act, door) in [("\"pgp-import\"", "crypto::import("), ("\"letters-add\"", "crate::letters::add("), ("\"letters-link\"", "crate::letters::link("), ("\"letter-look\"", "crate::writing::look("), ("\"letter-attach\"", "crate::writing::attach("), ("\"bank-import\"", "crate::bank::import(")] {
             assert!(source.split("\nconst CHOSEN_ACTS").nth(1).unwrap().split('\n').next().unwrap().contains(act), "{act} in CHOSEN_ACTS");
             assert!(made.find(act).is_some_and(|at| made[at..].contains(door)), "{act}: {door}: {made}");
         }
@@ -16314,6 +16332,15 @@ mod tests {
         for (name, page, act, door) in [
             ("AccountsPage.qml", include_str!("../qml/AccountsPage.qml"), "page.actsOff.act(\"pgp-import\"", "page.sioul.pgpImport("),
             ("LettersSection.qml", include_str!("../qml/LettersSection.qml"), "section.actsOff.act(\"letters-add\"", "section.sioul.lettersAdd("),
+            ("LettersSection.qml", include_str!("../qml/LettersSection.qml"), "section.actsOff.act(\"letters-link\"", "section.sioul.lettersLink("),
+            // Read or written at a press, its answer waited for (`act_off_made`).
+            ("LettersSection.qml", include_str!("../qml/LettersSection.qml"), "section.actsOff.act(\"letters-folder\"", "section.sioul.lettersFolder("),
+            ("HealthPage.qml", include_str!("../qml/HealthPage.qml"), "page.actsOff.act(\"health-professional\"", "page.sioul.healthForProfessional("),
+            ("HowWasIt.qml", include_str!("../qml/HowWasIt.qml"), "popup.acts.act(\"task-read\"", "popup.sioul.task("),
+            ("HowWasIt.qml", include_str!("../qml/HowWasIt.qml"), "popup.acts.act(\"felt\"", "popup.sioul.setFelt("),
+            ("TaskPanel.qml", include_str!("../qml/TaskPanel.qml"), "panel.feltActs.act(\"felt\"", "panel.sioul.setFelt("),
+            ("InvoicesTab.qml", include_str!("../qml/InvoicesTab.qml"), "tab.actsOff.act(\"invoice-again\"", "tab.sioul.invoiceAgain("),
+            ("ProjectsPage.qml", include_str!("../qml/ProjectsPage.qml"), "page.actsOff.act(\"invoice-again\"", "page.sioul.invoiceAgain("),
             ("LetterEditor.qml", include_str!("../qml/LetterEditor.qml"), "editor.actsOff.act(\"letter-look\"", "editor.sioul.letterLook("),
             ("LetterEditor.qml", include_str!("../qml/LetterEditor.qml"), "editor.actsOff.act(\"letter-attach\"", "editor.sioul.letterAttach("),
             ("BankSection.qml", include_str!("../qml/BankSection.qml"), "section.actsOff.act(\"bank-import\"", "section.sioul.importBank("),

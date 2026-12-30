@@ -40,10 +40,18 @@ ColumnLayout {
     // A scan chosen on this computer, copied into the folder (the New menu's
     // "A paper letter (scan)…" too); without a folder, where to choose one.
     function addScan() {
-        if (section.sioul.lettersFolder() === "")
-            section.settingsWanted()
-        else
-            scanPicker.open()
+        section.withFolder(folder => {
+            if (folder === "")
+                section.settingsWanted()
+            else
+                scanPicker.open()
+        })
+    }
+
+    // The folder scans arrive in, made if it is not there yet, "" without one: asked off the
+    // window's thread (`actOff` "letters-folder"), given to `then`.
+    function withFolder(then) {
+        section.actsOff.act("letters-folder", {}, () => JSON.stringify({ folder: section.sioul.lettersFolder() }), answer => then(answer.folder || ""))
     }
 
     // Scans chosen here copied into the folder off the window's thread (`actOff` "letters-add":
@@ -343,16 +351,19 @@ ColumnLayout {
 
     // Scans chosen to be linked where they are (their addresses): linked, and
     // what happened said; those a phone cannot link there (`chosen::linkable`)
-    // are offered as copies instead.
+    // are offered as copies instead. Off the window's thread (`actOff` "letters-link").
     function linkChosen(urls) {
-        const done = JSON.parse(section.sioul.lettersLink(JSON.stringify(urls)))
-        section.sioul.status = done.said
-        section.changed()
-        if ((done.add || []).length > 0) {
-            const asking = addInstead.now()
-            asking.files = done.add
-            asking.ask(section.sioul.text("letters-link-add-title"), section.sioul.textCounted("letters-link-add-ask", done.add.length), section.sioul.textCounted("letters-link-add", done.add.length))
-        }
+        // Their addresses as text: the dialog's own list is gone once it closes.
+        const files = Array.from(urls, url => String(url))
+        section.actsOff.act("letters-link", { files: files }, () => section.sioul.lettersLink(JSON.stringify(files)), done => {
+            section.sioul.status = done.said || done.problem || ""
+            section.changed()
+            if ((done.add || []).length > 0) {
+                const asking = addInstead.now()
+                asking.files = done.add
+                asking.ask(section.sioul.text("letters-link-add-title"), section.sioul.textCounted("letters-link-add-ask", done.add.length), section.sioul.textCounted("letters-link-add", done.add.length))
+            }
+        })
     }
 
     // A letter's tags, made the first time.

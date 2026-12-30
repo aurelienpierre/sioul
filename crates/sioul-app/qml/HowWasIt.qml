@@ -22,12 +22,22 @@ SafePopup {
     property var forecast: ({})
     property var kept: null
 
-    // The task's ratings, read now (it was just written as done).
+    // The task asked for, whose answer opens the popup: an older one's is let go.
+    property string asked: ""
+    readonly property ActsOff acts: ActsOff {
+        sioul: popup.sioul
+    }
+
+    // The task's ratings, read now (it was just written as done), off the window's thread.
     function ask(uid) {
-        const text = popup.sioul.task(uid)
-        if (text === "")
-            return
-        const task = JSON.parse(text)
+        popup.asked = uid
+        popup.acts.act("task-read", { uid: uid }, () => popup.sioul.task(uid), task => {
+            if (popup.asked === uid && task.edit)
+                popup.show(uid, task)
+        })
+    }
+
+    function show(uid, task) {
         popup.uid = uid
         popup.title = task.card ? task.card.title : task.edit.title
         popup.forecast = task.edit.demands || {}
@@ -41,11 +51,22 @@ SafePopup {
     }
 
     // Kept as felt, and only that: what else the task says is left as it is on disk.
+    // Shown at once, so that a second tile tapped meanwhile keeps the first; not written, said.
     function keep(values) {
-        const said = popup.sioul.setFelt(popup.uid, JSON.stringify(values))
-        problem.text = said
-        if (said === "")
-            popup.kept = values
+        const uid = popup.uid
+        const before = popup.kept
+        popup.kept = values
+        popup.acts.act("felt", { uid: uid, felt: values }, () => JSON.stringify({ problem: popup.sioul.setFelt(uid, JSON.stringify(values)) }), answer => {
+            const said = answer.problem || ""
+            if (popup.uid !== uid) {
+                if (said !== "")
+                    popup.sioul.status = said
+                return
+            }
+            problem.text = said
+            if (said !== "" && popup.kept === values)
+                popup.kept = before
+        })
     }
 
     parent: Overlay.overlay

@@ -202,12 +202,18 @@ Item {
             Qt.openUrlExternally(tab.theme.fileUrl(made.pdf))
     }
 
+    // Its kept file read and copied off the window's thread (`actOff` "invoice-again").
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: tab.sioul
+    }
     function printAgain(number) {
-        const again = JSON.parse(tab.sioul.invoiceAgain(number) || "{}")
-        if (again.error)
-            tab.problem = again.error
-        else
-            tab.printed(again)
+        tab.actsOff.act("invoice-again", { number: number }, () => tab.sioul.invoiceAgain(number), again => {
+            const problem = again.error || again.problem || ""
+            if (problem !== "")
+                tab.problem = problem
+            else
+                tab.printed(again)
+        })
     }
 
     // Issued from the editor: its file shown, its pane opened.

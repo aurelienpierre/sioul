@@ -407,18 +407,26 @@ Item {
         id: pdf
     }
 
+    // An invoice's kept file read and copied off the window's thread (`actOff` "invoice-again").
+    readonly property ActsOff actsOff: ActsOff {
+        sioul: page.sioul
+    }
+    function printAgain(number) {
+        page.actsOff.act("invoice-again", { number: number }, () => page.sioul.invoiceAgain(number), again => {
+            const problem = again.error || again.problem || ""
+            if (problem !== "")
+                page.problem = problem
+            else
+                page.printInvoice(again)
+        })
+    }
+
     CareFolderAsk {
         id: careAsk
 
         sioul: page.sioul
         theme: page.theme
-        onAnswered: number => {
-            const again = JSON.parse(page.sioul.invoiceAgain(number) || "{}")
-            if (again.error)
-                page.problem = again.error
-            else
-                page.printInvoice(again)
-        }
+        onAnswered: number => page.printAgain(number)
     }
 
     RowLayout {
@@ -1166,13 +1174,7 @@ Item {
                             Button {
                                 flat: true
                                 text: page.sioul.text("invoice-print")
-                                onClicked: {
-                                    const again = JSON.parse(page.sioul.invoiceAgain(bill.modelData.number))
-                                    if (again.error)
-                                        page.problem = again.error
-                                    else
-                                        page.printInvoice(again)
-                                }
+                                onClicked: page.printAgain(bill.modelData.number)
                             }
                         }
                     }
