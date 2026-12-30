@@ -482,6 +482,7 @@ struct MedicineRow {
     /// Its takes at set times each day, in time order, for its form: each
     /// take's own amount only when it differs from `usual` ("" otherwise).
     #[serde(skip)]
+    #[cfg_attr(not(test), allow(dead_code, reason = "the tests read the takes as the medicine has them"))]
     takes: Vec<Take>,
     /// `takes` as the forms read them: each with its tie to a meal, when it has one.
     #[serde(rename = "takes")]

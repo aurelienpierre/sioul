@@ -823,6 +823,7 @@ pub(crate) fn codes_said(codes: &str) -> String {
 }
 
 /// The codes a reader found (JSON [{text, raw, symbology, format, gs1}]), made into what they fill.
+#[cfg(test)]
 pub(crate) fn code_read(supply: &str, codes: &str) -> String {
     code_read_among(supply, codes, false)
 }
