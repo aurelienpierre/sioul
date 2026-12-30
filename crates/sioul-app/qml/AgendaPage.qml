@@ -681,6 +681,15 @@ Item {
     }
 
     // ◂ and ▸: a day, a week, a month; What comes, fifteen days back or on, a step, never its end.
+    // « Aujourd'hui », and Home in the timeline: today, and now.
+    function toNow() {
+        page.anchor = new Date(page.window.today + "T12:00:00")
+        page.comesDays = page.comesPage
+        page.load()
+        // The same days: back to now all the same.
+        timeline.scrollToStart(true)
+    }
+
     function move(steps) {
         page.comesDays = page.comesPage
         let d = new Date(page.anchor)
@@ -1086,13 +1095,7 @@ Item {
                 Button {
                     visible: !page.searching
                     text: page.sioul.text("agenda-today")
-                    onClicked: {
-                        page.anchor = new Date(page.window.today + "T12:00:00")
-                        page.comesDays = page.comesPage
-                        page.load()
-                        // The same days: back to now all the same.
-                        timeline.scrollToStart(true)
-                    }
+                    onClicked: page.toNow()
                 }
                 ToolButton {
                     visible: !page.searching
@@ -1652,6 +1655,7 @@ Item {
                 onMenu: row => page.menuRow(row)
                 onEdit: row => page.editRow(row)
                 onTurn: steps => page.move(steps)
+                onToNow: page.toNow()
                 onOpenDay: date => page.showDay(date)
                 // The "+" of an empty stretch, clicked again (or a double click there): the new
                 // event's card on that range, in the agenda for new events, its title first.

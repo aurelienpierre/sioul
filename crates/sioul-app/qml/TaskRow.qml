@@ -100,6 +100,12 @@ ItemDelegate {
         else
             row.open(row.task.uid)
     }
+    // Space opens it (the button's own press), Ctrl+Space picks it.
+    Keys.onSpacePressed: event => {
+        event.accepted = row.pickable && (event.modifiers & Qt.ControlModifier) !== 0
+        if (event.accepted && !event.isAutoRepeat)
+            row.pick(row.task.uid, false)
+    }
     Keys.onReturnPressed: event => row.entered(event)
     Keys.onEnterPressed: event => row.entered(event)
     Accessible.name: row.task.title

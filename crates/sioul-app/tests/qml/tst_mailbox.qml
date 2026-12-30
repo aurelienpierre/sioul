@@ -872,6 +872,52 @@ Item {
             fakeWindow.compact = false
         }
 
+        function focusedRow(page, subject) {
+            tryVerify(() => rowItem(page, subject) !== null)
+            const row = rowItem(page, subject)
+            root.Window.window.requestActivate()
+            tryVerify(() => root.Window.window.active, 2000, "the test's window active")
+            row.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => row.activeFocus, 2000, "the row has the focus")
+            return row
+        }
+
+        // Delete on a row puts that row in the trash, never the message open beside it; the keyboard
+        // goes to the row that took its place. Of a row in the selection, all the selection.
+        function test_delete_is_the_focused_row_s() {
+            const page = made()
+            const first = focusedRow(page, "Quote for the cooperative")
+            keyClick(Qt.Key_Return)
+            const open = first.item.key
+            tryCompare(page, "openKey", open)
+            const items = page.listItems
+            const other = items.findIndex(r => r.key !== open && !r.member)
+            const row = focusedRow(page, items[other].subject)
+            const key = row.item.key
+            mock.acted = []
+            keyClick(Qt.Key_Delete)
+            compare(mock.acted.length, 1)
+            compare(mock.acted[0].action, "trash")
+            verify([].concat(...mock.acted[0].keys.map(k => [].concat(k))).indexOf(key) >= 0, "the row's own: " + JSON.stringify(mock.acted))
+            verify(page.openKey === open, "the message open stays open")
+        }
+
+        // Ctrl+Space selects the row, Shift+Down goes on to the next, Escape lets go.
+        function test_rows_are_selected_by_keys() {
+            const page = made()
+            const items = page.listItems
+            const row = focusedRow(page, items[0].subject)
+            keyClick(Qt.Key_Space, Qt.ControlModifier)
+            compare(page.selectedKeys, [items[0].key])
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            compare(page.selectedKeys.length, 2)
+            verify(!row.activeFocus, "the keyboard on the next row")
+            keyClick(Qt.Key_Up, Qt.ShiftModifier)
+            compare(page.selectedKeys, [items[0].key], "back to one")
+            keyClick(Qt.Key_Escape)
+            compare(page.selectedKeys.length, 0)
+        }
+
         // A selection across two addresses, with Ctrl, acted on in one go; then
         // dragged onto a folder, as from a search.
         function test_a_selection_across_addresses_acted_on_and_dragged() {

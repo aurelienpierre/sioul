@@ -178,7 +178,7 @@ One press on a dose, in the Day, the Week, What comes or Tasks ▸ The day, open
 
 Today's doses wait a moment, "Reading what your devices said…", until Sioul has read what your devices know: a dose taken never shows as open. A dose of a day to come says why it waits for its day, with nothing to press.
 
-With a keyboard, once you clicked the timeline: Up and Down go from thing to thing and show its times, Enter opens it, Ctrl+E opens its form, Page Up and Page Down go to the day or the week before and after, and Ctrl and + or Ctrl and − zoom. Left and Right show the **+** of a new event there; the arrows then move it by a quarter of an hour or a day, Enter makes it, and Escape hides it.
+With a keyboard, once you clicked the timeline: Up and Down go from thing to thing and show its times, Enter opens it, Ctrl+E opens its form, Page Up and Page Down go to the day or the week before and after, Home back to today, the Menu key opens the menu of the thing, and Ctrl and + or Ctrl and − zoom. Left and Right show the **+** of a new event there; the arrows then move it by a quarter of an hour or a day, Enter makes it, and Escape hides it.
 
 ### A new event from the timeline {#new-from-the-timeline}
 

@@ -60,6 +60,8 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++page-up++ ++page-down++ | About a screen up or down |
 | ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
 | ++ctrl+enter++ | On a task, ticks it, as its circle does; on a Porch line that offers ✓, marks it read |
+| ++ctrl+space++ | In Mail, Contacts and Tasks' full list, selects the row, or takes it out of the selection; in Mail, ++shift+up++ and ++shift+down++ select from row to row |
+| ++delete++ | In Mail, puts the row's message in the trash, or all the selection it is in, with **Undo**; in the trash itself it does nothing |
 | the Menu key, or ++shift+f10++ | The row's menu |
 | ++escape++ | Closes what the row opened, and the focus comes back to the row |
 

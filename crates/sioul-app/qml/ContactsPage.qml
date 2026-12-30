@@ -742,6 +742,14 @@ Item {
                         else
                             page.open(row.modelData.key)
                     }
+                    // Space opens it (the button's own press), Ctrl+Space selects it.
+                    Keys.onSpacePressed: event => {
+                        event.accepted = (event.modifiers & Qt.ControlModifier) !== 0
+                        if (!event.accepted || event.isAutoRepeat)
+                            return
+                        page.selecting = true
+                        page.select(row.modelData.key, page.selected[row.modelData.key] !== true)
+                    }
                     Keys.onReturnPressed: page.open(row.modelData.key)
                     Keys.onEnterPressed: page.open(row.modelData.key)
 

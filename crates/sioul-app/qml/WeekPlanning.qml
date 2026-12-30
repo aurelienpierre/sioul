@@ -170,6 +170,8 @@ ColumnLayout {
     property var watch: null
     // Page Up and Page Down: the day or the week before, the next.
     signal turn(int steps)
+    // Home: back to today and now.
+    signal toNow
 
     // The cards' type, measured: the lines a title takes at its card's width.
     readonly property real titleLine: Math.ceil(Math.max(titleFont.height, titleFont.lineSpacing))
@@ -1503,6 +1505,9 @@ ColumnLayout {
             planning.menu(row)
         } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
             planning.turn(event.key === Qt.Key_PageUp ? -1 : 1)
+            event.accepted = true
+        } else if (event.key === Qt.Key_Home && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier) {
+            planning.toNow()
             event.accepted = true
         } else if (planning.zoomKey(event) !== 0) {
             planning.zoomBy(planning.zoomKey(event) > 0 ? 1.2 : 1 / 1.2)

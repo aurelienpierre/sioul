@@ -416,6 +416,26 @@ Item {
             verify(planning.landed === null, "the re-plan over: gone")
         }
 
+        // Home, in the timeline: back to today; with a modifier, nothing. The Menu key: the menu of the
+        // thing the keyboard is on, none on nothing.
+        function test_agenda_home_and_the_menu_key() {
+            const planning = makeWeek()
+            const asked = [], menus = []
+            planning.toNow.connect(() => asked.push(1))
+            planning.menu.connect(row => menus.push(row.key))
+            planning.forceActiveFocus()
+            keyClick(Qt.Key_Home)
+            keyClick(Qt.Key_Home, Qt.ControlModifier)
+            compare(asked.length, 1)
+            keyClick(Qt.Key_Menu)
+            compare(menus.length, 0)
+            keyClick(Qt.Key_Down)
+            const on = planning.focused()
+            verify(on !== null)
+            keyClick(Qt.Key_Menu)
+            compare(menus, [on.key])
+        }
+
         function test_agenda_move_end_and_repeating() {
             const planning = makeWeek()
             const days = planning.days

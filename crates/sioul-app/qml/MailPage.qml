@@ -758,6 +758,56 @@ Item {
         return !!item && !item.server && (!!item.spam || !!item.flag || (item.role || page.listRole) === "junk")
     }
 
+    // A row's own keys. Delete puts it in the trash (all the selection, when it is in it), with
+    // Undo, never the message open beside another row; from the trash, where that would be for
+    // good, its menu alone does. Shift+Up and Shift+Down select from row to row.
+    function rowKey(event, view, index, item) {
+        const plain = (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
+        if (event.key === Qt.Key_Delete && plain) {
+            event.accepted = true
+            const row = page.rowOf(item)
+            if (event.isAutoRepeat || !row || row.server || (row.role || page.listRole) === "trash")
+                return
+            page.focusAt = index
+            if (page.selected[item.key] === true)
+                page.actOnSelection("trash")
+            else {
+                const open = page.sameMessage(page.openKey, item.key)
+                page.actOnRow(row, "trash")
+                if (open)
+                    page.back()
+            }
+        } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & ~Qt.KeypadModifier) === Qt.ShiftModifier && view) {
+            event.accepted = true
+            const items = page.listItems
+            const step = event.key === Qt.Key_Up ? -1 : 1
+            let to = index + step
+            while (to >= 0 && to < items.length && !page.rowShown(items[to]))
+                to += step
+            if (to < 0 || to >= items.length)
+                return
+            if (page.selectedKeys.length === 0 || page.anchorIndex < 0)
+                page.anchorIndex = index
+            page.focusRow(view, to)
+            page.clickRow(to, items[to].key, Qt.ShiftModifier)
+        }
+    }
+    function focusRow(view, index) {
+        view.currentIndex = index
+        const row = view.itemAtIndex(index)
+        if (row)
+            row.forceActiveFocus(Qt.TabFocusReason)
+    }
+    // The row put in the trash by its key: the keyboard goes to the one that took its place.
+    property int focusAt: -1
+    function focusNext(view) {
+        if (page.focusAt < 0 || view.count === 0 || !view.visible)
+            return
+        const at = Math.min(page.focusAt, view.count - 1)
+        page.focusAt = -1
+        Qt.callLater(page.focusRow, view, at)
+    }
+
     // A row's menu, "Select": the selection begins with it; then a tap chooses.
     function beginChoosing(key) {
         const next = Object.assign({}, page.selected)
@@ -1960,6 +2010,7 @@ Item {
                         page.folderMoreRows()
                 }
                 onCountChanged: {
+                    page.focusNext(list)
                     if (list.atYEnd)
                         Qt.callLater(page.folderMoreRows)
                 }
@@ -2012,6 +2063,7 @@ Item {
                         page.boxMoreRows()
                 }
                 onCountChanged: {
+                    page.focusNext(boxList)
                     if (boxList.atYEnd)
                         Qt.callLater(page.boxMoreRows)
                 }
@@ -2826,14 +2878,18 @@ Item {
             bottomInset: 1
             Keys.onReturnPressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
             Keys.onEnterPressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
-            // Space opens it too, as on every other list's row.
-            Keys.onSpacePressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
+            // Space opens it too, as on every other list's row; Ctrl+Space selects it.
+            Keys.onSpacePressed: event => page.clickRow(boxRow.index, boxRow.item.key, event.modifiers & Qt.ControlModifier)
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                    boxRow.Window.window.menuAt = boxRow.mapToItem(null, 24, boxRow.height / 2)
+                if (page.theme.menuKey(event, boxRow))
                     rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
+                else
+                    page.rowKey(event, boxRow.ListView.view, boxRow.index, boxRow.item)
+            }
+            // Its Delete, not the message's open beside it.
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier)
                     event.accepted = true
-                }
             }
 
             background: Rectangle {
@@ -3243,15 +3299,19 @@ Item {
             }
             // The keyboard (a tablet's, or a window as narrow): Space, Enter open it, as a
             // computer's row; the Menu key or Shift+F10 its menu.
-            Keys.onSpacePressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
+            Keys.onSpacePressed: event => page.clickRow(phoneRow.index, phoneRow.item.key, event.modifiers & Qt.ControlModifier)
             Keys.onReturnPressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
             Keys.onEnterPressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                    phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, 24, phoneRow.height / 2)
+                if (page.theme.menuKey(event, phoneRow))
                     rowMenu.now().show(page.rowOf(phoneRow.item), phoneRow.index)
+                else
+                    page.rowKey(event, phoneRow.ListView.view, phoneRow.index, phoneRow.item)
+            }
+            // Its Delete, not the message's open beside it.
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier)
                     event.accepted = true
-                }
             }
             onPressAndHold: {
                 phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, phoneRow.pressX, phoneRow.pressY)
