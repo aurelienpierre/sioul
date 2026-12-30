@@ -1261,6 +1261,9 @@ fn send_reports_folds_and_a_preset_s_parameters() {
     let report = "From: MAILER-DAEMON@mx.you.example.org\r\nMessage-ID: <dsn-9@mx.you.example.org>\r\nReferences: <thread-1@shop.example.org>\r\nContent-Type: multipart/report; boundary=\"r\"\r\n\r\n--r\r\nContent-Type: text/rfc822-headers\r\n\r\nMessage-ID: <mine-2@you.example.org>\r\n--r--\r\n";
     let card = crate::card::Card::from_bytes(report.as_bytes()).unwrap();
     assert_eq!(reported_ids(report.as_bytes(), &card), ["mine-2@you.example.org", "thread-1@shop.example.org"]);
+    // An accented letter across the eleventh byte of a line, before the name is known: read past, no panic.
+    let accented = report.replace("Message-ID: <mine-2", "0123456789é refusé\r\nMessage-ID: <mine-2");
+    assert_eq!(reported_ids(accented.as_bytes(), &card), ["mine-2@you.example.org", "thread-1@shop.example.org"]);
     // Folds: only while a rule folds.
     let mut engine = desk.engine(&[], Scanned::Clean);
     let notice = desk.store(40, "Shop <shop@shop.example.org>", GENUINE, "A new document is available", "2026-11-22", &[]);

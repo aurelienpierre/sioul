@@ -884,7 +884,7 @@ fn address_key(text: &str) -> String {
     let text = text.trim();
     let inner = text.rsplit_once('<').map_or(text, |(_, rest)| rest.trim_end_matches('>'));
     let inner = inner.trim();
-    let inner = if inner.len() >= 7 && inner[..7].eq_ignore_ascii_case("mailto:") { &inner[7..] } else { inner };
+    let inner = inner.get(..7).filter(|head| head.eq_ignore_ascii_case("mailto:")).map_or(inner, |_| &inner[7..]);
     inner.trim().to_lowercase()
 }
 
@@ -2900,6 +2900,8 @@ mod tests {
         let cards = vec![("c-sam".to_string(), vec!["SAM@example.org".to_string()]), ("c-lea".to_string(), vec!["lea@example.net".to_string()])];
         assert_eq!(card_of_address(&sam, &cards, &agendas), Some("c-sam".into()));
         assert_eq!(by_address(&persons, "mailto:sam@example.org", &cards, &agendas), Some(sam.id.clone()));
+        // An accented letter where "mailto:" would end: compared as it is, no panic.
+        assert_eq!(by_address(&persons, "abcdefé@example.org", &cards, &agendas), None);
         let two = vec![cards[0].clone(), ("c-sam-work".to_string(), vec!["sam@example.org".to_string()])];
         assert_eq!(card_of_address(&sam, &two, &agendas), None, "two cards hold it: none chosen");
         let lea = persons.persons.iter().find(|p| p.relation() == Relation::Child).unwrap().id.clone();
