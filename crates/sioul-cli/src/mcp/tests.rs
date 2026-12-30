@@ -5563,7 +5563,8 @@ fn an_appointment_and_its_legs_go_together_or_not_at_all() {
 
 /// Journeys J1 through MCP (review 21, R21-8): a journey of an appointment in an agenda
 /// someone else shares with the person goes into the person's own calendar for new events,
-/// never into the shared one, as the window does.
+/// never into the shared one, as the window does. Such an agenda is that person's: kept from
+/// agents until the person has said whose it is, someone open to them.
 #[test]
 fn a_journey_of_a_shared_agenda_goes_to_the_person_s_own_calendar() {
     let _home = home_lock();
@@ -5576,7 +5577,15 @@ fn a_journey_of_a_shared_agenda_goes_to_the_person_s_own_calendar() {
     assert!(theirs.shared_by().is_some());
     let dinner = theirs.dir.join("dinner.ics");
     std::fs::write(&dinner, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:shared-dinner\r\nDTSTAMP:20991001T000000Z\r\nDTSTART:20991125T190000Z\r\nDTEND:20991125T210000Z\r\nSUMMARY:Dinner\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
-    let made = call(&mut server, "add_event", json!({ "title": "Bike", "start": "2099-11-25T18:40", "end": "2099-11-25T19:00", "anchor": "sioul:event/shared-dinner", "way": "bike" }));
+    let bike = json!({ "title": "Bike", "start": "2099-11-25T18:40", "end": "2099-11-25T19:00", "anchor": "sioul:event/shared-dinner", "way": "bike" });
+    let kept = call(&mut server, "add_event", bike.clone());
+    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "nobody named yet: {kept}");
+    let config = &home().config;
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let owner = |who| sioul_core::agendas::set_owner(config, &sioul_core::agendas::place(&theirs), &who, &persons).unwrap();
+    owner(sioul_core::agendas::Owner::Person("p-odile".into()));
+    let made = call(&mut server, "add_event", bike);
+    owner(sioul_core::agendas::Owner::Unsaid);
     assert_eq!(made["isError"], false, "{made}");
     let calendar = made["structuredContent"]["calendar"].as_str().unwrap();
     assert_ne!(calendar, format!("{}/{}", theirs.account, theirs.id), "never into the shared agenda: {made}");
