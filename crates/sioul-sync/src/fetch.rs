@@ -444,7 +444,9 @@ pub fn watch(account: &Account, password: &str, control: &Control, mut report: i
             let asked = crate::hostclock::left(&e);
             report(Err(e));
             if let Some(parked) = parked {
-                control.retried();
+                if control.retried() {
+                    crate::draftserver::try_again(account);
+                }
                 loop {
                     woken(control).await;
                     if control.stopped() {
@@ -459,6 +461,7 @@ pub fn watch(account: &Account, password: &str, control: &Control, mut report: i
                         // Asked by the person: the refused password may go once more (`hostclock`).
                         if asked {
                             crate::hostclock::forgive_login(&crate::hostclock::of_server(&server.host, server.port), &server.login);
+                            crate::draftserver::try_again(account);
                         }
                         password = kept.unwrap_or(password);
                         break;
@@ -502,6 +505,10 @@ async fn keep_open(
         // The drafts, once the new mail is reported, beside this connection, never before IDLE: on a
         // connection of their own, so that an upload, however slow, holds back no mail that comes
         // meanwhile. One round per account at a time (`draftserver::lock`): another skips its turn.
+        // Asked by the person: those that failed and wait their turn go now too.
+        if others && control.retried() {
+            crate::draftserver::try_again(account);
+        }
         if others && crate::draftserver::has_work(account, true) {
             let (server, password, account, refused) = (server.clone(), password.to_string(), account.clone(), std::sync::Arc::clone(&refused));
             tokio::spawn(async move {

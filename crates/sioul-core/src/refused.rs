@@ -26,6 +26,11 @@
 //!   says when it is tried next. A sync that skips it says its refusal all
 //!   the same. A busy server (429, 503) is the exception: it paces Sioul
 //!   itself (Retry-After), so its refusals are noted without a longer wait.
+//! - **Tried again when something changed on this side**: "Refresh
+//!   everything" lets every wait go (`Log::try_again`), and so does a newer
+//!   Sioul, which may send what the older one could not: an entry keeps the
+//!   version that last tried it (`Entry::by`), and a newer one tries it once
+//!   more, then waits as usual if it is refused again (`Entry::waits`).
 //! - **Kept on this device only** (`Entry::held`): never sent again while
 //!   said so; the item stays, its entry with it, marked.
 //! - **What it means** (`cause`) and **the ways out that apply** (`ways`),
@@ -124,6 +129,22 @@ pub struct Entry {
     /// "Keep mine": a change sent again over the server's present version.
     #[serde(default)]
     pub mine: bool,
+    /// The version of Sioul that last tried it (`VERSION`); "" before 0.8.0.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub by: String,
+}
+
+/// This Sioul's version, as an entry keeps it (`Entry::by`).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Whether version `a` is newer than `b`, compared number by number (0.10.0
+/// comes after 0.9.0); none noted ("") is older than any.
+fn newer(a: &str, b: &str) -> bool {
+    let numbers = |v: &str| -> [u64; 3] {
+        let mut parts = v.split('.').map(|part| part.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0));
+        std::array::from_fn(|_| parts.next().unwrap_or(0))
+    };
+    !a.is_empty() && (b.is_empty() || numbers(a) > numbers(b))
 }
 
 impl Entry {
@@ -134,7 +155,19 @@ impl Entry {
 
     /// Whether it may be tried now: not kept here only, its wait over.
     pub fn due(&self, now: i64) -> bool {
-        !self.held && now >= self.next
+        !self.held && !self.waits(now)
+    }
+
+    /// Whether its wait still runs: its time not come, and no newer Sioul
+    /// here than the one that last tried it. A newer one alone, never merely
+    /// another: two versions on one device would try it in turn at every sync.
+    pub fn waits(&self, now: i64) -> bool {
+        self.waits_for(now, VERSION)
+    }
+
+    /// `waits`, for a Sioul of `version`.
+    fn waits_for(&self, now: i64, version: &str) -> bool {
+        now < self.next && !newer(version, &self.by)
     }
 
     /// Whether it is a new item, never on its server.
@@ -243,6 +276,7 @@ impl Log {
         // (Retry-After): its refusals are noted, never lengthened here, so the
         // item goes as soon as the server takes work again.
         entry.next = if matches!(refusal.status, 429 | 503) { now } else { now + wait_after(entry.same) };
+        entry.by = VERSION.to_string();
         // "Keep mine" goes once: refused again, it is asked again.
         entry.mine = false;
         let Refusal { account, place, collection, file, uid, what, title, tried, status, words, request } = refusal;
@@ -255,6 +289,14 @@ impl Log {
         }
         (entry.what, entry.tried, entry.status, entry.words, entry.request) = (what, tried, status, words, request);
         &self.entries[at]
+    }
+
+    /// Every wait let go, so that each item is tried at the next sync ("Refresh
+    /// everything"), of every type and account; those kept on this device only
+    /// stay so. How many waited.
+    pub fn try_again(&mut self) -> usize {
+        let waiting = self.entries.iter_mut().filter(|e| !e.held && (e.next, e.same) != (0, 0));
+        waiting.map(|e| (e.next, e.same) = (0, 0)).count()
     }
 
     /// An item taken by its server: its entry goes. Whether there was one.
@@ -529,6 +571,52 @@ mod tests {
         // Taken by its server: gone from the log.
         assert!(change(&path, |log| log.went("calendars/cloud/plan/a.ics")).unwrap());
         assert!(Log::load(&path).entries.is_empty());
+    }
+
+    /// A newer Sioul tries a waiting item once more: not the same version, nor
+    /// an older one; versions compared as numbers; an entry of before the
+    /// version was kept counts as older. Refused again, it waits as usual;
+    /// kept here only, it is never tried.
+    #[test]
+    fn a_newer_sioul_tries_a_waiting_item_once() {
+        let waiting = |by: &str| Entry { same: 3, next: 4000, by: by.into(), ..Entry::default() };
+        for (version, by, waits) in [("0.8.0", "0.7.1", false), ("0.8.0", "0.8.0", true), ("0.8.0", "0.9.0", true), ("0.10.0", "0.9.0", false), ("0.9.0", "0.10.0", true), ("0.8.0", "", false)] {
+            assert_eq!(waiting(by).waits_for(300, version), waits, "{version} after {by:?}");
+            assert!(!waiting(by).waits_for(4000, version), "its time come");
+        }
+        assert!(!Entry { held: true, ..waiting("") }.due(300), "kept here only");
+        // Refused three times by an older Sioul, whose file names no version.
+        let mut log = Log::default();
+        for at in [100, 200, 300] {
+            log.refused(task(500), at);
+        }
+        log.entries[0].by.clear();
+        let text = toml::to_string(&log).unwrap();
+        assert!(!text.contains("by ="), "{text}");
+        let mut log: Log = toml::from_str(&text).unwrap();
+        assert!(log.entries[0].due(301), "this Sioul tries it");
+        let entry = log.refused(task(500), 301);
+        assert_eq!((entry.by.as_str(), entry.next), (VERSION, 301 + 4 * 3600));
+        assert!(!entry.due(302), "once: refused again, it waits");
+    }
+
+    /// "Refresh everything": every wait let go, of each type and account; an
+    /// item kept on this device only stays so.
+    #[test]
+    fn refreshing_lets_every_wait_go_but_not_what_is_kept_here() {
+        let mut log = Log::default();
+        let all = [task(500), Refusal { account: "other".into(), place: Place::Contacts, ..task(403) }, Refusal { account: "notes".into(), place: Place::Files, ..task(409) }, Refusal { file: "held.ics".into(), ..task(500) }];
+        for refusal in all {
+            for at in [100, 200, 300] {
+                log.refused(refusal.clone(), at);
+            }
+        }
+        log.entries[3].held = true;
+        let held = log.entries[3].clone();
+        assert_eq!(log.try_again(), 3);
+        assert!(log.entries[..3].iter().all(|e| e.due(301) && e.tries == 3), "{log:?}");
+        assert_eq!(log.entries[3], held);
+        assert_eq!(log.try_again(), 0, "nothing waits any more");
     }
 
     /// A resolved entry leaves by itself: its file gone from this device;

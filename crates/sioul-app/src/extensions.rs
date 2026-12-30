@@ -3766,18 +3766,37 @@ fn due(state: &State, now: i64, started: &BTreeSet<String>, attempted: &BTreeMap
         .collect()
 }
 
+/// Whether an extension is enabled here: a refresh of everything has some to refresh.
+pub(crate) fn any_enabled() -> bool {
+    state::load(&state::path()).extensions.iter().any(|i| i.enabled && !i.leaving)
+}
+
+/// The extensions enabled here and passed over as not signed in, by name.
+fn signed_out(state: &State, french: bool) -> Vec<String> {
+    state.extensions.iter().filter(|i| i.enabled && !i.leaving && !may_run(i)).map(|i| i.offer.name.said(french).to_string()).collect()
+}
+
 /// Refresh (« Actualiser », everything again): each extension enabled here,
 /// signed in when it signs in and not running, refreshed now at the person's
-/// word (`Asked::Person`), each on a thread of its own. Nothing in a demo profile.
-pub(crate) fn refresh_all(qt: &QtThread) {
+/// word (`Asked::Person`), each on a thread of its own; `part` answers once the
+/// last has ended, and says those not signed in. Nothing in a demo profile.
+pub(crate) fn refresh_all(qt: &QtThread, part: crate::refresh::Part) {
     if crate::backend::offline() {
         return;
     }
     let state = state::load(&state::path());
+    let out = signed_out(&state, french());
+    if !out.is_empty() {
+        part.left_out(say("refresh-signed-out", &[("n", out.len().to_string()), ("names", out.join(", "))]));
+    }
+    let part = std::sync::Arc::new(part);
     let running = RUNNING.lock().map(|r| r.clone()).unwrap_or_default();
     for installed in state.extensions.iter().filter(|i| i.enabled && !i.leaving && may_run(i) && !running.contains(&i.offer.id)) {
-        let (qt, id) = (qt.clone(), installed.offer.id.clone());
-        crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
+        let (qt, id, part) = (qt.clone(), installed.offer.id.clone(), std::sync::Arc::clone(&part));
+        crate::spawn_named("extensions", move || {
+            let _part = part;
+            refresh(Some(&qt), &id);
+        });
     }
 }
 

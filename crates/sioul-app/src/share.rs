@@ -2113,11 +2113,28 @@ fn computer_pace(urgent: bool) -> sioul_sync::remote::Pace {
     }
 }
 
-/// The person asked ("Sync now", "Exchange now"): a password the sharing's
+/// What the person asked of the next exchange (`asked_now`), taken as it starts.
+struct Asked {
+    now: bool,
+    parts: Vec<crate::refresh::Part>,
+}
+
+static ASKED: Mutex<Asked> = Mutex::new(Asked { now: false, parts: Vec::new() });
+
+/// The person asked ("Refresh everything", "Exchange now"): a password the sharing's
 /// server refused may go once more (`hostclock`), as mail's and the
 /// calendars' do; its pulls back to a minute.
-pub(crate) fn asked_now() {
+///
+/// The next exchange is theirs (`Asked`): it asks the server now, twenty
+/// seconds after the last look at the soonest, and tries what failed and
+/// waits; `part`, the refresh of everything that waits for its end.
+pub(crate) fn asked_now(part: Option<crate::refresh::Part>) {
     stir();
+    {
+        let mut asked = ASKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        asked.now = true;
+        asked.parts.extend(part);
+    }
     // Sioul keeping the folder itself, or its backup beside a sync app: one state, one server.
     let state = sioul_sync::remote::State::load(&memory_path());
     if !state.url.is_empty() {
@@ -3202,13 +3219,19 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Its steps said in the log once one lasts (`stagewatch`): the window's exchange may hold `BUSY` long.
         crate::stagewatch::start();
         let _window = sioul_core::stages::enter("the window's exchange");
+        // Asked by the person: answered at this exchange's end, however it ends.
+        let Asked { now: asked, parts: _parts } = std::mem::replace(&mut *ASKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner), Asked { now: false, parts: Vec::new() });
+        if asked {
+            sioul_sync::remote::fetch_again_now(&memory_path());
+        }
         // Sioul keeping the folder itself: the server looked through first; else
         // the other devices' files from the server too, when due, before they are read.
-        let mirror = mirrored().is_some();
-        if mirror {
-            mirror_step(&here(), true, false);
+        let mirrored = mirrored();
+        let mirror = mirrored.is_some();
+        if let Some(state) = mirrored {
+            mirror_step(&here(), true, asked && jiff::Timestamp::now().as_second() - state.tried >= 20);
         } else {
-            fetch_from_server(&shared.hours, &here(), false);
+            fetch_from_server(&shared.hours, &here(), asked);
         }
         // A metered or slow connection: full rounds wait (`share::set_frugal`);
         // a bulk import of texts going on (in the background service), too (`share::set_importing`).
@@ -3331,6 +3354,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Sioul keeping the folder itself sends it, its entry with it; beside
         // a sync app, Sioul sends this device's files too, then the sync app
         // is asked to look: it finds them there as they are here.
+        if asked {
+            sioul_sync::remote::send_again_now(&memory_path());
+        }
         if mirror {
             send_texts(&here);
             mirror_step(&here, false, false);

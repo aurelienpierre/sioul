@@ -316,7 +316,7 @@ Item {
                     }
                 }
             }
-            // Mail, agenda, tasks, contacts and the rest, fetched again at once.
+            // Everything of every server asked again at once, turning until all have answered (refresh.rs).
             RailButton {
                 id: refreshButton
 

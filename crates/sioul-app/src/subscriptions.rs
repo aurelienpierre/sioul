@@ -14,7 +14,8 @@
 //! - **from a phone's background step** (`background_step`), at most every
 //!   six hours while you are awake, beside the mail, so that the radio wakes
 //!   once (`steps`);
-//! - **Refresh now**, on its line (`refresh_now`).
+//! - **Refresh now**, on its line (`refresh_now`), and **Refresh everything**,
+//!   every one (`refresh_all`): whatever their time, and whatever the network.
 //!
 //! Before each round the folders follow the settings (`subscribed::settle`):
 //! a subscription made on another device gets its folder here, one stopped
@@ -85,21 +86,40 @@ impl Drop for Running {
     }
 }
 
+/// Which calendars a round asks.
+#[derive(Clone, Copy)]
+enum Which<'a> {
+    /// Those whose time has come; `opening`: Sioul opens.
+    Due { opening: bool },
+    /// That one, whatever its time.
+    One(&'a str),
+    /// Every one, whatever its time ("Refresh everything").
+    All,
+}
+
+impl Which<'_> {
+    /// Whether it asks the calendar `id` now, held back until `held` after an answer that could not be kept.
+    fn asks(self, id: &str, subscription: &subscribed::Subscription, now: i64, held: Option<i64>) -> bool {
+        match self {
+            Which::Due { opening } => subscribed::due(id, subscription, now, opening, at_least()) && held.is_none_or(|next| now >= next),
+            Which::One(one) => one == id,
+            Which::All => true,
+        }
+    }
+}
+
 /// One round: the folders made to follow the settings, then each calendar
-/// due (or `only` that one, whatever its time) asked and taken in.
-fn round(rounds: &Rounds, opening: bool, only: Option<&str>) -> Round {
+/// of `which` asked and taken in.
+fn round(rounds: &Rounds, which: Which) -> Round {
     // Settings that do not read change nothing: no copy taken out, none read (F19).
     let Some(config) = crate::backend::config_read() else { return Vec::new() };
     subscribed::settle(&config);
     let mut out = Vec::new();
     for (id, subscription) in &config.agenda.subscriptions {
         let now = jiff::Timestamp::now().as_second();
-        // An entry that does not read is neither read nor taken out (F20).
-        if subscription.unread || only.is_some_and(|o| o != id) || (only.is_none() && !subscribed::due(id, subscription, now, opening, at_least())) {
-            continue;
-        }
         let held_back = rounds.0.held_back.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(id).copied();
-        if only.is_none() && held_back.is_some_and(|(_, next)| now < next) {
+        // An entry that does not read is neither read nor taken out (F20).
+        if subscription.unread || !which.asks(id, subscription, now, held_back.map(|(_, next)| next)) {
             continue;
         }
         let answer = sioul_sync::feeds::fetch(&subscription.url, subscribed::validators(id, subscription));
@@ -163,7 +183,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     let Some(running) = Running::take(rounds) else { return };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("subscriptions", move || {
-        let done = round(&running.0, opening, None);
+        let done = round(&running.0, Which::Due { opening });
         drop(running);
         after(&qt, &shared, &done);
     });
@@ -175,7 +195,7 @@ pub(crate) fn refresh_now(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> Stri
     let Some(running) = Running::take(shared.hours.rounds()) else { return tr().text("subscribe-reading", None) };
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
     crate::spawn_named("subscriptions", move || {
-        let done = round(&running.0, false, Some(&id));
+        let done = round(&running.0, Which::One(&id));
         drop(running);
         let said = match done.first().map(|(_, taken)| taken) {
             Some(Taken::Changed) => tr().text("subscribe-refreshed", None),
@@ -191,6 +211,29 @@ pub(crate) fn refresh_now(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> Stri
     String::new()
 }
 
+/// "Refresh everything": every calendar read, whatever its time, once a round
+/// under way has ended; how many could not be read, said by `part`.
+pub(crate) fn refresh_all(qt: &QtThread, shared: &Arc<Shared>, part: crate::refresh::Part) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("subscriptions", move || {
+        let until = std::time::Instant::now() + crate::refresh::MOST;
+        let running = loop {
+            match Running::take(shared.hours.rounds()) {
+                Some(running) => break running,
+                None if std::time::Instant::now() >= until => return,
+                None => std::thread::sleep(std::time::Duration::from_millis(200)),
+            }
+        };
+        let done = round(&running.0, Which::All);
+        drop(running);
+        let kept = done.iter().filter(|(_, taken)| matches!(taken, Taken::Kept(_))).count();
+        if kept > 0 {
+            part.left_out(crate::backend::say("refresh-subscriptions-kept", &[("n", kept.to_string())]));
+        }
+        after(&qt, &shared, &done);
+    });
+}
+
 /// A phone's background step (`steps`): the calendars due read, those of
 /// holidays changed then kept as on a computer (the series that pause for
 /// them); no window to tell. `hours`: the handle of the step's process,
@@ -200,7 +243,7 @@ pub(crate) fn background_step(hours: &crate::hours::Hours) {
         return;
     }
     let Some(running) = Running::take(hours.rounds()) else { return };
-    let done = round(&running.0, false, None);
+    let done = round(&running.0, Which::Due { opening: false });
     drop(running);
     let config = load_config();
     if done.iter().any(|(id, taken)| *taken == Taken::Changed && config.agenda.subscriptions.get(id).is_some_and(|s| s.holidays().is_some())) {
@@ -392,7 +435,7 @@ mod tests {
         let id = "f19-test";
         sioul_core::vdir::prepare_subscribed(id, "Classes", None).unwrap();
         assert!(crate::backend::config_read().is_none());
-        assert!(round(&Rounds::default(), false, None).is_empty(), "nothing read");
+        assert!(round(&Rounds::default(), Which::All).is_empty(), "nothing read");
         assert!(subscribed::folder(id).is_dir(), "its copy stays");
         let row = row(&load_config(), &subscribed::place(id));
         assert!(row["line"].as_str().unwrap_or_default().starts_with(&tr().text("subscribe-line-settings-unread", None)), "{row}");
@@ -450,6 +493,18 @@ mod tests {
         assert!(Running::take(kept.clone().rounds()).is_none(), "a handle's clone keeps the same rounds");
         drop(running);
         assert!(Running::take(kept.rounds()).is_some(), "set back as it ends");
+    }
+
+    /// "Refresh everything" asks every calendar, one read a moment ago or held
+    /// back after a failure too; the minute's round asks neither.
+    #[test]
+    fn refreshing_everything_asks_a_calendar_not_due() {
+        let subscription = subscribed::Subscription { url: "https://calendar.example.org/a.ics".into(), ..Default::default() };
+        // Never read here: due by itself.
+        assert!(Which::Due { opening: false }.asks("never-read-test", &subscription, 1000, None));
+        assert!(!Which::Due { opening: false }.asks("never-read-test", &subscription, 1000, Some(2000)), "held back");
+        assert!(Which::All.asks("never-read-test", &subscription, 1000, Some(2000)));
+        assert!(Which::One("never-read-test").asks("never-read-test", &subscription, 1000, Some(2000)) && !Which::One("other").asks("never-read-test", &subscription, 1000, None));
     }
 
     /// A calendar held back after a failed answer is held back for its

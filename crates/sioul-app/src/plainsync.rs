@@ -21,7 +21,8 @@
 //! - **When**: each two minutes while the window is shown, each five put
 //!   away and from the phone's background step (`background_step`), each
 //!   fifteen on a metered line, one step at a time; at once after the setting
-//!   changed.
+//!   changed, a refused file tried again, or "Refresh everything" (`asked`):
+//!   asked while one runs, another follows it.
 //! - **Said**: a hold, a conflict, files come back, a refused send, on the
 //!   status line once; a hold waiting for the person's word in Settings ▸
 //!   Sharing too (`settings`, `decide`); another device carrying its notes
@@ -37,7 +38,7 @@ use crate::backend::{QtThread, Shared, load_config, say, tell, tr};
 use sioul_core::config::{Config, state_dir};
 use sioul_sync::share;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Seconds between two steps while the window is shown, put away, and on a metered line.
@@ -45,12 +46,78 @@ const EVERY: i64 = 120;
 const EVERY_AWAY: i64 = 300;
 const EVERY_METERED: i64 = 900;
 
-static RUNNING: AtomicBool = AtomicBool::new(false);
+static TURNS: Turns = Turns(Mutex::new(Turn { running: false, again: None }));
 static LAST: AtomicI64 = AtomicI64::new(0);
 /// What was last said of a step, so that the same is said once.
 static SAID: Mutex<String> = Mutex::new(String::new());
 /// The account's files on its server, found once: (account, address).
 static BASE: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// One step at a time; one asked while it runs is kept, and follows it.
+struct Turns(Mutex<Turn>);
+
+struct Turn {
+    running: bool,
+    /// A step asked meanwhile, and the refreshes that wait for it.
+    again: Option<Vec<crate::refresh::Part>>,
+}
+
+impl Turns {
+    fn turn(&self) -> std::sync::MutexGuard<'_, Turn> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The step's turn, when none runs.
+    fn take(&'static self) -> Option<Running> {
+        let mut turn = self.turn();
+        (!std::mem::replace(&mut turn.running, true)).then(|| Running(self))
+    }
+
+    /// The step's turn; none while one runs, which another then follows, for `parts` too.
+    fn take_or_follow(&'static self, parts: &mut Vec<crate::refresh::Part>) -> Option<Running> {
+        let mut turn = self.turn();
+        if turn.running {
+            turn.again.get_or_insert_default().append(parts);
+            return None;
+        }
+        turn.running = true;
+        Some(Running(self))
+    }
+}
+
+/// A step's turn, given back when it goes, a panic in the step included.
+struct Running(&'static Turns);
+
+impl Running {
+    /// The step asked while this turn's ran, in the same turn; none gives the turn back.
+    fn follow(self) -> Result<(Running, Vec<crate::refresh::Part>), ()> {
+        let again = {
+            let mut turn = self.0.turn();
+            let again = turn.again.take();
+            turn.running = again.is_some();
+            again
+        };
+        match again {
+            Some(parts) => Ok((self, parts)),
+            None => {
+                std::mem::forget(self);
+                Err(())
+            }
+        }
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // What was asked meanwhile goes with it: the parts answered outside the lock.
+        let again = {
+            let mut turn = self.0.turn();
+            turn.running = false;
+            turn.again.take()
+        };
+        drop(again);
+    }
+}
 
 /// The account chosen for plain files, while it is a Nextcloud's.
 fn account(config: &Config) -> Option<&sioul_core::config::Account> {
@@ -170,7 +237,9 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>, away: bool) {
     if !due(away) {
         return;
     }
-    now_step(qt, shared);
+    if let Some(running) = TURNS.take() {
+        run(qt, shared, running, Vec::new());
+    }
 }
 
 /// Whether a step is due now.
@@ -185,21 +254,50 @@ fn due(away: bool) -> bool {
     jiff::Timestamp::now().as_second() - LAST.load(Ordering::Relaxed) >= every
 }
 
-/// A step now (the setting changed, a hold decided), unless one runs.
+/// A step now (the setting changed, a hold decided, a refused file tried
+/// again); while one runs, right after it.
 pub(crate) fn now_step(qt: &QtThread, shared: &Arc<Shared>) {
-    if RUNNING.swap(true, Ordering::AcqRel) {
-        return;
+    if let Some(running) = TURNS.take_or_follow(&mut Vec::new()) {
+        run(qt, shared, running, Vec::new());
     }
-    LAST.store(jiff::Timestamp::now().as_second(), Ordering::Relaxed);
+}
+
+/// "Refresh everything": a step now, or right after the one that runs; `part`
+/// answers at its end, and what holds the files is said again, as asked.
+pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>, part: crate::refresh::Part) {
+    let mut parts = vec![part];
+    if let Some(running) = TURNS.take_or_follow(&mut parts) {
+        run(qt, shared, running, parts);
+    }
+}
+
+/// The steps of a turn, off the window's thread: this one, and those asked meanwhile.
+fn run(qt: &QtThread, shared: &Arc<Shared>, running: Running, parts: Vec<crate::refresh::Part>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("plainsync", move || {
-        let lines = step();
-        RUNNING.store(false, Ordering::Release);
-        if lines.changed {
-            crate::work::show_work(&qt, &shared);
-        }
-        if !lines.said.is_empty() {
-            tell(&qt, &shared, lines.said);
+        let (mut running, mut parts) = (running, parts);
+        loop {
+            LAST.store(jiff::Timestamp::now().as_second(), Ordering::Relaxed);
+            if !parts.is_empty()
+                && let Ok(mut said) = SAID.lock()
+            {
+                said.clear();
+            }
+            let lines = step();
+            if lines.changed {
+                crate::work::show_work(&qt, &shared);
+            }
+            if !lines.said.is_empty() {
+                if !parts.is_empty() {
+                    shared.refresh.problem(&lines.said);
+                }
+                tell(&qt, &shared, lines.said);
+            }
+            drop(parts);
+            match running.follow() {
+                Ok(next) => (running, parts) = next,
+                Err(()) => break,
+            }
         }
     });
 }
@@ -208,12 +306,12 @@ pub(crate) fn now_step(qt: &QtThread, shared: &Arc<Shared>) {
 /// thread when due, as the sealed sharing's exchange runs there; what it says
 /// goes to the log.
 pub(crate) fn background_step() {
-    if !due(true) || RUNNING.swap(true, Ordering::AcqRel) {
+    if !due(true) {
         return;
     }
+    let Some(_running) = TURNS.take() else { return };
     LAST.store(jiff::Timestamp::now().as_second(), Ordering::Relaxed);
     let said = step();
-    RUNNING.store(false, Ordering::Release);
     if !said.said.is_empty() {
         eprintln!("plain: {}", said.said);
     }
@@ -344,6 +442,31 @@ pub(crate) fn split_lines(entries: &[sioul_sync::devices::Entry], here: &share::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A step asked while one runs follows it, once however many asked; the
+    /// minute's asks none; a step that panics gives its turn back.
+    #[test]
+    fn a_step_asked_while_one_runs_follows_it() {
+        static HERE: Turns = Turns(Mutex::new(Turn { running: false, again: None }));
+        let running = HERE.take().expect("none runs");
+        assert!(HERE.take().is_none(), "the minute's: nothing kept");
+        let running = match running.follow() {
+            Err(()) => HERE.take().expect("given back"),
+            Ok(_) => panic!("nothing was asked"),
+        };
+        assert!(HERE.take_or_follow(&mut Vec::new()).is_none() && HERE.take_or_follow(&mut Vec::new()).is_none());
+        let Ok((running, _)) = running.follow() else { panic!("asked while it ran: another follows") };
+        assert!(HERE.take().is_none(), "still its turn");
+        assert!(running.follow().is_err(), "one follows, not two");
+        assert!(
+            std::panic::catch_unwind(|| {
+                let _running = HERE.take();
+                panic!("a step");
+            })
+            .is_err()
+        );
+        assert!(HERE.take().is_some(), "given back");
+    }
 
     fn config(notes: &Path, plain: &str, moved: bool) -> Config {
         let text = format!("case_store = {:?}\n[[account]]\nid = \"cloud\"\nkind = \"dav\"\nhost = \"cloud.example.org\"\nurl = \"https://cloud.example.org/remote.php/dav/\"\naddress = \"me@cloud.example.org\"\n[[account]]\nid = \"other\"\nkind = \"dav\"\nhost = \"dav.example.org\"\nurl = \"https://dav.example.org/dav/\"\n[papers]\nfolder = {:?}\n[letters]\nfolder = {:?}\n[plain]\n{plain}", notes.display().to_string(), notes.with_file_name("Papers").display().to_string(), notes.join("Letters").display().to_string());
