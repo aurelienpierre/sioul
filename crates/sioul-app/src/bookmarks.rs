@@ -851,7 +851,7 @@ mod tests {
         let code = include_str!("bookmarks.rs").split("#[cfg(test)]").next().unwrap();
         let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
         let page = body("pub(crate) fn page(");
-        assert!(page.contains(".filter(|mark| !hidden.contains(&mark.uri()))"), "{page}");
+        assert!(page.contains(".filter(|mark| !hidden.contains(&mark.uri()) && !gone(&mark.folder))"), "{page}");
         let later = body("pub(crate) fn remove_later(");
         assert!(later.find("runs.retain(").unwrap() < later.find("remove(id)").unwrap(), "its capture let go first: {later}");
         assert!(!code.contains("bookmarks::take(") && !code.contains("Taken::"), "nothing of it copied");
