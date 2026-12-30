@@ -22,6 +22,9 @@ pub const LONGEST: usize = 1024 * 1024;
 /// The largest table written: past it, the plain text is pasted, a line a row.
 const MOST_CELLS: usize = 2000;
 const MOST_COLUMNS: usize = 40;
+/// Lists and quotes one in another past this read as their blocks: each level
+/// is written before every line in it, so that a crafted page would grow without end.
+const DEEPEST: usize = 12;
 
 /// The HTML of the clipboard as Markdown, when it says more than its plain
 /// text would: a link on words, emphasis, a list, a table, a heading, a
@@ -238,6 +241,8 @@ struct Writer {
     too_large: bool,
     /// Any table of two columns is one (a spreadsheet's), not only one that shows its lines.
     any_table: bool,
+    /// The lists and quotes around here.
+    depth: usize,
 }
 
 impl Writer {
@@ -301,6 +306,11 @@ impl Writer {
                     self.flush(line, tight, out);
                     out.push(Written { text: "---".into(), line: false });
                 }
+                "ul" | "ol" | "blockquote" if self.depth >= DEEPEST => {
+                    self.flush(line, tight, out);
+                    self.gather(&element.children, &inner, true, line, out);
+                    self.flush(line, true, out);
+                }
                 "ul" | "ol" => {
                     self.flush(line, tight, out);
                     let text = self.list(element, &inner);
@@ -308,7 +318,9 @@ impl Writer {
                 }
                 "blockquote" => {
                     self.flush(line, tight, out);
+                    self.depth += 1;
                     let text = joined(&self.blocks(&element.children, &inner));
+                    self.depth -= 1;
                     self.says_more |= !text.is_empty();
                     push(out, quoted(&text), false);
                 }
@@ -429,11 +441,18 @@ impl Writer {
     }
 
     fn list(&mut self, list: &Element, look: &Look) -> String {
+        self.depth += 1;
+        let text = self.items(list, look);
+        self.depth -= 1;
+        text
+    }
+
+    fn items(&mut self, list: &Element, look: &Look) -> String {
         let ordered = list.name == "ol";
         let mut number = list.get("start").trim().parse::<u32>().unwrap_or(1).min(999_999_999);
         let mut items: Vec<(String, String)> = Vec::new();
         for element in list.elements() {
-            let nested = matches!(element.name.as_str(), "ul" | "ol");
+            let nested = matches!(element.name.as_str(), "ul" | "ol") && self.depth < DEEPEST;
             // A list right in a list, as some editors write one: the item's above.
             if nested && let Some((marker, text)) = items.last_mut() {
                 let inner = self.list(element, look);

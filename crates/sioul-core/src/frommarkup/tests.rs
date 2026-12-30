@@ -77,3 +77,16 @@ fn a_round_trip_says_the_same() {
     let back = of_message(&crate::compose::markdown_html(text));
     assert_eq!(crate::compose::markdown_html(&back), crate::compose::markdown_html(text), "{back}");
 }
+
+/// A page nested without end grows no more than its words, in little time.
+#[test]
+fn a_crafted_page_stays_small() {
+    for (open, close) in [("<blockquote>", "</blockquote>"), ("<ul><li>", "</li></ul>"), ("<ul>", "</ul>"), ("<table><tr><td>", "</td></tr></table>"), ("<b>", "</b>")] {
+        let html = format!("{}{}{}", open.repeat(400), "<p>word</p>".repeat(20_000), close.repeat(400));
+        let began = std::time::Instant::now();
+        let text = of_message(&html);
+        assert_eq!(text.matches("word").count(), 20_000, "{open}");
+        assert!(text.len() < 20_000 * 60, "{open}: {}", text.len());
+        assert!(began.elapsed().as_secs() < 20, "{open}: {:?}", began.elapsed());
+    }
+}
