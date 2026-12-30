@@ -78,7 +78,9 @@ use serde::Serialize;
 /// Phase 33 (`TO_PAY`): a rule reads what there is to pay for a task or an event.
 /// Phase 34 (`PAY_FOLLOWED`): a line of a budget follows it. Phase 35
 /// (`CONFIRMED`): a call done makes a task to confirm it in writing.
-pub const PHASE: u8 = CONFIRMED;
+/// Phase 36 (`HANDED_OVER`): a letter that left by mail is marked sent, and a
+/// project whose page left waits for its answer.
+pub const PHASE: u8 = HANDED_OVER;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -203,6 +205,8 @@ pub enum Writes {
     Movement,
     /// A paper kept from a message or a file.
     Paper,
+    /// What a project says of itself: what it waits for, when to look again.
+    Project,
     /// A supply's movement (used, received).
     Supply,
     /// A call let ring or declined (the phone's screening).
@@ -244,7 +248,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark | Writes::Mark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Project | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark | Writes::Mark => None,
     }
 }
 
@@ -589,6 +593,8 @@ const MESSAGE: TypeDecl = TypeDecl {
         FieldDecl { id: "kind", tests: CHOICE_TESTS, choices: KINDS, open: true, proof: false, phase: 1 },
         // Written from a task (its draft was the task's): what "Send marks the task done" reads.
         later("for-task", &[test("exists", Value::None), test("missing", Value::None)], 2),
+        // It carried a letter you wrote (Send tied it): what "A letter that left by mail is marked sent" reads (phase 36).
+        later("for-letter", &[test("exists", Value::None), test("missing", Value::None)], HANDED_OVER),
         // The amount a message about money states (`payments::detect`): what a planned movement takes (money, batch 3).
         later("amount", &[test("above", Value::Number), test("below", Value::Number)], 5),
         // Your spam filter's verdict, which the Porch reads (with the mail filters' fold: the filter itself stays a learner, never a rule).
@@ -1825,7 +1831,7 @@ const LETTER: TypeDecl = TypeDecl {
     read: Some(super::filed::letters_here),
     happened: Some(super::filed::letter_happened),
     yours: false,
-    events: &[event("scan-arrives", 4), event("is-read", 4), event("date-nears", 4), event("changes", 4), event("is-deleted", 4)],
+    events: &[event("scan-arrives", 4), event("is-read", 4), event("date-nears", 4), event("changes", 4), event("is-deleted", 4), event("is-sent", HANDED_OVER)],
     fields: &[
         later("sender", CONTAINS, 4),
         FieldDecl { id: "type", tests: CHOICE_TESTS, choices: LETTER_TYPES, open: false, proof: false, phase: 4 },
@@ -1836,6 +1842,8 @@ const LETTER: TypeDecl = TypeDecl {
         later("reference", &[test("exists", Value::None), test("missing", Value::None), test("is", Value::Text)], 4),
         later("for", &[test("is", Value::Person), test("is-not", Value::Person)], 4),
         later("project", &[test("is", Value::Project), test("is-not", Value::Project), test("exists", Value::None), test("missing", Value::None)], 4),
+        // The page of a project handed over (`dossier`, phase 36).
+        later("handed-over", PRESENT, HANDED_OVER),
     ],
     actions: &[
         // Read by the OCR (preset G.1): its own module, as today.
@@ -1867,6 +1875,20 @@ const LETTER: TypeDecl = TypeDecl {
             run: Some(super::filed::run_letter_done),
             back: Some(super::filed::back_letter_done),
             records: &["letter-done"],
+        },
+        // Left with a message of yours (preset G.5): marked sent, by mail, on its day (phase 36).
+        ActionDecl {
+            id: "mark-sent",
+            group: "self",
+            params: &[],
+            writes: Writes::Letter,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-letter-gone", "rules-refused-no-papers", "rules-refused-write"],
+            phase: HANDED_OVER,
+            run: Some(super::handed::run_letter_sent),
+            back: Some(super::handed::back_letter_sent),
+            records: &["letter-sent"],
         },
     ],
 };
@@ -2098,7 +2120,22 @@ const PROJECT: TypeDecl = TypeDecl {
         FieldDecl { id: "area", tests: CHOICE_TESTS, choices: AREAS, open: false, proof: false, phase: 6 },
         FieldDecl { id: "state", tests: CHOICE_TESTS, choices: PROJECT_STATES, open: false, proof: false, phase: 6 },
     ],
-    actions: &[],
+    actions: &[
+        // The page made for whoever helps left (preset G.6): it waits for the answer (phase 36).
+        ActionDecl {
+            id: "set-waiting",
+            group: "self",
+            params: &[],
+            writes: Writes::Project,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-project", "rules-refused-project-closed", "rules-refused-write"],
+            phase: HANDED_OVER,
+            run: Some(super::handed::run_project_waits),
+            back: Some(super::handed::back_project_waits),
+            records: &["project-waits"],
+        },
+    ],
 };
 
 /// Which way a call went: theirs ("in"), yours ("out").
@@ -2178,6 +2215,9 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("paper", _) => &["paper"],
         // A letter dealt with, after the task made for it is done (preset G.4).
         ("letter", "mark-done") => &["task/is-done"],
+        // A letter you wrote, after the message that carried it (preset G.5); its project, after it (preset G.6).
+        ("letter", "mark-sent") => &["message/is-sent"],
+        ("project", "set-waiting") => &["letter/is-sent"],
         ("letter", _) => &["letter"],
         // A movement said the same as one planned, placed in a budget; a contract from a recurring payment.
         ("movement", "same" | "place") | ("contract", "make-from-payment") => &["movement"],
@@ -2485,6 +2525,18 @@ pub const PAY_PLANNED_EVENT: &str = "pay-planned-event";
 /// `WRITE_BEFORE` too (D.13 `WRITTEN_BEFORE`, off until said). A Sioul of phase 34 keeps such rules and
 /// never runs them.
 pub const CONFIRMED: u8 = 35;
+
+/// Phase 36 (30 December 2026, a project handed over): a message carried a
+/// letter you wrote (`for-letter`), which is marked sent (`letter/mark-sent`,
+/// preset G.5 `LETTER_LEFT`); a letter you wrote is sent (`letter/is-sent`),
+/// it is a page handed over (`handed-over`), its project waits for the answer
+/// (`project/set-waiting`, preset G.6 `PAGE_LEFT`). `handed`. A Sioul of
+/// phase 35 keeps such rules and never runs them.
+pub const HANDED_OVER: u8 = 36;
+
+/// The presets of phase 36.
+pub const LETTER_LEFT: &str = "mailed-letter-sent";
+pub const PAGE_LEFT: &str = "page-sent-project-waits";
 
 /// The preset of phase 35: a call done makes a task to confirm it in writing.
 pub const CALL_CONFIRMED: &str = "call-done-confirm-task";
@@ -2890,6 +2942,9 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     // The task made for a letter done: the letter dealt with, off the Porch (14 December 2026). On until you turn it off.
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
+    // A letter you wrote that left by mail is marked sent; the project of a page handed over waits for its answer (phase 36). On until you turn them off.
+    PresetDecl { conditions: &[("for-letter", "exists", &[])], ..preset(LETTER_LEFT, "G.5", ("message", "is-sent"), ("letter", "mark-sent"), HANDED_OVER) },
+    PresetDecl { conditions: &[("handed-over", "exists", &[])], ..preset(PAGE_LEFT, "G.6", ("letter", "is-sent"), ("project", "set-waiting"), HANDED_OVER) },
     // Public services' hours looked up by themselves (15 December 2026): on until you turn them off, the four
     // with one switch, Contacts ⚙ (`[contacts] public_hours`, `old_switch`).
     PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-card-for-task", "H.1", ("task", "names-office"), ("contact", "office-card"), PUBLIC_HOURS) },
@@ -3099,6 +3154,8 @@ pub const BY_ENGINE: &[&str] = &[
     "resupply-task",
     "away-reply",
     "letter-task-done",
+    LETTER_LEFT,
+    PAGE_LEFT,
     "bigger-task-closes",
     "preparation-set-aside",
     "paired-task-follows",
@@ -3542,6 +3599,7 @@ mod tests {
                 ("letter", "date-nears"),
                 ("letter", "changes"),
                 ("letter", "is-deleted"),
+                ("letter", "is-sent"),
                 ("contract", "notice-nears"),
                 ("contract", "renews"),
                 ("contract", "ended"),
@@ -3628,6 +3686,7 @@ mod tests {
                 ("paper", "set-for"),
                 ("letter", "tie-to-project"),
                 ("letter", "mark-done"),
+                ("letter", "mark-sent"),
                 ("contract", "make-from-payment"),
                 ("external-invoice", "tie-to-client"),
                 ("external-invoice", "tie-to-project"),
@@ -3635,6 +3694,7 @@ mod tests {
                 ("external-invoice", "fill-client-billing"),
                 ("bookmark", "give-category"),
                 ("bookmark", "file-in-folder"),
+                ("project", "set-waiting"),
                 ("none", "tell"),
                 ("none", "tie")
             ]

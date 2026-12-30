@@ -167,6 +167,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_paper", Gate::Type(&["papers"])),
     ("add_letter", Gate::Type(&["letters"])),
     ("update_letter", Gate::Type(&["letters"])),
+    ("draft_dossier", Gate::Type(&["projects", "letters"])),
     ("draft_letter", Gate::Type(&["letters"])),
     ("update_letter_draft", Gate::Type(&["letters"])),
     ("render_letter", Gate::Type(&["letters"])),

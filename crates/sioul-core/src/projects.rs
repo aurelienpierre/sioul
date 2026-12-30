@@ -151,6 +151,14 @@ pub struct Project {
     /// device; shown first on its page. Its other files are `files`.
     #[serde(default, deserialize_with = "text_of")]
     pub record: Option<String>,
+    /// Who helps with it (`helper`): a card's address ("sioul:contact/<UID>"),
+    /// kept when a page is made for them (`dossier`).
+    #[serde(default, deserialize_with = "text_of")]
+    pub helper: Option<String>,
+    /// What that page holds (`dossier_parts`), the parts' ids joined by "+"
+    /// (`dossier::PARTS`, and `dossier::HIDE_NUMBERS`); unsaid, every part.
+    #[serde(default, deserialize_with = "text_of")]
+    pub dossier_parts: Option<String>,
     /// When it was made (`created`), "2026-12-16T21:30:00Z", written once by
     /// the Sioul that made it; unsaid for a project made before 0.6 or by
     /// hand: such a project sorts last, its date never guessed.
@@ -591,6 +599,12 @@ pub struct ProjectEdit {
     /// outside it; "" for none (`Project::record`).
     #[serde(default)]
     pub record: Option<String>,
+    /// Who helps with it, a card's address; "" for nobody (`Project::helper`).
+    #[serde(default)]
+    pub helper: Option<String>,
+    /// What the page made for them holds; "" for every part (`Project::dossier_parts`).
+    #[serde(default)]
+    pub dossier_parts: Option<String>,
     /// When it was made, an instant ("2026-12-16T21:30:00Z") or a day; given,
     /// it is written as given (an import, an agent setting history); absent,
     /// the file's stays, and a new project takes now.
@@ -619,6 +633,8 @@ impl ProjectEdit {
             waiting_for: Some(project.waiting_for.clone().unwrap_or_default()),
             look_again: Some(project.look_again.clone().unwrap_or_default()),
             record: Some(project.record.clone().unwrap_or_default()),
+            helper: Some(project.helper.clone().unwrap_or_default()),
+            dossier_parts: Some(project.dossier_parts.clone().unwrap_or_default()),
             created: Some(project.created.clone().unwrap_or_default()),
             changed: Some(project.changed.clone().unwrap_or_default()),
         }
@@ -823,6 +839,8 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         // A note's address ("sioul:note/Housing/lease.md", a chooser's) is written as its path.
         let record = edit.record.as_deref().map(|r| crate::notes::path_of(r.trim()).unwrap_or_else(|| r.to_string()));
         put_text(project, "record", record.as_deref());
+        put_text(project, "helper", edit.helper.as_deref());
+        put_text(project, "dossier_parts", edit.dossier_parts.as_deref());
         // A new project opens to agents unless its form says otherwise (since
         // 0.5.2); one written before keeps what its file says.
         // A new project its form or its maker said nothing of stays closed (the owner's rule 5 of
@@ -856,6 +874,42 @@ fn write_ai(project: &mut Table, open: bool) {
     } else {
         project.remove("ai");
     }
+}
+
+/// Who helps with a project and what the page made for them holds
+/// (`Project::helper`, `Project::dossier_parts`), kept in its entry, in place;
+/// the same values again write nothing.
+pub fn set_helper(file: &Path, project_id: &str, helper: &str, parts: &str) -> Result<(), String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
+        put_text(project, "helper", Some(helper));
+        put_text(project, "dossier_parts", Some(parts));
+        if project.to_string() == before {
+            return Ok(());
+        }
+        touch(project, &before);
+        write_doc(file, &doc)
+    })
+}
+
+/// Says what a project waits for and the day to look at it again, in its
+/// file, in place; "" takes the line out.
+pub fn set_waiting(file: &Path, project_id: &str, waiting_for: &str, look_again: &str) -> Result<(), String> {
+    look_again_checked(Some(look_again))?;
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
+        put_text(project, "waiting_for", Some(waiting_for));
+        put_text(project, "look_again", Some(look_again));
+        if project.to_string() == before {
+            return Ok(());
+        }
+        touch(project, &before);
+        write_doc(file, &doc)
+    })
 }
 
 /// Opens a project to AI agents, or closes it, in its file, in place: its

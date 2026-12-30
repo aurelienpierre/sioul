@@ -32,7 +32,7 @@ Read with `yaml-rust2` (real YAML: lists of maps, text on several lines), writte
 
 ## A page
 
-`shape: page` makes a page rather than a letter: the sender's name and address at its head, the date at the top right, the subject as its title, then the body. No recipient, greeting, closing, room for a signature nor envelope window; the remarks about them are not made. Used by the sheet « How to communicate with me » ([written-kit.md](written-kit.md)). An empty `shape`, or a word this Sioul does not know, is a letter.
+`shape: page` makes a page rather than a letter: the sender's name and address at its head, the date at the top right, the subject as its title, then the body. No recipient, greeting, closing, room for a signature nor envelope window; the remarks about them are not made. Used by the sheet « How to communicate with me » ([written-kit.md](written-kit.md)) and by a project handed over ([projects.md](projects.md#handing-a-project-over)). A list on a page closes its lines together. An empty `shape`, or a word this Sioul does not know, is a letter.
 
 ## Country formats
 

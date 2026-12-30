@@ -1309,7 +1309,7 @@ pub mod qobject {
         /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
         /// "reply", "take-back", "block"), "texts" {verb, args} (`texts::call`: the Porch's "send",
         /// "again", what the Texts page writes or opens), "letters-folder" ({folder}),
-        /// "written-kit" {verb, …} (`writtenkit::call`),
+        /// "written-kit" {verb, …} (`writtenkit::call`), "hand-over" {verb, …} (`handover::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
         /// (`invoice_again`'s JSON). A file chosen in a dialog is read on a
@@ -3310,6 +3310,11 @@ pub mod qobject {
         /// mail the Porch holds. Asked as a message's menu opens.
         #[qinvokable]
         fn rule_offered(self: &Sioul, key: &QString) -> bool;
+
+        /// Whether a project names who helps with it (`handover::known`): a message's menu offers
+        /// « Forward to who helps me » then. Read from memory alone.
+        #[qinvokable]
+        fn helper_known(self: &Sioul) -> bool;
 
         /// A general model of task (JSON: {id, name, prefix, list, business_days,
         /// estimate, supplies}; no id for a new one) kept with the rules, set over
@@ -6921,6 +6926,8 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             }
             answer.to_string()
         }
+        // « Hand over… » (HandOver.qml; `handover::call`): every tie read, a page written among the letters.
+        "hand-over" => crate::handover::call(qt, shared, &text("verb"), &asked).to_string(),
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
         "health-professional" => crate::health::for_professional(&text("prescription")),
         "task-read" => work::task(shared, &text("uid")),
@@ -14490,6 +14497,10 @@ impl qobject::Sioul {
 
     fn rule_offered(&self, key: &QString) -> bool {
         crate::wiring::offered(&key.to_string())
+    }
+
+    fn helper_known(&self) -> bool {
+        crate::handover::known(&self.shared())
     }
 
     fn save_rule_model(self: Pin<&mut Self>, token: &QString, model: &QString) {

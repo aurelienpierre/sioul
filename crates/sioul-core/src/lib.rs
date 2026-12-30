@@ -424,6 +424,8 @@ pub mod phonemsgs;
 pub mod phones;
 // A call's card: what to say first, the references, the words that confirm it in writing.
 pub mod callcard;
+// A project handed to someone who helps: one page made from what it holds.
+pub mod dossier;
 // « In writing »: the sheet and the ready sentences, kept as notes (docs/written-kit.md).
 pub mod phrases;
 pub mod plan;

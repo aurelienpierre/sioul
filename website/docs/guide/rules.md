@@ -214,6 +214,8 @@ One preset comes with them. A paper to renew and a contract's notice were told b
 
 A fourth is on until you turn it off: **when the task made for a letter is done, the letter is dealt with**. It leaves the Porch and stays on the Letters page, among the letters filed. It acts once per task: reopen the task and the letter stays dealt with, since the task is back on your list; its **Undo**, in the status line and in the rule's history, sets the letter waiting again.
 
+Two more follow a letter you wrote in Sioul. **A letter that left by mail is marked sent**: when a message you send carries its PDF, as the letter is now. **A project handed over waits for the answer**: once its page left, the project says whose answer it waits for, and asks you to look again a week later ([Projects](projects.md#handing-a-project-over)); what it says already stays. Both are on until you turn them off, and each has its Undo.
+
 ## Money, invoices and supplies {#money-invoices-supplies}
 
 A rule can also start from your money, your invoices and your supplies. Each is yours: no condition needed.

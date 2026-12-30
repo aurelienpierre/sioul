@@ -642,6 +642,8 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
         "waiting_for": "The council's answer",
         "look_again": "2027-03-01",
         "record": "garden/plan.md",
+        "helper": "",
+        "dossier_parts": "steps+papers",
         // When it was made and last changed (the views redesign's sorts): as given, an import's dates.
         "created": "2024-03-01",
         "changed": "2025-01-02T10:00:00Z",

@@ -1278,6 +1278,14 @@ Item {
         property var row: null
         readonly property string view: rowMenu.row ? page.viewOf(rowMenu.row) : "current"
 
+        // One page for someone who helps (HandOver.qml).
+        MenuItem {
+            objectName: "projectMenuHand"
+            visible: rowMenu.view !== "archived"
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("hand-over")
+            onTriggered: page.window.handOver(rowMenu.row.id)
+        }
         MenuItem {
             objectName: "projectMenuClose"
             visible: rowMenu.view === "current"

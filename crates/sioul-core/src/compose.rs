@@ -530,7 +530,8 @@ pub fn answer(original: &Path, kind: DraftKind, account: &str, own: &[String]) -
     Some(draft)
 }
 
-fn entry(name: Option<&str>, address: &str) -> String {
+/// A person as an address field writes them: "Name <address>", the name quoted where it must be.
+pub fn entry(name: Option<&str>, address: &str) -> String {
     match name.filter(|n| !n.trim().is_empty() && *n != address) {
         Some(name) => format!("{} <{address}>", phrase(name.trim())),
         None => address.to_string(),

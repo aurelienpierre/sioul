@@ -3,7 +3,6 @@
 
 use super::png::{self, Rgba};
 use super::*;
-use base64::Engine as _;
 use std::io::Write;
 
 /// A PNG made by hand: its header (colour type, bits a channel), its rows

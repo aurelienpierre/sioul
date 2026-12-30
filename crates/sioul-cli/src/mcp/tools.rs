@@ -542,13 +542,13 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "view": { "type": "string", "enum": ["list", "now", "today"], "description": "list (default): the tasks as data; now or today: views, only when asked." },
+                    "view": { "type": "string", "enum": ["list", "now", "today"] },
                     "query": { "type": "string", "description": "For list: only tasks whose title, notes or tags hold these words." },
                     "done": { "type": "boolean", "description": "For list: also the tasks done in the last two weeks." },
                     "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); \"others\": the tasks given to others alone, and their steps (the page's « Everyone but me »); \"nobody\": the tasks that name nobody, in a list someone shares with the person too (the page's « Nobody »); else someone's mail address (or card address) to list theirs." },
                     "project": { "type": "string", "description": "For list: only the tasks of this project (its id, as list_projects gives it); \"none\": only the tasks in no project." },
                     "category": { "type": "string", "description": "For list: only the tasks of this category (its name, case aside); \"none\": only the tasks with no category." },
-                    "categories": { "type": "array", "items": { "type": "string" }, "description": "For list: only the tasks that have any one of these categories (names, case aside; \"none\" adds the tasks with no category), as the Tasks page keeps them with several ticked; together with `category`." },
+                    "categories": { "type": "array", "items": { "type": "string" }, "description": "For list: only the tasks that have any one of these categories (as `category`)." },
                     "by": { "type": "string", "enum": ["project", "list", "deadline"], "description": "For list: grouped by project (default) or by task list; deadline: only the tasks with a date asked, the oldest first, in two groups: date passed, then coming up." },
                 }),
                 &[],
@@ -1357,11 +1357,11 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day", "busy"], "description": "List the hours, or add, change or remove one day's (a time for you by its id); day: one day of a time for you; busy: whether a shared availability counts the times for you as busy." },
-                    "availability": { "type": "string", "description": "For busy: a shared availability's id, as list gives it (for_you_busy)." },
+                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day", "busy"], "description": "day: one day of a time for you; busy: whether a shared availability counts them as busy." },
+                    "availability": { "type": "string", "description": "For busy: a shared availability's id." },
                     "counts": { "type": "boolean", "description": "For busy: the times for you count as busy in it (said Busy, never why), or not." },
-                    "kind": { "type": "string", "enum": ["work", "admin", "household", "for_you"], "description": "Working hours, the person's own admin hours, the hours for household chores (« Ménage »), or a time for you." },
-                    "id": { "type": "string", "description": "A time for you's id, as list gives it: for change, remove and day." },
+                    "kind": { "type": "string", "enum": ["work", "admin", "household", "for_you"], "description": "household: chores (« Ménage »)." },
+                    "id": { "type": "string", "description": "A time for you's id." },
                     "name": { "type": "string", "description": "A time for you's words, the person's own (\"Music\"); empty for none. Never one they did not say." },
                     "days": { "type": "array", "items": { "type": "string" }, "description": "A time for you's weekdays, monday to sunday; every day when unsaid on add." },
                     "before": { "type": "boolean", "description": "A time for you: the one notice about the work a quarter of an hour before it (on by default)." },
@@ -1370,8 +1370,8 @@ pub const TOOLS: &[Tool] = &[
                     "date": { "type": "string", "description": "For day: the day, as 2026-12-12 (today or later)." },
                     "change": { "type": "string", "enum": ["move", "off", "back"], "description": "For day: moved that day (start, end), taken out of that day, or back at its usual time." },
                     "day": { "type": "string", "description": "monday to sunday." },
-                    "start": { "type": "string", "description": "For add and change (and day with move): 09:00." },
-                    "end": { "type": "string", "description": "For add and change (and day with move): 17:00; before start, it ends the next day." },
+                    "start": { "type": "string", "description": "09:00." },
+                    "end": { "type": "string", "description": "17:00; before start, it ends the next day." },
                     "was": { "type": "string", "description": "For change and remove: the start of the range meant, when the day has several; remove without it takes the whole day off." }
                 }),
                 &["action"],
@@ -1407,10 +1407,10 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["work", "free_time", "back_from_free_time", "done_for_today", "back_to_plan", "too_much", "back_from_too_much", "to_bed", "up", "nap", "later", "not_today", "take_back", "wake_at", "stopped"], "description": "What the person said." },
-                    "text": { "type": "string", "description": "For stopped: the line on where the person stopped; \"\" takes it away." },
+                    "action": { "type": "string", "enum": ["work", "free_time", "back_from_free_time", "done_for_today", "back_to_plan", "too_much", "back_from_too_much", "to_bed", "up", "nap", "later", "not_today", "take_back", "wake_at", "stopped"] },
+                    "text": { "type": "string", "description": "For stopped." },
                     "length": { "type": ["string", "integer"], "description": "For work: this-time (the default), tonight, or a number of minutes (1 to 720)." },
-                    "person_asked": { "type": "boolean", "description": "For too_much, back_from_too_much, to_bed, up, nap, later, not_today, take_back, wake_at and stopped: true only when the person asked you for exactly this." },
+                    "person_asked": { "type": "boolean", "description": "true only when the person asked you for exactly this." },
                     "block": { "type": "string", "description": "For nap, later, not_today and take_back: the block's key as `now` gives it (meal:1, nap:0, sleep); none for the one the moment names (for nap: the nap laid nearest now, else the settings' first, even taken out of the day)." },
                     "at": { "type": "string", "description": "For to_bed and up: a time already past (\"01:30\"), said afterwards; none for now. For wake_at: the waking to come (\"08:15\")." }
                 }),
@@ -1600,7 +1600,7 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["list", "set"], "description": "List the devices, or set one field of one." },
+                    "action": { "type": "string", "enum": ["list", "set"] },
                     "device": { "type": "string", "description": "For set: its id from list, or its name." },
                     "field": { "type": "string", "description": "For set: name, area, at.work|admin|leisure|meals|sleep, shares.<part>, code_fetch, calls.profile, calls.switch.<commercial|twice|called|impossible|unverified>, calls.cell.<safe|contacts|restricted|unknown|hidden>.<work|day|night|busy>, calls.group.add, calls.group.remove, calls.clear, messages.<send|answers>.<app>." },
                     "value": { "type": "string", "description": "area: work, admin, household, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). shares: on or off. code_fetch: on, off or usual. messages.send: off, who (no words), words, usual; answers: on or off. Empty: back to the default." },
@@ -1641,24 +1641,24 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["add", "edit", "set_on", "set_stays", "model"], "description": "Add a rule, replace one as a whole, turn it on or off, keep a budget's mail rules in the budgets' file, or add or change a general model of task." },
-                    "id": { "type": "string", "description": "Required for edit and set_on. For set_stays, one mail rule of the budgets' file, as list_rules' in_budgets_file gives it (read:budget/mail-rule/…), instead of budget. For model, the general model to change, as list_rules' models give it; none to add one." },
-                    "on": { "type": "boolean", "description": "For set_on: false, to turn off a rule an agent wrote or a preset; true, to turn a rule or a preset on, only while the person opened \"Turn rules on\" (Settings ▸ AI agents)." },
-                    "budget": { "type": "string", "description": "For set_stays: the budget's id, as budgets and list_rules give it, for all its mail rules in the budgets' file; or give id for one." },
+                    "action": { "type": "string", "enum": ["add", "edit", "set_on", "set_stays", "model"] },
+                    "id": { "type": "string", "description": "Required for edit and set_on. For set_stays, one mail rule (read:budget/mail-rule/…), instead of budget. For model, the one to change; none to add one." },
+                    "on": { "type": "boolean", "description": "For set_on." },
+                    "budget": { "type": "string", "description": "For set_stays: the budget's id, for all its mail rules." },
                     "stays": { "type": "boolean", "description": "For set_stays: true keeps the budget's mail rules in the budgets' file; false lets them become rules at the next fetch, once every device runs the rules' phase 10." },
                     "rule": rule_schema("The whole rule: when and then. Leave “on” out: an agent's rule is saved off."),
                     "model": {
                         "type": "object",
                         "description": "For model: the model's fields to write; a field left out keeps what the model holds, null takes it out.",
                         "properties": {
-                            "id": { "type": "string", "description": "The general model to change, as list_rules gives it; none for a new one." },
+                            "id": { "type": "string", "description": "None for a new one." },
                             "name": { "type": "string", "description": "Its name, needed for a new one." },
                             "prefix": { "type": "string", "description": "Put in front of each task's title (\"Pay:\")." },
                             "list": { "type": "string", "description": "The task list its tasks go in, account/id; empty for the usual one." },
                             "business_days": { "type": ["integer", "null"], "minimum": 0, "description": "The date asked: so many business days after the thing that made the task came." },
                             "estimate": { "type": ["integer", "null"], "minimum": 0, "description": "The first estimate of each task, in minutes." },
-                            "supplies": { "type": "array", "description": "What each task plans to use: a supply's id (supplies gives them) and how many.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "quantity": { "type": "number", "minimum": 0 }, "by": { "type": "string", "description": "Whose stock, a mail address; none for the list owner's." } }, "required": ["id", "quantity"] } },
-                            "project": { "type": ["string", "null"], "description": "The project its tasks go in unless the rule says another, as list_projects gives it; null for none." }
+                            "supplies": { "type": "array", "description": "What each task plans to use.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "quantity": { "type": "number", "minimum": 0 }, "by": { "type": "string", "description": "Whose stock, a mail address; none for the list owner's." } }, "required": ["id", "quantity"] } },
+                            "project": { "type": ["string", "null"], "description": "The project its tasks go in unless the rule says another." }
                         }
                     }
                 }),
@@ -2397,6 +2397,28 @@ pub const TOOLS: &[Tool] = &[
         run: filing::update_letter,
     },
     Tool {
+        name: "draft_dossier",
+        title: "Hand a project over",
+        description: "Writes one page for someone who helps the person with a project, as its \"Hand over…\" does, from what the project holds: a draft letter (update_letter_draft corrects it), and with mail a draft message holding it. What is kept from you is in neither. It changes the project, which keeps who helps and the parts. To hand steps over, assign them first (update_task, assigned_to). It NEVER sends or prints: the person does. Said with Undo. Only when the person asked.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "project": { "type": "string", "description": "Its id or address (list_projects)." },
+                    "to": { "type": "string", "description": "A contact's address, sioul:contact/<UID>; left out, who the project keeps." },
+                    "ask": { "type": "string", "description": "What the person asks of them, in their words." },
+                    "parts": { "type": "array", "items": { "type": "string", "enum": ["outcome", "stands", "dates", "steps", "people", "papers"] }, "description": "Left out: as the project keeps, else all." },
+                    "hide_numbers": { "type": "boolean", "description": "Hides account, card and social security numbers." },
+                    "mail": { "type": "boolean" },
+                }),
+                &["project", "ask"],
+            )
+        },
+        run: super::handover::draft_dossier,
+    },
+    Tool {
         name: "draft_letter",
         title: "Write a draft letter",
         description: "Writes a new paper letter as a draft, as the Letters page's \"Write a letter\" does: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Its attachments (PDF pages, pictures) are copied beside it and printed after it. Answers with the letter's address, its files, its pages, its attachments (each with its pages and their sizes) and the remarks (an address too wide for the window, pages of another size than the letter's paper, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said with Undo. Only when the person asked.",
@@ -2930,10 +2952,10 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop", "background", "back", "more", "ask", "leave", "stretch"], "description": "What to do with it." },
+                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop", "background", "back", "more", "ask", "leave", "stretch"] },
                     "task": { "type": "string", "description": "For start, background, back, more, ask and leave: the task, its UID or sioul:task/<uid>; background takes the task in hand unsaid." },
-                    "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more; for background, in how many minutes the person comes back (unsaid: when they want); for more, how many more (10 unsaid)." },
-                    "at": { "type": "string", "description": "For background: when the person comes back, 2026-10-05T10:45 in their time, in place of minutes." },
+                    "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "For start, extend, background and more, as said above." },
+                    "at": { "type": "string", "description": "For background: 2026-10-05T10:45, in their time, in place of minutes." },
                     "note": { "type": "string", "description": "For stop and background: where the person stopped, kept with the stretch." },
                     "did": { "type": "string", "description": "For stop: what was done in this round, one line (« Ce qui a été fait »), kept with the stretch as `did`, apart from `note`." },
                     "words": { "type": "string", "description": "For ask: what needs the person, plain text on one line (cut at 140 characters), as Sioul shows it: “Sioul needs you: 2 decisions to take”." },
@@ -2963,7 +2985,7 @@ pub const TOOLS: &[Tool] = &[
                         "type": "object",
                         "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda « Collectes » made on this computer, never on a server). Makes the two routines « Sortir les bacs » and « Rentrer les bacs » and the two rules that call them for each collection day (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
                         "properties": {
-                            "feed": { "type": "string", "description": "The town's calendar address (https:// or webcal://); or leave it out and give streams." },
+                            "feed": { "type": "string", "description": "https:// or webcal://." },
                             "streams": { "type": "array", "items": { "type": "object", "properties": {
                                 "name": { "type": "string", "description": "Its name (« Recyclage »), a box of the day's turns." },
                                 "weekday": { "type": "integer", "minimum": 1, "maximum": 7, "description": "1 Monday … 7 Sunday." },
@@ -3099,7 +3121,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_project",
         title: "Change a project",
-        description: "Only when the person asks for it in this conversation: changes a project's fields, as its page does, the others kept. Either `fields` as get_project gives them, merged over it (each list given whole). Or each field alone, by name: `outcome` (one line), `waiting_for`, `look_again`, `record` (a path in the notes folder or a sioul:note/ address, open to agents), `title`, `for_client` (work for a client, its time billable), `client`, `rate`, `budget`, `area` (work, admin, personal); an empty text takes one out. Whether it is open to agents is the person's alone. A project closed to agents is refused; an archived one is read-only until it is reopened (its status, or set_project_state). Its next step, what blocks it and its next date are not written: list_projects with its id gives them, made from its tasks and events. Said with Undo.",
+        description: "Only when the person asks for it in this conversation: changes a project's fields, as its page does, the others kept. Either `fields` as get_project gives them, merged over it (each list given whole). Or each field alone, by name: `outcome` (one line), `waiting_for`, `look_again`, `record` (a path in the notes folder or a sioul:note/ address, open to agents), `helper` (who helps with it, a contact's address), `title`, `for_client` (work for a client, its time billable), `client`, `rate`, `budget`, `area` (work, admin, personal); an empty text takes one out. Whether it is open to agents is the person's alone. A project closed to agents is refused; an archived one is read-only until it is reopened (its status, or set_project_state). Its next step, what blocks it and its next date are not written: list_projects with its id gives them, made from its tasks and events. Said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -3113,6 +3135,7 @@ pub const TOOLS: &[Tool] = &[
                     "waiting_for": { "type": "string", "description": "What it waits for, when none of its tasks says it; \"\" takes it out." },
                     "look_again": { "type": "string", "description": "The day to look at it again, as 2026-10-05; \"\" for none." },
                     "record": { "type": "string", "description": "Its main note: a path in the notes folder (Housing/lease.md) or a sioul:note/ address; \"\" for none." },
+                    "helper": { "type": "string", "description": "Who helps with it: a contact's address (sioul:contact/<UID>); \"\" for nobody." },
                     "for_client": { "type": "boolean", "description": "Work for a client, its time billable." },
                     "client": { "type": "string", "description": "Who it is for: a name, or sioul:contact/<UID>." },
                     "rate": { "type": "number", "description": "An hour's fee; 0 for the invoice settings' rate." },

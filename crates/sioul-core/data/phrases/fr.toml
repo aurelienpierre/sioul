@@ -57,4 +57,5 @@ text = "Je ne peux pas finir pour la date demandée. Pouvons-nous convenir par �
 
 [[phrase]]
 name = "Je bloque"
+role = "stuck"
 text = "Je bloque sur « {task} » ({project}). Pouvons-nous regarder cela ensemble ?"

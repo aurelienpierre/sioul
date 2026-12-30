@@ -2677,6 +2677,7 @@ task-hard-big = It is too big
 task-hard-dread = I dread it
 task-hard-boring = It is boring
 task-hard-energy = No energy today
+task-hard-someone = I need someone
 task-other-choices = Other choices
 task-started = Started
 task-done-week = Done this week
@@ -12927,6 +12928,8 @@ rule-preset-name-site-file-kept = A site's file, kept as a paper
 rule-preset-name-invoice-due-told = An unpaid invoice's due day, told
 rule-preset-name-supplies-used = What a finished task used, taken out
 rule-preset-name-letter-task-done = A letter dealt with once its task is done
+rule-preset-name-mailed-letter-sent = A letter that left by mail is marked sent
+rule-preset-name-page-sent-project-waits = A project handed over waits for the answer
 rule-preset-name-resupply-task = A supply running low, bought again
 rule-preset-name-external-invoice-client = An invoice from another service, tied to its client
 rule-preset-name-external-invoice-project = An invoice from another service, tied to its project
@@ -13605,6 +13608,7 @@ rules-tell-body-item = { $event ->
         [letter-date-nears] A letter's date asked is within a week: { $title }
         [letter-changes] A letter changed: { $title }
         [letter-is-deleted] A letter was removed: { $title }
+        [letter-is-sent] A letter you wrote left: { $title }
         [contract-notice-nears] A contract's last day of notice nears: { $title }
         [site-notifies] A site sent a notification: { $title }
         [site-offers-file] A site offers a file: { $title }
@@ -13715,6 +13719,8 @@ rule-preset-contract-notice-told = When a contract's notice day comes near, you 
 rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
 rule-preset-letter-task-done = When the task made for a letter is done, the letter is dealt with: it leaves the Porch and stays on the Letters page, among the letters filed.
+rule-preset-mailed-letter-sent = When a message you send carries a letter you wrote, as its PDF is now, the letter is marked sent, on that day.
+rule-preset-page-sent-project-waits = When the page of a project handed over is sent, the project waits for the answer and is looked at again a week later. What the project says already stays.
 rule-preset-paper-renewal-told = When a paper is soon to renew, you are reminded.
 rule-preset-away-reply = While you are on days off, any message addressed to you that is not a newsletter, spam, a list's or a robot's gets an automatic reply, once per sender every 7 days. It is off until you turn it on; a sent reply cannot be taken back.
 rule-preset-site-file-kept = When a site offers a file, it is kept where you asked, and as a paper at once.
@@ -16912,3 +16918,90 @@ rule-preset-name-write-before-appointment = An appointment with a public service
 rule-preset-write-before-appointment = A week before an appointment that names a public service, and that has no guests, a task to write to it first is made, to do before the appointment, with the same contact and the same project. It is off until you turn it on.
 rules-template-write-before = Write before the appointment
 rules-template-write-before-prefix = Write first:
+
+# A project handed to someone who helps (docs/projects.md, "Handing a project over"): the page's words.
+dossier-for = For { $what }
+dossier-ask = What I ask
+dossier-outcome = When it is done
+dossier-stands = Where it stands
+dossier-next = Next step: { $what }
+dossier-waits = Waits for: { $what }
+dossier-date = Next date: { $what }
+dossier-dates = The dates
+dossier-asked-for = asked for { $what }
+dossier-steps = The steps
+dossier-done = Already done
+dossier-people = People and references
+dossier-reference = reference { $what }
+dossier-papers = Papers and drafts
+dossier-enclosed = enclosed
+dossier-others = and others
+dossier-foot = Made with Sioul on { $what }.
+dossier-ask-1 = Can we do it together, side by side?
+dossier-ask-2 = Can you do for me the steps that carry your name?
+dossier-ask-3 = Can you tell me what the next step is?
+dossier-ask-4 = Can you make the call for me?
+# The card that makes it (HandOver.qml).
+hand-over = Hand over…
+hand-over-title = Hand over “{ $title }”
+hand-over-help = Makes one page for someone who helps you: what you ask, where the project stands, its dates, steps and papers. Nothing is sent by itself.
+hand-to = To whom
+hand-to-help = A contact. The project remembers it.
+hand-to-unknown = Choose one of your contacts: “{ $name }” is no card of yours.
+hand-ask = What I ask
+hand-steps = Steps I hand over
+hand-steps-help = A ticked step is assigned to this person: it leaves your plan and waits under their name.
+hand-parts = What the page holds
+hand-hide-numbers = Hide account, card and social security numbers
+hand-papers = Papers to send with it
+hand-page = The page
+hand-mail = By mail…
+hand-mail-help = A draft to this person, with the page, its PDF and the ticked papers. You press Send.
+hand-mail-none = This contact has no mail address: make a PDF, or copy the text.
+hand-pdf = A PDF…
+hand-pdf-letter-help = Opens the page in Letters, as a draft: correct it there, print it or export it.
+hand-copy = Copy the text
+hand-letter-made = The page for { $name } is in your letters, as a draft.
+hand-copied = The page's text is copied.
+hand-steps-given = { $n ->
+    [one] One step handed to { $name }.
+   *[other] { $n } steps handed to { $name }.
+}
+hand-no-letters = Choose first where your letters are kept (Letters): the page is one of them.
+hand-file-gone = “{ $name }” is not on this device yet: untick it, or try again later.
+hand-forward = Forward to who helps me
+hand-forward-ask = Can you help me with this message?
+hand-forward-from = From: { $name }
+hand-forward-asks = What it asks: { $what }
+hand-forward-by = By { $day }
+hand-forward-project = Project: { $name }
+
+# Rules, phase 36: a letter that left by mail, a project handed over (wiring::handed).
+dossier-answer = The answer
+dossier-answer-of = The answer of { $name }
+rules-event-letter-is-sent = is sent, one you wrote
+rules-field-message-for-letter = whether it carried a letter you wrote
+rule-if-message-for-letter = { $test ->
+        [missing] that carried no letter of yours
+       *[exists] that carried a letter you wrote
+    }
+rules-field-letter-handed-over = whether it is the page of a project handed over
+rule-if-letter-handed-over = { $test ->
+        [missing] that is no page of a project handed over
+       *[exists] that is the page of a project handed over
+    }
+rules-action-letter-mark-sent = mark it as sent
+rule-do-letter-mark-sent = { $same ->
+        [no] mark the letter it carried as sent
+       *[yes] mark it as sent
+    }
+rules-action-project-set-waiting = its project waits for the answer
+rule-do-project-set-waiting = its project waits for the answer, and is looked at again a week later
+rule-act-letter-sent = { $wrote ->
+        [no] { $Subject }: its letter was marked sent already.
+       *[yes] { $Subject }: the letter it carried is marked sent.
+    }
+rule-act-project-waits = { $wrote ->
+        [no] { $Subject }: its project says already what it waits for.
+       *[yes] { $Subject }: its project waits for the answer.
+    }

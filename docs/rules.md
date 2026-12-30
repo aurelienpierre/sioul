@@ -540,6 +540,17 @@ Tests: `money_tests::what_a_task_asks_follows_it_in_its_budget`, `money_tests::w
 
 Tests: `items_tests::a_call_done_makes_a_task_to_confirm_it_in_writing`, `eachtime_tests::an_appointment_with_a_public_service_makes_a_task_to_write_first`.
 
+**Phase 36 (`HANDED_OVER`, 30 December 2026): what follows once a letter left by mail.** `declare::PHASE` is `declare::HANDED_OVER`, 36 (`wiring::handed`; [projects.md](projects.md#handing-a-project-over)).
+
+- **What Send ties**: the message sent, to each draft letter its draft was tied to and whose PDF, as it is now, was attached (`handed::carried`, `how = "source"`, as for a task). A letter only tied to the message, or changed since, is not.
+- **A message's `for-letter`** (« exists », « missing ») reads that tie. **`letter/is-sent`**: a letter you wrote, seen a draft on this device, is sent, however it left. **A letter's `handed-over`**: it is the page of a project handed over.
+- **Preset G.5 `mailed-letter-sent`**: `message/is-sent` with `for-letter` → `letter/mark-sent`: by mail, on the message's day, as « Mark as sent… » writes it (`written::mark_sent`). Act `letter-sent`; its Undo makes it a draft again while its file is where the rule left it.
+- **Preset G.6 `page-sent-project-waits`**: `letter/is-sent` with `handed-over` → `project/set-waiting`: `waiting_for` « The answer of <the helper> » and `look_again` a week after the letter's day, each only where the project says nothing. Act `project-waits`; its Undo takes both out while they are as the rule left them. The project's state does not change, nor the plan.
+- **Both on** until you turn them off.
+- **Older devices**: a Sioul of phase 35 or before keeps such rules and never runs them.
+
+Test: `engine_tests::a_page_that_left_by_mail_is_marked_sent_and_its_project_waits`.
+
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 
 - **D.10 `preparation-firm`**: `task/is-tied` (tied, tied to another, or made so) → `task/mark-firm` (`pairs::made_firm`): « Non négociable » and the line that says the rule set it ([tasks.md](tasks.md#not-negotiable)). Nothing written on a task marked already, nor on one whose mark the rule set was taken off. Act `firm`; its Undo takes the mark off, for good.

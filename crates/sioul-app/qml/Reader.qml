@@ -198,6 +198,8 @@ CardFrame {
     readonly property bool gated: reader.item !== null && reader.item.hidden === true && !reader.revealed
     // A rule can start from the message open (its menu asked as it opens; the Porch never holds it).
     property bool ruleOffered: false
+    // Whether a project says who helps with it: « Forward to who helps me » shows then.
+    property bool helperKnown: false
     // Its folder's purpose ("inbox", "trash", "junk", "archive", "all"…), for the
     // actions that fit there.
     readonly property string role: reading && reading.role ? reading.role : ""
@@ -772,7 +774,10 @@ CardFrame {
         id: more
 
         // Whether a rule can start from the message: the engine's own judgement, once per opening.
-        onAboutToShow: reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
+        onAboutToShow: {
+            reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
+            reader.helperKnown = reader.reading !== null && reader.sioul.helperKnown()
+        }
 
         // What the message is comes first (the cards' design, 16 December 2026): Légitime,
         // Usurpé, Indésirable, the current one ticked, as a row's menu has them; the full
@@ -833,6 +838,13 @@ CardFrame {
             objectName: "act:move"
             text: reader.sioul.text("ui-move-to")
             onTriggered: moveDialog.now().open()
+        }
+        MenuItem {
+            objectName: "act:forward-helper"
+            visible: reader.helperKnown
+            height: visible ? implicitHeight : 0
+            text: reader.sioul.text("hand-forward")
+            onTriggered: reader.window.forwardToHelper(reader.key)
         }
         // Mail like this one, from now on: one rule, its editor filled from this message
         // (its sender's proven domain, what Sioul recognises in it, its project;

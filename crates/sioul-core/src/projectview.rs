@@ -89,6 +89,10 @@ pub struct ProjectView {
     pub waiting_for: String,
     pub look_again: String,
     pub record: String,
+    /// Who helps with it, a card's address, and what the page made for them
+    /// holds (`Project::helper`, `Project::dossier_parts`); "" unsaid.
+    pub helper: String,
+    pub dossier_parts: String,
     /// Its other files, as its record names them (`Project::files`).
     pub files: Vec<String>,
     pub open_tasks: usize,
@@ -450,6 +454,8 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         waiting_for: project.waiting_for.clone().unwrap_or_default(),
         look_again: project.look_again.clone().unwrap_or_default(),
         record: project.record.clone().unwrap_or_default(),
+        helper: project.helper.clone().unwrap_or_default(),
+        dossier_parts: project.dossier_parts.clone().unwrap_or_default(),
         files: project.files.clone(),
         open_tasks: open,
         done_tasks: done,
@@ -524,7 +530,7 @@ pub fn gather(page: &mut ProjectView, loaded: &Loaded, project: &Project, world:
 /// Of the things tied to a project, its letters, papers, drafts and
 /// contracts, the newest first, those with no date last: a flat list, each
 /// saying what it is.
-fn papers_of(tied: &[links::Related], tr: &Translator) -> Vec<Named> {
+pub(crate) fn papers_of(tied: &[links::Related], tr: &Translator) -> Vec<Named> {
     let zone = crate::zone::current();
     let mut out: Vec<Named> = tied
         .iter()

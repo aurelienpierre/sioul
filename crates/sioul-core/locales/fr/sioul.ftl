@@ -2706,6 +2706,7 @@ task-hard-big = C’est trop gros
 task-hard-dread = Cela me pèse
 task-hard-boring = C’est ennuyeux
 task-hard-energy = Pas d’énergie aujourd’hui
+task-hard-someone = J’ai besoin de quelqu’un
 task-other-choices = Autres choix
 task-started = Commencées
 task-done-week = Faites cette semaine
@@ -13415,6 +13416,8 @@ rule-preset-name-site-file-kept = Le fichier d’un site, gardé comme papier
 rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dite
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
 rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
+rule-preset-name-mailed-letter-sent = Une lettre partie par courriel est marquée envoyée
+rule-preset-name-page-sent-project-waits = Un projet dont vous passez la main attend la réponse
 rule-preset-name-resupply-task = Un article qui s’épuise, racheté
 rule-preset-name-external-invoice-client = Une facture d’un autre service, reliée à son client
 rule-preset-name-external-invoice-project = Une facture d’un autre service, reliée à son projet
@@ -14093,6 +14096,7 @@ rules-tell-body-item = { $event ->
         [letter-date-nears] La date demandée par une lettre est dans la semaine : { $title }
         [letter-changes] Une lettre a changé : { $title }
         [letter-is-deleted] Une lettre a été supprimée : { $title }
+        [letter-is-sent] Une lettre écrite par vous est partie : { $title }
         [contract-notice-nears] Le dernier jour de préavis d’un contrat approche : { $title }
         [site-notifies] Un site a envoyé une notification : { $title }
         [site-offers-file] Un site propose un fichier : { $title }
@@ -14203,6 +14207,8 @@ rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat appr
 rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
 rule-preset-letter-task-done = Quand la tâche faite pour une lettre est faite, la lettre est traitée : elle quitte le Porche et reste dans le Courrier, parmi les lettres classées.
+rule-preset-mailed-letter-sent = Quand un message que vous envoyez porte une lettre écrite par vous, avec son PDF tel qu’il est, la lettre est marquée envoyée, à ce jour.
+rule-preset-page-sent-project-waits = Quand la page d’un projet dont vous passez la main est envoyée, le projet attend la réponse et vous le regardez de nouveau une semaine après. Ce que le projet dit déjà reste.
 rule-preset-paper-renewal-told = Quand un papier est bientôt à renouveler, un rappel vient.
 rule-preset-away-reply = Pendant vos jours de congé, tout courriel qui vous est adressé et qui n’est ni une lettre d’information, ni un pourriel, ni celui d’une liste ou d’un robot reçoit une réponse automatique, une fois par expéditeur tous les 7 jours. Elle reste éteinte tant que vous ne l’allumez pas ; une réponse envoyée ne se reprend pas.
 rule-preset-site-file-kept = Quand un site propose un fichier, il est gardé là où vous l’avez demandé, et tout de suite comme papier.
@@ -17403,3 +17409,90 @@ rule-preset-name-write-before-appointment = Un rendez-vous avec un service publi
 rule-preset-write-before-appointment = Une semaine avant un rendez-vous qui nomme un service public, et sans invités, une tâche pour lui écrire d’abord est créée, à faire avant le rendez-vous, avec le même contact et le même projet. Elle reste éteinte tant que vous ne l’allumez pas.
 rules-template-write-before = Écrire avant le rendez-vous
 rules-template-write-before-prefix = Écrire avant :
+
+# Un projet confié à quelqu'un qui aide (docs/projects.md, « Handing a project over ») : les mots de la page.
+dossier-for = Pour { $what }
+dossier-ask = Ce que je demande
+dossier-outcome = Quand ce sera fini
+dossier-stands = Où cela en est
+dossier-next = Prochaine étape : { $what }
+dossier-waits = Attend : { $what }
+dossier-date = Prochaine date : { $what }
+dossier-dates = Les dates
+dossier-asked-for = demandé pour le { $what }
+dossier-steps = Les étapes
+dossier-done = Déjà fait
+dossier-people = Personnes et références
+dossier-reference = référence { $what }
+dossier-papers = Papiers et brouillons
+dossier-enclosed = joint
+dossier-others = et d’autres
+dossier-foot = Fait avec Sioul le { $what }.
+dossier-ask-1 = Pouvons-nous le faire ensemble, côte à côte ?
+dossier-ask-2 = Pouvez-vous faire à ma place les étapes qui portent votre nom ?
+dossier-ask-3 = Pouvez-vous me dire quelle est la prochaine étape ?
+dossier-ask-4 = Pouvez-vous passer l’appel à ma place ?
+# La carte qui la fait (HandOver.qml).
+hand-over = Passer la main…
+hand-over-title = Passer la main : « { $title } »
+hand-over-help = Fait une page pour quelqu’un qui vous aide : ce que vous demandez, où en est le projet, ses dates, ses étapes et ses papiers. Rien ne part tout seul.
+hand-to = À qui
+hand-to-help = Un de vos contacts. Le projet s’en souvient.
+hand-to-unknown = Choisissez un de vos contacts : « { $name } » n’a pas de fiche.
+hand-ask = Ce que je demande
+hand-steps = Les étapes que je confie
+hand-steps-help = Une étape cochée est confiée à cette personne : elle sort de votre plan et attend sous son nom.
+hand-parts = Ce que contient la page
+hand-hide-numbers = Masquer les numéros de compte, de carte et de sécurité sociale
+hand-papers = Les papiers à joindre
+hand-page = La page
+hand-mail = Par courriel…
+hand-mail-help = Un brouillon à cette personne, avec la page, son PDF et les papiers cochés. C’est vous qui appuyez sur Envoyer.
+hand-mail-none = Ce contact n’a pas d’adresse de courriel : faites un PDF, ou copiez le texte.
+hand-pdf = Un PDF…
+hand-pdf-letter-help = Ouvre la page dans Courrier, en brouillon : corrigez-la, imprimez-la ou exportez-la.
+hand-copy = Copier le texte
+hand-letter-made = La page pour { $name } est dans votre courrier, en brouillon.
+hand-copied = Le texte de la page est copié.
+hand-steps-given = { $n ->
+    [one] Une étape confiée à { $name }.
+   *[other] { $n } étapes confiées à { $name }.
+}
+hand-no-letters = Choisissez d’abord où ranger votre courrier (Courrier) : la page en fait partie.
+hand-file-gone = « { $name } » n’est pas encore sur cet appareil : décochez-le, ou réessayez plus tard.
+hand-forward = Transférer à qui m’aide
+hand-forward-ask = Pouvez-vous m’aider pour ce message ?
+hand-forward-from = De : { $name }
+hand-forward-asks = Ce qu’il demande : { $what }
+hand-forward-by = Pour le { $day }
+hand-forward-project = Projet : { $name }
+
+# Règles, phase 36 : une lettre partie par courriel, un projet dont on passe la main (wiring::handed).
+dossier-answer = La réponse
+dossier-answer-of = La réponse de { $name }
+rules-event-letter-is-sent = est envoyée, une que vous avez écrite
+rules-field-message-for-letter = s’il portait une lettre écrite par vous
+rule-if-message-for-letter = { $test ->
+        [missing] qui ne portait aucune lettre de vous
+       *[exists] qui portait une lettre écrite par vous
+    }
+rules-field-letter-handed-over = si c’est la page d’un projet dont vous passez la main
+rule-if-letter-handed-over = { $test ->
+        [missing] qui n’est pas la page d’un projet dont vous passez la main
+       *[exists] qui est la page d’un projet dont vous passez la main
+    }
+rules-action-letter-mark-sent = la marquer comme envoyée
+rule-do-letter-mark-sent = { $same ->
+        [no] marquer la lettre qu’il portait comme envoyée
+       *[yes] la marquer comme envoyée
+    }
+rules-action-project-set-waiting = son projet attend la réponse
+rule-do-project-set-waiting = son projet attend la réponse, et vous le regardez de nouveau une semaine après
+rule-act-letter-sent = { $wrote ->
+        [no] { $Subject } : sa lettre était déjà marquée envoyée.
+       *[yes] { $Subject } : la lettre qu’il portait est marquée envoyée.
+    }
+rule-act-project-waits = { $wrote ->
+        [no] { $Subject } : son projet dit déjà ce qu’il attend.
+       *[yes] { $Subject } : son projet attend la réponse.
+    }

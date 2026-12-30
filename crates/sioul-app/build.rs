@@ -242,6 +242,7 @@ fn main() {
         "qml/LinkPicker.qml",
         "qml/ProjectsPage.qml",
         "qml/ProjectMail.qml",
+        "qml/HandOver.qml",
         "qml/ProjectCloseDialog.qml",
         "qml/TimePage.qml",
         "qml/BudgetDetail.qml",

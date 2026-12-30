@@ -534,7 +534,7 @@ fn two_equal_installments_act_twice_once_each_across_devices() {
             let mut engine = engine(&dir, device, vec![plan.clone()]);
             engine.now = noon().checked_add(jiff::Span::new().minutes(i64::try_from(step * 10).unwrap() + i64::from(device == "phone"))).unwrap();
             let out = pass(&engine, &[super::of_invoice(state, &[])], "invoice", memory);
-            acted.extend(out.done.iter().filter(|d| d.act.wrote).map(|d| (step, device)));
+            acted.extend(out.done.iter().filter(|d| d.act.wrote).map(|_| (step, device)));
         }
     }
     let lines = crate::budget::Ledger::load(&records(&dir)).unwrap().lines.len();

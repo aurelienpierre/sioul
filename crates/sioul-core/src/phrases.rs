@@ -245,7 +245,12 @@ pub struct Starting {
 impl Starting {
     /// The sentence that confirms in writing what a call said.
     pub fn confirm(&self) -> Text {
-        self.list.iter().find(|t| t.role == "confirm").cloned().unwrap_or_default()
+        self.of("confirm")
+    }
+
+    /// The sentence that does `role`; empty for none.
+    pub fn of(&self, role: &str) -> Text {
+        self.list.iter().find(|t| t.role == role).cloned().unwrap_or_default()
     }
 }
 
@@ -254,6 +259,21 @@ pub fn starting(language: &str) -> Starting {
     let wanted = language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
     let text = FILES.iter().find(|(l, _)| *l == wanted).or(FILES.first()).map_or("", |(_, text)| text);
     toml::from_str(text).unwrap_or_default()
+}
+
+/// The person's sentence of that name, as they keep it; None when they keep none, or an empty one.
+pub fn own(root: &Path, written: &WrittenSettings, name: &str, allowed: &dyn Fn(&str) -> bool) -> Option<String> {
+    let found = list(root, &written.phrases()?, written.sheet().as_deref()).into_iter().find(|p| p.name.to_lowercase() == name.to_lowercase() && allowed(&p.path))?;
+    words(root, &found.path).ok().filter(|words| !words.is_empty())
+}
+
+/// The sentence that says « I am stuck » on a task, filled: the person's own, else the starting one.
+/// One in no project says nothing of a project.
+pub fn stuck(root: Option<&Path>, written: &WrittenSettings, inserts: &Inserts, tr: &Translator) -> String {
+    let start = starting(tr.language()).of("stuck");
+    let words = root.and_then(|root| own(root, written, &start.name, &|_| true)).unwrap_or(start.text);
+    let words = if inserts.project.is_empty() { words.replace(" ({project})", "") } else { words };
+    inserts.fill(words.trim()).0
 }
 
 /// What `start` wrote, or found there already.

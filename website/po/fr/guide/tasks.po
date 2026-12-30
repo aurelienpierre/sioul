@@ -515,8 +515,8 @@ msgstr "Qu’est-ce qui rend cela difficile ?"
 
 #. paragraph
 #: docs/guide/tasks.md:149
-msgid "Five answers: *I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*. Each brings one help: the task's details opened, with its notes and messages; a step added; two minutes offered (**Just two minutes**, under the card: the time starts only when you press it); or a lighter day. Only **Start** starts the time."
-msgstr "Cinq réponses : *Je ne sais pas par où commencer*, *C’est trop gros*, *Cela me pèse*, *C’est ennuyeux*, *Pas d’énergie aujourd’hui*. Chacune apporte une aide : les détails de la tâche ouverts, avec ses notes et ses courriels ; une étape ajoutée ; deux minutes proposées (**Juste deux minutes**, sous la carte : le temps ne démarre que si vous appuyez) ; ou une journée plus légère. Seul **Commencer** fait démarrer le temps."
+msgid "Six answers: *I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*, *I need someone*. Each brings one help: the task's details opened, with its notes and messages; a step added; two minutes offered (**Just two minutes**, under the card: the time starts only when you press it); a lighter day; or a page for whoever helps you ([Handing a project over](projects.md#handing-a-project-over)). Only **Start** starts the time."
+msgstr "Six réponses : *Je ne sais pas par où commencer*, *C’est trop gros*, *Cela me pèse*, *C’est ennuyeux*, *Pas d’énergie aujourd’hui*, *J’ai besoin de quelqu’un*. Chacune apporte une aide : les détails de la tâche ouverts, avec ses notes et ses courriels ; une étape ajoutée ; deux minutes proposées (**Juste deux minutes**, sous la carte : le temps ne démarre que si vous appuyez) ; une journée plus légère ; ou une page pour qui vous aide ([Passer la main sur un projet](projects.md#handing-a-project-over)). Seul **Commencer** fait démarrer le temps."
 
 #. heading
 #: docs/guide/tasks.md:151

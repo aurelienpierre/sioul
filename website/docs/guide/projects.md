@@ -69,6 +69,24 @@ A closed or archived project keeps **When it is done** and its main note or file
 
 There are no milestones, no percentages, no scores and no charts of progress: a project is a matter to keep track of, not a performance to measure.
 
+## Handing a project over {#handing-a-project-over}
+
+When someone helps you with a project, telling them where it stands is a task in itself. **⋮ Hand over…**, on the project's page or its row, makes that page for you, from what the project already holds.
+
+- **To whom**: one of your contacts. The project remembers it for the next time.
+- **What I ask**: one sentence of yours, or one of the four offered, such as "Can you make the call for me?".
+- **Steps I hand over**: a ticked step is assigned to this person. It leaves your plan and waits under their name.
+- **What the page holds**: when it is done, where it stands, the dates, the steps, the people and references, the papers. Untick what is not their business. You can also hide account, card and social security numbers; a paper you attach stays as it is.
+- **The page**: its words, to read before anything goes.
+
+Then **By mail…** makes a draft with the page, its PDF and the papers you ticked: you press Send. **A PDF…** opens the page in [Letters](letters.md), to correct, print or export it. **Copy the text** is for a text message or any other app. Nothing is sent by itself.
+
+Once your message left, the page is marked sent, and the project waits for the answer: it asks you to look again a week later. What the project says already stays. Two rules do it, for any letter you wrote and sent by mail too; each can be turned off in [Rules](rules.md).
+
+On a task, **What makes it hard?** has **I need someone**: it opens the same card with that step ticked. For a task in no project, it writes a short message that says you are stuck, to send to whom you choose.
+
+On a message, once a project knows who helps you, the menu has **Forward to who helps me**. It writes a forward to that person, with what Sioul knows on top: who wrote, the task the message became, its date, the project. You press Send.
+
 ## When a project is done {#when-a-project-is-done}
 
 A project that is done can be closed, then archived, from its page or from its row in the list: **⋮**, a right click, or a long press on a phone opens its menu, with **Close…**, **Archive…** and **Reopen** as it stands.
@@ -124,6 +142,8 @@ If Sioul's lists still hold `sioul-cases.toml`, the file's name before projects 
 ## With an AI agent {#with-an-ai-agent}
 
 An agent you connect ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents**, or its new card as you make it. It then reads what the project's page gathers, and where the project stands. In its mail, one-time codes, sign-in links, account and card numbers are masked unless you open them. Of a closed project it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects, those done when it asks, and an archived one only by its name.
+
+When you ask, it writes the page of [a project handed over](#handing-a-project-over), and a draft message with it, from what it may read; it sends neither.
 
 It adds tasks, notes, ties and drafts to an open project, never to one that is done or archived. When you ask, it makes a project, changes anything its page holds, closes, archives or reopens it, with **Undo** in the window. Its main note can only be a note the agent may read. Whether agents see a project stays yours alone.
 

@@ -291,6 +291,22 @@ pub fn mark_sent(all: &mut Letters, id: &str, context: &Context, sent: Date, how
     Ok(letter)
 }
 
+/// The render's context: today, and the Letters page's defaults (`[letters]`).
+pub fn context<'a>(config: &crate::config::Config, profile: &'a dyn super::Profile) -> Context<'a> {
+    let mut c = Context::new(crate::zone::now().date(), profile);
+    let settings = &config.letters;
+    if let Some(format) = &settings.format {
+        c.format = format.clone();
+    }
+    if let Some(envelope) = &settings.envelope {
+        c.envelope = envelope.clone();
+    }
+    if let Some(shows) = &settings.from_shows {
+        c.from_shows = shows.clone();
+    }
+    c
+}
+
 /// "Back to draft": its signature removed (the file will change), the three files filed under `draft/` again.
 pub fn back_to_draft(all: &mut Letters, id: &str) -> Result<Letter, String> {
     let mut letter = all.get(id).cloned().ok_or_else(|| format!("No letter has the id {id}."))?;

@@ -155,7 +155,7 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "project",
         &[
-            group("what", WHAT, &["title", "kind", "status", "area", "outcome", "waiting_for", "look_again", "record", "files"]),
+            group("what", WHAT, &["title", "kind", "status", "area", "outcome", "waiting_for", "look_again", "record", "files", "helper", "dossier_parts"]),
             group("money", MONEY, &["client", "rate", "budget"]),
             group("mail", "Which mail belongs to it, and the task a message makes.", &["routes", "models"]),
             group("identity", IDENTITY, &["id", "created", "changed", "ai"]),

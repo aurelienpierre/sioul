@@ -168,6 +168,8 @@ Item {
             return JSON.parse(source).kind === "mail" ? JSON.stringify(mock.mailOffers.map(k => ({ kind: k, uses: "title", words: "add-" + k }))) : "[]"
         }
         // Whether a rule can start from a message (`wiring::offered`): asked as a row's menu opens.
+        // Whether a project says who helps with it (`handover::known`).
+        function helperKnown() { return true }
         function ruleOffered(key) {
             return true
         }
@@ -387,6 +389,10 @@ Item {
         }
         // What "For future mail like this one…" asked: the message's file.
         property var rules: []
+        property var helped: []
+        function forwardToHelper(key) {
+            fakeWindow.helped = fakeWindow.helped.concat([key])
+        }
         function ruleFromMail(key) {
             fakeWindow.rules = fakeWindow.rules.concat([key])
         }
@@ -1094,7 +1100,7 @@ Item {
                     acts.push(item.objectName)
                 }
             }
-            const may = ["state:legitimate", "state:usurped", "state:spam", "act:select", "act:reply", "act:forward", "act:copy-sender", "act:read", "act:flag", "act:topic", "act:archive", "act:trash",
+            const may = ["state:legitimate", "state:usurped", "state:spam", "act:select", "act:reply", "act:forward", "act:forward-helper", "act:copy-sender", "act:read", "act:flag", "act:topic", "act:archive", "act:trash",
                          "act:move", "act:rule", "act:link"]
             for (const name of acts)
                 verify(may.indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(acts))
@@ -1116,9 +1122,15 @@ Item {
             // "For future mail like this one…": the rule's editor, filled from this message.
             const rule = all(page.Overlay.overlay, i => i.objectName === "act:rule" && i.visible)[0]
             compare(rule.text, "mail-rule-like-this")
+            // Once a project says who helps with it: the message goes to them, as a draft.
+            const helper = all(page.Overlay.overlay, i => i.objectName === "act:forward-helper")[0]
+            verify(helper !== undefined && helper.text === "hand-forward")
             rule.triggered()
             const quote = page.listItems.find(r => r.subject === "Quote for the cooperative")
             compare(fakeWindow.rules, [quote.key])
+            fakeWindow.helped = []
+            helper.triggered()
+            compare(fakeWindow.helped, [quote.key])
             if (menu.visible)
                 menu.close()
             tryVerify(() => !menu.visible)

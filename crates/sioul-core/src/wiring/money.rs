@@ -310,7 +310,7 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     let path = root.join(crate::budget::LEDGER);
     let write = c.mode != Mode::Preview;
     let mut doings = Vec::new();
-    let mut take_out = |line: &crate::budget::Line, uri: &str| -> Result<Doing, &'static str> {
+    let take_out = |line: &crate::budget::Line, uri: &str| -> Result<Doing, &'static str> {
         if write {
             crate::budget::remove_line_by_key(&path, &format!("line:{}", line.id)).map_err(|_| "rules-refused-write")?;
             movements::said();

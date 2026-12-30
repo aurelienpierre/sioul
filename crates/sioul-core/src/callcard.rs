@@ -88,12 +88,7 @@ pub fn tied(world: &links::World, task: &Task) -> BTreeSet<String> {
 /// The person's own opening: the ready sentence whose note has the name the window gives it
 /// (`call-opening-note`); None when they keep none.
 pub fn opening_of(root: &Path, written: &phrases::WrittenSettings, allowed: &dyn Fn(&str) -> bool, tr: &Translator) -> Option<String> {
-    sentence(root, written, &tr.text("call-opening-note", None), allowed)
-}
-
-fn sentence(root: &Path, written: &phrases::WrittenSettings, name: &str, allowed: &dyn Fn(&str) -> bool) -> Option<String> {
-    let found = phrases::list(root, &written.phrases()?, written.sheet().as_deref()).into_iter().find(|p| p.name.to_lowercase() == name.to_lowercase() && allowed(&p.path))?;
-    phrases::words(root, &found.path).ok().filter(|words| !words.is_empty())
+    phrases::own(root, written, &tr.text("call-opening-note", None), allowed)
 }
 
 /// The words that confirm a call in writing: the person's sentence « I confirm what we said », as
@@ -103,7 +98,7 @@ fn sentence(root: &Path, written: &phrases::WrittenSettings, name: &str, allowed
 pub fn confirmation(task: &Task, root: Option<&Path>, written: &phrases::WrittenSettings, inserts: Inserts, loaded: &Loaded, tr: &Translator) -> (String, String) {
     let texts = phrases::starting(tr.language());
     let start = texts.confirm();
-    let words = root.and_then(|root| sentence(root, written, &start.name, &|_| true)).unwrap_or_else(|| start.text.trim().to_string());
+    let words = root.and_then(|root| phrases::own(root, written, &start.name, &|_| true)).unwrap_or_else(|| start.text.trim().to_string());
     let today = crate::zone::now().date();
     let mut inserts = inserts.about([&links::task_uri(&task.uid)], loaded, today, tr);
     // A task that comes back is open again once done: its last turn says the day.

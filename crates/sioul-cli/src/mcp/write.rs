@@ -1512,7 +1512,7 @@ pub fn draft_invoice(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// The account a message goes out from: the one asked or the message's,
 /// else the first by priority, among those Sioul sends from.
-fn sender<'a>(s: &'a Session, asked: Option<&str>) -> Result<&'a Account, String> {
+pub(super) fn sender<'a>(s: &'a Session, asked: Option<&str>) -> Result<&'a Account, String> {
     if let Some(id) = asked {
         return s.config.account(id).filter(|a| a.syncs()).ok_or_else(|| s.say("account-unknown", &[("id", one_line(id))]));
     }
@@ -1578,7 +1578,7 @@ fn draft_saved(s: &Session, draft: &Draft, excerpt: &str, missing: &[&'static st
 }
 
 /// A new draft's own name, one no draft has yet.
-fn free_draft(draft: &mut Draft) {
+pub(super) fn free_draft(draft: &mut Draft) {
     while draft.path().present() {
         draft.id = Draft::new(&draft.account).id;
     }

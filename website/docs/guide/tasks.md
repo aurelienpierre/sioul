@@ -146,7 +146,7 @@ Your other devices see the same tasks in the background once each of them runs a
 
 ### What makes it hard? {#what-makes-it-hard}
 
-Five answers: *I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*. Each brings one help: the task's details opened, with its notes and messages; a step added; two minutes offered (**Just two minutes**, under the card: the time starts only when you press it); or a lighter day. Only **Start** starts the time.
+Six answers: *I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*, *I need someone*. Each brings one help: the task's details opened, with its notes and messages; a step added; two minutes offered (**Just two minutes**, under the card: the time starts only when you press it); a lighter day; or a page for whoever helps you ([Handing a project over](projects.md#handing-a-project-over)). Only **Start** starts the time.
 
 ## The day {#the-day}
 

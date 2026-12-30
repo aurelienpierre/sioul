@@ -72,6 +72,23 @@ At the top of a project's page (B48, accepted 3 December 2026, from an outside r
 - **Between devices**: plain keys of the project's record in the part "projects"; no format changes. Each project is one record there, as each element of a keyed list is ([database.md](database.md#the-format-of-what-travels)): changed on two devices between two exchanges, the later change holds whole, the other device's change of another field of the same project included. An older Sioul writes the record in place and keeps keys it does not know, and its form sends none of them, so its own changes carry them back (`share::tests::where_things_stand_travels_with_the_project_s_record`). On an older device the page shows none of it, and its main note is not counted as the project's file there (agents on that device see less, never more).
 - **The plan's pace** ([tasks.md](tasks.md#the-plan), "A steady plan"): adaptive or steady, a setting of the plan, not of the project.
 
+## Handing a project over {#handing-a-project-over}
+
+"Hand over…", in a project's menu, makes one page for someone who helps with it (`sioul_core::dossier`, `HandOver.qml`, `sioul-app/src/handover.rs`). Everything on it is gathered from the project, never typed again.
+
+- **The parts**, in this order, each left out when it has nothing: what is asked (written each time, never kept), when it is done, where it stands, the dates, the steps (the open ones, with who has them, then the last ones done), people and references, papers and drafts. `gather` makes them from everything tied to the project, through the tie index; what the caller may not show (`Sources::allowed`) is in none.
+- **What the project keeps**: `helper`, a contact's address, and `dossier_parts`, the parts ticked, joined by `+`, with `hide-numbers`. Plain strings of its record; an older Sioul keeps them without reading them.
+- **One page**: a draft letter of the shape `page` ([letters.md](letters.md#a-page)), in the project, at 10 points, then 9 when it overflows (`dossier::fitted`). It is corrected, printed and exported in the letter editor. A second page is left as it falls: nothing is cut.
+- **The steps handed over** are assigned to the helper ([tasks.md](tasks.md)), so they leave the plan; written last, with Undo, once the page is written.
+- **By mail…** makes a draft to the contact, the page's words in it, its PDF and the ticked papers attached; the project and the page are tied to it, and Sending it ties the message to the project. **A PDF…** opens the page in Letters, the ticked papers after it. Nothing is sent by itself.
+- **Account, card and social security numbers** are hidden on the page when its box is ticked: in its words alone, never inside an attached paper.
+- **Once it left by mail**, two rules of Sioul's own mark the page sent and make the project wait for the answer ([rules.md](rules.md), phase 36).
+- **"I need someone"**, in "What makes it hard?" of a task, opens the card on the task's project, its step ticked. A task in no project gets a mail draft instead: the ready sentence of the role `stuck` ([written-kit.md](written-kit.md)).
+- **"Forward to who helps me"**, in a message's menus once a project names a helper (`handover::known`, read from memory alone), makes a forward to the helper of the message's project: its own, or that of an open task tied to it; in none, the one person who helps with every project that names someone; else "To" is left empty. On top: who wrote, what it asks and by when (the task it became, the soonest first), the project. A draft, tied to the project (`handover::forward`).
+- **Agents**: `draft_dossier` ([mcp.md](mcp.md)).
+
+Tests: `dossier_tests.rs`, `tst_handover.qml`, `mcp::tests::an_agent_drafts_a_projects_page_for_a_helper`.
+
 ## A project's page (Projects, Ctrl+3)
 The list shows the projects for what its filter ticks, Mail's filter by area: work's, admin's or leisure's as the hours say on this device, everything one tick away, "As the hours say" to come back; the ticks are this device's, shared with the Time page, in `$XDG_STATE_HOME/sioul/projects-view.toml` ([areas.md](areas.md#a-pages-filter-by-area); `projects::page_rows`, `ProjectsPage.qml`). No cover and no "Show anyway": the filter says what shows, at any hour, asleep too, and when it shows none of them, one sentence says so: "No project for what is ticked." A project opened from elsewhere (a link, the Time page's "Make the invoice") opens whatever the ticks.
 - **Where things stand**, first ([above](#where-things-stand)).

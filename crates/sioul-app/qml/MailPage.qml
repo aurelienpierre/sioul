@@ -2468,6 +2468,7 @@ Item {
                 // A rule can start from it: the engine's own judgement, asked as the menu opens
                 // (never for mail the Porch holds, nor for a row seen on its server only).
                 property bool ruleOffered: false
+                property bool helperKnown: false
                 // Seen on its server only: what needs it here waits until it is opened.
                 readonly property bool remote: rowMenuForm.target !== null && rowMenuForm.target.server === true
                 // Its folder's purpose: the folder's, or, for a search's row, its own.
@@ -2485,6 +2486,7 @@ Item {
                     rowMenuForm.index = index
                     rowMenuForm.source = item.server ? null : { uri: item.uri || page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
                     rowMenuForm.ruleOffered = !item.server && page.sioul.ruleOffered(item.key)
+                    rowMenuForm.helperKnown = page.sioul.helperKnown()
                     rowMenuForm.popup()
                 }
 
@@ -2533,6 +2535,14 @@ Item {
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-forward")
                     onTriggered: page.window.compose("forward", rowMenuForm.target.key)
+                }
+                // Once a project says who helps with it (HandOver.qml).
+                MenuItem {
+                    objectName: "act:forward-helper"
+                    visible: !rowMenuForm.remote && rowMenuForm.helperKnown
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("hand-forward")
+                    onTriggered: page.window.forwardToHelper(rowMenuForm.target.key)
                 }
                 // Who wrote it, copied without opening it (the reader copies the name too).
                 MenuItem {

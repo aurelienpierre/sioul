@@ -199,14 +199,14 @@ Item {
             return found
         }
 
-        // Every label shown under `item`, in the order drawn, each item once
+        // Every label or value to copy (CopyText) shown under `item`, in the order drawn, each item once
         // (a view's content item is among its children too).
         function labels(item, found, seen) {
             seen = seen || new Set()
             if (!item || !item.visible || seen.has(item))
                 return found
             seen.add(item)
-            if (item.text !== undefined && item.text !== "" && item instanceof Label)
+            if (item.text !== undefined && item.text !== "" && (item instanceof Label || item instanceof CopyText))
                 found.push(item.text)
             const kids = item.children || []
             for (let i = 0; i < kids.length; ++i)
@@ -404,6 +404,17 @@ Item {
             verify(shown.indexOf("Tax office · A tax notice") > year)
             compare(shown.filter(t => t.startsWith("letters-gone")).length, 1, "the scan moved away, said once")
             compare(shown.filter(t => t.startsWith("letters-linked-here")).length, 0, "gone says it, not linked as well")
+        }
+
+        // What a letter says is selected and copied (CopyText.qml): its sender alone, without what it is.
+        function test_a_letter_s_words_can_be_copied() {
+            page.reload()
+            waitForRendering(page)
+            const sender = findChild(page, "letterSender")
+            verify(sender !== null && sender.selectByMouse)
+            compare(sender.copied, "Caisse d’allocations familiales de l’Exemple")
+            const line = findChild(page, "letterLine")
+            verify(line !== null && line.copied === line.text && line.text !== "")
         }
 
         // The one head (ViewHead.qml): no title, no line on where scans go, no « Ajouter une

@@ -256,6 +256,8 @@ const PROJECT: Sheet = Sheet {
     apart: &[
         ("created", "Stamped by Sioul when the project is made."),
         ("changed", "Stamped by Sioul at each change."),
+        ("helper", "Who helps is said in « Hand over… », in its page's menu."),
+        ("dossier_parts", "What the helper's page holds is ticked in « Hand over… »."),
         ("files", "Its files are gathered on its page (« Sa page »)."),
         ("routes", "The mail that belongs to it is set on its page (« Sa page »)."),
         ("models", "Its models of task are set on its page (« Sa page »)."),

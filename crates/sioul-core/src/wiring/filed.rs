@@ -174,11 +174,17 @@ pub fn of_letter(letter: &crate::letters::Letter, persons: &[String], zone: &jif
     fields.insert("reference", one(&r.reference));
     fields.insert("for", persons.to_vec());
     fields.insert("project", one(&letter.project));
+    fields.insert("handed-over", flag(crate::dossier::is_page(letter)));
     fields.retain(|_, v| !v.is_empty());
     let mut memo = BTreeMap::new();
     memo.insert("asked", r.deadline.map(|d| d.to_string()).unwrap_or_default());
     memo.insert("status", letter.status.clone());
     memo.insert("read", if !letter.source.is_empty() && letter.problem.is_empty() { "yes" } else { "no" }.to_string());
+    // A written letter, a draft then sent, and its day (phase 36).
+    if !letter.markdown.is_empty() {
+        memo.insert(crate::wiring::objects::LETTER_STATE, letter.state.id().to_string());
+        memo.insert(crate::wiring::objects::LETTER_DAY, r.dated.map(|d| d.to_string()).unwrap_or_default());
+    }
     let title = if r.sender.trim().is_empty() { Path::new(&letter.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default() } else { r.sender.trim().to_string() };
     Item {
         kind: "letter",
@@ -206,13 +212,17 @@ pub fn letters_here() -> Vec<Item> {
 /// A letter: its scan arrives (the day it was received), it is read (as
 /// soon as its reading is there: at its arrival when it came read, else the
 /// pass that sees it read), its date asked nears (a week before, while it is
-/// not done), it changes.
+/// not done), it changes. One you wrote goes from draft to sent
+/// (`is-sent`, phase 36), by the day it says it left.
 pub fn letter_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out: Vec<Happening> = lifecycle(item, before, moment).into_iter().map(|h| if h.event == "is-made" { Happening { event: "scan-arrives", ..h } } else { h }).collect();
     let read = item.memo.get("read").is_some_and(|r| r == "yes");
     if read && (before.is_none() || memo_of(before, "read") == Some("no")) {
         let at = if before.is_none() && item.created > 0 { item.created } else { moment.now };
         out.push(Happening { event: "is-read", at, object: moment_object(&item.address, "is-read", "1") });
+    }
+    if memo_of(before, crate::wiring::objects::LETTER_STATE) == Some("draft") && item.memo.get(crate::wiring::objects::LETTER_STATE).is_some_and(|w| w == "sent") {
+        out.push(Happening { event: "is-sent", at: moment.now, object: moment_object(&item.address, "is-sent", item.memo.get(crate::wiring::objects::LETTER_DAY).map_or("", String::as_str)) });
     }
     if let Some(asked) = item.memo.get("asked").and_then(|d| d.parse::<Date>().ok())
         && item.memo.get("status").is_none_or(|s| s != "done")

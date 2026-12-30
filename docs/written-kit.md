@@ -49,6 +49,10 @@ A task whose kind is « A call » (`call`) shows « For the call », folded, in 
 - To have it asked by a task instead, the rule B.18 `call-done-confirm-task`, off until turned on ([rules.md](rules.md)).
 - A contact with no e-mail address: the draft opens with nobody in « To ».
 
+## "I am stuck"
+
+The starting text of the role `stuck` (« I am stuck ») is the message "I need someone" writes for a task in no project (`phrases::stuck`), as the person keeps it, else as the starting texts have it ([projects.md](projects.md#handing-a-project-over)).
+
 ## Shown instead of said
 
 On a phone, « Show in large letters… », at the end of « Sentence ▾ » and on the person's own page, lists the sheet and the ready sentences; one press shows its words alone on the screen, large (`ShowWords.qml`, `phrases::plain`). For a counter or a desk, when speaking does not come. Nothing is said aloud, kept or sent.

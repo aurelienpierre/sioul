@@ -570,7 +570,10 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     }
     let body_start = rows.len();
     for (n, p) in paragraphs.iter().enumerate() {
-        let before = if rows.is_empty() { 0.0 } else if n == 0 && body_start > 0 { leading } else { gap };
+        // A page is read at a glance: what stands under a heading follows it, a list is one block, and the parts close up.
+        let follows = page_shape && n > 0 && (paragraphs[n - 1].heading || !p.label.is_empty() && !paragraphs[n - 1].label.is_empty());
+        let between = if page_shape { gap.min(leading * 0.5) } else { gap };
+        let before = if rows.is_empty() { 0.0 } else if n == 0 && body_start > 0 { leading } else if follows { 0.0 } else { between };
         if p.heading {
             let runs: Vec<Run> = p.runs.iter().map(|r| Run { text: r.text.clone(), face: Face { bold: true, italic: r.face.italic } }).collect();
             push_text(&mut rows, Part::Body, m_left + p.indent, width - p.indent, runs, before, false, &mut missing);

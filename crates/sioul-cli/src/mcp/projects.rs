@@ -16,6 +16,7 @@ use super::tools::{Answer, Args};
 use crate::{Session, one_line};
 use serde_json::{Map, Value, json};
 use sioul_core::agentwrites::FileChange;
+use sioul_core::dossier;
 use sioul_core::links::{self, Loaded};
 use sioul_core::projects::{self, ModelValue, Project, ProjectEdit, RouteValue, State};
 
@@ -55,7 +56,7 @@ fn other_type_refusal(s: &Session, given: &Map<String, Value>) -> Option<String>
 }
 
 /// A project open to agents, by its id or its address.
-fn find<'a>(s: &Session, loaded: &'a Loaded, wanted: &str) -> Result<&'a Project, String> {
+pub(super) fn find<'a>(s: &Session, loaded: &'a Loaded, wanted: &str) -> Result<&'a Project, String> {
     let wanted = wanted.trim();
     let id = if wanted.starts_with("sioul:project/") { links::id_of(wanted) } else { wanted.to_string() };
     let project = loaded.projects.iter().find(|p| p.id == id).ok_or_else(|| format!("No project “{}”: list_projects gives their ids.", one_line(wanted)))?;
@@ -92,7 +93,7 @@ struct Asked {
 /// words; a rate of none or more; files in the notes folder; each model's
 /// list a task list here, its supplies Sioul's; each route making nothing
 /// or one of its models.
-fn asked(base: &Project, changed: &Map<String, Value>, note_open: &dyn Fn(&str) -> bool) -> Result<Asked, String> {
+fn asked(base: &Project, changed: &Map<String, Value>, note_open: &dyn Fn(&str) -> bool, card_open: &dyn Fn(&str) -> bool) -> Result<Asked, String> {
     let form: Map<String, Value> = changed.iter().filter(|(k, _)| !matches!(k.as_str(), "files" | "routes" | "models")).map(|(k, v)| (k.clone(), v.clone())).collect();
     let edit = if form.is_empty() && !base.id.is_empty() {
         None
@@ -138,6 +139,23 @@ fn asked(base: &Project, changed: &Map<String, Value>, note_open: &dyn Fn(&str) 
                 return Err(format!("“{}” cannot be its main note: name a note of the notes folder open to agents (search_notes gives their addresses).", one_line(&path)));
             }
             *record = path;
+        }
+        // Who helps: a card the agent may read; the page's parts, by words Sioul knows.
+        if form.contains_key("helper")
+            && let Some(helper) = edit.helper.as_mut()
+        {
+            *helper = helper.trim().to_string();
+            if !helper.is_empty() && !card_open(helper) {
+                return Err(format!("“{}” cannot be its helper: give a contact's address (sioul:contact/…) open to agents, or \"\" for nobody.", one_line(helper)));
+            }
+        }
+        if form.contains_key("dossier_parts")
+            && let Some(parts) = edit.dossier_parts.as_mut()
+        {
+            if let Some(wrong) = parts.split('+').map(str::trim).find(|w| !w.is_empty() && *w != dossier::HIDE_NUMBERS && !dossier::PARTS.contains(w)) {
+                return Err(format!("“dossier_parts” joins {} and {} by +; not “{}”.", dossier::PARTS.join(", "), dossier::HIDE_NUMBERS, one_line(wrong)));
+            }
+            *parts = dossier::parts_kept(parts);
         }
         // Whether it is open to agents is the person's alone: the file's stays.
         edit.ai = None;
@@ -210,6 +228,11 @@ fn written(file: &std::path::Path, id: &str, asked: &Asked) -> Result<String, St
     Ok(id)
 }
 
+/// Whether `uri` names a card an agent may read.
+fn card_open(loaded: &Loaded, consent: &sioul_core::consent::Consent, world: &links::World, uri: &str) -> bool {
+    sioul_core::contacts::card_named(&loaded.contacts, uri).is_some_and(|card| access::allows(consent, world, &links::contact_uri(&card.uid)))
+}
+
 /// The projects' file and the project as it reads now, for the answer.
 fn now_read(s: &Session, id: &str) -> Value {
     let loaded = Loaded::read(&s.config);
@@ -218,7 +241,7 @@ fn now_read(s: &Session, id: &str) -> Value {
 
 /// The fields an agent may give `update_project` by name, each alone, as
 /// `fields` would give it (branch projects-resume): "" takes a text out.
-const NAMED: &[&str] = &["title", "outcome", "waiting_for", "look_again", "record", "for_client", "client", "rate", "budget", "area"];
+const NAMED: &[&str] = &["title", "outcome", "waiting_for", "look_again", "record", "helper", "for_client", "client", "rate", "budget", "area"];
 
 /// The named fields given, as a `fields` patch: `for_client` is the form's
 /// `kind`, `area` its words joined by +, `look_again` a day.
@@ -272,7 +295,8 @@ pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
     if project.state() == State::Archived && changed.keys().any(|key| key != "status") {
         return Err(format!("“{}” is archived, read-only: it is reopened first (its status, or set_project_state), when the person asks.", one_line(&project.title)));
     }
-    let asked = asked(project, &changed, &|path| consent.allows_note(path))?;
+    let world = loaded.world();
+    let asked = asked(project, &changed, &|path| consent.allows_note(path), &|uri| card_open(&loaded, &consent, &world, uri))?;
     let file = projects::file_in(&root);
     let before = crate::files::read_to_string(&file).ok();
     written(&file, &project.id, &asked)?;
@@ -300,7 +324,8 @@ pub fn add_project(s: &Session, args: &Args) -> Result<Answer, String> {
     let changed = super::fields::changed("project", &project_record(&blank), &given)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
-    let mut asked = asked(&blank, &changed, &|path| consent.allows_note(path))?;
+    let world = loaded.world();
+    let mut asked = asked(&blank, &changed, &|path| consent.allows_note(path), &|uri| card_open(&loaded, &consent, &world, uri))?;
     // Its switch for agents is the person's: a project an agent makes takes the profile's
     // default, written as such (rule 3 and 5 of 15 December 2026: kept on a new profile), never
     // the open one `save_project` gives a new project said nothing of.

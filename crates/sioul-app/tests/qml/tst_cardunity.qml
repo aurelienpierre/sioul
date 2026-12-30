@@ -107,6 +107,8 @@ Item {
         function copyText(text) { return true }
         function siteForSender(address) { return "null" }
         function contactFor(address) { return "" }
+        // Whether a project says who helps with it (`handover::known`).
+        function helperKnown() { return false }
         function ruleOffered(key) { return false }
     }
 

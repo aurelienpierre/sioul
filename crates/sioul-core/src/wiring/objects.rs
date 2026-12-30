@@ -180,7 +180,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK, LETTER_STATE, LETTER_DAY];
 
 /// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
 /// as a short digest, "" for none; an event's, the person's own for it when
@@ -202,6 +202,12 @@ pub const PLANNED: &str = "planned";
 /// of a repeating one), "" for none, and for a step laid after its appointment.
 /// What « it is tied » and « it is no longer tied » compare (phase 29).
 pub const PREPARES: &str = "prepares";
+
+/// A letter's memos: one the person wrote, a draft or sent, and the day it
+/// says (phase 36). What « it is sent » compares; out of the digest, so that
+/// a newer Sioul reading them makes no letter "change".
+pub const LETTER_STATE: &str = "letter-state";
+pub const LETTER_DAY: &str = "letter-day";
 
 /// A task's or an event's memo: what there is to pay for it, its day, where
 /// it stands and its projects, as a short digest, "" when there is nothing to

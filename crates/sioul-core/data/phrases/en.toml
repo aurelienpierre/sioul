@@ -57,4 +57,5 @@ text = "I cannot finish this by the date asked. Can we agree in writing on a lat
 
 [[phrase]]
 name = "I am stuck"
+role = "stuck"
 text = "I am stuck on “{task}” ({project}). Can we look at it together?"

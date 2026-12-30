@@ -201,7 +201,7 @@ pub const LIST: [Entry; 9] = [
         views: &["letters"],
         sections: &[],
         parts: &[],
-        tools: &["letters", "get_letter", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter"],
+        tools: &["letters", "get_letter", "add_letter", "update_letter", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter"],
         types: &["letter"],
         words: &["letters"],
         offered: false,

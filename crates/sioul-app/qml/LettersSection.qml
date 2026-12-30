@@ -183,11 +183,16 @@ ColumnLayout {
                     }
                     // What the scan says (its letterhead, its words) is plain text; its
                     // width the row's room, never its words' (a phone's 412 points).
-                    Label {
+                    CopyText {
+                        objectName: "letterSender"
+                        sioul: section.sioul
+                        theme: section.theme
+                        // Copied alone: who sent it, without what it is.
+                        value: card.modelData.sender
+                        copyButton: false
                         Layout.fillWidth: true
                         Layout.preferredWidth: 0
                         text: card.modelData.sender + " · " + card.modelData.kind_label
-                        textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 16
                         color: section.theme.text
@@ -202,12 +207,16 @@ ColumnLayout {
                 Repeater {
                     model: card.modelData.lines
 
-                    delegate: Label {
+                    // Its reference, its amount, its date asked: selected and copied (CopyText.qml).
+                    delegate: CopyText {
                         required property string modelData
 
+                        objectName: "letterLine"
+                        sioul: section.sioul
+                        theme: section.theme
+                        copyButton: false
                         Layout.fillWidth: true
                         text: modelData
-                        textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: section.theme.text
                     }

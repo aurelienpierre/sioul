@@ -1440,6 +1440,12 @@ Item {
                                                                 text: page.sioul.text("task-hard-energy")
                                                                 onTriggered: page.sioul.setWeather("fog")
                                                             }
+                                                            // A message to who helps with its project (HandOver.qml).
+                                                            MenuItem {
+                                                                objectName: "taskHardSomeone"
+                                                                text: page.sioul.text("task-hard-someone")
+                                                                onTriggered: page.window.askHelp(page.shown.now.now.uid)
+                                                            }
                                                         }
                                                     }
                                                 }

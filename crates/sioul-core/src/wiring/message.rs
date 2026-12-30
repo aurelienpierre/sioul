@@ -44,6 +44,8 @@ pub struct Seen<'a> {
     /// The tasks it was written for, by address (a message you sent from a
     /// task's draft: `engine::SENT_FOR`), as the engine reads its ties.
     pub tasks: Vec<String>,
+    /// The letters it carried when it left (`handed::carried`), by address, as Send tied them to it.
+    pub letters: Vec<String>,
     /// The amount it states, "12.34", when Sioul reads it as about money
     /// (`payments::detect`): what a planned movement takes.
     pub amount: Option<String>,
@@ -85,7 +87,7 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
     };
     let money = kinds.iter().any(|k| matches!(*k, "payment-received" | "payment-made" | "order" | "bill" | "refund"));
     let amount = money.then(|| crate::payments::detect(words, &judged.card)).flatten().and_then(|p| p.amount).map(|a| format!("{:.2}", a.money.cents() as f64 / 100.0));
-    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount, moments: Vec::new(), dealt: false }
+    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), letters: Vec::new(), amount, moments: Vec::new(), dealt: false }
 }
 
 /// Whether the sender of a message the Porch judged is one you deal with
@@ -290,6 +292,8 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
         ("moment", _) => among(&|v| seen.moments.contains(&v)),
         ("for-task", "exists") => !seen.tasks.is_empty(),
         ("for-task", "missing") => seen.tasks.is_empty(),
+        ("for-letter", "exists") => !seen.letters.is_empty(),
+        ("for-letter", "missing") => seen.letters.is_empty(),
         ("dealt-with", "exists") => seen.dealt,
         ("dealt-with", "missing") => !seen.dealt,
         ("amount", test) => {

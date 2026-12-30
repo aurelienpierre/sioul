@@ -540,6 +540,42 @@ SioulWindow {
         })
     }
 
+    // « I need someone » on a task: a message to who helps with its project, the page with it
+    // (`handover::call`); nobody known yet, the project's « Hand over… ».
+    function askHelp(uid) {
+        window.callActs.act("hand-over", { verb: "stuck", uid: uid }, () => "{}", answer => {
+            if ((answer.problem || "") !== "")
+                window.sioul.status = answer.problem
+            if ((answer.draft || "") !== "")
+                window.openDraft(answer.draft)
+            else if ((answer.project || "") !== "")
+                window.handOver(answer.project)
+        })
+    }
+    // « Forward to who helps me » on a message: a forward to them, made there too, opened.
+    function forwardToHelper(key) {
+        window.callActs.act("hand-over", { verb: "forward", key: key }, () => "{}", answer => {
+            if ((answer.problem || "") !== "")
+                window.sioul.status = answer.problem
+            if ((answer.draft || "") !== "")
+                window.openDraft(answer.draft)
+        })
+    }
+    function handOver(project) {
+        handDialog.now().begin(project)
+    }
+    Later {
+        id: handDialog
+
+        sourceComponent: Component {
+            HandOver {
+                sioul: window.sioul
+                theme: window.theme
+                window: window
+            }
+        }
+    }
+
     // "Write" from a contact: a new message to them.
     function writeTo(recipients) {
         const id = sioul.compose("new", "", "")

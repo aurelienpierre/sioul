@@ -60,6 +60,8 @@ pub(crate) struct Asked {
     pub status: Option<String>,
     /// A list or a calendar, "account/id".
     pub list: Option<String>,
+    /// Whom a task is handed to, in the place of whom it was: « Hand over… » (`handover`).
+    pub assignee: Option<tasks::Assignee>,
     pub delete: bool,
 }
 
@@ -148,7 +150,15 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
         pim::nudge(shared, account);
     }
     crate::work::replan_asked(shared);
-    let line = std::iter::once(tr().text("batch-changed", Some(&tr().counted(count)))).chain(used).collect::<Vec<_>>().join(" ");
+    let changed_words = match &asked.assignee {
+        Some(who) => {
+            let mut args = tr().counted(count);
+            args.set("name", who.name.clone());
+            tr().text("hand-steps-given", Some(&args))
+        }
+        None => tr().text("batch-changed", Some(&tr().counted(count))),
+    };
+    let line = std::iter::once(changed_words).chain(used).collect::<Vec<_>>().join(" ");
     let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
     mail::offer_back(qt, shared, line.clone(), move |qt, shared| {
         if !said.put_back() {
@@ -314,6 +324,9 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
     }
     if let Some(area) = &asked.area {
         edit.area = if area == none { String::new() } else { sioul_core::areas::Area::parse(area).map(sioul_core::areas::Area::id).ok_or_else(|| "batch-left-area".to_string())? };
+    }
+    if let Some(who) = &asked.assignee {
+        edit.assigned_to = tasks::assignees_with_cards(std::slice::from_ref(who), &loaded.contacts);
     }
     if let Some(date) = &asked.date {
         edit.due = due_on(&fresh.due, date);

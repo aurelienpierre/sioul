@@ -1238,6 +1238,84 @@ fn a_sign_in_notice_joined_to_its_code_stays_on_the_porch() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A project handed over (phase 36): the message that carried its page marks
+/// it sent, on the message's day (G.5); the project then waits for the
+/// answer, to look at again a week later, what it says already kept (G.6);
+/// each has its Undo. A letter only tied to the message, or whose PDF
+/// changed since, did not leave with it; the presets off do nothing.
+#[test]
+fn a_page_that_left_by_mail_is_marked_sent_and_its_project_waits() {
+    use crate::letters::{Letters, State};
+    crate::config::stand_ins_only();
+    let base = scratch("handed-over");
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    let places = desk.places();
+    std::fs::create_dir_all(&places.records).unwrap();
+    let projects = crate::projects::file_in(&places.records);
+    std::fs::write(&projects, "[[project]]\nid = \"gift-cards\"\ntitle = \"Gift cards\"\n").unwrap();
+    let nobody = crate::letter::NoProfile;
+    let context = crate::letter::Context::new(jiff::civil::date(2026, 11, 20), &nobody);
+    let header = crate::letter::Header { shape: crate::letter::PAGE.into(), subject: "Gift cards".into(), ..crate::letter::Header::default() };
+    let (page, other) = Letters::try_change_at(&places, |all| {
+        let (mut page, _) = crate::letter::written::create(all, header.clone(), "Can you do the next step?", "", &context)?;
+        page.project = "gift-cards".into();
+        page.extra.push((crate::dossier::KEY.into(), "\"gift-cards\"".into()));
+        all.put(page.clone());
+        let (other, _) = crate::letter::written::create(all, crate::letter::Header { subject: "Another".into(), ..header.clone() }, "Not sent.", "", &context)?;
+        Ok((page, other))
+    })
+    .unwrap();
+    let (uri, other_uri) = (crate::links::letter_uri(&page.id), crate::links::letter_uri(&other.id));
+    // What Send finds: the letter whose PDF is attached, never one only tied.
+    let letters = Letters::load_at(&places).unwrap();
+    let attached = desk.dir.join("attached.pdf");
+    std::fs::copy(letters.file_path(&page), &attached).unwrap();
+    let tied = [uri.clone(), other_uri.clone(), "sioul:project/gift-cards".to_string()];
+    assert_eq!(crate::wiring::handed::carried(&letters, &tied, std::slice::from_ref(&attached)), std::slice::from_ref(&uri));
+    std::fs::write(&attached, b"%PDF changed since").unwrap();
+    assert!(crate::wiring::handed::carried(&letters, &tied, &[attached]).is_empty());
+    LocalLinks::add_all(&desk.dir.join("links.toml"), &[crate::links::Edge { from: "mid:sale-7@shop.example.org".into(), to: uri.clone(), how: SENT_FOR.into() }, crate::links::Edge { from: "mid:sale-7@shop.example.org".into(), to: other_uri, how: "link".into() }]).unwrap();
+    let state = |id: &str| Letters::load_at(&places).unwrap().get(id).unwrap().state;
+    let items = || Letters::load_at(&places).unwrap().list.iter().map(|l| crate::wiring::filed::of_letter(l, &[], &jiff::tz::TimeZone::UTC)).collect::<Vec<_>>();
+    let kinds: std::collections::BTreeSet<&'static str> = ["letter"].into();
+    let with_file = || {
+        let mut engine = desk.engine(&[], Scanned::Clean);
+        engine.store = ProjectStore::open(&places).ok();
+        engine
+    };
+    // This device saw the page a draft.
+    let mut memory = crate::wiring::objects::Memory::load(&desk.dir.join("memory.json"));
+    with_file().on_items(&items(), &kinds, &mut memory, &tr);
+    let sent = desk.store_in(".Sent", 7, "You <you@you.example.org>", "", "Gift cards", "2026-11-22", &[]);
+    let mut off = desk.engine(&[], Scanned::Clean);
+    off.config.presets.insert(crate::wiring::declare::LETTER_LEFT.into(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    let judged = off.judge(std::slice::from_ref(&sent));
+    assert!(off.on_arrival(&judged, false, &tr).done.is_empty() && state(&page.id) == State::Draft);
+    let out = desk.arrive(&[], std::slice::from_ref(&sent), false);
+    let left: Vec<&Done> = out.done.iter().filter(|d| d.act.act == "letter-sent").collect();
+    assert_eq!(left.iter().map(|d| (d.act.result.as_str(), d.act.wrote)).collect::<Vec<_>>(), [(uri.as_str(), true)], "{out:?}");
+    assert_eq!((state(&page.id), state(&other.id)), (State::Sent, State::Draft));
+    assert_eq!(left[0].line, "“Gift cards”: the letter it carried is marked sent.");
+    // Its project, at the next look: nobody named as the helper.
+    let waits = with_file().on_items(&items(), &kinds, &mut memory, &tr);
+    assert_eq!(waits.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("project-waits", "sioul:project/gift-cards", true)], "{waits:?}");
+    let project = || ProjectStore::open(&places).unwrap().get("gift-cards").cloned().unwrap();
+    assert_eq!((project().waiting_for.as_deref(), project().look_again.as_deref()), (Some("The answer"), Some("2026-11-29")));
+    assert!(with_file().on_items(&items(), &kinds, &mut memory, &tr).done.is_empty(), "once");
+    // Undo, each while it is as the rule left it.
+    let here = desk.place();
+    let (find, lists) = (|_: &str| None, Vec::new);
+    let u = crate::wiring::dispatch::Undoing { place: &here, places: Some(&places), find_list: &find, all_lists: &lists, now_ms: 0 };
+    assert!(crate::wiring::dispatch::put_back(&waits.done[0].act, &u).unwrap());
+    assert_eq!((project().waiting_for, project().look_again), (None, None));
+    crate::projects::set_waiting(&projects, "gift-cards", "The shop's list", "").unwrap();
+    assert!(!crate::wiring::dispatch::put_back(&waits.done[0].act, &u).unwrap(), "said by hand since");
+    assert!(crate::wiring::dispatch::put_back(&left[0].act, &u).unwrap());
+    assert_eq!(state(&page.id), State::Draft);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A task is done by Send only when it has no step still open; a delivery
 /// report's returned headers name the message that failed before its
 /// References, which name the thread; a site's notices fold only while a

@@ -353,6 +353,7 @@ pub fn redact(loaded: &mut Loaded, consent: &Consent) {
         project.routes.clear();
         // Where things stand, said by hand: its words too.
         (project.outcome, project.waiting_for, project.look_again, project.record) = (None, None, None, None);
+        (project.helper, project.dossier_parts) = (None, None);
     }
 }
 

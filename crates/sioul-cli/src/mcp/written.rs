@@ -45,18 +45,7 @@ pub(super) fn profile(s: &Session) -> sioul_core::persons::Persons {
 
 /// The render's context: today, and the defaults of Letters ▸ ⚙.
 pub(super) fn context<'a>(s: &Session, profile: &'a dyn letter::Profile) -> Context<'a> {
-    let mut c = Context::new(sioul_core::zone::now().date(), profile);
-    let settings = &s.config.letters;
-    if let Some(format) = &settings.format {
-        c.format = format.clone();
-    }
-    if let Some(envelope) = &settings.envelope {
-        c.envelope = envelope.clone();
-    }
-    if let Some(shows) = &settings.from_shows {
-        c.from_shows = shows.clone();
-    }
-    c
+    written::context(&s.config, profile)
 }
 
 /// A written draft marked as sent by `update_letter` (state "sent"), as the

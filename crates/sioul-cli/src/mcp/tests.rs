@@ -649,9 +649,9 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 63] = [
+    const TOOLS: [&str; 64] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
-        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
         // Contracts and supplies, every field (step 5 of the plan of 12 December 2026).
@@ -963,7 +963,7 @@ fn the_agents_texts_say_this_computer() {
 }
 
 // need_day is not listed while the person's own health is closed, as `health` (its gate).
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -3385,6 +3385,7 @@ fn health_never_reaches_an_agent() {
         ("add_letter", json!({ "file": "relative.pdf" }), Refused),
         ("update_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
         ("draft_letter", json!({ "to": [{ "name": "Water Board", "address": "1 rue A\n69001 Lyon" }], "subject": "Hello", "body": "Hello.", "links": ["sioul:task/errand-category"] }), Kept),
+        ("draft_dossier", json!({ "project": "none-such", "ask": "Can you call for me?" }), Refused),
         ("update_letter_draft", json!({ "letter": "sioul:letter/none-such", "subject": "x" }), Refused),
         ("render_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
         ("check_address", json!({ "address": "Water Board\n1 rue A\n69001 Lyon" }), Answers),
@@ -7576,6 +7577,43 @@ fn a_task_follows_the_note_an_agent_moves() {
     assert_ne!(folder["isError"], true, "{folder}");
     assert!(linked("papers/Lease scan.md") && !linked(&now), "the task follows its folder: {}", std::fs::read_to_string(&file).unwrap());
     let _ = said_about("Lease scan");
+}
+
+/// `draft_dossier` (docs/projects.md, "Handing a project over"): a project's
+/// page for a contact, a draft letter of the project; its steps on it, the
+/// contact and the parts kept by the project; with `mail`, a draft message
+/// too, never sent; a task kept from agents on neither.
+#[test]
+fn an_agent_drafts_a_projects_page_for_a_helper() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let made = call(&mut server, "add_project", json!({ "fields": { "title": "Dossier de la chaudière", "outcome": "Le remplacement est accepté" } }));
+    assert_ne!(made["isError"], true, "{made}");
+    let project = made["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let _ = said_about("Dossier de la chaudière");
+    let task = call(&mut server, "add_task", json!({ "title": "Appeler le chauffagiste", "projects": [sioul_core::links::id_of(&project)] }));
+    assert_ne!(task["isError"], true, "{task}");
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    std::fs::write(book.dir.join("sam-helper.vcf"), "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:sam-helper\r\nFN:Sam Helper\r\nEMAIL:sam.helper@example.org\r\nEND:VCARD\r\n").unwrap();
+    let to = sioul_core::links::contact_uri("sam-helper");
+    // Whom it is for is needed once; a part that is none is refused before anything is written.
+    assert_eq!(call(&mut server, "draft_dossier", json!({ "project": project, "ask": "Appelez à ma place." }))["isError"], true);
+    let wrong = call(&mut server, "draft_dossier", json!({ "project": project, "to": to, "ask": "Appelez à ma place.", "parts": ["all"] }));
+    assert!(wrong["isError"] == true && text(&wrong).contains("outcome"), "{wrong}");
+    let page = call(&mut server, "draft_dossier", json!({ "project": project, "to": to, "ask": "Appelez à ma place.", "parts": ["outcome", "steps"], "mail": true }));
+    assert_ne!(page["isError"], true, "{page}");
+    let data = &page["structuredContent"];
+    let words = data["text"].as_str().unwrap();
+    assert!(words.contains("Appelez à ma place.") && words.contains("Appeler le chauffagiste") && words.contains("Le remplacement est accepté"), "{words}");
+    assert!(data["draft"].as_str().is_some_and(|d| d.starts_with("sioul:draft/")) && text(&page).contains("Nothing was sent"), "{page}");
+    let letter = call(&mut server, "get_letter", json!({ "letter": data["letter"] }));
+    assert_ne!(letter["isError"], true, "{letter}");
+    let kept = std::fs::read_to_string(sioul_core::projects::file_in(&sioul_core::config::Config::load(&home.config).unwrap().records_root().unwrap())).unwrap();
+    assert!(kept.contains(&format!("helper = \"{to}\"")) && kept.contains("dossier_parts = \"outcome+steps\""), "{kept}");
+    // The project remembers whom.
+    let again = call(&mut server, "draft_dossier", json!({ "project": project, "ask": "Où en est-on ?" }));
+    assert!(again["isError"] != true && again["structuredContent"]["to"] == json!(to) && again["structuredContent"]["draft"].is_null(), "{again}");
 }
 
 /// `draft_letter`, `update_letter_draft`, `render_letter`, `check_address`

@@ -144,6 +144,8 @@ Item {
         }
         // Whether a rule can start from the message (`wiring::offered`).
         property bool ruleWanted: true
+        // Whether a project says who helps with it (`handover::known`).
+        function helperKnown() { return mock.ruleWanted }
         function ruleOffered(key) {
             return mock.ruleWanted
         }
@@ -331,7 +333,7 @@ Item {
 
         // What ⋮ may hold: what acts on the message itself, the row's own acts folded into it
         // on a phone, mail like it to come; never something new made of it, Add…'s alone.
-        readonly property var moreMay: ["act:state-legitimate", "act:state-usurped", "act:state-spam", "act:reply", "act:reply-all", "act:forward", "act:add", "act:link", "act:archive", "act:trash", "act:junk", "act:unsubscribe",
+        readonly property var moreMay: ["act:state-legitimate", "act:state-usurped", "act:state-spam", "act:reply", "act:reply-all", "act:forward", "act:forward-helper", "act:add", "act:link", "act:archive", "act:trash", "act:junk", "act:unsubscribe",
             "act:read", "act:flag", "act:move", "act:rule", "act:contact", "act:sheet", "act:source"]
 
         // Each act in one place: ⋮ acts on the message, Add… makes something new, nothing

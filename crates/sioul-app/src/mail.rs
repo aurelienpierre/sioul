@@ -2841,7 +2841,10 @@ fn send_now(id: &str, shared: &Shared) -> String {
 /// message sent, made from the task), so that the rules that follow what you
 /// send ("Send marks the task done") find the task, on every device, once the
 /// sent copy is fetched. Nothing for a draft only tied to tasks (context, an
-/// agent's links): sending it does no task.
+/// agent's links): sending it does no task. A project its draft is tied to is
+/// tied to the message as the person's own tie would be. A draft letter whose
+/// PDF it carried (`wiring::handed::carried`) is tied as the task is: the
+/// rules mark it sent.
 fn sent_for_tasks(draft: &Draft, message_id: Option<&str>) {
     let Some(id) = message_id.filter(|id| !id.is_empty()) else { return };
     let message = sioul_core::links::mail_uri(id);
@@ -2849,12 +2852,24 @@ fn sent_for_tasks(draft: &Draft, message_id: Option<&str>) {
         .filter(|uid| !uid.is_empty())
         .map(|uid| sioul_core::links::Edge { from: message.clone(), to: sioul_core::links::task_uri(uid), how: sioul_core::wiring::engine::SENT_FOR.into() })
         .into_iter()
+        // The projects its draft is tied to (« Hand over… »): its answer joins them with it.
+        .chain(draft.links.iter().filter(|uri| sioul_core::links::kind_of(uri) == sioul_core::links::Kind::Project).map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri.clone(), how: "link".into() }))
+        .chain(letters_carried(draft).into_iter().map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri, how: sioul_core::wiring::engine::SENT_FOR.into() }))
         .collect();
     if !edges.is_empty()
         && let Err(e) = sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &edges)
     {
         eprintln!("sioul: a message sent, its tasks: {e}");
     }
+}
+
+/// The draft letters whose PDF the draft carries, read before it goes.
+fn letters_carried(draft: &Draft) -> Vec<String> {
+    if !draft.links.iter().any(|uri| sioul_core::links::kind_of(uri) == sioul_core::links::Kind::Letter) {
+        return Vec::new();
+    }
+    let Some(places) = load_config().places() else { return Vec::new() };
+    sioul_core::letters::Letters::load_at(&places).map(|letters| sioul_core::wiring::handed::carried(&letters, &draft.links, &draft.attachments)).unwrap_or_default()
 }
 
 /// What the status line says of a message sent, and then, once, of the

@@ -30,18 +30,7 @@ const PREVIEWS_KEPT: usize = 4;
 /// until the persons' records carry places (branch my-profile): the sender
 /// is what the letter writes.
 pub(crate) fn context(profile: &dyn letter::Profile) -> Context<'_> {
-    let config = load_config();
-    let mut c = Context::new(sioul_core::zone::now().date(), profile);
-    if let Some(format) = config.letters.format.clone() {
-        c.format = format;
-    }
-    if let Some(envelope) = config.letters.envelope.clone() {
-        c.envelope = envelope;
-    }
-    if let Some(shows) = config.letters.from_shows.clone() {
-        c.from_shows = shows;
-    }
-    c
+    written::context(&load_config(), profile)
 }
 
 /// A header's fields as the form shows them: one recipient, the sender written out.
