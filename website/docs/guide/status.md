@@ -14,11 +14,17 @@ This guide describes Sioul as it is being developed (the code on `main`). The ve
 
 For an AI agent, **connection tested** means that the client started `sioul mcp`, listed its tools and got an answer from one; **whole workflow tested** means that someone used it to read and prepare real work, through to the result in Sioul's window.
 
-What each part needs from a server or another program, feature by feature: [Works with](compatibility.md). What is planned, and in what order: [the roadmap](../dev/roadmap.md). Checked against the code on 28 December 2026, then against what 0.7.0 and 0.7.1 changed on 30 December 2026, at 0.7.1's commit ([`4093828b`](https://github.com/aurelienpierre/sioul/commit/4093828b7)): what changed after it may not be here yet. A trial not written here is not on record. How the code is tested: [How Sioul is tested](testing.md).
+What each part needs from a server or another program, feature by feature: [Works with](compatibility.md). What is planned, and in what order: [the roadmap](../dev/roadmap.md). Checked against the code on 28 December 2026, then against what 0.7.0 and 0.7.1 changed on 30 December 2026, at 0.7.1's commit ([`4093828b`](https://github.com/aurelienpierre/sioul/commit/4093828b7)), and against what `main` gained since, up to [`b4a0eb60`](https://github.com/aurelienpierre/sioul/commit/b4a0eb606): what changed after it may not be here yet. A trial not written here is not on record. How the code is tested: [How Sioul is tested](testing.md).
 
 ## Since 0.7.1, on main only {#since-the-release}
 
-Nothing yet: when this page was checked, `main` was 0.7.1.
+These changes are on `main` and come with 0.8.0; whether each was tried for real is not on record.
+
+- **Clients and their files**: a page that lists the people you work for, with who comes today and tomorrow, and a sealed file for each: notes, records of each session, attachments ([Clients and their files](client-files.md)).
+- **A signature with a photo, a logo and links**, for each address ([Your accounts](accounts.md#your-signature)).
+- **The night a watch measured**, for a night you said nothing of ([Your watch](health.md#your-watch)). The Garmin extension in the list does not hand it yet.
+- **A project's page** lists its letters, papers, drafts and contracts together, and the supplies its tasks use ([Projects](projects.md)).
+- **Hardening.**
 
 ## Systems {#systems}
 

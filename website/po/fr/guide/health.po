@@ -464,8 +464,8 @@ msgstr "Quand votre nuit se termine, un matin bas dans les zones de Garmin elles
 
 #. paragraph
 #: docs/guide/health.md:164
-msgid "From the version after 0.7.0, once the Garmin extension hands it, Sioul also uses **the night your watch measured**: when you fell asleep, when you woke, and how long you slept. **What you say of a night always wins**: the watch only fills a silence, and only with a plausible night (between 2 and 14 hours, ended that morning)."
-msgstr "À partir de la version qui suit la 0.7.0, une fois que l’extension Garmin la donne, Sioul se sert aussi de **la nuit que votre montre a mesurée** : l’heure de l’endormissement, celle du réveil, et combien vous avez dormi. **Ce que vous dites d’une nuit l’emporte toujours** : la montre ne fait que combler un silence, et seulement avec une nuit plausible (entre 2 et 14 heures, finie ce matin-là)."
+msgid "From Sioul 0.8.0, once the Garmin extension hands it, Sioul also uses **the night your watch measured**: when you fell asleep, when you woke, and how long you slept. **What you say of a night always wins**: the watch only fills a silence, and only with a plausible night (between 2 and 14 hours, ended that morning)."
+msgstr "À partir de Sioul 0.8.0, une fois que l’extension Garmin la donne, Sioul se sert aussi de **la nuit que votre montre a mesurée** : l’heure de l’endormissement, celle du réveil, et combien vous avez dormi. **Ce que vous dites d’une nuit l’emporte toujours** : la montre ne fait que combler un silence, et seulement avec une nuit plausible (entre 2 et 14 heures, finie ce matin-là)."
 
 #. item
 #: docs/guide/health.md:166
