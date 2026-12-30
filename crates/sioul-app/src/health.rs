@@ -61,7 +61,64 @@ pub(crate) fn health_on() -> bool {
 /// any last read kept beside it. A phone's alarms are then left as Android
 /// has them (`alarms_coming`), and one that rings is said in doubt
 /// (`alarm_decide`): never silenced by a file that does not read.
+///
+/// The medicines' settings and the days' meals are attached (`with_meals`),
+/// so that every reader of the doses has a take tied to a meal where its
+/// meal puts it.
 fn load_known() -> Option<(Health, bool)> {
+    let (health, last) = load_plain()?;
+    Some((with_meals(health), last))
+}
+
+/// A health file with the medicines' settings and the days' meals attached
+/// (`Health::with_meals`): a take tied to a meal then falls due by its meal.
+/// The days are laid only when some take is tied, as the day's own rows lay
+/// them (`blocks_now`), so that nobody else pays for a day's chain. The
+/// days' changes are read from their file (`days` would read the health file
+/// again to move an older Sioul's changes in).
+pub(crate) fn with_meals(health: Health) -> Health {
+    let extras = sioul_core::medicine_extras::Extras::load_here();
+    if !extras.any_tie() {
+        return health.with_meals(extras, sioul_core::dosemeals::MealsLaid::default);
+    }
+    let needs = health.needs.clone();
+    health.with_meals(extras, || {
+        let now = Zoned::now();
+        let days = Days::load(&Days::default_path());
+        sioul_core::dosemeals::laid_around(&needs, &days, &|date| held_for_doses(date, &now), &chain_rules(), &now)
+    })
+}
+
+/// `date`'s held times for the doses' meals: today's as the needs' minute
+/// has them (`held_today`); another day's as the plan holds it, else read
+/// from the calendars and kept five minutes, since the doses are read many
+/// times a minute and a day gone by is never in the plan.
+fn held_for_doses(date: Date, now: &Zoned) -> Vec<(i64, i64)> {
+    if date == now.date() {
+        return held_today(now);
+    }
+    if let Some(held) = crate::work::held_by_plan(date, now) {
+        return held;
+    }
+    static CACHE: std::sync::Mutex<std::collections::BTreeMap<Date, (i64, Vec<(i64, i64)>)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let stamp = now.timestamp().as_second();
+    {
+        let cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, held)) = cache.get(&date)
+            && (0..300).contains(&(stamp - at))
+        {
+            return held.clone();
+        }
+    }
+    let held = crate::work::held_on(date, now);
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|_, (at, _)| (0..300).contains(&(stamp - *at)));
+    cache.insert(date, (stamp, held.clone()));
+    held
+}
+
+/// `load_known` before anything is attached: the file, or its last read.
+fn load_plain() -> Option<(Health, bool)> {
     let path = Health::default_path();
     match Health::read_bytes(&path) {
         // Read as no medicines while the sharing holds that emptying (a file
@@ -8207,7 +8264,7 @@ mod tests {
         assert_eq!(plan(None, false, false, since, since + 120, true), Plan::Quiet(since + QUIET_AFTER), "the file not read, not its first: quiet around the phone's alarm");
         assert_eq!(plan(None, false, true, since, since + QUIET_AFTER + 60, true), Plan::Late(None), "then the doubt first, its late notice going all the same (L1)");
         // The tries' words: the doubt first, why it is late first (L6: a notice on the screen since its time, answered late, "was not confirmed in time").
-        let dose = sioul_core::health::Dose { key: format!("levo@{since}"), medicine: "levo".into(), name: "Levothyroxine".into(), dose: "75 µg".into(), at: Timestamp::from_second(since).unwrap().to_zoned(TimeZone::system()) };
+        let dose = sioul_core::health::Dose { key: format!("levo@{since}"), medicine: "levo".into(), name: "Levothyroxine".into(), dose: "75 µg".into(), at: Timestamp::from_second(since).unwrap().to_zoned(TimeZone::system()), set: None, meal: None };
         let alone = Knowledge { record_lost: None, peers: Vec::new(), ..Knowledge::default() };
         let (title, retry) = late_said(&dose, &alone, since + 120, since, Some(Late::Retry));
         assert_eq!(title, say("dose-check-title", &[("dose", "Levothyroxine · 75 µg".to_string())]));
