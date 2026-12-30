@@ -191,6 +191,10 @@ pub fn append(path: &Path, acts: &[Act]) -> Result<(), String> {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Acts {
     pub all: Vec<Act>,
+    /// The logs that are there and did not read, each with why (`<path>: <error>`), the
+    /// folder's own list among them. While there is one, nobody knows what was done: no rule
+    /// acts (`whole`).
+    pub unread: Vec<String>,
     /// (rule, object) of every line but the pending ones: done, found done, undone.
     touched: std::collections::HashSet<(String, String)>,
     /// (rule, object) undone or said "not for this one".
@@ -216,17 +220,57 @@ fn lenient(line: &str) -> Option<Act> {
 
 impl Acts {
     /// Every log in `folder`, each line that reads (one cut by a crash, or
-    /// written by a later Sioul, left out), oldest first.
+    /// written by a later Sioul, left out), oldest first. A log that does
+    /// not read at all is named (`unread`), never taken for one that holds
+    /// nothing: every rule would act again on what it did already.
     pub fn read(folder: &Path) -> Acts {
-        let mut files: Vec<PathBuf> = crate::files::read_dir(folder).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "jsonl") && p.present_file()).collect();
+        let mut unread = Vec::new();
+        let mut files: Vec<PathBuf> = Vec::new();
+        match crate::files::read_dir(folder) {
+            Ok(entries) => {
+                for entry in entries {
+                    match entry {
+                        Ok(entry) => files.push(entry.path()),
+                        Err(e) => unread.push(format!("{}: {e}", folder.display())),
+                    }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => unread.push(format!("{}: {e}", folder.display())),
+        }
+        files.retain(|p| p.extension().is_some_and(|e| e == "jsonl") && p.present_file());
         files.sort();
         let mut all = Vec::new();
         for file in files {
             let device = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let Ok(text) = crate::calls::log_text(&file) else { continue };
+            let text = match crate::calls::log_text(&file) {
+                Ok(text) => text,
+                Err(e) => {
+                    unread.push(e);
+                    continue;
+                }
+            };
             all.extend(text.lines().filter_map(lenient).map(|act| Act { device: device.clone(), ..act }));
         }
-        Acts::of(all)
+        Acts { unread, ..Acts::of(all) }
+    }
+
+    /// Whether every log read: else no rule acts here, as with a newer
+    /// Sioul's list (`Rules::read_only`), until they read again.
+    pub fn whole(&self) -> bool {
+        self.unread.is_empty()
+    }
+
+    /// The logs that did not read, each said in a sentence that names it.
+    pub fn problems(&self, tr: &crate::i18n::Translator) -> Vec<String> {
+        self.unread
+            .iter()
+            .map(|e| {
+                let mut args = crate::i18n::args();
+                args.set("error", e.clone());
+                tr.text("rules-acts-not-read", Some(&args))
+            })
+            .collect()
     }
 
     /// From lines already read, oldest first.
@@ -245,7 +289,7 @@ impl Acts {
         let undone = all.iter().filter(|a| a.undone).map(pair).collect();
         let back = all.iter().filter(|a| a.undone && a.back).map(|a| (a.rule.clone(), a.object.clone(), a.result.clone())).collect();
         let taken = all.iter().filter(|a| a.taken).map(|a| (a.device.clone(), a.rule.clone(), a.object.clone(), a.result.clone())).collect();
-        Acts { all, touched, undone, back, taken }
+        Acts { all, unread: Vec::new(), touched, undone, back, taken }
     }
 
     /// Whether `rule` acted on `object`, found it done, or was told not to,

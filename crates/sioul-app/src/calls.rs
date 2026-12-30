@@ -682,6 +682,9 @@ fn call_back(hours: &crate::hours::Hours, fresh: &[rules::Logged], here: &str, c
     let zone = sioul_core::zone::current();
     let place = engine::Place::here(here);
     let record = acts::Acts::read(&place.acts);
+    if !known(&record) {
+        return;
+    }
     let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
     // Your rules that tell or make a task from a model: any call, with someone of your address books or not.
     more_of_calls(hours, &calls, &ruled, &record, &place, config, senders, &zone, now_ms);
@@ -799,6 +802,9 @@ pub(crate) fn retell(hours: &crate::hours::Hours) {
     }
     let place = engine::Place::here(&here);
     let record = acts::Acts::read(&place.acts);
+    if !known(&record) {
+        return;
+    }
     let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
     let waiting: Vec<acts::Act> = record.pending(now_ms).into_iter().filter(|a| a.object.starts_with("sioul:call/") && a.act == "tell").cloned().collect();
     if waiting.is_empty() {
@@ -822,6 +828,15 @@ pub(crate) fn retell(hours: &crate::hours::Hours) {
     if let Err(e) = acts::append(&place.log(), &told) {
         eprintln!("sioul: calls: the record of acts: {e}");
     }
+}
+
+/// Whether what the rules did already is known (`Acts::whole`): with a log of
+/// their record that does not read, no rule about calls acts, and that is said.
+fn known(record: &sioul_core::wiring::acts::Acts) -> bool {
+    for problem in record.problems(tr()) {
+        eprintln!("sioul: calls: {problem}");
+    }
+    record.whole()
 }
 
 /// Whether a day went by since `last` (ms); when it did, `last` becomes

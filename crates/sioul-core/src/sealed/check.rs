@@ -35,6 +35,9 @@ pub enum MendedFrom {
     SecondCopy,
     /// Its newest earlier version that opens, written then.
     Earlier { written_ms: i64 },
+    /// Its own lines that open (a log the devices share: `share::mend_logs`),
+    /// the others' records giving back what was lost.
+    ItsLines,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,6 +58,26 @@ pub struct FolderReport {
     pub lost_lines: usize,
     /// Its list did not open (made again from the blobs with `--repair`).
     pub list_damaged: bool,
+}
+
+/// A folder's path below its root (`state/rules/acts`: `rules/acts`), as it ends on the disk.
+fn below_root(folder: &str) -> &str {
+    folder.split_once('/').map_or(folder, |(_, below)| below)
+}
+
+impl Report {
+    /// These logs mended after the check that made this report
+    /// (`share::mend_logs`): counted whole, no longer lost, nor their lines.
+    pub fn logs_mended(&mut self, logs: &[std::path::PathBuf]) {
+        for log in logs {
+            let Some(name) = log.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+            let Some(folder) = self.folders.iter_mut().find(|f| log.parent().is_some_and(|parent| parent.ends_with(below_root(&f.folder)))) else { continue };
+            folder.lost.retain(|lost| *lost != name);
+            folder.lost_lines = 0;
+            folder.whole = (folder.whole + 1).min(folder.files);
+            folder.mended.push((name, MendedFrom::ItsLines));
+        }
+    }
 }
 
 impl Store {
@@ -319,5 +342,21 @@ impl Store {
         let header = format::Header::new(Role::File, copy, generation);
         let inner = format::Inner { path: path.to_string(), written_ms: super::now_ms(), origin: self.origin.clone(), compressed };
         disk::place(&self.blob_place(path, Role::File, generation, copy), |out| format::seal(out, &self.keys.sealing, &name, &header, &inner, &mut &bytes[..])).map_err(|e| Error::Io(format!("{path}: {e}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A log mended after the check is said mended, no longer lost.
+    #[test]
+    fn a_log_mended_after_the_check_is_no_longer_lost() {
+        let folder = |name: &str, lost: Vec<String>, lost_lines| FolderReport { folder: name.into(), files: 2, whole: 1, lost, lost_lines, ..FolderReport::default() };
+        let mut report = Report { folders: vec![folder("state/calls/log", vec![], 3), folder("state/rules/acts", vec!["desk.jsonl".into()], 0)], repaired: true, ..Report::default() };
+        report.logs_mended(&[std::path::Path::new("/home/you/.local/state/sioul/rules/acts").join("desk.jsonl")]);
+        assert_eq!((report.folders[1].lost.len(), report.folders[1].whole), (0, 2));
+        assert_eq!(report.folders[1].mended, [("desk.jsonl".to_string(), MendedFrom::ItsLines)]);
+        assert_eq!(report.folders[0].lost_lines, 3, "another folder's stay said");
     }
 }

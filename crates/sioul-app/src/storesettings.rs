@@ -371,7 +371,13 @@ pub(crate) fn check(repair: bool) -> bool {
         return false;
     }
     crate::spawn_named("storesettings", move || {
-        let said = store.check(repair).map(|report| summary(&report)).map_err(|e| KeyError::Other(e.to_string()));
+        let checked = store.check(repair).map(|mut report| {
+            if repair {
+                report.logs_mended(&crate::share::mend_logs());
+            }
+            report
+        });
+        let said = checked.map(|report| summary(&report)).map_err(|e| KeyError::Other(e.to_string()));
         finish(said);
     });
     true
