@@ -275,3 +275,18 @@ fn a_client_is_tied_in_the_client_s_tie_files() {
 fn an_external_invoice_s_address_is_an_invoice_s() {
     assert_eq!(crate::links::kind_of(&address("ledger", &key("ledger", "1001"))), crate::links::Kind::Invoice);
 }
+
+/// What is kept without its file, in the order of the service's numbers: no
+/// draft, nothing the service no longer has, nothing whose file came.
+#[test]
+fn the_invoices_without_their_file_are_named_in_order() {
+    let d = dir("without-file");
+    let all = set(vec![item("1001", json!({})), item("999", json!({})), item("1002", json!({})), item("d-1", json!({ "draft": true, "number": null, "file": null })), item("998", json!({}))], json!({}));
+    let files: BTreeMap<String, Vec<u8>> = [("1001".to_string(), pdf("one"))].into();
+    take_in(&d, "ledger", &all, &files).unwrap();
+    assert_eq!(without_file(&d, "ledger"), ["998", "999", "1002"]);
+    take_in(&d, "ledger", &set(Vec::new(), json!({ "gone": ["998"] })), &BTreeMap::new()).unwrap();
+    assert_eq!(without_file(&d, "ledger"), ["999", "1002"], "one no longer at the service is asked no more");
+    assert!(without_file(&d, "books").is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}

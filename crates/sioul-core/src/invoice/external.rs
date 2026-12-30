@@ -372,6 +372,22 @@ pub fn of_extension(dir: &Path, extension: &str) -> Vec<Record> {
     paths.iter().filter_map(|p| read_record(p)).filter(|r| r.extension == extension).collect()
 }
 
+/// The service's ids of an extension's invoices kept in `dir` without their
+/// file, the service's oldest first (its ids in the order of their numbers):
+/// what a refresh asks again until each is here. Never a draft's, whose PDF
+/// has no final number, nor that of an invoice no longer at the service, nor
+/// one a newer Sioul wrote.
+pub fn without_file(dir: &Path, extension: &str) -> Vec<String> {
+    let mut ids: Vec<String> = of_extension(dir, extension).into_iter().filter(|r| !r.draft && !r.gone && r.format <= FORMAT && r.file_sha256.is_empty()).map(|r| r.id).collect();
+    ids.sort_by(|a, b| id_order(a, b));
+    ids
+}
+
+/// Two ids of a service in order: a shorter one first, so that numbers read as numbers.
+pub fn id_order(a: &str, b: &str) -> std::cmp::Ordering {
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+}
+
 /// Every external invoice kept in `dir`, every extension's, the newest first.
 pub fn all_in(dir: &Path) -> Vec<Record> {
     let Ok(entries) = crate::files::read_dir(dir.join(FOLDER)) else { return Vec::new() };

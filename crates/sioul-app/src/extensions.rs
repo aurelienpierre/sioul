@@ -47,8 +47,10 @@
 //!   kept as external invoices in Budgets ▸ Invoices (`take_in_invoices`,
 //!   `sioul_core::invoice::external`), each file fetched by Sioul's host
 //!   itself under the manifest's hosts (`sioul_sync::extensions::files`), a
-//!   file not fetched asked again at the next refresh (`Installed::wanted`);
-//!   a reply with more to hand runs again a minute later, twenty times in a
+//!   file not fetched asked again at the next refresh (`Installed::wanted`),
+//!   two hundred at a time in turn until every invoice has its own;
+//!   a reply with more to hand, or files kept while others are still
+//!   wanted, runs again a minute later, twenty times in a
 //!   row at most (`Installed::more`).
 
 use crate::backend::{QtThread, load_config, say, tr};
@@ -511,8 +513,8 @@ pub(crate) trait InvoicesDoor {
     fn fetch(&self, url: &str, hosts: &BTreeSet<String>) -> Result<Vec<u8>, store::files::Refusal>;
     /// The set taken in (`external::take_in`).
     fn take_invoices(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String>;
-    /// Whether the invoice of the service's id `item` is kept here without its file.
-    fn still_wanted(&self, extension: &str, item: &str) -> bool;
+    /// The service's ids of the invoices kept here without their file, in order (`external::without_file`).
+    fn without_file(&self, extension: &str) -> Vec<String>;
     /// How many external invoices of the extension are kept.
     fn kept(&self, extension: &str) -> usize;
 }
@@ -534,9 +536,8 @@ impl InvoicesDoor for Door {
         taken
     }
 
-    fn still_wanted(&self, extension: &str, item: &str) -> bool {
-        use sioul_core::invoice::external;
-        external::find(&sioul_core::invoice::folder(), extension, &external::key(extension, item)).is_some_and(|r| !r.draft && r.file_sha256.is_empty())
+    fn without_file(&self, extension: &str) -> Vec<String> {
+        sioul_core::invoice::external::without_file(&sioul_core::invoice::folder(), extension)
     }
 
     fn kept(&self, extension: &str) -> usize {
@@ -545,22 +546,19 @@ impl InvoicesDoor for Door {
 }
 
 /// What taking a refresh's invoices in came to: the set as last seen here,
-/// the ids whose files are still wanted, and the log's lines (fixed words,
-/// counts and the refusals' words, never an address nor a number).
+/// the ids whose files are still wanted, whether to ask for them a minute
+/// later (`more`), and the log's lines (fixed words, counts and the
+/// refusals' words, never an address nor a number).
 pub(crate) struct InvoicesTaken {
     pub brought: Option<BroughtInvoices>,
     pub wanted: Vec<String>,
+    /// Files were kept now and others are still wanted: a long history's
+    /// come one refresh after the other. Never when none was kept, so that
+    /// files the service refuses wait for the ordinary rhythm.
+    pub more: bool,
     pub log: Vec<String>,
 }
 
-/// A refresh's invoices taken in through `door` when `write` (this device's
-/// fetch is the freshest): first the files still to fetch, each by Sioul's
-/// host under the accepted `grants`' hosts while they give GET, `MOST_FILES`
-/// at most; then the set kept as external
-/// invoices. The files still wanted: those of this reply not kept, and those
-/// wanted before that this reply did not hand and are still without their
-/// file (`reply::MOST_WANTED` at most). Without invoices in the reply, what
-/// was wanted stays wanted.
 /// A refresh's readings (`brings = ["readings"]`, docs/health.md, « Your
 /// watch's readings »): each day kept in the record in `dir`
 /// (`readings::record_in`: never over a day the person corrected or
@@ -602,13 +600,41 @@ pub(crate) fn take_in_readings(dir: &std::path::Path, today_path: &std::path::Pa
     lines
 }
 
+/// The files a refresh asks for next: `changed` first (the service changed
+/// them since the ones kept here), then `missing`, every invoice kept
+/// without its file, in turn, from after the last one asked before
+/// (`before`) and round again, `reply::MOST_WANTED` in all: each has its turn
+/// however many the service refuses.
+fn wanted_next(changed: Vec<String>, mut missing: Vec<String>, before: &[String]) -> Vec<String> {
+    if let Some(last) = before.last() {
+        let from = missing.partition_point(|id| sioul_core::invoice::external::id_order(id, last).is_le());
+        missing.rotate_left(from);
+    }
+    let mut wanted = changed;
+    let first: BTreeSet<String> = wanted.iter().cloned().collect();
+    wanted.extend(missing.into_iter().filter(|id| !first.contains(id)));
+    wanted.truncate(reply::MOST_WANTED);
+    wanted
+}
+
+/// A refresh's invoices taken in through `door` when `write` (this device's
+/// fetch is the freshest): first the files still to fetch, each by Sioul's
+/// host under the accepted `grants`' hosts while they give GET, `MOST_FILES`
+/// at most; then the set kept as external invoices. The files still wanted:
+/// every invoice kept here without its file, `reply::MOST_WANTED` at a time
+/// in turn (`wanted_next`), so that a long history's all come. Without
+/// invoices in the reply, what was wanted stays wanted, or what is still
+/// without its file when nothing was.
 pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
-    let Some(set) = &reply.invoices else { return InvoicesTaken { brought: None, wanted: wanted_before.to_vec(), log: Vec::new() } };
+    let Some(set) = &reply.invoices else {
+        let wanted = if wanted_before.is_empty() { wanted_next(Vec::new(), door.without_file(extension), &[]) } else { wanted_before.to_vec() };
+        return InvoicesTaken { brought: None, wanted, more: false, log: Vec::new() };
+    };
     let mut log = Vec::new();
     let mut brought = BroughtInvoices { id: set.id.clone(), name: set.name.clone(), kept: door.kept(extension), ..BroughtInvoices::default() };
     if !write {
         log.push(format!("invoices {}: {} handed, not written: another device's fetch is fresher", set.id, set.items.len()));
-        return InvoicesTaken { brought: Some(brought), wanted: wanted_before.to_vec(), log };
+        return InvoicesTaken { brought: Some(brought), wanted: wanted_before.to_vec(), more: false, log };
     }
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut refused: BTreeMap<String, usize> = BTreeMap::new();
@@ -632,11 +658,18 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
             Err(refusal) => *refused.entry(refusal.to_string()).or_default() += 1,
         }
     }
-    let mut wanted: Vec<String> = Vec::new();
+    let wanted;
+    let mut more = false;
     match door.take_invoices(extension, set, &files) {
         Ok(taken) => {
             brought.read = fetched;
             brought.kept = door.kept(extension);
+            let missing = door.without_file(extension);
+            let without = missing.len();
+            let known: BTreeSet<&str> = missing.iter().map(String::as_str).collect();
+            let changed: Vec<String> = taken.wanted.iter().filter(|id| !known.contains(id.as_str())).cloned().collect();
+            let still = changed.len() + without;
+            more = taken.files > 0 && still > 0;
             log.push(format!(
                 "invoices {}: {} handed; {} written, {} unchanged, {} drafts removed, {} marked no longer at the service, {} files kept, {} files fetched, {} still wanted",
                 set.id,
@@ -647,30 +680,26 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
                 taken.marked_gone,
                 taken.files,
                 files.len(),
-                taken.wanted.len()
+                still
             ));
             if taken.newer > 0 {
                 log.push(format!("invoices {}: {} written by a newer Sioul, left as they are", set.id, taken.newer));
             }
-            wanted = taken.wanted;
+            wanted = wanted_next(changed, missing, wanted_before);
         }
         Err(problem) => {
             brought.problem = Some("written".into());
             log.push(format!("invoices {}: nothing written: {}", set.id, problem.chars().filter(|c| !c.is_control()).take(200).collect::<String>()));
-            wanted.extend(set.items.iter().filter(|i| !i.draft && i.file.is_some()).map(|i| i.id.clone()));
+            let mut again: Vec<String> = set.items.iter().filter(|i| !i.draft && i.file.is_some()).map(|i| i.id.clone()).collect();
+            again.extend(wanted_before.iter().filter(|id| !set.items.iter().any(|i| i.id == **id)).cloned());
+            again.truncate(reply::MOST_WANTED);
+            wanted = again;
         }
     }
     for (why, count) in refused {
         log.push(format!("invoices {}: {count} files not fetched: {why}", set.id));
     }
-    let handed: BTreeSet<&str> = set.items.iter().map(|i| i.id.as_str()).collect();
-    for id in wanted_before {
-        if !handed.contains(id.as_str()) && !wanted.contains(id) && door.still_wanted(extension, id) {
-            wanted.push(id.clone());
-        }
-    }
-    wanted.truncate(reply::MOST_WANTED);
-    InvoicesTaken { brought: Some(brought), wanted, log }
+    InvoicesTaken { brought: Some(brought), wanted, more, log }
 }
 
 /// How many refreshes in a row an extension's replies asked for, once this
@@ -3405,7 +3434,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
                     let accounts = crate::backend::config_read().map(|c| c.extensions.accounts).unwrap_or_default();
                     let (money, money_lines) = take_in_money(id, &reply, write, &accounts, fetched);
                     lines.extend(money_lines);
-                    more = reply.more;
+                    more = reply.more || invoices.more;
                     let at = stamp();
                     let _ = state::append_log(&state::log_path(id), &lines.iter().map(|line| format!("{at} sioul: {line}")).collect::<Vec<_>>());
                     wrote = taken.iter().any(|b| b.read == fetched) || sets.iter().any(|s| s.read == fetched) || task_sets.iter().any(|s| s.read == fetched) || invoices.brought.as_ref().is_some_and(|b| b.read == fetched) || money.iter().any(|m| m.read == fetched);
@@ -4375,6 +4404,8 @@ mod tests {
         files: BTreeMap<String, Result<Vec<u8>, store::files::Refusal>>,
         /// The items whose files are kept, by the service's id.
         kept_files: RefCell<BTreeSet<String>>,
+        /// The invoices kept, with their file or not.
+        held: RefCell<BTreeSet<String>>,
         asked: RefCell<Vec<String>>,
         refuse: bool,
     }
@@ -4392,11 +4423,14 @@ mod tests {
                 return Err("the folder refused".into());
             }
             self.kept_files.borrow_mut().extend(files.keys().cloned());
+            self.held.borrow_mut().extend(set.items.iter().filter(|i| !i.draft).map(|i| i.id.clone()));
             let wanted = set.items.iter().filter(|i| !i.draft && i.file.is_some() && !self.kept_files.borrow().contains(&i.id)).map(|i| i.id.clone()).collect();
             Ok(sioul_core::invoice::external::Taken { written: set.items.len(), files: files.len(), wanted, ..Default::default() })
         }
-        fn still_wanted(&self, _: &str, item: &str) -> bool {
-            !self.kept_files.borrow().contains(item)
+        fn without_file(&self, _: &str) -> Vec<String> {
+            let mut ids: Vec<String> = self.held.borrow().difference(&self.kept_files.borrow()).cloned().collect();
+            ids.sort_by(|a, b| sioul_core::invoice::external::id_order(a, b));
+            ids
         }
         fn kept(&self, _: &str) -> usize {
             3
@@ -4449,13 +4483,14 @@ mod tests {
             { "id": "2", "number": "F-2", "file": { "url": "https://app.example.org/2.pdf" } },
             { "id": "d", "draft": true }
         ]));
-        let door = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
+        let door = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), held: RefCell::new(["0".to_string(), "9".to_string()].into()), ..Default::default() };
         let hosts = Grants { hosts: ["app.example.org".to_string()].into(), methods: sioul_core::extensions::manifest::every_method(), ..Grants::default() };
         let taken = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_000, &["0".to_string(), "9".to_string()]);
         let brought = taken.brought.unwrap();
         assert_eq!((brought.read, brought.kept, brought.problem), (1_795_000_000, 3, None));
         assert_eq!(door.asked.borrow().len(), 2, "the draft's file is never asked");
-        assert_eq!(taken.wanted, vec!["2".to_string(), "0".to_string(), "9".to_string()], "the one refused, then those wanted before still without their file");
+        assert_eq!(taken.wanted, vec!["0".to_string(), "2".to_string(), "9".to_string()], "every invoice without its file, the one refused among them");
+        assert!(taken.more, "a file came, others are wanted: again a minute later");
         assert!(taken.log.iter().any(|l| l.contains("1 files not fetched: the service answered 404")), "{:?}", taken.log);
         assert!(taken.log.iter().all(|l| !l.contains("app.example.org")), "no address in the log");
         // Kept since: no longer wanted, never asked again.
@@ -4463,6 +4498,7 @@ mod tests {
         door.asked.borrow_mut().clear();
         let again = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_100, &taken.wanted);
         assert_eq!(again.wanted, vec!["2".to_string(), "9".to_string()]);
+        assert!(!again.more, "nothing came: the ordinary rhythm");
         assert_eq!(door.asked.borrow().as_slice(), ["https://app.example.org/2.pdf"], "only the one still wanted");
         // Another device's fetch is fresher: nothing fetched nor written, the wanted kept.
         door.asked.borrow_mut().clear();
@@ -4488,6 +4524,42 @@ mod tests {
         let fetched = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
         take_in_invoices(&fetched, "ledger", &reading, &reply, true, 1_795_000_600, &[]);
         assert_eq!(fetched.asked.borrow().len(), 2, "reading alone: the files are fetched");
+    }
+
+    /// A long history's files (TODO, D8 of 29 December 2026): a hundred a
+    /// refresh, a minute apart while some come, until every invoice has its
+    /// own; those the service refuses asked again in turn, none left out,
+    /// at the ordinary rhythm; and what an older Sioul forgot asked at last.
+    #[test]
+    fn a_long_history_s_files_all_come() {
+        let hosts = Grants { hosts: ["app.example.org".to_string()].into(), methods: sioul_core::extensions::manifest::every_method(), ..Grants::default() };
+        let handed = |ids: &[String]| with_invoices(ids.iter().map(|id| json!({ "id": id, "number": format!("F-{id}"), "file": { "url": format!("https://app.example.org/{id}.pdf") } })).collect());
+        let all: Vec<String> = (1..=450).map(|n| n.to_string()).collect();
+        let door = MemoryInvoices { files: all.iter().map(|id| (format!("https://app.example.org/{id}.pdf"), Ok(b"%PDF-1.7".to_vec()))).collect(), ..Default::default() };
+        let mut taken = take_in_invoices(&door, "ledger", &hosts, &handed(&all), true, 1_795_000_000, &[]);
+        assert_eq!((door.kept_files.borrow().len(), taken.wanted.len(), taken.more), (100, reply::MOST_WANTED, true));
+        assert!(taken.log.iter().any(|l| l.contains("350 still wanted")), "{:?}", taken.log);
+        let mut runs = 1;
+        while taken.more {
+            assert!(runs < 10, "it ends");
+            taken = take_in_invoices(&door, "ledger", &hosts, &handed(&taken.wanted.clone()), true, 1_795_000_000 + runs * 60, &taken.wanted);
+            runs += 1;
+        }
+        assert_eq!((door.kept_files.borrow().len(), taken.wanted.len(), door.asked.borrow().len()), (450, 0, 450), "each file once");
+        // Refused by the service, every one: each asked in turn, never a minute later.
+        let refusing = MemoryInvoices { held: RefCell::new(all.iter().cloned().collect()), ..Default::default() };
+        let mut wanted: Vec<String> = Vec::new();
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        for _ in 0..3 {
+            let turn = take_in_invoices(&refusing, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted);
+            assert!(!turn.more && turn.wanted.len() == reply::MOST_WANTED);
+            seen.extend(turn.wanted.iter().cloned());
+            wanted = turn.wanted;
+        }
+        assert_eq!(seen.len(), 450, "none left out");
+        // Nothing handed and nothing wanted, invoices without their file all the same: asked at the next.
+        let first = take_in_invoices(&refusing, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_000, &[]);
+        assert_eq!((first.wanted.first().map(String::as_str), first.wanted.len(), first.more), (Some("1"), reply::MOST_WANTED, false));
     }
 
     /// More to hand: again a minute after the last run, twenty times in a row at most.
