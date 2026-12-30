@@ -819,6 +819,10 @@ pub struct Task {
     /// (concepts `…/needs/place/…`) or a card's address (`LOCATION`'s
     /// `ALTREP` and `X-SIOUL-ADR`); empty for words alone.
     pub place: crate::location::Place,
+    /// The other places where it may be done (`X-SIOUL-PLACE-ALT`): the plan takes the one on the way.
+    pub other_places: Vec<crate::location::OtherPlace>,
+    /// How one goes there (`X-SIOUL-WAY`, `anchors::Way`); None: as the person usually goes.
+    pub way: Option<crate::anchors::Way>,
     /// Done in daylight only (« De jour », `conditions::DAYLIGHT_CONCEPT`).
     pub daylight: bool,
     /// Done in dry weather only (« Par temps sec », `conditions::DRY_CONCEPT`).
@@ -1461,6 +1465,8 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                     (task.place.contact, task.place.address) = (pointed.contact, pointed.address);
                 }
             }
+            crate::location::OTHER_PLACE => task.other_places.extend(crate::location::OtherPlace::read(line)),
+            crate::anchors::WAY => task.way = crate::anchors::Way::parse(value),
             "STATUS" => {
                 task.status = Status::read(value);
                 has_status = true;
@@ -1758,6 +1764,12 @@ pub struct TaskEdit {
     /// forecast says dry by the thresholds of Tasks ⚙ (`conditions::DryLimits`).
     #[serde(default)]
     pub dry: bool,
+    /// The other places where it may be done, three at most (`Task::other_places`).
+    #[serde(default)]
+    pub other_places: Vec<crate::location::OtherPlace>,
+    /// How one goes there: "walk", "bike", "car", "bus", "train", "other"; "" as usual (`Task::way`).
+    #[serde(default)]
+    pub way: String,
     /// Minutes it must stay dry after it (« sec encore … après »), at most a
     /// day; 0 none. Only with `dry`.
     #[serde(default)]
@@ -2000,6 +2012,8 @@ impl TaskEdit {
             location: task.location.clone(),
             // Nothing: none to keep, so that a task without one reads back as written.
             place: Some(task.place.clone()).filter(|p| !p.is_empty()),
+            other_places: task.other_places.clone(),
+            way: task.way.map_or("", crate::anchors::Way::id).to_string(),
             daylight: task.daylight,
             dry: task.dry,
             dry_after: task.dry_after,
@@ -2070,6 +2084,8 @@ impl TaskEdit {
             location: self.location.trim().to_string(),
             // An empty place given is « take it off » (review 19, R19-4); None, « left out ».
             place: self.place.as_ref().map(crate::location::Place::tidy),
+            other_places: crate::location::others_tidy(&self.other_places, &self.place.clone().unwrap_or_default()),
+            way: crate::anchors::Way::parse(&self.way).map_or("", crate::anchors::Way::id).to_string(),
             dry_after: if self.dry { self.dry_after.min(24 * 60) } else { 0 },
             start: self.start.trim().to_string(),
             due: self.due.trim().to_string(),
@@ -2577,6 +2593,8 @@ struct Changed {
     location: bool,
     /// The person's places (concept lines, `location::PLACE_CONCEPT`).
     mine: bool,
+    others: bool,
+    way: bool,
     /// Its conditions: daylight, dry and the time after (`conditions`).
     conditions: bool,
     status: bool,
@@ -2616,6 +2634,8 @@ impl Changed {
             // Its words or the card they point to.
             location: old.location != new.location || card_of(old) != card_of(new),
             mine: mine_of(old) != mine_of(new),
+            others: old.other_places != new.other_places,
+            way: old.way != new.way,
             conditions: (old.daylight, old.dry, old.dry_after) != (new.daylight, new.dry, new.dry_after),
             status: old.status != new.status,
             start: old.start != new.start,
@@ -2649,7 +2669,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, others: true, way: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2657,6 +2677,8 @@ impl Changed {
             "SUMMARY" => self.title,
             "DESCRIPTION" => self.notes,
             "LOCATION" => self.location,
+            crate::location::OTHER_PLACE => self.others,
+            crate::anchors::WAY => self.way,
             "STATUS" | "COMPLETED" | "PERCENT-COMPLETE" => self.status,
             "DTSTART" | START => self.start || self.due,
             "DUE" | "DURATION" => self.start || self.due,
@@ -2711,6 +2733,12 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.mine {
         out.extend(crate::location::concept_lines(&edit.place.clone().unwrap_or_default()));
+    }
+    if changed.others {
+        out.extend(edit.other_places.iter().filter_map(crate::location::OtherPlace::line));
+    }
+    if changed.way && !edit.way.is_empty() {
+        out.push(format!("{}:{}", crate::anchors::WAY, edit.way.to_ascii_uppercase()));
     }
     if changed.conditions {
         if edit.daylight {
@@ -4248,6 +4276,34 @@ mod tests {
         let read = task_of_text(&dropped, &zone).unwrap();
         assert!(read.place.is_empty() && read.location == "Boulangerie, 3 rue Haute");
         assert_eq!(apply(&dropped, &TaskEdit::of(&read), &zone, &now).unwrap(), dropped, "nothing changed, nothing written");
+    }
+
+    /// The other shops where a task may be done and how one goes there (docs/tasks.md, "Trips"): lines
+    /// of their own, kept whole by a form that does not know them, taken off when asked.
+    #[test]
+    fn a_task_s_other_places_and_way_are_written_and_kept() {
+        use crate::location::{OtherPlace, Place};
+        let (zone, now) = (paris(), now());
+        let other = |uid: &str, words: &str| OtherPlace { contact: format!("sioul:contact/{uid}"), address: "work".into(), words: words.into() };
+        let own = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
+        // Its own place again, one said twice and a fourth: left out.
+        let others = vec![other("c-1", "Shop one"), other("c-2", "Shop two, 5 rue Basse"), other("c-2", "Shop two"), other("c-3", "Shop three"), other("c-4", "Shop four"), other("c-5", "Shop five")];
+        let edit = TaskEdit { title: "Bread".into(), location: "Shop one".into(), place: Some(own), other_places: others, way: "car".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "t-others", &zone, &now).unwrap();
+        let task = task_of_text(&text, &zone).unwrap();
+        let words = |task: &Task| task.other_places.iter().map(|o| o.words.clone()).collect::<Vec<_>>();
+        assert_eq!(words(&task), ["Shop two, 5 rue Basse", "Shop three", "Shop four"], "{text}");
+        assert_eq!((task.way, task.location.as_str()), (Some(crate::anchors::Way::Car), "Shop one"));
+        assert_eq!(apply(&text, &TaskEdit::of(&task), &zone, &now).unwrap(), text, "nothing changed, nothing written");
+        // The title alone changed: the lines come back as they were.
+        let lines_of = |text: &str| lines::unfold(text).into_iter().filter(|l| l.starts_with("X-SIOUL-PLACE-ALT") || l.starts_with("X-SIOUL-WAY")).collect::<Vec<_>>();
+        let renamed = apply(&text, &TaskEdit { title: "Bread and milk".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!((lines_of(&renamed), lines_of(&text).len()), (lines_of(&text), 4));
+        // One taken off, then all, and the usual way again.
+        let fewer = TaskEdit { other_places: task.other_places[1..].to_vec(), ..TaskEdit::of(&task) };
+        assert_eq!(words(&task_of_text(&apply(&text, &fewer, &zone, &now).unwrap(), &zone).unwrap()), ["Shop three", "Shop four"]);
+        let none = apply(&text, &TaskEdit { other_places: Vec::new(), way: String::new(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert!(lines_of(&none).is_empty(), "{none}");
     }
 
     /// Review 20, R20-1: the window's save (`changed_over` from what the card read) with the

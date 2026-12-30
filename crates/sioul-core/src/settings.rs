@@ -912,6 +912,31 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let s = b.push("tasks.dry.gusts", "dry-gusts", Kind::Int, SettingValue::Int(i64::from(dry.gusts.unwrap_or(usual.gusts as u32))));
             Builder::range(s, 0.0, 200.0, 5.0, "km/h");
             s.help.clear();
+            // How the person goes, and how fast (docs/tasks.md, "Trips"): none said, no way is worked
+            // out. The speed is asked only for the way said.
+            b.group = tr.text("set-travel-group", None);
+            let travel = &config.travel;
+            let way = travel.way.as_deref().and_then(crate::anchors::Way::parse);
+            let s = b.push("travel.way", "travel-way", Kind::Choice, SettingValue::Text(way.map(|w| w.id().to_string()).unwrap_or_default()));
+            let ways = crate::anchors::Way::ALL.into_iter().map(|w| Choice { value: SettingValue::Text(w.id().into()), label: tr.text(&format!("journey-way-{}", w.id()), None) });
+            s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-travel-way-unsaid", None) }).chain(ways).collect();
+            if let Some(way) = way.filter(|w| w.when_wanted()) {
+                let ways = crate::ways::Ways::load_here();
+                let paced = ways.paced(travel);
+                let s = b.push(&format!("travel.speed.{}", way.id()), "travel-speed", Kind::Int, SettingValue::Int(i64::from(paced.speed.of(way))));
+                Builder::range(s, 1.0, 130.0, 1.0, "km/h");
+                // The speed the person's own ways say (`ways::Ways::speed`): used until they say one.
+                if let Some(speed) = ways.speed(way, travel.detour()) {
+                    let mut args = crate::i18n::args();
+                    args.set("speed", speed);
+                    s.help = format!("{} {}", s.help, tr.text("set-travel-speed-own", Some(&args)));
+                }
+                // Under the open sky alone: a car minds neither the rain nor the dark.
+                if matches!(way, crate::anchors::Way::Walk | crate::anchors::Way::Bike) {
+                    b.push("travel.dry", "travel-dry", Kind::Bool, SettingValue::Bool(travel.dry));
+                    b.push("travel.daylight", "travel-daylight", Kind::Bool, SettingValue::Bool(travel.daylight));
+                }
+            }
             // What a day holds, as the plan learns it from your days (docs/capacity.md).
             b.group = tr.text("set-planning-group", None);
             let s = b.push("planning.start", "planning-start", Kind::Choice, SettingValue::Text(config.planning.start.clone().unwrap_or_default()));
@@ -2446,7 +2471,7 @@ mod tests {
         let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
         assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "days_folder", "days_enter", "door.reminders.waits", "tasks.dry.rain_chance", "tasks.dry.rain_mm", "tasks.dry.min_temperature", "tasks.dry.gusts", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "days_folder", "days_enter", "door.reminders.waits", "tasks.dry.rain_chance", "tasks.dry.rain_mm", "tasks.dry.min_temperature", "tasks.dry.gusts", "travel.way", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.

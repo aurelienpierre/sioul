@@ -50,7 +50,7 @@ const GROUPS: &[(&str, &[Group])] = &[
             group("duration", "How long it takes: its estimate, the time kept around it, whether it counts as busy.", &["estimate", "estimate_long", "estimate_first", "margins", "busy"]),
             group("conditions", "What the hour must be for it: office hours, daylight, dry weather.", &["office_hours", "office_times", "daylight", "dry", "dry_after", "office_hours_from"]),
             group("reminders", "What reminds the person of it.", &["also_remind", "alarms"]),
-            group("where", "Its place, and how one gets there.", &["location", "place"]),
+            group("where", "Its place, and how one gets there.", &["location", "place", "other_places", "way"]),
             group("waits", "What it waits for and what waits for it, with each wait's gap.", &["waits_for", "frees", "wait_gaps", "wait_months", "wait_at_most", "wait_at_end", "relations"]),
             group("prepares", "The appointment or the meal it gets ready for.", &["appointment", "appointment_from", "appointment_by", "occurrence", "after_appointment", "set_aside", "brought_back", "set_aside_end", "untied", "meal", "meal_on", "template", "cancelled_with"]),
             group("uses", "What it needs and what it uses: supplies.", &["supplies", "supplies_used", "used_said", "supplies_needed", "gathers", "brings", "supplies_held", "supplies_list", "turn_used", "turn_used_at", "resupply", "resupply_by"]),

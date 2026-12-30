@@ -285,6 +285,7 @@ pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_cor
         forecast: sioul_core::weather::read_kept(&sioul_core::weather::cache_in(&sioul_core::config::state_dir())),
         mine: sioul_core::itinerary::Mine::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), &s.tr),
         located: sioul_core::places::Places::load_here(),
+        ways: sioul_core::ways::Ways::load_here(),
     });
     (settings, reach, read)
 }

@@ -1212,3 +1212,30 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
         }
     }
 }
+
+/// How long a way takes the person (mcp/travel.rs): said for them once, in the window's words with
+/// Undo, read back both ways of asking, taken off; no way of going said, no place, a wrong time refused.
+#[test]
+fn a_way_s_minutes_are_said_for_the_person() {
+    use super::super::travel::{travel, update_travel};
+    let _home = home_lock();
+    let dir = std::env::temp_dir().join(format!("sioul-mcp-travel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    std::fs::write(&path, "[travel]\nway = \"bike\"\n").unwrap();
+    let ask = |tool: fn(&crate::Session, &super::super::tools::Args) -> Result<super::super::tools::Answer, String>, asked: Value| tool(&session_on(&path), &super::super::tools::Args::of(asked.as_object().unwrap()));
+    let there = "3 Quorvelle Lane, Exampleton";
+    assert_eq!(ask(travel, json!({ "place": there })).unwrap().data, json!({ "way": "bike", "minutes": null, "said": null, "journeys": [] }));
+    let said = ask(update_travel, json!({ "place": there, "minutes": 35 })).unwrap();
+    assert_eq!(said.data, json!({ "way": "bike", "minutes": 35, "said": 35, "journeys": [], "changed": true }), "{}", said.text);
+    assert!(said.text.contains("35") && said.text.contains("Undo"), "{}", said.text);
+    assert_eq!(ask(update_travel, json!({ "place": there, "minutes": 35 })).unwrap().data["changed"], json!(false));
+    assert_eq!(ask(travel, json!({ "place": there, "way": "walk" })).unwrap().data["minutes"], json!(null), "another way of going");
+    assert_eq!(ask(update_travel, json!({ "place": there, "minutes": 0 })).unwrap().data["said"], json!(null));
+    for wrong in [json!({ "place": there }), json!({ "place": there, "minutes": 2000 }), json!({ "minutes": 5 }), json!({ "task": "nothing-of-that-uid", "minutes": 5 }), json!({ "place": there, "way": "boat", "minutes": 5 })] {
+        assert!(ask(update_travel, wrong.clone()).is_err(), "{wrong}");
+    }
+    std::fs::write(&path, "").unwrap();
+    assert!(ask(travel, json!({ "place": there })).is_err_and(|e| e.contains("travel.way")));
+    let _ = std::fs::remove_dir_all(&dir);
+}

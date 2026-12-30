@@ -1947,7 +1947,7 @@ fn dates(from: jiff::civil::Date, count: i64) -> impl Iterator<Item = jiff::civi
 fn laid_items(plan: &work::PlanShown, occurrences: &[Occurrence], from: jiff::civil::Date, count: i64, now: &Zoned) -> Vec<timeline::Item> {
     let zone = now.time_zone();
     let tasks = &plan.loaded().tasks;
-    let mut out = Vec::new();
+    let mut out: Vec<timeline::Item> = Vec::new();
     for date in dates(from, count) {
         if date == now.date() {
             out.extend(timeline::from_day(&plan.today, date, tasks));
@@ -1958,6 +1958,16 @@ fn laid_items(plan: &work::PlanShown, occurrences: &[Occurrence], from: jiff::ci
         let events: Vec<Occurrence> = occurrences.iter().filter(|o| o.end > start && o.start < end).cloned().collect();
         let laid = sioul_core::dayview::lay_on(date, now, &events, plan.plan(), tasks, plan.settings(), sioul_core::dayview::Drawn::ADMIN);
         out.extend(timeline::from_day(&laid, date, tasks));
+    }
+    // The rough ways around an appointment, in words (docs/tasks.md, "Trips"): never whose they are.
+    if let Some(way) = plan.plan().way {
+        for item in out.iter_mut().filter(|item| item.kind == timeline::Kind::Travel) {
+            let (start, end) = item.time.proper(zone);
+            let about = sioul_core::itinerary::about(u32::try_from((end - start) / 60).unwrap_or(0), way, tr());
+            let mut args = fluent_bundle::FluentArgs::new();
+            args.set("about", about);
+            item.title = tr().text("travel-band", Some(&args));
+        }
     }
     out
 }
@@ -1994,6 +2004,7 @@ fn for_you_items(list: &[sioul_core::for_you::ForYou], changes: &std::collection
                 // What its words open, when the person gave it (a note, a project…): the band's menu opens it.
                 address: list.iter().find(|f| f.key() == kept.key).map(|f| f.open.clone()).unwrap_or_default(),
                 owner: kept.key.clone(),
+                way: None,
                 holds_time: true,
             });
         }
@@ -2072,6 +2083,7 @@ fn needs_items(needs: &sioul_core::needs::Needs, days: &sioul_core::needs::Days,
                 colour: None,
                 address: String::new(),
                 owner: String::new(),
+                way: None,
                 holds_time: true,
             });
         }
@@ -2112,6 +2124,7 @@ fn dose_items(health: &sioul_core::health::Health, from: jiff::civil::Date, coun
                 colour: None,
                 address: String::new(),
                 owner: String::new(),
+                way: None,
                 holds_time: false,
             }
         })
@@ -2635,6 +2648,7 @@ pub(crate) mod tests {
             colour: None,
             address: String::new(),
             owner: owner.into(),
+            way: None,
             holds_time: true,
         };
         let task = |uid: &str, status: sioul_core::tasks::Status| sioul_core::tasks::Task { uid: uid.into(), status, ..Default::default() };
@@ -3817,6 +3831,7 @@ pub(crate) mod tests {
             colour: None,
             address: String::new(),
             owner: "kinds-task".into(),
+            way: None,
             holds_time: true,
         };
         let quiet = head_frames(&[quiet_block], work::plan_shown().as_deref(), &[], (0, 0), &known, &|uid| uid == "kinds-task", &none, &evening);
@@ -3868,6 +3883,7 @@ pub(crate) mod tests {
             colour: None,
             address: String::new(),
             owner: owner.into(),
+            way: None,
             holds_time: true,
         };
         let mut items = vec![item("renew", "Call the surgery"), item("renew-card", "Find the card"), item("refill", "Collect the order"), item("unknown", "Doctor: renew the prescription for Kindsoprazole"), item("unknown", "Something")];

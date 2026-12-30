@@ -388,6 +388,8 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         share::TURNS => vec![Kind::Calendars],
         // The tasks in the background, which the plan and Now read.
         share::BACKGROUND => vec![Kind::Calendars],
+        // How long your own ways take, which the plan reads.
+        share::TRAVEL => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],

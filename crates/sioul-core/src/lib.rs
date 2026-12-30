@@ -199,6 +199,7 @@
 //! - [`i18n`]: every sentence Sioul shows, in your language.
 //! - [`sites`]: sites kept open in Sioul (a bank's secure mailbox, a chat), and what they notified.
 //! - [`presets`]: sites people commonly keep, offered when adding one.
+//! - [`ways`]: how long the person's own ways take, between two places.
 //! - [`weather`]: the weather at a place you chose, for the status line.
 //! - [`air`]: the air there, hour by hour (the index, pollens, desert dust), and one line for effort outdoors when something is high.
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
@@ -497,6 +498,7 @@ pub mod vdir;
 pub mod view;
 pub mod viewdisplay;
 pub mod voicemail;
+pub mod ways;
 pub mod weather;
 pub mod window;
 // The wiring: "when this happens, do that" (docs/rules.md).

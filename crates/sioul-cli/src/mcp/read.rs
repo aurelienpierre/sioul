@@ -1104,6 +1104,12 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     let mut all_day: Vec<String> = Vec::new();
     let mut planned: Vec<Value> = Vec::new();
     let mut blocks: Vec<(i64, Value, String)> = Vec::new();
+    // The day as laid: the ways Sioul keeps, and the tasks of the day below.
+    let laid = sioul_core::dayview::lay_on(now.date(), &now, &occurrences, &desk.plan, &desk.loaded.tasks, &desk.settings, sioul_core::dayview::Drawn::ADMIN);
+    // What says a margin's length (docs/tasks.md, "Trips"): typed, or a way worked out ("rough") or flat.
+    let source_of = |owner: &str, from: i64, to: i64| -> &'static str {
+        laid.blocks.iter().find(|b| b.kind == "margin" && b.key == owner && b.start < to && b.end > from).map_or("typed", |b| if b.travel.is_empty() { "typed" } else { b.travel })
+    };
     // Whose each event's agenda is, named as `agenda` names it (another person's: never the person's own).
     let whose = whose_named(s, &occurrences);
     let theirs = |item: &timeline::Item| -> (&'static str, String, bool) {
@@ -1138,8 +1144,13 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                     _ => ("task", item.owner.as_str(), energy.get(&item.owner).map_or("", String::as_str)),
                 };
                 let place = location(item);
+                let margin = |from: i64, to: i64| {
+                    let mut margin = row("margin", item, from, to, "", "", "");
+                    margin["source"] = json!(source_of(&item.owner, from, to));
+                    margin
+                };
                 if start < at {
-                    blocks.push((start, row("margin", item, start, at, "", "", ""), String::new()));
+                    blocks.push((start, margin(start, at), String::new()));
                 }
                 let tail = if name == "task" { format!("  [{uid}]") } else if place.is_empty() { String::new() } else { format!(" · {place}") };
                 let tail = if name == "event" { let (_, said, another) = theirs(item); format!("{tail}{}", whose_note(&said, another)) } else { tail };
@@ -1149,10 +1160,19 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                 }
                 blocks.push((at, shown, format!("  {}  {}{tail}", timeline::range(at, until, &zone), item.title)));
                 if until < end {
-                    blocks.push((until, row("margin", item, until, end, "", "", ""), String::new()));
+                    blocks.push((until, margin(until, end), String::new()));
                 }
             }
             _ => {}
+        }
+    }
+    // The rough ways around the appointments an agent may see, that say none themselves.
+    for way in laid.blocks.iter().filter(|b| b.kind == "travel") {
+        let seen = agents.items().iter().find(|item| item.kind == timeline::Kind::Event && matches!(&item.source, timeline::Source::Calendar { key, .. } if *key == way.key));
+        if let Some(item) = seen {
+            let mut shown = row("travel", item, way.start, way.end, "", "", "");
+            shown["source"] = json!(way.travel);
+            blocks.push((way.start, shown, String::new()));
         }
     }
     blocks.sort_by_key(|(at, _, _)| *at);
@@ -1175,7 +1195,6 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     // The tasks of the day with their facts (tasks-availability T2, `days::of_the_day`): where the
     // day lays each, the hour it is asked by, dated today, whether the hours hold it, its minutes,
     // put back, done; the plan's own marks beside (`budget_waived`, `tight`).
-    let laid = sioul_core::dayview::lay_on(now.date(), &now, &occurrences, &desk.plan, &desk.loaded.tasks, &desk.settings, sioul_core::dayview::Drawn::ADMIN);
     // And what was asked before today and is still open, as « D'avant » on the day's page (`days::from_before`).
     // The stops, numbered from 1 in the rows' order: a place's own key names a card, and stays here.
     let mut stops: Vec<&str> = Vec::new();
@@ -1190,8 +1209,16 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
             if !key.is_empty() && !stops.contains(&key) {
                 stops.push(key);
             }
+            // Its trip that day and the ways the day keeps around it, in minutes ("Trips").
+            let mine = |b: &&sioul_core::dayview::Block| b.key == of.uid && b.kind == "margin" && !b.travel.is_empty();
+            let steps: Vec<&sioul_core::dayview::Block> = laid.blocks.iter().filter(|b| b.key == of.uid && b.kind == "task").collect();
+            let minutes_of = |b: Option<&sioul_core::dayview::Block>| b.map_or(0, |b| (b.end - b.start) / 60);
+            let before = laid.blocks.iter().filter(mine).find(|b| steps.iter().any(|s| s.start == b.end));
+            let after = laid.blocks.iter().filter(mine).find(|b| steps.iter().any(|s| s.end == b.start));
+            let way = if before.or(after).is_some_and(|b| b.travel == "rough") { desk.plan.way.map_or("", sioul_core::anchors::Way::id) } else { "" };
             json!({
                 "uid": of.uid, "title": title,
+                "trip": steps.first().map_or(0, |b| b.trip), "travel_before": minutes_of(before), "travel_after": minutes_of(after), "travel_way": way,
                 "at": if of.at > 0 { instant(of.at) } else { String::new() },
                 "until": if of.end > 0 { instant(of.end) } else { String::new() },
                 "by": if of.by > 0 { instant(of.by) } else { String::new() },
@@ -1217,6 +1244,19 @@ pub(super) fn why_not_today(desk: &Desk, uid: &str) -> Option<&'static str> {
 /// Why a task is an errand, as agents read it (`itinerary::Errand::id`); "" when it is none.
 pub(super) fn errand_by(desk: &Desk, uid: &str) -> &'static str {
     desk.plan.items.get(uid).map_or("", |p| p.errand)
+}
+
+/// The day an errand with no date waits for, and what it is on the way of that day; the plan
+/// may send it to one of its other places. What is kept from agents is said by no name.
+pub(super) fn trip_of(desk: &Desk, task: &Task) -> (Value, String) {
+    let Some(planned) = desk.plan.items.get(&task.uid) else { return (Value::Null, String::new()) };
+    let on_way = planned.on_way.as_ref().map_or(Value::Null, |way| {
+        let of = if way.of.uid.is_empty() { String::new() } else if way.of.event { links::event_uri(&way.of.uid) } else { links::task_uri(&way.of.uid) };
+        let shown = !of.is_empty() && desk.consent.allows(&of);
+        json!({ "day": way.day.to_string(), "of": if shown { of.as_str() } else { "" } })
+    });
+    let kept = task.other_places.iter().any(|p| p.words == planned.done_at && !super::fields::shows_contact(&desk.consent, &p.contact));
+    (on_way, if kept { String::new() } else { planned.done_at.clone() })
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {

@@ -71,8 +71,9 @@ use serde::Serialize;
 /// `readings::weigh`. Phase 28 (`CANCELLED`): what prepares an appointment is
 /// cancelled and comes back with it. Phase 29 (`PREPARED`): what prepares an
 /// appointment is marked not negotiable when it is tied, and no longer when
-/// it is untied.
-pub const PHASE: u8 = PREPARED;
+/// it is untied. Phase 30 (`JOURNEY_TIMES`): the length of a journey planned is
+/// kept for the two places it joins.
+pub const PHASE: u8 = JOURNEY_TIMES;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1166,7 +1167,7 @@ const EVENT: TypeDecl = TypeDecl {
     happened: Some(super::objects::event_happened),
     yours: true,
     // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES), event("journey-planned", JOURNEY_TIMES)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -1274,6 +1275,21 @@ const EVENT: TypeDecl = TypeDecl {
             run: Some(super::kept::run_add_journey),
             back: Some(super::kept::back_made_event),
             records: &["journey"],
+        },
+        // The minutes of a journey planned, kept for its two places (preset D.12, phase 30); no file of
+        // the agenda is written.
+        ActionDecl {
+            id: "keep-journey-time",
+            group: "self",
+            params: &[],
+            writes: Writes::Mode,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-event"],
+            phase: JOURNEY_TIMES,
+            run: Some(super::kept::run_keep_journey_time),
+            back: Some(super::kept::back_journey_time),
+            records: &["way-kept"],
         },
         // A series paused on the days it pauses for (preset D.6, the clock's): kept on every device
         // by `series::keep` from the series' own lines; a time you put back stays put back.
@@ -2117,6 +2133,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What prepares an appointment cannot wait, while it is tied to it (phase 29).
         ("task", "mark-firm") => &["task/is-tied"],
         ("task", "unmark-firm") => &["task/is-untied"],
+        // The minutes of a journey, kept for its two places (phase 30).
+        ("event", "keep-journey-time") => &["event/journey-planned"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
         ("task", "follow-hours") => &["task/follows-hours"],
         // The list to bring follows what the things need and what people have (phase 21).
@@ -2353,6 +2371,15 @@ pub const CANCELLED: u8 = 28;
 /// runs them; it reads the mark as its own. The one number to change if the
 /// branches land in another order.
 pub const PREPARED: u8 = 29;
+
+/// Phase 30 (30 December 2026, the itinerary's phase 3): a journey planned, or
+/// planned for another time or another way (`event/journey-planned`, by its
+/// memo `objects::PLANNED`), gives its minutes to the two places it joins
+/// (`event/keep-journey-time`, preset D.12 `journey-times-kept`,
+/// `ways::Ways::learn`): the plan then reads them in place of its rough time.
+/// A Sioul of phase 29 keeps such a rule and never runs it. The one number to
+/// change if the branches land in another order.
+pub const JOURNEY_TIMES: u8 = 30;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2794,6 +2821,8 @@ const PRESETS: &[PresetDecl] = &[
     // What prepares an appointment is not negotiable while it is tied to it (phase 29); a mark taken off stays off.
     preset(crate::pairs::PREPARATION_FIRM, "D.10", ("task", "is-tied"), ("task", "mark-firm"), PREPARED),
     preset(crate::pairs::PREPARATION_UNFIRM, "D.11", ("task", "is-untied"), ("task", "unmark-firm"), PREPARED),
+    // The minutes of a journey planned, kept for its two places (phase 30).
+    preset(crate::ways::LEARNS, "D.12", ("event", "journey-planned"), ("event", "keep-journey-time"), JOURNEY_TIMES),
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -2952,6 +2981,7 @@ pub const BY_ENGINE: &[&str] = &[
     crate::pairs::PREPARATION_BACK,
     crate::pairs::PREPARATION_FIRM,
     crate::pairs::PREPARATION_UNFIRM,
+    crate::ways::LEARNS,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -3020,8 +3050,9 @@ pub const COOKING_DONE: &str = "cooking-done-when-meal-starts";
 /// the Start while the timer runs on. A cooking ended as its meal begins
 /// (B.17, decided 28 December 2026 as B.16 was, the no-overhead rule) is
 /// quiet too: « Je mange » is the act, the cooking's end follows it. So are
-/// D.10 and D.11: the tie is the act, and the card shows the mark.
-pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM];
+/// D.10 and D.11: the tie is the act, and the card shows the mark; and D.12:
+/// saving the journey is the act.
+pub const QUIET_PRESETS: &[&str] = &[TIMER_MARKS_STARTED, COOKING_DONE, crate::pairs::PREPARATION_FIRM, crate::pairs::PREPARATION_UNFIRM, crate::ways::LEARNS];
 
 /// Whether the act of the rule `rule` (its id, `preset:<id>` for a preset)
 /// is said in the rule's history alone (`QUIET_PRESETS`).
@@ -3337,6 +3368,7 @@ mod tests {
                 ("event", "names-office"),
                 ("event", "time-comes"),
                 ("event", "needs-change"),
+                ("event", "journey-planned"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),
@@ -3440,6 +3472,7 @@ mod tests {
                 ("event", "propose-times"),
                 ("event", "end"),
                 ("event", "add-journey"),
+                ("event", "keep-journey-time"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
                 ("contact", "look-up-hours"),

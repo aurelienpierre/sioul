@@ -2061,6 +2061,28 @@ capacity-gain-slot = Time for you
 capacity-gain-suggestion = Perhaps: { $title }
 capacity-slack = Kept free, in case steps take longer
 task-why-started = You started it.
+# $time is "17:35", $about one of travel-about-….
+# An errand waits for a day that passes near it; $day "Thursday 5 November".
+task-on-the-way-of = { $day }, on the way of { $title }.
+task-on-the-way = { $day }, on your way.
+task-done-at = This time: { $place }.
+task-why-leave = Leave around { $time }, { $about }.
+# A way worked out from the places Sioul knows.
+travel-about-walk = about { $minutes } min on foot
+travel-about-bike = about { $minutes } min by bike
+travel-about-car = about { $minutes } min by car
+travel-about-other = about { $minutes } min
+travel-band = On the way, { $about }
+way-time-ask = The time this way takes you…
+way-time-title = How long does this way take you?
+way-time-minutes = minutes, door to door
+way-time-help = Kept for both directions, on all your devices: the plan uses it from now on.
+way-time-planned = The journeys you planned there say { $minutes } min.
+way-time-forget = Work it out again
+way-time-said = This way takes you { $minutes } min.
+way-time-back = The time of this way is worked out again.
+way-time-wrong = From 1 to 1440 minutes.
+way-time-no-way = Say how you usually go first: Settings ▸ Tasks, Getting around.
 task-why-due = Its date is { $date }: { $left }.
 task-why-chain = { $title }, which waits for it, has a date: { $date }.
 task-why-unblocks = It frees { $count } other { $n ->
@@ -2088,6 +2110,11 @@ task-office-hours = Only while it is open
 task-detail-where = Where and when
 task-detail-billing = Billing
 task-place-none = Place…
+task-place-another = Another possible place…
+task-place-or = Or { $place }
+task-place-or-remove = Take off { $place }
+task-way = How you go
+task-way-usual = As usual
 task-pill-place = Place: { $name }
 task-daylight = In daylight
 task-dry = In dry weather
@@ -2919,6 +2946,17 @@ set-dry-rain-chance-help = A task "In dry weather" goes only where every hour it
 set-dry-rain-mm = Rain falling, at most
 set-dry-min-temperature = Temperature, at least
 set-dry-gusts = Gusts under
+set-travel-group = Getting around
+set-travel-way = How you usually go
+set-travel-way-help = Sioul then keeps about the time each way takes, from the places it knows: around an errand, and around an appointment that has no journey. Nothing is sent. By bus or by train, add the journey yourself.
+set-travel-way-unsaid = Not said: no time is worked out
+set-travel-speed = Your speed, door to door
+set-travel-speed-help = The way is counted half as long again as the straight line, and rounded up to five minutes.
+set-travel-speed-own = Your own ways say { $speed } km/h: it is used until you set one here.
+set-travel-dry = Trips in dry weather
+set-travel-dry-help = An errand on foot or by bike waits for a dry hour, its way back too. On its date asked, it goes at the least bad one.
+set-travel-daylight = Trips in daylight
+set-travel-daylight-help = An errand on foot or by bike goes and comes back in daylight.
 notes-folder-what = Your notes folder is a folder of plain Markdown notes, on this device, that stays yours: other programs, a notes editor among them, may open it and sync it, and Sioul links to it and never owns it. Choose the folder to use: an empty one to begin with, or one you already keep notes in.
 notes-folder-what-short = A folder of plain Markdown notes on this device, that stays yours. Choose an empty one, or one you already keep notes in.
 notes-folder-unreadable = Your notes folder cannot be read: { $path }. Perhaps it is on a drive that is not plugged in, or it was moved or renamed. Plug the drive in and this page fills by itself within a minute, or choose the folder again.
@@ -12723,6 +12761,7 @@ rule-preset-name-paired-task-follows = A paired task follows its appointment
 rule-preset-name-preparation-cancelled = A preparation cancelled with its appointment
 rule-preset-name-preparation-back = A preparation back with its appointment
 rule-preset-name-preparation-firm = What prepares an appointment cannot wait
+rule-preset-name-journey-times-kept = Remember how long my journeys take
 rule-preset-name-preparation-unfirm = A preparation untied can wait again
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
@@ -12792,6 +12831,7 @@ rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
+rule-heading-event-journey-planned = When you plan a journey
 rule-heading-event-is-restored = When a cancelled event is back
 rule-heading-task-is-tied = When a task is to be done before an appointment
 rule-heading-task-is-untied = When a task is no longer before an appointment
@@ -13299,6 +13339,7 @@ rule-preset-paired-task-follows = When an appointment moves, the date of its pai
 rule-preset-preparation-cancelled = When an appointment is cancelled or deleted, or one time of a repeating one, the tasks that prepare it and their open steps are cancelled with it. A step already done stays done.
 rule-preset-preparation-back = When an appointment cancelled or deleted is back, or one time of a repeating one, the tasks cancelled with it are open again.
 rule-preset-preparation-firm = When you say that a task comes before an appointment, it is marked « Not negotiable »: it stays on its date asked, before its hour. A mark you take off on a task stays off.
+rule-preset-journey-times-kept = When you add a journey to an appointment, or change it, its length is kept for home and that place. The middle one of the last five replaces the rough time, both ways. Only the places’ names and the minutes are kept.
 rule-preset-preparation-unfirm = When a task no longer comes before an appointment, the mark « Not negotiable » that Sioul had set goes too. A mark you set yourself stays.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
@@ -13361,6 +13402,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
         [event-is-cancelled] An event was cancelled: { $title }
+        [event-journey-planned] A journey is planned: { $title }
         [event-is-restored] A cancelled event is back: { $title }
         [event-changes] An event changed: { $title }
         [event-is-deleted] An event was removed: { $title }
@@ -14340,6 +14382,7 @@ background-called-back = { $title }: { $minutes } min have passed.
 background-back = Go back to it
 background-more = 10 more minutes
 rules-event-event-is-cancelled = is cancelled
+rules-event-event-journey-planned = a journey is planned, or its length changes
 rules-event-event-is-restored = is back after being cancelled
 rules-event-event-changes = changes
 rules-event-event-is-deleted = is removed
@@ -15926,7 +15969,9 @@ journey-invite = Invite them…
 # Journeys in the rules (phase 19, journeys J6).
 rules-field-event-serves = is a journey of an appointment
 rules-field-event-journey-way = its way of travelling (on foot, by bike, by car, by bus, by train, other)
+rules-action-event-keep-journey-time = keep how long it takes
 rules-action-event-add-journey = add a journey to it
+rule-do-event-keep-journey-time = keep how long it takes, for its two places
 rule-do-event-add-journey = add a journey to it, before it unless the rule says after, as long and by the way the rule says
 rules-action-event-propose-times = propose times
 rule-do-event-propose-times = tell you up to three times free for you and the people it names
@@ -15939,6 +15984,10 @@ rules-param-way = The way (on foot, by bike, by car, by bus, by train, other)
 rules-refused-has-journey = This appointment has a journey on that side already.
 rules-refused-journey-of-journey = A journey takes no journey of its own.
 rules-refused-journey-all-day = An appointment of a whole day has no hour to leave at: add its journey by hand.
+rule-act-way-kept = { $wrote ->
+        [no] { $Subject }: its time is kept for no place.
+       *[yes] { $Subject }: how long it takes is kept.
+    }
 rule-act-journey = { $wrote ->
         [no] { $Subject }: its journey was there already.
        *[yes] { $Subject }: a journey made for it.

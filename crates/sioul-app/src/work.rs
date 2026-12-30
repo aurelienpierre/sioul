@@ -315,6 +315,7 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         forecast: sioul_core::weather::read_kept(&crate::backend::weather_cache()),
         mine: sioul_core::itinerary::Mine::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), tr()),
         located: sioul_core::places::Places::load_here(),
+        ways: sioul_core::ways::Ways::load_here(),
     })
 }
 
@@ -2646,6 +2647,9 @@ pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> se
 pub(crate) fn place_said(planned: &sioul_core::plan::Planned, tr: &sioul_core::i18n::Translator) -> String {
     if let Some(on) = planned.sky_waived {
         return crate::backend::say("task-sky-waived", &[("date", tr.day_month(on))]);
+    }
+    if !planned.done_at.is_empty() {
+        return crate::backend::say("task-done-at", &[("place", planned.done_at.clone())]);
     }
     match (planned.lent_hours, planned.start) {
         (true, Some(on)) => crate::backend::say("task-place-lent", &[("date", tr.day_month(on))]),
@@ -7659,7 +7663,7 @@ mod tests {
     #[test]
     fn the_slots_written_are_the_kept_layout_s() {
         use sioul_core::dayview::{Block, DayView, Today};
-        let gain = |key: &str, start: i64| Block { start, end: start + 1800, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false };
+        let gain = |key: &str, start: i64| Block { start, end: start + 1800, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() };
         let step = Block { start: 4_000, end: 7_600, kind: "task", title: "Figures".into(), key: "figures".into(), ..gain("figures", 4_000) };
         let kept = DayView { blocks: vec![gain("gain:after", 10_000)], ..DayView::default() };
         let drawn = DayView { blocks: vec![step, gain("gain:after", 20_000)], ..DayView::default() };

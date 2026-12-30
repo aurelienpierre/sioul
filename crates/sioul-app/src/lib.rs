@@ -306,6 +306,7 @@ mod timenote;
 mod neednote;
 mod topics;
 mod wake;
+mod ways;
 mod work;
 mod taskhead;
 mod taskwrites;

@@ -2081,6 +2081,28 @@ capacity-gain-slot = Du temps pour vous
 capacity-gain-suggestion = Peut-être : { $title }
 capacity-slack = Gardé libre, si des étapes prennent plus longtemps
 task-why-started = Vous l’avez commencée.
+# $time is "17:35", $about one of travel-about-….
+# An errand waits for a day that passes near it; $day "Thursday 5 November".
+task-on-the-way-of = { $day }, sur le chemin de { $title }.
+task-on-the-way = { $day }, sur votre chemin.
+task-done-at = Cette fois : { $place }.
+task-why-leave = Partir vers { $time }, { $about }.
+# A way worked out from the places Sioul knows.
+travel-about-walk = environ { $minutes } min à pied
+travel-about-bike = environ { $minutes } min à vélo
+travel-about-car = environ { $minutes } min en voiture
+travel-about-other = environ { $minutes } min
+travel-band = En route, { $about }
+way-time-ask = Le temps que vous prend ce trajet…
+way-time-title = Combien de temps vous prend ce trajet ?
+way-time-minutes = minutes, de porte à porte
+way-time-help = Gardé pour l’aller et le retour, sur tous vos appareils : le plan s’en sert désormais.
+way-time-planned = Les trajets que vous y avez prévus disent { $minutes } min.
+way-time-forget = Le calculer à nouveau
+way-time-said = Ce trajet vous prend { $minutes } min.
+way-time-back = Le temps de ce trajet est calculé à nouveau.
+way-time-wrong = De 1 à 1440 minutes.
+way-time-no-way = Dites d’abord comment vous vous déplacez d’habitude : Paramètres ▸ Tâches, Déplacements.
 task-why-due = Sa date est le { $date } : { $left }.
 task-why-chain = { $title }, qui l’attend, a une date : le { $date }.
 task-why-unblocks = Elle libère { $n ->
@@ -2108,6 +2130,11 @@ task-office-hours = Seulement quand c’est ouvert
 task-detail-where = Où et quand
 task-detail-billing = Facturation
 task-place-none = Lieu…
+task-place-another = Un autre lieu possible…
+task-place-or = Ou { $place }
+task-place-or-remove = Retirer { $place }
+task-way = Comment vous y allez
+task-way-usual = Comme d’habitude
 task-pill-place = Lieu : { $name }
 task-daylight = De jour
 task-dry = Par temps sec
@@ -2948,6 +2975,17 @@ set-dry-rain-chance-help = Une tâche « Par temps sec » va seulement là o
 set-dry-rain-mm = Pluie qui tombe, au plus
 set-dry-min-temperature = Température, au moins
 set-dry-gusts = Rafales sous
+set-travel-group = Déplacements
+set-travel-way = Comment vous allez d’habitude
+set-travel-way-help = Sioul garde alors à peu près le temps de chaque trajet, d’après les lieux qu’il connaît : autour d’une course, et autour d’un rendez-vous sans trajet. Rien n’est envoyé. En bus ou en train, ajoutez le trajet vous-même.
+set-travel-way-unsaid = Non dit : aucun temps n’est calculé
+set-travel-speed = Votre vitesse, de porte à porte
+set-travel-speed-help = Le trajet est compté moitié plus long que la ligne droite, et arrondi aux cinq minutes au-dessus.
+set-travel-speed-own = D’après vos trajets : { $speed } km/h, tant que vous n’en réglez pas une ici.
+set-travel-dry = Trajets par temps sec
+set-travel-dry-help = Une course à pied ou à vélo attend une heure sèche, retour compris. À sa date demandée, elle se fait à la moins mauvaise.
+set-travel-daylight = Trajets de jour
+set-travel-daylight-help = Une course à pied ou à vélo se fait de jour, retour compris.
 notes-folder-what = Votre dossier de notes est un dossier de simples notes Markdown, sur cet appareil, qui reste le vôtre : d’autres logiciels, un éditeur de notes parmi eux, peuvent l’ouvrir et le synchroniser, et Sioul s’y lie et ne le possède jamais. Choisissez le dossier à utiliser : un dossier vide pour commencer, ou celui où vous gardez déjà des notes.
 notes-folder-what-short = Un dossier de notes Markdown simples sur cet appareil, qui reste le vôtre. Choisissez-en un vide, ou un où vous gardez déjà des notes.
 notes-folder-unreadable = Votre dossier de notes ne peut pas être lu : { $path }. Il est peut-être sur un disque qui n’est pas branché, ou il a été déplacé ou renommé. Branchez le disque et cette page se remplit d’elle-même en moins d’une minute, ou choisissez de nouveau le dossier.
@@ -13198,6 +13236,7 @@ rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-preparation-cancelled = Une préparation annulée avec son rendez-vous
 rule-preset-name-preparation-back = Une préparation rétablie avec son rendez-vous
 rule-preset-name-preparation-firm = Ce qui prépare un rendez-vous ne peut pas attendre
+rule-preset-name-journey-times-kept = Retenir la durée de mes trajets
 rule-preset-name-preparation-unfirm = Une préparation détachée peut de nouveau attendre
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
@@ -13267,6 +13306,7 @@ rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
+rule-heading-event-journey-planned = Quand vous prévoyez un trajet
 rule-heading-event-is-restored = Quand un événement annulé est rétabli
 rule-heading-task-is-tied = Quand une tâche est à faire avant un rendez-vous
 rule-heading-task-is-untied = Quand une tâche n’est plus à faire avant un rendez-vous
@@ -13774,6 +13814,7 @@ rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de
 rule-preset-preparation-cancelled = Quand un rendez-vous est annulé ou supprimé, ou une date d’un rendez-vous qui se répète, les tâches qui le préparent et leurs étapes ouvertes sont annulées avec lui. Une étape déjà faite reste faite.
 rule-preset-preparation-back = Quand un rendez-vous annulé ou supprimé est rétabli, ou une date d’un rendez-vous qui se répète, les tâches annulées avec lui sont rouvertes.
 rule-preset-preparation-firm = Quand vous dites qu’une tâche est à faire avant un rendez-vous, elle est marquée « Non négociable » : elle reste à la date demandée, avant son heure. Une marque que vous retirez d’une tâche ne revient pas.
+rule-preset-journey-times-kept = Quand vous ajoutez un trajet à un rendez-vous, ou le modifiez, sa durée est retenue pour chez vous et ce lieu. Celle du milieu des cinq dernières remplace le temps estimé, dans les deux sens. Seuls les noms des lieux et les minutes sont gardés.
 rule-preset-preparation-unfirm = Quand une tâche n’est plus à faire avant un rendez-vous, la marque « Non négociable » posée par Sioul part aussi. Une marque que vous avez posée vous-même reste.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
@@ -13836,6 +13877,7 @@ rules-tell-body-item = { $event ->
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
+        [event-journey-planned] Un trajet est prévu : { $title }
         [event-is-restored] Un événement annulé est rétabli : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
@@ -14811,6 +14853,7 @@ background-called-back = { $title } : { $minutes } min sont passées.
 background-back = Y retourner
 background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
+rules-event-event-journey-planned = un trajet est prévu, ou sa durée change
 rules-event-event-is-restored = est rétabli après une annulation
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé
@@ -16404,7 +16447,9 @@ journey-invite = L’inviter…
 # Les trajets dans les règles (phase 19, trajets J6).
 rules-field-event-serves = est le trajet d’un rendez-vous
 rules-field-event-journey-way = sa façon de se déplacer (à pied, à vélo, en voiture, en bus, en train, autre)
+rules-action-event-keep-journey-time = retenir sa durée
 rules-action-event-add-journey = lui ajouter un trajet
+rule-do-event-keep-journey-time = retenir sa durée, pour ses deux lieux
 rule-do-event-add-journey = lui ajouter un trajet, avant lui sauf si la règle dit après, de la durée et de la façon que la règle dit
 rules-action-event-propose-times = proposer des moments
 rule-do-event-propose-times = vous dire jusqu’à trois moments libres pour vous et les personnes qu’il nomme
@@ -16417,6 +16462,10 @@ rules-param-way = La façon (à pied, à vélo, en voiture, en bus, en train, au
 rules-refused-has-journey = Ce rendez-vous a déjà un trajet de ce côté.
 rules-refused-journey-of-journey = Un trajet ne prend pas de trajet à lui.
 rules-refused-journey-all-day = Un rendez-vous d’une journée entière n’a pas d’heure de départ : ajoutez son trajet à la main.
+rule-act-way-kept = { $wrote ->
+        [no] { $Subject } : sa durée n’est retenue pour aucun lieu.
+       *[yes] { $Subject } : sa durée est retenue.
+    }
 rule-act-journey = { $wrote ->
         [no] { $Subject } : son trajet était déjà là.
        *[yes] { $Subject } : un trajet a été créé pour lui.

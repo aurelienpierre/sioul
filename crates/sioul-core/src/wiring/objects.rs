@@ -177,7 +177,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED];
 
 /// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
 /// as a short digest, "" for none; an event's, the person's own for it when
@@ -189,6 +189,11 @@ pub const NEEDS: &str = "needs";
 /// (`supplyneeds::held_words`), as a short digest, "" for none. What « what
 /// people have changes » compares (phase 21, `held_changes`).
 pub const HELD: &str = "held";
+
+/// An event's memo: a journey as planned, its way, its minutes and the
+/// appointment it serves; "" for any other event, and for one cancelled. What
+/// « a journey is planned » compares (phase 30).
+pub const PLANNED: &str = "planned";
 
 /// A task's memo: the appointment it is tied « Avant » (its UID, and which time
 /// of a repeating one), "" for none, and for a step laid after its appointment.
@@ -409,6 +414,8 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     memo.insert("cancelled", if event.cancelled { "yes" } else { "no" }.to_string());
     // What it needs, as its file says it; `events_here` puts the person's own instead when there are some.
     memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(&event.needs)));
+    let journey = event.anchor.as_ref().filter(|_| !event.cancelled && !event.way.is_empty() && event.end > event.start);
+    memo.insert(PLANNED, journey.map(|a| format!("{}@{}@{}", event.way, (event.end - event.start) / 60, a.appointment)).unwrap_or_default());
     Item {
         kind: "event",
         address: crate::links::event_uri(&event.uid),
@@ -738,7 +745,7 @@ pub fn with_text(mut item: Item, text: Option<&str>) -> Item {
     item
 }
 
-fn short_digest(bytes: &[u8]) -> String {
+pub(crate) fn short_digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
@@ -1091,6 +1098,17 @@ fn tied(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening
     changed_memo(item, before, moment, PREPARES, if now.is_empty() { "is-untied" } else { "is-tied" })
 }
 
+/// A journey planned, or planned for another time, way or appointment, by its
+/// memo `PLANNED` (phase 30). Stamped and named as `needs_change` is; a memory
+/// kept before phase 30 raises nothing.
+fn journey_planned(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    let now = item.memo.get(PLANNED).filter(|now| !now.is_empty())?;
+    if before.is_none() && item.created > 0 {
+        return Some(Happening::of("journey-planned", item.created, moment_object(&item.address, "journey-planned", &short_digest(format!("{now}@{}", item.created).as_bytes()))));
+    }
+    changed_memo(item, before, moment, PLANNED, "journey-planned")
+}
+
 fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
     before.and_then(|b| b.memo.get(key)).map(String::as_str)
 }
@@ -1183,6 +1201,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
     out.extend(needs_change(item, before, moment));
+    out.extend(journey_planned(item, before, moment));
     let once = !item.recurring && !item.cancelled && item.start > 0;
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
     // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).

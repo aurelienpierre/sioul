@@ -109,6 +109,8 @@ mod shared;
 mod spam;
 mod tools;
 mod transport;
+#[cfg_attr(not(test), allow(dead_code, reason = "its two tools wait for their rows in tools.rs"))]
+mod travel;
 mod weather;
 // rotations: who holds what, turn by turn (the custody planner's first phase).
 mod rotations;

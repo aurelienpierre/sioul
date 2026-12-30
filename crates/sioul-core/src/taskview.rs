@@ -747,7 +747,17 @@ fn why_key(why: crate::plan::WhyNot) -> &'static str {
         WhyNot::TooShort => "task-why-too-short",
         WhyNot::DayFull => "task-why-day-full",
         WhyNot::KeptFree => "task-why-kept-free",
+        // Said with its day (`on_way_said`).
+        WhyNot::Trip => "",
     }
+}
+
+/// The day an errand waits for, and what it is on the way of: « Thursday, on the way to Dentist. »
+fn on_way_said(cx: &Context, planned: &Planned) -> Option<String> {
+    let on = planned.on_way.as_ref().filter(|on| on.day > cx.today && planned.start == Some(on.day))?;
+    let day = cx.tr.day(on.day);
+    let day = day.chars().next().map(|c| c.to_uppercase().chain(day.chars().skip(1)).collect::<String>()).unwrap_or_default();
+    Some(if on.of.title.trim().is_empty() { cx.say("task-on-the-way", &[("day", day)]) } else { cx.say("task-on-the-way-of", &[("day", day), ("title", on.of.title.trim().to_string())]) })
 }
 
 /// A task in words.
@@ -784,7 +794,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         (true, Some(due), Some(_)) => cx.say("task-tight", &[("date", cx.tr.day_month(due))]),
         _ => String::new(),
     };
-    let no_time = planned.why_not_today.map(why_key).filter(|key| !key.is_empty()).map(|key| cx.tr.text(key, None)).unwrap_or_default();
+    let no_time = planned.why_not_today.map(why_key).filter(|key| !key.is_empty()).map(|key| cx.tr.text(key, None)).or_else(|| on_way_said(cx, &planned)).unwrap_or_default();
     let done_on = match (task.status, task.completed) {
         (Status::Completed, Some(at)) => Timestamp::from_second(at).map(|t| cx.say("task-done-on", &[("date", cx.tr.day(t.to_zoned(crate::zone::current()).date()))])).unwrap_or_default(),
         _ => String::new(),
@@ -1141,6 +1151,13 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
                 let mut letters = line.chars();
                 why.push(letters.next().map(|c| c.to_uppercase().chain(letters).collect()).unwrap_or_default());
             }
+        }
+        // An errand the day lays after a rough way: when to leave, and that way (docs/tasks.md, "Trips").
+        if let (Some(&(at, minutes)), Some(way), Some(now)) = (cx.plan.leaves.get(&first.uid), first.way.or(cx.plan.way), cx.offices.now.as_ref())
+            && at >= now.timestamp().as_second()
+        {
+            let about = crate::itinerary::about(minutes, way, cx.tr);
+            why.push(cx.say("task-why-leave", &[("time", crate::timeline::clock(at, now.time_zone())), ("about", about)]));
         }
         // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
         if let Some(close) = cx.offices.closes_within(first, doable(*first).saturating_add(60)) {
@@ -2471,6 +2488,28 @@ mod tests {
         // Another errand there ticked ten minutes ago: this one comes first, whatever its rank.
         let ticked = Task { status: Status::Completed, completed: Some(at("2026-11-23T16:20").timestamp().as_second()), location: "exemple market".into(), ..task("milk", "Buy milk") };
         assert_eq!(first("2026-11-23T16:30", &[Task { priority: 9, ..shop }, Task { priority: 1, ..desk }, ticked], six), "shop");
+    }
+
+    /// An errand laid after a way worked out: when to leave, and that way; gone once that time is past.
+    #[test]
+    fn now_says_when_to_leave() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let at = |when: &str| when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+        let today = "2026-11-23".parse().unwrap();
+        let tasks = [Task { location: "Exemple Market".into(), ..task("shop", "Buy bread") }];
+        let mut plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        plan.leaves = [("shop".to_string(), (at("2026-11-23T17:35").timestamp().as_second(), 40))].into();
+        let why = |when: &str, plan: &Plan, language: &str| {
+            let tr = Translator::new(language);
+            let offices = Offices { now: Some(at(when)), ..Offices::always() };
+            let cx = Context { filter: &Filter::default(), offices, tasks: &tasks, plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new()).why.join(" ")
+        };
+        assert!(!why("2026-11-23T17:30", &plan, "en").contains("Leave"), "no way said");
+        plan.way = Some(crate::anchors::Way::Bike);
+        assert!(why("2026-11-23T17:30", &plan, "en").contains("Leave around 17:35, about 40 min by bike."), "{}", why("2026-11-23T17:30", &plan, "en"));
+        assert!(why("2026-11-23T17:30", &plan, "fr").contains("Partir vers 17:35, environ 40 min à vélo."));
+        assert!(!why("2026-11-23T17:40", &plan, "en").contains("Leave"));
     }
 
     /// Conditions §3: Now offers a step in daylight and dry weather with until when they hold,

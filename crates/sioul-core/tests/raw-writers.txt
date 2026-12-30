@@ -1555,3 +1555,7 @@ sioul-app/src/clientsview.rs	export	1	crate::files::write(&to, bytes)
 sioul-core/src/mailsign/mod.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
 sioul-core/src/mailsign/mod.rs	tidy	1	crate::files::remove_file(folder.join(&name))
 sioul-core/src/mailsign/mod.rs	tidy	1	crate::filelock::replace(unnamed, text.as_bytes())
+
+# sioul-core/src/ways.rs: the person's own times for a way (notes/sioul-ways.toml, its lock held): no item.
+sioul-core/src/ways.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&ways).map_err(|e| e.to_string())?)
+sioul-core/src/ways.rs	change_in	1	crate::files::rename(&temporary, path)

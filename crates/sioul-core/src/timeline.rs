@@ -93,10 +93,30 @@ pub struct Item {
     /// meeting with others that is a task's time block); "" for none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub owner: String,
+    /// A way between two places Sioul knows, whose time the person may say: the rough way itself,
+    /// or the first one kept at a step's ends.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub way: Option<WayKept>,
     /// It takes time from the plan, the hours and the meals (`Occurrence::holds_time`):
     /// the layouts' own, never drawn (left out of the JSON).
     #[serde(skip)]
     pub holds_time: bool,
+}
+
+/// A way between two places, as the plan keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WayKept {
+    /// Its two places (`ways::pair`).
+    pub pair: String,
+    /// The minutes kept for it.
+    pub minutes: i64,
+    /// How the person goes there (`anchors::Way::id`); "": as they usually go.
+    pub by: &'static str,
+}
+
+/// The way a block of the plan keeps (`Block::pair`); None: none, or its places are not known.
+fn way_kept(block: &crate::dayview::Block, by: &'static str) -> Option<WayKept> {
+    (!block.pair.is_empty()).then(|| WayKept { pair: block.pair.clone(), minutes: (block.end - block.start) / 60, by })
 }
 
 /// What a thing is.
@@ -122,6 +142,8 @@ pub enum Kind {
     Gain,
     /// The free time kept after the last step.
     Slack,
+    /// The rough way to an appointment that says none, or back from it (docs/tasks.md, "Trips").
+    Travel,
     /// A time for you of the settings (`for_you`, docs/areas.md, "Time for
     /// you"): a soft band at its place, no box, no timer, no hours written on
     /// it; its title Sioul's words, the person's own on the line under it.
@@ -463,13 +485,13 @@ pub fn clock(at: i64, zone: &TimeZone) -> String {
 /// held when pinned, else planned), each step of the day's plan that found
 /// no time that day (a `Day` time, said apart, never drawn at a time), each
 /// task done, the time kept for you and the free time kept after the last
-/// step. An event's blocks, and their margins, are `agenda::items`'; a
+/// step, the rough ways around an appointment. An event's blocks, and their margins, are `agenda::items`'; a
 /// meal's and a nap's are the window's (its needs adapter, which names them).
 pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<Item> {
     let events: std::collections::BTreeSet<&str> = day.blocks.iter().filter(|b| b.kind == "event").map(|b| b.key.as_str()).collect();
     let task_of = |uid: &str| tasks.iter().find(|t| t.uid == uid);
     let mut out: Vec<Item> = Vec::new();
-    let mut gains = 0;
+    let (mut gains, mut ways) = (0, 0);
     let blocks = &day.blocks;
     let mut i = 0;
     while i < blocks.len() {
@@ -507,6 +529,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
                     colour: None,
                     address: crate::links::task_uri(&block.key),
                     owner: block.key.clone(),
+                    way: parts.iter().find_map(|b| way_kept(b, task.and_then(|t| t.way).map_or("", crate::anchors::Way::id))),
                     holds_time: true,
                 });
             }
@@ -525,28 +548,38 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
                 colour: None,
                 address: crate::links::task_uri(&block.key),
                 owner: block.key.clone(),
+                way: None,
                 holds_time: false,
             }),
-            "gain" | "slack" => {
-                let gain = block.kind == "gain";
-                if gain {
-                    gains += 1;
-                }
+            "gain" | "slack" | "travel" => {
+                let (kind, id) = match block.kind {
+                    "gain" => {
+                        gains += 1;
+                        (Kind::Gain, format!("gain:{date}/{gains}"))
+                    }
+                    "travel" => {
+                        ways += 1;
+                        (Kind::Travel, format!("travel:{date}/{ways}"))
+                    }
+                    _ => (Kind::Slack, format!("slack:{date}")),
+                };
                 out.push(Item {
-                    id: if gain { format!("gain:{date}/{gains}") } else { format!("slack:{date}") },
-                    kind: if gain { Kind::Gain } else { Kind::Slack },
+                    id,
+                    kind,
                     time: Time::span(block.start, block.end),
                     certainty: Certainty::Planned,
                     source: Source::Frame,
                     can: Can::nothing(),
                     privacy: Privacy::Frame,
-                    title: block.title.clone(),
+                    // (A way's title names its appointment, which a frame never does: worded by the window.)
+                    title: if kind == Kind::Travel { String::new() } else { block.title.clone() },
                     line: block.note.clone(),
                     said: String::new(),
                     tone: Tone::Quiet,
                     colour: None,
                     address: String::new(),
                     owner: String::new(),
+                    way: way_kept(block, ""),
                     holds_time: true,
                 });
             }
@@ -572,6 +605,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
             colour: None,
             address: crate::links::task_uri(uid),
             owner: uid.clone(),
+            way: None,
             holds_time: false,
         });
     }
@@ -606,6 +640,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
             colour: None,
             address: crate::links::task_uri(uid),
             owner: uid.clone(),
+            way: None,
             holds_time: false,
         });
     }
@@ -691,6 +726,7 @@ pub fn days_off(days_off: &crate::vacations::DaysOff) -> Vec<Item> {
                 colour: None,
                 address: String::new(),
                 owner: String::new(),
+                way: None,
                 holds_time: false,
             }
         })
@@ -1668,7 +1704,7 @@ mod tests {
     }
 
     fn block(kind: &'static str, key: &str, from: &str, to: &str, part: u32, pinned: bool) -> Block {
-        Block { start: at(from), end: at(to), kind, title: format!("{key} title"), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part, pinned, note: String::new(), read_only: false, recurring: false, with_others: false }
+        Block { start: at(from), end: at(to), kind, title: format!("{key} title"), key: key.into(), columns: 1, part, pinned, ..Block::default() }
     }
 
     fn laid(blocks: Vec<Block>, unlaid: Vec<String>) -> DayView {
@@ -1716,6 +1752,22 @@ mod tests {
         assert!(items.iter().all(|i| i.privacy == Privacy::Admin && i.address.starts_with("sioul:task/")));
     }
 
+    /// The rough ways around an appointment are bands of the frame, each its own: never whose they
+    /// are, never an agent's.
+    #[test]
+    fn a_rough_way_is_a_band_of_the_frame() {
+        let date = day("2026-10-05");
+        let view = laid(vec![block("travel", "/c/m.ics", "2026-10-05T10:30", "2026-10-05T11:00", 0, false), block("event", "/c/m.ics", "2026-10-05T11:00", "2026-10-05T12:00", 0, false), block("travel", "/c/m.ics", "2026-10-05T12:00", "2026-10-05T12:30", 0, false)], vec![]);
+        let items = from_day(&view, date, &[]);
+        assert_eq!(items.iter().map(|i| (i.kind, i.id.as_str(), i.title.as_str())).collect::<Vec<_>>(), [(Kind::Travel, "travel:2026-10-05/1", ""), (Kind::Travel, "travel:2026-10-05/2", "")]);
+        assert_eq!(items[0].way, None, "its two places are not known");
+        let mut known = view.clone();
+        known.blocks[0].pair = "home | words:clinic".into();
+        assert_eq!(from_day(&known, date, &[])[0].way, Some(WayKept { pair: "home | words:clinic".into(), minutes: 30, by: "" }));
+        assert_eq!(serde_json::to_value(&items[0]).unwrap()["kind"], "travel");
+        assert!(ForAgents::of(items, true, |_| true).0.items().is_empty());
+    }
+
     fn block_item(owner: &str, from: &str, to: &str) -> Item {
         Item {
             id: block_id(&format!("/c/{owner}-{from}.ics"), 0, false),
@@ -1732,6 +1784,7 @@ mod tests {
             colour: None,
             address: crate::links::task_uri(owner),
             owner: owner.into(),
+            way: None,
             holds_time: true,
         }
     }
@@ -1956,7 +2009,7 @@ mod tests {
 
     fn thing(id: &str, kind: Kind, from: &str, to: &str) -> Item {
         let (at, until) = (at(from), at(to));
-        Item { id: id.into(), kind, time: Time::span(at, until), certainty: Certainty::Fixed, source: Source::Frame, can: Can::nothing(), privacy: Privacy::Admin, title: id.into(), line: String::new(), said: String::new(), tone: Tone::Plain, colour: None, address: String::new(), owner: id.into(), holds_time: true }
+        Item { id: id.into(), kind, time: Time::span(at, until), certainty: Certainty::Fixed, source: Source::Frame, can: Can::nothing(), privacy: Privacy::Admin, title: id.into(), line: String::new(), said: String::new(), tone: Tone::Plain, colour: None, address: String::new(), owner: id.into(), way: None, holds_time: true }
     }
 
     fn night(evening: &str, bed: &str, wake: &str) -> Item {
