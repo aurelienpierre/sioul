@@ -990,7 +990,7 @@ mod tests {
     }
 
     /// Every place of Settings a notice of the window's is about opens from a phone's notice too:
-    /// each `address::settings("…")` of the sources is in `address::SETTINGS`.
+    /// each place the sources give to `address::settings` is in `address::SETTINGS`.
     #[test]
     fn every_place_of_settings_a_notice_names_opens_on_a_phone() {
         let call = concat!("address::", "settings(\"");
