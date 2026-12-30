@@ -1137,8 +1137,8 @@ SafeDialog {
                             Accessible.name: param.modelData.name
                             onPicked: id => form.setParam(param.modelData.id, { from: id })
                         }
-                        // A model of task of your own: the general model chosen opened again with
-                        // what it holds, to change it, else a new one named here when none fits; kept
+                        // A model of task of your own: the model chosen, a general one or a project's,
+                        // opened again with what it holds, to change it, else a new one named here when none fits; kept
                         // with your rules and chosen at once. Saved by the settings' writer, never on
                         // the window's thread (`saveRuleModel`, answered by `ruleModelSaved`): what
                         // the fold sends is set over the stored model, so a field it does not show
@@ -1156,9 +1156,9 @@ SafeDialog {
                             GridLayout {
                                 id: model
 
-                                // The general model the rule names, as the choices hold it ({id, name,
-                                // prefix, list, business_days, estimate, supplies, editable}); null for
-                                // none, a project's own (changed in its project) or one a newer Sioul wrote.
+                                // The model the rule names, a general one or a project's own, as the choices
+                                // hold it ({id, name, prefix, list, business_days, estimate, supplies,
+                                // editable}); null for none or one a newer Sioul wrote.
                                 readonly property var chosen: {
                                     const id = typeof param.given === "string" ? param.given : ""
                                     const found = (form.choices.models || []).find(m => m.id === id)

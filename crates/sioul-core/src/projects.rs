@@ -1888,6 +1888,39 @@ pub fn set_models(file: &Path, project_id: &str, models: &[ModelValue]) -> Resul
     })
 }
 
+/// One of a project's models of task changed by what is given (a JSON object
+/// of its fields, as the rule editor's fold sends them), set over the model as
+/// the file holds it, under its lock: a field not given keeps what it holds, one
+/// given as null is taken out; the project's other models and every key a newer
+/// Sioul wrote in this one stay. Refused, nothing written: a model gone
+/// (`rules-model-gone`), left without a name (`rules-model-no-name`), a value of
+/// the wrong kind (serde's words).
+pub fn put_model_over(file: &Path, project_id: &str, model_id: &str, given: &serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or("rules-model-gone")?;
+        let before = project.to_string();
+        let stored = project.get("model").and_then(Item::as_array_of_tables).and_then(|list| list.iter().find(|t| id_of(t) == Some(model_id))).ok_or("rules-model-gone")?;
+        let stored = toml::from_str::<toml::Value>(&stored.to_string()).ok().as_ref().and_then(model_of).ok_or("rules-model-gone")?;
+        let serde_json::Value::Object(mut whole) = serde_json::to_value(ModelValue::from(&stored)).map_err(|e| e.to_string())? else { return Err("rules-model-gone".into()) };
+        for (key, value) in given {
+            if value.is_null() {
+                whole.remove(key);
+            } else {
+                whole.insert(key.clone(), value.clone());
+            }
+        }
+        whole.insert("id".to_string(), model_id.into());
+        let model: ModelValue = serde_json::from_value(serde_json::Value::Object(whole)).map_err(|e| e.to_string())?;
+        if model.name.trim().is_empty() {
+            return Err("rules-model-no-name".to_string());
+        }
+        write_model(project, &model)?;
+        touch(project, &before);
+        write_doc(file, &doc)
+    })
+}
+
 /// One route taken out of its project (`take_route`), kept whole, every key
 /// a newer Sioul wrote in it included, with its place, for its Undo.
 #[derive(Debug, Clone)]
@@ -2032,6 +2065,9 @@ fn write_model(project: &mut Table, model: &ModelValue) -> Result<String, String
             let mut one = InlineTable::new();
             one.insert("id", used.id.as_str().into());
             one.insert("quantity", used.quantity.toml());
+            if !used.by.is_empty() {
+                one.insert("by", used.by.as_str().into());
+            }
             array.push(toml_edit::Value::InlineTable(one));
         }
         table["supplies"] = value(array);
@@ -2160,6 +2196,18 @@ mod tests {
         assert_eq!(names, ["Water the beds", "Order the seeds"], "in the order given, the one left out gone");
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.starts_with("# Mine") && text.contains("later = \"a newer Sioul's\""), "{text}");
+        // One alone changed by what is given: the rest of it, a newer Sioul's key and the other model stay.
+        let given = |text: &str| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(text).unwrap();
+        put_model_over(&file, "garden", "order", &given(r#"{"id": "garden/order", "prefix": "Order:", "supplies": [{"id": "seeds", "quantity": 2, "by": "a@example.org"}]}"#)).unwrap();
+        let project = read();
+        let order = project.model("order").unwrap();
+        assert_eq!((order.name.as_str(), order.prefix.as_str(), order.business_days, order.supplies[0].by.as_str()), ("Order the seeds", "Order:", Some(2), "a@example.org"));
+        assert_eq!((project.models.len(), project.model("water-the-beds").unwrap().estimate), (2, Some(10)));
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("later = \"a newer Sioul's\"") && !text.contains("garden/order"), "{text}");
+        assert_eq!(put_model_over(&file, "garden", "gone", &given(r#"{"name": "Visit"}"#)), Err("rules-model-gone".to_string()));
+        assert_eq!(put_model_over(&file, "garden", "order", &given(r#"{"name": " "}"#)), Err("rules-model-no-name".to_string()));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "a refusal writes nothing");
         set_files(&file, "garden", &[]).unwrap();
         set_models(&file, "garden", &[]).unwrap();
         let text = std::fs::read_to_string(&file).unwrap();

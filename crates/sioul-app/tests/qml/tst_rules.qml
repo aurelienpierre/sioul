@@ -81,7 +81,8 @@ Item {
             ]
         })
         property var choices: ({ project: [{ id: "taxes", name: "Taxes 2025", available: true }], model: [{ id: "pay", name: "Pay a bill", available: true }, { id: "flat/visit", name: "Visit (Flat)", available: true }], topic: [], contact: [],
-                                 models: [{ id: "pay", name: "Pay a bill", prefix: "Pay:", list: "", business_days: 3, estimate: 15, supplies: [{ id: "stamps", quantity: 1, name: "Stamps", unit: "" }], editable: true }],
+                                 models: [{ id: "pay", name: "Pay a bill", prefix: "Pay:", list: "", business_days: 3, estimate: 15, supplies: [{ id: "stamps", quantity: 1, name: "Stamps", unit: "" }], editable: true },
+                                          { id: "flat/visit", name: "Visit", prefix: "", list: "", business_days: 5, estimate: 30, supplies: [], editable: true }],
                                  supply: [{ id: "stamps", name: "Stamps", unit: "", available: true }, { id: "envelopes", name: "Envelopes", unit: "", available: true }] })
         // What the next model saved answers instead of a save ({id, error}); null: saved.
         property var modelAnswer: null
@@ -1598,7 +1599,7 @@ Item {
 
         // The model a rule names opened again with what it holds, changed and kept by its id (the
         // fold sends only what it shows: the store keeps the rest); a refusal said under the card;
-        // « New model » empties it for another; a project's own model is changed in its project.
+        // « New model » empties it for another; a project's own model opens and is kept the same way.
         function test_a_model_is_opened_again_with_what_it_holds() {
             const choicesBefore = mock.choices
             try {
@@ -1634,7 +1635,10 @@ Item {
                 find(fold, "ruleModelAnother").clicked()
                 compare([fold.title, find(fold, "ruleModelName").text, find(fold, "ruleModelEstimate").value].join("|"), "rules-model-new||0")
                 form.setParam("model", "flat/visit")
-                compare(fold.title, "rules-model-new", "a project's own model: a new one here")
+                compare([fold.title, find(fold, "ruleModelName").text, find(fold, "ruleModelDays").value].join("|"), "rules-model-this|Visit|5", "a project's own model, with what it holds")
+                find(fold, "ruleModelDays").value = 2
+                find(fold, "ruleModelKeep").clicked()
+                compare([calls("saveRuleModel")[2].model.id, calls("saveRuleModel")[2].model.business_days].join("|"), "flat/visit|2")
                 form.close()
             } finally {
                 mock.choices = choicesBefore

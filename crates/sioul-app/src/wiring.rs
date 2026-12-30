@@ -1027,14 +1027,13 @@ pub(crate) fn choices(shared: &Shared) -> String {
     json(&value)
 }
 
-/// The general models with what each holds, for the rule editor's fold to
-/// open one again (`RuleEditor.qml`, `ruleNewModel`): every field the fold
-/// shows, its id, and whether it may be changed here (one a newer Sioul
-/// wrote may not). A project's own models are changed in their project.
+/// The models with what each holds, the general ones and each project's own
+/// ("<project>/<model>"), for the rule editor's fold to open one again
+/// (`RuleEditor.qml`, `ruleNewModel`): every field the fold shows, its id, and
+/// whether it may be changed here (a general one a newer Sioul wrote may not).
 fn model_records(models: &[store::ModelRef]) -> Vec<serde_json::Value> {
     models
         .iter()
-        .filter(|m| m.project.is_none())
         .map(|m| {
             serde_json::json!({
                 "id": m.id,
@@ -1044,7 +1043,7 @@ fn model_records(models: &[store::ModelRef]) -> Vec<serde_json::Value> {
                 "business_days": m.model.business_days,
                 "estimate": m.model.estimate,
                 "supplies": m.model.supplies,
-                "editable": m.editable,
+                "editable": m.editable || m.project.is_some(),
             })
         })
         .collect()
@@ -1751,19 +1750,28 @@ pub(crate) fn migrate(qt: &QtThread, shared: &Arc<Shared>) {
 /// kept with the rules: a new one without an id; with its id, what the fold
 /// sends set over the stored model under the list's lock, so a field the
 /// fold does not show (its project) is never lost (`Rules::put_model_over`).
+/// A project's own ("<project>/<model>") is changed in its project's file the
+/// same way (`projects::put_model_over`).
 /// {id, error}. Written by the settings' writer, never on the window's
 /// thread (`backend::write_setting`, `RULE_MODEL_SAVE`).
 pub(crate) fn save_model(given: &str) -> String {
-    save_model_at(&store::path(), given)
+    save_model_at(&store::path(), load_config().records_root().map(|root| sioul_core::projects::file_in(&root)).as_deref(), given)
 }
 
-fn save_model_at(path: &std::path::Path, given: &str) -> String {
+fn save_model_at(path: &std::path::Path, projects: Option<&std::path::Path>, given: &str) -> String {
     let fields = match serde_json::from_str::<serde_json::Value>(given) {
         Ok(serde_json::Value::Object(fields)) => fields,
         Ok(_) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", given.to_string())]) })),
         Err(e) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e.to_string())]) })),
     };
-    match Rules::change(path, |list| list.put_model_over(&fields)) {
+    // No general model's id holds a "/" (`projects::new_id`).
+    let id = fields.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().trim().to_string();
+    let kept = match (id.split_once('/'), projects) {
+        (Some((project, model)), Some(file)) => Ok(sioul_core::projects::put_model_over(file, project, model, &fields).map(|()| id.clone())),
+        (Some(_), None) => Err("rules-model-gone".to_string()),
+        (None, _) => Rules::change(path, |list| list.put_model_over(&fields)),
+    };
+    match kept {
         Ok(Ok(id)) => json(&serde_json::json!({ "id": id, "error": "" })),
         // A value of the wrong kind, in serde's words.
         Ok(Err(e)) if !e.starts_with("rules-") => json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e)]) })),
@@ -2142,7 +2150,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(store::FILE);
         std::fs::write(&path, "version = 1\n\n[[model]]\nid = \"nails\"\nname = \"Nails\"\nproject = \"salon\"\n").unwrap();
-        let answer = |given: &str| serde_json::from_str::<serde_json::Value>(&save_model_at(&path, given)).unwrap();
+        let answer = |given: &str| serde_json::from_str::<serde_json::Value>(&save_model_at(&path, None, given)).unwrap();
         let saved = answer(r#"{"id": "nails", "name": "Nails", "prefix": "", "list": "", "business_days": 3, "estimate": 20, "supplies": [{"id": "polish", "quantity": 1}]}"#);
         assert_eq!((saved["id"].as_str(), saved["error"].as_str()), (Some("nails"), Some("")));
         let rules = Rules::load(&path).unwrap();
@@ -2157,6 +2165,15 @@ mod tests {
         let wrong = answer(r#"{"id": "nails", "estimate": "soon"}"#);
         assert!(wrong["error"].as_str().is_some_and(|e| !e.is_empty() && !e.starts_with("rules-")), "{wrong}");
         assert_eq!(Rules::load(&path).unwrap().models[0].estimate, Some(20), "a refusal writes nothing");
+        // A project's own, by "<project>/<model>": in its project's file; its record may be changed here.
+        let file = dir.join("projects.toml");
+        std::fs::write(&file, "[[project]]\nid = \"salon\"\ntitle = \"Salon\"\n\n[[project.model]]\nid = \"visit\"\nname = \"Visit\"\nbusiness_days = 2\n").unwrap();
+        let saved: serde_json::Value = serde_json::from_str(&save_model_at(&path, Some(&file), r#"{"id": "salon/visit", "name": "Visit", "estimate": 45}"#)).unwrap();
+        assert_eq!((saved["id"].as_str(), saved["error"].as_str()), (Some("salon/visit"), Some("")));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("estimate = 45"));
+        assert_eq!(Rules::load(&path).unwrap().models.len(), 1, "the rules' list as it was");
+        let own = store::ModelRef { id: "salon/visit".into(), model: store::Model::default(), project: Some("salon".into()), editable: false };
+        assert_eq!(model_records(&[own])[0]["editable"].as_bool(), Some(true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

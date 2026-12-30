@@ -404,8 +404,8 @@ msgstr "Une règle peut faire une tâche de chaque courriel qu’elle prend : 
 
 #. item
 #: docs/guide/projects.md:124
-msgid "**Make a task of each message…**, in a block's ⋮, opens a rule's card that makes a task in this project from the same mail, named after its subject; choose its model there, or name **A new model of task**. From a message, **⋮ ▸ For future mail like this one…** opens the rule's editor with its \"when\" filled in from that message ([Rules](rules.md))."
-msgstr "**Faire une tâche de chaque courriel…**, dans le ⋮ d’un bloc, ouvre la fiche d’une règle qui fait une tâche dans ce projet à partir des mêmes courriels, nommée d’après leur objet ; choisissez-y son modèle, ou nommez **Un nouveau modèle de tâche**. Depuis un courriel, **⋮ ▸ Pour les prochains courriels comme celui-ci…** ouvre l’éditeur de la règle avec son « quand » rempli d’après ce courriel ([Les règles](rules.md))."
+msgid "**Make a task of each message…**, in a block's ⋮, opens a rule's card that makes a task in this project from the same mail, named after its subject; choose its model there, or name **A new model of task**. To change the model chosen, one of the project's own too, open **This model of task** under it. From a message, **⋮ ▸ For future mail like this one…** opens the rule's editor with its \"when\" filled in from that message ([Rules](rules.md))."
+msgstr "**Faire une tâche de chaque courriel…**, dans le ⋮ d’un bloc, ouvre la fiche d’une règle qui fait une tâche dans ce projet à partir des mêmes courriels, nommée d’après leur objet ; choisissez-y son modèle, ou nommez **Un nouveau modèle de tâche**. Pour changer le modèle choisi, même un modèle du projet, ouvrez **Ce modèle de tâche** en dessous. Depuis un courriel, **⋮ ▸ Pour les prochains courriels comme celui-ci…** ouvre l’éditeur de la règle avec son « quand » rempli d’après ce courriel ([Les règles](rules.md))."
 
 #. item
 #: docs/guide/projects.md:125
