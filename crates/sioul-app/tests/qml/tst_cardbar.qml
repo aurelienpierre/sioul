@@ -116,6 +116,23 @@ Item {
             compare(back, 1)
         }
 
+        // The grey line goes as the body scrolls: Qt then gave the title as the HTML it had made of
+        // it ("<!DOCTYPE HTML…"; seen in 0.7.0 on a task with time spent, 30 December 2026).
+        function test_the_title_stays_its_words_as_the_grey_line_comes_and_goes() {
+            const title = createTemporaryObject(titleComponent, root, { words: "Two <b> layouts", extra: "2 h spent" })
+            waitForRendering(title)
+            for (let i = 0; i < 2; ++i) {
+                compare(title.getText(0, title.length).replace(/\u00a0/g, " "), "Two <b> layouts  2 h spent")
+                title.extra = ""
+                compare(title.text, "Two <b> layouts")
+                compare(title.getText(0, title.length), "Two <b> layouts")
+                title.extra = "2 h spent"
+            }
+            title.extra = ""
+            title.words = "Another"
+            compare(title.text, "Another", "still follows its words")
+        }
+
         function test_the_cross_closes_its_card_and_nothing_else() {
             const bar = createTemporaryObject(barComponent, root, { backShown: true, backText: "Dentist" })
             let closed = 0
