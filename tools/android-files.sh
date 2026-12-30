@@ -34,6 +34,11 @@
 # clients' files, in clear on this computer, only while Diagnosis is on; each
 # such read said in the phone's log (adb logcat -s sioul).
 #
+# issues writes out what does not work and needs fixing on the phone
+# (docs/issues.md), the list its Settings ▸ Problems shows, in plain text;
+# issues --json, as the agents' tool gives it. The same switch, said in the
+# phone's log too; a phone whose store is closed says so, never an empty list.
+#
 # A listing's first line is the one asked ("."); a link is said as one and
 # never followed by pull. Sioul answers the shell's uid alone (a computer
 # allowed to debug the phone, or on the phone an adb client or an app given
@@ -47,7 +52,7 @@ authority=com.aurelienpierre.sioul.debug
 adb=${ADB:-adb}
 
 usage() {
-    echo "usage: tools/android-files.sh list [PATH] | read PATH | read-vault PATH | pull PATH [DEST]" >&2
+    echo "usage: tools/android-files.sh list [PATH] | read PATH | read-vault PATH | pull PATH [DEST] | issues [--json]" >&2
     exit 2
 }
 
@@ -87,6 +92,8 @@ refused() {
         echo "android-files: refused: only adb's shell reads Sioul's files." >&2
     elif grep -q "is off on this phone" <<< "$said"; then
         echo "android-files: the switch is off on the phone (Settings ▸ Devices ▸ this phone's card ▸ Diagnosis)." >&2
+    elif grep -q "store is closed" <<< "$said"; then
+        echo "android-files: Sioul's data is closed on this phone: open Sioul there first." >&2
     elif grep -q "Not one of Sioul's files" <<< "$said"; then
         echo "android-files: not one of Sioul's files that can be read: $2" >&2
     else
@@ -115,6 +122,24 @@ read_file() {
     first=$(rows "$1" | head -1)
     [[ $(cut -f1 <<< "$first") == file ]] || { echo "android-files: not a file: $1" >&2; exit 1; }
     "$adb" shell -T content read --uri "$(uri "$1")"
+}
+
+# What Sioul reads through its store at an address, straight to standard output, every byte and
+# its last newline kept; the phone's refusal comes on the shell's error output (adb's shell
+# protocol 2, Android 7 and later), never read from the words asked for (review 17 R17-3: a log
+# that held "Exception" was said refused).
+through_store() {
+    local address=$1 path=$2 said status=0
+    # The words to standard output (descriptor 3), the shell's error output into $said.
+    { said=$("$adb" shell -T content read --uri "'$address'" 2>&1 1>&3 3>&-) || status=$?; } 3>&1
+    # Refused when the shell says it failed, or when its error output is the provider's refusal (the
+    # `content` command may end with 0 after an exception); any other line (a linker warning some
+    # phones print) is passed on, the file read (review 18 R18-9).
+    if [[ $status -ne 0 ]] || grep -q -e "Exception" -e "Error while accessing provider" -e "Could not find provider" -e "Unknown authority" -e "No content provider" -e "Only adb's shell" -e "is off on this phone" -e "Not one of Sioul's files" -e "could not read it through its store" -e "store is closed" <<< "$said"; then
+        refused "$said" "$path"
+    elif [[ -n $said ]]; then
+        printf '%s\n' "$said" | sed 's/^/android-files: the phone said: /' >&2
+    fi
 }
 
 # PATH into DEST/PATH: a file as it is, a folder with everything under it but links.
@@ -171,24 +196,11 @@ case $verb in
     read-vault)
         # As Sioul reads it, through its store: any file of Sioul's four folders of a sealed phone
         # but keys, health and clients' files, in clear on this computer, only while Diagnosis is
-        # on; each read said in the phone's log. The file goes straight to standard output, every
-        # byte and its last newline kept; the phone's refusal comes on the shell's error output
-        # (adb's shell protocol 2, Android 7 and later), never read from the file's words
-        # (review 17 R17-3: a log that held "Exception" was said refused).
+        # on; each read said in the phone's log.
         [[ $# -eq 1 ]] || usage
         path=$(clean "$1")
         [[ -n $path ]] || usage
-        status=0
-        # The file to standard output (descriptor 3), the shell's error output into $said.
-        { said=$("$adb" shell -T content read --uri "'$(uri "$path")?through=vault'" 2>&1 1>&3 3>&-) || status=$?; } 3>&1
-        # Refused when the shell says it failed, or when its error output is the provider's refusal (the
-        # `content` command may end with 0 after an exception); any other line (a linker warning some
-        # phones print) is passed on, the file read (review 18 R18-9).
-        if [[ $status -ne 0 ]] || grep -q -e "Exception" -e "Error while accessing provider" -e "Could not find provider" -e "Unknown authority" -e "No content provider" -e "Only adb's shell" -e "is off on this phone" -e "Not one of Sioul's files" -e "could not read it through its store" <<< "$said"; then
-            refused "$said" "$path"
-        elif [[ -n $said ]]; then
-            printf '%s\n' "$said" | sed 's/^/android-files: the phone said: /' >&2
-        fi
+        through_store "$(uri "$path")?through=vault" "$path"
         ;;
     pull)
         [[ $# -ge 1 && $# -le 2 ]] || usage
@@ -205,6 +217,12 @@ case $verb in
         mkdir -p "$dest"
         echo "android-files: into $dest" >&2
         pull "$path" "$dest"
+        ;;
+    issues)
+        [[ $# -eq 0 || ( $# -eq 1 && $1 == --json ) ]] || usage
+        name=issues
+        [[ $# -eq 1 ]] && name=issues.json
+        through_store "$(uri "$name")" "$name"
         ;;
     *)
         usage

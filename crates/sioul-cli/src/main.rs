@@ -37,6 +37,7 @@
 //! - [`dav`]: contacts and calendars: `sioul dav …`, `sioul contacts`, `sioul agenda`, `sioul event`.
 //! - [`docs`]: `sioul docs`, Sioul's own documentation, offline and by topic: the index, a page, a section, a search.
 //! - [`devices`]: `sioul devices`, your devices in one table: what each is, when it last shared, what it is for.
+//! - [`issues`]: `sioul issues`, what does not work and needs fixing, on this device and the others.
 //! - [`tasks`]: tasks, notes, links and focus: `sioul tasks …`, `sioul focus …`, `sioul notes`, `sioul links`.
 //! - [`remind`]: reminders before dates: `sioul remind`, and `--watch` with the window closed.
 //! - [`mcp`]: `sioul mcp`, what Sioul keeps served to AI agents over the Model Context Protocol.
@@ -59,6 +60,7 @@ mod agendas;
 mod bookmarks;
 mod dav;
 mod devices;
+mod issues;
 // Sioul's documentation, offline and by topic: `sioul docs` and the MCP server's `docs` tool.
 mod docs;
 mod forged;
@@ -216,6 +218,8 @@ enum Command {
         #[command(subcommand)]
         command: Option<devices::DevicesCommand>,
     },
+    /// What does not work and needs fixing, on this device and on your others: accounts, servers, sharing, extensions. Each leaves by itself once it works again.
+    Issues(issues::Asked),
     /// Mail accounts: add, list, test, change a password, remove.
     #[command(subcommand)]
     Account(accounts::AccountCommand),
@@ -541,6 +545,7 @@ fn main() -> ExitCode {
         Command::Invoices { command } => invoices::run(&session, command),
         Command::Letter { command } => letter::run(&session, command),
         Command::Devices { json, knowing, command } => devices::run(&session, json, knowing, command),
+        Command::Issues(asked) => issues::run(&session, &asked),
         Command::Account(command) => accounts::run(&session, command),
         Command::Mail(command) => mail::run(&session, command),
         Command::Dav(command) => dav::run(&session, command),

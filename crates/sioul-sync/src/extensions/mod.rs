@@ -255,7 +255,8 @@ pub enum Call<'a> {
     /// mail that wakes it, or the person (a sign-in, a choice, Refresh now),
     /// so that an extension whose service allows few reads a day keeps its
     /// own rhythm's reads for when they are wanted.
-    Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String], asked: Asked },
+    /// `issues`: its own open ones on this device, and never another's (`Known`), sent only when there are some.
+    Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String], issues: &'a [Known], asked: Asked },
     /// The person pressed an act's button on one of the extension's things
     /// (`manifest::ACTS`: `finalize`, `delete`), naming it by the service's id
     /// (an invoice's). The only call given PUT and DELETE (`Grants::for_call`);
@@ -267,6 +268,22 @@ pub enum Call<'a> {
     /// R-MONEY-7). Never sent to the extension.
     Act { act: &'a str, invoice: &'a str, allowed: bool },
 }
+
+/// An issue of an extension's still open on this device, as its `refresh`
+/// call carries it: what it filed itself under its own code, and what Sioul
+/// filed of its calls (`by`). No words, nothing of another's.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Known {
+    pub code: String,
+    /// RFC 3339, UTC.
+    pub since: String,
+    pub count: u64,
+    /// `extension` or `sioul`.
+    pub by: &'static str,
+}
+
+/// The most issues a `refresh` call carries.
+pub const MOST_KNOWN: usize = 16;
 
 /// Why a refresh runs (`Call::Refresh::asked`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -296,7 +313,7 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             }
             object
         }
-        Call::Refresh { memo, brought, wanted_files, asked } => {
+        Call::Refresh { memo, brought, wanted_files, issues, asked } => {
             let mut object = serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "refresh", "lang": lang, "memo": memo, "brought": brought });
             // Sioul's own rhythm says nothing: an extension reads an absent `asked` as it.
             match asked {
@@ -308,6 +325,9 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             let wanted: Vec<&String> = wanted_files.iter().filter(|id| !id.is_empty() && id.len() <= WANTED_ID_BYTES && !id.contains(['"', '\\'])).take(sioul_core::extensions::reply::MOST_WANTED).collect();
             if !wanted.is_empty() {
                 object["wanted_files"] = serde_json::json!(wanted);
+            }
+            if !issues.is_empty() {
+                object["issues"] = serde_json::json!(&issues[..issues.len().min(MOST_KNOWN)]);
             }
             object
         }
@@ -336,7 +356,7 @@ pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outc
         if let Some(why) = refused {
             let stop = engine::Stop::AsksMore(why);
             let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
-            return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, services);
+            return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None, issues: Default::default() }, services);
         }
     }
     let file = match checked_file(offer) {
@@ -345,7 +365,7 @@ pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outc
             // Its last words alone (the system's error, or that it changed): never the folder's path.
             let stop = engine::Stop::NotRead(why.rsplit(": ").next().unwrap_or("").to_string());
             let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
-            return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, services);
+            return (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None, issues: Default::default() }, services);
         }
     };
     let may_sign_in = matches!(call, Call::SignIn { .. });
@@ -365,7 +385,7 @@ fn caught(id: &str, call: impl FnOnce() -> (Outcome, Real)) -> (Outcome, Real) {
         let why = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "no message".into());
         let stop = engine::Stop::Panicked(sioul_core::extensions::state::detail_shown(&why));
         let line = format!("{} sioul: stopped: {}", jiff::Timestamp::now(), stop.detail());
-        (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None }, Real::new(id, None))
+        (Outcome { detail: Some(stop.detail()), reply: Err(stop), log: vec![line], held: 0, answered: None, issues: Default::default() }, Real::new(id, None))
     })
 }
 

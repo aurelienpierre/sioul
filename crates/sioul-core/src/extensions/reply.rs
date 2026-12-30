@@ -595,6 +595,56 @@ pub struct RefreshReply {
     pub problem: Option<Problem>,
 }
 
+/// One thing that does not work and needs fixing, as an extension says it
+/// (`issues`, in any reply; docs/extensions.md, "Issues"). Interface stays
+/// version 1 (additive: a Sioul before it passes over the key).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IssueReply {
+    /// Its own word: lower-case letters, digits and `-`.
+    pub code: String,
+    pub error: bool,
+    pub words: String,
+    /// The extension's ids of the things it touches.
+    pub touches: Vec<String>,
+    pub retries: bool,
+}
+
+/// The most issues taken from one reply, the longest code, the most
+/// characters of the words, and the most things one touches.
+pub const MOST_ISSUES: usize = 4;
+pub const MOST_ISSUE_CODE: usize = 48;
+pub const MOST_ISSUE_WORDS: usize = 200;
+pub const MOST_ISSUE_TOUCHES: usize = 8;
+
+/// The issues a reply says, `MOST_ISSUES` at most, and how many more it said:
+/// one that does not read as it should is counted there, and never makes the
+/// reply nonsense, for what the reply brings matters more. One code twice is one.
+pub fn issues(text: &str) -> (Vec<IssueReply>, usize) {
+    let Ok(reply) = parse(text) else { return (Vec::new(), 0) };
+    let Some(Value::Array(said)) = reply.get("issues") else { return (Vec::new(), 0) };
+    let (mut kept, mut more): (Vec<IssueReply>, usize) = (Vec::new(), 0);
+    for one in said {
+        match issue(one) {
+            Some(found) if kept.iter().any(|k| k.code == found.code) => {}
+            Some(found) if kept.len() < MOST_ISSUES => kept.push(found),
+            _ => more += 1,
+        }
+    }
+    (kept, more)
+}
+
+fn issue(value: &Value) -> Option<IssueReply> {
+    let code = value["code"].as_str().filter(|c| !c.is_empty() && c.len() <= MOST_ISSUE_CODE && c.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))?;
+    let error = match value["severity"].as_str() {
+        Some("error") => true,
+        Some("warning") => false,
+        _ => return None,
+    };
+    let words: String = value["words"].as_str().unwrap_or("").chars().filter(|c| !c.is_control() && !direction(*c)).collect();
+    let touches = value["touches"].as_array().into_iter().flatten().filter_map(|t| plain(t, MOST_TEXT)).take(MOST_ISSUE_TOUCHES).collect();
+    Some(IssueReply { code: code.to_string(), error, words, touches, retries: value["retries"] == Value::Bool(true) })
+}
+
 /// The most agendas a reply names.
 pub const MOST_AGENDAS: usize = 32;
 /// The most events an agenda holds.

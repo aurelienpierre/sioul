@@ -233,6 +233,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("sites", Gate::Type(&["sites"])),
     ("add_site", Gate::Type(&["sites"])),
     ("update_site", Gate::Type(&["sites"])),
+    // What needs fixing names accounts and servers, as the settings do; each issue then follows its own type's row.
+    ("issues", Gate::Type(&["settings"])),
 ];
 
 /// Where a PDF form may be: the notes folder, a paper's file, a letter's scan.

@@ -3401,6 +3401,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         once_each(&mut said);
         remember(&said, now.as_second());
+        crate::issues::exchange(&shared.issues, &said);
+        crate::issues::link(&shared.issues, &memory_path());
         if let Ok(mut last) = LAST.lock() {
             *last = Some((now.as_second(), said));
         }

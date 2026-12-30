@@ -387,8 +387,25 @@ public final class UsbFilesCheck
         String cpp = Files.readString(new File(root, "android/main.cpp").toPath(), StandardCharsets.UTF_8);
         int readerAt = cpp.indexOf("Java_com_aurelienpierre_sioul_Door_nativeReadAlone(");
         String reader = readerAt < 0 ? "" : cpp.substring(readerAt, cpp.indexOf("\n}\n", readerAt));
-        expect("source: main.cpp's read alone runs none of Sioul's start", reader.contains("sioul_android_init_reader(") && !reader.contains("initialize(") && !reader.contains("sioul_android_init("), true);
-        expect("source: Sioul logs only a read through the vault", source.split("Log\\.", -1).length - 1 == 1 && source.contains("Log.i(DoseAlarms.TAG, \"USB: read through the vault: \" + uri.getPath());"), true);
+        int readyAt = cpp.indexOf("static bool readyForAReadAlone(");
+        String ready = readyAt < 0 ? "" : cpp.substring(readyAt, cpp.indexOf("\n}\n", readyAt));
+        expect("source: main.cpp's read alone runs none of Sioul's start", reader.contains("readyForAReadAlone(") && ready.contains("sioul_android_init_reader(") && !(ready + reader).contains("initialize(") && !(ready + reader).contains("sioul_android_init("), true);
+        // What does not work, at an address of its own: the same checks first, the same reader, the
+        // read said by its name alone, a closed store said as one and never as an empty list.
+        int listAt = cpp.indexOf("Java_com_aurelienpierre_sioul_Door_nativeIssuesAlone(");
+        String list = listAt < 0 ? "" : cpp.substring(listAt, cpp.indexOf("\n}\n", listAt));
+        expect("source: the problems read alone too", list.contains("readyForAReadAlone(") && !list.contains("initialize("), true);
+        String listAlone = body(door, "public byte[] issuesAlone(Context context, boolean json)\n        {\n            DoseAlarms");
+        expect("source: Door.issuesAlone loads the library alone", listAlone.contains("DoseAlarms.library(context)") && !listAlone.contains("DoseAlarms.load("), true);
+        String problems = body(source, "private static ParcelFileDescriptor problems(");
+        int asksList = open.indexOf("return problems(context, issues);"), saysList = problems.indexOf("Log.i(DoseAlarms.TAG, \"USB: read through the vault: /\" + asked);"), readsList = problems.indexOf("Door.issuesAlone(");
+        expect("source: the problems: allowed, read only, said, then read", open.indexOf("allowed();") >= 0 && open.indexOf("allowed();") < asksList && open.indexOf("\"r\".equals(mode)") < asksList && saysList >= 0 && saysList < readsList, true);
+        expect("source: a closed store is said, never an empty list", problems.contains("if (list == null)\n            throw new FileNotFoundException(\"Sioul's store is closed: open Sioul on this phone first.\");"), true);
+        expect("problems: in plain text", UsbFiles.issues(path("issues")), "issues");
+        expect("problems: in JSON", UsbFiles.issues(path("issues.json")), "issues.json");
+        for (List<String> other : List.of(path(), path("issues", "x"), path("Issues"), path("state", "issues")))
+            expect("no problems at " + String.join("/", other), UsbFiles.issues(other), null);
+        expect("source: Sioul logs only a read through the vault", source.split("Log\\.", -1).length - 1 == 2 && source.contains("Log.i(DoseAlarms.TAG, \"USB: read through the vault: \" + uri.getPath());"), true);
         expect("source: no root for the whole files folder nor the whole cache", source.contains("case \"files\"") || source.contains("return cache;") || source.contains("return files;"), false);
         expect("source: turned off, the processes left running", source.contains("PackageManager.DONT_KILL_APP"), true);
         String steps = Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/StepService.java").toPath(), StandardCharsets.UTF_8);

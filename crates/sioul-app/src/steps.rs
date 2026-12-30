@@ -601,9 +601,11 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
     for account in config.accounts.iter().filter(|a| a.syncs() && sioul_sync::hostclock::refuses(a, &refused)) {
         crate::sorting::fetched(&SORTING, &account.id, false);
     }
+    let issues = crate::issues::begin("steps");
+    crate::issues::link(&issues, &crate::share::memory_path());
     std::thread::scope(|scope| {
         for account in fetched_here(&config.accounts, &refused) {
-            let (any, written, bytes) = (&any, &written, &bytes);
+            let (any, written, bytes, issues) = (&any, &written, &bytes, &issues);
             let hours_kept = hours.clone();
             sioul_core::thread_names::spawn_scoped(scope, "steps-mail", move || {
                 let Ok(password) = sioul_sync::secret::password(account) else {
@@ -613,6 +615,7 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
                 };
                 let fetched = sioul_sync::inbox(account, &password);
                 crate::sorting::fetched(&SORTING, &account.id, fetched.is_ok());
+                crate::issues::mail(issues, account, &fetched);
                 match fetched {
                     Ok(report) => {
                         let mut came = !report.new.is_empty();
@@ -659,6 +662,7 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
             });
         }
     });
+    issues.close();
     // A topics' table that just arrived judges the mail kept here, some at each step (docs/topics.md, "The model").
     let _ = sioul_core::topics::judging::judge_kept(config, 500);
     let any = any.into_inner();

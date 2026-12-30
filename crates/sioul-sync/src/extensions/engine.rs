@@ -225,8 +225,30 @@ fn path_of(url: &str) -> String {
 fn problem_detail(reply: &str, hidden: &mut [String]) -> Option<String> {
     let value: Value = serde_json::from_str(reply).ok()?;
     let detail: String = value.get("problem")?.get("detail")?.as_str()?.chars().filter(|c| !c.is_control()).take(LINE_KEPT).collect();
+    Some(without(detail, hidden))
+}
+
+/// `text`, each hidden value replaced, the longest first.
+fn without(text: String, hidden: &mut [String]) -> String {
     hidden.sort_by_key(|h| std::cmp::Reverse(h.len()));
-    Some(hidden.iter().fold(detail, |text, value| if text.contains(value.as_str()) { text.replace(value.as_str(), "[hidden]") } else { text }))
+    hidden.iter().fold(text, |text, value| if text.contains(value.as_str()) { text.replace(value.as_str(), "[hidden]") } else { text })
+}
+
+/// The issues a reply says, each value the call hid replaced. A code is
+/// Sioul's to say in a sentence and in its id, so one that holds a hidden
+/// value is left out, counted with those not taken.
+fn issues_said(reply: &str, hidden: &mut [String]) -> (Vec<sioul_core::extensions::reply::IssueReply>, usize) {
+    use sioul_core::extensions::reply;
+    let (mut said, mut more) = reply::issues(reply);
+    let before = said.len();
+    said.retain(|issue| without(issue.code.clone(), hidden) == issue.code);
+    more += before - said.len();
+    for issue in &mut said {
+        // Hidden, scrubbed, then cut: a value cut in two would no longer be recognised.
+        issue.words = sioul_core::extensions::state::scrub(&without(std::mem::take(&mut issue.words), hidden)).chars().take(reply::MOST_ISSUE_WORDS).collect();
+        issue.touches.retain(|thing| without(thing.clone(), hidden) == *thing);
+    }
+    (said, more)
 }
 
 /// A web request, checked, for `Services::web`.
@@ -305,6 +327,10 @@ pub struct Outcome {
     /// why the call stopped (`Stop::detail`); none when nothing went wrong,
     /// or when a value could not be hidden. Still to be `scrub`bed.
     pub detail: Option<String>,
+    /// What the reply says needs fixing (`reply::issues`), each value the
+    /// call hid replaced in its words and its things, and how many it said
+    /// beyond those taken; none when a value could not be hidden.
+    pub issues: (Vec<sioul_core::extensions::reply::IssueReply>, usize),
 }
 
 /// The kinds of ask, each its own import.
@@ -1100,8 +1126,12 @@ pub fn call<S: Services + 'static>(file: &[u8], grants: &Grants, call: &str, ser
         Ok(_) if visit.hiding_full => None,
         Ok(text) => problem_detail(text, &mut visit.hidden),
     };
+    let issues = match &reply {
+        Ok(text) if !visit.hiding_full => issues_said(text, &mut visit.hidden),
+        _ => Default::default(),
+    };
     let log = finish(std::mem::take(&mut visit.log), &mut visit.hidden, limits.log_width, visit.hiding_full);
-    (Outcome { reply, log, held: visit.held, answered: visit.answered, detail }, visit.services)
+    (Outcome { reply, log, held: visit.held, answered: visit.answered, detail, issues }, visit.services)
 }
 
 fn called<S: Services + 'static>(engine: &Engine, store: &mut Store<Visit<S>>, file: &[u8], call: &str, limits: &Limits) -> Result<String, Stop> {

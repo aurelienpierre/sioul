@@ -133,6 +133,9 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
     // Whether what Sioul keeps here is sealed (a profile with its store, open or still waiting
     // for its keyring), for every device's card to say (Settings ▸ Devices).
     let sealed = !matches!(crate::files::profile_store(), Ok(None));
+    // What does not work here, read before the entry's lock, once an hour at most (docs/issues.md, "The other devices").
+    let now = jiff::Timestamp::now().as_second();
+    let issues = sioul_sync::issues::due_in_entry(&sioul_sync::devices::own(&path), now).then(|| sioul_sync::issues::said(&sioul_sync::issues::here(&sioul_core::config::state_dir(), &crate::backend::load_config(), now)));
     let written = sioul_sync::devices::change(&path, vault.as_ref().map(|(folder, key)| (folder.as_path(), key)), |entry| {
         entry.id = id;
         entry.name = name();
@@ -140,6 +143,9 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         // A phone, a tablet or a computer, for what follows the person: how the others name it.
         entry.form = crate::devicekind::kind().word().into();
         entry.sealed = Some(sealed);
+        if let Some(issues) = issues {
+            sioul_sync::issues::say_in_entry(entry, issues, now);
+        }
         // The build that writes it (docs/database.md, "Devices"): which code each device runs.
         entry.version = sioul_core::build::VERSION.into();
         entry.commit = sioul_core::build::COMMIT.into();

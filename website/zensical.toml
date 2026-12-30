@@ -223,6 +223,7 @@ nav = [
       { "Several devices" = "dev/database.md" },
       { "The sealed store" = "dev/store.md" },
       { "The crash log" = "dev/crash-log.md" },
+      { "The list of problems" = "dev/issues.md" },
       # texts: SMS phase (b).
       { "Texts" = "dev/texts.md" },
       { "AI" = "dev/ai.md" },

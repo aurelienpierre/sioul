@@ -169,7 +169,7 @@ pub static PLACES: &[&str] = &[
     "bookmarks#in-short", "bookmarks#the-page",
     "rules#in-short",
     "accounts#in-short",
-    "settings#in-short", "settings#display", "settings#hours", "settings#what-reaches-you", "settings#words", "settings#reminders", "settings#pauses", "settings#your-folder-and-sharing", "settings#sealing", "settings#calls", "settings#devices", "settings#invoices", "settings#extensions", "settings#ai-agents", "settings#features",
+    "settings#in-short", "settings#display", "settings#hours", "settings#what-reaches-you", "settings#words", "settings#reminders", "settings#pauses", "settings#your-folder-and-sharing", "settings#sealing", "settings#calls", "settings#devices", "settings#invoices", "settings#extensions", "settings#ai-agents", "settings#problems", "settings#features",
     "notifications#other-apps-on-a-phone", "notifications#do-not-disturb-on-every-device",
     "sharing#setting-it-up", "sharing#how-it-works",
 ];

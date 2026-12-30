@@ -970,6 +970,8 @@ const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
 const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
 const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
+/// The list of what needs fixing, the last of all: read only.
+const PROBLEMS: &[&str] = &["issues"];
 const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
@@ -980,7 +982,7 @@ fn the_tools_listed() {
     let mut server = server();
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).chain(SPAM).chain(SHARED).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).chain(SPAM).chain(SHARED).chain(PROBLEMS).copied().collect::<Vec<_>>());
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         let description = tool["description"].as_str().unwrap();
@@ -3229,6 +3231,9 @@ fn health_never_reaches_an_agent() {
         ("say_now", json!({ "action": "up" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
+        ("issues", json!({}), Answers),
+        ("issues", json!({ "state": "all", "part": "mail", "since": last_week.to_string() }), Answers),
+        ("issues", json!({ "issue": "000000000000" }), Refused),
         ("view_display", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
@@ -5340,7 +5345,7 @@ fn the_spam_tools_can_be_kept_from_agents() {
     let mut server = Server::new(&off, "en");
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).chain(SHARED).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).chain(SHARED).chain(PROBLEMS).copied().collect::<Vec<_>>());
     let refused = ask(&mut server, "tools/call", json!({ "name": "spam_status", "arguments": {} }));
     assert!(refused["error"]["message"].as_str().unwrap().contains("“Your spam filter” is kept from agents"), "{refused}");
     // On by default.
@@ -8387,6 +8392,8 @@ mod now_said;
 mod life;
 /// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.
 mod groups;
+// The problems to fix, as an agent reads them (docs/issues.md).
+mod issues;
 
 /// list_tasks' `assigned` (decided on 15 December 2026): the person's own by
 /// default, every task for "anyone", a person's for their address; the

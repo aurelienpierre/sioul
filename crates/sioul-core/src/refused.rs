@@ -374,6 +374,25 @@ pub enum Cause {
     Refused,
 }
 
+impl Cause {
+    /// Its word: its sentence is `refused-cause-<word>`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Cause::ReadOnly => "read-only",
+            Cause::OtherVersion => "other-version",
+            Cause::UidHeld => "uid-held",
+            Cause::TooLarge => "too-large",
+            Cause::Full => "full",
+            Cause::Gone => "gone",
+            Cause::ServerErrorNew => "server-error-new",
+            Cause::ServerError => "server-error",
+            Cause::Busy => "busy",
+            Cause::Network => "network",
+            Cause::Refused => "refused",
+        }
+    }
+}
+
 /// The cause of an entry's refusal.
 pub fn cause(entry: &Entry) -> Cause {
     let quota = {

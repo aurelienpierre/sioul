@@ -4851,6 +4851,8 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// Where what does not work is filed, from any thread (`issues`, docs/issues.md).
+    pub(crate) issues: sioul_core::issues::Issues,
     /// How many turns each template had, by UID (`work::template_uses`), kept by the
     /// plan's job for the new-task line's offers (TODO 15z).
     pub(crate) template_uses: Mutex<BTreeMap<String, usize>>,
@@ -5173,7 +5175,14 @@ impl Default for WindowShared {
         // The last view this device showed, read from here on while QML makes the rest of the
         // window (main.qml declares `Sioul` first), handed to `start` through this object alone.
         let last_view_early = Mutex::new(Some(crate::lastview::read_early()));
-        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), last_view_early, ..Shared::default() }))
+        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), last_view_early, issues: crate::issues::begin("window"), ..Shared::default() }))
+    }
+}
+
+impl Drop for WindowShared {
+    /// The window's object gone, at Sioul's end: what was filed in the last seconds is written.
+    fn drop(&mut self) {
+        self.0.issues.close();
     }
 }
 
@@ -7393,8 +7402,10 @@ pub(crate) fn restart_cleared_watchers(qt: &QtThread, shared: &Arc<Shared>) {
 
 /// Forgets what an account's last sync said, its mail's or its calendars'
 /// (`statuses`, `dav_said`): an account switched off says nothing on its card
-/// nor in the warm dot on Accounts (review 45, R45-2). Memory alone.
+/// nor in the warm dot on Accounts (review 45, R45-2), and its problems close
+/// (`issues`, which waits for nothing). Memory alone.
 pub(crate) fn forget_said(shared: &Shared, id: &str) {
+    shared.issues.off(id);
     if let Ok(mut statuses) = shared.statuses.lock() {
         statuses.remove(id);
     }
@@ -7457,6 +7468,7 @@ fn said_in_background(result: &Result<Report, SyncError>) -> bool {
 /// What a watcher said: the account's status, the provider's id to learn,
 /// notifications for new codes, and the views again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {
+    crate::issues::mail(&shared.issues, account, &result);
     let (line, problem) = match &result {
         Ok(report) if report.first => {
             let mut args = tr().counted(report.new.len());
@@ -13256,6 +13268,12 @@ impl qobject::Sioul {
             "phone-messages-view" => Arc::new(move || crate::phonemsgs::view(&hours_kept)),
             // Accounts' quiet line "did not reach its server": the lines each account holds, counted.
             "refused-counts" => Arc::new(crate::refused::counts_json),
+            // Settings ▸ Problems: every device's list, and a report to copy (`issues`).
+            "issues" => {
+                let asked = json.clone();
+                Arc::new(move || crate::issues::view(&asked))
+            }
+            "issues-report" => Arc::new(crate::issues::report),
             // A budget's detail, by {id, anchor, step} (BudgetDetail.qml).
             "budget-detail" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();

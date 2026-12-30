@@ -47,11 +47,19 @@ final class Door
         {
             return read(path);
         }
+
+        /** What does not work, as text or JSON ({@link Door#issuesAlone}); null when the store is closed. */
+        default byte[] issuesAlone(Context context, boolean json)
+        {
+            return null;
+        }
     }
 
     private static native byte[] nativeRead(String path);
 
     private static native byte[] nativeReadAlone(Context context, String path);
+
+    private static native byte[] nativeIssuesAlone(Context context, boolean json);
 
     private static native boolean nativeWrite(String path, byte[] bytes);
 
@@ -77,6 +85,13 @@ final class Door
                 return nativeRead(path);
             DoseAlarms.library(context);
             return nativeReadAlone(context.getApplicationContext(), path);
+        }
+
+        @Override
+        public byte[] issuesAlone(Context context, boolean json)
+        {
+            DoseAlarms.library(context);
+            return nativeIssuesAlone(context.getApplicationContext(), json);
         }
     };
 
@@ -123,6 +138,24 @@ final class Door
             return (given != null ? given : RUST).readAlone(context, file.getAbsolutePath());
         } catch (Throwable e) {
             Log.w(DoseAlarms.TAG, "Door: " + file.getName() + " not read alone: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * What does not work and needs fixing (docs/issues.md), for the USB
+     * provider's {@code /issues}: made by Rust from Sioul's own files, as
+     * {@link #readAlone} reads one, the store opened for this read alone.
+     * Null when it is closed (the phone never unlocked, no key) or could not
+     * be read: said so by the caller, never an empty list.
+     */
+    static byte[] issuesAlone(Context context, boolean json)
+    {
+        try {
+            Way given = way;
+            return (given != null ? given : RUST).issuesAlone(context, json);
+        } catch (Throwable e) {
+            Log.w(DoseAlarms.TAG, "Door: the problems not read: " + e.getClass().getSimpleName());
             return null;
         }
     }

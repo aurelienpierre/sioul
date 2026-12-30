@@ -205,6 +205,7 @@ mod sleepnoted;
 mod foryou;
 mod homecard;
 mod invoices;
+mod issues;
 mod hours;
 mod nowkept;
 // A device joining the others through your Nextcloud's sign-in (docs/database.md).

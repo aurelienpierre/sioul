@@ -367,6 +367,7 @@ fn card_moved(before: Option<(bool, bool)>, now: (bool, bool)) -> bool {
 /// What a sync said: the account's status, conflicts in the status line, the pages again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {
     eprintln!("{}", sync_line(&result));
+    crate::issues::calendars(&shared.issues, account, &result);
     let (line, problem) = match &result {
         Ok(report) => status_of(report, &account.id, &sioul_core::zone::now().strftime("%H:%M").to_string()),
         // The server asked Sioul to wait: said calmly, with the time it tries again, never as a problem.

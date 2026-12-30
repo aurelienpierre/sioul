@@ -134,19 +134,7 @@ fn place_of(entry: &Entry, config: &Config) -> String {
 
 /// The cause's word (for the card's tests) and its sentence.
 fn cause_of(entry: &Entry) -> (&'static str, String) {
-    let word = match refused::cause(entry) {
-        Cause::ReadOnly => "read-only",
-        Cause::OtherVersion => "other-version",
-        Cause::UidHeld => "uid-held",
-        Cause::TooLarge => "too-large",
-        Cause::Full => "full",
-        Cause::Gone => "gone",
-        Cause::ServerErrorNew => "server-error-new",
-        Cause::ServerError => "server-error",
-        Cause::Busy => "busy",
-        Cause::Network => "network",
-        Cause::Refused => "refused",
-    };
+    let word = refused::cause(entry).word();
     (word, say(&format!("refused-cause-{word}"), &[]))
 }
 

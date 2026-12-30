@@ -82,6 +82,30 @@ pub(crate) fn read_alone(folders: &sioul_core::sealed::Folders, path: &Path, key
     }
 }
 
+/// What does not work and needs fixing (docs/issues.md), whole, for a phone's
+/// USB diagnosis (`UsbFiles.java`, `/issues` and `/issues.json`): the list of
+/// Settings ▸ Problems, in plain text or as the agents' tool gives it. Read
+/// as `read_alone` reads a file, nothing written; a sealed profile's store is
+/// reached by its paths for this read alone, and let go after it. `Err` when
+/// its key is not had: never an empty list in its place.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn issues_alone(folders: &sioul_core::sealed::Folders, json: bool, key: impl FnOnce(&sioul_core::sealed::Folders) -> Result<sioul_core::sealed::RootKey, String>) -> io::Result<Vec<u8>> {
+    let sealed = sioul_core::sealed::Store::id(folders).map_err(|e| io::Error::other(e.to_string()))?.is_some();
+    let _mounted = if sealed {
+        let key = key(folders).map_err(|why| io::Error::new(io::ErrorKind::PermissionDenied, format!("the store's key is not had: {why}")))?;
+        let store = sioul_core::sealed::Store::open(folders, &key, sioul_core::sealed::Options::for_profile("usb")).map_err(|e| io::Error::other(e.to_string()))?;
+        Some(sioul_core::sealed::files::mount(std::sync::Arc::new(store)))
+    } else {
+        None
+    };
+    let config = sioul_core::config::Config::load(&folders.config.join("config.toml")).unwrap_or_default();
+    let tr = sioul_core::i18n::Translator::new(&config.language.clone().unwrap_or_else(|| "en".to_string()));
+    let now = jiff::Timestamp::now().as_second();
+    let lists = sioul_sync::issues::lists(&folders.state, &config, "all", now).map_err(io::Error::other)?;
+    let open = |issue: &sioul_core::issues::Issue| issue.state != sioul_core::issues::State::Closed;
+    Ok(if json { format!("{}\n", sioul_sync::issues::json(&tr, &lists, open)) } else { sioul_sync::issues::text(&tr, &lists, open) }.into_bytes())
+}
+
 /// A file of Sioul's written whole, as Sioul writes its own (beside, then in
 /// place; in a store one sealed write): a reader finds the old content or the
 /// new, never half.
@@ -202,6 +226,34 @@ mod android {
             Ok(None) => 1,
             Err(e) => {
                 eprintln!("sioul: a read through the store over USB: {e}");
+                2
+            }
+        }
+    }
+
+    /// What does not work, for Java's USB diagnosis (`super::issues_alone`): 0
+    /// and the bytes, 2 when the store is closed or could not be read.
+    ///
+    /// # Safety
+    /// `bytes` and `len` point to writable places.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn sioul_android_issues_alone(json: bool, bytes: *mut *mut u8, len: *mut usize) -> i32 {
+        if bytes.is_null() || len.is_null() {
+            return 2;
+        }
+        let folders = sioul_core::sealed::Folders::of_profile();
+        match super::issues_alone(&folders, json, |folders| sioul_sync::storekey::root_key(folders).map_err(|e| format!("{e:?}"))) {
+            Ok(read) => {
+                let boxed = super::handed(read);
+                // SAFETY: both point to writable places, as the caller promises.
+                unsafe {
+                    *len = boxed.len();
+                    *bytes = Box::into_raw(boxed).cast::<u8>();
+                }
+                0
+            }
+            Err(e) => {
+                eprintln!("sioul: the problems read over USB: {e}");
                 2
             }
         }
@@ -344,6 +396,36 @@ mod tests {
         }
         std::fs::write(&settings, b"language = \"en\"\n").unwrap();
         assert_eq!(read_alone(&folders, &settings, |_| panic!("no key asked in clear")).unwrap().as_deref(), Some(&b"language = \"en\"\n"[..]));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The problems read over USB come from the sealed store, opened for the
+    /// read alone; a key that is not had is refused, never an empty list; in
+    /// clear on the disk, not a word of them.
+    #[test]
+    fn the_problems_are_read_from_the_sealed_store_or_said_closed() {
+        use sioul_core::issues::{Issues, List, Part, Report};
+        let base = std::env::temp_dir().join(format!("sioul-door-issues-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let folders = Folders::under(&base);
+        for f in [&folders.config, &folders.data, &folders.state, &folders.cache] {
+            std::fs::create_dir_all(f).unwrap();
+        }
+        let key = || RootKey::from_bytes([7u8; 32]);
+        {
+            let store = Store::create_with(&folders, &sioul_core::sealed::new_id(), &key(), Options::for_profile("test")).unwrap();
+            let _mounted = sioul_core::sealed::files::mount(std::sync::Arc::new(store));
+            let issues = Issues::begin(&List::path(&folders.state), "window");
+            issues.failed(Report { part: Part::Mail, code: "sync-error-login".into(), op: "fetch".into(), account: "home".into(), host: "imap.example.org:993".into(), words: "Invalid credentials".into(), ..Report::default() });
+            assert!(issues.close(), "{:?}", issues.unsaved());
+        }
+        let text = String::from_utf8(issues_alone(&folders, false, |_| Ok(key())).unwrap()).unwrap();
+        assert!(text.contains("imap.example.org:993") && text.contains("Invalid credentials"), "{text}");
+        let json: serde_json::Value = serde_json::from_slice(&issues_alone(&folders, true, |_| Ok(key())).unwrap()).unwrap();
+        assert_eq!(json["issues"][0]["scope"]["account"], "home", "{json}");
+        let closed = issues_alone(&folders, false, |_| Err("locked".to_string())).unwrap_err();
+        assert!(closed.to_string().contains("locked"), "{closed}");
+        assert!(walk(&base).iter().all(|f| !std::fs::read(f).unwrap_or_default().windows(12).any(|w| w == b"example.org:")), "nothing in clear on the disk");
         let _ = std::fs::remove_dir_all(&base);
     }
 

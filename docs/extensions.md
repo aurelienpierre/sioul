@@ -470,6 +470,29 @@ Added in version 1 (24 November 2026), for a service that already says by mail t
 
 A reply with agendas and a problem is taken in, then the problem said.
 
+## Issues
+
+Since 30 December 2026 (additive, version 1). A problem tells the person what they can do. An **issue** tells whoever maintains the extension, or an agent, what needs fixing: a field that is no longer there, a part of the answer left out, a request the service refuses. It goes to [the list of problems](issues.md), encrypted on the device, that Settings ▸ Problems, `sioul issues` and the agents' tool `issues` show. Any reply may carry them (`refresh`, `act`, `sign-in`), in the key `issues`:
+
+```json
+{"agendas": [], "issues": [
+  {"code": "feed-refused", "severity": "error", "words": "the week's feed: HTTP 406", "touches": ["shift-4"], "retries": true}
+]}
+```
+
+- **`code`**: the extension's own word for the cause, always the same for the same cause: lower-case letters, digits and `-`, 48 at most. Sioul keeps it as `<id>:<code>`, one entry however its words change.
+- **`severity`**: `warning` (it goes on without) or `error` (something did not come).
+- **`words`**: one line in English naming the step and the cause, never a value. As for a log line, each value the call hid is replaced, what has a secret's shape is taken out, and 200 characters are kept.
+- **`touches`**: the service's ids of the things concerned, eight at most. **`retries`**: whether the next refresh tries again by itself.
+- **They close by themselves.** A `refresh` reply says every issue that holds now: one said before and no longer there is closed, unless the reply carries a `problem` or could not be read, which closes nothing. An `act` or `sign-in` reply only adds. Turning the extension off or removing it closes them all.
+- **Bounds**: four per reply and eight open per extension; the others are counted in one entry, `<id>:too-many`, and so is an issue that does not read as above. An issue never makes a reply nonsense.
+- **Its own, handed back**: a `refresh` call carries `issues` when the extension has some open on this device, 16 at most: `{"code", "since", "count", "by"}`, `by` being `extension` for its own and `sioul` for what Sioul filed of its calls (a call that stopped, a problem). Never Sioul's others nor another extension's: they name accounts and servers that no manifest grants.
+- **Stamped by Sioul**: the extension's id and version come from this device's record of what was accepted, never from the reply.
+- **What Sioul files without being asked**, for every extension: a call that stopped and a `problem`. An extension that knows nothing of issues needs no change.
+- **An older Sioul** passes over the key in a reply, and sends none in a call.
+
+In Rust, on a reply: `reply.issue("feed-refused", Severity::Error, "the week's feed: HTTP 406")` (`sioul-extension`). Code: `reply::issues`, `engine::issues_said`, `sioul_sync::issues::of_said` and `carried`. Tests: `extensions::tests::an_extension_s_issues_come_out_without_what_the_call_hid`, `issues::tests::an_extension_s_own_issues_are_its_own`.
+
 ## Limits of a call, and how it ends
 
 | Limit | Value |

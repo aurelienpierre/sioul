@@ -35,6 +35,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **What AI agents read** weighs less: the essential of a task, an event or a paper first, and its other details by group, when the agent asks for them ([An AI agent](ai-agent.md)).
 - **The invoices of a long history**, brought by an extension, all get their PDF.
 - **An extension can be tried whole** without an account at its service ([For developers](for-developers.md)).
+- **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.
 - **At rest**, the window and the phone do less work: what is new from another device is read once.
 - **Hardening** of what Sioul writes outside its own folders.
 

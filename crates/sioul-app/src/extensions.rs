@@ -2654,6 +2654,12 @@ pub(crate) fn enable(qt: &QtThread, id: &str) {
     });
 }
 
+/// What an extension turned off or removed had wrong closes, on a thread of its own.
+fn issues_off(id: &str) {
+    let id = id.to_string();
+    crate::spawn_named("extensions", move || crate::issues::during("extension", |issues| issues.off(&id)));
+}
+
 /// Disable: it no longer runs here; its sign-in and its lessons stay.
 pub(crate) fn disable(qt: &QtThread, id: &str) {
     let _ = state::change(&state::path(), |s| {
@@ -2661,6 +2667,7 @@ pub(crate) fn disable(qt: &QtThread, id: &str) {
             i.enabled = false;
         }
     });
+    issues_off(id);
     crate::backend::set_status(qt, say("extension-disabled", &[("name", name_of(id))]));
     show(qt);
 }
@@ -2705,6 +2712,7 @@ pub(crate) fn remove(qt: &QtThread, id: &str, keep: bool) {
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
         };
+        crate::issues::during("extension", |issues| issues.off(&id));
         let installed = state::load(&state::path()).get(&id).cloned();
         let mut taken = true;
         if let Some(installed) = &installed {
@@ -3371,7 +3379,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
     // sets the shared settings give a place, so that it may ask its service only those.
     let memo = state::memo(id);
     let brought = crate::backend::config_read().map(|c| brought_sets(&c.extensions, id)).unwrap_or_default();
-    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted, asked }, french(), Real::new(id, None).removable());
+    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted, issues: &crate::issues::carried(id), asked }, french(), Real::new(id, None).removable());
     keep_log(id, "refresh", &outcome);
     // The data's age: when its last answer came, not when the run began (R2 b).
     let fetched = outcome.answered.unwrap_or_else(now);
@@ -3502,6 +3510,13 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
         }
     };
     drop(running);
+    // Turned off or removed meanwhile: its issues closed then, and none opens after.
+    if state::load(&state::path()).get(id).is_some_and(|i| i.enabled && !i.leaving) {
+        crate::issues::during("extension", |issues| {
+            crate::issues::extension(issues, id, &installed.offer.version, problem.as_deref(), &detail);
+            crate::issues::said_by(issues, id, &installed.offer.version, &outcome, problem.is_none());
+        });
+    }
     // The move from Sioul's own GitHub connector ends once the extension wrote its tasks here.
     if id == sioul_core::github::EXTENSION && brought_tasks.iter().flatten().any(|s| s.read == fetched && s.read > 0) {
         finish_move(qt);
@@ -3677,6 +3692,9 @@ fn signing_in(qt: &QtThread, id: &str, installed: &Installed, choice: Option<Str
             },
         };
         let detail = detail_of(&outcome, own.as_deref());
+        if !outcome.issues.0.is_empty() {
+            crate::issues::during("extension", |issues| crate::issues::said_by(issues, &id, &installed.offer.version, &outcome, false));
+        }
         let _ = state::change(&state::path(), |s| {
             if let Some(i) = s.get_mut(&id) {
                 if signed {

@@ -3021,7 +3021,7 @@ set-ai-general-clients = Connected lately: { $clients }.
 set-ai-client-unnamed = a program without a name
 set-ai-reach-group = What agents reach
 set-ai-reach = Each type of thing
-set-ai-reach-help = Read: an agent lists, searches and reads them. Read and write: it may also add and change them, each change said in Sioul's window with Undo. Off: it does not see them, and a list only says that some things were left out. A type you never set follows the switch below.
+set-ai-reach-help = Read: an agent lists, searches and reads them. Read and write: it may also add and change them, each change said in Sioul's window with Undo. Off: it does not see them, and a list only says that some things were left out. A type you never set follows the switch below. Settings, hours and devices also opens the list of problems: the address of your accounts, the name of your servers and what they answer then go to the agent's provider.
 set-ai-reach-off = Off
 set-ai-reach-read = Read
 set-ai-reach-write = Read and write
@@ -8447,7 +8447,7 @@ phone-card-screening = The call screening on this phone
 phone-card-dnd = Do not disturb on this phone
 phone-card-files = Diagnosis
 phone-files-usb = Let a computer read Sioul's files over USB (for diagnosis)
-phone-files-usb-help = While this is on, anything with adb's access to this phone can read the files Sioul keeps here, such as its settings, lists, mail and logs: a computer you allowed to debug it over USB or Wi-Fi, or an app you gave that access on the phone itself, such as Shizuku. Your passwords, your keys and your health records stay out of reach. Where Sioul keeps its files sealed, they are read through it, in clear, but never your clients' files, and each such read is noted in Android's log; a request Sioul refuses may leave a line there too. This switch belongs to this phone alone and is never shared.
+phone-files-usb-help = While this is on, anything with adb's access to this phone can read the files Sioul keeps here, such as its settings, lists, mail and logs, and the list of problems: a computer you allowed to debug it over USB or Wi-Fi, or an app you gave that access on the phone itself, such as Shizuku. Your passwords, your keys and your health records stay out of reach. Where Sioul keeps its files sealed, they are read through it, in clear, but never your clients' files, and each such read is noted in Android's log; a request Sioul refuses may leave a line there too. This switch belongs to this phone alone and is never shared.
 phone-files-usb-printed = While this is on, anything with adb's access to this phone can read the files Sioul keeps here, sealed ones too, never your passwords, your keys or your health records.
 restricted-picture-title = App info
 restricted-picture-allow = Allow restricted settings
@@ -16364,3 +16364,90 @@ rule-preset-name-reading-starts-day = The day starts when you really woke
 rule-preset-name-short-night-said = A short night is said
 rule-preset-cooking-done-when-meal-starts = When you say « I'm eating » for a meal, here, on the phone or through an agent, a cooking tied to that meal and under way is done. One never started is left as it is: Sioul never guesses that you cooked.
 rule-act-cooked = { $Subject } is done: its meal began.
+
+## Settings ▸ Problems, `sioul issues`, the agents' tool `issues`: what does not work and needs fixing (docs/issues.md, crates/sioul-sync/src/issues.rs, IssuesTab.qml)
+settings-tab-issues = Problems
+settings-about-issues = What does not work and needs fixing, on this device and on your others.
+issues-none = Nothing to look at.
+issues-about = What does not work, on this device and on your others: accounts, servers, sharing, extensions. Each leaves by itself once it works again.
+issues-agents-read = Your agents can read this page.
+issues-agents-read-not = Your agents do not read this page.
+issues-agents-where = Settings for agents
+issues-device-all = All devices
+issues-closed-too = Settled ones too
+issues-copy-report = Copy a report…
+issues-report-title = A report to copy
+issues-report-about = For someone who helps you: no name, no address, no server, no file. Read it before you give it.
+issues-line = { $where }since { $when }, { $count ->
+        [one] once
+       *[other] { $count } times
+    }
+issues-line-closed = { $where }settled { $when }
+issue-none = Nothing to look at.
+issue-other = Something failed: { $code }.
+issue-extension = { $name } reported a problem{ $said ->
+        [none] .
+       *[some] : { $detail }
+    }
+issue-files = { $n ->
+        [one] one file
+       *[other] { $n } files
+    }
+issue-crash = Sioul stopped on an error. Its report is in its log folder.
+issue-error-met = Sioul met an error and went on. Its report is in its log folder.
+issue-link = The sharing folder on { $host } is not up to date with this device: { $why }.
+issue-exchange-stopped = Sharing between your devices stopped before its end.
+issue-newer = Your other devices share “{ $part }” in a newer form than this Sioul reads. Update Sioul on this device.
+issue-device-silent = { $name } has not been heard for a day.
+issue-open = open
+issue-closed-at = settled { $when }
+issue-severity-warning = warning: Sioul goes on and tries again
+issue-severity-error = error: something did not happen
+issue-part-mail = mail
+issue-part-calendars = calendars and tasks
+issue-part-contacts = contacts
+issue-part-files = notes, papers and letters
+issue-part-sharing = sharing between your devices
+issue-part-extension = extension
+issue-part-health = health
+issue-part-sioul = Sioul itself
+issue-field-state = State
+issue-field-severity = Weight
+issue-field-part = Part
+issue-field-tried = Tried
+issue-field-account = Account
+issue-field-login = Signs in as
+issue-field-sign-in = Signs in with
+issue-field-extension = Extension
+issue-field-server = Server
+issue-field-security = Connection
+issue-field-place = Place
+issue-field-request = Request
+issue-field-status = Answer
+issue-field-words = In its own words
+issue-field-detail = Detail
+issue-field-samples = Other answers
+issue-field-first = First seen
+issue-field-last = Last seen
+issue-field-count = Times
+issue-field-touches = Touches
+issue-touches-more = and { $n } more
+issue-field-held = Kept on this device only
+issue-field-retry = Tried again
+issue-retry-yes = by itself
+issue-retry-at = by itself, from { $when }
+issue-retry-no = not by itself
+issue-field-likely = Most likely
+issue-field-sioul = Sioul
+issue-field-process = Program
+issue-field-code = Code
+issue-field-id = Number
+issue-field-private = Details
+issue-private = Left out: what Sioul keeps on this device is not sealed.
+issue-device = { $name }, Sioul { $sioul }
+issue-device-heard = (heard { $when })
+issue-device-older = Its Sioul ({ $sioul }) does not say its problems.
+issue-unread = Its list could not be read.
+issue-at-least = At least { $n } more failures were counted without an entry of their own.
+issues-closed-store = Sioul's data is closed: open Sioul on this phone first.
+issues-no-device = No one device is named “{ $name }”: `sioul devices` lists them.
