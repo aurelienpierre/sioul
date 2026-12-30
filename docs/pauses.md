@@ -37,7 +37,7 @@ Each rule is marked:
 
 ## What you say, and what comes first
 
-What now is for can be changed by what you say in the card « Maintenant » (`qml/NowCard.qml`): « Je mange », « Je travaille » for a length, « Temps libre », « Travail fini », and « C'est trop » at the bar's end. One rule decides what comes first, and the card's "?" says it in these words:
+What now is for can be changed by what you say in the card « Maintenant » (`qml/NowCard.qml`): « Je mange », « Je travaille » for a length, « Temps libre », « Travail fini », and « C'est trop » at the bar's end. One rule decides what comes first, in these words:
 
 > What you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and "Too much" come before everything.
 
@@ -167,7 +167,7 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 
 ## The status line's end
 - Too much has a place of its own at the line's end, never pushed out: what the line holds gives way before it. It keeps its words on a phone; the phone's line is 44 points high, its target as tall. (O)
-- Free time, its end and its choices are in the card « Maintenant », behind the door (`qml/NowCard.qml`): **Free time** in « Vous pouvez dire » (« après le repas » while a meal the person started goes on), and in its first row while it lasts **Come back from free time**, **Keep my usual end (17:00)**, **Nothing at all**. During Free time the card says once who reaches you and that work comes back when you do (GP5, GP16).
+- Free time is a line of the card « Maintenant », behind the door (`qml/NowCard.qml`): « après le repas » as its end while a meal the person started goes on; **Keep my usual end (17:00)** behind « ⇕ »; ended by **Back to the plan**. To hold everyone for once, **Do not disturb** on the same card; for good, Settings ▸ What reaches you ▸ Nothing at all in free time.
 
 ## Do-not-disturb
 The pauses hold Sioul's own notifications on every device (above). Each device also puts its system's do-not-disturb on for itself, where the system lets an application do it, with the exceptions set in the pause's settings; the pause's line says what was silenced and what could not be (`crates/sioul-app/src/dnd.rs`: `can`, `enter`, `leave`). While a pause lasts, only what Sioul turned on is turned off at its end; Sioul's do-not-disturb going off altogether turns the system's own off too, where Sioul can, and a system's own do-not-disturb turned on or off presses Sioul's switch ([do-not-disturb.md](do-not-disturb.md#both-ways)). Asked again unchanged, nothing is redone; what Sioul turned on is kept in its state folder (`dnd.toml`), so that the next start puts right what a crash left.

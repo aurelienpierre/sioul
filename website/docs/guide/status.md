@@ -43,6 +43,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB.
 - **The last connections** ([The connection log](privacy-security.md#the-connection-log)): built, tested with stand-ins only. Not tried yet with real servers nor on a phone.
 - **At rest**, the window and the phone do less work: what is new from another device is read once.
+- **The card Now** is one list of lines: one press says what you are doing or what may reach you, one word ends it, and F8 opens it ([Pauses](pauses.md#what-you-say-about-now)). **Reachable** is gone: **Let everything through** does it, and lets numbers nobody knows ring too ([What reaches you](notifications.md#let-everything-through)). **Fetch mail every minute** is in the menu of the places' refresh button, and only fetches.
+- **The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, and rows can be selected with Shift and the arrows ([First steps](first-steps.md)).
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

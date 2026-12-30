@@ -115,8 +115,8 @@ msgstr "**Je travaille** pendant une heure, deux heures ou jusqu’à ce soir, d
 
 #. item
 #: docs/guide/time-for-you.md:35
-msgid "**I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads \"I'm working, over this time for you\". **Back to the usual hours**, in the first row of the card **Now**, ends it."
-msgstr "**Je travaille** jusqu’à la fin de ce moment est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Je travaille, sur ce temps pour vous ». **Revenir aux heures habituelles**, dans la première rangée de la carte **Maintenant**, y met fin."
+msgid "**I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads \"I'm working, over this time for you\". **Back to the plan**, on its line in the card **Now**, ends it."
+msgstr "**Je travaille** jusqu’à la fin de ce moment est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Je travaille, sur ce temps pour vous ». **Reprendre le plan**, sur sa ligne de la carte **Maintenant**, y met fin."
 
 #. item
 #: docs/guide/time-for-you.md:36

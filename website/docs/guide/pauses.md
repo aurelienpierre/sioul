@@ -12,19 +12,26 @@ Sioul is not an emergency service. It does not watch you, and it acts only when 
 
 ## What you say about now {#what-you-say-about-now}
 
-A click or a tap on the status line's door opens the card **Now**. In order:
+A click or a tap on the status line's door, or ++f8++, opens the card **Now**: one list of lines, each a thing you say. A line not lit says at its right the end it takes ("lunch, until 14:13", "1 h"), and ⇕ when there are other ends or choices. One press says it; the card closes, and the status line says what was done, with **Undo**. A lit line (✓) is what holds now, whoever or whatever turned it on, with at its right the one word that ends it. Nothing else: no title, no sentence, nothing the door already says.
 
-- **Now**: what the time is for, until when, and whether you said it or the plan did ("Meal until 10:42, as you asked."), then what comes next. The way back from what you said is here, and only here: **I've finished** and the other meal instead, during a meal you started; at a meal's time **I'm eating**, **Later** and **Not today**; **I'm getting up** during a nap or a night you said; **Come back from free time**, **Keep my usual end** and **Nothing at all**, in Free time; **Back to the usual hours** after **I'm working**; **Back to today's plan** the day you closed it.
-- **You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm sleeping** (by day a nap, in the evening the night: "nap, until 14:30", "night, until 7:00"; ⇕ for the other, and **Wake up at…** for that night's waking), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done** in work or admin hours, and **Where I stopped…**, one line on where you were, for when you are back. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm.
-- **What reaches you**: As usual, Do not disturb or Reachable, Let everything through, and the rest of [What reaches you](notifications.md#the-button-and-its-card).
+- **I'm eating**: which meal, until when; ⇕ for today's other meals, and at a meal's time **Later** and **Not today**. Lit, **I've finished**; ⇕ **Rather: dinner** ([I'm eating now](health.md#im-eating-now)).
+- **I'm sleeping**, always: by day a nap, in the evening the night ("nap, until 14:30", "night, until 7:00"); ⇕ for the other. Lit, **I'm getting up**.
+- **I'm working**, outside work hours: until the end of this time; ⇕ **1 h**, **2 h**, **Until tonight** ([I'm working](hours.md#work-now)). Lit, **Back to the plan**.
+- **Free time**: until you come back, or after the meal while you eat one you started. Lit, **Back to the plan**; ⇕ **Keep my usual end** when it applies.
+- **Work done**, in work or admin hours. Lit, **Back to the plan**.
+- **Where I stopped…**: one line on where you were, for when you are back.
+- A thin line, with ⚙ at its end, which opens Settings ▸ What reaches you; on a device that does not share the time, it says **On this device only**.
+- **Do not disturb** (1 h), **Let everything through** (15 min) and, while a phone of yours screens calls, **Expecting a call** (1 h): each ⇕ holds the same four ends, **15 min**, **1 h**, **Until 15:55** (the end of the time you are in) and **Until I turn it off**. Lit, **Stop**. Never Do not disturb and Let everything through at once ([What reaches you](notifications.md#the-button-and-its-card)).
+- **Show the held notifications**: on a phone, "Show the 3 held notifications", when it holds some; on a computer, "Show the phone's held notifications", while a phone gives Sioul its notifications. They come back once, without a sound; nothing else changes.
 - On a phone, **Sounds…**, which have no room in its line.
-- At its foot, once: "What you say here holds on all your devices." (or, on a device that does not share the time, that it holds for it alone), and **?** for what comes first.
 
-The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card; Escape closes it and gives the door the focus back. No letter key anywhere.
+During **Too much**, the card holds one line, lit: **Too much**, with **Come back**.
+
+The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card, and F8 opens it from anywhere. In it, ↑ and ↓ go from line to line, Enter or Space says a line with the end shown, → or the Menu key opens its ⇕; Escape closes the ⇕, then the card, and gives the door the focus back. No letter key anywhere. A long press on the door, or the pointer resting on it, shows what reaches you now, in a sentence.
 
 ### What comes first {#what-comes-first}
 
-One rule, which the card's **?** says: what you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and **Too much** come before everything.
+One rule: what you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and **Too much** come before everything.
 
 - **I'm working** said during Free time ends Free time and starts at once; Free time said after **I'm working** ends it for good, and coming back from Free time brings back your hours, not the work you said before.
 - A meal you start fits inside: during it, **I'm working** is not offered (it would change nothing until the meal ends), and **Free time** says it begins after the meal.
@@ -37,7 +44,7 @@ Each rule has its test in Sioul's code, and the developers' notes keep them in o
 
 Say **Free time** in the card **Now** and now is leisure, whatever the hour, until you come back from it.
 
-- **Who reaches you**: your safe senders' calls and messages, their mail shown without a notification, and your Always through people. **Nothing at all** keeps even your safe senders away: this time, in the card's first row while Free time is on; every time, in Settings ▸ What reaches you ▸ **Do not disturb comes on by itself**. Doses, the codes you asked for and the notices of your meals, naps and night still come: Free time rests your work, not your meals nor your sleep. What waits, and what still comes: [What reaches you, by time](notifications.md#by-time).
+- **Who reaches you**: your safe senders' calls and messages, their mail shown without a notification, and your Always through people. To keep even your safe senders away, press **Do not disturb** in the card during Free time; every time, Free time's **Nothing at all**, in Settings ▸ What reaches you ▸ **Do not disturb comes on by itself**. Doses, the codes you asked for and the notices of your meals, naps and night still come: Free time rests your work, not your meals nor your sleep. What waits, and what still comes: [What reaches you, by time](notifications.md#by-time).
 - **What is offered**: the Tasks page shows "Free time" and, under "If you want:", your own leisure items, in the order you made them, eight at most. Nothing to finish, no next step, no timer. Movement and exercise are among them unless you turn **Offer movement and exercise** off in [Settings ▸ Pauses](settings.md#pauses); with **Even days** on (for an illness that limits your energy), they are off unless you turn them on.
 - **A focus session** running stops when you press it, and counts; Sioul offers a line on where you stopped.
 - **The night comes first**: Free time ends by itself when your night begins (or at midnight without one), and a nap in it is a nap.

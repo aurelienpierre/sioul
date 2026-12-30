@@ -62,7 +62,7 @@ Each day of each week is on or off, with one range of hours or several: **+** ad
 
 ## What reaches you {#what-reaches-you}
 
-One page for when each thing reaches you: Sioul decides what gets through, and when; Android's do-not-disturb only decides whether it makes a sound. On top, what holds now in a sentence and the three states (As usual, Do not disturb, Reachable). Then:
+One page for when each thing reaches you: Sioul decides what gets through, and when; Android's do-not-disturb only decides whether it makes a sound. On top, what holds now in a sentence, with **Change…**, which opens the card **Now**. Then:
 
 - **The usual rule**: a sentence per circle (Always through, Your people, Safe, Your contacts, Restricted, Everyone else, Blocked), with how many each holds, and **Start from**: **As Sioul does now**, **Quieter** or **More reachable**.
 - **Your exceptions**: what differs from the usual rule, a sentence each, with **Edit** and **✕**; **Add an exception…** opens one card: **What**, **From whom**, **Where**, **When it reaches you** ([Your exceptions](notifications.md#your-exceptions)).

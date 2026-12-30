@@ -156,7 +156,7 @@ function keepLine() {
 ```
 
 **How the dialog is reached**: `main.qml` makes it the first time it is asked (`askNeed`, which gives the file to a `Loader` with `setSource`, [qt-quick.md](qt-quick.md#made-when-first-needed)); `askNeed("")` asks for the line alone. Three ways lead there:
-- **The card « Maintenant »** (`NowCard.qml`, opened from the status line's door), global to the app: its row `now-stopped`, worded by `new-stopped`, calls `window.askNeed("")` (since 22 December 2026 it is no longer an entry of **New ▾**, which holds data objects alone);
+- **The card « Maintenant »** (`NowCard.qml`, opened from the status line's door), global to the app: its line `now-stopped`, worded by `new-stopped`, calls `window.askNeed("")` (since 22 December 2026 it is no longer an entry of **New ▾**, which holds data objects alone);
 - **the pause to move's notification**, on Linux: its button, worded by `stopped-note` (`crates/sioul-app/src/health.rs`), brings the window up on the same dialog (the kind `"stopped"` in `main.qml`);
 - **a meal's, a nap's or the night's question**, which opens the same dialog with its block (`askNeed(key)`).
 

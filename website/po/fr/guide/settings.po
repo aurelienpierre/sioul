@@ -202,8 +202,8 @@ msgstr "Ce qui vous joint"
 
 #. paragraph
 #: docs/guide/settings.md:65
-msgid "One page for when each thing reaches you: Sioul decides what gets through, and when; Android's do-not-disturb only decides whether it makes a sound. On top, what holds now in a sentence and the three states (As usual, Do not disturb, Reachable). Then:"
-msgstr "Une seule page pour quand chaque chose vous joint : Sioul décide de ce qui passe, et quand ; le « Ne pas déranger » d’Android décide seulement si cela fait du bruit. En haut, ce qui vaut maintenant en une phrase et les trois états (Comme d’habitude, Ne pas déranger, Joignable). Puis :"
+msgid "One page for when each thing reaches you: Sioul decides what gets through, and when; Android's do-not-disturb only decides whether it makes a sound. On top, what holds now in a sentence, with **Change…**, which opens the card **Now**. Then:"
+msgstr "Une seule page pour quand chaque chose vous joint : Sioul décide de ce qui passe, et quand ; le « Ne pas déranger » d’Android décide seulement si cela fait du bruit. En haut, ce qui vaut maintenant en une phrase, avec **Changer…**, qui ouvre la carte **Maintenant**. Puis :"
 
 #. item
 #: docs/guide/settings.md:67

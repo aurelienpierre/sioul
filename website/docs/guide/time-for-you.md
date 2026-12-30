@@ -32,7 +32,7 @@ Set it wide: the time is kept, and when you begin is yours. Sioul never proposes
 It holds as a meal holds. Nothing is refused, and nothing is recorded.
 
 - **I'm working** for an hour, two hours or until tonight, in the card **Now**, stops where a time for you begins. If it runs past it, work comes back after it. During it, these lengths are not offered.
-- **I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads "I'm working, over this time for you". **Back to the usual hours**, in the first row of the card **Now**, ends it.
+- **I'm working** until the end of this time is the one press that goes over it, until it ends: during one it reads "I'm working, over this time for you". **Back to the plan**, on its line in the card **Now**, ends it.
 - **Free time** never moves the end of your work day into a time for you ([Pauses](pauses.md#the-end-of-the-work-day)).
 
 ## One day differs {#one-day-differs}
