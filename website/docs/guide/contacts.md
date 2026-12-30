@@ -62,6 +62,14 @@ On a child's page, once each and in your admin hours, a line says what passes to
 
 **Where they come from.** The first time, Sioul reads the names your agendas and papers already gave: a child's agenda gives that child, and its other parent; a paper "for Odile" gives Odile. A paper with no name, or with yours, is yours. These persons count from then on; a wrong one is changed on its page. Nothing else is written.
 
+### In writing {#in-writing}
+
+On your own page, for whoever would rather write than call: a sheet that says how to communicate with you, and your ready sentences. **Set up…** writes a first version of both into a folder of your notes, to change as you like; nothing is written over. They are ordinary notes, on each of your devices.
+
+- **Sentence ▾**, beside where you write a message, a letter or a text, puts one of your sentences where the cursor is: "Please answer me in writing", "I confirm what we said". Add a sentence by adding a note to the folder.
+- `{name}`, `{email}`, `{to.name}`, `{date}`, `{task}` and `{project}` in a sentence are filled from the message and what it is tied to. What Sioul does not know stays as "…", selected, for you to type.
+- **The sheet** joins a message, under **A paper**, or a letter, as a PDF page made from the note as it is then. When you write to someone for the first time, it comes first in that menu. Sioul never attaches it by itself.
+
 ## A contact {#a-contact}
 
 A contact opens on its card, on the right; on a phone, it takes the page:

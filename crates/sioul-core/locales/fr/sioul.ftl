@@ -17353,7 +17353,6 @@ written-not-there = { $path } n’est pas dans vos notes.
 written-open = Ouvrir
 written-phrase = Formule
 written-phrase-help = Met une de vos formules là où est le curseur.
-written-phrase-command = Insérer une formule…
 written-attach-sheet = Ma fiche
 written-to-fill = À compléter : { $what }.
 written-insert-name = votre nom

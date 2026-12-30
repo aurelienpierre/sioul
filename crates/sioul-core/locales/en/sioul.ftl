@@ -16862,7 +16862,6 @@ written-not-there = { $path } is not in your notes.
 written-open = Open
 written-phrase = Sentence
 written-phrase-help = Puts one of your ready sentences where the cursor is.
-written-phrase-command = Insert a ready sentence…
 written-attach-sheet = How to communicate with me
 written-to-fill = To fill in: { $what }.
 written-insert-name = your name

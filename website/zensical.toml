@@ -185,6 +185,7 @@ nav = [
       { "Persons" = "dev/persons.md" },
       { "Clients and their files" = "dev/clients.md" },
       { "The notes folder" = "dev/notes-folder.md" },
+      { "In writing" = "dev/written-kit.md" },
       { "Virtual Secretary" = "dev/virtual-secretary.md" },
     ] },
     { "Tasks and time" = [

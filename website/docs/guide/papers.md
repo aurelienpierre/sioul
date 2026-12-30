@@ -140,6 +140,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
 
+- **Sentence ▾**, above the text, puts in one of your ready sentences, and **How to communicate with me**, under the attachments, joins your sheet, once you have [set them up](contacts.md#in-writing).
 - **Export** saves the letter and opens its PDF in your PDF reader, to print it or keep a copy elsewhere.
 - **Mark as sent…** asks the day, how it went (post, registered post, by hand, e-mail, an online service) and a tracking number. The letter moves to **Sent**, with the address it left with, and stays as it left; **Back to draft** undoes it.
 - **More ▸ Send through La Poste online** opens La Poste's page for an online registered letter in your browser and the letter's folder beside it, to drop the PDF there. You pay and send on La Poste's site; Sioul sends nothing.

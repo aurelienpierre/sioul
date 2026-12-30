@@ -30,6 +30,10 @@ Read with `yaml-rust2` (real YAML: lists of maps, text on several lines), writte
 - **What is written prints; what is missing comes from the profile at each render.** "Mark as sent" writes out whatever was still taken from it (`letter::written_out`), so a sent letter keeps the address it left with.
 - Placeholders in the body, the greeting, the closing, the subject and the post-scriptum: `{to.name}`, `{to.attention}`, `{from.name}`, `{place}`, `{date}`, `{subject}`, `{our_ref}`, `{your_ref}`; `\{` is a brace; an unknown one prints as typed and is said. No greeting is guessed from a name.
 
+## A page
+
+`shape: page` makes a page rather than a letter: the sender's name and address at its head, the date at the top right, the subject as its title, then the body. No recipient, greeting, closing, room for a signature nor envelope window; the remarks about them are not made. Used by the sheet « How to communicate with me » ([written-kit.md](written-kit.md)). An empty `shape`, or a word this Sioul does not know, is a letter.
+
 ## Country formats
 
 `crates/sioul-core/data/letter-formats/<cc>.toml`, built in, read as the invoices' presets: the paper, the margins, justified or ragged, hyphenated or not, the blocks' places, the words in each language, the address rules, and the window envelopes. No country has a code path of its own. France (A4, one right-hand axis at 112 mm for the date, the recipient and the signature; the body justified and hyphenated) and the United States (US Letter, block format at one inch, ragged right) exist; another country is one more file. The French registered-mail wording and the US address limits (5 lines of 40 characters) are written as choices in their files, to confirm.

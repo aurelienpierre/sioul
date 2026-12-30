@@ -6,6 +6,7 @@
 //! (PhraseButton.qml) and the attachments' menus offer where one writes. Each
 //! verb reads or writes files on the acts' worker (`act_off` "written-kit").
 
+use crate::files::Probe as _;
 use crate::backend::{Shared, config_path, load_config, say, tr};
 use serde_json::{Value, json};
 use sioul_core::config::{Config, SettingValue};
@@ -61,7 +62,7 @@ pub(crate) fn shown(config: &Config, to: &str) -> Value {
 }
 
 fn exists(root: &Path, path: &str, folder: bool) -> bool {
-    if folder { crate::files::metadata(root.join(path)).is_ok_and(|m| m.is_dir()) } else { sioul_core::notes::Listed::at(root, path).is_some_and(|l| l.kind == sioul_core::notes::NoteKind::Text) }
+    if folder { root.join(path).present_dir() } else { sioul_core::notes::Listed::at(root, path).is_some_and(|l| l.kind == sioul_core::notes::NoteKind::Text) }
 }
 
 /// Whether `to` (a mail's recipients as typed) names someone, and none of them, nor their
