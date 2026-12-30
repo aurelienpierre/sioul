@@ -197,6 +197,7 @@ where
     let address = account.address.clone().unwrap_or_default();
     let from = (sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here()), address.clone());
     let domain = address.rsplit_once('@').map_or("localhost", |(_, d)| d).to_string();
+    let signature = sioul_core::mailsign::Block::of(account);
     // Every copy in the folder, listed once (and again after an APPEND whose UID the server did not say).
     let mut listed = if exists == 0 {
         Vec::new()
@@ -225,7 +226,7 @@ where
         if kept.is_none() {
             let date = jiff::Timestamp::now().as_second();
             let (mark, message_id) = (draftserver::mark(&draft.id, rev), draftserver::message_id(&draft.id, rev, &domain));
-            let build = |attached: bool| sioul_core::compose::server_copy(draft, (&from.0, &from.1), date, &mark, &message_id, encrypt, attached, &own);
+            let build = |attached: bool| sioul_core::compose::server_copy(draft, (&from.0, &from.1), date, &mark, &message_id, encrypt, attached, &own, Some(&signature));
             let raw = match build(true) {
                 // Past the server's limit: without its attachments.
                 Ok(Some(raw)) if limits.append_limit.is_some_and(|limit| raw.len() as u64 > limit) => build(false),
@@ -859,10 +860,10 @@ mod tests {
         std::fs::write(&original, sioul_core::pgp::seal_message(b"From: Jane <jane@example.org>\r\nSubject: The lease\r\n\r\nThe clause.\r\n", &[&cert]).unwrap()).unwrap();
         let answer = Draft { id: "answer1".into(), account: "home".into(), to: vec!["jane@example.org".into()], subject: "Re: The lease".into(), body: "Agreed on the clause.".into(), encrypt: false, original: Some(original.clone()), ..Draft::default() };
         assert!(draftserver::wants_encryption(&answer));
-        let raw = sioul_core::compose::server_copy(&answer, ("Me", "me@example.org"), 1, &draftserver::mark("answer1", "r1"), &draftserver::message_id("answer1", "r1", "example.org"), true, true, &[&cert]).unwrap().unwrap();
+        let raw = sioul_core::compose::server_copy(&answer, ("Me", "me@example.org"), 1, &draftserver::mark("answer1", "r1"), &draftserver::message_id("answer1", "r1", "example.org"), true, true, &[&cert], None).unwrap().unwrap();
         let text = String::from_utf8_lossy(&raw);
         assert!(!text.contains("Agreed") && !text.contains("The lease") && text.contains("multipart/encrypted"), "{text}");
-        assert_eq!(sioul_core::compose::server_copy(&answer, ("Me", "me@example.org"), 1, "m", "i@example.org", true, true, &[]).unwrap(), None, "no key of yours: no copy");
+        assert_eq!(sioul_core::compose::server_copy(&answer, ("Me", "me@example.org"), 1, "m", "i@example.org", true, true, &[], None).unwrap(), None, "no key of yours: no copy");
         let _ = std::fs::remove_file(&original);
     }
 
@@ -873,7 +874,7 @@ mod tests {
     fn an_encrypted_drafts_copy_is_encrypted_to_you() {
         let cert = sioul_core::pgp::certificates_in(&sioul_core::pgp::stand_in_key("Me <me@example.org>").unwrap()).remove(0);
         let draft = Draft { id: "sealed1".into(), account: "home".into(), to: vec!["jane@example.org".into()], bcc: vec!["sam@example.net".into()], subject: "Medical results".into(), body: "The secret clause.".into(), encrypt: true, ..Draft::default() };
-        let raw = sioul_core::compose::server_copy(&draft, ("Me", "me@example.org"), 1_790_000_000, &draftserver::mark("sealed1", "r1"), &draftserver::message_id("sealed1", "r1", "example.org"), true, true, &[&cert]).unwrap().unwrap();
+        let raw = sioul_core::compose::server_copy(&draft, ("Me", "me@example.org"), 1_790_000_000, &draftserver::mark("sealed1", "r1"), &draftserver::message_id("sealed1", "r1", "example.org"), true, true, &[&cert], None).unwrap().unwrap();
         let text = String::from_utf8_lossy(&raw);
         assert!(!text.contains("secret clause") && !text.contains("Medical") && !text.contains("sam@example.net"), "{text}");
         assert!(text.contains("multipart/encrypted") && text.contains("Subject: ...") && text.contains("jane@example.org"), "{text}");

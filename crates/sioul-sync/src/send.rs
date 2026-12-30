@@ -335,7 +335,7 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
     } else {
         None
     };
-    compose::build_with(draft, (&name, &from_address), tr, date, protection.as_mut(), autocrypt.as_deref(), original.as_deref()).map_err(|e| match card.and_then(|c| c.failure()) {
+    compose::build_with(draft, (&name, &from_address), tr, date, protection.as_mut(), autocrypt.as_deref(), original.as_deref(), Some(&sioul_core::mailsign::Block::of(account))).map_err(|e| match card.and_then(|c| c.failure()) {
         Some(failure) => BuildError::Card(failure),
         None => BuildError::Other(SyncError::Message(e)),
     })

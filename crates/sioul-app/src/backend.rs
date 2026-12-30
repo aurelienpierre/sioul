@@ -672,9 +672,17 @@ pub mod qobject {
         #[qinvokable]
         fn source(self: &Sioul, key: &QString) -> QString;
 
-        /// Your name as recipients see it, and your signature.
+        /// The form « Name and signature » of an address (`signatures::call`):
+        /// "form" (`args` the address's id), "photo" or "logo" (a file chosen,
+        /// its address), "save" (the form, as JSON): a ticket now, the answer
+        /// by `signature_answered`, made off the window's thread.
         #[qinvokable]
-        fn set_writing(self: Pin<&mut Sioul>, id: &QString, name: &QString, signature: &QString);
+        fn signature_call(self: &Sioul, action: &QString, args: &QString) -> i32;
+
+        /// That form's preview, {"html", "problem"}: made of its words and
+        /// the pictures it holds, no file read.
+        #[qinvokable]
+        fn signature_preview(self: &Sioul, form: &QString) -> QString;
 
         /// For development and documentation: the folder in `SIOUL_GRAB`, where
         /// the window saves each page as an image before quitting; empty otherwise.
@@ -4267,6 +4275,10 @@ pub mod qobject {
         /// A bookmarks' call answered (`bookmarks_call`): its ticket and its answer.
         #[qsignal]
         fn bookmarks_answered(self: Pin<&mut Sioul>, ticket: i32, answer: QString);
+
+        /// The signature's form answered (`signature_call`): its ticket and its answer.
+        #[qsignal]
+        fn signature_answered(self: Pin<&mut Sioul>, ticket: i32, answer: QString);
 
         /// One page of the mailbox, as JSON (`mail::page_texts`): its rows from
         /// `start`, whether more follow; sent only when it changed (§6).
@@ -9421,14 +9433,12 @@ impl qobject::Sioul {
         QString::from(&mail::source(&key.to_string()))
     }
 
-    fn set_writing(mut self: Pin<&mut Self>, id: &QString, name: &QString, signature: &QString) {
-        let id = id.to_string();
-        let line = match config::set_writing(&config_path(), &id, &name.to_string(), &signature.to_string()) {
-            Ok(()) => say("ui-writing-saved", &[("id", id)]),
-            Err(e) => e,
-        };
-        self.as_mut().set_status(QString::from(&line));
-        show(&self.qt_thread(), &self.shared());
+    fn signature_call(&self, action: &QString, args: &QString) -> i32 {
+        crate::signatures::call(&self.qt_thread(), &self.shared(), &action.to_string(), &args.to_string())
+    }
+
+    fn signature_preview(&self, form: &QString) -> QString {
+        QString::from(&crate::signatures::preview(&form.to_string()))
     }
 
     fn grab_folder(&self) -> QString {

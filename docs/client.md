@@ -47,7 +47,7 @@ A full client must not bring back the inbox that screams. These rules come befor
 | Cc, Bcc, sender account | one step | folded in the writing window ("Cc, Bcc"); the account follows the message answered |
 | Attachments when writing | in view | "Attach", and dropping files on the window |
 | Drafts | in view | saved as you type; listed in Drafts |
-| Signature | settings | per account, in Markdown; « From » changed in the window or by `update_draft` (its body unchanged) swaps it for the new account's, unless it was edited (`Draft::signature_swapped`, test `compose::tests::the_signature_follows_the_address_it_leaves_from`) |
+| Signature | settings | per account: words in Markdown, a photo, a logo, links ("Your signature", below); a line under the text says it goes there, with "No signature for this message" and "Write it in the text" |
 | Filters (rules): conditions on new mail, then what is done on its server | settings | Mail ▸ ⚙, **Filters**: one list for every address, each filter in a sentence ("Filters", below) |
 | Send later, read receipts, templates | later | |
 
@@ -113,9 +113,21 @@ From 3 on, a server is taken only when it shows its own certificate. The server 
 
 ### Writing, as built
 - **Line breaks are kept**: a new line in the text is a new line in the mail, as in a chat; a blank line starts a paragraph.
-- **The signature** (Accounts, "Name and signature…") is put below the text when the draft starts, after the usual "-- " line, so you see and can change what goes out. Your name there is the one recipients see.
+- **The signature** (Accounts, "Name and signature…") goes below the text when the message leaves ("Your signature", below). Your name there is the one recipients see.
 - **What you answer stays out of the way**: the window says "Below your text: Jane's message of …, quoted"; the quote is added when the message leaves. A draft keeps its own copy of the message it answers, so archiving or deleting that message meanwhile changes nothing.
 - **Drafts live on your devices**, saved as you type, listed under "Drafts" while there are some, carried between your devices by the sharing; a copy of each goes to its account's Drafts folder on the server, for other mail programs (below, "Drafts on the server").
+
+### Your signature
+Built 30 December 2026 (`sioul_core::mailsign`; the form: `signatures.rs`, `SignatureForm.qml`). An address's signature is its words in Markdown, a photo beside them, links and a logo below them, all kept with the account (`signature`, `signature_photo`, `signature_logo`, `signature_links`, `signature_pictures_in_replies`).
+- **Drawn below the text at Send, never typed in the draft**: a draft only says that it goes there (`Draft::signature_below`), and `compose::build_with` writes the block of the address it leaves from, above the message quoted. Another « From » therefore changes no word. The writing window's Preview draws it, and a line under the text says "Below your text: your signature", with "No signature for this message" and "Write it in the text" (its words and links typed at the end, its pictures left out). A draft from before, or one whose signature was typed, keeps it in its text, and « From » swaps it as before (`Draft::signature_swapped`).
+- **What leaves**: a plain version (the line "-- ", the words, each link with its address) and HTML of a few inline styles, a layout table only when there is a photo, since Outlook's drawing sets nothing else side by side. The pictures are parts of the message (`multipart/related`, `cid:`), never an address to fetch: a signature tells nobody when it is read. `compose::checked` looks at the message once more before it leaves, and refuses one that would fetch anything.
+- **Pictures go with new messages and forwards**, and with replies only when the form says so ("Pictures in replies too"): never with an invitation or its cancellation.
+- **A picture is made anew** (`mailsign::pictures`, on every device in Rust): told by its first bytes (PNG, JPEG, WebP, GIF), 20 MB and 64 million pixels at most, its orientation applied and its colours turned into sRGB, made small (at most 96 × 96 drawn for a photo, 200 × 72 for a logo, kept at twice that), written again from its pixels in 32 KB at most. Nothing else of the file stays: no position, camera, date nor comment.
+- **Kept** in `<data>/signatures/`, each picture named by its content, carried between devices with the settings (`share::SIGNATURES`). One that has not arrived yet is said in the form and under the text, and the message leaves without it.
+- **A link** is a web address, an e-mail address or a phone number (`mailsign::address_of`); its words, left empty, are the site's name.
+- **Every device should run the same Sioul**: an older one passes over `signature_below`, and sends such a draft without a signature.
+- **A very short message with pictures** may look like spam to some filters (SpamAssassin's `HTML_IMAGE_ONLY` rules count the text beside the pictures): small pictures, and none in replies unless asked, keep it low.
+- Tests: `mailsign::tests`, `compose::tests`, `signatures::tests`, `an_account_s_signature_is_read_and_written` (MCP), `tst_signatureform.qml`, `tst_compose.qml`.
 
 ### Drafts on the server
 Decided 27 November 2026 (the owner's yes to old B6): Sioul saves drafts to the server's Drafts folder over IMAP, as every mail program does, so other mail programs see them. Code: `crates/sioul-core/src/draftserver.rs` (the rules, the state), `compose::server_copy` (the copy), `crates/sioul-sync/src/draftserver.rs` (the round), `fetch::drafts_round`.

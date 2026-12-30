@@ -2895,6 +2895,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-encoder"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0370574b86f7eca156b9f298392b5e69a23f8c86f3f865add60bbc2e79467a6"
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5102,18 +5108,22 @@ dependencies = [
  "flate2",
  "fluent-bundle",
  "fluent-syntax",
+ "gif",
  "hayro-syntax",
  "hkdf",
  "hmac 0.12.1",
  "html5ever",
  "hypher",
  "icu_normalizer",
+ "image-webp",
  "jiff",
+ "jpeg-encoder",
  "krilla",
  "libc",
  "lopdf",
  "mail-builder",
  "mail-parser",
+ "png",
  "psl",
  "pulldown-cmark",
  "qrcodegen",
@@ -5138,6 +5148,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "yaml-rust2",
  "zeroize",
+ "zune-jpeg",
 ]
 
 [[package]]

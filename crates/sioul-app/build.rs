@@ -320,6 +320,7 @@ fn main() {
         // PDF forms filled, and a signature drawn (docs/pdf-forms.md).
         "qml/PdfFormDialog.qml",
         "qml/SignaturePad.qml",
+        "qml/SignatureForm.qml",
         "qml/PersonChooser.qml",
         // Whose an agenda is: its line in Agenda ⚙ and the forms that make a calendar; the form that makes one.
         "qml/WhoseFields.qml",

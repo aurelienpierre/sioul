@@ -748,6 +748,7 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 | `dropped` | read and written | For a forward: the original's attachments left out. |
 | `sign` | read and written | Signed with the person's OpenPGP key when sent. |
 | `encrypt` | read and written | An answer to encrypted mail stays encrypted: turning it off there is refused. |
+| `signature_below` | read and written | The signature of the address it leaves from goes below the text at Send ([client.md](client.md#your-signature)); false for a message without one, or with one typed in `body`. |
 | `links` | read and written | Each open to agents, as `draft_message` takes them. |
 | `for_task` | read only | Set by a task's own Write… |
 | `invoice` | read only | Set by an invoice's Write the mail. |

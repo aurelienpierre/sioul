@@ -65,12 +65,24 @@ On its card, **Settings for this address**, folded until you open it:
 Always in view below it:
 
 - **Priority**: *More important*, *Normal* or *Less important*. See [the Porch](porch.md#some-addresses-first-others-last).
-- **Name and signature…**: your name, as recipients see it, and your signature, in Markdown.
+- **Name and signature…**: your name, as recipients see it, and [your signature](#your-signature).
 - **Its colour**, once you have more than one address: one of eight for the square that marks its mail in [All addresses](mail.md#all-addresses), or **As its rank gives it**. Your other devices draw the same.
 
 Then **Server and folders**, folded: the server, the name under which your provider records its checks of senders (**Sender checks**, learned from your mail), and where its mail is kept on this device.
 
 Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it.
+
+### Your signature {#your-signature}
+
+**Name and signature…**, on an address's card, holds what goes below everything you write from it. Its words are in Markdown. **Photo, logo and links** unfolds the rest, and the preview below shows the signature as it leaves:
+
+- **Photo** goes beside the words, **Logo** below them: a PNG, JPEG, WebP or GIF picture under 20 MB. Sioul makes it small, and writes it again without what a camera adds to it: the place, the date, the device.
+- **Links** have words and an address: a web page, an e-mail address or a phone number. Words left empty are the site's name.
+- **Pictures in replies too**: unless you tick it, your photo and logo go with new messages and forwards only, and your answers stay light.
+
+The pictures travel inside the message: nothing is fetched when someone reads it, and nobody learns when they did. Your other devices get the same signature; update Sioul on all of them, since an older version sends without it.
+
+A message of a few words with pictures can look like advertising to some spam filters. For a first message to someone, a line or two more helps.
 
 ### What did not reach its server {#what-did-not-reach-its-server}
 

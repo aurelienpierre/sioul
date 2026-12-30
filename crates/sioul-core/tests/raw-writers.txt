@@ -1540,3 +1540,7 @@ sioul-sync/src/hours.rs	save	1	crate::files::write(Self::path(state), text)
 # sioul-sync/src/bound.rs: the servers each secret of this device was given for (TOML in Sioul's state, never shared) and the mark that the once-per-device binding ran, written whole (files::write_whole: private from its creation, put on the disk, then moved): no calendar's item. The door of events' writers (vdir::write_item…) holds calendars' items only.
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(path, &temporary, text)
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(&mark, &mark.with_extension("new")
+
+# sioul-core/src/mailsign/mod.rs: a signature's picture, by its content's name, kept or let go (data/signatures): no item.
+sioul-core/src/mailsign/mod.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
+sioul-core/src/mailsign/mod.rs	let_go	1	crate::files::remove_file(folder.join(name))

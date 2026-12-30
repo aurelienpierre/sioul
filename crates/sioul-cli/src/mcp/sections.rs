@@ -157,6 +157,40 @@ fn forged_folder(s: &Session, file: &toml::Value, key: &str, value: &Value) -> R
     }
 }
 
+/// A mail account's signature as the window's form keeps it: its photo and
+/// logo (`account.<id>.signature_photo`, `signature_logo`) given as a picture
+/// file an agent may attach (`drafts::attachable`), made small and clean
+/// (`mailsign::pictures`), written by its kept name; one kept already by its
+/// name; "" or null for none. Its links, each "Site <https://example.org>",
+/// checked (`mailsign::Link::read`). A picture let go stays kept: the
+/// change's Undo names it again.
+fn signature_part(s: &Session, key: &str, value: &Value) -> Result<Option<Value>, String> {
+    use sioul_core::mailsign;
+    let Some((_, part)) = key.strip_prefix("account.").and_then(|rest| rest.rsplit_once('.')) else { return Ok(None) };
+    if part == "signature_links" {
+        let Some(links) = value.as_array() else { return Ok(None) };
+        let read = |link: &Value| {
+            let text = link.as_str().unwrap_or_default();
+            mailsign::Link::read(text).map(|l| Value::String(l.written())).ok_or_else(|| format!("{} Nothing was changed.", s.say("signature-link-unread", &[("address", one_line(text))])))
+        };
+        if links.len() > mailsign::MOST_LINKS {
+            return Err(format!("A signature holds {} links at most. Nothing was changed.", mailsign::MOST_LINKS));
+        }
+        return links.iter().map(read).collect::<Result<Vec<Value>, String>>().map(|links| Some(Value::Array(links)));
+    }
+    let Some(place) = part.strip_prefix("signature_").and_then(mailsign::Place::parse) else { return Ok(None) };
+    let Some(given) = value.as_str().map(str::trim).filter(|t| !t.is_empty()) else { return Ok(None) };
+    let folder = mailsign::folder();
+    if mailsign::kept(&folder, given).is_some() {
+        return Ok(None);
+    }
+    let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    let file = super::drafts::attachable(s, &consent, Path::new(given)).map_err(|why| format!("{why} Nothing was changed."))?;
+    let picture = mailsign::pictures::from_file(&file, place).map_err(|refused| format!("{} Nothing was changed.", s.say(refused.message(), &[])))?;
+    mailsign::keep(&folder, &picture).map(|name| Some(Value::String(name)))
+}
+
 /// Once a mail account's folder for forged mail is written, the folders kept
 /// here take its role at once, as Sioul's own choice does
 /// (`mailbox::mark_forged`).
@@ -649,6 +683,12 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
         }
         if let Some(server_name) = forged_folder(s, &file, key, value)? {
             *value = server_name;
+        }
+    }
+    // Last, everything else allowed: a signature's picture is made and kept here, then named.
+    for (key, value) in &mut given {
+        if let Some(kept) = signature_part(s, key, value)? {
+            *value = kept;
         }
     }
     Ok(given)

@@ -588,17 +588,16 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
 
 /// Where a meeting's messages go out from: the account of yours that sends
 /// mail from the organizer's own address (iMIP, RFC 6047 §3: the message is
-/// from the organizer), its id and signature; none (`""`) when no account
+/// from the organizer), its id; none (`""`) when no account
 /// sends from it, and then the outbox says so on the event's card and waits
 /// (`outbox::send_due`).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Sending {
     pub account: String,
-    pub signature: Option<String>,
 }
 
 pub(crate) fn sending_account(_calendar: &Collection, organizer: &str) -> Result<Sending, String> {
-    Ok(crate::outbox::account_for(organizer).map(|a| Sending { account: a.id.clone(), signature: a.signature.clone() }).unwrap_or_default())
+    Ok(crate::outbox::account_for(organizer).map(|a| Sending { account: a.id.clone() }).unwrap_or_default())
 }
 
 /// A message for `to` carrying `ics` (iMIP, RFC 6047), its words by `cancel`
@@ -606,7 +605,7 @@ pub(crate) fn sending_account(_calendar: &Collection, organizer: &str) -> Result
 /// the change's Undo is no longer offered (the owner's word of 26 November
 /// 2026: no draft to find), never in Mail's Drafts.
 fn draft(account: &Sending, to: &[Guest], text: &str, ics: String, cancel: bool) -> Draft {
-    crate::outbox::queued(organizer::draft(&account.account, account.signature.as_deref(), to, text, ics, cancel, tr()))
+    crate::outbox::queued(organizer::draft(&account.account, to, text, ics, cancel, tr()))
 }
 
 /// The drafts a plan asks for, for the guests told by drafts
@@ -628,7 +627,7 @@ fn drafts_of(plan: &Plan) -> Result<Vec<Draft>, String> {
         let to: Vec<String> = drafted.iter().map(|g| g.address.clone()).collect();
         let gone = || tr().text("agenda-gone", None);
         out.push(match plan.says {
-            Says::TimeCancelled(start) => crate::outbox::queued(organizer::time_draft(&account.account, account.signature.as_deref(), &drafted, organizer::cancel_time(before, start, &to, &sioul_core::zone::current()).ok_or_else(gone)?, tr())),
+            Says::TimeCancelled(start) => crate::outbox::queued(organizer::time_draft(&account.account, &drafted, organizer::cancel_time(before, start, &to, &sioul_core::zone::current()).ok_or_else(gone)?, tr())),
             _ => draft(&account, &drafted, before, organizer::cancel(before, &to, true).ok_or_else(gone)?, true),
         });
         return Ok(out);
@@ -2236,7 +2235,7 @@ mod tests {
         let path = here.calendar.dir.join("before.ics");
         let text = planning("made-before-1", "ORGANIZER;CN=Camille:mailto:camille.before@example.org\r\nATTENDEE;CN=Anne;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\n");
         vdir::store_item(&path, &text).unwrap();
-        let old = sioul_core::organizer::draft("made-before", None, &anne(), &text, sioul_core::organizer::request(&text).unwrap(), false, tr());
+        let old = sioul_core::organizer::draft("made-before", &anne(), &text, sioul_core::organizer::request(&text).unwrap(), false, tr());
         old.save().unwrap();
         let now = sioul_core::zone::now().timestamp().as_second();
         assert!(pass("made-before-1", now + 600, None).1.is_empty(), "nothing sent by itself");
@@ -2261,7 +2260,7 @@ mod tests {
         // Anne asked to every time, Bob to one alone: two messages.
         let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:now-kept-1\r\nDTSTAMP:20991101T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Weekly\r\nORGANIZER;CN=Camille:mailto:camille.nowkept@example.org\r\nATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:now-kept-1\r\nRECURRENCE-ID:20991117T090000Z\r\nDTSTAMP:20991101T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991117T090000Z\r\nDTEND:20991117T100000Z\r\nSUMMARY:Weekly\r\nORGANIZER;CN=Camille:mailto:camille.nowkept@example.org\r\nATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\nATTENDEE;CN=Bob;SCHEDULE-AGENT=CLIENT:mailto:bob@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         vdir::store_item(&path, text).unwrap();
-        let old = sioul_core::organizer::draft("now-kept", None, &anne(), text, sioul_core::organizer::request(text).unwrap(), false, tr());
+        let old = sioul_core::organizer::draft("now-kept", &anne(), text, sioul_core::organizer::request(text).unwrap(), false, tr());
         old.save().unwrap();
         let in_outbox = || Draft::outbox_all().into_iter().filter(|d| d.calendar.as_deref().is_some_and(|c| c.contains("UID:now-kept-1"))).count();
         let failed = Err(tr().text("invite-send-now-failed", None));

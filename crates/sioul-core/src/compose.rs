@@ -18,6 +18,7 @@
 use crate::files::Probe as _;
 use crate::config::data_dir;
 use crate::i18n::{self, Translator};
+use crate::mailsign::Block as Signature;
 use crate::reading;
 use mail_builder::MessageBuilder;
 use mail_parser::{Address, MessageParser};
@@ -75,6 +76,13 @@ pub struct Draft {
     /// Encrypted to every recipient's key.
     #[serde(default)]
     pub encrypt: bool,
+    /// The signature of the address it leaves from goes below your text, drawn
+    /// when the message is built (`mailsign::Block`), never typed in `body`. A
+    /// draft written before 30 December 2026 has it typed in its text and no
+    /// such key: it leaves as it is. An older Sioul leaves the key out and
+    /// sends the draft without the signature.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub signature_below: bool,
     /// What it belongs with: a task, an event, a note (`links`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
@@ -282,17 +290,10 @@ impl Draft {
         self.to.iter().chain(&self.cc).chain(&self.bcc).filter_map(|r| address_of(r)).collect()
     }
 
-    /// Puts the account's signature below the text, once, after the usual "-- " line.
-    pub fn add_signature(&mut self, signature: Option<&str>) {
-        let Some(signature) = signature.map(str::trim).filter(|s| !s.is_empty()) else { return };
-        if !self.body.contains(signature) {
-            self.body = format!("{}\n\n{SIGNATURE_LINE}\n{signature}", self.body.trim_end());
-        }
-    }
-
-    /// The text with the signature of the address it leaves from now: when
-    /// « From » changes, the signature `before` put below the text (after
-    /// the "-- " line, `add_signature`) gives way to `after`'s, or goes when
+    /// For a signature typed in the text (« Write it in the text », a draft
+    /// written before `signature_below`): the text with the signature of the
+    /// address it leaves from now. When « From » changes, the signature
+    /// `before` at the end of the text (after the "-- " line) gives way to `after`'s, or goes when
     /// the new address has none; a text whose signature was changed or
     /// typed after by hand is left as it is; a text that had none (the
     /// address before had none) gets the new address's.
@@ -1226,7 +1227,7 @@ fn local_source(src: &str) -> bool {
     !scheme && !lower.starts_with("//")
 }
 
-fn escape_attribute(text: &str) -> String {
+pub(crate) fn escape_attribute(text: &str) -> String {
     escape(text).replace('"', "&quot;")
 }
 
@@ -1253,11 +1254,12 @@ pub struct Apart {
 }
 
 /// The message as it goes out, from a draft: your text, then what it quotes or
-/// forwards, the attachments, the thread. `from` is the account's name and address.
-pub fn build(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64) -> Result<Outgoing, String> {
+/// forwards, the attachments, the thread. `from` is the account's name and
+/// address, `signature` its signature, for a draft that has it below its text.
+pub fn build(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64, signature: Option<&Signature>) -> Result<Outgoing, String> {
     // An encrypted original is never quoted unprotected.
     let original = draft.original_here().and_then(|path| crate::filelock::read_whole(&path).ok()).filter(|raw| !crate::pgp::is_encrypted(raw));
-    build_with(draft, from, tr, date, None, None, original.as_deref())
+    build_with(draft, from, tr, date, None, None, original.as_deref(), signature)
 }
 
 /// The copy of a draft kept in its account's Drafts folder for other mail
@@ -1266,14 +1268,15 @@ pub fn build(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64) -> R
 /// all, nor a file this device does not hold), the recipients (Bcc too, as
 /// mail programs keep a draft's), the subject and the thread, marked as
 /// Sioul's with its id and version (`mark`, in `draftserver::HEADER`;
-/// `message_id`, without its angle brackets). Never the message it answers
+/// `message_id`, without its angle brackets), with the signature as it would
+/// leave (`signature`). Never the message it answers
 /// or forwards, which goes at Send. With `encrypt`
 /// (`draftserver::wants_encryption`), it is encrypted to `own` (your
 /// certificates), its subject and Bcc inside it and "..." as the outer
 /// subject (protected headers); none when `own` is empty: nothing of it lies
 /// on a server in clear.
 #[allow(clippy::too_many_arguments)]
-pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, message_id: &str, encrypt: bool, attached: bool, own: &[&sequoia_openpgp::Cert]) -> Result<Option<Vec<u8>>, String> {
+pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, message_id: &str, encrypt: bool, attached: bool, own: &[&sequoia_openpgp::Cert], signature: Option<&Signature>) -> Result<Option<Vec<u8>>, String> {
     use mail_builder::headers::content_type::ContentType;
     use mail_builder::headers::raw::Raw;
     use mail_builder::mime::MimePart;
@@ -1281,8 +1284,11 @@ pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, mes
         return Ok(None);
     }
     // As it would leave: no path of this computer (`mail_html`, `mail_text`), another mail program may send it.
-    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}</body></html>", mail_html(&draft.body));
-    let alternative = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", mail_text(&draft.body)), MimePart::new("text/html", html)]);
+    let signed = signature.and_then(|block| block.leaving(draft, message_id)).unwrap_or_default();
+    let html = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>{}{}</body></html>", mail_html(&draft.body), signed.html);
+    checked(&html, &signed.pictures.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>())?;
+    let html = with_pictures(MimePart::new("text/html", html), signature_parts(signed.pictures));
+    let alternative = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", above_signature(mail_text(&draft.body), &signed.text)), html]);
     let held: Vec<&PathBuf> = draft.attachments.iter().filter(|p| p.present_file()).collect();
     let size: u64 = held.iter().filter_map(|p| crate::files::metadata(p).ok()).map(|m| m.len()).sum();
     let mut files = Vec::new();
@@ -1367,8 +1373,11 @@ pub struct Protection<'a> {
 /// the signature then inside. `autocrypt` is your Autocrypt header's value.
 /// `original`: the message answered or forwarded as it reads (opened in
 /// memory when it came encrypted), quoted below the text, a forward's
-/// attachments taken from it; none, nothing of it goes.
-pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64, protection: Option<&mut Protection>, autocrypt: Option<&str>, original: Option<&[u8]>) -> Result<Outgoing, String> {
+/// attachments taken from it; none, nothing of it goes. `signature`: the
+/// signature of the account it leaves from, drawn between your text and the
+/// message quoted when the draft says so (`Draft::signature_below`).
+#[allow(clippy::too_many_arguments)]
+pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64, protection: Option<&mut Protection>, autocrypt: Option<&str>, original: Option<&[u8]>, signature: Option<&Signature>) -> Result<Outgoing, String> {
     use mail_builder::headers::content_type::ContentType;
     use mail_builder::mime::MimePart;
     let recipients = draft.recipients();
@@ -1377,7 +1386,10 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     }
     let quote = original.and_then(|raw| quote(raw, draft.kind, tr));
     // Your text as it leaves, in both versions: no path of this computer (`mail_html`, `mail_text`).
-    let (body_text, html_text) = (mail_text(&draft.body), mail_html(&draft.body));
+    let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
+    // The signature between your text and what is quoted; its pictures' Content-IDs are this message's own.
+    let signed = signature.and_then(|block| block.leaving(draft, &format!("{}@{domain}", new_id()))).unwrap_or_default();
+    let (body_text, html_text) = (above_signature(mail_text(&draft.body), &signed.text), format!("{}{}", mail_html(&draft.body), signed.html));
     let (text, html) = match &quote {
         Some(q) => (format!("{}\n\n{}", body_text.trim_end(), q.text), format!("{html_text}\n{}", q.html)),
         None => (body_text, html_text),
@@ -1390,15 +1402,16 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
         true => MimePart::new(ContentType::new(kind).attribute("charset", "utf-8"), quoted_printable(&body)).transfer_encoding("quoted-printable"),
         false => MimePart::new(kind, body),
     };
-    // A forward's pictures beside its HTML, which names them (RFC 2387: the HTML first, the root).
-    let html_part = match quote.as_ref().map(|q| q.pictures.as_slice()).filter(|pictures| !pictures.is_empty()) {
-        None => text_part("text/html", html),
-        Some(pictures) => {
-            let mut related = vec![text_part("text/html", html)];
-            related.extend(pictures.iter().map(|picture| MimePart::new(picture.kind, picture.bytes.clone()).inline().cid(picture.id.clone())));
-            MimePart::new(ContentType::new("multipart/related").attribute("type", "text/html"), related)
-        }
-    };
+    // The signature's pictures and a forward's beside its HTML, which names them.
+    let quoted = quote.map(|q| q.pictures).unwrap_or_default();
+    checked(&html, &signed.pictures.iter().map(|(id, _)| id.as_str()).chain(quoted.iter().map(|p| p.id.as_str())).collect::<Vec<_>>()).map_err(|what| {
+        let mut args = i18n::args();
+        args.set("what", what);
+        tr.text("compose-must-not-leave", Some(&args))
+    })?;
+    let mut pictures = signature_parts(signed.pictures);
+    pictures.extend(quoted.into_iter().map(|picture| MimePart::new(picture.kind, picture.bytes).inline().cid(picture.id)));
+    let html_part = with_pictures(text_part("text/html", html), pictures);
     let mut parts = vec![text_part("text/plain", text), html_part];
     // An invitation, as calendars read it (RFC 6047 §2.4): its part beside the text, its
     // method said, the same as the METHOD it holds; and a copy of it attached as invite.ics,
@@ -1469,7 +1482,6 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
         }
         _ => vec![inner],
     };
-    let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
     // One Message-ID for every copy: it is one message, which threads as one.
     let message_id = format!("{}@{domain}", new_id());
     let to: Vec<(String, String)> = draft.to.iter().filter_map(|e| Some((name_of(e), address_of(e)?))).collect();
@@ -1508,6 +1520,104 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     // To and Cc alone get the message; each Bcc recipient, their own copy.
     let to_and_cc = to.iter().chain(&cc).map(|(_, address)| address.clone()).collect();
     Ok(Outgoing { raw, from: from.1.to_string(), recipients: if to_and_cc_go { to_and_cc } else { Vec::new() }, apart })
+}
+
+/// Your text above the signature's own lines (`signed`, "" for none).
+fn above_signature(text: String, signed: &str) -> String {
+    match (signed.is_empty(), text.trim().is_empty()) {
+        (true, _) => text,
+        (false, true) => format!("\n{signed}"),
+        (false, false) => format!("{}\n\n{signed}", text.trim_end()),
+    }
+}
+
+/// The signature's pictures as parts, each under a name that says nothing:
+/// never the one its file had on your computer.
+fn signature_parts(pictures: Vec<(String, crate::mailsign::Picture)>) -> Vec<mail_builder::mime::MimePart<'static>> {
+    use mail_builder::headers::content_type::ContentType;
+    use mail_builder::mime::MimePart;
+    pictures
+        .into_iter()
+        .enumerate()
+        .map(|(i, (id, picture))| MimePart::new(picture.kind(), picture.bytes.clone()).header("Content-Disposition", ContentType::new("inline").attribute("filename", format!("image-{}.{}", i + 1, picture.extension))).cid(id))
+        .collect()
+}
+
+/// A message's HTML with the pictures it names beside it (RFC 2387: the
+/// HTML first, the root); without any, the HTML alone.
+fn with_pictures<'x>(html: mail_builder::mime::MimePart<'x>, pictures: Vec<mail_builder::mime::MimePart<'x>>) -> mail_builder::mime::MimePart<'x> {
+    use mail_builder::headers::content_type::ContentType;
+    use mail_builder::mime::MimePart;
+    if pictures.is_empty() {
+        return html;
+    }
+    let related = std::iter::once(html).chain(pictures).collect::<Vec<_>>();
+    MimePart::new(ContentType::new("multipart/related").attribute("type", "text/html"), related)
+}
+
+/// The last look at a message's HTML before it leaves: it fetches nothing
+/// and names nothing of this computer. Every picture is a part of this very
+/// message (`parts`, their Content-IDs) or written in it, no style nor
+/// attribute names an address to fetch, no element brings another document,
+/// and no link leads to a file. What `mail_html`, `reading` and `mailsign`
+/// write never fails it: it stands for a mistake of a later change, and the
+/// message then stays here. The error names what was found.
+fn checked(html: &str, parts: &[&str]) -> Result<(), String> {
+    const NEVER: &[&str] = &["script", "style", "link", "iframe", "frame", "object", "embed", "form", "base", "svg", "video", "audio", "source"];
+    let refused = |what: &str| Err(what.to_string());
+    for (at, _) in html.match_indices('<') {
+        let rest = &html[at + 1..];
+        let length = rest.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len());
+        let name = rest[..length].to_ascii_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        if NEVER.contains(&name.as_str()) {
+            return refused(&name);
+        }
+        let Some(attributes) = tag_end(&rest[length..]).and_then(|end| tag_attributes(rest[length..length + end].trim_end_matches('/'))) else {
+            if name == "img" {
+                return refused("a picture that does not read");
+            }
+            continue;
+        };
+        for (attribute, value) in &attributes {
+            let value = value.trim();
+            let lower = value.to_ascii_lowercase();
+            match attribute.as_str() {
+                "src" if name == "img" => {
+                    let own = lower.starts_with("data:image/") || value.strip_prefix("cid:").is_some_and(|id| parts.iter().filter(|part| **part == id).count() == 1);
+                    if !own {
+                        return refused("a picture to fetch");
+                    }
+                }
+                "src" | "srcset" | "background" | "poster" => return refused(attribute),
+                "style" if lower.contains("url(") || lower.contains("@import") => return refused("a style that fetches"),
+                "href" => {
+                    let drive = lower.as_bytes().get(1) == Some(&b':') && lower.as_bytes()[0].is_ascii_alphabetic();
+                    if drive || lower.starts_with("file:") || lower.starts_with(['/', '\\']) {
+                        return refused("a path of this computer");
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Where a tag ends, from after its name: its ">", none inside a quoted value.
+fn tag_end(text: &str) -> Option<usize> {
+    let mut quote = None;
+    text.char_indices().find_map(|(at, c)| {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '>') => return Some(at),
+            _ => {}
+        }
+        None
+    })
 }
 
 /// An invitation's two parts (iMIP, RFC 6047 §2.4; docs/research.md, "An
@@ -1831,7 +1941,7 @@ mod tests {
         let mut draft = answer(&path, DraftKind::Reply, "me", &["me@example.net".to_string()]).unwrap();
         draft.body = "Thanks, **received**.\n\n- signed\n- dated".into();
         let tr = Translator::new("en");
-        let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+        let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap();
         let text = String::from_utf8_lossy(&out.raw).to_string();
         let parsed = MessageParser::default().parse(&out.raw).unwrap();
         let html = parsed.body_html(0).unwrap().to_string();
@@ -1853,13 +1963,13 @@ mod tests {
         let tr = Translator::new("en");
         let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:dentist-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         let draft = Draft { to: vec!["Sam <sam@example.org>".into()], subject: "Tom’s dentist".into(), body: "Could you take it?".into(), calendar: Some(ics.into()), ..Draft::new("me") };
-        let out = build(&draft, ("Alex", "alex@example.org"), &tr, 1_790_000_000).unwrap();
+        let out = build(&draft, ("Alex", "alex@example.org"), &tr, 1_790_000_000, None).unwrap();
         let text = String::from_utf8_lossy(&out.raw).to_string();
         assert!(text.contains("text/calendar; method=REQUEST") || text.contains("text/calendar; method=\"REQUEST\""), "{text}");
         let parsed = MessageParser::default().parse(&out.raw).unwrap();
         assert!(parsed.parts.iter().any(|p| p.text_contents().is_some_and(|t| t.contains("UID:dentist-1"))), "{text}");
         assert!(parsed.body_text(0).unwrap().contains("Could you take it?"));
-        let plain = build(&Draft { calendar: None, ..draft }, ("Alex", "alex@example.org"), &tr, 1_790_000_000).unwrap();
+        let plain = build(&Draft { calendar: None, ..draft }, ("Alex", "alex@example.org"), &tr, 1_790_000_000, None).unwrap();
         assert!(!String::from_utf8_lossy(&plain.raw).contains("text/calendar"));
     }
 
@@ -1875,7 +1985,7 @@ mod tests {
         let tr = Translator::new("en");
         let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:CANCEL\nBEGIN:VEVENT\nUID:shape-1\nORGANIZER:mailto:alex@example.org\nATTENDEE:mailto:sam@example.org\nEND:VEVENT\nEND:VCALENDAR\n";
         let draft = Draft { to: vec!["Sam <sam@example.org>".into()], subject: "Cancelled".into(), body: "Hello".into(), calendar: Some(ics.into()), ..Draft::new("me") };
-        let out = build(&draft, ("Alex", "alex@example.org"), &tr, 1_790_000_000).unwrap();
+        let out = build(&draft, ("Alex", "alex@example.org"), &tr, 1_790_000_000, None).unwrap();
         let parsed = MessageParser::default().parse(&out.raw).unwrap();
         let types: Vec<String> = parsed.parts.iter().filter_map(|p| p.content_type()).map(|c| format!("{}/{}", c.ctype(), c.subtype().unwrap_or_default()).to_ascii_lowercase()).collect();
         assert_eq!(types, ["multipart/mixed", "multipart/alternative", "text/plain", "text/html", "text/calendar", "application/ics"], "{types:?}");
@@ -1893,33 +2003,31 @@ mod tests {
     fn line_breaks_and_signature_go_out_as_written() {
         let html = markdown_html("Hello,\nsee you soon.");
         assert!(html.contains("Hello,<br />"), "{html}");
+        // A signature typed in the text, as « Write it in the text » puts it.
         let mut draft = Draft::new("me");
-        draft.add_signature(Some("Me\nPhotographer"));
+        draft.body = Draft::signature_swapped("", None, Some("Me\nPhotographer"));
         assert!(draft.is_empty(Some("Me\nPhotographer")));
-        draft.body = format!("Thanks.{}", draft.body);
-        draft.add_signature(Some("Me\nPhotographer"));
+        draft.body = Draft::signature_swapped("Thanks.", None, Some("Me\nPhotographer"));
         assert_eq!(draft.body, "Thanks.\n\n-- \nMe\nPhotographer");
         assert!(!draft.is_empty(Some("Me\nPhotographer")));
         let html = markdown_html(&draft.body);
         assert!(html.contains("<p>--<br />\nMe<br />\nPhotographer</p>"), "{html}");
     }
 
-    /// « From » changed in the writing window: the signature below the text
+    /// « From » changed in the writing window: a signature typed in the text
     /// follows the address the message now leaves from (mail-html design,
     /// part 0, found 3); one changed by hand stays as it is.
     #[test]
     fn the_signature_follows_the_address_it_leaves_from() {
         let mut draft = Draft::new("work");
-        draft.body = "Hello.".into();
-        draft.add_signature(Some("Jane\nArchitect"));
+        draft.body = Draft::signature_swapped("Hello.", None, Some("Jane\nArchitect"));
         let home = Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some("Jane"));
         assert_eq!(home, "Hello.\n\n-- \nJane");
         assert_eq!(Draft::signature_swapped(&home, Some("Jane"), None), "Hello.");
         assert_eq!(Draft::signature_swapped("Hello.", None, Some("Jane")), "Hello.\n\n-- \nJane");
         // An empty draft keeps the shape a new draft has.
-        let mut empty = Draft::new("work");
-        empty.add_signature(Some("Jane\nArchitect"));
-        assert_eq!(Draft::signature_swapped(&empty.body, Some("Jane\nArchitect"), Some("Jane")), "\n\n-- \nJane");
+        let empty = Draft::signature_swapped("", None, Some("Jane\nArchitect"));
+        assert_eq!(Draft::signature_swapped(&empty, Some("Jane\nArchitect"), Some("Jane")), "\n\n-- \nJane");
         // Changed by hand, or written after: left as it is.
         let edited = "Hello.\n\n-- \nJane, architect since 2010";
         assert_eq!(Draft::signature_swapped(edited, Some("Jane\nArchitect"), Some("Jane")), edited);
@@ -1927,10 +2035,8 @@ mod tests {
         assert_eq!(Draft::signature_swapped(&after, Some("Jane\nArchitect"), Some("Jane")), after);
         assert_eq!(Draft::signature_swapped(&draft.body, Some("Jane\nArchitect"), Some(" Jane\nArchitect ")), draft.body);
         // The text holds the new signature's words: the new signature is written all the same.
-        let mut signed = Draft::new("work");
-        signed.body = "Hello, Jane here.".into();
-        signed.add_signature(Some("Jane Doe\nArchitect"));
-        assert_eq!(Draft::signature_swapped(&signed.body, Some("Jane Doe\nArchitect"), Some("Jane")), "Hello, Jane here.\n\n-- \nJane");
+        let signed = Draft::signature_swapped("Hello, Jane here.", None, Some("Jane Doe\nArchitect"));
+        assert_eq!(Draft::signature_swapped(&signed, Some("Jane Doe\nArchitect"), Some("Jane")), "Hello, Jane here.\n\n-- \nJane");
         // A text signed so already, by hand, is not signed twice.
         assert_eq!(Draft::signature_swapped("Hello.\n\n-- \nJane", None, Some("Jane")), "Hello.\n\n-- \nJane");
     }
@@ -1961,13 +2067,13 @@ mod tests {
         draft.body = "Hello,\nhere it is.\n\n-- \nMe".into();
         let tr = Translator::new("en");
         let mut signer = crate::pgp::here_signer(&me, "").unwrap();
-        let signed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None).unwrap();
+        let signed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None, None).unwrap();
         let keys = crate::pgp::Keys { others: vec![me.clone().strip_secret_key_material()], ..crate::pgp::Keys::default() };
         let none = |_: &sequoia_openpgp::Fingerprint| None;
         let sessions = crate::pgp::SessionKeys::new();
         let (_, view) = crate::pgp::open(&signed.raw, &keys, &crate::pgp::Unlock::new(&none, &sessions)).unwrap();
         assert!(!view.encrypted && view.signatures.len() == 1 && view.signatures[0].good, "{view:?}");
-        let sealed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![&jane, &me], bcc: vec![] }), Some("addr=me@example.net; keydata=AAAA"), None).unwrap();
+        let sealed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![&jane, &me], bcc: vec![] }), Some("addr=me@example.net; keydata=AAAA"), None, None).unwrap();
         let text = String::from_utf8_lossy(&sealed.raw).to_string();
         assert!(text.contains("multipart/encrypted") && !text.contains("here it is") && text.contains("Autocrypt: addr=me@example.net"), "{text}");
         let jane_keys = crate::pgp::Keys { own: vec![jane.clone()], others: vec![me.clone().strip_secret_key_material()], ..crate::pgp::Keys::default() };
@@ -2029,7 +2135,7 @@ mod tests {
         assert_eq!(reply.to, vec!["\"Doe, Jane\" <jane@example.org>".to_string()]);
         reply.to = split_addresses(&reply.to.join(", "));
         reply.body = "Hello.".into();
-        let out = build(&reply, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000).unwrap();
+        let out = build(&reply, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000, None).unwrap();
         let parsed = MessageParser::default().parse(&out.raw).unwrap();
         let to: Vec<(Option<&str>, Option<&str>)> = parsed.to().unwrap().iter().map(|p| (p.name(), p.address())).collect();
         assert_eq!(to, vec![(Some("Doe, Jane"), Some("jane@example.org"))]);
@@ -2086,11 +2192,11 @@ mod tests {
         for (text, words) in written {
             let body = format!("Hello.\n\n{text}\n\n-- \nJane\n![](C:/Users/me/signature.png)");
             let draft = Draft { to: vec!["sam@example.org".into()], subject: "Hi".into(), body: body.clone(), ..Draft::new("me") };
-            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap();
             let parsed = MessageParser::default().parse(&out.raw).unwrap();
             let html = parsed.body_html(0).unwrap().replace("\r\n", "\n");
             let plain = parsed.body_text(0).unwrap().to_string();
-            let copy = server_copy(&draft, ("Me", "me@example.net"), 1_790_000_000, "1", "copy@example.net", false, false, &[]).unwrap().unwrap();
+            let copy = server_copy(&draft, ("Me", "me@example.net"), 1_790_000_000, "1", "copy@example.net", false, false, &[], None).unwrap().unwrap();
             let copied = MessageParser::default().parse(&copy).unwrap();
             let (copy_html, copy_plain) = (copied.body_html(0).unwrap().to_string(), copied.body_text(0).unwrap().to_string());
             for version in [&html, &plain, &copy_html, &copy_plain] {
@@ -2162,7 +2268,7 @@ mod tests {
             let mut draft = answer(&html, kind, "me", &own).unwrap();
             draft.to = vec!["sam@example.org".into()];
             draft.body = "See below.".into();
-            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+            let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap();
             let sent = MessageParser::default().parse(&out.raw).unwrap().body_html(0).unwrap().to_string();
             assert!(sent.contains("One") && sent.contains("Two") && sent.contains("Three"), "{kind:?}: {sent}");
             assert!(!sent.contains("class=\"gap\"") && !sent.contains("-qt-"), "{kind:?}: {sent}");
@@ -2171,7 +2277,7 @@ mod tests {
         std::fs::write(&plain, "From: Jane <jane@example.org>\r\nTo: me@example.net\r\nSubject: Link\r\nMessage-ID: <link@example.org>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe form: https://example.org/forms/lease?id=42\r\n").unwrap();
         let mut draft = answer(&plain, DraftKind::Reply, "me", &own).unwrap();
         draft.body = "Done.".into();
-        let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000).unwrap();
+        let out = build(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, None).unwrap();
         let sent = MessageParser::default().parse(&out.raw).unwrap().body_html(0).unwrap().to_string();
         assert!(sent.contains(">https://example.org/forms/lease?id=42</a>"), "{sent}");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -2212,7 +2318,7 @@ mod tests {
         draft.body = "Here it is.".into();
         let names: Vec<String> = draft.forwarded().into_iter().map(|(_, name)| name).collect();
         assert_eq!(names, ["other.png", "lease.pdf"], "the picture of the text is not among what a forward attaches");
-        let out = build(&draft, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000).unwrap();
+        let out = build(&draft, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000, None).unwrap();
         let parsed = MessageParser::default().parse(&out.raw).unwrap();
         let html = parsed.body_html(0).unwrap().to_string();
         let id = html.split("cid:").nth(1).and_then(|rest| rest.split('"').next()).expect("the picture named in the text").to_string();
@@ -2390,5 +2496,41 @@ mod tests {
         remove_own_copy_in(&copies, &pdf);
         assert!(!shared.exists() && copies.exists());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The last look before a message leaves: what fetches, and what names
+    /// a file of this computer, is refused; what Sioul writes passes.
+    #[test]
+    fn nothing_that_fetches_leaves() {
+        let own = ["a@example.net"];
+        for fine in [
+            "<p>Hello <a href=\"https://example.org/?a=1&amp;b=2\">there</a><br /></p>",
+            "<p><img src=\"cid:a@example.net\" width=\"4\" alt=\"a &gt; b\"></p>",
+            "<img src=\"data:image/png;base64,AAAA\" alt=\"\" />",
+            "<p>2 &lt; 3, &lt;script&gt;</p><table style=\"margin-top:16px\"><tr><td>x</td></tr></table>",
+            "<a href=\"mailto:a@example.org\">a</a> <a href=\"tel:+33199001234\">b</a>",
+        ] {
+            assert_eq!(checked(fine, &own), Ok(()), "{fine}");
+        }
+        for never in [
+            "<img src=\"https://example.org/pixel.gif\">",
+            "<IMG SRC='http://example.org/pixel.gif'>",
+            "<img src=\"cid:other@example.net\">",
+            "<img src=\"file:///home/jane/a.png\">",
+            "<img src=\"photo.png\" alt=\"a > b\">",
+            "<img src=\"cid:a@example.net\" srcset=\"https://example.org/a.png 2x\">",
+            "<td background=\"https://example.org/a.png\">",
+            "<div style=\"background:url(https://example.org/a.png)\">",
+            "<link rel=\"stylesheet\" href=\"https://example.org/a.css\">",
+            "<script>x</script>",
+            "<iframe src=\"https://example.org\"></iframe>",
+            "<a href=\"file:///home/jane/a.txt\">a</a>",
+            "<a href=\"C:\\a.txt\">a</a>",
+            "<a href=\"/home/jane/a.txt\">a</a>",
+        ] {
+            assert!(checked(never, &own).is_err(), "{never}");
+        }
+        // Two parts of one name: the picture shown would not be sure.
+        assert!(checked("<img src=\"cid:a@example.net\">", &["a@example.net", "a@example.net"]).is_err());
     }
 }

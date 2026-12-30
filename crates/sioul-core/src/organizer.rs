@@ -1905,10 +1905,10 @@ pub fn draft_id(ics: &str, to: &[Guest]) -> String {
 }
 
 /// A draft to `to`, guests of the meeting `text`, carrying `ics` (iMIP, RFC
-/// 6047), from `account` with its `signature`: an invitation or an update,
+/// 6047), from `account` with its signature: an invitation or an update,
 /// or a cancellation (`cancel`), its words in `tr`'s language; tied to the
 /// meeting (`links::event_uri`); named after what it says (`draft_id`).
-pub fn draft(account: &str, signature: Option<&str>, to: &[Guest], text: &str, ics: String, cancel: bool, tr: &crate::i18n::Translator) -> crate::compose::Draft {
+pub fn draft(account: &str, to: &[Guest], text: &str, ics: String, cancel: bool, tr: &crate::i18n::Translator) -> crate::compose::Draft {
     let (title, when) = named(text, tr);
     let place = lines::unfold(text).iter().find(|l| lines::name(l) == "LOCATION").map(|l| lines::unescape(lines::value(l).trim())).unwrap_or_default();
     let mut draft = crate::compose::Draft::new(account);
@@ -1918,7 +1918,7 @@ pub fn draft(account: &str, signature: Option<&str>, to: &[Guest], text: &str, i
     let (subject, body) = if cancel { ("invite-cancel-subject", "invite-cancel-body") } else if place.is_empty() { ("invite-subject", "invite-body") } else { ("invite-subject", "invite-body-place") };
     draft.subject = say(tr, subject, &pairs);
     draft.body = say(tr, body, &pairs);
-    draft.add_signature(signature);
+    draft.signature_below = true;
     draft.calendar = Some(ics);
     if let Some(uid) = lines::unfold(text).iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()) {
         draft.links = vec![crate::links::event_uri(&uid)];
@@ -1927,11 +1927,11 @@ pub fn draft(account: &str, signature: Option<&str>, to: &[Guest], text: &str, i
 }
 
 /// A draft to `to` carrying the cancellation of one time of a meeting
-/// (`cancel_time`), from `account` with its `signature`: its words say that
+/// (`cancel_time`), from `account` with its signature: its words say that
 /// time, never the series' first, as `draft` says a meeting.
-pub fn time_draft(account: &str, signature: Option<&str>, to: &[Guest], ics: String, tr: &crate::i18n::Translator) -> crate::compose::Draft {
+pub fn time_draft(account: &str, to: &[Guest], ics: String, tr: &crate::i18n::Translator) -> crate::compose::Draft {
     let that_time: Vec<String> = lines::unfold(&ics).into_iter().filter(|l| !matches!(lines::name(l).as_str(), "RECURRENCE-ID" | "METHOD")).collect();
-    draft(account, signature, to, &lines::fold(&that_time), ics, true, tr)
+    draft(account, to, &lines::fold(&that_time), ics, true, tr)
 }
 
 /// The unsent messages of the meeting with this UID that you organize, in
@@ -2218,9 +2218,9 @@ mod tests {
         // Its draft says that time, its id another than any other time's.
         let tr = crate::i18n::Translator::new("en");
         let anne = [guest("anne@example.net", "Anne")];
-        let d = time_draft("work", None, &anne, cancel_time(&text, plain, &["anne@example.net".into()], &zone).unwrap(), &tr);
+        let d = time_draft("work", &anne, cancel_time(&text, plain, &["anne@example.net".into()], &zone).unwrap(), &tr);
         assert!(d.subject.contains("Planning") && d.subject.contains("24"), "that time's day: {}", d.subject);
-        let other = time_draft("work", None, &anne, cancel_time(&text, at("20991201T090000Z"), &["anne@example.net".into()], &zone).unwrap(), &tr);
+        let other = time_draft("work", &anne, cancel_time(&text, at("20991201T090000Z"), &["anne@example.net".into()], &zone).unwrap(), &tr);
         assert_ne!(d.id, other.id, "one draft for each time");
     }
 
@@ -2917,8 +2917,8 @@ mod tests {
         let server_copy = phone.replace("ATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT", "ATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT;SCHEDULE-STATUS=1.1");
         let anne = [guest("Anne@example.net", "Anne")];
         let tr = crate::i18n::Translator::new("en");
-        let made_there = draft("camille", None, &anne, &phone, request(&phone).unwrap(), false, &tr);
-        let made_here = draft("camille", Some("Camille"), &[guest("anne@example.net", "")], &server_copy, request(&server_copy).unwrap(), false, &tr);
+        let made_there = draft("camille", &anne, &phone, request(&phone).unwrap(), false, &tr);
+        let made_here = draft("camille", &[guest("anne@example.net", "")], &server_copy, request(&server_copy).unwrap(), false, &tr);
         assert_eq!(made_there.id, made_here.id, "one name for one message");
         assert!(made_there.id.starts_with("itip") && made_there.id.chars().all(|c| c.is_ascii_alphanumeric()), "{}", made_there.id);
         assert_ne!(draft_id(&request(base).unwrap(), &anne), made_there.id, "another version");

@@ -290,7 +290,7 @@ pub fn sender<'a>(config: &'a Config, asked: &str) -> Option<&'a Account> {
 /// The draft a request asks for, not saved yet: its recipients (the
 /// `mailto:` address's, then those handed beside it, each once), its subject,
 /// its text (the address's body, then the text shared), the message it
-/// answers, and the account's signature below. None when no account sends.
+/// answers, the account's signature to go below. None when no account sends.
 pub fn draft(handed: &Handed, config: &Config) -> Option<Draft> {
     let account = sender(config, &handed.account)?;
     let asked = mailto::parse(&handed.mailto).unwrap_or_default();
@@ -314,7 +314,7 @@ pub fn draft(handed: &Handed, config: &Config) -> Option<Draft> {
         draft.references = vec![id.trim_matches(['<', '>']).to_string()];
         draft.in_reply_to = Some(id.trim_matches(['<', '>']).to_string());
     }
-    draft.add_signature(account.signature.as_deref());
+    draft.signature_below = true;
     Some(draft)
 }
 
@@ -398,7 +398,8 @@ mod tests {
         // Once per list; the same address may be in To and Cc, as given.
         assert_eq!(made.cc, ["JANE@example.org", "carl@example.org"]);
         assert_eq!(made.subject, "The flat");
-        assert_eq!(made.body, "Here it is.\nSee you\n\n-- \nMe, at work");
+        // The signature is no text of the draft: it goes below when the message is built.
+        assert_eq!((made.body.as_str(), made.signature_below), ("Here it is.\nSee you", true));
         assert!(made.attachments.is_empty() && made.kind == crate::compose::DraftKind::New);
     }
 
@@ -414,7 +415,7 @@ mod tests {
             ..Handed::default()
         };
         let made = draft(&handed, &config).unwrap();
-        // Nothing chosen: the usual sender, without a signature here.
+        // Nothing chosen: the usual sender.
         assert_eq!(made.account, "home");
         assert_eq!((made.to.as_slice(), made.cc.as_slice()), (&["list@example.org".to_string(), "b@example.org".to_string()][..], &["a@example.org".to_string()][..]));
         assert_eq!(made.subject, "Re: Minutes");

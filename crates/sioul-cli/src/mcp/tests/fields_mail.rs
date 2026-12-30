@@ -287,9 +287,9 @@ fn every_field_of_a_message_is_asked_of_the_window() {
 /// `update_draft`, read back as written, put back by Undo; each refusal
 /// writes nothing; a message of the outbox never changed; a draft deleted
 /// through the window.
-/// A draft's « From » changed through MCP, its words not: the new
-/// address's signature takes the old one's place below the text, even when
-/// the text holds its words, as in the window.
+/// A draft's « From » changed through MCP, its words not: a signature typed
+/// in the text gives way to the new address's, even when the text holds its
+/// words, as in the window; one that goes below the text leaves it alone.
 #[test]
 fn a_draft_s_signature_follows_its_address_through_mcp() {
     let _home = home_lock();
@@ -302,6 +302,11 @@ fn a_draft_s_signature_follows_its_address_through_mcp() {
     let made = call(&mut server, "draft_message", json!({ "to": ["Lena <lena@fields.example>"], "subject": "Signed draft", "body": "Hello, Jane here.\n\n-- \nJane Doe\nArchitect", "account": "home" }));
     assert_eq!(made["isError"], false, "{made}");
     let uri = format!("sioul:draft/{}", made["structuredContent"]["id"].as_str().unwrap());
+    // As it is made, the signature goes below the text at Send: another address changes no word.
+    let below = record(&call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": ACCOUNT } })), "draft");
+    assert_eq!((below["signature_below"].as_bool(), below["body"].as_str()), (Some(true), Some("Hello, Jane here.\n\n-- \nJane Doe\nArchitect")), "{below:?}");
+    let back = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": "home", "signature_below": false } }));
+    assert_eq!(back["isError"], false, "{back}");
     let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "account": ACCOUNT } }));
     assert_eq!(changed["isError"], false, "{changed}");
     let after = record(&call(&mut server, "get_draft", json!({ "draft": uri })), "draft");
@@ -339,6 +344,7 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
         "dropped": [1],
         "sign": true,
         "encrypt": true,
+        "signature_below": false,
         "links": ["sioul:project/housing"],
     });
     for name in fields::writable("draft") {

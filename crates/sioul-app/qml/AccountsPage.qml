@@ -2402,85 +2402,15 @@ Item {
         }
     }
 
-    // Your name as recipients see it, and your signature, for one account.
+    // Your name as recipients see it, and your signature, for one account (SignatureForm.qml).
     Later {
         id: writing
 
         sourceComponent: Component {
-            SafeDialog {
-                id: writingForm
-
-                property string account: ""
-
-                function edit(account) {
-                    writingForm.account = account.id
-                    writingName.text = account.name
-                    writingSignature.text = account.signature
-                    writingForm.open()
-                }
-
-                parent: Overlay.overlay
-                anchors.centerIn: parent
-                modal: true
-                width: Math.min(560, Math.min(page.width, writingForm.roomWidth) - 2 * page.theme.gap)
-                title: page.theme.plain(writingForm.account)
-                onAccepted: page.sioul.setWriting(writingForm.account, writingName.text, writingSignature.text)
-
-                header: DialogHead {
-                    sioul: page.sioul
-                    theme: page.theme
-                    title: writingForm.title
-                    closes: false
-                }
-
-                contentItem: ScrollView {
-                    id: writingFormScroll
-
-                    contentWidth: availableWidth
-                    clip: true
-
-                    ColumnLayout {
-                        width: writingFormScroll.availableWidth
-                        spacing: 8
-
-                        Label {
-                            text: page.sioul.text("ui-your-name")
-                            color: page.theme.muted
-                        }
-                        TextField {
-                            id: writingName
-
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: page.sioul.text("ui-signature")
-                            color: page.theme.muted
-                        }
-                        TextArea {
-                            id: writingSignature
-
-                            // A field shows where it is: a border, darker when it has the focus.
-                            background: Rectangle {
-                                color: page.theme.field
-                                radius: page.theme.radius
-                                border.color: writingSignature.activeFocus ? page.theme.focusEdge : page.theme.edge
-                                border.width: writingSignature.activeFocus ? 2 : 1
-                            }
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 110
-                            wrapMode: TextArea.Wrap
-                            placeholderText: page.sioul.text("ui-signature-note")
-                        }
-                    }
-                }
-
-                footer: DialogFoot {
-                    sioul: page.sioul
-                    theme: page.theme
-                    mainText: page.sioul.text("ui-save")
-                    onAccepted: writingForm.accept()
-                    onRejected: writingForm.reject()
-                }
+            SignatureForm {
+                sioul: page.sioul
+                theme: page.theme
+                room: page.width
             }
         }
     }

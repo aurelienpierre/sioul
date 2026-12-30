@@ -741,6 +741,8 @@ fn stand_of(present: &[(String, Option<crate::devices::Entry>, bool)], _computer
     }
 }
 
+/// The photos and logos of your mail signatures (`mailsign`).
+pub const SIGNATURES: &str = "data/signatures/";
 /// The notices' words (`sioul_core::notices`, docs/porch.md, "Notices"):
 /// each device's own log, `<device>.jsonl`, a line per press (Dismiss, Read,
 /// Done), every device's read, so that a notice dismissed on one device is
@@ -1807,6 +1809,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // parts only: `securitykey::shared_cards`), so that every device encrypts to you, hands your
         // key by Autocrypt and says what waits for the key. A store an older Sioul leaves alone.
         folder("settings", "data/pgp/cards/", d.join("pgp").join(sioul_core::securitykey::SHARED_CARDS), Shape::Whole, &[]),
+        // The photo and the logo of your mail signatures (`mailsign`): each file named by its
+        // content, so that two devices never write one name with two pictures; the account's
+        // table names them, in the same part. A store an older Sioul leaves alone.
+        folder("settings", SIGNATURES, d.join(sioul_core::mailsign::FOLDER), Shape::Whole, &[]),
         folder("lists", "data/calendars/local/", d.join("calendars").join(local), Shape::Whole, &[]),
         folder("lists", "data/contacts/local/", d.join("contacts").join(local), Shape::Whole, &[]),
         file("settings", "state/porch.toml", s.join("porch.toml"), Shape::Toml(&PORCH_RULES)),
@@ -17760,6 +17766,36 @@ mod tests {
         let came = phone.exchange(&folder, &key, NOW + 4 * MINUTE);
         assert!(came.written.contains(store) && came.pending == 0, "{came:?}");
         assert_eq!(std::fs::read(phone.roots.data.join("pgp").join("cards").join("0006-12345678.toml")).unwrap(), std::fs::read(&card_file).unwrap());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The pictures of a mail signature come with the settings that name
+    /// them; one no account names any more, taken away here, goes there too;
+    /// an older Sioul keeps them waiting and takes nothing out.
+    #[test]
+    fn a_signature_s_pictures_travel_with_the_settings() {
+        use sioul_core::mailsign;
+        let base = scratch("signatures");
+        let folder = base.join("folder");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let of = |c: &Computer| c.roots.data.join(mailsign::FOLDER);
+        let red = sioul_core::signature::Rgba { width: 8, height: 8, pixels: [200, 10, 10, 255].repeat(64) };
+        let made = mailsign::pictures::from_bytes(&sioul_core::signature::png::encode(&red), mailsign::Place::Logo).unwrap();
+        let name = mailsign::keep(&of(&desk), &made).unwrap();
+        desk.exchange(&folder, &key, NOW);
+        let older_stores = stores(&Config::default(), &phone.roots).into_iter().filter(|s| s.name != SIGNATURES).collect::<Vec<_>>();
+        OLDER.with(|older| *older.borrow_mut() = vec![SIGNATURES.to_string()]);
+        let outcome = exchange(&Sharing { folder: &folder, computer: &phone.id, key: &key, memory: &phone.memory, files: true, hurry: None }, &older_stores, NOW + MINUTE).unwrap();
+        assert!(outcome.pending == 1 && !of(&phone).exists(), "{outcome:?}");
+        OLDER.with(|older| older.borrow_mut().clear());
+        let came = phone.exchange(&folder, &key, NOW + 2 * MINUTE);
+        assert!(came.written.contains(SIGNATURES) && came.pending == 0, "{came:?}");
+        assert_eq!(mailsign::kept(&of(&phone), &name), Some(made));
+        mailsign::let_go(&of(&desk), &[name.clone()], &[]);
+        desk.exchange(&folder, &key, NOW + 3 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 4 * MINUTE);
+        assert_eq!(mailsign::kept(&of(&phone), &name), None, "gone from both");
         let _ = std::fs::remove_dir_all(&base);
     }
 

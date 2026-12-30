@@ -18,6 +18,7 @@ use sioul_core::card::Card;
 use sioul_core::compose::{self, Draft, DraftKind};
 use sioul_core::config::{Account, Config};
 use sioul_core::folders::{Folder, Role};
+use sioul_core::mailsign::Block;
 use sioul_core::mailsearch::ServerRef;
 use sioul_core::{maildir, unsubscribe, view};
 use sioul_sync::mailbox::{self, Action};
@@ -3170,7 +3171,7 @@ pub(crate) fn compose(kind: &str, key: &str, account: &str) -> Result<String, St
             draft
         }
     };
-    draft.add_signature(config.account(&draft.account).and_then(|a| a.signature.as_deref()));
+    draft.signature_below = true;
     draft.save()?;
     Ok(draft.id)
 }
@@ -3179,8 +3180,13 @@ pub(crate) fn compose(kind: &str, key: &str, account: &str) -> Result<String, St
 struct SenderView {
     id: String,
     label: String,
-    /// Its signature, for « From » changed in the window (`Draft::signature_swapped`).
+    /// Its signature as typed in a text, in Markdown: for a draft that holds
+    /// it so when « From » changes (`Draft::signature_swapped`), and for « Write it in the text ».
     signature: String,
+    /// As it leaves with this message, below the text: HTML, its pictures written in; "" for none.
+    signature_html: String,
+    /// A picture of it that would leave with this message has not reached this device yet.
+    signature_missing: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -3205,8 +3211,12 @@ struct DraftView {
     forwarded: Vec<AttachedView>,
     /// "Reply to Jane", "New message"…
     title: String,
-    /// What goes below your text when it is sent: "Jane's message of …, quoted."
+    /// What goes below your text when it is sent: "Below your text: Jane's message of …, quoted."
     below: String,
+    /// The same, said after the signature: "then Jane's message of …, quoted."
+    then: String,
+    /// The signature of the address it leaves from goes below the text (`Draft::signature_below`).
+    signature_below: bool,
     sign: bool,
     encrypt: bool,
     protection: crate::crypto::DraftProtection,
@@ -3229,10 +3239,9 @@ pub(crate) fn draft(id: &str) -> Option<String> {
     // which an encrypted message keeps in clear.
     let copy = crate::crypto::copy_of(&draft);
     let original = copy.as_deref().and_then(Card::from_bytes);
-    let below = match (draft.kind, original) {
+    let quoted = |forward: &str, quote: &str| match (draft.kind, &original) {
         (DraftKind::New, _) | (_, None) => String::new(),
-        (DraftKind::Forward, Some(card)) => say("compose-below-forward", &[("name", card.sender().to_string()), ("date", view::date(tr(), card.date))]),
-        (_, Some(card)) => say("compose-below-quote", &[("name", card.sender().to_string()), ("date", view::date(tr(), card.date))]),
+        (kind, Some(card)) => say(if kind == DraftKind::Forward { forward } else { quote }, &[("name", card.sender().to_string()), ("date", view::date(tr(), card.date))]),
     };
     // Its copy encrypted: it stays so, and the window says where it opens; its
     // attachments are listed only from what opens here, in memory.
@@ -3247,10 +3256,12 @@ pub(crate) fn draft(id: &str) -> Option<String> {
         (crate::crypto::Answered::NoKey, DraftKind::Forward) => Some(tr().text("compose-forward-sealed-no-key", None)),
         (crate::crypto::Answered::NoKey, _) => Some(tr().text("compose-below-sealed-no-key", None)),
     };
-    let below = match sealed {
-        Some(line) if !below.is_empty() => format!("{below} {line}"),
-        _ => below,
+    let with_sealed = |line: String| match &sealed {
+        Some(sealed) if !line.is_empty() => format!("{line} {sealed}"),
+        _ => line,
     };
+    let below = with_sealed(quoted("compose-below-forward", "compose-below-quote"));
+    let then = with_sealed(quoted("compose-then-forward", "compose-then-quote"));
     let forwarded = match &answered {
         crate::crypto::Answered::Clear => draft.forwarded(),
         crate::crypto::Answered::Opens(opened) => draft.forwarded_from(Some(opened)),
@@ -3263,7 +3274,17 @@ pub(crate) fn draft(id: &str) -> Option<String> {
             .accounts
             .iter()
             .filter(|a| a.syncs())
-            .map(|a| SenderView { id: a.id.clone(), label: a.address.clone().unwrap_or_else(|| a.id.clone()), signature: a.signature.clone().unwrap_or_default() })
+            .map(|a| {
+                let block = Block::of(a);
+                let pictured = block.pictured(&draft);
+                SenderView {
+                    id: a.id.clone(),
+                    label: a.address.clone().unwrap_or_else(|| a.id.clone()),
+                    signature: block.typed(),
+                    signature_html: block.preview(pictured),
+                    signature_missing: block.missing && pictured,
+                }
+            })
             .collect(),
         to: draft.to.join(", "),
         cc: draft.cc.join(", "),
@@ -3283,6 +3304,8 @@ pub(crate) fn draft(id: &str) -> Option<String> {
         forwarded: forwarded.into_iter().map(|(index, name)| AttachedView { index: index as usize, name, size: String::new() }).collect(),
         title,
         below,
+        then,
+        signature_below: draft.signature_below,
         sign: draft.sign,
         encrypt: draft.encrypt,
         protection: crate::crypto::draft_protection(&draft),
@@ -3303,6 +3326,9 @@ struct DraftEdit {
     sign: bool,
     #[serde(default)]
     encrypt: bool,
+    /// Left out: as the draft has it.
+    #[serde(default)]
+    signature_below: Option<bool>,
 }
 
 /// The draft a save is for (its `id`), read on the window's thread before
@@ -3330,6 +3356,7 @@ pub(crate) fn save_draft(text: &str) -> Result<String, String> {
     draft.body = edit.body;
     draft.sign = edit.sign;
     draft.encrypt = edit.encrypt;
+    draft.signature_below = edit.signature_below.unwrap_or(draft.signature_below);
     draft.save()?;
     Ok(say("compose-saved", &[("time", sioul_core::zone::now().strftime("%H:%M").to_string())]))
 }
@@ -3417,7 +3444,7 @@ pub(crate) fn send_signed(qt: &QtThread, shared: &Arc<Shared>, id: &str, account
 /// The writing window closed: an untouched draft goes, a written one stays in Drafts.
 pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
     let Some(draft) = Draft::by_id(id) else { return };
-    let signature = load_config().account(&draft.account).and_then(|a| a.signature.clone());
+    let signature = load_config().account(&draft.account).map(|a| Block::of(a).typed());
     let pending = hidden(shared).1.contains(id);
     if draft.is_empty(signature.as_deref()) && !crate::outside::coming(id) {
         draft.discard();

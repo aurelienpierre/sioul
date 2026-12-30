@@ -144,7 +144,7 @@ pub(crate) fn run(s: &Session, command: MailCommand) -> Result<(), String> {
                 draft.subject = subject;
             }
             draft.body = body;
-            draft.add_signature(account.signature.as_deref());
+            draft.signature_below = true;
             draft.attachments = attach;
             draft.sign = sign;
             draft.encrypt = encrypt;

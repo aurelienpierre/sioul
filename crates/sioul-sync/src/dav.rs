@@ -3444,11 +3444,11 @@ fn drafts_config() -> sioul_core::config::Config {
     sioul_core::config::Config::load(&sioul_core::config::default_path()).unwrap_or_default()
 }
 
-/// The account a draft for a meeting of the calendar at `dir` goes out from,
-/// with its signature: that calendar's account when it sends mail, else the
+/// The account a draft for a meeting of the calendar at `dir` goes out from:
+/// that calendar's account when it sends mail, else the
 /// one of the organizer's address, else the first that sends mail (as
 /// `organized::sending_account`).
-fn sending_account(config: &sioul_core::config::Config, dir: &Path, organizer: &str) -> Option<(String, Option<String>)> {
+fn sending_account(config: &sioul_core::config::Config, dir: &Path, organizer: &str) -> Option<String> {
     let account = dir.parent().and_then(Path::file_name).map(|a| a.to_string_lossy().to_string()).unwrap_or_default();
     config
         .accounts
@@ -3456,7 +3456,7 @@ fn sending_account(config: &sioul_core::config::Config, dir: &Path, organizer: &
         .find(|a| a.id == account && a.syncs())
         .or_else(|| config.accounts.iter().find(|a| a.syncs() && a.address.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case(organizer.trim()))))
         .or_else(|| config.accounts.iter().find(|a| a.syncs()))
-        .map(|a| (a.id.clone(), a.signature.clone()))
+        .map(|a| a.id.clone())
 }
 
 /// A meeting you organize whose deletion its server refused (412: it
@@ -3516,7 +3516,7 @@ fn invited_again(dir: &Path, theirs: &str, past: i64, heard: Vec<sioul_core::org
     use sioul_core::organizer::{self, Guest};
     let again = organizer::told_past(theirs, past)?;
     let organizer = organizer::organizer_of(&again).map(|o| o.address).unwrap_or_default();
-    let (account, signature) = sending_account(config, dir, &organizer)?;
+    let account = sending_account(config, dir, &organizer)?;
     let tr = sioul_core::agenda::translator();
     // The series' guests its whole invitation; those of some times alone, those times.
     let series = organizer::guests_of(&again);
@@ -3525,7 +3525,7 @@ fn invited_again(dir: &Path, theirs: &str, past: i64, heard: Vec<sioul_core::org
     let mut reinvited = Vec::new();
     for (to, ics) in [(whole, organizer::request(&again)), (apart, organizer::request_for(&again, &addresses))] {
         let Some(ics) = ics.filter(|_| !to.is_empty()) else { continue };
-        let draft = organizer::draft(&account, signature.as_deref(), &to, &again, ics, false, &tr);
+        let draft = organizer::draft(&account, &to, &again, ics, false, &tr);
         if sioul_core::compose::Draft::by_id(&draft.id).is_some() || draft.save().is_ok() {
             reinvited.extend(to.iter().map(Guest::said));
         }
@@ -3584,8 +3584,6 @@ fn set_aside_meeting(dir: &Path, owned: Option<bool>, mine: &str, theirs: &str, 
     }
     let mut invited: Vec<String> = Vec::new();
     if let Some(account) = from.filter(|_| !got.invite.is_empty()) {
-        let config = sioul_core::config::Config::load(&sioul_core::config::default_path()).unwrap_or_default();
-        let signature = config.account(&account).and_then(|a| a.signature.clone());
         let tr = sioul_core::agenda::translator();
         // The series' guests get its invitation whole; one asked to some times alone, those times.
         let series = organizer::guests_of(theirs);
@@ -3593,7 +3591,7 @@ fn set_aside_meeting(dir: &Path, owned: Option<bool>, mine: &str, theirs: &str, 
         let addresses: Vec<String> = apart.iter().map(|g| g.address.clone()).collect();
         for (to, ics) in [(whole, organizer::request(theirs)), (apart, organizer::request_for(theirs, &addresses))] {
             let Some(ics) = ics.filter(|_| !to.is_empty()) else { continue };
-            let draft = organizer::draft(&account, signature.as_deref(), &to, theirs, ics, false, &tr);
+            let draft = organizer::draft(&account, &to, theirs, ics, false, &tr);
             // The same version for the same guests already in Drafts (another device drafted it,
             // the sharing brought it): never a second one (R5).
             if sioul_core::compose::Draft::by_id(&draft.id).is_some() || draft.save().is_ok() {
@@ -5575,7 +5573,7 @@ mod tests {
         let theirs = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:r8-told\r\nDTSTAMP:20261105T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Planning\r\nORGANIZER:mailto:jane@example.org\r\nATTENDEE;CN=Anne;SCHEDULE-AGENT=CLIENT:mailto:anne@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         let anne = [sioul_core::organizer::Guest { address: "anne@example.net".into(), name: "Anne".into() }];
         let tr = sioul_core::agenda::translator();
-        let cancel = || sioul_core::organizer::draft("jane", None, &anne, theirs, sioul_core::organizer::cancel(theirs, &["anne@example.net".into()], true).unwrap(), true, &tr);
+        let cancel = || sioul_core::organizer::draft("jane", &anne, theirs, sioul_core::organizer::cancel(theirs, &["anne@example.net".into()], true).unwrap(), true, &tr);
         // Its cancellation still in Drafts: withdrawn, nobody invited, nothing more written.
         cancel().save().unwrap();
         sioul_core::organizer::note_cancellation(cancel().calendar.as_deref().unwrap(), &["anne@example.net".into()], "");
@@ -5947,7 +5945,7 @@ mod tests {
         let anne = [sioul_core::organizer::Guest { address: "anne@example.net".into(), name: "Anne".into() }];
         let tr = sioul_core::agenda::translator();
         let config: sioul_core::config::Config = toml::from_str("[[account]]\nid = \"jane\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
-        let draft = sioul_core::organizer::draft("jane", None, &anne, theirs, sioul_core::organizer::cancel(theirs, &["anne@example.net".into()], true).unwrap(), true, &tr);
+        let draft = sioul_core::organizer::draft("jane", &anne, theirs, sioul_core::organizer::cancel(theirs, &["anne@example.net".into()], true).unwrap(), true, &tr);
         draft.save().unwrap();
         sioul_core::organizer::note_cancellation(draft.calendar.as_deref().unwrap(), &["anne@example.net".into()], "");
         assert!(cancellation_heard(&dir, None, &mine, theirs, &own).is_empty(), "still in Drafts: nobody heard");
@@ -6239,7 +6237,7 @@ mod tests {
         let retitled = meeting("Planning retitled", 1);
         let anne = [sioul_core::organizer::Guest { address: "anne@example.net".into(), name: "Anne".into() }];
         let tr = sioul_core::agenda::translator();
-        sioul_core::organizer::draft("m3-one", None, &anne, &retitled, sioul_core::organizer::request(&retitled).unwrap(), false, &tr).save().unwrap();
+        sioul_core::organizer::draft("m3-one", &anne, &retitled, sioul_core::organizer::request(&retitled).unwrap(), false, &tr).save().unwrap();
         sioul_core::organizer::note_cancellation(&sioul_core::organizer::cancel(&retitled, &["anne@example.net".into()], true).unwrap(), &["anne@example.net".into()], "");
         std::fs::write(&file, sioul_core::organizer::with_status(&retitled, "cancelled").unwrap()).unwrap();
         dav.put("work", "p.ics", &meeting("Planning at noon", 1));
