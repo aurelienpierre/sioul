@@ -109,9 +109,10 @@ impl Own {
         let minutes = minutes_of(value)?;
         let when = match at.and_then(at_of) {
             Some(at) => When::DaysBefore { days: minutes / (24 * 60), at },
-            None => When::Before { minutes: minutes.min(31 * 24 * 60) },
+            None => When::Before { minutes },
         };
-        Some(Own { when, how })
+        // Out of what a form can say: not told, and its line kept as it is (`understood`).
+        Own { when, how }.bounded()
     }
 
     /// Itself when its values hold (an hour of the day under 24:00, at most
@@ -236,6 +237,10 @@ mod tests {
         assert!(understood("X-SIOUL-ALSO-REMIND:LEAVE"));
         assert!(!understood("X-SIOUL-ALSO-REMIND:someday"));
         assert!(!understood("X-SIOUL-ALSO-REMIND;HOW=RING"));
+        for beyond in ["P60D", "PT0M", "P45D"] {
+            assert!(!understood(&format!("X-SIOUL-ALSO-REMIND:{beyond}")), "{beyond}: never read as another time, kept as it is");
+        }
+        assert!(!understood("X-SIOUL-ALSO-REMIND;AT=1900:P32D") && understood("X-SIOUL-ALSO-REMIND;AT=1900:P31D"));
     }
 
     /// Its moment: so long before the start; the day before at its hour, on

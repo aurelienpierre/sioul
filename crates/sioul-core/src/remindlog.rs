@@ -49,6 +49,9 @@ pub const VERSION: u32 = 1;
 const KEPT_AFTER_END_MS: i64 = 7 * 86_400_000;
 /// A line whose instance's end is not known is forgotten this long after it was said (ms).
 const KEPT_MS: i64 = 60 * 86_400_000;
+/// How far ahead another device's clock is still followed by a word said
+/// here after it (`Log::after_theirs`, ms).
+const CLOCKS_APART_MS: i64 = 86_400_000;
 
 /// A word said of an instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,17 +155,29 @@ impl Log {
     /// digested), at `now_ms`: one line at the end of this device's file,
     /// its forgotten lines taken out first. `until` is a `later`'s moment
     /// (ms); `ends` the end of the instances (ms), for forgetting. Returns
-    /// the line's time, to take it back (`unsay`).
+    /// the line's time, to take it back (`unsay`): `now_ms`, or just after
+    /// what the other devices said of them (`after_theirs`).
     pub fn say(&self, ids: &[String], word: Word, until: Option<i64>, by: By, ends: Option<i64>, now_ms: i64) -> Result<i64, String> {
         if ids.is_empty() {
             return Ok(0);
         }
+        let now_ms = if word == Word::Told { now_ms } else { self.after_theirs(ids, now_ms) };
         let path = self.own_file();
         crate::calls::rewrite_lines(&path, |kept| serde_json::from_str::<Line>(kept).is_ok_and(|l| forgotten(&l, now_ms)))?;
         let line = Line { v: VERSION, at: now_ms, ids: ids.iter().map(|id| digest(id)).collect(), word: word.as_str().to_string(), until: until.filter(|_| word == Word::Later), by: (by != By::Device).then_some(by), ends };
         let text = serde_json::to_string(&line).map_err(|e| e.to_string())? + "\n";
         crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &text))?;
         Ok(now_ms)
+    }
+
+    /// When a word said now is written: now, or just after the newest word
+    /// already here of these instances, from a device whose clock is ahead
+    /// (a day at most). "Tell it again" said after a phone's `told` would
+    /// else come before it, and change nothing.
+    fn after_theirs(&self, ids: &[String], now_ms: i64) -> i64 {
+        let said = self.read();
+        let newest = ids.iter().filter_map(|id| said.by.get(&digest(id))).flatten().map(|state| state.at).filter(|at| *at - now_ms <= CLOCKS_APART_MS).max();
+        newest.map_or(now_ms, |at| now_ms.max(at + 1))
     }
 
     /// This device's line said at `at` taken back (Undo of an agent's or a
@@ -304,6 +319,25 @@ mod tests {
             assert!(!phone.read().quiet(&id, NOW + 20 * MIN));
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// "Tell it again" said after a word of a device whose clock is ahead
+    /// takes that word back; a clock a week ahead is not followed.
+    #[test]
+    fn a_word_said_after_another_s_comes_after_it_whatever_their_clocks() {
+        let dir = folder("clocks");
+        let (desk, phone) = (Log::new(&dir, "desk"), Log::new(&dir, "phone"));
+        let id = "asked:task-1:2026-12-20".to_string();
+        phone.say(std::slice::from_ref(&id), Word::Told, None, By::Device, None, NOW + 10 * MIN).unwrap();
+        let at = desk.say(std::slice::from_ref(&id), Word::Again, None, By::Agent, None, NOW).unwrap();
+        assert_eq!(at, NOW + 10 * MIN + 1);
+        assert_eq!(desk.read().of(&id).map(|s| s.word), Some(Word::Again));
+        assert!(desk.unsay(at).unwrap());
+        assert_eq!(desk.read().of(&id).map(|s| s.word), Some(Word::Told), "taken back by its time");
+        let far = "asked:task-2:2026-12-20".to_string();
+        phone.say(std::slice::from_ref(&far), Word::Told, None, By::Device, None, NOW + 7 * 86_400_000).unwrap();
+        assert_eq!(desk.say(std::slice::from_ref(&far), Word::Done, None, By::Person, None, NOW).unwrap(), NOW);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A line of an unknown version or an unknown word is skipped, its
