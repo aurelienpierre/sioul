@@ -260,6 +260,69 @@ fn two_devices_running_one_rule_make_one_task() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A log of the record of acts that is there and does not read at all (its
+/// sealed file gone from the disk) is never taken for one that holds nothing:
+/// no rule acts, at an arrival, over the messages here nor on what waits, and
+/// each says why and names the log. Mended, the rules act again.
+#[test]
+fn no_rule_acts_while_the_record_of_acts_does_not_read() {
+    use crate::sealed::{Folders, Options, RootKey, Store, files};
+    crate::config::stand_ins_only();
+    let base = scratch("acts-unread");
+    let profile = base.join("profile");
+    std::fs::create_dir_all(&profile).unwrap();
+    let mounted = files::mount(std::sync::Arc::new(Store::create(&Folders::under(&profile), &RootKey::test(), Options::default()).unwrap()));
+    let desk = Device { acts: profile.join("state/rules/acts"), ..Device::new(&base, "desk") };
+    assert!(Acts::read(&desk.acts).whole(), "no record yet: nothing to read");
+    let first = desk.store(1, "Shop <shop@shop.example.org>", GENUINE, "[New sale] Gift card", "2026-11-20", &[]);
+    assert_eq!(desk.arrive(&[sale_task()], std::slice::from_ref(&first), false).done.len(), 1);
+    let log = desk.acts.join("desk.jsonl");
+    // Its blob: the one file of lines there, whatever its opaque name.
+    let mut folders = vec![profile.clone()];
+    let mut grown = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap().filter_map(Result::ok).map(|e| e.path()) {
+            if entry.is_dir() {
+                folders.push(entry);
+            } else if std::fs::read(&entry).is_ok_and(|bytes| bytes.starts_with(b"sioul-lines ")) {
+                let kept = std::fs::read(&entry).unwrap();
+                std::fs::remove_file(&entry).unwrap();
+                if files::read_to_string(&log).is_ok() {
+                    std::fs::write(&entry, kept).unwrap();
+                } else {
+                    grown.push(entry);
+                    break;
+                }
+            }
+        }
+        if !grown.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(grown.len(), 1, "the log's own blob, gone");
+    let record = Acts::read(&desk.acts);
+    assert!(!record.whole() && record.unread.len() == 1 && record.all.is_empty(), "{record:?}");
+    for task in desk.tasks() {
+        std::fs::remove_file(task).unwrap();
+    }
+    let names_it = |out: &Outcome| out.problems.iter().any(|p| p.contains("desk.jsonl") && p.contains("no rule acts"));
+    let second = desk.store(2, "Shop <shop@shop.example.org>", GENUINE, "[New sale] Gift card", "2026-11-21", &[]);
+    let out = desk.arrive(&[sale_task()], &[first.clone(), second.clone()], false);
+    assert!(out.done.is_empty() && names_it(&out), "{out:?}");
+    let engine = desk.engine(&[sale_task()], Scanned::Clean);
+    let asked = engine.for_already_here("r-task", &engine.judge(&[first, second.clone()]), &Translator::new("en"));
+    assert!(asked.done.is_empty() && names_it(&asked), "{asked:?}");
+    assert!(desk.tasks().is_empty(), "nothing made a second time");
+    // Mended (`sioul store check --repair`): it reads, and the rules act.
+    assert_eq!(crate::calls::mend_log(&log), Ok(Some(0)));
+    assert_eq!(crate::calls::mend_log(&log), Ok(None), "it reads: left as it is");
+    let out = desk.arrive(&[sale_task()], &[second], false);
+    assert!(out.done.len() == 1 && out.problems.is_empty(), "{out:?}");
+    assert_eq!(Acts::read(&desk.acts).all.len(), 1);
+    drop(mounted);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Undo is a state: undone on the desk before its record reached the
 /// phone, which made the same task meanwhile; when the record comes, the
 /// phone takes its own copy back (the same bytes: its Undo matches), even
