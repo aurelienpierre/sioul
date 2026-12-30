@@ -612,3 +612,16 @@ fn a_server_rule_reads_whether_you_deal_with_the_sender() {
     assert!(!flagged(&judged(mail(2, "news@read.example", ""), Lane::People)), "a domain whose mail you only read");
     assert!(!flagged(&judged(mail(3, "someone@else.example", ""), Lane::People)), "a stranger");
 }
+
+/// While the record of acts does not read, no rule acts on the server: a
+/// message would be moved again and a sender answered twice.
+#[test]
+fn no_rule_acts_on_the_server_while_the_record_does_not_read() {
+    let rule = Rule { id: "away".into(), ..Rule::default() };
+    let (rules, acts) = with_record(vec![rule.clone()], Acts::default());
+    assert!(rules.len() == 1 && acts.whole());
+    let mut damaged = Acts::default();
+    damaged.unread.push("desk.jsonl: damaged".into());
+    let (rules, acts) = with_record(vec![rule], damaged);
+    assert!(rules.is_empty() && !acts.whole());
+}

@@ -918,7 +918,7 @@ impl<'a> Engine<'a> {
     /// said in the outcome.
     pub fn on_arrival(&self, judged: &[Triaged], first: bool, tr: &Translator) -> Outcome {
         let mut out = self.settle(tr);
-        if first || self.rules.read_only() {
+        if first || !self.may_act() {
             return out;
         }
         let presets = self.presets();
@@ -926,6 +926,22 @@ impl<'a> Engine<'a> {
         let rules: Vec<&Rule> = self.rules.running().chain(&presets).filter(|r| r.when.kind == "message" && matches!(r.when.event.as_str(), "arrives" | "is-sent") && !declare::at_fetch(&r.then.kind, &r.then.action)).collect();
         let pass = self.pass(&rules, judged, Mode::Arrival, tr).0;
         out.absorb(pass);
+        out
+    }
+
+    /// Whether the rules act on this device now: their list is of a format
+    /// this Sioul knows, and every device's record of acts read
+    /// (`Acts::whole`: with one that does not, what was done is not known,
+    /// and a rule would do it again).
+    pub fn may_act(&self) -> bool {
+        !self.rules.read_only() && self.acts.whole()
+    }
+
+    /// What did not read when the engine was made, the record of acts' own
+    /// logs among it, each named.
+    pub(crate) fn said_problems(&self, tr: &Translator) -> Vec<String> {
+        let mut out = self.problems.clone();
+        out.extend(self.acts.problems(tr));
         out
     }
 
@@ -938,7 +954,7 @@ impl<'a> Engine<'a> {
     /// First, a rules' list that says an older format says this one's
     /// (`Rules::say_format`), before anything more is recorded.
     pub fn settle(&self, tr: &Translator) -> Outcome {
-        let mut out = Outcome { problems: self.problems.clone(), ..Outcome::default() };
+        let mut out = Outcome { problems: self.said_problems(tr), ..Outcome::default() };
         // A list that does not read is said already.
         if let Err(e) = self.rules.say_format()
             && !out.problems.contains(&e)
@@ -948,9 +964,12 @@ impl<'a> Engine<'a> {
         if let Err(e) = self.take_back() {
             out.problems.push(e);
         }
-        self.restore_marks();
+        // A mark taken off may be said in the very log that does not read.
+        if self.acts.whole() {
+            self.restore_marks();
+        }
         out.taken_out.extend(self.scan_unchecked());
-        if !self.rules.read_only() {
+        if self.may_act() {
             out.absorb(self.retry(tr));
         }
         out
@@ -1012,7 +1031,11 @@ impl<'a> Engine<'a> {
     /// came before the rule taken too, since it is asked; never where a rule
     /// doing the same acted already. Nothing told.
     pub fn for_already_here(&self, rule: &str, judged: &[Triaged], tr: &Translator) -> Outcome {
-        let Some(rule) = self.rules.running().find(|r| r.id == rule) else { return Outcome { problems: self.problems.clone(), ..Outcome::default() } };
+        let nothing = || Outcome { problems: self.said_problems(tr), ..Outcome::default() };
+        if !self.may_act() {
+            return nothing();
+        }
+        let Some(rule) = self.rules.running().find(|r| r.id == rule) else { return nothing() };
         self.pass(&[rule], judged, Mode::Asked, tr).0
     }
 

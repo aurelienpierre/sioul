@@ -907,7 +907,7 @@ fn held_words(config: &sioul_core::config::Config, screening: bool) -> String {
 /// (`field` "name"; "" its system's name again), a phone's own number
 /// ("number": as you write it, kept as Sioul keys numbers; "" the one Android
 /// gives again, else none), what it is for ("area":
-/// work, admin, leisure joined by +; "" everything again), or one cell of
+/// work, admin, household, leisure joined by +; "" everything again), or one cell of
 /// its line ("at.work", "at.meals"…: what comes forward on it at that time,
 /// areas joined by +, "none" for nothing; "" as its areas say again). Any
 /// device may say it of any other: it travels with the settings. Returns
@@ -2680,6 +2680,21 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
     let here = share::Here::load(&state_dir());
     let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     share::rebuild_then(&memory_path(), &here.id, files, then)
+}
+
+/// The logs the devices share that do not read whole here, mended
+/// (`share::mend_logs`) after « Check and mend », on its own thread; an
+/// exchange asked for, which brings back what they lost. Those mended.
+pub(crate) fn mend_logs() -> Vec<PathBuf> {
+    let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (mended, problems) = share::mend_logs(&memory_path(), &here(), &share::stores_of(&load_config(), &share::Roots::here(), &|_| true));
+    for problem in problems {
+        eprintln!("sioul: sharing: {problem}");
+    }
+    if !mended.is_empty() {
+        ask_exchange();
+    }
+    mended
 }
 
 /// Sync apps that can be asked to look for changes now, on a phone: their

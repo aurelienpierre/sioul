@@ -1750,7 +1750,7 @@ Item {
             page.chooseView({ kind: "threads" })
             compare(mock.threadsSwitched, ["mailbox:true", "mailbox:false"])
             verify(lastAsk().threads === false)
-            // On a phone, its arrow and size in the first column unfold it; the hour says the hour alone.
+            // On a phone, its arrow and size before the hour unfold it; the hour says the hour alone.
             fakeWindow.compact = true
             const phone = made()
             phone.width = 412
@@ -1763,6 +1763,11 @@ Item {
             mouseClick(size)
             tryVerify(() => rowItem(phone, "Plans") !== null)
             verify(!phone.reading, "a tap on its size unfolds it, and opens no message")
+            // On its subject, under them, the tap opens the message.
+            const under = rowItem(phone, "Re: Plans")
+            verify(phone.onConversation(under.item, under, under.width - 12, 8), "the hour too, a wide place for a finger")
+            verify(!phone.onConversation(under.item, under, under.width - 12, under.height - 6), "the subject's line")
+            verify(!phone.onConversation(under.item, under, 20, 8), "the picture")
             phone.chooseView({ kind: "threads" })
             fakeWindow.compact = false
         }
@@ -1783,13 +1788,12 @@ Item {
             page.applyBoxPage(JSON.stringify(Object.assign({}, pages[0], { start: 0, more: false, rows: [head, older, mine, plain, tagged] })))
         }
 
-        // A conversation drawn as a tree (29 December 2026), the list by conversation, the
-        // category's icons on: one first column on every row, as wide, the first row's arrow in
-        // it, a line down from it to each other row's face, the last one's ending there; each
-        // other face a step right of its first row's; who and the subject each at one place on
-        // every row, whatever comes before them (the column, the tree, the picture, the dot, the
-        // category's icon); a screen reader told which conversation an other row is in. Off: no
-        // column, no step. On a computer, and at a phone's 412 points.
+        // A conversation drawn as a tree, the list by conversation, the category's icons on: its size on
+        // its first row, after who; unfolded, a line down from the first row's picture to each other
+        // row's, the last one's ending there, each other row a step right. No other row gives any room
+        // for it (30 December 2026): picture, who and subject where they are with conversations off; the
+        // subjects in line on a computer. A screen reader told which conversation an other row is in.
+        // On a computer, and at a phone's 412 points.
         function test_a_conversation_is_drawn_as_a_tree_data() {
             return [{ tag: "computer", compact: false, width: 1100 }, { tag: "phone", compact: true, width: 412 }]
         }
@@ -1821,32 +1825,31 @@ Item {
             }
             const xOf = (row, name) => one(row, name).mapToItem(list, 0, 0).x
             const yOf = item => item.mapToItem(list, 0, 0).y
-            // Who and the subject: one place each, on every row.
+            // Who, one place on every row but a conversation's others, a step right; the subject, one
+            // place on a computer, under who on a phone.
             for (const row of rows) {
-                compare(xOf(row, "rowSubject"), xOf(head, "rowSubject"), row.objectName + ": its subject")
-                compare(xOf(row, "rowWho"), xOf(head, "rowWho"), row.objectName + ": who")
+                const step = row === older || row === mine ? page.treeStep : 0
+                compare(xOf(row, "rowFace") - xOf(head, "rowFace"), step, row.objectName + ": its picture")
+                compare(xOf(row, "rowWho") - xOf(head, "rowWho"), step, row.objectName + ": who")
+                compare(xOf(row, "rowSubject") - xOf(head, "rowSubject"), data.compact ? step : 0, row.objectName + ": its subject")
             }
             verify(shown(tagged, "rowTopicIcon").length === 1 || data.compact, "the category's icon shown")
-            // The faces: the first row's and a plain row's at one place, the others' a step right.
-            compare(xOf(plain, "rowFace"), xOf(head, "rowFace"))
-            compare(xOf(tagged, "rowFace"), xOf(head, "rowFace"))
-            for (const row of [older, mine])
-                verify(xOf(row, "rowFace") > xOf(head, "rowFace"), row.objectName + ": a step right of its first row's face")
-            compare(xOf(older, "rowFace") - xOf(head, "rowFace"), page.treeStep)
-            // The column: the arrow and the size on the first row, in it; nothing on a plain row.
+            // The arrow and the size: on the first row, after who, before the subject or the hour.
             const arrow = one(head, "conversation")
             verify(arrow.text.indexOf("3") > 0, arrow.text)
-            verify(arrow.mapToItem(list, 0, 0).x + arrow.width <= xOf(head, "rowFace"), "the arrow before the face")
-            compare(arrow.width, page.leadWidth)
+            const headWho = one(head, "rowWho")
+            verify(arrow.mapToItem(list, 0, 0).x >= xOf(head, "rowWho") + headWho.width, "after who")
+            verify(arrow.mapToItem(list, 0, 0).x + arrow.width <= (data.compact ? xOf(head, "phoneTime") : xOf(head, "rowSubject")), "before what follows")
+            for (const row of [older, mine, plain, tagged])
+                verify(shown(row, "conversation").length === 0, row.objectName + ": no size")
             for (const row of [plain, tagged])
-                verify(shown(row, "conversation").length === 0 && shown(row, "treeLine").length === 0, row.objectName + ": nothing in the column")
-            if (!data.compact)
-                for (const row of rows)
-                    compare(one(row, "rowLead").width, page.leadWidth, row.objectName + ": the column as wide")
-            // The tree: a line down from under the arrow to the first row's foot; on the next, from
+                verify(shown(row, "treeLine").length === 0, row.objectName + ": no line")
+            // The tree: a line down from under the picture to the first row's foot; on the next, from
             // its top to its foot; on the last, from its top to its face's middle; a branch to each face.
             const headLine = one(head, "treeLine")
-            verify(yOf(headLine) >= yOf(arrow) + arrow.height - 0.5, "the line starts under the arrow")
+            const headFace = one(head, "rowFace")
+            verify(yOf(headLine) >= yOf(headFace) + headFace.height - 0.5, "the line starts under the picture")
+            compare(headLine.mapToItem(list, 0, 0).x, xOf(head, "rowFace") + headFace.width / 2, "at its middle")
             compare(Math.round(yOf(headLine) + headLine.height), Math.round(yOf(head) + head.height))
             const middleLine = one(older, "treeLine")
             compare(Math.round(yOf(middleLine)), Math.round(yOf(older)), "from the row's top")
@@ -1870,12 +1873,12 @@ Item {
             for (const row of [head, plain, tagged])
                 verify(row.Accessible.description.indexOf("mail-row-in-conversation") < 0, row.objectName)
             compare(names.unnamed(page), [])
-            // Folded: its others hidden, no line under the arrow.
+            // Folded: its others hidden, no line under the picture.
             page.threadsOpen = page.toggle(page.threadsOpen, "mid:m51@example.org", false)
             tryVerify(() => rowItem(page, "Budget") === null)
             verify(shown(head, "treeLine").length === 0)
-            // Off: no column, no step, who and the subject still each at one place.
-            const plainFace = xOf(plain, "rowFace")
+            // Off: nothing moves, picture, who or subject.
+            const before = ["rowFace", "rowWho", "rowSubject"].map(name => xOf(plain, name))
             page.chooseView({ kind: "threads" })
             verify(!page.threadsOn && page.leadWidth === 0 && page.treeStep === 0)
             tryVerify(() => rowItem(page, "Quote for the cooperative") !== null && rowItem(page, "On both lists") !== null)
@@ -1883,11 +1886,11 @@ Item {
             const flat = all(list.contentItem, i => i.objectName.indexOf("mailboxRow:") === 0 && i.visible)
             verify(flat.length > 1)
             for (const row of flat) {
-                verify(shown(row, "rowLead").length === 0 && shown(row, "conversation").length === 0 && shown(row, "treeLine").length === 0, row.objectName + ": no column")
+                verify(shown(row, "conversation").length === 0 && shown(row, "treeLine").length === 0, row.objectName + ": no size, no line")
                 compare(xOf(row, "rowWho"), xOf(flat[0], "rowWho"), row.objectName + ": who")
                 compare(xOf(row, "rowSubject"), xOf(flat[0], "rowSubject"), row.objectName + ": its subject")
             }
-            verify(xOf(flat[0], "rowFace") < plainFace, "the column's room taken back")
+            compare(["rowFace", "rowWho", "rowSubject"].map(name => xOf(flat[0], name)), before, "a plain row gives conversations no room")
             testTheme.tagLooks = ({})
             fakeWindow.compact = false
         }

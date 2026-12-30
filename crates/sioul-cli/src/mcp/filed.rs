@@ -784,7 +784,7 @@ fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, gi
             "area" => {
                 let area = line_given(key, value)?;
                 if !area.is_empty() && sioul_core::areas::Area::parse(&area).filter(|a| !a.is_empty()).is_none() {
-                    return Err(format!("“area” is work, admin, leisure or personal, joined by + (admin+leisure), or \"\" for every time; not “{}”.", one_line(&area)));
+                    return Err(format!("“area” is work, admin, household, leisure or personal, joined by + (admin+leisure), or \"\" for every time; not “{}”.", one_line(&area)));
                 }
                 c.area = Some(area);
             }

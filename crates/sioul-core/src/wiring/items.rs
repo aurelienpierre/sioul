@@ -153,8 +153,8 @@ impl Engine<'_> {
     /// records it and acts on nothing but what its state says (made, done,
     /// due, over, within the week and after the rule).
     pub fn on_items(&self, items: &[Item], kinds: &BTreeSet<&'static str>, memory: &mut Memory, tr: &Translator) -> Outcome {
-        let mut empty = Outcome { problems: self.problems.clone(), ..Outcome::default() };
-        if self.rules.read_only() {
+        let mut empty = Outcome { problems: self.said_problems(tr), ..Outcome::default() };
+        if !self.may_act() {
             return empty;
         }
         let presets = self.presets();

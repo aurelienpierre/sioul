@@ -227,7 +227,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `status` | read and written | Its main event's STATUS. |
 | `categories` | read and written | Through one door (`event_categories`): its main event's CATEGORIES; for a meeting with others, a calendar read only or a Google calendar, the person's own file (`own-time.toml`), never the event. Read: the person's own when their file has some, else the event's. |
 | `categories_from` | read only | Where `categories` comes from: `set` (its CATEGORIES line), `set:own-file` (the person's own file), "" for none. |
-| `area` | read and written | What it is for (`work`, `admin`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. |
+| `area` | read and written | What it is for (`work`, `admin`, `household`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. |
 | `area_own` | read only | Its area is the person's own word, not its agenda's. |
 | `meaning` | read and written | Self-care or chore (`care`, `chore`, "" unsaid) of an event that does not repeat, read as its card reads it (a repeating event reads ""): the person's own word in their own file (`own_time`), for any event and never in the event's file. "" or null takes it away on either kind; a word on a repeating event is refused before anything is written: `meaning_on`. It binds nothing (`care` is not time for you); a rule can. |
 | `meaning_on` | read and written | A repeating event's self-care or chore for each of its times said, `{"<rid>": "care"}` (`rid` as Sioul keys that time: `20261110T100000Z`, or `20261110` for a whole day); null for none and for an event that does not repeat. Written time by time, the other times kept: each rid given is set, "" or null takes that time's away, `{rid, meaning}` says one time, null takes every time's away. A rid of no time of the event, or a word on an event that does not repeat, is refused before anything is written. Same file (`meaning_on = { "<rid>" = "care" }`; a shape a later Sioul writes is kept). add_event refuses a word: an event that exists is needed. |
@@ -629,7 +629,7 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `id` | read only | Made once from its name. |
 | `name` | read and written | |
 | `category` | read and written | |
-| `area` | read and written | work, admin, leisure, personal, joined by +; "" for every time. |
+| `area` | read and written | work, admin, household, leisure or personal, joined by + (admin+leisure); "" for every time. |
 | `unit` | read and written | |
 | `buy` | read and written | |
 | `sell` | read and written | |
@@ -782,7 +782,7 @@ The guard: `crates/sioul-cli/src/mcp/tests/fields_money.rs`, one test per type, 
 | `period` | read and written |  |
 | `target` | read and written |  |
 | `personal` | read only | The older word for leisure money (an area of "personal"): area writes what a budget is for. |
-| `area` | read and written | As its card writes it: work, admin, leisure, joined by +; "" for your own admin. |
+| `area` | read and written | As its card writes it: work, admin, household, leisure, joined by +; "" for your own admin. |
 | `starts_with` | read and written |  |
 | `set_aside` | read and written | A share in percent, 0 to 100; 0 takes it out, with declare. |
 | `declare` | read and written |  |
@@ -1151,7 +1151,7 @@ The folders of the stores that keep them in a tree, as the one folder tree of th
 | Tool | Does |
 |---|---|
 | `folders` | Reads one tree: `notes` (the notes folder's folders, those inside a project closed to agents left out and counted), `letters` (each state's folders of the person's own, `Letters::folders_in`), `mail` (each address's folders as last listed: the server's name, the name as read, what it is for, whether a copy is kept here; addresses kept from agents left out and counted). |
-| `change_folder` | Makes, renames, moves (`into`, `""` for the first level) or deletes one folder, as its line's menu does. Notes: `notes::make_folder`, `rename_folder`, `move_folder`, an empty folder removed, a full one sent whole to `.trash`; what names the moved notes follows, Sioul's own ties too; the tasks that link to a note inside follow it, their links written over each file as it is now, as the window's `work::retarget_note` does (`folders::tasks_follow`; a list that can only be read keeps its link as it was; the owner's decision of 28 December 2026); each move and each file sent to the trash told to the plain files' sharing (`sioul_sync::plain::moved_by_sioul`, `deleted_by_sioul`), as the window's own acts are, so that the server's copy is moved or taken out rather than fetched back (`move_note` too). Letters (`state`): `Letters::make_folder`, `move_folder`, `delete_folder` (its letters kept at the state's level). Mail (`account`): `mailbox::create_folder`, `rename_folder` (IMAP RENAME, the copy here and where its sync stopped following), `delete_folder` (empty only); never a folder with a purpose; a refusal changes nothing and nothing waits to be tried later. Said in the window; the reverse act undoes it. |
+| `change_folder` | Makes, renames, moves (`into`, `""` for the first level) or deletes one folder, as its line's menu does. Notes: `notes::make_folder`, `rename_folder`, `move_folder`, an empty folder removed, a full one sent whole to `.trash`; what names the moved notes follows, Sioul's own ties too; the tasks that link to a note inside follow it, their links written over each file as it is now, as the window's `work::retarget_note` does (`folders::tasks_follow`; a list that can only be read keeps its link as it was; the owner's decision of 28 December 2026); each move and each file sent to the trash told to the plain files' sharing (`sioul_sync::plain::moved_by_sioul`, `deleted_by_sioul`), as the window's own acts are, so that the server's copy is moved or taken out rather than fetched back (`move_note` too). Letters (`state`): `Letters::make_folder`, `move_folder`, `delete_folder` (its letters kept at the state's level). Mail (`account`): `mailbox::create_folder`, `rename_folder` (IMAP RENAME, the copy here and where its sync stopped following), `delete_folder` (empty only); never a folder with a purpose; a refusal changes nothing and nothing waits to be tried later. Said in the window. The reverse act puts back a folder made, renamed or moved, never one deleted (its letters stay at the state's level, its notes in the trash). |
 | `move_note` | One note into a folder (`notes::move_note`), its name kept; what names it follows, and its own relative links, and the tasks that link to it (`folders::tasks_follow`). Said in the window. Test: `a_task_follows_the_note_an_agent_moves`. |
 
 ### What the phones share, notes, bookmarks, sites and devices: every field
@@ -1340,7 +1340,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `clipboard` | read and written | As its form writes it. |
 | `discard` | read and written | As its form writes it. |
 | `announced_by` | read and written | The domains whose mail announces it (example.org); [] for its own address's domain again. |
-| `area` | read and written | work, admin, leisure, joined by +; "" for as its type goes. |
+| `area` | read and written | work, admin, household, leisure, joined by +; "" for as its type goes. |
 | `personal` | read only | Computed from its area: admin or leisure; write `area`. |
 | `uri` | read only | Made from its id. |
 | `at` | read and written | As its form writes it. |
@@ -1354,7 +1354,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | Field | Access | Where it is written, or why not |
 |---|---|---|
 | `name` | read and written | As its card names it: one line, 60 characters at most; "" for its system's name again. |
-| `area` | read and written | What it is for: work, admin, leisure, joined by +; "" for everything. |
+| `area` | read and written | What it is for: work, admin, household, leisure, joined by +; "" for everything. |
 | `at` | read and written | A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say. |
 | `changed` | read only | Stamped when what it is for or a cell changes. |
 | `number` | read and written | A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); "" for the one Android gives again. |

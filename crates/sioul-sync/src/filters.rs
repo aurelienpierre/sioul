@@ -154,19 +154,24 @@ impl Done {
 /// left out. The filters alone: what "Try it" and "Run them on the inboxes"
 /// ask (`jobs_at_fetch` adds the rules).
 pub fn jobs(config: &Config, account: &Account, files: &[PathBuf]) -> Vec<Job> {
-    jobs_with(config, account, files, Vec::new())
+    jobs_with(config, account, files, || (Vec::new(), Acts::default()))
 }
 
 /// What the filters not folded yet and the rules that act on the server
-/// (`fetch::server_rules_here`: yours, in their order, and the presets on)
+/// (`fetch::acting_here`: yours, in their order, and the presets on; none
+/// while the record of acts does not read)
 /// do to these messages after a fetch.
 pub fn jobs_at_fetch(config: &Config, account: &Account, files: &[PathBuf]) -> Vec<Job> {
-    jobs_with(config, account, files, fetch::server_rules_here(config))
+    jobs_with(config, account, files, || fetch::acting_here(config))
 }
 
-fn jobs_with(config: &Config, account: &Account, files: &[PathBuf], server_rules: Vec<sioul_core::wiring::store::Rule>) -> Vec<Job> {
+fn jobs_with(config: &Config, account: &Account, files: &[PathBuf], acting: impl FnOnce() -> (Vec<sioul_core::wiring::store::Rule>, Acts)) -> Vec<Job> {
     let filters = &config.mail.filters;
-    if files.is_empty() || (!filters.iter().any(|f| f.runs_on(&account.id)) && server_rules.is_empty()) {
+    if files.is_empty() {
+        return Vec::new();
+    }
+    let (server_rules, acts) = acting();
+    if !filters.iter().any(|f| f.runs_on(&account.id)) && server_rules.is_empty() {
         return Vec::new();
     }
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
@@ -175,7 +180,6 @@ fn jobs_with(config: &Config, account: &Account, files: &[PathBuf], server_rules
     let senders = sioul_core::porch::Senders::load(config);
     let now = jiff::Timestamp::now().as_second();
     let judged = sioul_core::porch::judge(files, &config.mail_sources(), store.as_ref(), &known, &senders, now);
-    let acts = if server_rules.is_empty() { Acts::default() } else { Acts::read(&acts::folder()) };
     let here = fetch::Here::new(config, filters, server_rules, acts, &senders, store.as_ref(), sioul_core::zone::now());
     fetch::plans(&here, &judged).into_iter().filter(|(file, _)| files.contains(file)).map(|(file, plan)| Job { file, plan, again: false, claimed_since: None }).collect()
 }
@@ -430,6 +434,13 @@ fn owed_replies(config: &Config, account: &Account, password: &str, mut done: Do
     }
     let served: BTreeSet<String> = config.accounts.iter().filter(|a| acts_on(config, a)).map(|a| a.id.clone()).collect();
     let acts = acts::Acts::read(&acts::folder());
+    // Whom you answered already is not known: what is owed waits, nobody answered twice (`fetch::acting_here`).
+    if !acts.whole() {
+        for problem in acts.problems(&sioul_core::i18n::Translator::new("en")) {
+            eprintln!("sioul: automatic reply: what is owed waits: {problem}");
+        }
+        return done;
+    }
     let at = jiff::Timestamp::now();
     let mut send = |outgoing: &sioul_core::compose::Outgoing| crate::send::send_built(&sioul_core::config::default_path(), account, password, outgoing, &mut None);
     let mut mark = |marking: &Marking| crate::replymark::mark(account, password, marking);

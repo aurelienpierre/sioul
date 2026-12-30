@@ -787,12 +787,11 @@ pub(crate) fn untrash(account: &Account, trashed: &[(String, sioul_core::card::I
 /// does; what they could not act on is told as any new mail (`after_fetch`'s
 /// `tell`, `mailnote::unfiltered`).
 pub(crate) fn untold(config: &Config, arrivals: Vec<Triaged>, senders: &Senders) -> Vec<Triaged> {
-    use sioul_core::wiring::{acts, fetch};
-    let server_rules = fetch::server_rules_here(config);
+    use sioul_core::wiring::fetch;
+    let (server_rules, record) = fetch::acting_here(config);
     if config.mail.filters.is_empty() && server_rules.is_empty() {
         return arrivals;
     }
-    let record = if server_rules.is_empty() { acts::Acts::default() } else { acts::Acts::read(&acts::folder()) };
     let here = fetch::Here::new(config, &config.mail.filters, server_rules, record, senders, None, sioul_core::zone::now());
     let quiet: Vec<PathBuf> = fetch::plans(&here, &arrivals).into_iter().filter(|(_, plan)| plan.quiet()).map(|(path, _)| path).collect();
     arrivals.into_iter().filter(|t| t.card.path.as_ref().is_none_or(|p| !quiet.contains(p))).collect()

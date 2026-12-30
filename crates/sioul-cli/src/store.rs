@@ -346,7 +346,16 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
         }
         StoreCommand::Check { repair, any, clients } => {
             let store = open(s)?;
-            let report = store.check(repair).map_err(|e| said(s, "", &e))?;
+            let mut report = store.check(repair).map_err(|e| said(s, "", &e))?;
+            if repair {
+                let state = sioul_core::config::state_dir();
+                let stores = sioul_sync::share::stores_of(&s.config, &sioul_sync::share::Roots::here(), &|_| true);
+                let (mended, problems) = sioul_sync::share::mend_logs(&state.join("share").join("memory.json"), &sioul_sync::share::Here::load(&state), &stores);
+                report.logs_mended(&mended);
+                for problem in problems {
+                    eprintln!("{problem}");
+                }
+            }
             print_report(s, &report, any, clients);
             let lost = report.folders.iter().any(|f| !f.lost.is_empty() || f.list_damaged);
             if lost { Err(s.say("store-check-lost", &[])) } else { Ok(()) }
@@ -643,6 +652,7 @@ fn print_report(s: &Session, report: &sealed::Report, any: bool, clients: bool) 
             let from = match from {
                 sealed::MendedFrom::SecondCopy => s.say("store-check-from-twin", &[]),
                 sealed::MendedFrom::Earlier { written_ms } => s.say("store-check-from-earlier", &[("when", when(*written_ms))]),
+                sealed::MendedFrom::ItsLines => s.say("store-check-from-lines", &[]),
             };
             println!("  {}", s.say("store-check-mended", &[("name", name_of(&folder.folder, name)), ("from", from)]));
         }

@@ -123,11 +123,15 @@ pub(crate) fn page(hidden: &std::collections::BTreeSet<String>) -> String {
         Err(e) => return json(&json!({ "store": if e == Error::NoStore { "none" } else { "wait" }, "problem": words(&e), "folders": [], "bookmarks": [], "categories": [], "unread": 0 })),
     };
     match bookmarks::list(door.as_ref()) {
-        Ok(listed) => {
+        Ok(mut listed) => {
+            // A folder whose removal waits, with all it holds (`FolderUndo::Waiting`).
+            let going: Vec<&str> = hidden.iter().filter_map(|address| address.strip_prefix(FOLDER_GOING)).collect();
+            let gone = |folder: &str| going.iter().any(|path| bookmarks::under(folder, path));
+            listed.folders.retain(|folder| !gone(folder));
             let rows: Vec<Value> = listed
                 .bookmarks
                 .iter()
-                .filter(|mark| !hidden.contains(&mark.uri()))
+                .filter(|mark| !hidden.contains(&mark.uri()) && !gone(&mark.folder))
                 .map(|mark| {
                     let captures = capture::list(door.as_ref(), &mark.id).unwrap_or_default();
                     let last = captures.first().map(|c| capture_view(&c.record));
@@ -379,15 +383,54 @@ fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
         FolderUndo::Unmake(made) => say("tree-folder-made", &[("name", leaf(made))]),
         FolderUndo::MoveBack(moved) if parent(&moved.from) == parent(&moved.to) => say("tree-folder-renamed", &[("from", leaf(&moved.from)), ("to", leaf(&moved.to))]),
         FolderUndo::MoveBack(moved) => say("tree-folder-moved", &[("name", leaf(&moved.from))]),
-        FolderUndo::Remake(_) => say("tree-folder-deleted", &[("name", leaf(&path))]),
+        FolderUndo::Remake(_) | FolderUndo::Waiting { .. } => say("tree-folder-deleted", &[("name", leaf(&path))]),
     };
-    crate::mail::offer_back(qt, shared, said, move |qt, _| {
+    let later = match &undo {
+        FolderUndo::Waiting { path, ids } => Some((path.clone(), ids.clone())),
+        _ => None,
+    };
+    let put_back = move |qt: &QtThread, _: &Arc<Shared>| {
         let back = door().and_then(|door| folder_undo(door.as_ref(), &undo)).err().map(|e| words(&e)).unwrap_or_default();
         // The page read again once an Undo put something back.
         let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
         back
-    });
+    };
+    match later {
+        Some((path, ids)) => crate::mail::offer_back_then(qt, shared, said, format!("{FOLDER_GOING}{path}"), put_back, move |_| folder_gone(&path, &ids)),
+        None => crate::mail::offer_back(qt, shared, said, put_back),
+    }
     String::new()
+}
+
+/// What a folder whose removal waits is left out of the list by (`mail::hidden_later`),
+/// before its path: under the bookmarks' own type, so that the page is read again once it is gone.
+const FOLDER_GOING: &str = "sioul:bookmark/folder/";
+
+/// A folder removed for good with the bookmarks it held when it was asked (`ids`), once its
+/// Undo's seconds are past: each as `remove_later` removes one, but those moved elsewhere
+/// meanwhile; then the folder, which stays when a bookmark came into it since. What went wrong
+/// in words, else none. I/O: the sealed store, off the window's thread (the Undo's timer).
+fn folder_gone(path: &str, ids: &[String]) -> Option<String> {
+    let door = match door() {
+        Ok(door) => door,
+        Err(e) => return Some(words(&e)),
+    };
+    folder_removed(door.as_ref(), path, ids, &|id| remove_later(id))
+}
+
+fn folder_removed(door: &dyn Door, path: &str, ids: &[String], remove: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let listed = match bookmarks::list(door) {
+        Ok(listed) => listed.bookmarks,
+        Err(e) => return Some(words(&e)),
+    };
+    // Each one tried, whatever became of the one before; the first problem said.
+    let problems: Vec<String> = listed.iter().filter(|mark| ids.contains(&mark.id) && bookmarks::under(&mark.folder, path)).filter_map(|mark| remove(&mark.id)).collect();
+    let problem = problems.into_iter().next();
+    match bookmarks::remove_folder(door, path, false) {
+        // A bookmark in it still (one that came since, or could not be removed): the folder stays.
+        Ok(_) | Err(Error::Refused(_)) => problem,
+        Err(e) => problem.or_else(|| Some(words(&e))),
+    }
 }
 
 /// What puts a folder act of the Bookmarks page back (`folder_act`).
@@ -401,11 +444,15 @@ enum FolderUndo {
     MoveBack(bookmarks::FolderMoved),
     /// A folder taken out holding no bookmark: made again, with the folders that were inside it.
     Remake(Vec<String>),
+    /// A folder taken out with its bookmarks: nothing is taken yet, it leaves the list with
+    /// what it held then (`ids`) while Undo's seconds run (`folder_gone`).
+    Waiting { path: String, ids: Vec<String> },
 }
 
 /// A folder made, renamed or moved, or taken out on `door`, and what puts
-/// it back: none for a folder made that was there already (nothing made),
-/// nor for one taken out with its bookmarks (asked first: they are gone for good).
+/// it back: none for a folder made that was there already (nothing made).
+/// One taken out with its bookmarks (asked first) is only named, and goes
+/// once Undo's seconds are past (`folder_gone`), as one bookmark does.
 fn folder_act(door: &dyn Door, action: &str, path: &str, to: &str, with: bool) -> Result<Option<FolderUndo>, Error> {
     let path = bookmarks::clean_folder(path);
     let inside = |f: &str| f == path || f.starts_with(&format!("{path}/"));
@@ -418,10 +465,13 @@ fn folder_act(door: &dyn Door, action: &str, path: &str, to: &str, with: bool) -
         "rename" => bookmarks::rename_folder(door, &path, to).map(|moved| Some(FolderUndo::MoveBack(moved))),
         "remove" => {
             let listed = bookmarks::list(door)?;
-            let held = listed.bookmarks.iter().any(|b| inside(&b.folder));
+            let ids: Vec<String> = listed.bookmarks.iter().filter(|b| inside(&b.folder)).map(|b| b.id.clone()).collect();
+            if !ids.is_empty() && with {
+                return Ok(Some(FolderUndo::Waiting { path, ids }));
+            }
             let below: Vec<String> = listed.folders.into_iter().filter(|f| inside(f)).collect();
             bookmarks::remove_folder(door, &path, with)?;
-            Ok((!held).then_some(FolderUndo::Remake(below)))
+            Ok(Some(FolderUndo::Remake(below)))
         }
         _ => Err(Error::Refused("an action")),
     }
@@ -435,6 +485,8 @@ fn folder_undo(door: &dyn Door, undo: &FolderUndo) -> Result<(), Error> {
         FolderUndo::Unmake(made) => bookmarks::remove_folder(door, made, false).map(|_| ()),
         FolderUndo::MoveBack(moved) => bookmarks::rename_folder_back(door, moved),
         FolderUndo::Remake(below) => below.iter().map(|f| bookmarks::add_folder(door, f).map(|_| ())).fold(Ok(()), |first, made| first.and(made)),
+        // Never taken: the list shows it again as it is read.
+        FolderUndo::Waiting { .. } => Ok(()),
     }
 }
 
@@ -674,7 +726,8 @@ mod tests {
     /// bookmark is in it, and a folder that was there has none; one renamed
     /// onto a folder there (a merge) gives back only what it brought; one
     /// moved goes back; one taken out empty is made again with the folders
-    /// inside it; one taken out with its bookmarks has none.
+    /// inside it; one taken out with its bookmarks waits for Undo's seconds,
+    /// then goes with what it held, never with what came or left meanwhile.
     #[test]
     fn a_folder_of_bookmarks_act_is_undone() {
         let door = sioul_core::clients::door::Memory::new();
@@ -715,9 +768,23 @@ mod tests {
         assert!(!folders().iter().any(|f| f.starts_with("Empty")));
         folder_undo(&door, &undo).unwrap();
         assert_eq!(folders(), before);
-        // Taken out with its bookmarks (asked first): no Undo, the bookmark gone.
-        assert_eq!(folder_act(&door, "remove", "Taxes", "", true).unwrap(), None);
+        // Taken out with its bookmarks (asked first): nothing gone yet, its Undo leaves all as it was.
+        let moved = mark("moved", "Taxes/2025");
+        let before = folders();
+        let undo = folder_act(&door, "remove", "Taxes", "", true).unwrap().expect("its Undo");
+        let FolderUndo::Waiting { path, ids } = undo.clone() else { panic!("{undo:?}") };
+        assert_eq!((path.as_str(), ids.len()), ("Taxes", 2));
+        folder_undo(&door, &undo).unwrap();
+        assert_eq!((folder_of(&tax).as_str(), folders()), ("Taxes", before));
+        // Undo's seconds past: gone, but the one moved out meanwhile; one that came since keeps the folder.
+        let take = |id: &str| bookmarks::remove(&door, id).err().map(|e| e.to_string());
+        bookmarks::change(&door, &moved, Edit { folder: Some("Archive".into()), ..Edit::default() }).unwrap();
+        let since = mark("since", "Taxes");
+        assert_eq!(folder_removed(&door, "Taxes", &ids, &take), None);
         assert!(bookmarks::get(&door, &tax).is_err());
+        assert_eq!((folder_of(&moved).as_str(), folder_of(&since).as_str()), ("Archive", "Taxes"));
+        assert_eq!(folder_removed(&door, "Taxes", &[since], &take), None);
+        assert!(!folders().iter().any(|f| f.starts_with("Taxes")));
         // Refused (a bookmark in it, not asked): nothing done.
         assert!(folder_act(&door, "remove", "Bank", "", false).is_err());
         assert!(theirs.iter().all(|id| folder_of(id) == "Bank"));
@@ -784,7 +851,7 @@ mod tests {
         let code = include_str!("bookmarks.rs").split("#[cfg(test)]").next().unwrap();
         let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
         let page = body("pub(crate) fn page(");
-        assert!(page.contains(".filter(|mark| !hidden.contains(&mark.uri()))"), "{page}");
+        assert!(page.contains(".filter(|mark| !hidden.contains(&mark.uri()) && !gone(&mark.folder))"), "{page}");
         let later = body("pub(crate) fn remove_later(");
         assert!(later.find("runs.retain(").unwrap() < later.find("remove(id)").unwrap(), "its capture let go first: {later}");
         assert!(!code.contains("bookmarks::take(") && !code.contains("Taken::"), "nothing of it copied");

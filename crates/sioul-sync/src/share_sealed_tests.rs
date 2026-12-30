@@ -496,6 +496,46 @@ fn a_log_that_does_not_read_whole_takes_nothing_out() {
     }
 }
 
+/// « Check and mend »: a log with a line that does not open is written again
+/// from the others, joined again to the records, which give the lost line
+/// back; a line written meanwhile goes out, one the other device added comes,
+/// and nothing is taken out on either side. A log that reads is left as it is.
+#[test]
+fn a_damaged_log_mended_gets_its_line_back_and_shares_again() {
+    let pair = Pair::new("sealed-log-mended", true);
+    for store in APPENDED {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(store)), &text(&[1, 2])).unwrap();
+    }
+    pair.settle();
+    let here = Here { id: pair.desk.id.clone(), folder: Some(pair.folder.display().to_string()), ..Here::default() };
+    let stores = stores_of(&Config::default(), &pair.desk.roots, &|_| true);
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores), (vec![], vec![]), "every log reads");
+    for store in APPENDED {
+        // The line 2 no longer opens; the line 3 was written after it.
+        add_and_damage_the_line_before(&pair.desk, &log_in(store), &line(3));
+    }
+    pair.exchange(&pair.desk);
+    let (mended, problems) = mend_logs(&pair.desk.memory, &here, &stores);
+    assert!(mended.len() == APPENDED.len() && problems.is_empty(), "{mended:?} {problems:?}");
+    for store in APPENDED {
+        assert_eq!(read(&pair.desk, &log_in(store)), text(&[1, 3]), "{store}: the lines that open");
+    }
+    let acts = pair.desk.path(RULES_ACTS);
+    assert!(!sioul_core::wiring::acts::Acts::read(&acts).whole(), "no rule acts before the lines lost are back");
+    pair.settle();
+    let sorted = |device: &Computer, log: &str| {
+        let mut lines: Vec<String> = read(device, log).lines().map(str::to_string).collect();
+        lines.sort();
+        lines
+    };
+    for store in APPENDED {
+        for device in [&pair.desk, &pair.phone] {
+            assert_eq!(sorted(device, &log_in(store)), [line(1), line(2), line(3)], "{store}, {}", device.id);
+        }
+    }
+    assert!(sioul_core::wiring::acts::Acts::read(&acts).whole(), "back: the rules act");
+}
+
 /// On a profile in clear, what comes is written as before: the whole log
 /// beside, then in its place, so that no line cut short is ever read as one.
 #[test]

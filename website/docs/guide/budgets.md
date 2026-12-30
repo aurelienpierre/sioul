@@ -163,7 +163,7 @@ A debit that stops does not say so. Sioul holds your bank's movements against th
 - **what changed**: "Electricity took €71.40 on 5 September, where €62 was expected.";
 - **what may not be held**: an account that would not hold a payment before its next income, with what covers it ([Topped up in time](#topped-up-in-time)), said whatever the hour.
 
-**Reminders**, each once, when work starts: two working days before (**Payments planned: working days before**, in Settings ▸ [Reminders](settings.md#reminders), with a door in the page's ⚙; 0 for none) a payment you make yourself (a planned bill, a tax, a letter's bill, a recurring payment marked `by_hand = true` in the budget file) or an invoice you send (the same mark, on money in), saying whether the account will hold it; a week after a payment that did not leave; five working days before a day the account would not hold a payment, a direct debit too. A direct debit gets no reminder otherwise. They come from a computer or a tablet, never from a phone; on a computer, while Sioul is open or, if you ask, with its window closed (Settings ▸ [Reminders](settings.md#reminders); not on Windows yet).
+**Reminders**, each once, when work starts: two working days before (**Payments planned: working days before**, in Settings ▸ [Reminders](settings.md#reminders), with a door in the page's ⚙; 0 for none) a payment you make yourself (a planned bill, a tax, a letter's bill, a recurring payment whose card says **I pay it, or ask for it, by hand** under **When it repeats**; `by_hand = true` in the budget file) or an invoice you send (the same mark, on money in), saying whether the account will hold it; a week after a payment that did not leave; five working days before a day the account would not hold a payment, a direct debit too. A direct debit gets no reminder otherwise. They come from a computer or a tablet, never from a phone; on a computer, while Sioul is open or, if you ask, with its window closed (Settings ▸ [Reminders](settings.md#reminders); not on Windows yet).
 
 ## Contracts and subscriptions {#contracts-and-subscriptions}
 
@@ -205,7 +205,7 @@ The budgets count each payment once. Sioul tells which payment a bank's line is,
 
 ### Daily spending {#daily-spending}
 
-A recurring payment marked `estimate = true` in the budget file (food, cash) is an estimate, not a fixed amount, spent little by little: a card payment that stands for nothing else is taken from it, the estimate with the most left first, and only spending beyond it counts more. Real spending is taken from the estimate, never added on top.
+A recurring payment whose card says **An estimate of what is spent** under **When it repeats** (food, cash; `estimate = true` in the budget file) is an estimate, not a fixed amount, spent little by little: a card payment that stands for nothing else is taken from it, the estimate with the most left first, and only spending beyond it counts more. Real spending is taken from the estimate, never added on top.
 
 ### Downloading your bank's file {#downloading-your-banks-file}
 

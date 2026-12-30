@@ -19,7 +19,7 @@ Code: `sioul_core::supplies` (the list, the movements, the stock, `settle`, the 
 id = "stamps"          # made once from the name (accents off, lowercase, dashes), unique; never changed
 name = "Stamps"
 category = "Post"      # a word of yours; one kind of category
-area = "work"          # work, admin, leisure, joined by "+"; unsaid: every time
+area = "work"          # work, admin, household, leisure, joined by "+"; unsaid: every time
 unit = ""              # unsaid: a piece
 buy = "1.39"           # a unit's buying price, as typed; may be unsaid
 sell = ""              # a unit's reselling price, optional

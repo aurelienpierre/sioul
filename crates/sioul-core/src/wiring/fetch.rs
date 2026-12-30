@@ -109,6 +109,30 @@ pub fn server_rules_here(config: &Config) -> Vec<Rule> {
     }
 }
 
+/// The rules that act on the server (`server_rules_here`) with every
+/// device's record of acts, read together: no rule at all while a log of
+/// that record does not read (`Acts::whole`), as a message would be acted on
+/// again and a sender answered twice. The filters go on: each is claimed on
+/// the server.
+pub fn acting_here(config: &Config) -> (Vec<Rule>, Acts) {
+    let rules = server_rules_here(config);
+    if rules.is_empty() {
+        return (rules, Acts::default());
+    }
+    with_record(rules, Acts::read(&crate::wiring::acts::folder()))
+}
+
+/// `rules` with the record, or none of them while it does not read whole.
+fn with_record(rules: Vec<Rule>, acts: Acts) -> (Vec<Rule>, Acts) {
+    if acts.whole() {
+        return (rules, acts);
+    }
+    for problem in acts.problems(&crate::i18n::Translator::new("en")) {
+        eprintln!("sioul: rules: nothing done on the server: {problem}");
+    }
+    (Vec::new(), acts)
+}
+
 /// What the clock says now is for, as rules name it (`declare::MOMENTS`):
 /// your days off under way first ("days-off": what you typed, the holidays
 /// that count, `vacations::DaysOff`), then the hours' moment (work, admin,

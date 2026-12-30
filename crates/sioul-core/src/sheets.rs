@@ -53,7 +53,7 @@ pub enum Editor {
     Choice,
     /// Several choices, boxes to tick (`Spot::from` names the list).
     Choices,
-    /// The domain: work, admin, leisure, joined by +.
+    /// The domain: work, admin, household, leisure, joined by +.
     Area,
     /// Categories, those in use offered as they are typed.
     Category,
@@ -433,6 +433,8 @@ const MOVEMENT: Sheet = Sheet {
         pill("budgets", Choice, "budget-add-budget", "budgets"),
         // A new one only: each month or year, it is made a recurring payment of its budget.
         spot("every", Place::Detail, Choice, "thing-movement-every", "movement-every", true),
+        // Of a recurring payment alone: by itself, by hand (a reminder before), or an estimate.
+        spot("paying", Place::Detail, Choice, "thing-movement-paying", "movement-paying", true),
         detail("state", Flag, "movement-form-planned", "planned"),
         // In the currency it was paid in (review 55–56 R56-1).
         detail("gross", Amount, "movement-form-paid", GROSS_CURRENCY),
@@ -641,7 +643,7 @@ mod tests {
     }
 
     /// No place names a field the type does not have (a renamed field leaves no stale spot),
-    /// but a value making a thing writes (a supply's first count, a bookmark's address).
+    /// but a value making a thing writes (a supply's first count, a bookmark's address, how a payment that repeats is paid).
     #[test]
     fn every_spot_names_a_field_of_its_type() {
         for sheet in SHEETS {
@@ -649,7 +651,7 @@ mod tests {
             let form = crate::fields::form_fields(sheet.kind);
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
-                let made_with = spot.only_new && (field == "stock" || field == "expiry" || field == "batch" || field == "address" || field == "every" || field == "capture");
+                let made_with = spot.only_new && (field == "stock" || field == "expiry" || field == "batch" || field == "address" || field == "every" || field == "capture" || field == "paying");
                 assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {
@@ -839,6 +841,8 @@ mod tests {
         assert_eq!((view["reads"].clone(), view["needs"].clone()), (json!(["amount", "day"]), json!("amount")));
         let every = view["spots"].as_array().unwrap().iter().find(|s| s["field"] == "every").cloned().unwrap();
         assert_eq!((every["only_new"].clone(), every["from"].clone()), (json!(true), json!("movement-every")), "« Se répète » on a new one only");
+        let paying = view["spots"].as_array().unwrap().iter().find(|s| s["field"] == "paying").cloned().unwrap();
+        assert_eq!((paying["only_new"].clone(), paying["from"].clone()), (json!(true), json!("movement-paying")), "how a recurring payment is paid, on a new one only");
         assert!(!movement.view(&crate::i18n::Translator::new("fr"), false)["spots"].as_array().unwrap().iter().any(|s| s["field"] == "every"));
     }
 }

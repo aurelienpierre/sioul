@@ -775,7 +775,7 @@ pub struct Figure {
 /// The budgets of one area, under its heading.
 #[derive(Debug, Clone, Serialize)]
 pub struct BudgetGroup {
-    /// "work", "admin", "leisure".
+    /// "work", "admin", "household", "leisure".
     pub area: &'static str,
     pub title: String,
     pub budgets: Vec<BudgetCard>,
@@ -785,7 +785,7 @@ pub struct BudgetGroup {
 pub struct BudgetCard {
     pub id: String,
     pub title: String,
-    /// What it is for: "work", "admin", "leisure".
+    /// What it is for: "work", "admin", "household", "leisure".
     pub area: &'static str,
     /// A work budget that declares: "Turnover received this quarter: €6,940,
     /// to declare by 31 January." (`receipts::period_line`), said by the books
@@ -984,12 +984,14 @@ pub fn budgets_lines(view: &BudgetsView) -> Vec<String> {
     lines
 }
 
-/// The area a budget is listed under: the first of work, admin and leisure it is for.
+/// The area a budget is listed under: the first of work, admin, household and leisure it is for.
 fn area_id(area: crate::areas::Area) -> &'static str {
     if area.work {
         "work"
     } else if area.admin || area.is_empty() {
         "admin"
+    } else if area.household {
+        "household"
     } else {
         "leisure"
     }
@@ -998,7 +1000,7 @@ fn area_id(area: crate::areas::Area) -> &'static str {
 /// Every budget under its area's heading (design §6, the Budgets tab): the
 /// hour's areas first, then the others, each in the file's order.
 fn budget_groups(ledger: &Ledger, cards: Vec<BudgetCard>, shown: crate::areas::Area, tr: &Translator) -> Vec<BudgetGroup> {
-    let mut groups: Vec<BudgetGroup> = ["work", "admin", "leisure"].iter().map(|id| BudgetGroup { area: id, title: tr.text(&format!("area-{id}"), None), budgets: Vec::new() }).collect();
+    let mut groups: Vec<BudgetGroup> = ["work", "admin", "household", "leisure"].iter().map(|id| BudgetGroup { area: id, title: tr.text(&format!("area-{id}"), None), budgets: Vec::new() }).collect();
     for (budget, card) in ledger.budgets.iter().zip(cards) {
         let id = area_id(budget.area_of());
         if let Some(group) = groups.iter_mut().find(|g| g.area == id) {
@@ -1103,7 +1105,7 @@ pub struct BudgetDetail {
     pub target_cents: i64,
     /// Leisure money: it stays in view in quiet time.
     pub personal: bool,
-    /// What it is for (docs/areas.md): "work", "admin", "leisure", joined by "+"; "" for your admin, unsaid.
+    /// What it is for (docs/areas.md): "work", "admin", "household", "leisure", joined by "+"; "" for your admin, unsaid.
     pub area: String,
     /// "month" or "year", for its form.
     pub period_kind: String,
@@ -2599,6 +2601,13 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A budget for the household alone has its own heading, never leisure's.
+    #[test]
+    fn a_household_budget_is_listed_under_household() {
+        let of = |words: &str| area_id(crate::areas::Area::parse(words).unwrap());
+        assert_eq!((of("household"), of("household+leisure"), of("admin+household"), of("leisure")), ("household", "household", "admin", "leisure"));
+    }
 
     /// An address on Gmail's server says its folders are labels, so that the
     /// question before a folder's delete says its messages stay in All Mail
