@@ -50,8 +50,8 @@ msgstr "**Des progrès, jamais des séries.** Une série rompue fait baisser l�
 
 #. item
 #: docs/guide/research.md:14
-msgid "**Safety, trust and choice first.** Trauma-informed computing asks software for safety, trust, collaboration and the person's own choice (Chen et al. 2022). So nothing in Sioul surprises you, every reason is shown, everything can be undone, and nothing is deleted or sent without you."
-msgstr "**La sécurité, la confiance et le choix d’abord.** L’informatique sensible au trauma demande aux logiciels la sécurité, la confiance, la collaboration et le choix de la personne (Chen et al. 2022). Rien dans Sioul ne vous surprend donc, chaque raison est montrée, tout peut être annulé, et rien n’est supprimé ni envoyé sans vous."
+msgid "**Safety, trust and choice first.** Trauma-informed computing asks software for safety, trust, collaboration and the person's own choice (Chen et al. 2022). So nothing in Sioul surprises you, and every reason is shown. A change can be undone wherever the action and the service it reaches allow it, and Sioul says which acts cannot be taken back ([what a rule may do](rules.md#what-is-protected)). Nothing is sent or deleted but what you asked for or set up."
+msgstr "**La sécurité, la confiance et le choix d’abord.** L’informatique sensible au trauma demande aux logiciels la sécurité, la confiance, la collaboration et le choix de la personne (Chen et al. 2022). Rien dans Sioul ne vous surprend donc, et chaque raison est montrée. Un changement peut être annulé partout où l’acte et le service qu’il touche le permettent, et Sioul dit quels actes ne se rattrapent pas ([ce qu’une règle peut faire](rules.md#what-is-protected)). Rien n’est envoyé ni supprimé hors de ce que vous avez demandé ou mis en place."
 
 #. paragraph
 #: docs/guide/research.md:16

@@ -21,7 +21,7 @@ Without any setting:
 - **Nothing in a message runs, and nothing loads from the network until you ask**, so nobody learns that you opened it, and every link shows where it goes before it opens ([Reading](#reading)).
 - **Attachments go through your system's antivirus** before they open, and a program attached is never started. Without an antivirus Sioul asks first; on Android, which has none Sioul can call, it says the file is not checked ([Attachments](#attachments)).
 - **Your mail travels encrypted.** Sioul has no setting to talk to a mail server in clear.
-- **Nothing leaves without you**, and you have ten seconds to change your mind. No read receipt is ever sent. There is no Sioul server: your mail goes between your device and your provider, and nowhere else unless you choose to send it somewhere ([Privacy and security](privacy-security.md)).
+- **A message leaves when you send it**, and you have ten seconds to change your mind. Only an automatic reply goes by itself, once you turn one on ([Rules](rules.md#on-the-server)). No read receipt is ever sent. There is no Sioul server: your mail goes between your device and your provider, and nowhere else unless you choose to send it somewhere ([Privacy and security](privacy-security.md)).
 
 Once you set them up:
 
@@ -194,7 +194,7 @@ Attachments are folded under the message, one line each with their kind, name an
 - **A picture** the text points to on your computer is never sent, nor its path: it leaves as its words, or its file's name. Attach the file instead. A picture of the web written in the text leaves as a link to it.
 - **Drafts are saved as you type.** Closing the window loses nothing: the draft waits under Drafts, on the left. They reach your other devices sealed when you [share between them](sharing.md), and a copy of each goes to your server's Drafts folder within a few minutes, so that your other mail programs see what you are writing. A draft you send or delete in Sioul leaves the server too; one you send or delete in another program is not put back, and stays in Sioul until you change it or delete it here. A draft you encrypt, or one that answers or forwards an encrypted message even with Encrypt unticked, goes there encrypted to your own key, its subject and Bcc too, or not at all when your key is not on that device: nothing of an encrypted conversation is readable on the server. When the server will not keep a draft (a full mailbox), the address's card in Accounts says so once, and Sioul tries again later; your draft stays in Sioul. What it answers or forwards is added at Send, not to the copy; attachments over 25 MB in all stay out of it.
 
-**Send** (or ++ctrl+enter++) waits ten seconds, with **Undo**, before the message leaves. Then a copy goes to Sent. Nothing is ever sent without you. A message larger than your sending server takes is not sent: Sioul says the server's limit and keeps your draft.
+**Send** (or ++ctrl+enter++) waits ten seconds, with **Undo**, before the message leaves. Then a copy goes to Sent. A message larger than your sending server takes is not sent: Sioul says the server's limit and keeps your draft.
 
 The message leaves as HTML for those who read HTML, and as plain text, the Markdown itself, for the others: both say the same words. No path of this computer leaves in it.
 

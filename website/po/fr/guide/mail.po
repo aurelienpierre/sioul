@@ -69,8 +69,8 @@ msgstr "**Vos courriels voyagent chiffrés.** Sioul n’a aucun réglage pour pa
 
 #. item
 #: docs/guide/mail.md:24
-msgid "**Nothing leaves without you**, and you have ten seconds to change your mind. No read receipt is ever sent. There is no Sioul server: your mail goes between your device and your provider, and nowhere else unless you choose to send it somewhere ([Privacy and security](privacy-security.md))."
-msgstr "**Rien ne part sans vous**, et vous avez dix secondes pour changer d’avis. Aucun accusé de lecture n’est jamais envoyé. Il n’y a pas de serveur Sioul : vos courriels vont de votre appareil à votre fournisseur, et nulle part ailleurs, sauf si vous choisissez de les envoyer quelque part ([Vie privée et sécurité](privacy-security.md))."
+msgid "**A message leaves when you send it**, and you have ten seconds to change your mind. Only an automatic reply goes by itself, once you turn one on ([Rules](rules.md#on-the-server)). No read receipt is ever sent. There is no Sioul server: your mail goes between your device and your provider, and nowhere else unless you choose to send it somewhere ([Privacy and security](privacy-security.md))."
+msgstr "**Un courriel part quand vous l’envoyez**, et vous avez dix secondes pour changer d’avis. Seule une réponse automatique part d’elle-même, une fois que vous en avez allumé une ([Règles](rules.md#on-the-server)). Aucun accusé de lecture n’est jamais envoyé. Il n’y a pas de serveur Sioul : vos courriels vont de votre appareil à votre fournisseur, et nulle part ailleurs, sauf si vous choisissez de les envoyer quelque part ([Vie privée et sécurité](privacy-security.md))."
 
 #. paragraph
 #: docs/guide/mail.md:26
@@ -617,8 +617,8 @@ msgstr "**Les brouillons s’enregistrent pendant que vous tapez.** Fermer la fe
 
 #. paragraph
 #: docs/guide/mail.md:197
-msgid "**Send** (or ++ctrl+enter++) waits ten seconds, with **Undo**, before the message leaves. Then a copy goes to Sent. Nothing is ever sent without you. A message larger than your sending server takes is not sent: Sioul says the server's limit and keeps your draft."
-msgstr "**Envoyer** (ou ++ctrl+\"Entrée\"++) attend dix secondes, avec **Annuler**, avant que le courriel parte. Puis une copie va dans Envoyés. Rien n’est jamais envoyé sans vous. Un courriel plus lourd que ce que votre serveur d’envoi accepte ne part pas : Sioul dit la limite du serveur et garde votre brouillon."
+msgid "**Send** (or ++ctrl+enter++) waits ten seconds, with **Undo**, before the message leaves. Then a copy goes to Sent. A message larger than your sending server takes is not sent: Sioul says the server's limit and keeps your draft."
+msgstr "**Envoyer** (ou ++ctrl+\"Entrée\"++) attend dix secondes, avec **Annuler**, avant que le courriel parte. Puis une copie va dans Envoyés. Un courriel plus lourd que ce que votre serveur d’envoi accepte ne part pas : Sioul dit la limite du serveur et garde votre brouillon."
 
 #. paragraph
 #: docs/guide/mail.md:199

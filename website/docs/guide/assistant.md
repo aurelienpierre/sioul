@@ -16,9 +16,16 @@ In the card **Assistant**, you write what you want in your own words, "Move the 
 1. **A key, on each device**: **Accounts ▸ Your accounts ▸ AI providers**, a row for Anthropic and one for OpenAI, each a secret field kept in this device's keyring; **From Bitwarden…** under it fills it. Saving asks the provider's list of models once, then says "Key accepted", or why not. The protected addresses' AI reading uses the same Anthropic key, from the same place. A key never travels: give it on each device.
 2. **Or a local model**: a server on this computer or on your own network (Ollama, llama.cpp's server, LM Studio, vLLM), its address in the assistant's ⚙. Nothing leaves your devices and nothing is billed. Sioul offers the models the server lists, never one that Ollama runs in its cloud (`OLLAMA_NO_CLOUD=1` turns that off), and takes only an address of this device or of a private network.
 3. **Open it**: its button in the status line, ++f7++, or the palette (Ctrl+K). Both show once a key is given on the device, or a local model set, and while **AI agents** is on.
-4. **Its ⚙**, three things: what leaves your device, said once ([below](#what-leaves-your-device)); the model, one drop-down (Claude Opus 5.6 at first; Claude Sonnet 5.6, Haiku 5.5, Fable 5.2; ChatGPT's GPT-6.2 Sol, GPT-6.3 Astra, GPT-6.1 Terra, GPT-6 Luna; under **Local**, the models of your server); and "This month: ≈ 3.20 $" with the cap, 20 $ a month on this device at first, yours to change or clear. Set a spend limit in your provider's own console too: no fault of Sioul's can pass it.
+4. **Its ⚙**, three things: what leaves your device, said once ([below](#what-leaves-your-device)); the model, one drop-down: those of each provider whose key this device holds, without the ones your key cannot use, and, under **Local**, the models of your server; and what this month has cost, estimated, with a monthly cap on this device, set at first and yours to change or clear. Set a spend limit in your provider's own console too: no fault of Sioul's can pass it.
 
-On Claude Opus 5.6, a short question costs about 0.16 $, a sort of the morning's mail about 0.49 $. The provider and the model are named at the card's top at all times ("Claude · Opus 5.6").
+The provider and the model are named at the card's top at all times.
+
+??? info "Models and prices planned on 28 December 2026"
+    Models and prices change often: these are the ones the design was made with, and the version that brings the assistant may have others.
+
+    - **Models**: Claude Opus 5.6 at first; Claude Sonnet 5.6, Haiku 5.5 and Fable 5.2; ChatGPT's GPT-6.2 Sol, GPT-6.3 Astra, GPT-6.1 Terra and GPT-6 Luna.
+    - **Cost, estimated on Claude Opus 5.6**: about 0.16 $ for a short question, about 0.49 $ to sort the morning's mail.
+    - **Cap at first**: 20 $ a month on each device.
 
 ## Using it {#using-it}
 
@@ -59,7 +66,7 @@ On Claude Opus 5.6, a short question costs about 0.16 $, a sort of the morning's
 
 ## Why it works this way {#why-it-works-this-way}
 
-- **Tools on demand.** The list of Sioul's tools weighs about 80,000 tokens: sent whole, a short question on Claude Opus 5.6 would cost about 0.66 $; with a few reading tools loaded and the others found when needed, about 0.16 $.
+- **Tools on demand.** The list of Sioul's tools weighs about 80,000 tokens: sent whole, a short question would cost about four times what it costs with a few reading tools loaded and the others found when needed (estimated on 28 December 2026).
 - **Undo, not questions.** A change asks nothing and is said with **Undo**, as everywhere in Sioul; a whole turn is one press to take back.
 - **A small model needs help.** With many tools, small models choose wrong more often: in one measure, at 108 tools two of them fell from 87–88 % of right calls to 74 % and 68 %, and a small model left to search for its tools itself ended at 30 %, where the program choosing for it kept 76 % (Comet, 7 December 2026). So Sioul chooses, checks every call, and lets a model write only once it passed the trial.
 
