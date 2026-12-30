@@ -773,9 +773,16 @@ pub struct Office {
     pub hours: CardHours,
 }
 
-/// The offices' cards with hours, by UID.
+/// The offices' cards with hours, by UID; beside them, every card's addresses with where they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Cards(BTreeMap<String, Office>);
+pub struct Cards(BTreeMap<String, Office>, std::sync::Arc<BTreeMap<String, Whereabouts>>);
+
+/// A card's addresses as the plan reads them: its own point, and each address's label and words.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Whereabouts {
+    geo: String,
+    addresses: Vec<(String, String)>,
+}
 
 impl Cards {
     /// The cards among `contacts` with hours Sioul counts.
@@ -786,7 +793,29 @@ impl Cards {
                 .filter(|c| !c.uid.trim().is_empty() && c.hours.counts())
                 .map(|c| (c.uid.trim().to_string(), Office { uid: c.uid.trim().to_string(), name: c.name.clone(), key: c.key.clone(), phone: c.phones.first().map(|p| p.value.clone()).unwrap_or_default(), hours: c.hours.clone() }))
                 .collect(),
+            std::sync::Arc::new(
+                contacts
+                    .iter()
+                    .filter(|c| !c.uid.trim().is_empty() && (!c.geo.is_empty() || !c.addresses.is_empty()))
+                    .map(|c| (c.uid.trim().to_string(), Whereabouts { geo: c.geo.clone(), addresses: c.addresses.iter().map(|a| (a.label.clone(), a.value.clone())).collect() }))
+                    .collect(),
+            ),
         )
+    }
+
+    /// Where the card's address that `place` names is, latitude and longitude: the card's own point
+    /// for its first address (as its map reads it), else `located`, asked with the address's words.
+    pub fn point(&self, place: &crate::location::Place, located: impl Fn(&str) -> Option<(f64, f64)>) -> Option<(f64, f64)> {
+        if place.contact.trim().is_empty() {
+            return None;
+        }
+        let card = self.1.get(crate::links::id_of(&place.contact).trim()).or_else(|| self.1.iter().find(|(uid, _)| crate::contacts::names_card(&place.contact, uid)).map(|(_, c)| c))?;
+        let named = card.addresses.iter().position(|(label, _)| !place.address.trim().is_empty() && label.trim().eq_ignore_ascii_case(place.address.trim())).unwrap_or(0);
+        let own = || crate::contacts::geo_of_value(&card.geo);
+        if named == 0 && let Some(point) = own() {
+            return Some(point);
+        }
+        located(&card.addresses.get(named)?.1)
     }
 
     /// The office a task's `CONTACT` points at, when its card has hours: by
