@@ -23,6 +23,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
 - **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
 - **A gesture of the day**, such as brushing your teeth: one quiet notice after a meal, at waking or in the evening, and nothing kept of it ([Health](health.md#a-gesture-of-the-day)).
+- **A note, a task's notes, an event's notes or a mail being written** keep every no-break space they held. Opening and leaving such a note rewrote them as plain spaces.
 - **A signed S/MIME message** no longer lists its signature as an attachment.
 - **The night your watch measured** is used for a night you said nothing of ([Health](health.md#your-watch)).
 - **Agendas** say whose each is, who sees it and what its server lets you do, on one row each ([Agenda](agenda.md#several-agendas)).

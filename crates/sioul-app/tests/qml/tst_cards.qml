@@ -2029,6 +2029,23 @@ Item {
             compare(saved.length, 1)
             compare(saved[0].edit.notes, "Bring along:\n- [ ] Health card")
             compare(saved[0].edit.notes_cleared, false)
+            // No-break spaces: opened and left, nothing written; a word typed, they stay.
+            const french = "À prendre\u00a0:\n- [ ] Carte\u00a0: verte"
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: french }) })
+            panel.editing = true
+            wait(20)
+            mock.calls = []
+            panel.stepBack()
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nobody typed anything")
+            panel.editing = true
+            wait(20)
+            field = root.find(panel, "cardNotesField")
+            field.insert(field.length, " claire")
+            mock.calls = []
+            panel.stepBack()
+            saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1)
+            compare(saved[0].edit.notes, french + " claire")
             // Emptied on purpose: the save says so.
             panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: notes }) })
             panel.editing = true

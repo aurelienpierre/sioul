@@ -2,7 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 // One field for Markdown written in place: the text as typed, kept as typed (plain text, never
-// Qt's Markdown, which would rewrite characters nobody touched), in the reading font and
+// Qt's Markdown, which would rewrite characters nobody touched; given by `show` and read by
+// `written`, since `text` gives a no-break space back as a space), in the reading font and
 // spacing, with the border every field has. Ctrl+Enter (the keypad's Enter too) says the writing
 // is finished (`finished`): the field's owner saves and shows the text read, as its « Lire » or
 // its Escape does. Enter alone starts a new line. Tab on an item of a list puts it one level in,
@@ -24,6 +25,34 @@ TextArea {
     // The family when the reading settings name none: the window's, or a fixed width one.
     property string family: field.theme.windowFamily || Application.font.family
 
+    // The text given (`show`), and as the field first gave it back.
+    property string given: ""
+    property string shownAs: ""
+    property bool showing: false
+
+    // The field's text from now on: what `written` answers until something is typed.
+    function show(words: string) {
+        field.showing = true
+        field.given = words
+        field.text = words
+        field.shownAs = reading.written(field, words)
+        field.showing = false
+    }
+
+    // What is written, every character of it as it was given or typed.
+    function written(): string {
+        if (field.showing)
+            return field.given
+        const now = reading.written(field, field.given)
+        return now === field.shownAs ? field.given : now
+    }
+
+    // The text from `start` on replaced by `words`, as one step of its undo.
+    function putAtEnd(start: int, words: string) {
+        reading.replace(field, start, field.length, words)
+        field.cursorPosition = field.length
+    }
+
     // Ctrl+Enter: the writing finished, to be shown read.
     signal finished
 
@@ -39,6 +68,8 @@ TextArea {
     }
 
     TextSpacing {
+        id: reading
+
         document: field.textDocument
         spacing: field.theme.readingSpacing
     }

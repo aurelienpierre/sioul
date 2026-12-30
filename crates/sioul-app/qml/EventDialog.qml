@@ -15,6 +15,7 @@ import QtQml
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import com.aurelienpierre.sioul
 
 SafeDialog {
     id: dialog
@@ -285,7 +286,7 @@ SafeDialog {
         const f = Object.assign(dialog.form(), given)
         title.text = f.title
         place.text = f.location
-        notes.text = f.notes
+        dialog.showNotes(f.notes)
         allDay.checked = f.all_day
         startDay.date = f.start.slice(0, 10)
         startTime.text = f.all_day ? "09:00" : f.start.slice(11, 16)
@@ -370,7 +371,7 @@ SafeDialog {
             dialog.countSaid = found.count_said || ""
             title.text = e.title
             place.text = e.location
-            notes.text = e.notes
+            dialog.showNotes(e.notes)
             allDay.checked = e.all_day
             startDay.date = e.start.slice(0, 10)
             startTime.text = e.all_day ? "09:00" : e.start.slice(11, 16)
@@ -415,7 +416,7 @@ SafeDialog {
             hour = hour === undefined || hour < 0 ? Math.min(now.getHours() + 1, 23) : hour
             title.text = ""
             place.text = ""
-            notes.text = ""
+            dialog.showNotes("")
             allDay.checked = false
             startDay.date = day
             endDay.date = day
@@ -489,7 +490,7 @@ SafeDialog {
     function makeFrom(text, note, link, day, minutes) {
         dialog.edit("", day)
         title.text = text
-        notes.text = note
+        dialog.showNotes(note)
         dialog.links = link ? [link] : []
         dialog.moreShown = note !== ""
         if (minutes > 0) {
@@ -513,7 +514,7 @@ SafeDialog {
         dialog.losses = made.losses || ""
         title.text = made.title
         place.text = made.location
-        notes.text = made.notes
+        dialog.showNotes(made.notes)
         startDay.date = made.start.slice(0, 10)
         startTime.text = made.start.slice(11, 16)
         endDay.date = made.end.slice(0, 10)
@@ -580,11 +581,19 @@ SafeDialog {
 
     onAccepted: dialog.save()
 
+    // The notes shown, and as they were given.
+    property string notesGiven: ""
+
+    function showNotes(words) {
+        dialog.notesGiven = words || ""
+        notes.text = dialog.notesGiven
+    }
+
     function form() {
         return {
             title: title.text,
             location: place.text,
-            notes: notes.text,
+            notes: notesText.written(notes, dialog.notesGiven),
             start: allDay.checked ? startDay.date : startDay.date + "T" + startTime.text,
             end: allDay.checked ? endDay.date : endDay.date + "T" + endTime.text,
             all_day: allDay.checked,
@@ -1193,6 +1202,10 @@ SafeDialog {
                         border.color: notes.activeFocus ? dialog.theme.focusEdge : dialog.theme.edge
                         border.width: notes.activeFocus ? 2 : 1
                     }
+                    // Its text with every character kept: `text` gives a no-break space as a space.
+                    TextSpacing {
+                        id: notesText
+                    }
                     objectName: "eventNotes"
                     Layout.fillWidth: true
                     // Three lines at least, then as tall as the text (16b, 22 December 2026: fixed at
@@ -1215,7 +1228,7 @@ SafeDialog {
                     flat: true
                     text: "+  " + dialog.sioul.text("checklist-add")
                     onClicked: {
-                        const before = notes.text.replace(/\s+$/, "")
+                        const before = notesText.written(notes, dialog.notesGiven).replace(/\s+$/, "")
                         const afterItem = /(^|\n)\s*([-*+]|\d+[.)])\s+\[[ xX-]\][^\n]*$/.test(before)
                         notes.text = before === "" ? "- [ ] " : before + (afterItem ? "\n" : "\n\n") + "- [ ] "
                         notes.forceActiveFocus()

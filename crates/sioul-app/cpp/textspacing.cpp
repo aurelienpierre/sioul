@@ -60,6 +60,30 @@ void TextSpacing::replace(QObject *field, int start, int end, const QString &tex
     cursor.endEditBlock();
 }
 
+QString TextSpacing::written(QObject *field, const QString &given) const
+{
+    Q_UNUSED(given)
+    QQuickTextDocument *shown = field ? field->property("textDocument").value<QQuickTextDocument *>() : nullptr;
+    QTextDocument *document = shown ? shown->textDocument() : nullptr;
+    if (!document)
+        return field ? field->property("text").toString() : QString();
+    // As toPlainText, but for the no-break space (QTextDocument::toRawText's own words).
+    QString text = document->toRawText();
+    for (QChar &c : text) {
+        switch (c.unicode()) {
+        case 0xfdd0: // the start and the end of a frame
+        case 0xfdd1:
+        case QChar::ParagraphSeparator:
+        case QChar::LineSeparator:
+            c = QLatin1Char('\n');
+            break;
+        default:
+            break;
+        }
+    }
+    return text;
+}
+
 void TextSpacing::apply()
 {
     if (m_applying || !m_document)

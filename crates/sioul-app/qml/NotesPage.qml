@@ -338,7 +338,7 @@ Item {
     onEditingChanged: {
         page.wholeSelected = false
         page.editedOutline = page.editing && page.note ? page.note.outline || [] : []
-        editor.text = page.editing && page.note ? page.note.text : ""
+        editor.show(page.editing && page.note ? page.note.text : "")
     }
 
     // The block at the top of the reading view, and the heading of the
@@ -728,8 +728,8 @@ Item {
         page.note = note
         page.shownStamp = note !== null && note.stamp ? note.stamp : ""
         page.blocks = note !== null && note.blocks ? note.blocks : []
-        if (page.editing && note !== null && editor.text !== note.text)
-            editor.text = note.text
+        if (page.editing && note !== null && editor.written() !== note.text)
+            editor.show(note.text)
     }
 
     // The writing finished (« Lire », Ctrl+Enter in the editor): saved, then read again where the
@@ -745,7 +745,7 @@ Item {
     function save() {
         if (!page.note || !page.dirty)
             return
-        const saved = JSON.parse(page.sioul.saveNote(page.path, editor.text, page.note.stamp || ""))
+        const saved = JSON.parse(page.sioul.saveNote(page.path, editor.written(), page.note.stamp || ""))
         if (saved.problem !== "") {
             page.sioul.status = saved.problem
             return
@@ -1861,7 +1861,7 @@ Item {
                                 // Ctrl+Enter: saved and read again, as « Lire ».
                                 onFinished: page.finishWriting()
                                 onTextChanged: {
-                                    if (page.editing && page.note && editor.text !== page.note.text)
+                                    if (page.editing && page.note && editor.written() !== page.note.text)
                                         page.dirty = true
                                     // The outline follows the text after a pause, never at each key.
                                     if (page.editing)

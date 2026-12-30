@@ -224,10 +224,10 @@ SafeDialog {
                         Layout.minimumHeight: 80
                         theme: dialog.theme
                         Accessible.name: field.modelData.name
-                        onTextChanged: if (textEdit.ready) dialog.change(field.modelData.id, textEdit.text)
+                        onTextChanged: if (textEdit.ready) dialog.change(field.modelData.id, textEdit.written())
                         onFinished: dialog.save()
                         Component.onCompleted: {
-                            textEdit.text = field.modelData.type === "text" && field.modelData.value !== null ? String(field.modelData.value) : ""
+                            textEdit.show(field.modelData.type === "text" && field.modelData.value !== null ? String(field.modelData.value) : "")
                             textEdit.ready = true
                         }
                     }

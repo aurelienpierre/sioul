@@ -71,6 +71,24 @@ Item {
             compare(field.text, "a\nb")
         }
 
+        // A no-break space nobody touched stays one: the field's own `text` gives it as a space.
+        function test_every_character_given_is_kept() {
+            const words = "Prix\u00a0: 12\u00a0€\r\nRendez-vous\u202f? \u00ab\u00a0oui\u00a0\u00bb"
+            field.show(words)
+            compare(field.written(), words, "nothing typed: as given, its line ends too")
+            verify(field.text !== words, "what the field itself says")
+            field.show("Prix\u00a0: 12\u00a0€\nEncore\u00a0: rien")
+            field.insert(field.text.indexOf("Encore"), "Oui. ")
+            compare(field.written(), "Prix\u00a0: 12\u00a0€\nOui. Encore\u00a0: rien", "typed in the middle: the rest kept")
+            field.remove(field.text.indexOf("Oui"), field.text.indexOf("Encore"))
+            compare(field.written(), "Prix\u00a0: 12\u00a0€\nEncore\u00a0: rien")
+            field.putAtEnd(field.text.indexOf(" : rien"), ".")
+            compare(field.written(), "Prix\u00a0: 12\u00a0€\nEncore.")
+            compare(field.cursorPosition, field.length)
+            field.show("")
+            compare(field.written(), "")
+        }
+
         // Tab leaves the text, both ways, and types nothing.
         function test_tab_leaves_the_text() {
             for (const words of ["", "Words", "- one item, nothing above it", "- one\n\nWords"]) {

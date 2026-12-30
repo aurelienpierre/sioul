@@ -98,9 +98,9 @@ ColumnLayout {
         const field = editor.item ? editor.item.field : null
         if (field === null)
             return
-        if (field.text !== block.text)
-            field.text = block.text
-        block.loaded = field.text === block.text
+        if (field.written() !== block.text)
+            field.show(block.text)
+        block.loaded = field.written() === block.text
     }
 
     // What was typed, given to the card to save now: true when there was something. Never
@@ -290,10 +290,10 @@ ColumnLayout {
                         if (!block.loaded)
                             block.started = block.markdown
                         block.text = block.loaded ? block.text : block.markdown
-                        field.text = block.text
+                        field.show(block.text)
                         block.loaded = true
                     }
-                    onTextChanged: block.text = field.text
+                    onTextChanged: block.text = field.written()
                     // The line typed in sight, once the card has laid out the field's new height.
                     onCursorRectangleChanged: Qt.callLater(block.followCursor)
                     onHeightChanged: Qt.callLater(block.followCursor)
@@ -321,9 +321,8 @@ ColumnLayout {
                         onClicked: {
                             const before = field.text.replace(/\s+$/, "")
                             const afterItem = /(^|\n)\s*([-*+]|\d+[.)])\s+\[[ xX-]\][^\n]*$/.test(before)
-                            field.text = before === "" ? "- [ ] " : before + (afterItem ? "\n" : "\n\n") + "- [ ] "
+                            field.putAtEnd(before.length, before === "" ? "- [ ] " : (afterItem ? "\n" : "\n\n") + "- [ ] ")
                             field.forceActiveFocus()
-                            field.cursorPosition = field.length
                         }
                     }
                     // Back to reading, what was typed saved.

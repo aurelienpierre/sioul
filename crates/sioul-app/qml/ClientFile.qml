@@ -36,13 +36,13 @@ ColumnLayout {
     function write() {
         view.writtenFor = view.file.id
         view.generation = view.file.description_generation || ""
-        words.text = view.file.description || ""
+        words.show(view.file.description || "")
         view.writing = true
         words.forceActiveFocus()
     }
     // Kept only once Rust says so: refused (changed elsewhere meanwhile), what was typed stays.
     function saveWords() {
-        view.page.act("description", { client: view.writtenFor, text: words.text, generation: view.generation }, answer => {
+        view.page.act("description", { client: view.writtenFor, text: words.written(), generation: view.generation }, answer => {
             if (answer.problem === "")
                 view.writing = false
         })

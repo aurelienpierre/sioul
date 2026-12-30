@@ -120,7 +120,10 @@ Item {
             })
             return JSON.stringify(out)
         }
+        property var savedNotes: []
+
         function saveNote(path, text, stamp) {
+            mock.savedNotes.push(text)
             return JSON.stringify({ problem: "", stamp: "2", path: path, kept: "" })
         }
         // A note made from its card (`makeNote`, answered by `noteMade` once made off the
@@ -471,6 +474,25 @@ Item {
             editor.insert(editor.length, "\n## Added at the end\n")
             compare(headings(named(page, "outlineSide")).length, 7, "not at each key")
             tryVerify(() => headings(named(page, "outlineSide")).length === 8, 3000, "the heading added, after a pause")
+        }
+
+        // A note with no-break spaces, opened to be written and left as it was, is not written; a
+        // word added, they stay.
+        function test_a_note_nobody_typed_in_is_never_rewritten() {
+            openAt(1600)
+            const held = "# Prix\u00a0: 12\u00a0€\r\n\r\nRien\u00a0!\n"
+            page.note = Object.assign({}, page.note, { text: held })
+            mock.savedNotes = []
+            page.editing = true
+            const editor = named(page, "noteEditor")
+            verify(!page.dirty, "nothing typed")
+            page.finishWriting()
+            compare(mock.savedNotes.length, 0, "nothing written")
+            page.note = Object.assign({}, page.note, { text: "Prix\u00a0: 12\u00a0€\n" })
+            page.editing = true
+            editor.insert(editor.length, "Oui")
+            page.finishWriting()
+            compare(mock.savedNotes, ["Prix\u00a0: 12\u00a0€\nOui"])
         }
 
         // The block that draws the checklist's box, and a click on the box itself.

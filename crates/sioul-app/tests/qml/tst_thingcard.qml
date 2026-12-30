@@ -1394,10 +1394,10 @@ Item {
             compare(mock.changes.length, 0, "a hidden area wrote nothing")
             // The text's own area writes what was typed, and only that field.
             note.forceActiveFocus()
-            note.text = "Porte C"
+            note.text = "Entrée C"
             root.find(card, "thingPart-places-0-city").forceActiveFocus()
             tryVerify(() => mock.changes.length === 1, 2000, "the note written once")
-            compare([mock.changes[0].field, mock.changes[0].value], ["note", "Porte C"])
+            compare([mock.changes[0].field, mock.changes[0].value], ["note", "Entrée C"])
             mock.changes = []
 
             // Words changed are written, the street one a line.

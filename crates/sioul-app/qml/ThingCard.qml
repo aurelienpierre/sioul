@@ -31,6 +31,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import com.aurelienpierre.sioul
 
 CardFrame {
     id: card
@@ -2038,6 +2039,11 @@ CardFrame {
                 textArea.loaded = textArea.text
             }
 
+            // What is typed, its no-break spaces kept.
+            TextSpacing {
+                id: areaText
+            }
+
             objectName: "thingText"
             visible: editor.kind === "text"
             Layout.fillWidth: true
@@ -2054,7 +2060,7 @@ CardFrame {
             // Only the text's own area writes: the hidden ones of the other editors never do (review 59 R59-7).
             onEditingFinished: {
                 if (editor.kind === "text" && textArea.text !== textArea.loaded)
-                    editor.written(textArea.text)
+                    editor.written(areaText.written(textArea, textArea.held))
             }
         }
         // The fields a person made for every thing of the type (a supply's own): one line each,

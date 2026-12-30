@@ -33,6 +33,13 @@ public:
     // `field`, the TextArea, is what the QML tests' stand-in edits.
     Q_INVOKABLE void replace(QObject *field, int start, int end, const QString &text);
 
+    // What `field`, a TextArea, holds, every character kept: its own `text`
+    // (QTextDocument::toPlainText) gives each no-break space back as a space,
+    // which would rewrite characters nobody touched. As long as `text`, place
+    // for place. `given`, the text the field was given, is what the QML tests'
+    // stand-in finds them in.
+    Q_INVOKABLE QString written(QObject *field, const QString &given) const;
+
 Q_SIGNALS:
     void documentChanged();
     void spacingChanged();

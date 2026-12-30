@@ -108,6 +108,11 @@ Item {
 
     signal finished(string id)
 
+    // The text as written, its no-break spaces kept (`body.text` gives each as a space).
+    function words(): string {
+        return spacing.written(body, compose.draft ? compose.draft.body : "")
+    }
+
     // What is written, as the backend saves it.
     function edit() {
         return JSON.stringify({
@@ -117,7 +122,7 @@ Item {
             cc: cc.text,
             bcc: bcc.text,
             subject: subject.text,
-            body: body.text,
+            body: compose.words(),
             sign: sign.checked,
             encrypt: encrypt.checked,
             signature_below: compose.signatureBelow,
@@ -154,7 +159,7 @@ Item {
 
     // Its words and links typed at the end of the text, to be changed there; its pictures stay out.
     function writeSignature() {
-        compose.replaceTail(compose.sioul.signatureSwapped(body.text, "", compose.sender.signature))
+        compose.replaceTail(compose.sioul.signatureSwapped(compose.words(), "", compose.sender.signature))
         compose.setSignature(false)
     }
 
@@ -165,7 +170,7 @@ Item {
     // follows « From »): the words typed before it, the cursor and the field's own undo kept
     // (setting the whole text would empty the undo and move the cursor).
     function replaceTail(wanted) {
-        const now = body.text
+        const now = compose.words()
         let same = 0
         while (same < now.length && same < wanted.length && now[same] === wanted[same])
             same += 1
@@ -496,8 +501,8 @@ Item {
                     onActivated: {
                         const before = from.sentFrom !== "" ? from.sentFrom : compose.draft.account
                         const signature = account => (compose.draft.accounts.find(a => a.id === account) || { signature: "" }).signature
-                        const swapped = compose.signatureBelow || signature(before) === "" ? body.text : compose.sioul.signatureSwapped(body.text, signature(before), signature(from.currentValue))
-                        if (swapped !== body.text)
+                        const swapped = compose.signatureBelow || signature(before) === "" ? compose.words() : compose.sioul.signatureSwapped(compose.words(), signature(before), signature(from.currentValue))
+                        if (swapped !== compose.words())
                             compose.replaceTail(swapped)
                         from.sentFrom = from.currentValue
                         autosave.restart()

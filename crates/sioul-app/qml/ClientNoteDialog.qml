@@ -42,7 +42,7 @@ SafeDialog {
     function show(note) {
         dialog.note = note
         titleField.text = note.title
-        textField.text = note.text
+        textField.show(note.text)
         folderBox.currentIndex = Math.max(0, dialog.folderIds.indexOf(note.folder || ""))
         Qt.callLater(() => (note.title === "" ? titleField : textField).forceActiveFocus())
     }
@@ -52,7 +52,7 @@ SafeDialog {
         dialog.problem = ""
         dialog.saving = false
         titleField.text = ""
-        textField.text = ""
+        textField.show("")
         dialog.open()
         if (asked.id === "") {
             dialog.show({ id: "", title: "", text: "", folder: asked.folder, generation: "" })
@@ -69,7 +69,7 @@ SafeDialog {
             return
         dialog.saving = true
         dialog.problem = ""
-        dialog.page.act("note", { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.text, folder: dialog.folderIds[folderBox.currentIndex] || "", generation: dialog.note.generation }, answer => {
+        dialog.page.act("note", { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), folder: dialog.folderIds[folderBox.currentIndex] || "", generation: dialog.note.generation }, answer => {
             dialog.saving = false
             if (answer.problem !== "")
                 dialog.problem = answer.problem
