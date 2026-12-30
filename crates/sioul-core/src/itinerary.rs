@@ -97,6 +97,9 @@ pub fn own_names(me: &crate::persons::Person, tr: &crate::i18n::Translator) -> B
     }
     for place in me.places_in_order() {
         keep(&place.label);
+        if crate::persons::PLACE_LABELS.contains(&place.label.as_str()) {
+            keep(&tr.text(&format!("person-label-place-{}", place.label), None));
+        }
         keep(&place.name);
         let address = place.address();
         if !address.lines.is_empty() {

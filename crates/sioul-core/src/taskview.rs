@@ -2463,7 +2463,7 @@ mod tests {
         assert_eq!(first("2026-11-23T16:30", &both, six), "desk");
         assert_eq!(first("2026-11-23T17:50", &both, six), "shop");
         assert_eq!(first("2026-11-23T16:30", &both, None), "desk", "today gives it no time");
-        assert_eq!(first("2026-11-23T16:30", &[shop.clone()], six), "shop", "nothing else is free");
+        assert_eq!(first("2026-11-23T16:30", std::slice::from_ref(&shop), six), "shop", "nothing else is free");
         let started = Task { status: Status::InProcess, ..shop.clone() };
         assert_eq!(first("2026-11-23T16:30", &[started, desk.clone()], six), "shop");
         // Another errand there ticked ten minutes ago: this one comes first, whatever its rank.

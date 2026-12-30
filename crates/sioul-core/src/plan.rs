@@ -2209,6 +2209,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let (there, back) = crate::itinerary::legs(tasks[i].margins, tasks[i].margins, known);
                 (there + back).min(biggest.saturating_sub(minutes))
             });
+            // A day whose room, though nothing is laid in it, does not hold that way too: there the way
+            // stands around the hours, as the day draws it (`dayview`), and takes none of them.
+            let mut way_around: Option<Date> = None;
             let per_hour = rates[i].per_hour();
             // Its place's minutes are tested until `minutes_until`; when no day of the window held
             // it, it starts again from its first day with the weekday's test alone (review 21,
@@ -2264,7 +2267,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     // The next step of its run follows it at once: no pause between them.
                     let after = if joins[i].is_some() { 0 } else { settings.pause };
                     let pause = if first { 0 } else { after };
-                    let way = if !stop[i].is_empty() && gone_to.contains(&(day, stop[i].as_str())) { 0 } else { way };
+                    let way = if way_around == Some(day) || (!stop[i].is_empty() && gone_to.contains(&(day, stop[i].as_str()))) { 0 } else { way };
                     let open_here: u32 = kinds.iter().map(|&k| free_in(k, taken)).sum::<u32>().saturating_sub(pause + way);
                     // No more than its place and its sky leave of the day.
                     let open_here = at_place.filter(|_| !alone).map_or(open_here, |m| open_here.min(m));
@@ -2308,6 +2311,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                         part = shaped(open_here, minutes, whole, alone, first);
                     }
                     let held_by_hours = part > 0;
+                    if !held_by_hours && first && way > 0 {
+                        way_around = Some(day);
+                        continue;
+                    }
                     // What the day's costs still hold (docs/capacity.md, "Planning").
                     if part > 0
                         && let Some(mut limit) = capacity.day_limit(day, percent as f32 / 100.0)
@@ -3209,6 +3216,13 @@ mod tests {
         // Ten minutes typed to get there are in its own minutes: twenty more to come back, and no other.
         let typed = Task { margins: crate::demands::Margins { before: 10, after: 0 }, priority: 1, ..at("a", 15, "Exemple Market") };
         assert_eq!(on_today(&[typed, task("desk", 15)], &with(60, 20)), 2);
+        // Two hours a day, half an hour of them for you: eighty minutes fit, the way there and back
+        // around them.
+        let mut short = Settings { places: Some(crate::itinerary::Known { leg: 20, ..Default::default() }), ..Settings::flat([120; 7]) };
+        short.capacity.gain_slot = 30;
+        let tomorrow = add_days(today(), 1);
+        let long = Task { start: tomorrow.to_string(), ..at("a", 80, "Exemple Market") };
+        assert_eq!(made(&[long], &short).days.get(&tomorrow).map(Vec::len), Some(1));
     }
 
     /// An hour on a date asked: "done by" then, so an hour that leaves no room that morning

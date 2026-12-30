@@ -881,7 +881,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // side that keeps a way, in the hours open to it, before its own hour.
     anchors.sort_by_key(|a| a.span);
     for anchor in &anchors {
-        let mut wanted: Vec<usize> = (0..list.len()).filter(|&i| !at_hand(&list[i]) && stop_of(&list[i]) == anchor.key).collect();
+        // Where the person is supposed to be, those of the place are for now (below), unless what
+        // holds them there is this very thing: then right after it.
+        let under_way = anchor.span.0 <= start_at && anchor.span.1 > start_at;
+        let mut wanted: Vec<usize> = (0..list.len()).filter(|&i| (under_way || !at_hand(&list[i])) && stop_of(&list[i]) == anchor.key).collect();
         if wanted.is_empty() {
             continue;
         }
@@ -1697,10 +1700,13 @@ mod tests {
         assert_eq!(free, vec![(540, 595), (650, 685)]);
     }
 
+    /// A block's kind, title, start and end, in minutes from midnight.
+    type Shown = (&'static str, String, i64, i64);
+
     /// Monday 5 October 2026 from `now`, work's hours from `from` to `to`, laid with places compared
     /// (`itinerary`), `leg` minutes each way: each block's kind, title, start and end, in minutes
     /// from midnight; and what has no time that day.
-    fn with_places(now: &str, hours: &[(&str, &str)], leg: u32, events: &[Occurrence], tasks: &[Task]) -> (Vec<(&'static str, String, i64, i64)>, Vec<String>) {
+    fn with_places(now: &str, hours: &[(&str, &str)], leg: u32, events: &[Occurrence], tasks: &[Task]) -> (Vec<Shown>, Vec<String>) {
         let now = at(now);
         let hours: Vec<AdminWindow> = hours.iter().map(|(from, to)| window("monday", from, to, "work")).collect();
         let blocks = crate::blocks::Blocks::of(events, tasks, now.timestamp().as_second(), now.time_zone());
@@ -1714,6 +1720,14 @@ mod tests {
         (blocks, view.unlaid)
     }
 
+    /// A pinned errand under way holds the next of its place right after it, with no way between them.
+    #[test]
+    fn an_errand_under_way_keeps_the_next_beside_it() {
+        let started = Task { status: crate::tasks::Status::InProcess, ..errand("a", 60, "Exemple Market") };
+        let (blocks, _) = with_places("2026-10-05T10:05", &[("09:00", "18:00")], 20, &[block_of("a", "2026-10-05T10:00", "2026-10-05T11:00")], &[started, errand("c", 15, "Exemple Market")]);
+        assert!(blocks.contains(&block("task", "c", 660, 675)) && !blocks.iter().any(|b| b.0 == "margin"), "{blocks:?}");
+    }
+
     fn errand(uid: &str, estimate: u32, location: &str) -> Task {
         Task { location: location.into(), ..task(uid, estimate, "") }
     }
@@ -1722,7 +1736,7 @@ mod tests {
         Occurrence { key: "seen.ics".into(), uid: "seen".into(), summary: "seen".into(), start: at(from).timestamp().as_second(), end: at(to).timestamp().as_second(), location: location.into(), ..Occurrence::default() }
     }
 
-    fn block(kind: &'static str, title: &str, from: i64, to: i64) -> (&'static str, String, i64, i64) {
+    fn block(kind: &'static str, title: &str, from: i64, to: i64) -> Shown {
         (kind, title.to_string(), from, to)
     }
 
@@ -1734,7 +1748,7 @@ mod tests {
         let (blocks, unlaid) = with_places("2026-10-05T08:00", &[("09:00", "12:00")], 20, &[], &tasks);
         assert_eq!(blocks, [block("margin", "a", 540, 560), block("task", "a", 560, 575), block("task", "c", 575, 590), block("margin", "c", 590, 610), block("task", "b", 615, 630)]);
         assert!(unlaid.is_empty());
-        let typed = Task { margins: crate::demands::Margins { before: 10, after: 0 }, ..tasks[0].clone() };
+        let typed = Task { margins: crate::demands::Margins { before: 10, after: 0 }, priority: 1, ..tasks[0].clone() };
         let (blocks, _) = with_places("2026-10-05T08:00", &[("09:00", "12:00")], 20, &[], &[typed, tasks[1].clone(), tasks[2].clone()]);
         assert_eq!(blocks[..4], [block("margin", "a", 540, 550), block("task", "a", 550, 565), block("task", "c", 565, 580), block("margin", "c", 580, 600)]);
     }
