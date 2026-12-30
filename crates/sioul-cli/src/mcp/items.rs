@@ -1376,6 +1376,8 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // A card kept from agents: its words neither (review 33 R33-4).
     data["location"] = record.get("location").cloned().unwrap_or_default();
     data["steps"] = steps;
+    // Why the plan gives it no time today ("" when it does).
+    data["why_not_today"] = json!(super::read::why_not_today(&desk, &task.uid).unwrap_or(""));
     // Its time planned (its block), and when it was done, as add_task, update_task and complete_task take them.
     for name in ["at", "block_minutes", "done_on"] {
         data[name] = record.get(name).cloned().unwrap_or(Value::Null);

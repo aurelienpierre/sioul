@@ -51,7 +51,7 @@ A day's page is a note: Notes' tree shows its folder, a search finds its lines. 
 
 ## Agents
 
-`list_tasks` view `today` gives `of_the_day`, each task with `at`, `until`, `by`, `dated_today`, `fits`, `minutes`, `put_back`, `done`, `budget_waived`, `tight`; `day` gives `by`, `dated_today`, `minutes`, `put_back` on its tasks.
+`list_tasks` view `today` gives `of_the_day`, each task with `at`, `until`, `by`, `dated_today`, `fits`, `minutes`, `put_back`, `done`, `budget_waived`, `tight`, `why` (why the day gives it no time: `plan::WhyNot`, docs/tasks.md, "" when it does); `day` gives `by`, `dated_today`, `minutes`, `put_back` on its tasks.
 
 `day` and `write_day` ([mcp.md](mcp.md#days)): behind the notes' type gate; a page whose folder is in a project closed to agents is refused; written under the notes' lock, said with Undo.
 

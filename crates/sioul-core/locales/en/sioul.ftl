@@ -2010,6 +2010,15 @@ task-steps-left = { $Count } of { $total } { $n ->
 task-steps-total = Its steps add up to { $estimate }.
 task-part-of = Part of: { $title }
 task-tight = At this pace, the plan ends after { $date }. Doing it sooner, making it smaller or handing it over would keep the date.
+task-date-passed = The date asked, { $date }, is behind. Another date, or the task closed, would say where it stands.
+# Why today does not lay a task (`plan::WhyNot`), said in its date's editor.
+task-why-no-hours = No hours are set for what it is for: the plan gives it no time.
+task-why-day-closed = No time for it today: the day is closed.
+task-why-place-shut = No time for it today: its place is not open long enough in your hours.
+task-why-sky = No time for it today: not enough daylight or dry weather in its hours.
+task-why-day-heavy = No time for it today: the day already holds enough.
+task-why-too-short = No time for it today: its hours have no moment long enough.
+task-why-day-full = No time for it today: its hours are already taken.
 task-done-on = Done { $date }
 task-set-aside-on = Set aside { $date }, its appointment over
 task-set-aside-over = Set aside, its appointment over

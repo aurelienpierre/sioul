@@ -2031,6 +2031,15 @@ task-steps-left = { $Countf } { $n ->
 task-steps-total = Ses étapes font { $estimate } en tout.
 task-part-of = Fait partie de : { $title }
 task-tight = À ce rythme, le plan finit après le { $date }. La faire plus tôt, la réduire ou la confier garderait la date.
+task-date-passed = La date demandée, le { $date }, est passée. Une autre date, ou la tâche fermée, dirait où elle en est.
+# Pourquoi aujourd’hui ne pose pas une tâche (`plan::WhyNot`), dit dans l’éditeur de sa date.
+task-why-no-hours = Aucune heure n’est réglée pour ce type de tâche : le plan ne lui donne pas de moment.
+task-why-day-closed = Pas de moment pour elle aujourd’hui : la journée est fermée.
+task-why-place-shut = Pas de moment pour elle aujourd’hui : son lieu n’est pas ouvert assez longtemps dans vos heures.
+task-why-sky = Pas de moment pour elle aujourd’hui : pas assez de jour ou de temps sec dans ses heures.
+task-why-day-heavy = Pas de moment pour elle aujourd’hui : la journée est déjà assez chargée.
+task-why-too-short = Pas de moment pour elle aujourd’hui : ses heures n’ont pas de moment assez long.
+task-why-day-full = Pas de moment pour elle aujourd’hui : ses heures sont déjà prises.
 task-done-on = Faite le { $date }
 task-set-aside-on = Mise de côté le { $date }, son rendez-vous passé
 task-set-aside-over = Mise de côté, son rendez-vous passé

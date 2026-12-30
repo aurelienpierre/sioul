@@ -650,6 +650,9 @@ pub struct CardView {
     pub kind: String,
     /// The plan cannot keep its date at this pace, said once and calmly.
     pub tight: String,
+    /// Why today gives it no time (`plan::WhyNot`), in words; "" when it does, for a task that
+    /// waits (`waits` says it), and for what the plan lays nowhere.
+    pub no_time: String,
     pub in_loop: bool,
     /// "Done Thursday 1 October".
     pub done_on: String,
@@ -730,6 +733,21 @@ fn set_aside(task: &Task) -> bool {
     task.status == Status::Cancelled && !task.set_aside.is_empty() && !task.brought_back
 }
 
+/// The words of why today gives a task no time; "" for a wait, which the card says already.
+fn why_key(why: crate::plan::WhyNot) -> &'static str {
+    use crate::plan::WhyNot;
+    match why {
+        WhyNot::Waits => "",
+        WhyNot::NoHours => "task-why-no-hours",
+        WhyNot::DayClosed => "task-why-day-closed",
+        WhyNot::PlaceShut => "task-why-place-shut",
+        WhyNot::Sky => "task-why-sky",
+        WhyNot::DayHeavy => "task-why-day-heavy",
+        WhyNot::TooShort => "task-why-too-short",
+        WhyNot::DayFull => "task-why-day-full",
+    }
+}
+
 /// A task in words.
 pub fn card(cx: &Context, task: &Task) -> CardView {
     let planned = cx.planned(&task.uid).cloned().unwrap_or_default();
@@ -759,9 +777,12 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let parent = if parent_uid.is_empty() { String::new() } else { cx.say("task-part-of", &[("title", cx.title(&parent_uid))]) };
     let spent = cx.spent.get(&task.uid).copied().unwrap_or(0);
     let tight = match (planned.tight, task.due_date(), planned.finish) {
+        // Its date behind already: said plainly, never as a pace that would pass it (nothing is « late »).
+        (true, Some(due), Some(_)) if due < cx.today => cx.say("task-date-passed", &[("date", cx.tr.day_month(due))]),
         (true, Some(due), Some(_)) => cx.say("task-tight", &[("date", cx.tr.day_month(due))]),
         _ => String::new(),
     };
+    let no_time = planned.why_not_today.map(why_key).filter(|key| !key.is_empty()).map(|key| cx.tr.text(key, None)).unwrap_or_default();
     let done_on = match (task.status, task.completed) {
         (Status::Completed, Some(at)) => Timestamp::from_second(at).map(|t| cx.say("task-done-on", &[("date", cx.tr.day(t.to_zoned(crate::zone::current()).date()))])).unwrap_or_default(),
         _ => String::new(),
@@ -804,6 +825,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         tags: task.categories.clone(),
         kind: task.kind.clone(),
         tight,
+        no_time,
         in_loop: planned.in_loop,
         after: task.after,
         non_negotiable: task.non_negotiable,
@@ -2098,6 +2120,35 @@ mod tests {
         assert_eq!((shown.pinned, shown.pinned_time.as_str()), (cx.say("meal-cook-pinned", &[("when", when)]), "19:00"));
         let plain = card(&cx, &tasks[1]);
         assert!(plain.pinned.is_empty() && plain.pinned_time.is_empty());
+    }
+
+    /// A date asked already behind is said as it is, never « the plan ends after » it (TODO 15ct 10);
+    /// why today gives a task no time is said in words, a wait by its own line alone.
+    #[test]
+    fn a_date_behind_and_a_day_without_time_are_said_plainly() {
+        use crate::plan::{Planned, WhyNot};
+        let today: Date = "2026-12-28".parse().unwrap();
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let said = |due: &str, why: Option<WhyNot>| {
+            let tasks = vec![Task { due: due.into(), non_negotiable: true, ..task("form", "The form") }];
+            let planned = Planned { uid: "form".into(), tight: true, finish: Some(today), why_not_today: why, ..Planned::default() };
+            let plan = crate::plan::Plan { items: BTreeMap::from([("form".to_string(), planned)]), ..crate::plan::Plan::default() };
+            let cx = Context { filter: &filter, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let shown = card(&cx, &tasks[0]);
+            (shown.tight, shown.no_time)
+        };
+        let (tight, no_time) = said("2026-12-23", None);
+        assert!(tight.starts_with("The date asked, ") && tight.contains("23") && no_time.is_empty(), "{tight}");
+        assert!(said("2026-12-30", None).0.starts_with("At this pace, "));
+        assert_eq!(said("2026-12-30", Some(WhyNot::DayFull)).1, tr.text("task-why-day-full", None));
+        assert_eq!(said("2026-12-30", Some(WhyNot::Waits)).1, "");
+        for lang in ["en", "fr"] {
+            let tr = Translator::new(lang);
+            for why in [WhyNot::NoHours, WhyNot::DayClosed, WhyNot::PlaceShut, WhyNot::Sky, WhyNot::DayHeavy, WhyNot::TooShort, WhyNot::DayFull] {
+                assert_ne!(tr.text(why_key(why), None), why_key(why), "{lang}: {}", why.id());
+            }
+        }
     }
 
     /// The tasks page's filter by whom a task is assigned to: by address, or

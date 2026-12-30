@@ -7868,6 +7868,16 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     let row = fact(&mut server);
     assert_eq!((row["dated_today"].as_bool(), row["put_back"].as_bool(), row["done"].as_bool()), (Some(true), Some(false), Some(false)), "{row}");
     assert!(row["minutes"].as_u64().is_some_and(|m| m >= 25) && row.get("fits").is_some() && row.get("budget_waived").is_some(), "{row}");
+    // Laid, nothing to say; at no time today, why (`plan::WhyNot`).
+    assert_eq!(row["why"].as_str().unwrap().is_empty(), row["fits"].as_bool().unwrap(), "{row}");
+    // A start ahead: the plan's reason, in the list and in the task.
+    let ahead = call(&mut server, "add_task", json!({ "title": "Zz starts later", "start": today.tomorrow().unwrap().to_string(), "estimate": 25 }));
+    let ahead = ahead["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let read = call(&mut server, "get_task", json!({ "task": ahead }));
+    assert_eq!(read["structuredContent"]["why_not_today"], "waits", "{read}");
+    let list = call(&mut server, "list_tasks", json!({}));
+    let rows: Vec<Value> = list["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap().clone()).collect();
+    assert_eq!(rows.iter().find(|r| r["uid"] == ahead.as_str()).unwrap()["why_not_today"], "waits", "{list}");
     assert_eq!(call(&mut server, "put_off", json!({ "task": uid }))["isError"], false);
     assert_eq!(fact(&mut server)["put_back"].as_bool(), Some(true));
     let page = call(&mut server, "day", json!({}));

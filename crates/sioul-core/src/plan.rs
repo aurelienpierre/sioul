@@ -587,6 +587,12 @@ impl Settings {
         if self.lent_hours(task, own) { Area::ALL } else { own }
     }
 
+    /// Whether a task takes « Ménage »'s hours alone, those being set: laid there before the work
+    /// and admin that may share them, which take what is left (the person's choice 8 of 28 December 2026).
+    pub fn chores_first(&self, task: &Task) -> bool {
+        self.hours.household_hours && self.usable(task) == Area::HOUSEHOLD
+    }
+
     /// The kinds of hours a task takes by what it is for (`usable` before a
     /// place's card lends it others).
     pub fn own_kinds(&self, task: &Task) -> Area {
@@ -862,6 +868,45 @@ pub fn home_point(config: &crate::config::Config) -> Option<(f64, f64)> {
     }
 }
 
+/// Why the plan lays a task at no time today (`Planned::why_not_today`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WhyNot {
+    /// It waits: for another task, for its start, or for the end of a wait.
+    Waits,
+    /// No hours are ever set for what it is for (on days its office opens).
+    NoHours,
+    /// The day is closed: a day off, or "Work done for today".
+    DayClosed,
+    /// Its office or its place is closed today, or not open long enough in its hours.
+    PlaceShut,
+    /// No daylight, or no dry weather, long enough today.
+    Sky,
+    /// The day holds as much as its budgets let in (its costs, its heavy count).
+    DayHeavy,
+    /// Its hours today, emptied of what is laid there, would not hold it still.
+    TooShort,
+    /// What is laid first takes its hours of today.
+    DayFull,
+}
+
+impl WhyNot {
+    /// Its word, as agents read it: "waits", "no-hours", "day-closed", "place-shut", "sky",
+    /// "day-heavy", "too-short", "day-full".
+    pub fn id(self) -> &'static str {
+        match self {
+            WhyNot::Waits => "waits",
+            WhyNot::NoHours => "no-hours",
+            WhyNot::DayClosed => "day-closed",
+            WhyNot::PlaceShut => "place-shut",
+            WhyNot::Sky => "sky",
+            WhyNot::DayHeavy => "day-heavy",
+            WhyNot::TooShort => "too-short",
+            WhyNot::DayFull => "day-full",
+        }
+    }
+}
+
 /// One task in the plan.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Planned {
@@ -949,6 +994,10 @@ pub struct Planned {
     /// of what waits for it, as rule 2 read it; None for none or the day alone (review 32 R32-3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dated_by: Option<i64>,
+    /// Why today does not lay it; None when it does, and for what the plan lays nowhere
+    /// (done, optional, others', a bigger task, whose steps say it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why_not_today: Option<WhyNot>,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -1793,11 +1842,19 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             }
         }
     }
+    // Chores first in « Ménage »'s hours (`Settings::chores_first`): laid before the rest of the
+    // plan's order, unless one waits for a task that is not one of them (`order` puts what a task
+    // waits for before it).
+    let mut chore_first = vec![false; n];
+    for &i in &order {
+        chore_first[i] = open_steps[i] == 0 && settings.chores_first(tasks[i]) && preds[i].iter().all(|&(p, _)| !open[p] || chore_first[p]);
+    }
     // Laid by rule 2: a step (or a task without steps), not pinned to a block (its block holds it).
     let dated_first: Vec<usize> = {
         let mut list: Vec<usize> = order.iter().copied().filter(|&i| dated[i].is_some() && open_steps[i] == 0 && pins[i].is_none() && !pinned[i] && !firm_laid[i]).collect();
-        // The earliest hour first, so that the room before it is counted for it; the plan's order within one hour.
-        list.sort_by_key(|&i| dated[i]);
+        // The earliest hour first, so that the room before it is counted for it; within one hour, the
+        // chores in « Ménage »'s hours, then the plan's order.
+        list.sort_by_key(|&i| (dated[i], !chore_first[i]));
         list
     };
     // A tight day (TODO 15g; the person's answers of 16 December 2026): what gives way
@@ -1845,7 +1902,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let mut loaded: BTreeMap<Date, Load> = BTreeMap::new();
         // The minutes laid each day, summed and squared: what its free time grows with.
         let mut sums: BTreeMap<Date, (f32, f32)> = BTreeMap::new();
-        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n], sky_waived: vec![None; n], dated: vec![false; n], dated_tight: vec![false; n], budget_waived: vec![false; n] };
+        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n], sky_waived: vec![None; n], dated: vec![false; n], dated_tight: vec![false; n], budget_waived: vec![false; n], why: vec![None; n] };
         // The kinds of hours and the heavy steps what is not negotiable holds on each day.
         let mut firm_kinds: BTreeMap<Date, Area> = BTreeMap::new();
         let mut firm_heavy: BTreeSet<Date> = BTreeSet::new();
@@ -1929,6 +1986,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             out.dated[i] = true;
             if settings.closed.contains(&today) {
                 out.dated_tight[i] = true;
+                out.why[i] = Some(WhyNot::DayClosed);
                 continue;
             }
             let minutes = if in_run[i] { laid[i] } else { laid[i].max(SHORTEST) };
@@ -1969,7 +2027,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 waived |= (0..5).any(|s| load[s] > 0.0 && held[s] + load[s] > limit[s] + 1e-3);
             }
             let mut owed = minutes + settings.pause;
-            for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)) {
+            // The hours open to fewer kinds first: those it shares stay for the chores.
+            let mut open_to_it: Vec<usize> = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).collect();
+            open_to_it.sort_by_key(|&k| room.0[k].0.count());
+            for k in open_to_it {
                 let take = room.0[k].1.saturating_sub(taken[k]).min(owed);
                 taken[k] += take;
                 owed -= take;
@@ -1985,10 +2046,21 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             dated_used += minutes + settings.pause;
             out.budget_waived[i] = fits && waived;
             out.dated_tight[i] = !fits;
+            if !fits {
+                let all: u32 = room.0.iter().filter(|r| r.0.meets(usable[i])).map(|r| r.1).sum();
+                out.why[i] = Some(if !place_holds {
+                    WhyNot::PlaceShut
+                } else if all < minutes {
+                    WhyNot::TooShort
+                } else {
+                    WhyNot::DayFull
+                });
+            }
         }
         // What gives way first is laid last (`tight_group`), the plan's order kept within each.
         let mut laying: Vec<usize> = order.clone();
-        laying.sort_by_key(|&i| tight_group(i));
+        // Chores first, in the hours that are theirs alone to need (`chore_first`).
+        laying.sort_by_key(|&i| (!chore_first[i], tight_group(i)));
         for &i in &laying {
             if firm_laid[i] || out.dated[i] {
                 continue;
@@ -2052,8 +2124,12 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let biggest = (0..7).filter(|&d| !tasks[i].office_hours || office_days[i][d]).map(|d| settings.week[d].for_kinds(usable[i])).max().unwrap_or(0);
             // No hours ever for what it is for (on days its office opens): it waits for none.
             if biggest == 0 {
+                out.why[i] = Some(WhyNot::NoHours);
                 (out.start[i], out.finish[i]) = (out.start[i].or(Some(earliest)), Some(earliest));
                 continue;
+            }
+            if earliest > today {
+                out.why[i] = Some(WhyNot::Waits);
             }
             let (mut day, mut minutes) = (earliest, minutes_all);
             let margins = !tasks[i].margins.is_empty();
@@ -2095,6 +2171,17 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let cheap_shut = heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day)));
                 let at_place = (!cheap_shut && by_minutes_here && day <= minutes_until).then(|| place_room(i, day, waive_sky, whole && !alone));
                 let place_shut = at_place.is_some_and(|m| m < need && !alone) || (alone && at_place == Some(0));
+                if day == today && (cheap_shut || place_shut) {
+                    out.why[i] = Some(if settings.closed.contains(&day) {
+                        WhyNot::DayClosed
+                    } else if tasks[i].office_hours && (place_shut || !office_days[i][weekday] || office_closed(i, day)) {
+                        WhyNot::PlaceShut
+                    } else if place_shut {
+                        WhyNot::Sky
+                    } else {
+                        WhyNot::DayHeavy
+                    });
+                }
                 if !(cheap_shut || place_shut) {
                     let room = settings.room_on(day);
                     let percent = if day == today { settings.today_percent } else { 100 };
@@ -2118,7 +2205,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     // Kept free: the slot of time for you after the day's costliest block, and time for
                     // steps running long: the day, this part laid, must still hold the 85th percentile
                     // of its total (`capacity::slack_estimate`), a third of its room at most.
-                    let mut free = open_here.saturating_sub(gain_kept(day));
+                    // The slot for you goes where the day has room: for a chore laid first, in the hours
+                    // that are not « Ménage »'s while they hold it.
+                    let elsewhere: u32 = if chore_first[i] { (0..room.0.len()).filter(|k| !kinds.contains(k)).map(|k| free_in(k, taken)).sum() } else { 0 };
+                    let mut free = open_here.saturating_sub(gain_kept(day).saturating_sub(elsewhere));
                     if let Some((spread, effect)) = spread_on(day) {
                         let total = room_for_tasks(day);
                         let cap = crate::capacity::SLACK_SHARE * total as f32;
@@ -2146,6 +2236,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     if part < minutes.min(SHORTEST) && !alone && next == Some(i) && day == today {
                         part = shaped(open_here, minutes, whole, alone, first);
                     }
+                    let held_by_hours = part > 0;
                     // What the day's costs still hold (docs/capacity.md, "Planning").
                     if part > 0
                         && let Some(mut limit) = capacity.day_limit(day, percent as f32 / 100.0)
@@ -2186,6 +2277,16 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     // Less of it laid here than it has, on a day what is not negotiable takes room of its hours from: that day was eased.
                     if part < minutes && firm_kinds.get(&day).is_some_and(|k| k.meets(usable[i])) {
                         out.eased.insert(day);
+                    }
+                    if day == today {
+                        let all: u32 = kinds.iter().map(|&k| room.0[k].1 * percent / 100).sum();
+                        out.why[i] = Some(if held_by_hours && part == 0 {
+                            WhyNot::DayHeavy
+                        } else if all < need {
+                            WhyNot::TooShort
+                        } else {
+                            WhyNot::DayFull
+                        });
                     }
                     if part > 0 && (part >= minutes.min(SHORTEST) || alone) {
                         let mut owed = part + after;
@@ -2281,7 +2382,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, sky_waived, dated: dated_laid, dated_tight, budget_waived, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, sky_waived, dated: dated_laid, dated_tight, budget_waived, why, .. } = placed;
     // "Not now": last of today, when today holds it; else where the plan laid it.
     if let Some(steps) = placed_days.get_mut(&today) {
         steps.sort_by_key(|&(i, _)| later(i));
@@ -2290,6 +2391,16 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let depth = |i: usize| graph.ancestors(i).len();
     let mut items = BTreeMap::new();
     for i in 0..n {
+        // Laid today, or laid nowhere by what it is: nothing to say.
+        let laid_nowhere = !open[i] || open_steps[i] > 0 || meal_gone[i] || tasks[i].for_others || (optional[i] && tasks[i].status != Status::InProcess);
+        let laid_today = start[i] == Some(today) && !dated_tight[i] && on_start[i] > 0;
+        let why_not_today = if laid_nowhere || laid_today {
+            None
+        } else if parked[i] || held_by_others[i] {
+            Some(WhyNot::Waits)
+        } else {
+            why[i]
+        };
         let tight = open[i] && (dated_tight[i] || matches!((finish[i], due_by[i]), (Some(f), Some(d)) if f > d));
         items.insert(
             tasks[i].uid.clone(),
@@ -2326,6 +2437,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 dated_today: dated_laid[i],
                 budget_waived: budget_waived[i],
                 dated_by: dated[i].filter(|at| dated_laid[i] && *at < i64::MAX),
+                why_not_today,
             },
         );
     }
@@ -2371,6 +2483,8 @@ struct Layout {
     dated_tight: Vec<bool>,
     /// Laid today past its budgets (`Planned::budget_waived`).
     budget_waived: Vec<bool>,
+    /// Why today does not hold it (`Planned::why_not_today`), as its pass found today.
+    why: Vec<Option<WhyNot>>,
 }
 
 /// The part of a step worth starting in `free` minutes: the whole rest; for a
@@ -3924,6 +4038,59 @@ mod tests {
         // Chores' hours with no hours of work or admin: offices' usual hours for everything, as before.
         let alone = Settings::of_hours(&[window("monday", "18:00", "20:00", Some("household"))], TaskAreas::usual_in(&words.tasks));
         assert!(alone.anything && !alone.hours.household_hours);
+    }
+
+    /// The person's choice 8 of 28 December 2026, their week: work and admin on weekdays, « Ménage » from
+    /// 17:00 inside admin's hours. Six admin tasks come before three chores in the plan's order and
+    /// would fill the hour and a half they share: the chores are laid there first, drawn there too,
+    /// and admin takes what is left.
+    #[test]
+    fn chores_are_laid_first_in_the_hours_of_household() {
+        let mut windows = vec![window("saturday", "10:00", "12:00", "household")];
+        for day in ["monday", "tuesday", "wednesday", "thursday", "friday"] {
+            windows.extend([window(day, "10:00", "17:00", "work"), window(day, "10:00", "19:00", "admin"), window(day, "17:00", "18:30", "household")]);
+        }
+        let words = crate::words::Words::builtin();
+        let now: Zoned = "2026-12-28T11:00:00[UTC]".parse().unwrap();
+        let today = now.date();
+        let mut settings = Settings::of_hours(&windows, TaskAreas::usual_in(&words.tasks)).with_events(&now, &[]);
+        // Its half hour for you after the costliest step, as every day has by default.
+        settings.capacity.gain_slot = crate::capacity::GAIN_SLOT_MINUTES;
+        let mut tasks: Vec<Task> = (0..14).map(|k| Task { area: "admin".into(), priority: 1, ..task(&format!("admin{k}"), 45) }).collect();
+        tasks.extend((0..3).map(|k| Task { area: "household".into(), ..task(&format!("chore{k}"), 20) }));
+        let made = plan(&tasks, today, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert!(made.order[..14].iter().all(|uid| uid.starts_with("admin")), "admin first in the plan's order: {:?}", made.order);
+        for k in 0..3 {
+            let chore = &made.items[&format!("chore{k}")];
+            assert_eq!((chore.start, chore.why_not_today), (Some(today), None), "{chore:?}");
+        }
+        let view = crate::dayview::day(&now, &[], &made, &tasks, &settings);
+        let clock = |hm: &str| format!("2026-12-28T{hm}:00[UTC]").parse::<Zoned>().unwrap().timestamp().as_second();
+        let drawn: Vec<_> = view.blocks.iter().filter(|b| b.key.starts_with("chore")).collect();
+        assert_eq!(drawn.len(), 3, "{:?} {:?}", view.blocks, view.unlaid);
+        assert!(drawn.iter().all(|b| b.start >= clock("17:00") && b.end <= clock("18:30")), "{drawn:?}");
+        // What admin no longer finds today says why.
+        assert!(tasks.iter().any(|t| made.items[&t.uid].why_not_today == Some(WhyNot::DayFull)), "{:?}", made.items);
+    }
+
+    /// Why today does not lay a task: no hours ever for it, its start ahead, a day off, hours too
+    /// short for it, hours taken by what comes first; nothing once it is laid.
+    #[test]
+    fn the_plan_says_why_today_does_not_lay_a_task() {
+        let today = day("2026-12-28");
+        let why = |tasks: &[Task], settings: &Settings, uid: &str| plan(tasks, today, settings, &BTreeMap::new(), &BTreeSet::new()).items[uid].why_not_today;
+        let admin = |uid: &str, minutes: u32| Task { area: "admin".into(), ..task(uid, minutes) };
+        let settings = Settings::of_hours(&[window("monday", "10:00", "10:30", "admin"), window("tuesday", "10:00", "12:00", "admin"), window("tuesday", "14:00", "16:00", "work")], TaskAreas::usual());
+        assert_eq!(why(&[admin("short", 20)], &settings, "short"), None, "laid");
+        assert_eq!(why(&[admin("hour", 60)], &settings, "hour"), Some(WhyNot::TooShort), "an hour in one go, half an hour today");
+        assert_eq!(why(&[Task { start: "2026-12-29".into(), ..admin("later", 20) }], &settings, "later"), Some(WhyNot::Waits));
+        assert_eq!(why(&[Task { priority: 1, ..admin("first", 30) }, Task { priority: 9, ..admin("second", 20) }], &settings, "second"), Some(WhyNot::DayFull));
+        assert_eq!(why(&[Task { status: Status::Completed, ..admin("done", 20) }], &settings, "done"), None);
+        let mut off = settings.clone();
+        off.closed.insert(today);
+        assert_eq!(why(&[admin("short", 20)], &off, "short"), Some(WhyNot::DayClosed));
+        // Leisure is every other time, never a window: the plan has no hours to lay it in.
+        assert_eq!(why(&[Task { area: "leisure".into(), ..task("play", 20) }], &settings, "play"), Some(WhyNot::NoHours));
     }
 
     /// Chores-routines R3: a turn that adds up is laid at what waits of it: Monday's dishes (10

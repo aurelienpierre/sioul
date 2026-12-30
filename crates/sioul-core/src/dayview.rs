@@ -700,7 +700,21 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let hour_of = |task: &Task, planned: &Planned| chain_hour.get(task.uid.as_str()).copied().or_else(|| due_at(task, planned));
     let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| by_hours.contains(s.task.uid.as_str()));
     by_hour.sort_by_key(|s| (hour_of(s.task, s.planned), depth(s.task.uid.as_str())));
-    for step in by_hour.into_iter().chain(spread_out(others)) {
+    // Chores next, in « Ménage »'s hours, as the plan gave them those first (`Settings::chores_first`):
+    // the work and admin that may share them go around. One that waits for a step of the day that is
+    // not a chore keeps its place among the others.
+    let mut chores: BTreeSet<&str> = others.iter().filter(|s| settings.chores_first(s.task)).map(|s| s.task.uid.as_str()).collect();
+    loop {
+        let held: Vec<&str> = chores.iter().copied().filter(|uid| waits_of[uid].iter().any(|w| of_the_day.contains(w.as_str()) && !by_hours.contains(w.as_str()) && !laid.contains_key(w.as_str()) && !chores.contains(w.as_str()))).collect();
+        if held.is_empty() {
+            break;
+        }
+        for uid in held {
+            chores.remove(uid);
+        }
+    }
+    let (chores, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| chores.contains(s.task.uid.as_str()));
+    for step in by_hour.into_iter().chain(spread_out(chores)).chain(spread_out(others)) {
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
         // day: what the plan gives an earlier day is done by then).

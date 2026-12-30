@@ -1177,10 +1177,17 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
                 "by": if of.by > 0 { instant(of.by) } else { String::new() },
                 "dated_today": of.dated_today, "fits": of.fits, "minutes": of.minutes, "put_back": of.put_back, "done": of.done,
                 "budget_waived": planned.is_some_and(|p| p.budget_waived), "tight": planned.is_some_and(|p| p.tight),
+                // Why the day gives it no time: the plan's reason, else the gaps left today are too short for it.
+                "why": if of.fits || of.done { "" } else { planned.map_or("", |p| p.why_not_today.map_or(if p.open_steps > 0 { "" } else { "too-short" }, sioul_core::plan::WhyNot::id)) },
             })
         })
         .collect();
     Answer { text: rows(&lines), data: json!({ "all_day": all_day, "blocks": table, "more": planned.len(), "planned": planned, "of_the_day": of_the_day, "kept_from_agents": closed }) }
+}
+
+/// Why the plan gives a task no time today, as agents read it (`plan::WhyNot::id`); None when it does.
+pub(super) fn why_not_today(desk: &Desk, uid: &str) -> Option<&'static str> {
+    desk.plan.items.get(uid)?.why_not_today.map(sioul_core::plan::WhyNot::id)
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {
@@ -1289,6 +1296,7 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         row["due_date"] = json!(due);
         let people = super::items::assignees_json(row["uid"].as_str().and_then(|uid| assigned.get(uid).copied()).unwrap_or_default());
         row["assigned_to"] = people;
+        row["why_not_today"] = json!(row["uid"].as_str().and_then(|uid| why_not_today(desk, uid)).unwrap_or(""));
         row["for_others"] = json!(row["uid"].as_str().is_some_and(|uid| theirs.contains(uid)));
     }
     data["kept_from_agents"] = json!(closed);
