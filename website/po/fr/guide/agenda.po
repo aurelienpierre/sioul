@@ -194,8 +194,8 @@ msgstr "Un événement s’ouvre dans sa fiche : à côté de la page sur un g
 
 #. item
 #: docs/guide/agenda.md:63
-msgid "**To change it**: the pill of what changes; a repeating event asks **Only this time** or **Every time** for new hours."
-msgstr "**Pour le changer** : la pastille de ce qui change ; un événement qui se répète demande **Cette fois seulement** ou **Toutes les fois** pour un nouvel horaire."
+msgid "**To change it**: the pill of what changes; a repeating event asks **Only this time** or **Every time** for new hours. Each change, in the card or in its form, has its **Undo** for ten seconds."
+msgstr "**Pour le changer** : la pastille de ce qui change ; un événement qui se répète demande **Cette fois seulement** ou **Toutes les fois** pour un nouvel horaire. Chaque changement, dans la carte ou dans son formulaire, a son **Annuler** pendant dix secondes."
 
 #. item
 #: docs/guide/agenda.md:64

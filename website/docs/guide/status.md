@@ -75,6 +75,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The palette** (Ctrl+K): one field that finds what can be done, the places, the settings by their names and your own things ([First steps](first-steps.md#the-palette)).
 - **The keys can be changed**: [Settings ▸ Keys](settings.md#keys) gives the window's commands other keys, or none.
 - **What each app of your phone sends your computers** can be set by an AI agent from a computer, and the phone can ask for your yes first ([Notifications](notifications.md#messages-on-your-computers)). Tested with stand-ins only.
+- **Undo** after saving an event's form, after **Done, filed** and **Move…** on a letter ([Papers and letters](papers.md)). Tried with stand-ins only.
+- **A rule you add** no longer makes the others miss a change that came at the same moment ([Rules](rules.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

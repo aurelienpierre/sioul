@@ -1006,26 +1006,29 @@ pub(crate) fn tidy_meetings() {
     }
 }
 
-/// Saves the event form: into its file, or a new one in `calendar` ("account/id"); then sent.
+/// Saves the event form: into its file, or a new one in `calendar` ("account/id"); then sent,
+/// and said with Undo.
 pub(crate) fn save_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, calendar: &str) -> Result<(), String> {
-    save_event_said(qt, shared, key, edit, calendar, false).map(drop)
+    save_event_said(qt, shared, key, edit, calendar).map(drop)
 }
 
 /// A new event made from its card (`eventwrites::make`): its form's fields
 /// in `calendar`, said with Undo as a card's change; where its file is.
 pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str) -> Result<PathBuf, String> {
-    save_event_said(qt, shared, "", edit, calendar, true)
+    save_event_said(qt, shared, "", edit, calendar)
 }
 
-/// `save_event`, where the event's file is now; with `undo`, said with Undo
-/// (the card's pills, `patch_event`), which puts back every file the change
-/// wrote, its legs too, unless one changed since, or the event in the agenda
-/// it came from.
-fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, calendar: &str, undo: bool) -> Result<PathBuf, String> {
+/// `save_event`, where the event's file is now; said with Undo, which puts
+/// back every file the change wrote, its legs too, unless one changed since,
+/// and the event in the agenda it came from; a new one is taken out. No Undo
+/// for a meeting you organize, whose guests are told, nor where a task took
+/// the title with it.
+fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, calendar: &str) -> Result<PathBuf, String> {
     // The events as last read, with the legs made since, never a read of the stores here
     // (reviews of ab7daa4, later 3, and 4d7bab4, later 5).
     let events = ours(key).map(|path| events_known(shared, &path, &sioul_core::zone::current())).unwrap_or_default();
-    let was_in = ours(key).and_then(|path| collection_of(&path));
+    let was_at = ours(key);
+    let was_in = was_at.as_deref().and_then(collection_of);
     // A project or a client among the form's links (« Lier à… » held on a new event's card,
     // handed to « Inviter… »'s form): a project's as its projects, a client's tied apart once
     // saved, never a LINK line in the event (as `eventwrites::made_edit` does; review 9 R9-10).
@@ -1049,18 +1052,18 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
     let legs = if saved.legs.is_empty() { String::new() } else { format!(" {}", say("legs-moved-with", &[("legs", saved.legs.join(", "))])) };
     let told = if saved.told.is_empty() { String::new() } else { format!(" {}", saved.told) };
     let line = format!("{}{legs}{told}", tr().text("event-saved", None));
-    let moved = ours(key).is_none_or(|path| path != saved.path);
-    let from = was_in.filter(|_| moved && undo);
+    let moved = was_at.as_deref().is_none_or(|path| path != saved.path);
+    let from = was_in.filter(|_| moved && saved.renamed.is_none());
     if let Some(from) = from {
         let at = saved.path.clone();
         let accounts = saved.accounts.clone();
-        mail::offer_back(qt, shared, line, move |qt, shared| {
-            if let Err(problem) = move_event_file(&at, &from) {
-                return problem;
-            }
-            undone(qt, shared, &accounts)
+        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: saved.files };
+        let was = was_at.unwrap_or_default();
+        mail::offer_back(qt, shared, line, move |qt, shared| match moved_back(&at, &from, &was, &said) {
+            Ok(()) => undone(qt, shared, &accounts),
+            Err(problem) => problem,
         });
-    } else if undo && !saved.files.is_empty() && saved.renamed.is_none() {
+    } else if !saved.files.is_empty() && saved.renamed.is_none() {
         let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: saved.files };
         let accounts = saved.accounts.clone();
         mail::offer_back(qt, shared, line, move |qt, shared| if said.put_back() { undone(qt, shared, &accounts) } else { tr().text("undo-too-late", None) });
@@ -1075,6 +1078,26 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
     crate::work::show_work(qt, shared);
     show_pim(qt, shared);
     Ok(saved.path)
+}
+
+/// The Undo of an event saved into another agenda: back in the one it came
+/// from (`from`, under a name of its own), as the change found it at `was`,
+/// then its legs as they were. Refused before anything moves once the event
+/// changed since.
+fn moved_back(at: &Path, from: &Collection, was: &Path, said: &sioul_core::agentwrites::Said) -> Result<(), String> {
+    let late = || tr().text("undo-too-late", None);
+    let (own, rest): (Vec<_>, Vec<_>) = said.files.iter().cloned().partition(|f| f.path == was);
+    let own = own.into_iter().next();
+    let now = crate::files::read_to_string(at).map_err(|_| late())?;
+    if own.as_ref().is_some_and(|f| f.after.as_deref() != Some(now.as_str())) {
+        return Err(late());
+    }
+    let back = move_event_file(at, from)?;
+    if let Some(before) = own.and_then(|f| f.before).filter(|before| *before != now) {
+        vdir::write_item(&back, &before)?;
+    }
+    let rest = sioul_core::agentwrites::Said { files: rest, ..said.clone() };
+    if rest.files.is_empty() || rest.put_back() { Ok(()) } else { Err(late()) }
 }
 
 /// The event form's `links` sorted by kind: a project's moved into its
@@ -1138,7 +1161,7 @@ pub(crate) fn patch_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, change
         return Err(tr().text("agenda-read-only", None));
     }
     let json = serde_json::to_string(&edit).map_err(|e| e.to_string())?;
-    save_event_said(qt, shared, key, &json, calendar, true).map(|at| at.display().to_string())
+    save_event_said(qt, shared, key, &json, calendar).map(|at| at.display().to_string())
 }
 
 /// The event's form as its file says it now, `changes` merged over it. A
@@ -1426,7 +1449,7 @@ struct SavedEvent {
     /// Who was told of a meeting you organize, and how ("" for none).
     told: String,
     /// The files of an event already there as the change found and left them, its legs' too
-    /// (its Undo); none for a new one or a meeting you organize.
+    /// (its Undo), or the new one made; none for a meeting you organize.
     files: Vec<sioul_core::agentwrites::FileChange>,
 }
 
@@ -1593,7 +1616,10 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             written.extend(gesture.legs);
             files = sioul_core::composed::Change { written, ..sioul_core::composed::Change::default() }.write()?;
         }
-        None => vdir::write_item(&path, &text)?,
+        None => {
+            vdir::write_item(&path, &text)?;
+            files.push(sioul_core::agentwrites::FileChange::of(&path, None));
+        }
     }
     accounts.sort();
     accounts.dedup();
@@ -4070,6 +4096,25 @@ mod tests {
         let back = write_event(moved.path.to_str().unwrap(), &form, &id(&personal)).unwrap();
         assert!(back.path.starts_with(&personal.dir) && !moved.path.exists(), "and back");
         assert!(std::fs::read_to_string(&back.path).unwrap().contains("UID:saved-1"));
+        // Renamed and moved in one Save, then its Undo: back there, named as it was; too late once changed since.
+        let mut edit = agenda::edit_of(&back.path).unwrap();
+        edit.title = "Dentist again".into();
+        let renamed = write_event(back.path.to_str().unwrap(), &serde_json::to_string(&edit).unwrap(), &id(&mine)).unwrap();
+        let said = sioul_core::agentwrites::Said { files: renamed.files.clone(), ..Default::default() };
+        let text = std::fs::read_to_string(&renamed.path).unwrap();
+        std::fs::write(&renamed.path, text.replace("Dentist again", "Another device's")).unwrap();
+        assert!(moved_back(&renamed.path, &personal, &back.path, &said).is_err() && renamed.path.exists(), "changed since: nothing moves");
+        std::fs::write(&renamed.path, &text).unwrap();
+        moved_back(&renamed.path, &personal, &back.path, &said).unwrap();
+        assert!(mine.items().is_empty(), "gone from there");
+        let items = personal.items();
+        assert_eq!(items.len(), 1);
+        assert!(std::fs::read_to_string(&items[0]).unwrap().contains("SUMMARY:Dentist\r\n"), "named as before");
+        // A new event's Undo takes it out.
+        edit.title = "New one".into();
+        let new = write_event("", &serde_json::to_string(&edit).unwrap(), &id(&mine)).unwrap();
+        assert!(new.path.exists());
+        assert!(sioul_core::agentwrites::Said { files: new.files, ..Default::default() }.put_back() && !new.path.exists());
         let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
         let _ = std::fs::remove_dir_all(&mine.dir);
     }
