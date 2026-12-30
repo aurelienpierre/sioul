@@ -471,7 +471,7 @@ SafeDialog {
                             icon.color: form.theme.text
                             Accessible.name: form.sioul.text("hours-form-away-remove")
                             ToolTip.visible: hovered
-                            ToolTip.text: Accessible.name
+                            ToolTip.text: form.sioul.text("hours-form-away-remove")
                             ToolTip.delay: 400
                             onClicked: form.closed = form.closed.filter((c, i) => i !== closure.index)
                         }

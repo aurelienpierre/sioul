@@ -276,6 +276,7 @@ What does not work and needs fixing, on this device and on your others: an accou
 - **Each device has its own list.** You read your phone's from your computer, once both share.
 - **Settled ones too** shows those that left in the last month.
 - **Copy a report…** makes a text for someone who helps you: no name, no address, no server, no file. Sioul shows it to you whole before you copy it.
+- **Last connections…** shows what left this device lately, whether it went through or not ([The connection log](privacy-security.md#the-connection-log)).
 
 **What it keeps**: the address of your accounts, the names of your servers and what they answered, so that a problem can be understood. Never a password, nor the content or the title of anything. It is encrypted with the rest of what Sioul keeps. On a device where Sioul's files are not [sealed](#sealing), the page keeps the problems without those details, and says so.
 

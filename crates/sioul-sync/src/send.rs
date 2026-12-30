@@ -22,6 +22,7 @@ use mail_send::SmtpClientBuilder;
 use mail_send::smtp::message::Message;
 use sioul_core::compose::{self, Draft, DraftKind, Outgoing};
 use sioul_core::config::{self, Account, Security};
+use sioul_core::connections::{Line, Log};
 use sioul_core::folders::Role;
 use sioul_core::i18n::Translator;
 use sioul_core::pgp::{self, Place};
@@ -400,6 +401,7 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
     let host = account.smtp_host.clone().ok_or(SyncError::NoServer)?;
     let login = account.login().ok_or(SyncError::NoServer)?.to_string();
     let oauth = OAuth::of(account);
+    let (line, started) = (sending(account, &host, &login), std::time::Instant::now());
     let sent = block_on(async {
         // The largest message the server takes, as the connection signed in last said it.
         let size: std::cell::Cell<Option<usize>> = std::cell::Cell::new(None);
@@ -424,6 +426,8 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
         let _ = client.quit().await;
         sent
     });
+    let copies = outgoing.apart.iter().map(|copy| copy.raw.len()).sum::<usize>() + if outgoing.recipients.is_empty() { 0 } else { outgoing.raw.len() };
+    written(Line { up: copies as u64, ..line.since(started) }, &sent, password);
     // Sent to some (a Bcc copy refused): filed all the same, then said, with
     // whether Sent has its copy (the caller keeps a draft to those missed).
     let mut partly = match sent {
@@ -441,6 +445,24 @@ pub fn send(account: &Account, password: &str, outgoing: &Outgoing) -> Result<()
         }
     }
     partly.map_or(Ok(()), Err)
+}
+
+/// The connection log's line of a connection to the sending server `host`.
+fn sending(account: &Account, host: &str, login: &str) -> Line {
+    Line::new("sending").of(login).asked("SMTP").at_host(&crate::hostclock::of_server(host, account.smtp_port_or_default()))
+}
+
+/// That line written, with what came of it.
+fn written(line: Line, outcome: &Result<(), SyncError>, password: &str) {
+    Log::here().write(match outcome {
+        Ok(()) => line,
+        // Sent to some: nobody's address in the log.
+        Err(SyncError::PartlySent { .. }) => line.failed("server", "", &[]),
+        Err(e) => {
+            let (err, detail) = crate::passage::why(e);
+            Line { up: 0, ..line }.failed(err, &detail, &[password.to_string()])
+        }
+    });
 }
 
 /// Signs in to the sending server with the password, minding the host's
@@ -631,13 +653,16 @@ pub fn test(account: &Account, password: &str) -> Result<(), SyncError> {
     let login = account.login().ok_or(SyncError::NoServer)?.to_string();
     // No binding asked here (`bound`): the password was just typed in a form that names this
     // server (adding an account), or is the receiving server's, bound already (`moved_to_receiving`).
-    block_on(async {
+    let (line, started) = (sending(account, &host, &login), std::time::Instant::now());
+    let tried = block_on(async {
         let client = smtp_builder(account, &host, Some((login.as_str(), password)))?.connect().await.map_err(|e| password_error(e, &host))?;
         // The person's own try went through: what that server refused before is over (`hostclock`).
         crate::hostclock::answered(&crate::hostclock::of_server(&host, account.smtp_port_or_default()), Some(&login));
         let _ = client.quit().await;
         Ok(())
-    })
+    });
+    written(line.since(started), &tried, password);
+    tried
 }
 
 fn smtp_error(e: mail_send::Error) -> SyncError {

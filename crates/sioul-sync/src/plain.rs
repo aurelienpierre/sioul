@@ -571,7 +571,7 @@ pub fn conflict_name(relative: &str, device: &str, now_ms: i64) -> String {
 /// Where `login`'s files are on its server (`…/remote.php/dav/files/<user>/`),
 /// the place every folder there is named from; why not, in words.
 pub fn files_of(login: &Login) -> Result<String, String> {
-    let server = Server::new(login, LIMITS).map_err(|e| e.to_string())?;
+    let server = Server::of_files(login, LIMITS).map_err(|e| e.to_string())?;
     crate::remote::files_root(&server, login).map_err(|e| e.to_string())?.ok_or_else(|| format!("{}: no files there", crate::remote::host_of(&login.url)))
 }
 
@@ -583,7 +583,7 @@ pub fn step(state: &Path, pair: &Pair, login: &Login, device: &str, now_ms: i64)
 
 pub(crate) fn step_with(state: &Path, pair: &Pair, login: &Login, device: &str, now_ms: i64, limits: Limits) -> Outcome {
     let mut outcome = Outcome::default();
-    let server = match Server::new(login, limits) {
+    let server = match Server::of_files(login, limits) {
         Ok(server) => server,
         Err(e) => {
             outcome.held = Some(Held::Server(e.to_string()));

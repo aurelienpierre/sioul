@@ -6,7 +6,7 @@
 # or is named here. The list only shrinks: MOST in the test counts its names,
 # so that a name taken out lowers it and a new one raises it, both in sight.
 
-# The doors. sioul-sync's http: every HTTP agent's configuration, with the system's check of certificates (tls::ureq_config) and the middleware where the connection log is to write.
+# The doors. sioul-sync's http: every HTTP agent's configuration, with the system's check of certificates (tls::ureq_config) and the middleware that writes the connection log.
 crates/sioul-sync/src/http.rs	config_builder	1	ureq::config::Config::builder(
 # sioul-sync's stalls: ureq's transport under the door's configuration, each wait bounded, or public addresses only.
 crates/sioul-sync/src/stalls.rs	agent	1	Agent::with_parts(
@@ -21,21 +21,21 @@ crates/sioul-sync/src/send.rs	smtp_builder	1	TlsConnector::from(
 # sioul-sync's loopback: Google's and Microsoft's sign-ins come back to it, on this computer alone (RFC 8252); nothing leaves.
 crates/sioul-sync/src/loopback.rs	open	2	TcpListener::bind
 
-# Until a door of the DNS: the resolvers of the senders' checks (verify) and of discovery (its MX and SRV records), and the names looked up before a connection (discovery's certificate check; a name checked public before a proxy).
+# The DNS, each place writing its own line in the connection log: the resolvers of the senders' checks (verify) and of discovery (its MX and SRV records), and the names looked up before a connection (discovery's certificate check; a name checked public before a proxy).
 crates/sioul-sync/src/verify.rs	new	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/verify.rs	quick	1	MessageAuthenticator::new(
 crates/sioul-sync/src/discover.rs	mx_hosts	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/discover.rs	srv_records	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	lookup_host(
 crates/sioul-sync/src/stalls.rs	resolves_public	1	to_socket_addrs(
-# Until a door of other connections: discovery's check that a guessed server shows a certificate of its own name (a TLS handshake, nothing sent after it).
+# Discovery's check that a guessed server shows a certificate of its own name (a TLS handshake, nothing sent after it), its line written there.
 crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TcpStream::connect
 crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	TlsConnector::from(
-# Another program that reaches the network for Sioul: ClamAV's freshclam, once a day at most, where the system keeps no signatures of its own.
-crates/sioul-sync/src/antivirus.rs	refresh_signatures	3	"freshclam"
+# Another program that reaches the network for Sioul: ClamAV's freshclam, once a day at most, where the system keeps no signatures of its own; its line written there.
+crates/sioul-sync/src/antivirus.rs	refresh_signatures	4	"freshclam"
 # The map's tiles: Qt's location module (its OSM plugin) asks this device's own relay (sioul-sync's tiles), on the loopback alone; the tiles leave through the HTTP door.
 crates/sioul-app/qml/ContactMap.qml	-	1	name: "osm"
-# The extensions' sign-in window and screen, web views of their own, off the record: their navigations are to be written to the connection log.
+# The extensions' sign-in window and screen, web views of their own, off the record: their pages written to the connection log by the window, a phone's screen not yet.
 crates/sioul-app/qml/SignInWindow.qml	-	1	WebEngineView {
 crates/sioul-app/qml/SignInWindow.qml	-	1	WebEngineProfilePrototype {
 android/package/src/com/aurelienpierre/sioul/SignIn.java	-	1	new WebView(

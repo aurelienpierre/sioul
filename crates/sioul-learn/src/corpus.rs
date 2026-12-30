@@ -1320,7 +1320,7 @@ fn run(
 /// yet: each one's MESSAGES (STATUS), less what is recorded under the same UIDVALIDITY.
 async fn to_come(account: &Account, password: &str, dirs: &Dirs) -> Result<u64, SyncError> {
     let state = AccountState::load(&dirs.corpus().join(&account.id).join("state.toml"));
-    let mut session = imap::open(&Server::of(account)?, password).await?;
+    let mut session = imap::open(&Server::of(account)?.part("mail-training"), password).await?;
     let gmail = is_gmail(&mut session).await;
     let mut total = 0u64;
     let listed = sioul_sync::mailbox::list(&mut session).await.map(|l| sioul_core::folders::with_forged(l, account.forged_folder.as_deref()));
@@ -1404,7 +1404,7 @@ async fn update_account(
         return Err(LearnError::Io(format!("{}: being updated by another Sioul", account.id)).into());
     }
     record_account(&dir, account)?;
-    let server = Server::of(account)?;
+    let server = Server::of(account)?.part("mail-training");
     // Whether the DNS answers at all, asked once per account: the mail server's own name.
     let checker = match checker {
         Some(checker) if !checker.offline() && checker.verifier.answers(&server.host).await => Some(checker),

@@ -772,7 +772,10 @@ fn finish_at(sign_in: SignIn, client_id: &str, address: &str, stop: &AtomicBool,
         Authority::Organizations | Authority::Tenant(_) => Some(false),
         Authority::Common => None,
     };
-    let code = wait_for_code(&sign_in, Duration::from_secs(300), stop, hinted)?;
+    let opened = std::time::Instant::now();
+    let code = wait_for_code(&sign_in, Duration::from_secs(300), stop, hinted);
+    crate::passage::page(&sign_in.url, address, opened, &code);
+    let code = code?;
     let endpoint = token_url.map_or_else(|| format!("{LOGIN}/{}/oauth2/v2.0/token", sign_in.authority.segment()), str::to_string);
     let answer = post(
         &endpoint,

@@ -10,6 +10,7 @@
 //! instead of a password (SASL XOAUTH2, `sasl.rs`).
 
 use crate::SyncError;
+use crate::passage::{Counted, Passage};
 use crate::sasl::{ImapXoauth2, OAuth};
 use async_imap::{Client, Session};
 use rustls::pki_types::ServerName;
@@ -22,7 +23,7 @@ use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-pub type Imap = Session<TlsStream<TcpStream>>;
+pub type Imap = Session<Counted<TlsStream<TcpStream>>>;
 
 pub(crate) const CONNECT: Duration = Duration::from_secs(20);
 pub const COMMAND: Duration = Duration::from_secs(60);
@@ -36,6 +37,8 @@ pub struct Server {
     pub login: String,
     /// Signed in with an access token rather than a password.
     pub oauth: Option<OAuth>,
+    /// What its sessions are for, as the connection log says it (`connections::PARTS`).
+    pub part: &'static str,
 }
 
 impl Server {
@@ -46,20 +49,32 @@ impl Server {
             security: account.security,
             login: account.login().ok_or(SyncError::NoServer)?.to_string(),
             oauth: OAuth::of(account),
+            part: "mail",
         })
+    }
+
+    /// The same, its sessions for `part` in the connection log.
+    pub fn part(self, part: &'static str) -> Server {
+        Server { part, ..self }
     }
 }
 
 /// Connects, encrypts and logs in: with the password, or, for an account
 /// signed in with OAuth, with an access token (the password is then unused).
 pub async fn open(server: &Server, password: &str) -> Result<Imap, SyncError> {
-    open_as(server, password, false).await
+    open_as(server, password, false).await.map(|(session, _)| session)
 }
 
 /// `open`, for the person's own try (an account added, its password given):
 /// a password the server refused before is tried all the same, once.
 pub async fn open_by_person(server: &Server, password: &str) -> Result<Imap, SyncError> {
-    open_as(server, password, true).await
+    open_as(server, password, true).await.map(|(session, _)| session)
+}
+
+/// `open`, with its passage, for a session kept open: what passed is written
+/// as mail comes, not at its end alone.
+pub(crate) async fn open_kept(server: &Server, password: &str) -> Result<(Imap, Passage), SyncError> {
+    open_as(server, password, false).await
 }
 
 /// Signs in, minding the host's clock (`hostclock`): nothing is sent while
@@ -67,15 +82,18 @@ pub async fn open_by_person(server: &Server, password: &str) -> Result<Imap, Syn
 /// person asks; a refusal is kept, a server too busy to sign in
 /// (`[UNAVAILABLE]`, `[LIMIT]`, too many connections) makes every request to
 /// it wait, and a sign-in that goes through ends both.
-async fn open_as(server: &Server, password: &str, person: bool) -> Result<Imap, SyncError> {
+async fn open_as(server: &Server, password: &str, person: bool) -> Result<(Imap, Passage), SyncError> {
     let host = crate::hostclock::of_server(&server.host, server.port);
     let login = server.oauth.is_none().then_some(server.login.as_str());
-    crate::hostclock::may_ask(&host, login.filter(|_| !person))?;
-    let opened = sign_in(server, password).await;
+    let passage = Passage::begin(server.part, &host, &server.login);
+    let secrets = [password.to_string()];
+    crate::hostclock::may_ask(&host, login.filter(|_| !person)).inspect_err(|e| passage.failed(e, &secrets))?;
+    let opened = sign_in(server, password, &passage).await.inspect_err(|e| passage.failed(e, &secrets));
     match opened {
         Ok(session) => {
             crate::hostclock::answered(&host, login);
-            Ok(session)
+            passage.signed_in();
+            Ok((session, passage))
         }
         Err(SyncError::Login(said) | SyncError::AppPassword(_, said)) if busy(&said) => Err(crate::hostclock::asked_to_wait(&host, None)),
         Err(e) => {
@@ -87,13 +105,13 @@ async fn open_as(server: &Server, password: &str, person: bool) -> Result<Imap, 
     }
 }
 
-async fn sign_in(server: &Server, password: &str) -> Result<Imap, SyncError> {
+async fn sign_in(server: &Server, password: &str, passage: &Passage) -> Result<Imap, SyncError> {
     if let Some(oauth) = server.oauth {
         // Microsoft's token to Microsoft's server alone, before any is asked.
         oauth.may_reach(&server.host, false)?;
-        return sign_in_with_tokens(&server.login, || connect(server), |fresh| oauth.token_async(&server.login, fresh), oauth).await;
+        return sign_in_with_tokens(&server.login, || connect(server, passage), |fresh| oauth.token_async(&server.login, fresh), oauth).await;
     }
-    let client = connect(server).await?;
+    let client = connect(server, passage).await?;
     within(COMMAND, client.login(&server.login, password)).await?.map_err(|(e, _)| login_error(e, &server.host))
 }
 
@@ -139,7 +157,7 @@ where
 }
 
 /// Connects and encrypts, up to the server's greeting.
-async fn connect(server: &Server) -> Result<Client<TlsStream<TcpStream>>, SyncError> {
+async fn connect(server: &Server, passage: &Passage) -> Result<Client<Counted<TlsStream<TcpStream>>>, SyncError> {
     let tcp = within(CONNECT, TcpStream::connect((server.host.as_str(), server.port))).await?.map_err(network)?;
     let tcp = match server.security {
         Security::Tls => tcp,
@@ -147,7 +165,7 @@ async fn connect(server: &Server) -> Result<Client<TlsStream<TcpStream>>, SyncEr
     };
     let name = ServerName::try_from(server.host.clone()).map_err(|e| SyncError::Network(e.to_string()))?;
     let tls = within(CONNECT, TlsConnector::from(tls_config()).connect(name, tcp)).await?.map_err(|e| tls_error(e, &server.host))?;
-    let mut client = Client::new(tls);
+    let mut client = Client::new(Counted::new(tls, passage));
     if server.security == Security::Tls {
         // The server speaks first (RFC 9051 §7.1); after STARTTLS it already has.
         let greeting = within(CONNECT, client.read_response()).await?.map_err(network)?;
@@ -352,7 +370,7 @@ mod tests {
     #[test]
     fn a_microsoft_token_reaches_no_other_server() {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let elsewhere = Server { host: "imap.example.org".into(), port: 993, security: Security::Tls, login: "you@example.org".into(), oauth: Some(OAuth::Microsoft { personal: true }) };
+        let elsewhere = Server { host: "imap.example.org".into(), port: 993, security: Security::Tls, login: "you@example.org".into(), oauth: Some(OAuth::Microsoft { personal: true }), part: "mail" };
         assert_eq!(runtime.block_on(open(&elsewhere, "")).err(), Some(SyncError::Said(crate::microsoft::OTHER_HOST, "imap.example.org".into())));
     }
 
@@ -363,13 +381,13 @@ mod tests {
     fn reaches_real_servers_up_to_the_greeting() {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         for (host, port, security) in [("imap.gmail.com", 993, Security::Tls), ("mail.ecloud.global", 993, Security::Tls), ("outlook.office365.com", 143, Security::Starttls)] {
-            let server = Server { host: host.into(), port, security, login: String::new(), oauth: None };
-            let client = runtime.block_on(connect(&server));
+            let server = Server { host: host.into(), port, security, login: String::new(), oauth: None, part: "mail" };
+            let client = runtime.block_on(connect(&server, &Passage::begin("mail", "", "")));
             assert!(client.is_ok(), "{host}:{port}: {:?}", client.err());
         }
         // A certificate for another name: its own sentence, the name asked and the names it is for.
-        let wrong_name = Server { host: "wrong.host.badssl.com".into(), port: 443, security: Security::Tls, login: String::new(), oauth: None };
-        assert!(matches!(runtime.block_on(connect(&wrong_name)), Err(SyncError::TlsName { asked, .. }) if asked == "wrong.host.badssl.com"));
+        let wrong_name = Server { host: "wrong.host.badssl.com".into(), port: 443, security: Security::Tls, login: String::new(), oauth: None, part: "mail" };
+        assert!(matches!(runtime.block_on(connect(&wrong_name, &Passage::begin("mail", "", ""))), Err(SyncError::TlsName { asked, .. }) if asked == "wrong.host.badssl.com"));
     }
 }
 

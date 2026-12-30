@@ -33,10 +33,11 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
-use crate::http::{Policy, Said};
+use crate::http::{Policy, Said, Sent as SentBytes};
 use crate::SyncError;
 use crate::fetch::{Control, Parked};
 use sioul_core::config::{Account, state_dir};
+use sioul_core::connections::{Log, Round};
 use sioul_core::refused::{self, Tried};
 use sioul_core::vdir::{self, ItemState, Kind, State};
 use std::collections::{BTreeMap, BTreeSet};
@@ -96,6 +97,8 @@ fn pace(url: &str, took: Option<Duration>) {
 /// A connection to one server, with its login.
 pub struct Client {
     agent: ureq::Agent,
+    /// Its requests in the connection log: one line for a round.
+    round: Round,
     authorization: Mutex<String>,
     /// A Google account's address: its access token ends after an hour, and a
     /// refused one is asked again, once.
@@ -171,6 +174,7 @@ impl Client {
     pub fn new(login: &str, password: &str) -> Client {
         Client {
             agent: agent(SAID, &BUDGET),
+            round: Round::begin(Log::here(), SAID.part, login),
             authorization: Mutex::new(format!("Basic {}", sioul_core::lines::base64_encode(format!("{login}:{password}").as_bytes()))),
             google: None,
             own: Mutex::new(None),
@@ -195,7 +199,7 @@ impl Client {
     /// A Google account, signed in with its access token.
     pub fn google(address: &str) -> Result<Client, SyncError> {
         let token = crate::google::access_token(address, false)?;
-        Ok(Client { agent: agent(SAID, &BUDGET), authorization: Mutex::new(format!("Bearer {token}")), google: Some(address.to_string()), own: Mutex::new(None), login: None, person: false, refused: Mutex::new(None) })
+        Ok(Client { agent: agent(SAID, &BUDGET), round: Round::begin(Log::here(), SAID.part, address), authorization: Mutex::new(format!("Bearer {token}")), google: Some(address.to_string()), own: Mutex::new(None), login: None, person: false, refused: Mutex::new(None) })
     }
 
     pub fn is_google(&self) -> bool {
@@ -247,7 +251,7 @@ impl Client {
         self.mine(url)?;
         // The host asked to wait, or refused this password before: nothing sent (`hostclock`).
         let host = crate::hostclock::of_url(url);
-        crate::hostclock::may_ask(&host, self.login.as_deref().filter(|_| !self.person))?;
+        crate::hostclock::may_ask(&host, self.login.as_deref().filter(|_| !self.person)).inspect_err(|e| self.round.kept_back(&host, e.detail()))?;
         let authorization = self.authorization.lock().map(|a| a.clone()).unwrap_or_default();
         let mut request = ureq::http::Request::builder().method(method).uri(url).header("Authorization", &authorization).header("User-Agent", "Sioul");
         // The calendars you subscribed to in your Nextcloud's web page, listed and read as your
@@ -259,7 +263,8 @@ impl Client {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        let request = request.body(body.unwrap_or("").to_string()).map_err(|e| SyncError::Server(e.to_string()))?;
+        let body = body.unwrap_or("").to_string();
+        let request = request.extension(self.round.clone()).extension(SentBytes(body.len() as u64)).body(body).map_err(|e| SyncError::Server(e.to_string()))?;
         let mut response = self.agent.run(request).map_err(|e| SyncError::Network(e.to_string()))?;
         let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
         let (etag, location, dav, retry_after) = (header("ETag"), header("Location"), header("DAV"), header("Retry-After"));

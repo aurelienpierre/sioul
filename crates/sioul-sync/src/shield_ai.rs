@@ -11,6 +11,7 @@
 use crate::http::{Policy, Said};
 use crate::SyncError;
 use sioul_core::config::Config;
+use sioul_core::connections::{Log, Round};
 use sioul_core::shield::{self, AiCache};
 use std::time::Duration;
 
@@ -111,13 +112,17 @@ fn ask(agent: &ureq::Agent, endpoint: &str, key: &str, prompt: &str) -> Result<O
         "max_tokens": 200,
         "messages": [{ "role": "user", "content": prompt }],
     });
+    let round = Round::begin(Log::here(), "shield-ai", "");
+    let body = body.to_string();
     let mut response = agent
         .post(endpoint)
+        .extension(round.clone())
+        .extension(crate::http::Sent(body.len() as u64))
         .header("x-api-key", key)
         .header("anthropic-version", "2023-06-01")
         .header("content-type", "application/json")
         .header("User-Agent", "Sioul")
-        .send(body.to_string())
+        .send(body)
         .map_err(|e| SyncError::Network(e.to_string()))?;
     let status = response.status().as_u16();
     let text = response.body_mut().read_to_string().unwrap_or_default();
@@ -128,6 +133,8 @@ fn ask(agent: &ureq::Agent, endpoint: &str, key: &str, prompt: &str) -> Result<O
         _ => return Err(SyncError::Server(format!("Anthropic API: {status}"))),
     }
     let answer: serde_json::Value = serde_json::from_str(&text).map_err(|e| SyncError::Server(e.to_string()))?;
+    let tokens = |kind: &str| answer["usage"][kind].as_u64().unwrap_or(0);
+    round.model(answer["model"].as_str().unwrap_or(MODEL), tokens("input_tokens"), tokens("output_tokens"));
     let said: String = answer["content"].as_array().into_iter().flatten().filter_map(|part| part["text"].as_str()).collect();
     Ok(shield::read_ai_answer(&said))
 }

@@ -107,6 +107,7 @@
 //! - [`projects`]: projects, every matter you follow, and the file in your notes folder that names them.
 //! - [`projectview`]: a project on one page: everything dated in it.
 //! - [`github`]: GitHub's issues and pull requests that are yours, as tasks.
+//! - [`connections`]: the connection log: what left this device, for whom, and how it went.
 //! - [`notes`]: a folder of Markdown files, read the way Obsidian reads a vault.
 //! - [`description`]: the notes of a task or an event, Markdown drawn safely: no HTML, no picture, links for the browser.
 //! - [`pairs`]: an appointment and the task that prepares it, tied both ways; the steps waiting for a date when it is gone.
@@ -274,6 +275,8 @@ pub mod composed;
 // A task's conditions beside its place: in daylight, in dry weather (docs/tasks.md).
 pub mod conditions;
 pub mod config;
+// connections: what left this device and how it went (docs/connections.md).
+pub mod connections;
 pub mod contracts;
 pub mod coredump;
 // crashlog: a crash log on every system, named at the next start (docs/crash-log.md).

@@ -483,7 +483,10 @@ pub fn refresh_signatures() -> Result<bool, String> {
     // freshclam reads its settings from a file: the smallest one, written here.
     let settings = own.join("freshclam.conf");
     crate::files::write(&settings, format!("DatabaseDirectory {}\nDatabaseMirror database.clamav.net\nNotifyClamd no\n", own.display())).map_err(|e| e.to_string())?;
+    let (line, started) = (sioul_core::connections::Line::new("antivirus").asked("freshclam").at_host("database.clamav.net"), std::time::Instant::now());
     let out = std::process::Command::new(program("freshclam")).arg(format!("--config-file={}", settings.display())).arg("--quiet").output().map_err(|e| e.to_string())?;
+    let line = line.since(started);
+    sioul_core::connections::Log::here().write(if out.status.success() { line } else { line.failed("server", "", &[]) });
     if out.status.success() { Ok(true) } else { Err(String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("freshclam").to_string()) }
 }
 

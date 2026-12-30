@@ -43,6 +43,11 @@ Item {
             mock.asks = mock.asks.concat([{ kind: kind, args: args }])
             if (kind === "issues-report")
                 return "A report without a name"
+            if (kind === "connections")
+                return JSON.stringify([
+                    { title: "Weather  ·  api.example.org", error: "", carries: "The place chosen.", line: "07:06  ·  GET  ·  0.3 s" },
+                    { title: "Weather  ·  api.example.org", error: "It answered 503.", carries: "The place chosen.", line: "07:05  ·  GET  ·  0.3 s" }
+                ])
             const asked = JSON.parse(args)
             const line = { id: "0123456789ab", open: true, says: "home: the server refused the password (" + "Invalid credentials ".repeat(8) + ")", line: "home  ·  since 2026-12-30 07:05, 3 times", text: "home: the server refused the password\n  Server: imap.example.org:993\n  Signs in as: jeanne@example.org" }
             const settled = { id: "ba9876543210", open: false, says: "cloud: no answer", line: "settled 2026-12-29 10:00", text: "cloud: no answer" }
@@ -143,11 +148,21 @@ Item {
             compare(asked, 1)
         }
 
+        // The last connections, reached where the problems are too.
+        function test_the_last_connections_open_from_here() {
+            const tab = shownAt(380)
+            mouseClick(all(tab, "issuesConnections")[0])
+            tryVerify(() => tab.connections.opened)
+            tryVerify(() => all(tab.connections.contentItem, "connectionRow").length === 2)
+            tab.connections.close()
+            tryVerify(() => !tab.connections.visible)
+        }
+
         function test_nothing_passes_a_phone_s_edge() {
             const tab = shownAt(380)
             tryVerify(() => all(tab, "issueLine").length === 1)
             waitForRendering(tab)
-            for (const name of ["issueLine", "issuesHead", "issuesReport", "issuesClosed", "issuesDevice", "issuesAgents", "issuesAgentsWhere"]) {
+            for (const name of ["issueLine", "issuesHead", "issuesReport", "issuesConnections", "issuesClosed", "issuesDevice", "issuesAgents", "issuesAgentsWhere"]) {
                 for (const item of all(tab, name)) {
                     const right = item.mapToItem(tab, item.width, 0).x
                     verify(right <= tab.width + 0.5, name + " ends at " + right)

@@ -426,7 +426,7 @@ async fn other_folders(session: &mut Imap, account: &Account) -> Result<(Vec<Pat
 /// password kept then (see `Parked`).
 pub fn watch(account: &Account, password: &str, control: &Control, mut report: impl FnMut(Result<Report, SyncError>)) {
     let server = match Server::of(account) {
-        Ok(server) => server,
+        Ok(server) => server.part("mail-watch"),
         Err(e) => return report(Err(e)),
     };
     let runtime = match runtime() {
@@ -485,7 +485,7 @@ async fn keep_open(
     report: &mut impl FnMut(Result<Report, SyncError>),
     pause: &mut Duration,
 ) -> Result<(), SyncError> {
-    let mut session = imap::open(server, password).await?;
+    let (mut session, passage) = imap::open_kept(server, password).await?;
     let has_idle = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?.has_str("IDLE");
     // The other folders: at the start, then at each quiet round (five minutes), not at each arrival.
     let mut others_due = true;
@@ -501,7 +501,12 @@ async fn keep_open(
         }
         *pause = FIRST_PAUSE;
         new.drafts_refused = refused.lock().map(|mut said| std::mem::take(&mut *said)).unwrap_or_default();
+        let came = !new.new.is_empty();
         report(Ok(new));
+        // What passed until now, in the connection log.
+        if others || full || came {
+            passage.arrived();
+        }
         // The drafts, once the new mail is reported, beside this connection, never before IDLE: on a
         // connection of their own, so that an upload, however slow, holds back no mail that comes
         // meanwhile. One round per account at a time (`draftserver::lock`): another skips its turn.

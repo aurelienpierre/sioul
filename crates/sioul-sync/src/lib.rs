@@ -46,7 +46,8 @@
 //!
 //! ## The doors to the network
 //!
-//! - [`http`]: the one door of every HTTP request: each agent made there, with the system's check of certificates and the place of the connection log.
+//! - [`http`]: the one door of every HTTP request: each agent made there, with the system's check of certificates, each request written in the connection log.
+//! - [`passage`]: what the doors that are not HTTP write there: a mail server's session, a failure's reason.
 //! - [`tls`]: how every HTTP request checks a server's certificate: as mail does, the system's own way.
 //!
 //! ## Mail
@@ -180,6 +181,7 @@ pub mod mailbox;
 pub mod microsoft;
 pub mod notify;
 pub mod ocr;
+mod passage;
 pub mod peers;
 pub mod photo;
 // Notes, papers and letters as plain files on a WebDAV server (docs/database.md, "Plain files on your server").

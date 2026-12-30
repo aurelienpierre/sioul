@@ -5,17 +5,20 @@
 //! is made here, by `agent`, or by `config_builder` for one that needs a
 //! proxy or a transport of its own (`stalls`). Each gets the same check of
 //! a server's certificate (`tls::ureq_config`: the system's) and one
-//! middleware, where the connection log is to write each request's line.
+//! middleware, which writes each request in the connection log
+//! (`sioul_core::connections`, docs/connections.md): a line of its own, or
+//! its part of the round it carries (`Round`, in its extensions).
 //! Each agent keeps its own choices, as it made them before the door
 //! (`Policy`: how long it waits, the redirects it follows, HTTPS only,
 //! public addresses only): the door changes none of them. A scan of the
 //! sources holds it (sioul-core's `network_doors_tests`, with
 //! `tests/network-doors.txt`): an agent made anywhere else fails it.
 
-use std::time::Duration;
+use sioul_core::connections::{self, Line, Log, Round};
+use std::time::{Duration, Instant};
 
-/// What a request is for, as the connection log is to say it: the part of
-/// Sioul that asks (`calendars-contacts`, `sharing`, `weather`…). Each agent
+/// What a request is for, as the connection log says it: the part of
+/// Sioul that asks (`connections::PARTS`). Each agent
 /// names its own (`agent`, `config_builder`); a request may name another in
 /// its extensions (ureq's `RequestBuilder::extension`), which the door's
 /// middleware reads first.
@@ -23,14 +26,32 @@ use std::time::Duration;
 pub struct Said {
     /// The part that asks: `calendars-contacts`, `sharing`, `weather`…
     pub part: &'static str,
+    /// Whether the log keeps the words its addresses ask (`asking`).
+    words: bool,
 }
 
 impl Said {
     /// Said by `part`.
     pub const fn new(part: &'static str) -> Said {
-        Said { part }
+        Said { part, words: false }
+    }
+
+    /// The same, for a part that looks up what the person typed: the words
+    /// its address asks (`WORDS`) are what leaves, and the log keeps them.
+    pub const fn asking(self) -> Said {
+        Said { words: true, ..self }
     }
 }
+
+/// Who a request is for (an account's login, an extension's id), and the
+/// bytes of its body: what the door cannot read of it, in its extensions.
+#[derive(Clone, Debug)]
+pub struct Whose(pub String);
+#[derive(Clone, Copy, Debug)]
+pub struct Sent(pub u64);
+
+/// The parameters whose words `Said::asking` keeps: a place, an address, coordinates.
+const WORDS: [&str; 6] = ["q", "name", "where", "search", "latitude", "longitude"];
 
 /// An agent's own choices, named as ureq's builder names them, from ureq's
 /// defaults (`Policy::new`); `public_only` is the door's own, its resolver.
@@ -152,21 +173,194 @@ pub fn config_builder(said: Said, policy: Policy) -> ureq::config::ConfigBuilder
     builder
 }
 
-/// The door's middleware, on every agent (`config_builder`): where the
-/// connection log is to write each request's line. Today it names the
-/// request alone: its own `Said` when it carries one, else its agent's, so
-/// that what runs after it reads one. Nothing of the request changes.
+/// The door's middleware, on every agent (`config_builder`): it names the
+/// request (its own `Said` when it carries one, else its agent's, so that
+/// what runs after it reads one), and writes it in the connection log once
+/// its answer is read, or let go. Nothing of the request changes; its
+/// answer's body is read through a counter (`Counted`), so its length is
+/// asked of `content_length`.
 struct Door {
     said: Said,
 }
 
 impl ureq::middleware::Middleware for Door {
     fn handle(&self, mut request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
-        if request.extensions().get::<Said>().is_none() {
-            request.extensions_mut().insert(self.said);
+        let said = request.extensions().get::<Said>().copied().unwrap_or(self.said);
+        request.extensions_mut().insert(said);
+        let round = request.extensions().get::<Round>().cloned();
+        let line = asked(&request, said);
+        let host = line.host.clone();
+        let started = Instant::now();
+        let written = Written { line, round, started };
+        match next.handle(request) {
+            Ok(response) => {
+                let mut written = written;
+                let status = response.status().as_u16();
+                written.line.status = status;
+                let answered = host_of(ureq::ResponseExt::get_uri(&response));
+                if answered != host {
+                    written.line.to = answered;
+                }
+                if let Some(err) = refusal(status) {
+                    written.line.err = err.to_string();
+                }
+                let (mut parts, body) = response.into_parts();
+                parts.extensions.insert(Length(body.content_length()));
+                let mut builder = ureq::Body::builder();
+                if let Some(kind) = body.mime_type() {
+                    builder = builder.mime_type(kind);
+                }
+                if let Some(charset) = body.charset() {
+                    builder = builder.charset(charset);
+                }
+                let body = builder.reader(Counted { body: body.into_with_config().limit(u64::MAX).reader(), written: Some(written) });
+                Ok(ureq::http::Response::from_parts(parts, body))
+            }
+            Err(e) => {
+                let (err, detail) = why(&e);
+                let mut line = written.line.failed(err, &detail, &[]);
+                if let ureq::Error::StatusCode(status) = e {
+                    line.status = status;
+                    // Asked for and not there: an answer.
+                    line.err = refusal(status).unwrap_or_default().to_string();
+                }
+                Written { line, ..written }.write();
+                Err(e)
+            }
         }
-        next.handle(request)
     }
+}
+
+/// The line of a request about to leave: its part, its method, its server's
+/// name, its account and its body's size. Neither its path, its headers nor
+/// its body; of its parameters, the words of a part that looks them up.
+fn asked<B>(request: &ureq::http::Request<B>, said: Said) -> Line {
+    let whose = request.extensions().get::<Whose>().map(|w| w.0.clone()).unwrap_or_default();
+    let mut line = Line::new(said.part).of(&whose).asked(request.method().as_str()).at_host(&host_of(request.uri()));
+    line.up = request.extensions().get::<Sent>().map_or(0, |s| s.0);
+    if said.words {
+        line.sent = connections::words_asked(request.uri().query().unwrap_or_default(), &WORDS);
+    }
+    line
+}
+
+/// A server's name, and its port when it is not HTTPS's.
+fn host_of(uri: &ureq::http::Uri) -> String {
+    let host = uri.host().unwrap_or_default();
+    match uri.port_u16().filter(|p| *p != 443) {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_string(),
+    }
+}
+
+/// Whether a status is a failure of the connection, for the log: the sign-in
+/// refused, too many requests, the server's own trouble. Any other (nothing
+/// there, changed meanwhile) is an answer.
+fn refusal(status: u16) -> Option<&'static str> {
+    match status {
+        401 | 403 | 407 => Some("login"),
+        429 | 500.. => Some("status"),
+        _ => None,
+    }
+}
+
+/// An error as the log says it: its reason (`connections::ERRORS`), and its
+/// library's words when they add to it.
+fn why(e: &ureq::Error) -> (&'static str, String) {
+    match e {
+        ureq::Error::Timeout(_) => ("timeout", String::new()),
+        ureq::Error::HostNotFound => ("dns", String::new()),
+        ureq::Error::ConnectionFailed => ("refused", String::new()),
+        ureq::Error::StatusCode(_) => ("status", String::new()),
+        ureq::Error::RequireHttpsOnly(_) => ("https-only", String::new()),
+        ureq::Error::TooManyRedirects => ("elsewhere", String::new()),
+        ureq::Error::BodyExceedsLimit(_) => ("size", String::new()),
+        ureq::Error::Tls(_) => ("tls", e.to_string()),
+        ureq::Error::Io(io) => match io.kind() {
+            _ if io.to_string().contains("not a public address") => ("not-public", String::new()),
+            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => ("timeout", String::new()),
+            std::io::ErrorKind::ConnectionRefused => ("refused", String::new()),
+            // rustls' own errors come inside an I/O error too.
+            std::io::ErrorKind::InvalidData if io.get_ref().is_some_and(|e| e.is::<rustls::Error>()) => ("tls", io.to_string()),
+            _ if io.to_string().contains("lookup address") => ("dns", String::new()),
+            _ => ("network", io.to_string()),
+        },
+        _ if format!("{e:?}").starts_with("Rustls") => ("tls", e.to_string()),
+        _ => ("network", e.to_string()),
+    }
+}
+
+/// One request's line, on its way.
+struct Written {
+    line: Line,
+    round: Option<Round>,
+    started: Instant,
+}
+
+impl Written {
+    fn write(self) {
+        let line = self.line.since(self.started);
+        match &self.round {
+            Some(round) => round.add(line),
+            None => Log::here().write(line),
+        }
+    }
+}
+
+/// An answer's body, its bytes counted as they are read; its request's line
+/// is written when it ends, fails or is let go.
+struct Counted {
+    body: ureq::BodyReader<'static>,
+    written: Option<Written>,
+}
+
+impl std::io::Read for Counted {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.body.read(buf);
+        match &read {
+            Ok(0) if !buf.is_empty() => self.end(),
+            Ok(n) => {
+                if let Some(written) = &mut self.written {
+                    written.line.down += *n as u64;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => {
+                if let Some(written) = &mut self.written {
+                    let timeout = matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) || e.get_ref().and_then(|e| e.downcast_ref::<ureq::Error>()).is_some_and(|e| matches!(e, ureq::Error::Timeout(_)));
+                    let line = std::mem::take(&mut written.line);
+                    written.line = if timeout { line.failed("timeout", "", &[]) } else { line.failed("network", &e.to_string(), &[]) };
+                }
+                self.end();
+            }
+        }
+        read
+    }
+}
+
+impl Counted {
+    fn end(&mut self) {
+        if let Some(written) = self.written.take() {
+            written.write();
+        }
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
+/// The length an answer said of its body, before the door counted it.
+#[derive(Clone, Copy)]
+struct Length(Option<u64>);
+
+/// The length an answer says its body has, as ureq knew it
+/// (`Body::content_length`, which the door's counter hides): none for one
+/// sent in chunks, or unpacked on the way.
+pub fn content_length(response: &ureq::http::Response<ureq::Body>) -> Option<u64> {
+    response.extensions().get::<Length>().map_or_else(|| response.body().content_length(), |l| l.0)
 }
 
 #[cfg(test)]
@@ -228,6 +422,83 @@ mod tests {
         assert!(matches!(agent.get("http://127.0.0.1:9/").call(), Err(ureq::Error::RequireHttpsOnly(_))));
         assert!(matches!(agent.get("http://127.0.0.1:9/").extension(Said::new("places")).call(), Err(ureq::Error::RequireHttpsOnly(_))));
         assert_eq!(*heard.lock().unwrap(), [Some(Said::new("weather")), Some(Said::new("places"))]);
+    }
+
+    /// A server on this computer that gives each answer to one request, in turn.
+    fn answers(all: Vec<String>) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = listener.local_addr().unwrap().to_string();
+        std::thread::spawn(move || {
+            use std::io::{BufRead, Write};
+            for answer in all {
+                let Ok((mut stream, _)) = listener.accept() else { return };
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                    line.clear();
+                }
+                let _ = stream.write_all(answer.as_bytes());
+            }
+        });
+        host
+    }
+
+    fn answer(status: &str, body: &str) -> String {
+        format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    /// The lines of one server in the log, the newest first.
+    fn lines(host: &str) -> Vec<Line> {
+        Log::here().rows(&connections::Asked { most: 20, host: host.into(), ..Default::default() }).into_iter().map(|r| r.line).collect()
+    }
+
+    /// A failure then a success write two lines, once each answer is read;
+    /// a request of a round is written with it; what was asked for and is
+    /// not there is an answer; a body cut in its middle is a failure.
+    #[test]
+    fn a_failure_then_a_success_write_two_lines() {
+        let host = answers(vec![answer("503 Busy", "later"), answer("200 OK", "twelve bytes")]);
+        let agent = agent(Said::new("weather"), Policy::new().no_proxy().http_status_as_error(false));
+        let url = format!("http://{host}/v1/forecast?latitude=1");
+        assert_eq!(agent.get(&url).call().unwrap().status(), 503);
+        let mut answered = agent.get(&url).call().unwrap();
+        assert_eq!(content_length(&answered), Some(12), "the length it said, whatever counts it");
+        assert_eq!(lines(&host).len(), 1, "written once read, not before");
+        assert_eq!(answered.body_mut().read_to_string().unwrap(), "twelve bytes");
+        let said: Vec<_> = lines(&host).iter().map(|l| (l.part.clone(), l.err.clone(), l.status, l.down, l.how["GET"])).collect();
+        assert_eq!(said, [("weather".into(), String::new(), 200, 12, 1), ("weather".into(), "status".into(), 503, 0, 1)]);
+
+        let host = answers(vec![answer("200 OK", "one"), answer("404 Not Found", ""), "HTTP/1.1 200 OK\r\nContent-Length: 50\r\nConnection: close\r\n\r\ncut".into()]);
+        let round = Round::begin(Log::here(), "sharing", "");
+        let get = || agent.get(format!("http://{host}/a")).extension(round.clone()).call().unwrap().body_mut().read_to_string();
+        assert_eq!((get().unwrap(), get().unwrap()), ("one".into(), String::new()));
+        assert_eq!(lines(&host).len(), 0, "the round goes on");
+        assert!(get().is_err());
+        assert_eq!(lines(&host).iter().map(|l| (l.part.as_str(), l.err.as_str())).collect::<Vec<_>>(), [("sharing", "network")]);
+        drop(round);
+        let whole = lines(&host).into_iter().find(|l| l.err.is_empty()).unwrap();
+        assert_eq!((whole.requests(), whole.down), (2, 3));
+    }
+
+    /// A request's line holds its server's name and what the person typed
+    /// in a search, never its path, a key, a sign-in, a header nor its body.
+    #[test]
+    fn a_request_s_line_holds_no_secret() {
+        let request = ureq::http::Request::post("https://jane:pa55word@api.example.org/feeds/k3y-in-path/basic.ics?token=t0ken&key=k3y&q=Exemple&appid=k3y")
+            .header("Authorization", "Bearer b3arer")
+            .header("x-api-key", "ap1key")
+            .header("Cookie", "session=c00kie")
+            .extension(Sent(7))
+            .body("b0dy")
+            .unwrap();
+        for said in [Said::new("places"), Said::new("places").asking()] {
+            let line = serde_json::to_string(&asked(&request, said)).unwrap();
+            for secret in ["jane", "pa55word", "k3y", "t0ken", "b3arer", "ap1key", "c00kie", "b0dy", "feeds"] {
+                assert!(!line.contains(secret), "{secret}: {line}");
+            }
+            assert!(line.contains("api.example.org"), "{line}");
+            assert_eq!(line.contains("Exemple"), said.words, "{line}");
+        }
     }
 
     /// An agent with `https_only` refuses `http://` before any connection:

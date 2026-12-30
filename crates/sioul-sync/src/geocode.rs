@@ -73,7 +73,7 @@ pub(crate) fn agent() -> ureq::Agent {
 }
 
 pub(crate) fn agent_with(https_only: bool) -> ureq::Agent {
-    crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(https_only))
+    crate::http::agent(Said::new("places").asking(), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(https_only))
 }
 
 /// The place of one address; None when no geocoder knows it. The map's

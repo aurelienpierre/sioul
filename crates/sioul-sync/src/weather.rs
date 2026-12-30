@@ -17,7 +17,7 @@ use std::time::Duration;
 /// too, and one redirect at most (until 28 December 2026, ureq's ten, plain
 /// HTTP included); 20 s.
 pub(crate) fn agent() -> ureq::Agent {
-    crate::http::agent(Said::new("weather"), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(1))
+    crate::http::agent(Said::new("weather").asking(), Policy::new().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(1))
 }
 
 fn get(url: &str) -> Result<String, SyncError> {

@@ -37,6 +37,13 @@ ApplicationWindow {
     property bool answered: false
     // The page's own profile, once made.
     property WebEngineProfile made: null
+    // When the page on its way was asked, for the connection log (docs/connections.md).
+    property double asked: 0
+
+    // A page came, or did not: its host alone is written, nothing it loads itself.
+    function written(address, came) {
+        window.sioul.signInPageCame(window.site.hostOf(address), Math.round(Date.now() - window.asked), came)
+    }
 
     function answer(address) {
         if (window.answered)
@@ -188,12 +195,15 @@ ApplicationWindow {
                 switch (info.status) {
                 case WebEngineView.LoadStartedStatus:
                     window.site.loading("started", address)
+                    window.asked = Date.now()
                     break
                 case WebEngineView.LoadSucceededStatus:
                     window.site.loading("succeeded", address)
+                    window.written(address, true)
                     break
                 case WebEngineView.LoadFailedStatus:
                     window.site.loading("failed", address)
+                    window.written(address, false)
                     break
                 default:
                     window.site.loading("stopped", address)

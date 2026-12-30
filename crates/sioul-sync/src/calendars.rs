@@ -23,7 +23,7 @@
 //! (`dav::sync`, the queued model of `vdir`): the window writes nothing on a
 //! server itself but sharing, which is asked and answered at once.
 
-use crate::http::{Policy, Said};
+use crate::http::{Policy, Said, Sent, Whose};
 use crate::SyncError;
 use crate::dav::{CALDAV, CALSERVER, Client, DAV, OWNCLOUD, xml_escape};
 use serde::Serialize;
@@ -103,13 +103,16 @@ impl GoogleApi {
         crate::dav::allowed(&url)?;
         for attempt in 0..2 {
             let token = self.token.lock().map(|t| t.clone()).unwrap_or_default();
+            let body = body.map(Value::to_string).unwrap_or_default();
             let request = ureq::http::Request::builder()
                 .method(method)
                 .uri(&url)
+                .extension(Whose(self.address.to_string()))
+                .extension(Sent(body.len() as u64))
                 .header("Authorization", format!("Bearer {token}"))
                 .header("User-Agent", "Sioul")
                 .header("Content-Type", "application/json")
-                .body(body.map(Value::to_string).unwrap_or_default())
+                .body(body)
                 .map_err(|e| SyncError::Server(e.to_string()))?;
             let mut response = self.agent.run(request).map_err(|e| SyncError::Network(e.to_string()))?;
             let status = response.status().as_u16();

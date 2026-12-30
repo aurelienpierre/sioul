@@ -54,6 +54,10 @@ Item {
         // the backend does off the window's thread: waiting at once (no key, no line), then its
         // key. A file the sharing carries (ties) never offers « Set it aside » (review 41 R41-1).
         property var setAside: []
+        // The connection log's last rows, as the backend gives them ("connections").
+        property var connections: []
+        signal answered(string key, string answer)
+        function ask(kind, args) { return kind === "connections" ? JSON.stringify(connections) : "" }
         property string unreadableAnswer: ""
         property var asked: []
         function askUnreadable(line) {
@@ -424,6 +428,58 @@ Item {
                 mock.status = ""
                 shell.moment = was
             }
+        }
+
+        // A failure, then a success: a press on what the line says opens both, the newest first,
+        // the sentence whole at their head, on a computer's title bar and on a phone; asked again
+        // at each opening; with nothing said, a press on the empty title bar opens nothing.
+        function test_a_press_on_the_sentence_opens_the_last_connections_data() {
+            return [{ tag: "phone", phone: true, name: "lineAboveSentence" }, { tag: "computer", phone: false, name: "lineSentence" }]
+        }
+        function test_a_press_on_the_sentence_opens_the_last_connections(data) {
+            const named = (item, name, into) => {
+                if (item.objectName === name)
+                    into.push(item)
+                for (const kid of item.children || [])
+                    named(kid, name, into)
+                return into
+            }
+            const texts = item => (item.text !== undefined ? [item.text] : []).concat(...Array.from(item.children || []).map(texts))
+            const line = made(data.phone)
+            const popup = () => line.connections
+            const label = named(line, data.name, [])[0]
+            if (!data.phone) {
+                mouseClick(label)
+                wait(20)
+                compare(line.connections, null, "nothing said, nothing opened")
+            }
+            const failure = { title: "Mail  ·  mail.example.org", error: "No answer in time.", carries: "Your sign-in.", line: "07:05  ·  home  ·  30 s" }
+            const success = { title: "Mail  ·  mail.example.org", error: "", carries: "Your sign-in.", line: "07:06  ·  home  ·  1 s" }
+            mock.connections = [failure]
+            const sentence = "home: the server mail.example.org did not answer in time, and this sentence is far too long for its line, whichever line it is."
+            mock.status = sentence
+            tryVerify(() => label.visible && label.width > 40)
+            waitForRendering(line)
+            mouseClick(label, 20, label.height / 2)
+            tryVerify(() => popup() !== null && popup().opened)
+            const rows = () => named(popup().contentItem, "connectionRow", [])
+            tryCompare(rows(), "length", 1)
+            compare(named(popup().contentItem, "connectionsSentence", [])[0].text, sentence)
+            verify(!named(popup().contentItem, "connectionsNone", [])[0].visible)
+            popup().close()
+            tryVerify(() => !popup().visible)
+            mock.connections = [success, failure]
+            mouseClick(label, 20, label.height / 2)
+            tryVerify(() => popup().opened)
+            mock.answered("connections ", JSON.stringify(mock.connections))
+            tryVerify(() => rows().length === 2)
+            compare(texts(rows()[0]).filter(t => t !== ""), [success.title, success.carries, success.line])
+            compare(texts(rows()[1]).filter(t => t !== ""), [failure.title, failure.error, failure.carries, failure.line])
+            const at = popup().contentItem.mapToItem(root, 0, 0)
+            verify(at.x >= 0 && at.x + popup().width <= root.width + 0.5, "inside the window: " + at.x + ", " + popup().width)
+            popup().close()
+            mock.status = ""
+            line.destroy()
         }
 
         // The real profile's review (24 December) and the phone (25 December): « … : le serveur

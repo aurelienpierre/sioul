@@ -76,7 +76,7 @@ pub fn suggest(service: Service, typed: &str, language: &str) -> Result<Vec<Sugg
 /// and one redirect at most (until 28 December 2026, ureq's ten, plain HTTP
 /// included); 8 s.
 pub(crate) fn agent() -> ureq::Agent {
-    crate::http::agent(Said::new("places"), Policy::new().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false).https_only(!cfg!(test)).max_redirects(1))
+    crate::http::agent(Said::new("places").asking(), Policy::new().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false).https_only(!cfg!(test)).max_redirects(1))
 }
 
 pub(crate) fn suggest_at(endpoint: &str, service: Service, typed: &str, language: &str) -> Result<Vec<Suggestion>, SyncError> {
