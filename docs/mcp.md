@@ -934,6 +934,8 @@ The guard: `crates/sioul-cli/src/mcp/tests/fields_money.rs`, one test per type, 
 | `folders_version` | read only | The folder template's version its file was made with: written when its file is made. |
 | `own_folders` | read only | Folders of its file alone: made in its file's page, with the folders themselves on the disk. |
 | `generation` | internal | The store's version of the record as read: Sioul's own handle to write it safely. |
+| `service` | read only | The service's word, written by its extension at each refresh (service.toml); the client's own billing identity is billing. |
+| `service_filled` | read only | Written by the fill itself (service-filled.toml). |
 
 #### A rule's fields
 

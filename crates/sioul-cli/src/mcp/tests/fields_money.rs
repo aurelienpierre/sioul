@@ -309,8 +309,8 @@ fn every_field_of_an_invoice_is_read_and_written_through_mcp() {
 /// configuration of the test's own, health marks refused; Undo.
 #[test]
 fn every_field_of_a_client_is_read_and_written_through_mcp() {
-    use sioul_core::clients::door::Memory;
-    use sioul_core::clients::record;
+    use sioul_core::clients::door::{Door as _, Expect, Memory};
+    use sioul_core::clients::{extension, record};
     let _home = home_lock();
     let s = session();
     let door = Memory::new();
@@ -319,8 +319,10 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     let made = super::super::clients::add_client_in(&s, &door, &super::super::tools::Args::of(&args)).unwrap();
     let uri = made.data["client"].as_str().unwrap().to_string();
     let id = uri.trim_start_matches("sioul:client/").to_string();
-    let record_now = |door: &Memory| complete(&Value::Object(super::super::clients::client_record(&record::find(door, &id).unwrap().unwrap(), &sioul_core::clients::Clients::default(), sioul_core::mask::Mask::ALL)), "client");
+    let record_now = |door: &Memory| complete(&Value::Object(super::super::clients::client_record(door, &record::find(door, &id).unwrap().unwrap(), &sioul_core::clients::Clients::default(), sioul_core::mask::Mask::ALL)), "client");
     let read = record_now(&door);
+    // No service yet: nothing said, nothing filled.
+    assert_eq!((read["service"].clone(), read["service_filled"].clone()), (Value::Null, json!({ "address": false, "ids": false })), "{read:?}");
     // The billing identity holds its postal address whole (`clients::record::Billing::address`), as the client's page writes it.
     assert_eq!(read["billing"]["address"]["city"], "Paris", "{read:?}");
     let mut billing = read["billing"].as_object().unwrap().clone();
@@ -339,10 +341,16 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     every_writable_written("client", &written, &[]);
     let again = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": read })))).unwrap();
     assert_eq!(again.data["changed"], false);
-    for (field, value) in [("kept_from_agents", json!(true)), ("id", json!("other")), ("joined", json!("other"))] {
+    for (field, value) in [("kept_from_agents", json!(true)), ("id", json!("other")), ("joined", json!("other")), ("service", json!({ "ids": [] })), ("service_filled", json!({ "address": true, "ids": true }))] {
         let refused = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { field: value } })))).err().expect("refused");
         assert!(refused.contains("read only"), "{field}: {refused}");
     }
+    // What its service says and what was filled from it, as their files hold them (15v).
+    door.write(&extension::service_path(&id), b"[address]\nlines = [\"2 rue du Modele\"]\ncity = \"Paris\"\n\n[[ids]]\nkind = \"vat\"\nvalue = \"FR00\"\n", Expect::Any).unwrap();
+    door.write(&extension::filled_path(&id), b"address = true\n", Expect::Any).unwrap();
+    let said = record_now(&door);
+    assert_eq!((said["service"]["address"]["city"].clone(), said["service"]["ids"][0]["kind"].clone()), (json!("Paris"), json!("vat")), "{said:?}");
+    assert_eq!(said["service_filled"], json!({ "address": true, "ids": false }));
     let internal = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { "generation": 9 } })))).err().expect("refused");
     assert!(internal.contains("takes no field"), "{internal}");
     // Undo: the window puts the record back through the door, while it is as the agent left it.

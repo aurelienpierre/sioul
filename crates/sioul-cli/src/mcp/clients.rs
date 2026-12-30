@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 use sioul_core::agentwrites::FileChange;
 use sioul_core::clients::door::Door;
 use sioul_core::clients::record::{self, Billing, Client};
-use sioul_core::clients::{self as profiles, ProfileChange, template};
+use sioul_core::clients::{self as profiles, ProfileChange, extension, template};
 use sioul_core::consent::Consent;
 use sioul_core::fields::{self as table, Access};
 use sioul_core::links::{self, Loaded};
@@ -42,8 +42,10 @@ fn profiles_file(s: &Session) -> Option<PathBuf> {
 
 /// A client's whole record, as agents read it (`clients`' `fields`): every
 /// field of its record but the store's own handle, its billing identity
-/// where it lives now; masked as every answer goes out.
-pub(super) fn client_record(client: &Client, profiles: &profiles::Clients, masked: mask::Mask) -> Map<String, Value> {
+/// where it lives now; what its service says of it and the parts filled
+/// from it once (`clients::extension`), read through `door`: a file of
+/// theirs that does not read says nothing; masked as every answer goes out.
+pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profiles::Clients, masked: mask::Mask) -> Map<String, Value> {
     let day = |d: Option<jiff::civil::Date>| d.map_or(Value::Null, |d| json!(d.to_string()));
     let mut out = Map::new();
     out.insert("id".into(), json!(client.id));
@@ -60,6 +62,8 @@ pub(super) fn client_record(client: &Client, profiles: &profiles::Clients, maske
     out.insert("joined".into(), json!(client.joined));
     out.insert("folders_version".into(), json!(client.folders_version));
     out.insert("own_folders".into(), serde_json::to_value(&client.own_folders).unwrap_or(json!({})));
+    out.insert("service".into(), extension::service_of(door, &client.id).ok().flatten().and_then(|s| serde_json::to_value(s).ok()).unwrap_or(Value::Null));
+    out.insert("service_filled".into(), serde_json::to_value(extension::filled_of(door, &client.id).unwrap_or_default()).unwrap_or(Value::Null));
     match mask::json_as(Value::Object(out), masked) {
         Value::Object(map) => map,
         _ => Map::new(),
@@ -86,7 +90,7 @@ pub fn clients(s: &Session, args: &Args) -> Result<Answer, String> {
             kept += 1;
             continue;
         }
-        let fields = client_record(client, &profiles, mask::of(s));
+        let fields = client_record(door.as_ref(), client, &profiles, mask::of(s));
         lines.push(format!("{} <{}>{}", one_line(if client.name.is_empty() { "(its card's name)" } else { &client.name }), client.uri(), if client.archived.is_some() { ", archived" } else { "" }));
         out.push(json!({ "client": client.uri(), "fields": fields }));
     }
@@ -172,7 +176,7 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
     }
     let file = profiles_file(s);
     let profiles = file.as_deref().and_then(|f| f.parent()).and_then(|r| profiles::Clients::read_file(r).ok()).unwrap_or_default();
-    let record_now = client_record(&client, &profiles, mask::of(s));
+    let record_now = client_record(door, &client, &profiles, mask::of(s));
     let changed = fields::changed("client", &record_now, &given)?;
     if changed.is_empty() {
         return Ok(Answer { text: "Nothing changed: every field given reads so already.".into(), data: json!({ "client": client.uri(), "changed": false, "fields": record_now }) });
@@ -223,7 +227,7 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
     if !files.is_empty() {
         say_in_window(line.clone(), files);
     }
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "changed": true, "fields": client_record(&now, &profiles, mask::of(s)) }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "changed": true, "fields": client_record(door, &now, &profiles, mask::of(s)) }) })
 }
 
 /// One client made from `fields`, as the clients' page makes one: a name,
@@ -274,7 +278,7 @@ pub(super) fn add_client_in(s: &Session, door: &dyn Door, args: &Args) -> Result
     let line = s.say("agent-client-made", &[("name", one_line(if name.is_empty() { &made.id } else { &name }))]);
     say_in_window(line.clone(), vec![FileChange { path: record::undo_path(&made.id), before: None, after }]);
     let now = record::find(door, &made.id).map_err(|e| e.to_string())?.unwrap_or(made);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "fields": client_record(&now, &profiles::Clients::default(), mask::of(s)) }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "fields": client_record(door, &now, &profiles::Clients::default(), mask::of(s)) }) })
 }
 
 /// The template's actions, as Settings ▸ Clients offers them.

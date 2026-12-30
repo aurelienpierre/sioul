@@ -686,7 +686,7 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
         "reserve" => Some((RESERVE_FORM, RESERVE_FACTS, &[])),
         "money-account" => Some((ACCOUNT_FORM, ACCOUNT_FACTS, &[])),
         "invoice" => Some((INVOICE_FORM, INVOICE_FACTS, &[])),
-        "client" => Some((CLIENT_FORM, &[], &[])),
+        "client" => Some((CLIENT_FORM, CLIENT_FACTS, &[])),
         "rule" => Some((RULE_FORM, RULE_FACTS, &[])),
         "movement" => Some((&[], MOVEMENT_FACTS, &[])),
         // No form: an external invoice's record is the service's, its fields all facts.
@@ -904,6 +904,11 @@ const CLIENT_FORM: &[FormRule] = &[
     ("folders_version", ReadOnly, "The folder template's version its file was made with: written when its file is made.", ""),
     ("own_folders", ReadOnly, "Folders of its file alone: made in its file's page, with the folders themselves on the disk.", ""),
     ("generation", Internal, "The store's version of the record as read: Sioul's own handle to write it safely.", ""),
+];
+
+const CLIENT_FACTS: &[Fact] = &[
+    ("service", ReadOnly, "Option<Service>", "What the service it came from says of it: {address, ids}, each id {kind, value}; null without one.", "The service's word, written by its extension at each refresh (service.toml); the client's own billing identity is billing.", ""),
+    ("service_filled", ReadOnly, "Filled", "The parts of its billing identity filled once from its service: {address, ids}, each true once filled, and never filled again.", "Written by the fill itself (service-filled.toml).", ""),
 ];
 
 const RULE_BY_STEP_9: &str = "Read only to agents until the person's switch “Agents may edit your own rules” (Settings ▸ AI agents, step 9 of the plan) opens it: an agent's rule is saved off, and the person turns it on.";
