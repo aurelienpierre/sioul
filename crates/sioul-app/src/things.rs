@@ -890,6 +890,8 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "client-id-kinds" => crate::invoices::id_kinds(&Default::default()).into_iter().map(|k| json!({ "value": k["kind"], "word": k["label"] })).collect(),
             // Once, each month, each year (a new movement's « Se répète »).
             "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
+            // How a recurring payment is paid (`ledger::preset_of`).
+            "movement-paying" => [("", "thing-movement-paying-itself"), ("by_hand", "thing-movement-paying-hand"), ("estimate", "thing-movement-paying-estimate")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
             // Nobody said, then the household, as its form offered them.
             "persons" => std::iter::once(json!({ "value": "", "word": tr().text("budget-for-nobody", None) }))

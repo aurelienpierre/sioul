@@ -538,7 +538,7 @@ const CONTRACT_FACTS: &[Fact] = &[
 
 const SUPPLY_FORM: &[FormRule] = &[
     ("id", ReadOnly, "Made once from its name when it is added: tasks and movements name it by it.", ""),
-    ("area", ReadWrite, "", "work, admin, leisure or personal, joined by + (admin+leisure); \"\" for every time."),
+    ("area", ReadWrite, "", "work, admin, household, leisure or personal, joined by + (admin+leisure); \"\" for every time."),
     ("low_at", ReadWrite, "", "A number, of what is free; null: never low."),
     ("bought_by", ReadWrite, "", "A number above 0; null: unsaid."),
     ("project", ReadWrite, "", "A project open to agents, by id; \"\" for none."),
@@ -794,7 +794,7 @@ pub fn merged(base: &Value, patch: &Value) -> Value {
 
 const BUDGET_FORM: &[FormRule] = &[
     ("personal", ReadOnly, "The older word for leisure money (an area of \"personal\"): area writes what a budget is for.", ""),
-    ("area", ReadWrite, "", "As its card writes it: work, admin, leisure, joined by +; \"\" for your own admin."),
+    ("area", ReadWrite, "", "As its card writes it: work, admin, household, leisure, joined by +; \"\" for your own admin."),
     ("person", ReadWrite, "", "As its `sioul:person/<id>` among its links (docs/persons.md), a person open to agents; \"\" takes it out."),
     ("since", ReadWrite, "", "A day (2026-10-01); \"\" takes it out, the budget then starting with the current period."),
     ("links", ReadWrite, "", "Its ties besides its person, whole, each by its address; its person's stays as person says."),
@@ -1185,7 +1185,7 @@ const SITE_FORM: &[FormRule] = &[
     ("url", ReadWrite, "", "https only, as the Sites page takes it: a site's sign-in never travels in clear."),
     ("kind", ReadWrite, "", "One of mailbox, chat, video, social, dating, other; written as the site's `site` key."),
     ("announced_by", ReadWrite, "", "The domains whose mail announces it (example.org); [] for its own address's domain again."),
-    ("area", ReadWrite, "", "work, admin, leisure, joined by +; \"\" for as its type goes."),
+    ("area", ReadWrite, "", "work, admin, household, leisure, joined by +; \"\" for as its type goes."),
     ("personal", ReadOnly, "Computed from its area: admin or leisure; write `area`.", ""),
 ];
 
@@ -1199,7 +1199,7 @@ const OF_THE_DEVICE: &str = "The device's own: what its entry in the sharing say
 
 const DEVICE_FORM: &[FormRule] = &[
     ("name", ReadWrite, "", "As its card names it: one line, 60 characters at most; \"\" for its system's name again."),
-    ("area", ReadWrite, "", "What it is for: work, admin, leisure, joined by +; \"\" for everything."),
+    ("area", ReadWrite, "", "What it is for: work, admin, household, leisure, joined by +; \"\" for everything."),
     ("at", ReadWrite, "", "A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say."),
     ("changed", ReadOnly, "Stamped when what it is for or a cell changes.", ""),
     ("number", ReadWrite, "", "A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); \"\" for the one Android gives again."),

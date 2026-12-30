@@ -177,7 +177,7 @@ pub struct Said {
     /// Whose name: a child's above all ("Léa").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// What it is for: "work", "admin", "leisure", joined by "+".
+    /// What it is for: "work", "admin", "household", "leisure", joined by "+".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
     /// "all-day" or "outside-work", for a personal agenda.
@@ -987,7 +987,7 @@ fn set_one(path: &Path, id: &str, field: &str, value: &str) -> Result<(), String
         "role" if value == Whose::Someone.id() => Some(value.to_string()),
         "role" => return Err(format!("{value}: someone, or nothing")),
         "name" => Some(value.to_string()),
-        "area" => Some(Area::parse(value).ok_or_else(|| format!("{value}: work, admin, leisure, joined by +"))?.id()),
+        "area" => Some(Area::parse(value).ok_or_else(|| format!("{value}: work, admin, household, leisure, joined by +"))?.id()),
         "reaches" => Some(Reaches::parse(value).ok_or_else(|| format!("{value}: all-day or outside-work"))?.id().to_string()),
         "access" => Some(Access::parse(value).ok_or_else(|| format!("{value}: write, read or availability"))?.id().to_string()),
         "parent" => Some(value.to_string()),

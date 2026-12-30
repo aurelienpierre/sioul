@@ -572,7 +572,7 @@ pub(crate) fn new_of(record: &Value, today: jiff::civil::Date) -> acts::New {
 
 /// A new movement said to repeat (« Se répète »: each month or each year), as the budget
 /// file's recurring payment: on its day's day of the month (and month, each year), from its
-/// day. None for one that happens once.
+/// day; paid by hand, or an estimate, as its card says (`paying`). None for one that happens once.
 pub(crate) fn preset_of(record: &Value, today: jiff::civil::Date) -> Option<sioul_core::budget::PresetEdit> {
     let every = record["every"].as_str().filter(|e| matches!(*e, "month" | "year"))?;
     let day = day_of(record["day"].as_str().unwrap_or_default()).unwrap_or(today);
@@ -585,6 +585,8 @@ pub(crate) fn preset_of(record: &Value, today: jiff::civil::Date) -> Option<siou
         day: day.day(),
         month: (every == "year").then(|| day.month()),
         from: day.to_string(),
+        by_hand: text("paying") == "by_hand",
+        estimate: text("paying") == "estimate",
         ..sioul_core::budget::PresetEdit::default()
     })
 }
@@ -1405,5 +1407,13 @@ mod card_tests {
         assert_eq!((preset.every.as_str(), preset.day, preset.month, preset.from.as_str(), preset.amount, preset.budget.as_str()), ("month", 24, None, "2026-12-24", -12.4, "home"));
         monthly["every"] = j!("year");
         assert_eq!(preset_of(&monthly, today).unwrap().month, Some(12));
+        // How it is paid: by itself unless its card says by hand, or an estimate.
+        let paid = |how: &str| {
+            let mut record = monthly.clone();
+            record["paying"] = j!(how);
+            let preset = preset_of(&record, today).unwrap();
+            (preset.by_hand, preset.estimate)
+        };
+        assert_eq!((paid(""), paid("by_hand"), paid("estimate")), ((false, false), (true, false), (false, true)));
     }
 }

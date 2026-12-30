@@ -719,7 +719,7 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
             (json!({ "stock": 100 }), "read only"),
             (json!({ "opening": 1 }), "takes no field"),
             (json!({ "name": "" }), "needs a name"),
-            (json!({ "area": "night" }), "work, admin, leisure or personal"),
+            (json!({ "area": "night" }), "work, admin, household, leisure or personal"),
             (json!({ "low_at": -1 }), "0 or more"),
             (json!({ "project": "taxes" }), "closed to agents"),
             (json!({ "project": "none-such" }), "No project"),

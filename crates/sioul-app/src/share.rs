@@ -907,7 +907,7 @@ fn held_words(config: &sioul_core::config::Config, screening: bool) -> String {
 /// (`field` "name"; "" its system's name again), a phone's own number
 /// ("number": as you write it, kept as Sioul keys numbers; "" the one Android
 /// gives again, else none), what it is for ("area":
-/// work, admin, leisure joined by +; "" everything again), or one cell of
+/// work, admin, household, leisure joined by +; "" everything again), or one cell of
 /// its line ("at.work", "at.meals"…: what comes forward on it at that time,
 /// areas joined by +, "none" for nothing; "" as its areas say again). Any
 /// device may say it of any other: it travels with the settings. Returns

@@ -49,7 +49,7 @@ pub struct Said {
     /// The name you give it; unsaid, its system's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// What it is for: "work", "admin", "leisure", joined by "+"; unsaid, everything.
+    /// What it is for: "work", "admin", "household", "leisure", joined by "+"; unsaid, everything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
     /// The cells you changed, by their time ("work", "meals"): the areas

@@ -14,7 +14,7 @@ name = "Element"
 url = "https://app.element.io"
 site = "chat"            # its type, how it behaves: "mailbox" (the default: a secure mailbox, a client area), "chat", "video", "social", "dating", "other"
 categories = ["Amis"]    # your own categories, any words ("Banque", "Santé"): the list filters by them
-area = "leisure"         # what it is for: "work", "admin", "leisure", joined by "+"; unsaid, by its type (docs/areas.md)
+area = "leisure"         # what it is for: "work", "admin", "household", "leisure", joined by "+"; unsaid, by its type (docs/areas.md)
 microphone = true        # for calls; unsaid, chats, video calls and dating sites have them, no other site
 camera = true
 screen = true            # sharing the screen
@@ -29,7 +29,7 @@ announced_by = []        # the domains whose mail announces it; the site's own d
 - **Filtered** (the funnel above the list): by what a site is for (work, your admin, leisure), by its type, by one of your categories, each with "any"; chosen again, a choice is undone. The filters in use are said under the title, with one button to show every site again.
 - **Its own icon**: asked of the site itself, never of an icon service that would learn which sites you keep (`sioul_sync::favicon`: the icon its page names, about 32 to 64 pixels first, else `/favicon.ico`; an HTML answer is never kept as an icon but read as a page for the icons it names; an icon file cut down to its one picture nearest 64 pixels and any other picture over 256 KB passed by, as for the senders' icons ([client.md](client.md), "Pictures"); HTTPS only, redirects included; public addresses only, `stalls::public_agent`, so that a device of your network, or a public name pointing to one, is never asked, as for mail pictures and photos, test `favicon::tests::icons_never_reach_a_device_of_this_network`), kept in `~/.cache/sioul/favicons/` and asked again after a week; its type's icon until then, and for a site that gives none.
 - **The sites for these hours** first; the others fold under one line, "Other hours: 3" ([areas.md](areas.md)).
-- **Changed in place**, from its menu: ⋮ for the site open, or a right click on any site of the list: name, address (https only), type and categories; its kind of thing; what it is for (work, admin, leisure, any of them together); the microphone, the camera, sharing the screen; the devices of calls; silenced, kept open; its place in your order; a link; Remove takes it out of Sioul (its sign-in stays in the profile until cleared). Sites are made, changed and removed here only, never in Accounts.
+- **Changed in place**, from its menu: ⋮ for the site open, or a right click on any site of the list: name, address (https only), type and categories; its kind of thing; what it is for (work, admin, household, leisure, any of them together); the microphone, the camera, sharing the screen; the devices of calls; silenced, kept open; its place in your order; a link; Remove takes it out of Sioul (its sign-in stays in the profile until cleared). Sites are made, changed and removed here only, never in Accounts.
 - **Tied to other things**: ⋮ ▸ Link to… ties a site to a task, a note, a contact, a project, as a correspondent is (`sioul:site/<id>`, kept by the other thing, or in `links.toml`); a link to it opens the site. The link picker finds sites by name and address.
 
 ## Presets

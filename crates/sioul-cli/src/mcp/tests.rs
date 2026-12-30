@@ -7092,7 +7092,7 @@ fn an_agent_sets_an_agendas_own_settings() {
         (json!({ "action": "set", "agenda": "household/tilda", "field": "access", "value": "read" }), "field is one of"),
         (json!({ "action": "set", "agenda": "household/tilda", "field": "busy_time", "value": "maybe" }), "yes or no"),
         (json!({ "action": "set", "agenda": "household/tilda", "field": "whose", "value": "yours" }), "stays a child's"),
-        (json!({ "action": "set", "agenda": "household/tilda", "field": "area", "value": "play" }), "work, admin or leisure"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "area", "value": "play" }), "work, admin, household or leisure"),
         (json!({ "action": "set", "agenda": "household/tilda", "field": "person", "value": "sioul:person/nobody" }), "no one of the household open to agents"),
         (json!({ "action": "set", "agenda": "household/tilda", "field": "person", "value": "sioul:person/p-odile" }), "is not of the relation"),
         (json!({ "action": "set", "agenda": "household/tilda", "field": "busy_time", "value": "yes" }), "no sealed store"),
@@ -7165,7 +7165,7 @@ fn an_agent_sets_what_a_device_is_for_and_what_a_phone_lets_ring() {
     for (arguments, said) in [
         (json!({ "action": "set", "device": "no such device", "field": "name", "value": "Desk" }), "No device is named"),
         (json!({ "action": "set", "device": name, "field": "number", "value": "0123" }), "field is name, area"),
-        (json!({ "action": "set", "device": name, "field": "area", "value": "play" }), "area is work, admin or leisure"),
+        (json!({ "action": "set", "device": name, "field": "area", "value": "play" }), "area is work, admin, household or leisure"),
         (json!({ "action": "set", "device": name, "field": "at.lunch", "value": "work" }), "A cell is at.work"),
         (json!({ "action": "set", "device": name, "field": "at.meals", "value": "play" }), "A cell takes"),
         (json!({ "action": "set", "device": name, "field": "name", "value": "x".repeat(61) }), "60 characters at most"),

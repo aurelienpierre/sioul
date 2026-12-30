@@ -54,7 +54,7 @@ impl Area {
         if self.household && !household_hours { Area::ALL } else { self }
     }
 
-    /// "work", "admin", "leisure", joined by "+" or ","; "personal" is admin
+    /// "work", "admin", "household", "leisure", joined by "+" or ","; "personal" is admin
     /// and leisure, "mixed" work and admin; French words too. None when it says none.
     pub fn parse(text: &str) -> Option<Area> {
         let mut area = Area::default();
