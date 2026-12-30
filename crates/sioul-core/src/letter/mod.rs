@@ -38,6 +38,10 @@ mod attach_tests;
 #[cfg(test)]
 mod tests;
 
+/// The shape (`Header::shape`) of a page rather than a letter: its head, its title and its body, with
+/// no address in a window, no greeting, no closing and no room for a pen.
+pub const PAGE: &str = "page";
+
 pub use attach::{Attached, Attachment, NoAttached};
 pub use format::{Envelope, Format};
 pub use header::{Header, HeaderError, Recipient, Sender};

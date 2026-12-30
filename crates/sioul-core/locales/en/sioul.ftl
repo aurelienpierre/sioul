@@ -16838,3 +16838,36 @@ rule-act-pay-planned = { $wrote ->
 rule-act-pay-followed = { $Subject }: its line in the budget follows.
 rule-act-pay-unplanned = { $Subject }: its line left the budget.
 rule-act-pay-left = { $Subject }: the line of the time before stays, for the bank's.
+
+# « In writing » (docs/written-kit.md): the sheet that says how to communicate with the person, and their ready sentences, kept as notes.
+written-title = In writing
+written-help = A note that says how to communicate with you, and a folder of short notes, your ready sentences. The sheet joins a mail or a letter as a page; a sentence goes into a mail, a letter or a text in one press, from “Sentence ▾”. Both are ordinary notes: change them as you like, and add a sentence by adding a note.
+written-sheet = How to communicate with me
+written-phrases = Ready sentences
+written-phrases-count = { $count ->
+        [one] { $count } sentence
+       *[other] { $count } sentences
+    }
+written-none = Not set up yet.
+written-start = Set up…
+written-start-help = Writes a sheet and six sentences to start from into this folder of your notes. Nothing is written over; change or delete what does not suit you.
+written-start-folder = Folder in your notes
+written-start-do = Write them
+written-started = Written into your notes: { $folder }.
+written-no-notes = Choose your notes folder first, in Notes.
+written-choose = Choose…
+written-choose-sheet = The note that is your sheet, by its path in your notes
+written-choose-phrases = The folder of your sentences, by its path in your notes
+written-not-there = { $path } is not in your notes.
+written-open = Open
+written-phrase = Sentence
+written-phrase-help = Puts one of your ready sentences where the cursor is.
+written-phrase-command = Insert a ready sentence…
+written-attach-sheet = How to communicate with me
+written-to-fill = To fill in: { $what }.
+written-insert-name = your name
+written-insert-email = your address
+written-insert-date = the date
+written-insert-to-name = their name
+written-insert-task = the task
+written-insert-project = the project

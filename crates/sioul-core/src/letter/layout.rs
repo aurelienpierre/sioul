@@ -364,7 +364,9 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     });
     let language = if h.language.is_empty() { format.language.clone() } else { h.language.clone() };
     let words = format.words(&language);
-    let envelope_id = if !h.envelope.is_empty() { h.envelope.clone() } else if !context.envelope.is_empty() && format.envelope(&context.envelope).is_some() { context.envelope.clone() } else { format.default_envelope.clone() };
+    // A page (`shape: page`): nothing of a letter's own blocks.
+    let page_shape = h.shape == super::PAGE;
+    let envelope_id = if page_shape { "none".to_string() } else if !h.envelope.is_empty() { h.envelope.clone() } else if !context.envelope.is_empty() && format.envelope(&context.envelope).is_some() { context.envelope.clone() } else { format.default_envelope.clone() };
     let envelope: Option<Envelope> = if envelope_id == "none" {
         None
     } else {
@@ -395,8 +397,8 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     }
     let place = if !h.place.trim().is_empty() { h.place.clone() } else { found.as_ref().map(|f| f.city.clone()).filter(|c| !c.is_empty()).unwrap_or_else(|| address::city_of(&sender_lines)) };
     // The recipient (the first: several, one copy each, come in phase 2).
-    let recipient = h.to.first().cloned().unwrap_or_default();
-    if h.to.is_empty() {
+    let recipient = if page_shape { Default::default() } else { h.to.first().cloned().unwrap_or_default() };
+    if h.to.is_empty() && !page_shape {
         remarks.push(Remark::NoRecipient);
     }
     let lines = address::recipient_lines(&recipient, &format);
@@ -415,8 +417,8 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let mut unknown: Vec<String> = Vec::new();
     let mut fill = |text: &str, markdown: bool| address::fill(text, &values, markdown, &mut unknown);
     let subject = fill(&h.subject, false);
-    let opening = fill(&h.opening, false);
-    let closing = fill(&h.closing, false);
+    let opening = if page_shape { String::new() } else { fill(&h.opening, false) };
+    let closing = if page_shape { String::new() } else { fill(&h.closing, false) };
     let ps = fill(&h.ps, false);
     let body_text = fill(body, true);
     let mut unprinted: Vec<String> = Vec::new();
@@ -469,8 +471,9 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let date_line = if place.trim().is_empty() { words.date_alone.replace("{date}", &date_text) } else { words.date_line.replace("{place}", place.trim()).replace("{date}", &date_text) };
     let date_runs = printable_runs(fonts, vec![Run::new(date_line, Face::REGULAR)], &mut missing);
     let date_width = mm(date_runs.iter().map(|r| fonts.width(&r.text, r.face, size)).sum());
-    let date_x = format.date.x.min(paper_w - m_right - date_width).max(m_left);
-    let date_top = if format.date.x < format.sender.x + format.sender.width && !sender_set.is_empty() { format.date.top.max(sender_bottom + mm(leading)) } else { format.date.top };
+    // On a page, at the top right, level with the name.
+    let date_x = if page_shape { paper_w - m_right - date_width } else { format.date.x.min(paper_w - m_right - date_width) }.max(m_left);
+    let date_top = if page_shape && date_x >= format.sender.x + format.sender.width { format.sender.top } else if format.date.x < format.sender.x + format.sender.width && !sender_set.is_empty() { format.date.top.max(sender_bottom + mm(leading)) } else { format.date.top };
     let mut date_x_at = 0.0;
     let date_set = vec![Line {
         runs: date_runs
@@ -556,7 +559,10 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     }
     if !subject.trim().is_empty() {
         let before = if rows.is_empty() { 0.0 } else { leading * 0.5 };
-        push_text(&mut rows, Part::Subject, m_left, width, vec![Run::new(words.subject.clone(), Face::BOLD), Run::new(subject.trim().to_string(), Face::BOLD)], before, false, &mut missing);
+        // A page's title stands without « Objet : ».
+        let label = if page_shape { None } else { Some(Run::new(words.subject.clone(), Face::BOLD)) };
+        let subject_runs = label.into_iter().chain([Run::new(subject.trim().to_string(), Face::BOLD)]).collect();
+        push_text(&mut rows, Part::Subject, m_left, width, subject_runs, before, false, &mut missing);
     }
     if !opening.trim().is_empty() {
         let before = if rows.is_empty() { 0.0 } else { leading };
@@ -599,10 +605,12 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
         push_text(&mut rows, Part::Closing, m_left, width, vec![Run::new(closing.trim().to_string(), Face::REGULAR)], before, false, &mut missing);
     }
     // The signature: space for the pen, then the printed name, on the format's axis.
-    let signed = if h.signature.trim().is_empty() { sender_name.clone() } else { h.signature.clone() };
+    let signed = if page_shape { String::new() } else if h.signature.trim().is_empty() { sender_name.clone() } else { h.signature.clone() };
     let sign_x = format.signature_x;
     let sign_width = paper_w - m_right - sign_x;
-    rows.push(Row { part: Part::Signature, x: sign_x, size, line: Line::default(), height: format.signature_lines as f32 * leading, gap: if rows.is_empty() { 0.0 } else { leading * 0.5 }, keep_with_previous: true });
+    if !page_shape {
+        rows.push(Row { part: Part::Signature, x: sign_x, size, line: Line::default(), height: format.signature_lines as f32 * leading, gap: if rows.is_empty() { 0.0 } else { leading * 0.5 }, keep_with_previous: true });
+    }
     for text in signed.lines().filter(|l| !l.trim().is_empty()) {
         let runs = printable_runs(fonts, vec![Run::new(text.trim().to_string(), Face::REGULAR)], &mut missing);
         for line in set(fonts, &runs, &ragged(sign_width, size)) {
@@ -624,8 +632,8 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     }
 
     // The flow on pages: page one from under the head, the next ones from the top margin.
-    let head_bottom = [sender_bottom, date_bottom, address_bottom].into_iter().fold(0.0f32, f32::max);
-    let first_top = pt(format.body_from.max(head_bottom + mm(leading)));
+    let head_bottom = [sender_bottom, date_bottom, if page_shape { 0.0 } else { address_bottom }].into_iter().fold(0.0f32, f32::max);
+    let first_top = pt(if page_shape { head_bottom + 2.0 * mm(leading) } else { format.body_from.max(head_bottom + mm(leading)) });
     let bottom = pt(paper_h - m_bottom);
     let mut at: Vec<(usize, f32)> = Vec::with_capacity(rows.len());
     let (mut page, mut y, mut page_first) = (0usize, first_top, 0usize);

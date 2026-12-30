@@ -1,0 +1,59 @@
+# The starting texts of « In writing » (docs/written-kit.md): written into the
+# person's notes only when they ask for them, theirs from then on. No health word.
+folder = "In writing"
+phrases = "My ready sentences"
+
+[sheet]
+name = "How to communicate with me"
+text = """
+## To reach me
+
+- Write to me at {email}.
+- I do not take calls I did not agree to in writing.
+
+## Before an appointment
+
+- Tell me in writing the day, the hour, the place, whom I will see, how long it lasts and what to bring.
+- The first or the last slot of the day suits me best.
+- A change is told in writing, as early as possible.
+
+## During
+
+- Give me time to answer; I may answer in writing.
+- One question at a time.
+- Bright light and noise tire me.
+- No visible emotion does not mean hostility.
+
+## After
+
+- Send me in writing what was decided and what the next step is.
+"""
+
+[[phrase]]
+name = "Answer me in writing"
+text = "Please answer me in writing, at this address: I cannot deal with phone calls."
+
+[[phrase]]
+name = "No calls, write to me"
+text = "I cannot answer the phone. Can you write to me at {email}? Thank you."
+
+[[phrase]]
+name = "I confirm what we said"
+text = """
+Following our conversation of {date}, here is what I understood:
+
+- …
+
+Please correct me in writing if anything is wrong."""
+
+[[phrase]]
+name = "Before our appointment"
+text = "Before our appointment of {date}, can you tell me in writing whom I will see, how long it lasts and what I should bring?"
+
+[[phrase]]
+name = "I need more time"
+text = "I cannot finish this by the date asked. Can we agree in writing on a later one? I propose: …"
+
+[[phrase]]
+name = "I am stuck"
+text = "I am stuck on “{task}” ({project}). Can we look at it together?"

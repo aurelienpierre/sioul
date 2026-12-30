@@ -18,7 +18,7 @@ pub const FORMAT: i64 = 1;
 
 /// The order Sioul writes the keys in; any other key is kept after them.
 const KNOWN: &[&str] = &[
-    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "attachments", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking",
+    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "attachments", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking", "shape",
 ];
 
 /// The sender: a reference to a person of the household and one of their
@@ -67,6 +67,9 @@ pub struct Recipient {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Header {
     pub id: String,
+    /// "page": a page rather than a letter (`super::PAGE`); empty, or a word this Sioul does not
+    /// know, a letter.
+    pub shape: String,
     /// The country format: "fr", "us".
     pub format: String,
     /// The language of the printed words: "fr", "en".
@@ -330,6 +333,7 @@ pub fn parse(source: &str) -> Result<Option<(Header, String)>, HeaderError> {
         match key {
             "letter" => {}
             "id" => h.id = line(),
+            "shape" => h.shape = line().to_lowercase(),
             "format" => h.format = line().to_lowercase(),
             "language" => h.language = line().to_lowercase(),
             "from" => h.from = sender_of(value),
@@ -478,6 +482,7 @@ pub fn write(h: &Header, body: &str) -> String {
         }
     };
     line(&mut out, "id", &h.id);
+    line(&mut out, "shape", &h.shape);
     line(&mut out, "format", &h.format);
     line(&mut out, "language", &h.language);
     let from = &h.from;

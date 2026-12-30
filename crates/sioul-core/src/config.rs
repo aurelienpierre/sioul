@@ -191,6 +191,10 @@ pub struct Config {
     /// folders there. A Sioul before it passes the table over.
     #[serde(default)]
     pub plain: PlainSettings,
+    /// « In writing »: which note says how to communicate with you, which folder holds your ready
+    /// sentences (`[written]`, docs/written-kit.md).
+    #[serde(default)]
+    pub written: crate::phrases::WrittenSettings,
     /// Supplies: where their tasks to resupply go (docs/supplies.md).
     #[serde(default)]
     pub supplies: SupplySettings,

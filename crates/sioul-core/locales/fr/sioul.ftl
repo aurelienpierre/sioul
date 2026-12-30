@@ -17326,3 +17326,36 @@ rule-act-pay-planned = { $wrote ->
 rule-act-pay-followed = { $Subject } : sa ligne du budget suit.
 rule-act-pay-unplanned = { $Subject } : sa ligne a quitté le budget.
 rule-act-pay-left = { $Subject } : la ligne de la fois d’avant reste, pour celle de la banque.
+
+# « Par écrit » (docs/written-kit.md) : la fiche qui dit comment communiquer avec la personne, et ses formules, gardées comme des notes.
+written-title = Par écrit
+written-help = Une note qui dit comment communiquer avec vous, et un dossier de petites notes, vos formules. La fiche se joint à un courriel ou à une lettre, en une page ; une formule s’insère dans un courriel, une lettre ou un SMS en une fois, par « Formule ▾ ». Ce sont des notes ordinaires : changez-les comme vous voulez, et ajoutez une formule en ajoutant une note.
+written-sheet = Ma fiche
+written-phrases = Mes formules
+written-phrases-count = { $count ->
+        [one] { $count } formule
+       *[other] { $count } formules
+    }
+written-none = Pas encore en place.
+written-start = Mettre en place…
+written-start-help = Écrit une fiche et six formules de départ dans ce dossier de vos notes. Rien n’est écrasé ; changez ou supprimez ce qui ne vous convient pas.
+written-start-folder = Dossier dans vos notes
+written-start-do = Les écrire
+written-started = Écrit dans vos notes : { $folder }.
+written-no-notes = Choisissez d’abord votre dossier de notes, dans Notes.
+written-choose = Choisir…
+written-choose-sheet = La note qui est votre fiche, par son chemin dans vos notes
+written-choose-phrases = Le dossier de vos formules, par son chemin dans vos notes
+written-not-there = { $path } n’est pas dans vos notes.
+written-open = Ouvrir
+written-phrase = Formule
+written-phrase-help = Met une de vos formules là où est le curseur.
+written-phrase-command = Insérer une formule…
+written-attach-sheet = Ma fiche
+written-to-fill = À compléter : { $what }.
+written-insert-name = votre nom
+written-insert-email = votre adresse
+written-insert-date = la date
+written-insert-to-name = le nom du destinataire
+written-insert-task = la tâche
+written-insert-project = le projet

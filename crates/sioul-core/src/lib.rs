@@ -422,6 +422,8 @@ pub mod payments;
 pub mod pgp;
 pub mod phonemsgs;
 pub mod phones;
+// « In writing »: the sheet and the ready sentences, kept as notes (docs/written-kit.md).
+pub mod phrases;
 pub mod plan;
 pub mod places;
 pub mod pool;

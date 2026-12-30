@@ -1,0 +1,59 @@
+# Les textes de départ de « Par écrit » (docs/written-kit.md) : écrits dans les notes de la
+# personne seulement quand elle les demande, à elle ensuite. Aucun mot de santé.
+folder = "Par écrit"
+phrases = "Mes formules"
+
+[sheet]
+name = "Comment communiquer avec moi"
+text = """
+## Pour me joindre
+
+- Écrivez-moi à {email}.
+- Je ne prends pas les appels dont nous n’avons pas convenu par écrit.
+
+## Avant un rendez-vous
+
+- Dites-moi par écrit le jour, l’heure, le lieu, qui je verrai, combien de temps il dure et quoi apporter.
+- Le premier ou le dernier créneau de la journée me convient le mieux.
+- Un changement se dit par écrit, le plus tôt possible.
+
+## Pendant
+
+- Laissez-moi le temps de répondre ; je peux répondre par écrit.
+- Une question à la fois.
+- La lumière vive et le bruit me fatiguent.
+- Une émotion qui ne se voit pas n’est pas de l’hostilité.
+
+## Après
+
+- Envoyez-moi par écrit ce qui a été décidé et quelle est la suite.
+"""
+
+[[phrase]]
+name = "Répondez-moi par écrit"
+text = "Merci de me répondre par écrit, à cette adresse : je ne peux pas traiter d’appels téléphoniques."
+
+[[phrase]]
+name = "Pas d’appel, écrivez-moi"
+text = "Je ne peux pas répondre au téléphone. Pouvez-vous m’écrire à {email} ? Merci."
+
+[[phrase]]
+name = "Je confirme ce que nous avons dit"
+text = """
+À la suite de notre échange du {date}, voici ce que j’ai compris :
+
+- …
+
+Merci de me corriger par écrit si quelque chose est faux."""
+
+[[phrase]]
+name = "Avant notre rendez-vous"
+text = "Avant notre rendez-vous du {date}, pouvez-vous me dire par écrit qui je verrai, combien de temps il dure et ce que je dois apporter ?"
+
+[[phrase]]
+name = "Demander un délai"
+text = "Je ne peux pas finir pour la date demandée. Pouvons-nous convenir par écrit d’une date plus tardive ? Je propose : …"
+
+[[phrase]]
+name = "Je bloque"
+text = "Je bloque sur « {task} » ({project}). Pouvons-nous regarder cela ensemble ?"
