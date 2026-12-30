@@ -27,7 +27,10 @@
 //! 6. the domain's own SRV record `_imaps._tcp`, else `_imap._tcp` with
 //!    STARTTLS (RFC 6186), checked, after
 //!    the guess, so that a forged record never wins over an
-//!    `imap.<domain>` that shows its own certificate.
+//!    `imap.<domain>` that shows its own certificate;
+//! 7. Microsoft's, when `autodiscover.<domain>` is an alias of its own
+//!    (`microsoft_autodiscover`): a Microsoft 365 domain whose mail goes
+//!    through a filtering service first, whose MX says nothing of it.
 //!
 //! The sending server (`discover_smtp`), at an account's first message,
 //! when nobody reads the answer before its password follows it: the
@@ -222,6 +225,8 @@ pub(crate) struct Ask<'a> {
     pub mx: &'a dyn Fn(&str, Duration) -> Option<Vec<String>>,
     /// The SRV records of a name ("_imaps._tcp.example.org.").
     pub srv: &'a dyn Fn(&str, Duration) -> Vec<Service>,
+    /// The name another one is an alias of (its CNAME record), None when it is none.
+    pub alias: &'a dyn Fn(&str, Duration) -> Option<String>,
     /// Whether a host answers on a port, reached as `Probe` says, with a
     /// certificate valid for that very name.
     pub certified: &'a dyn Fn(&str, u16, Probe, Duration) -> bool,
@@ -238,6 +243,7 @@ fn with_the_network<T>(run: impl FnOnce(&Ask) -> T) -> T {
         fetch: &|url: &str, limit: Duration| fetch(&agent, url, limit),
         mx: &mx_hosts,
         srv: &srv_records,
+        alias: &alias_of,
         certified: &|host: &str, port: u16, probe: Probe, limit: Duration| shows_its_own_certificate(host, (host, port), probe, crate::imap::tls_config(), limit),
         elapsed: &|| began.elapsed(),
     })
@@ -319,6 +325,10 @@ impl<'a> Search<'a> {
         self.limit(DNS).map(|limit| (self.ask.srv)(name, limit)).unwrap_or_default()
     }
 
+    fn alias(&self, name: &str) -> Option<String> {
+        self.limit(DNS).and_then(|limit| (self.ask.alias)(name, limit))
+    }
+
     /// Whether `host` shows, on `port`, a certificate valid for that very
     /// name: asked once per search, a name no host has never asked.
     fn certified(&self, host: &str, port: u16, probe: Probe) -> bool {
@@ -398,7 +408,11 @@ pub(crate) fn discover_with(address: &str, ask: &Ask, own: &[String]) -> Result<
         return Ok(Found { smtp: None, ..found });
     }
     // A guess, which only the domain's owner can certify, then the domain's own records.
-    guess(&search, &domain, address).or_else(|| from_records(&search, &domain, address)).ok_or_else(|| search.nothing(domain))
+    guess(&search, &domain, address)
+        .or_else(|| from_records(&search, &domain, address))
+        // Last, a Microsoft 365 domain behind a filtering service: Microsoft's own sign-in, never a password.
+        .or_else(|| search.alias(&format!("autodiscover.{domain}.")).filter(|name| microsoft_autodiscover(name)).map(|_| microsoft_found(address, MicrosoftKind::Work)))
+        .ok_or_else(|| search.nothing(domain))
 }
 
 /// The names Thunderbird's list may know a domain's host by, as Thunderbird
@@ -580,6 +594,14 @@ pub fn microsoft_mx_kind(host: &str) -> Option<MicrosoftKind> {
     }
 }
 
+/// Whether the name `autodiscover.<domain>` is an alias of is Microsoft
+/// 365's: `autodiscover.outlook.com`, as its administrators are told to set,
+/// or a name under it. Outlook.com's other names are not taken.
+fn microsoft_autodiscover(name: &str) -> bool {
+    let name = lower(name);
+    name == "autodiscover.outlook.com" || under(&name, "autodiscover.outlook.com")
+}
+
 /// Google's servers for an address whose mail Google keeps: IMAP on 993 and
 /// submission on 465, both encrypted from the first byte; the address as login.
 pub fn google_found(address: &str) -> Found {
@@ -671,6 +693,24 @@ fn srv_records(name: &str, limit: Duration) -> Vec<Service> {
     });
     Log::here().write(if found.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
     found.unwrap_or_default()
+}
+
+/// The name another one is an alias of (its CNAME record), asked of the
+/// system's DNS as `srv_records` asks it; None when there is none, or no
+/// answer within `limit`.
+fn alias_of(name: &str, limit: Duration) -> Option<String> {
+    use mail_auth::hickory_resolver::proto::rr::{Name, RData, RecordType};
+    let (line, started) = (asked_of_dns("CNAME", name), Instant::now());
+    let found = bounded(limit, async {
+        let resolver = mail_auth::MessageAuthenticator::new_system_conf().ok()?;
+        let found = resolver.resolver().lookup(Name::from_str_relaxed(name).ok()?, RecordType::CNAME).await.ok()?;
+        found.answers().iter().find_map(|record| match &record.data {
+            RData::CNAME(alias) => Some(alias.0.to_lowercase().to_ascii()),
+            _ => None,
+        })
+    });
+    Log::here().write(if found.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
+    found.flatten()
 }
 
 /// A settings file, within `limit`, the body read included.
@@ -1169,6 +1209,7 @@ mod tests {
         pages: Vec<(&'static str, &'static str)>,
         mx: Vec<(&'static str, Vec<&'static str>)>,
         srv: Vec<(&'static str, Vec<(u16, u16, u16, &'static str)>)>,
+        alias: Vec<(&'static str, &'static str)>,
         certified: Vec<(&'static str, u16)>,
         own: Vec<String>,
         slow: bool,
@@ -1197,6 +1238,9 @@ mod tests {
                 let records = self.srv.iter().find(|(known, _)| answers && *known == name).map(|(_, records)| records.clone()).unwrap_or_default();
                 records.into_iter().map(|(priority, weight, port, target)| Service { priority, weight, port, target: target.to_string() }).collect()
             };
+            let alias = |name: &str, limit: Duration| {
+                note(format!("CNAME {name}"), limit).then(|| self.alias.iter().find(|(known, _)| *known == name).map(|(_, target)| target.to_string())).flatten()
+            };
             let certified = |host: &str, port: u16, probe: Probe, limit: Duration| {
                 let way = match probe {
                     Probe::Tls => "TLS",
@@ -1205,7 +1249,7 @@ mod tests {
                 };
                 note(format!("{way} {host}:{port}"), limit) && self.certified.iter().any(|(known, at)| *known == host && *at == port)
             };
-            run(&Ask { fetch: &fetch, mx: &mx, srv: &srv, certified: &certified, elapsed: &|| self.clock.get() })
+            run(&Ask { fetch: &fetch, mx: &mx, srv: &srv, alias: &alias, certified: &certified, elapsed: &|| self.clock.get() })
         }
 
         fn discover(&self, address: &str) -> Result<Found, SyncError> {
@@ -1262,6 +1306,22 @@ mod tests {
     const LIST_BY_DOMAIN: &str = "https://autoconfig.thunderbird.net/v1.1/example.org";
     const LIST_OVH: &str = "https://autoconfig.thunderbird.net/v1.1/ovh.net";
 
+    /// A Microsoft 365 domain behind a filtering service: its MX says nothing
+    /// of it, its `autodiscover` alias does, and its account is offered at
+    /// Microsoft's own sign-in. Any other alias, or a name made to look like
+    /// Microsoft's, finds nothing; a server found before wins.
+    #[test]
+    fn a_microsoft_domain_behind_a_filter_is_known_by_its_alias() {
+        let behind = |target| Outside { mx: vec![("example.org", vec!["eu-smtp-inbound-1.filter.example."])], alias: vec![("autodiscover.example.org.", target)], ..Outside::default() };
+        let found = behind("Autodiscover.Outlook.com.").discover("jane@example.org").unwrap();
+        assert_eq!(found, microsoft_found("jane@example.org", MicrosoftKind::Work));
+        for other in ["autodiscover.host.example.", "autodiscover.outlook.com.evil.example.", "notautodiscover.outlook.com.", "outlook.com."] {
+            assert_eq!(behind(other).discover("jane@example.org"), Err(SyncError::NotFound("example.org".into())), "{other}");
+        }
+        let kept = Outside { certified: vec![("imap.example.org", 993)], ..behind("autodiscover.outlook.com.") };
+        assert_eq!(kept.discover("jane@example.org").unwrap().host, "imap.example.org");
+    }
+
     /// The order of discovery, each step asked only when those before found
     /// nothing: the domain's own HTTPS settings, Thunderbird's list by the
     /// domain, Google and Microsoft by the MX, the list by the MX's names
@@ -1283,6 +1343,7 @@ mod tests {
                 "TLS mail.example.org:993".to_string(),
                 "SRV _imaps._tcp.example.org.".to_string(),
                 "SRV _imap._tcp.example.org.".to_string(),
+                "CNAME autodiscover.example.org.".to_string(),
             ]
         );
         // Each step that finds ends the search there; what HTTPS gave is offered as it is.
