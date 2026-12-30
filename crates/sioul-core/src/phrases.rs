@@ -214,6 +214,9 @@ impl Inserts {
 pub struct Text {
     pub name: String,
     pub text: String,
+    /// "confirm" for the sentence that confirms a call in writing (`callcard::confirmation`).
+    #[serde(default)]
+    pub role: String,
 }
 
 /// The starting texts of a language: the folder offered, the name of the
@@ -225,6 +228,13 @@ pub struct Starting {
     pub sheet: Text,
     #[serde(rename = "phrase")]
     pub list: Vec<Text>,
+}
+
+impl Starting {
+    /// The sentence that confirms in writing what a call said.
+    pub fn confirm(&self) -> Text {
+        self.list.iter().find(|t| t.role == "confirm").cloned().unwrap_or_default()
+    }
 }
 
 /// The starting texts in `language` ("fr", "fr-FR"), English for one that has none.

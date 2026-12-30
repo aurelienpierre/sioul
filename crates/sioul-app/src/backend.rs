@@ -6914,7 +6914,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         // « In writing » (WrittenKit.qml, PhraseButton.qml; `writtenkit::call`): notes read, a sheet
         // printed; your other devices told at once of a setting written.
         "written-kit" => {
-            let (answer, travels) = crate::writtenkit::call(shared, &text("verb"), &asked);
+            let (answer, travels) = crate::writtenkit::call(qt, shared, &text("verb"), &asked);
             if travels {
                 let _ = qt.queue(|mut sioul| sioul.as_mut().config_changed(QString::from("written")));
                 crate::share::exchange(qt, shared);

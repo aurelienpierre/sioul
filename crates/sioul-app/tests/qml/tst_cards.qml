@@ -1990,6 +1990,29 @@ Item {
             verify(!panel.editing)
         }
 
+        // « For the call » (docs/written-kit.md): on a call alone, folded; what to say first, each
+        // reference to copy, and « Confirm in writing » once it is done.
+        function test_a_call_task_s_card() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t2" })
+            wait(50)
+            const panel = host.taskPanel
+            compare(root.find(panel, "callTaskCard"), null, "no call")
+            panel.detail = Object.assign({}, panel.detail, { call: { say_first: "Hello, I am Camille.", references: [{ what: "Water Board", reference: "C-100", uri: "sioul:contract/w" }, { what: "", reference: "File 48", uri: "sioul:letter/l" }] } })
+            wait(20)
+            const card = root.find(panel, "callTaskCard")
+            verify(card !== null && card.visible, "the card")
+            verify(!card.open, "folded")
+            card.open = true
+            wait(20)
+            compare(root.find(card, "callSayFirst").text, "Hello, I am Camille.")
+            compare(root.find(card, "callReference").text, "C-100")
+            const confirm = root.find(card, "callConfirm")
+            verify(!confirm.visible, "not done yet")
+            card.called = true
+            verify(confirm.visible, "done")
+        }
+
         // Regression (16 December 2026: a double tap opened the notes in an empty field, and
         // its save wiped a task's): the notes open in the field with their text, by « Edit the
         // notes », a double tap or F2; saved unchanged, nothing is written; a field that never

@@ -341,6 +341,10 @@ A leg is a ride or a walk around an appointment: an event of its own, in your ca
 
 Not built: what a turn done was paid when it differs from the usual (`X-SIOUL-PAID`); the sum on « Maintenant »; an envelope for cash in the budgets.
 
+## A call {#a-call}
+
+A task of kind « A call » shows « For the call »: what to say first, the references of its letters and contracts, and « Confirm in writing » once done ([written-kit.md](written-kit.md#a-call-s-card)).
+
 ## In the background {#in-the-background}
 
 Designed on 15 December 2026. A task is in one of two places at a moment: **in hand** (one at most, the timer's, `time/running.toml`, its format unchanged) or **in the background** (several: it goes on without your hands and stays on your mind), kept in `time/background.toml` (`sioul_core::background`): each task's entry (when it went there, when to come back, the line left, the minutes of its time chosen left, who asks for you and in which words) and each stretch it spent there once it left (its minutes, how it left: back in hand, done, left).

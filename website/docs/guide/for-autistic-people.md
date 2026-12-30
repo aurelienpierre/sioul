@@ -71,6 +71,7 @@ Other sentences that make good rules, each within one of your projects:
 
 - A call that may not reach you now is declined plainly and goes to your voicemail; the Porch says afterwards who called, with **Text back**. Sioul never answers a call and never listens to one. [Afterwards, on the Porch](calls.md#afterwards-on-the-porch)
 - A sheet that says how to communicate with you, and ready sentences such as "No calls, write to me", kept in your notes: one press puts them in a message, a letter or a text. [In writing](contacts.md#in-writing)
+- When a call cannot be avoided, its task holds what to say first and the references you will be asked for; once it is done, **Confirm in writing** opens a message that says what was agreed. [A call to make](tasks.md#a-call-to-make)
 - An agent can draft the message you would rather write than say: "Draft a reply to the landlord's message: the radiator is still cold, Thursday morning suits me for a visit. Short and plain. Don't send it." The draft waits in Drafts; you read it, change what you like, and send it from the window, or delete it. No agent sends anything.
 
 ## A day with Sioul {#a-day-with-sioul}

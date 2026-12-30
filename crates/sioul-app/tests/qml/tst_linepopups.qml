@@ -58,6 +58,7 @@ Item {
         property var connections: []
         signal answered(string key, string answer)
         function ask(kind, args) { return kind === "connections" ? JSON.stringify(connections) : "" }
+        function writtenKit(asked) { return JSON.stringify({ call: JSON.parse(asked).uid === "zz-call" }) }
         property string unreadableAnswer: ""
         property var asked: []
         function askUnreadable(line) {
@@ -103,6 +104,8 @@ Item {
         property var everyDay: null
         property var undoShow: null
         property string lastDone: ""
+        property var confirmed: []
+        function confirmCall(uid) { confirmed = confirmed.concat([uid]) }
         property string lastDoneSaid: ""
         property var lastDoneSupplies: null
         property var lastDoneMinutes: null
@@ -212,6 +215,32 @@ Item {
             shell.lastDoneMinutes = null
             mock.status = ""
             shell.asked = []
+        }
+
+        // A call done says « Confirm in writing » beside « Fait » (docs/written-kit.md); another
+        // task done says nothing of it.
+        function test_a_call_done_offers_to_confirm_it_in_writing() {
+            const line = made(false)
+            const all = (item, out) => {
+                out = out || []
+                for (let i = 0; i < (item.children || []).length; ++i) {
+                    out.push(item.children[i])
+                    all(item.children[i], out)
+                }
+                return out
+            }
+            const button = () => all(line).filter(i => i.objectName === "lineConfirmCall")[0]
+            mock.status = "task-done-said"
+            shell.lastDoneSaid = "task-done-said"
+            shell.lastDone = "zz-call"
+            tryVerify(() => button() && button().visible, 2000, "the button beside « Fait »")
+            compare(button().text, "call-confirm")
+            button().chosen()
+            compare(shell.confirmed, ["zz-call"])
+            shell.lastDone = "zz-shop"
+            tryVerify(() => !button().visible, 2000, "no call")
+            shell.lastDone = ""
+            mock.status = ""
         }
 
         // Review 40 R40-3: a file that does not read, refused by its writer, is said in the

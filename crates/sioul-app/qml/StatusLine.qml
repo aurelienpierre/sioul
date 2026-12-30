@@ -232,6 +232,34 @@ Item {
                 text: line.sioul.text("felt-ask")
                 onChosen: line.window.howWasIt(line.window.lastDone)
             }
+            // A call just done: what was said, confirmed in writing (docs/written-kit.md).
+            LineButton {
+                id: confirmButton
+
+                // The task last found to be a call.
+                property string callOf: ""
+                readonly property string doneNow: line.window.lastDone
+                readonly property ActsOff acts: ActsOff {
+                    sioul: line.sioul
+                }
+
+                function look() {
+                    const uid = confirmButton.doneNow
+                    if (uid !== "")
+                        confirmButton.acts.act("written-kit", { verb: "call", uid: uid }, () => line.sioul.writtenKit ? line.sioul.writtenKit(JSON.stringify({ verb: "call", uid: uid })) : "{}", answer => confirmButton.callOf = answer.call === true ? uid : "")
+                }
+                onDoneNowChanged: confirmButton.look()
+                Component.onCompleted: confirmButton.look()
+
+                objectName: "lineConfirmCall"
+                visible: howButton.visible && confirmButton.callOf !== "" && confirmButton.callOf === line.window.lastDone
+                theme: line.theme
+                compact: line.compact
+                icon.name: "mail-send"
+                text: line.sioul.text("call-confirm")
+                tip: line.sioul.text("call-confirm-about")
+                onChosen: line.window.confirmCall(line.window.lastDone)
+            }
             // « Fait » says its minutes (tasks-availability §4.5): « 25 min » measured, « environ
             // 20 min » from its estimate, « Noter le temps… » with none; a press corrects them.
             LineButton {

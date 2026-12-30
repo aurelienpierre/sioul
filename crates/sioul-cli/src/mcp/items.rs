@@ -1441,6 +1441,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let (supplies, used, supply_lines) = supplies_shown(s, &task);
     data["supplies"] = supplies;
     data["supplies_used"] = used;
+    data["call"] = json!(super::kit::call_card(s, &desk.loaded, &desk.consent, &task));
     // An appointment kept from agents: not even its address.
     if data["appointment"].as_str().is_some_and(|uri| !desk.consent.allows(uri)) {
         data["appointment"] = Value::Null;

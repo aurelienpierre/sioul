@@ -39,16 +39,25 @@ The sheet joins a mail or a letter as a PDF made from the note as it is at that 
 
 It is offered in « A paper » in a mail, and beside « Attach a file… » in a letter. In a mail to someone nobody dealt with yet (`spam::vouched`: never written to, no card, no site, no contract), it comes first in the menu; otherwise last. It is never attached by itself.
 
+## A call's card {#a-call-s-card}
+
+A task whose kind is « A call » (`call`) shows « For the call », folded, in its details (`sioul_core::callcard`, `CallTaskCard.qml`). It is made each time from what is there; nothing is stored on the task, and Sioul neither dials nor listens for it.
+
+- **What to say first**: "Hello, I am {name}. It is about: {project}.", the task's title when it has no project. A ready sentence whose note is named « Opening of a call » (« Début d’un appel » in French) takes its place.
+- **References**: those of the contracts tied to the task or to its projects, or whose party is a contact of the task, then those of the letters tied to them or filed in its projects, the newest first; each once, at most eight. None is guessed from a text.
+- **Confirm in writing**, on the card once the call is done, and in the status line beside « Done ». It opens a draft to the task's contacts (`work::draft_about_task`), tied to the task: the sentence « I confirm what we said », as the person keeps it, else as the starting texts have it (`role = "confirm"`), the day the call was done, and what the notes say in the place of its line « - … ». A line ticked in the notes is a plain line; one not ticked, a question left without its answer, stays out. Nothing is sent, and sending it does nothing to the task.
+- A contact with no e-mail address: the draft opens with nobody in « To ».
+
 ## The window
 
 - `WrittenKit.qml`, on the person's own page in Contacts: the two parts, each opened or chosen again, and « Set up… ».
 - `PhraseButton.qml`, « Sentence ▾ », in the mail, letter and text editors, hidden while there is no sentence. The list is read again at each press.
-- Everything goes through one act made off the window's thread (`act_off` "written-kit"): `read`, `start`, `choose`, `phrase`, `sheet`.
+- Everything goes through one act made off the window's thread (`act_off` "written-kit"): `read`, `start`, `choose`, `phrase`, `sheet`, `call` (whether a task is one), `confirm`.
 
 ## Agents
 
-The two settings are read and written by `edit_config`, under Notes (`agents::type_of_setting`); the notes by the notes' tools. `draft_message`, `draft_reply`, `draft_letter` and `draft_text` take `phrase`, and the first three `sheet` ([mcp.md](mcp.md)). Both ask that agents read the notes, and that the note be open to them; a refusal names only the sentences that are. Nothing is sent.
+The two settings are read and written by `edit_config`, under Notes (`agents::type_of_setting`); the notes by the notes' tools. `draft_message`, `draft_reply`, `draft_letter` and `draft_text` take `phrase`, and the first three `sheet` ([mcp.md](mcp.md)). Both ask that agents read the notes, and that the note be open to them; a refusal names only the sentences that are. Nothing is sent. `get_task` gives a call its card, `call`: the letters, the contracts and the opening kept from agents are left out.
 
 ## Tests
 
-`phrases_tests.rs` (the list, the inserts and where each comes from, the start pressed twice, the page), `mcp::tests::fields_filed::a_ready_sentence_and_the_sheet_go_into_a_draft`, `tst_compose.qml`, `tst_lettereditor.qml`, `tst_texts.qml`, `tst_household.qml`.
+`phrases_tests.rs` (the list, the inserts and where each comes from, the start pressed twice, the page), `mcp::tests::fields_filed::a_ready_sentence_and_the_sheet_go_into_a_draft`, `tst_compose.qml`, `tst_lettereditor.qml`, `tst_texts.qml`, `tst_household.qml`; for the call's card, `callcard_tests.rs`, `mcp::tests::fields_filed::a_call_task_says_what_to_say_first_and_its_references`, `tst_cards.qml`, `tst_linepopups.qml`.

@@ -265,111 +265,116 @@ msgstr "Une fiche qui dit comment communiquer avec vous, et des phrases prêtes 
 
 #. item
 #: docs/guide/for-autistic-people.md:74
+msgid "When a call cannot be avoided, its task holds what to say first and the references you will be asked for; once it is done, **Confirm in writing** opens a message that says what was agreed. [A call to make](tasks.md#a-call-to-make)"
+msgstr "Quand un appel est inévitable, sa tâche garde ce qu’il y a à dire d’abord et les références qu’on vous demandera ; une fois l’appel fait, **Confirmer par écrit** ouvre un message qui dit ce qui a été convenu. [Un appel à passer](tasks.md#a-call-to-make)"
+
+#. item
+#: docs/guide/for-autistic-people.md:75
 msgid "An agent can draft the message you would rather write than say: \"Draft a reply to the landlord's message: the radiator is still cold, Thursday morning suits me for a visit. Short and plain. Don't send it.\" The draft waits in Drafts; you read it, change what you like, and send it from the window, or delete it. No agent sends anything."
 msgstr "Un agent peut préparer le message que vous préférez écrire plutôt que dire : « Préparez une réponse au message du propriétaire : le radiateur est toujours froid, jeudi matin me convient pour une visite. Court et simple. Ne l’envoyez pas. » Le brouillon attend dans les Brouillons ; vous le lisez, changez ce que vous voulez, et l’envoyez depuis la fenêtre, ou le supprimez. Aucun agent n’envoie rien."
 
 #. heading
-#: docs/guide/for-autistic-people.md:76
+#: docs/guide/for-autistic-people.md:77
 msgid "A day with Sioul"
 msgstr "Une journée avec Sioul"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:78
+#: docs/guide/for-autistic-people.md:79
 msgid "Elio, invented, lives in the invented town of Exempleville. Work from 09:00 to 17:00; admin on Mondays and Thursdays from 10:00 to 11:30, set the same each week; \"The week ahead\" on Mondays at 10:00. **Quieter** as the start of what reaches them, and **Steady** for the plan."
 msgstr "Elio, une personne inventée, vit dans la ville inventée d’Exempleville. Travail de 09:00 à 17:00 ; démarches le lundi et le jeudi de 10:00 à 11:30, réglées pareil chaque semaine ; « La semaine à venir » le lundi à 10:00. **Plus calme** comme point de départ de ce qui l’atteint, et **Stable** pour le plan."
 
 #. item
-#: docs/guide/for-autistic-people.md:80
+#: docs/guide/for-autistic-people.md:81
 msgid "**Monday, 10:00.** \"The week ahead\" plays its five steps. The Week shows a visit to the bank on Wednesday; its card says what to bring. Thirty minutes, then admin."
 msgstr "**Lundi, 10:00.** « La semaine à venir » joue ses cinq étapes. La Semaine montre une visite à la banque mercredi ; sa fiche dit ce qu’il faut emporter. Trente minutes, puis les démarches."
 
 #. item
-#: docs/guide/for-autistic-people.md:81
+#: docs/guide/for-autistic-people.md:82
 msgid "**Thursday, 07:30.** The Porch says what now is for and until when, shows only the mail of the people Elio lets through at that hour, and no count of the rest."
 msgstr "**Jeudi, 07:30.** Le Porche dit à quoi sert maintenant et jusqu’à quand, ne montre que les courriels des personnes qu’Elio laisse passer à cette heure, et aucun nombre du reste."
 
 #. item
-#: docs/guide/for-autistic-people.md:82
+#: docs/guide/for-autistic-people.md:83
 msgid "**09:40.** A number nobody knows calls; the phone does not ring, and the call goes to voicemail."
 msgstr "**09:40.** Un numéro que personne ne connaît appelle ; le téléphone ne sonne pas, et l’appel va sur la messagerie."
 
 #. item
-#: docs/guide/for-autistic-people.md:83
+#: docs/guide/for-autistic-people.md:84
 msgid "**10:00**, admin time. The Porch opens: \"Admin time until 11:30: offices, bills, letters.\" Monday's rent notice is in Housing, and the rule Elio turned on last month made \"Pay the rent\", said once in the status line on Monday. **Now** gives it, with its reason. The call of 09:40 waits on the Porch as one line, with **Text back**."
 msgstr "**10:00**, le temps des démarches. Le Porche s’ouvre : « Temps des démarches jusqu’à 11:30 : organismes, factures, courriers. » L’avis de loyer de lundi est dans Logement, et la règle qu’Elio a allumée le mois dernier a fait « Payer le loyer », dit une fois dans la ligne d’état lundi. **Maintenant** la donne, avec sa raison. L’appel de 09:40 attend sur le Porche en une ligne, avec **Répondre par SMS**."
 
 #. item
-#: docs/guide/for-autistic-people.md:84
+#: docs/guide/for-autistic-people.md:85
 msgid "**10:20.** The landlord asked for a date to look at the radiator. Elio asks the agent for a short draft, changes one word, and sends it from the window."
 msgstr "**10:20.** Le propriétaire a demandé une date pour voir le radiateur. Elio demande à l’agent un court brouillon, change un mot, et l’envoie depuis la fenêtre."
 
 #. item
-#: docs/guide/for-autistic-people.md:85
+#: docs/guide/for-autistic-people.md:86
 msgid "**11:30.** The admin time ends, and work's hours go on until 17:00; what is left of the admin keeps its place in the plan, for Monday. Today's order stayed as it was in the morning."
 msgstr "**11:30.** Le temps des démarches se termine, et les heures de travail continuent jusqu’à 17:00 ; ce qui reste des démarches garde sa place dans le plan, pour lundi. L’ordre du jour est resté celui du matin."
 
 #. item
-#: docs/guide/for-autistic-people.md:86
+#: docs/guide/for-autistic-people.md:87
 msgid "**15:10.** An open-plan afternoon is too much. **Too much**: one press, nothing asked, a few lines on the screen. **Come back**, half an hour later. The rest of the day is lighter, as Elio chose in the settings."
 msgstr "**15:10.** Un après-midi en open space, c’est trop. **C’est trop** : un appui, rien de demandé, quelques lignes à l’écran. **Revenir**, une demi-heure plus tard. Le reste de la journée est plus léger, comme Elio l’a choisi dans les réglages."
 
 #. item
-#: docs/guide/for-autistic-people.md:87
+#: docs/guide/for-autistic-people.md:88
 msgid "**Evening.** Only the people Elio chose reach them; do-not-disturb comes on by itself at night."
 msgstr "**Le soir.** Seules les personnes qu’Elio a choisies l’atteignent ; « Ne pas déranger » se met tout seul la nuit."
 
 #. heading
-#: docs/guide/for-autistic-people.md:89
+#: docs/guide/for-autistic-people.md:90
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/for-autistic-people.md:91
+#: docs/guide/for-autistic-people.md:92
 msgid "**Predictability, clarity, few decisions.** NICE asks professionals to take into account the \"increased propensity for elevated anxiety about decision-making in autistic people\" and the \"importance of predictability, clarity, structure and routine\" (NICE CG142, updated 2021); intolerance of uncertainty goes with anxiety in autism (Jenkinson, Milne & Thompson 2020). So days keep their hours, each item says what comes next, **Now** picks rather than asks, and a steady plan keeps today's order. The W3C's guidance on cognitive accessibility asks for control over when content changes (W3C 2021); which plan helps whom was not tested."
 msgstr "**Prévisibilité, clarté, peu de décisions.** Le NICE demande aux professionnels de tenir compte de la « propension accrue à une anxiété élevée face aux décisions chez les personnes autistes » et de « l’importance de la prévisibilité, de la clarté, de la structure et de la routine » (NICE CG142, mise à jour en 2021) ; l’intolérance à l’incertitude va avec l’anxiété dans l’autisme (Jenkinson, Milne & Thompson 2020). Les journées gardent donc leurs heures, chaque élément dit ce qui vient ensuite, **Maintenant** choisit plutôt que de demander, et un plan stable garde l’ordre du jour. Les recommandations du W3C sur l’accessibilité cognitive demandent la maîtrise du moment où le contenu change (W3C 2021) ; quel plan aide qui n’a pas été testé."
 
 #. item
-#: docs/guide/for-autistic-people.md:92
+#: docs/guide/for-autistic-people.md:93
 msgid "**The week seen ahead.** The HAS asks to prepare usual transitions with the autistic adult beforehand, with schedules and visual aids (HAS 2017); visual supports are an evidence-based practice in autism, mostly studied in children and young people (Steinbrenner et al. 2020). So the week can be looked at once, at the same time, in the same order. A weekly look was not tested as such: it is Sioul's step from these findings."
 msgstr "**La semaine vue à l’avance.** La HAS demande de préparer avec l’adulte autiste, en amont, les transitions courantes, avec des emplois du temps et des aides visuelles (HAS 2017) ; les supports visuels sont une pratique fondée sur des preuves dans l’autisme, surtout étudiée chez les enfants et les jeunes (Steinbrenner et al. 2020). La semaine peut donc être regardée une fois, au même moment, dans le même ordre. Un regard chaque semaine n’a pas été testé en tant que tel : c’est le pas de Sioul à partir de ces constats."
 
 #. item
-#: docs/guide/for-autistic-people.md:93
+#: docs/guide/for-autistic-people.md:94
 msgid "**Rules made explicit, then seen.** NICE asks for \"making rules explicit and explaining their context\" and for plain English without \"ambiguity and hypothetical situations\" (CG142, 1.6.3). An AI's advice can be questionable even when people prefer it (Jang et al. 2024). So an agent's rule is one plain sentence, shown with what it would have done, and off until you turn it on."
 msgstr "**Des règles explicites, puis vues.** Le NICE demande de « rendre les règles explicites et d’expliquer leur contexte », et un langage simple, sans « ambiguïté ni situations hypothétiques » (CG142, 1.6.3). Les conseils d’une IA peuvent être discutables, même quand on les préfère (Jang et al. 2024). La règle d’un agent est donc une phrase simple, montrée avec ce qu’elle aurait fait, et éteinte tant que vous ne l’allumez pas."
 
 #. item
-#: docs/guide/for-autistic-people.md:94
+#: docs/guide/for-autistic-people.md:95
 msgid "**Automation where executive function is spent.** Tests of executive function show a moderate difference on average in autism, across its domains and across ages (Demetriou et al. 2018); autistic inertia makes acting on an intention hard (Buckle et al. 2021). France's HAS counts administrative procedures among the daily autonomy to assess with autistic adults (HAS 2017). So what repeats is done by a rule, and what is left is one step."
 msgstr "**L’automatisation là où les fonctions exécutives s’épuisent.** Les tests des fonctions exécutives montrent une différence modérée en moyenne dans l’autisme, dans tous leurs domaines et à tous les âges (Demetriou et al. 2018) ; l’inertie autistique rend difficile de passer d’une intention à l’acte (Buckle et al. 2021). En France, la HAS compte les démarches administratives parmi l’autonomie quotidienne à évaluer avec les adultes autistes (HAS 2017). Ce qui se répète est donc fait par une règle, et ce qui reste est une étape."
 
 #. item
-#: docs/guide/for-autistic-people.md:95
+#: docs/guide/for-autistic-people.md:96
 msgid "**A calm setting, and control over it.** NICE names noise, light and \"low-arousal colours\" among what to adapt (CG142, 1.1.8), and the HAS the risk of sensory overload (HAS 2017); autistic adults describe control as central to their sensory experience (MacLennan, O'Brien & Tavassoli 2022). So new mail comes without a sound but from the people you always let through, with no badge and no red; emoji and sites' colours can be calmer; and what reaches you is set by you."
 msgstr "**Un cadre calme, et la main dessus.** Le NICE nomme le bruit, la lumière et des « couleurs peu stimulantes » parmi ce qu’il faut adapter (CG142, 1.1.8), et la HAS les risques de surcharge sensorielle (HAS 2017) ; des adultes autistes décrivent le contrôle comme central dans leur expérience sensorielle (MacLennan, O’Brien & Tavassoli 2022). Les nouveaux courriels viennent donc sans son, sauf ceux des personnes que vous laissez toujours passer, sans badge et sans rouge ; les émojis et les couleurs des sites peuvent être plus calmes ; et ce qui vous joint est réglé par vous."
 
 #. item
-#: docs/guide/for-autistic-people.md:96
+#: docs/guide/for-autistic-people.md:97
 msgid "**Transitions prepared ahead.** The HAS asks to prepare usual transitions with the autistic adult beforehand (HAS 2017). So a routine says its next step before it comes, a session warns two minutes before it ends, and a time for you is announced a quarter of an hour before."
 msgstr "**Les transitions préparées à l’avance.** La HAS demande de préparer avec l’adulte autiste, en amont, les transitions courantes (HAS 2017). Une routine dit donc son étape suivante avant qu’elle vienne, une séance prévient deux minutes avant sa fin, et un temps pour vous est annoncé un quart d’heure avant."
 
 #. item
-#: docs/guide/for-autistic-people.md:97
+#: docs/guide/for-autistic-people.md:98
 msgid "**Writing before calls.** Most autistic adults avoid the phone, and many find booking an appointment by phone hard (Doherty et al. 2022); for services they rank e-mail first and the phone last (Howard & Sedgewick 2021). So calls nobody expects are screened, and **Text back** comes first."
 msgstr "**L’écrit avant l’appel.** La plupart des adultes autistes évitent le téléphone, et beaucoup ont du mal à prendre un rendez-vous par téléphone (Doherty et al. 2022) ; pour les services, ils placent le courriel en premier et le téléphone en dernier (Howard & Sedgewick 2021). Les appels que personne n’attend sont donc filtrés, et **Répondre par SMS** vient en premier."
 
 #. item
-#: docs/guide/for-autistic-people.md:98
+#: docs/guide/for-autistic-people.md:99
 msgid "**Less in a hard moment.** Autistic burnout is eased by reduced expectations (Raymaker et al. 2020); in overwhelm, less is shown and nothing is asked (finding 32). So **Too much** asks nothing, and a hard day holds less."
 msgstr "**Moins, dans un moment dur.** L’épuisement autistique est apaisé par des attentes réduites (Raymaker et al. 2020) ; dans la surcharge, on montre moins et on ne demande rien (constat 32). **C’est trop** ne demande donc rien, et une journée dure en tient moins."
 
 #. item
-#: docs/guide/for-autistic-people.md:99
+#: docs/guide/for-autistic-people.md:100
 msgid "**The words on this page.** Autistic adults in the UK, the US and across English-speaking countries mostly endorse \"autistic\" and \"autistic person\" (Kenny et al. 2016; Taboas, Doepke & Zimmerman 2023; Keating et al. 2023), French-speaking autistic adults « personne autiste » (Geelhand et al. 2023), and the Autistic Self Advocacy Network uses identity-first language. The same studies find no single term everyone accepts, and ask to respect each person's preference."
 msgstr "**Les mots de cette page.** Les adultes autistes du Royaume-Uni, des États-Unis et de pays anglophones approuvent surtout « autistic » et « autistic person » (Kenny et al. 2016 ; Taboas, Doepke & Zimmerman 2023 ; Keating et al. 2023), les adultes autistes francophones « personne autiste » (Geelhand et al. 2023), et l’Autistic Self Advocacy Network emploie des termes qui mettent l’identité d’abord. Les mêmes études ne trouvent aucun terme accepté de tous, et demandent de respecter la préférence de chacun."
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:101
+#: docs/guide/for-autistic-people.md:102
 msgid "More in [what the research says](../dev/research.md), findings 5, 6, 10, 12, 13, 14, 19, 29, 32, 34, 95, 97 and 99."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 5, 6, 10, 12, 13, 14, 19, 29, 32, 34, 95, 97 et 99."
 

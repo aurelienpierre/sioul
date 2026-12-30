@@ -526,6 +526,20 @@ SioulWindow {
             window.openDraft(id)
     }
 
+    // « Confirm in writing » what a call said: a draft to its task's contact, made off the
+    // window's thread (`writtenkit::call`), opened; what stops it said in the status line.
+    readonly property ActsOff callActs: ActsOff {
+        sioul: window.sioul
+    }
+    function confirmCall(uid) {
+        window.callActs.act("written-kit", { verb: "confirm", uid: uid }, () => "{}", answer => {
+            if ((answer.draft || "") !== "")
+                window.openDraft(answer.draft)
+            else if ((answer.problem || "") !== "")
+                window.sioul.status = answer.problem
+        })
+    }
+
     // "Write" from a contact: a new message to them.
     function writeTo(recipients) {
         const id = sioul.compose("new", "", "")

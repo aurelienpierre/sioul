@@ -2316,6 +2316,23 @@ CardFrame {
         }
     }
 
+    // A call: what to say first, the references, its confirmation once done (CallTaskCard.qml).
+    Loader {
+        objectName: "taskCall"
+        active: panel.detail !== null && !!panel.detail.call && !panel.making
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            CallTaskCard {
+                sioul: panel.sioul
+                theme: panel.theme
+                window: panel.window
+                uid: panel.uid
+                about: panel.detail && panel.detail.call ? panel.detail.call : ({ say_first: "", references: [] })
+                called: panel.doneToday || (panel.card !== null && panel.card.status === "completed")
+            }
+        }
+    }
     // Its description first, its checklist ticked here (docs/tasks.md, "Checklists"),
     // written in place (CardNotes.qml, from the branch card-edit-toggle).
     CardNotes {

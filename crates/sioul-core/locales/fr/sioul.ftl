@@ -17361,3 +17361,22 @@ written-insert-date = la date
 written-insert-to-name = le nom du destinataire
 written-insert-task = la tâche
 written-insert-project = le projet
+
+# La fiche d’un appel (docs/written-kit.md) : sur une tâche de type « appel », quoi dire d’abord et ses références ; une fois fait, ce qui a été dit confirmé par écrit.
+call-card = Pour l’appel
+call-say-first = À dire d’abord
+call-hello = { $named ->
+        [no] Bonjour.
+       *[yes] Bonjour, je suis { $name }.
+    }
+call-about = C’est au sujet de ceci : { $what }.
+# Le nom de la note, parmi les formules, dont les mots prennent la place des deux ci-dessus.
+call-opening-note = Début d’un appel
+call-references = Mes références
+call-notes = Vos questions et ce qui a été dit vont dans les notes.
+call-confirm = Confirmer par écrit
+call-confirm-about = Ouvre un brouillon au même contact, avec ce que les notes disent de l’appel. Vous corrigez et vous envoyez.
+call-confirm-subject = { $dated ->
+        [no] Notre échange : { $what }
+       *[yes] Notre échange du { $day } : { $what }
+    }

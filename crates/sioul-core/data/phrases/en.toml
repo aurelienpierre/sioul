@@ -39,6 +39,7 @@ text = "I cannot answer the phone. Can you write to me at {email}? Thank you."
 
 [[phrase]]
 name = "I confirm what we said"
+role = "confirm"
 text = """
 Following our conversation of {date}, here is what I understood:
 

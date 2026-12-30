@@ -376,6 +376,17 @@ Sioul never guesses a sum from a title or a place. A list kept on Google Tasks d
 
 Two rules do it, one for tasks, one for events; each can be turned off in [Rules](rules.md).
 
+### A call to make {#a-call-to-make}
+
+A task of the type **A call** has **For the call** in its details: open it before you dial.
+
+- **To say first**: who you are and what it is about, in a sentence to read out. To use your own words, write a note named "Opening of a call" among [your ready sentences](contacts.md#in-writing).
+- **My references**: the numbers you will be asked for, taken from the contracts and letters tied to the task or to its project. A press copies one.
+- Your questions and what was said go in the task's notes.
+- **Confirm in writing**, once it is done, opens a message to the same contact with the day and what your notes say. A question left unticked stays out. You correct it, and you send it.
+
+Sioul does not make the call, listens to nothing and sends nothing by itself.
+
 ### How was it? {#how-was-it}
 
 When a task is done, the status line offers **How was it?** for a moment; a done task's details offer it too. It opens the same tiles, a thin mark on each gauge where you foresaw it. Only what you tap is kept, as felt, beside what you foresaw; the rest stays unsaid, never copied from the forecast, and nothing faint is offered there. Ignore it and nothing changes: it is never asked again, never counted.

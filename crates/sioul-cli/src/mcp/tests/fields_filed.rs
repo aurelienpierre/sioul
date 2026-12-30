@@ -1099,3 +1099,34 @@ fn a_day_s_page_is_read_and_written_line_by_line() {
     let _ = std::fs::remove_file(super::fields::task_file(&uri.trim_start_matches("sioul:task/").to_string()));
     let _ = std::fs::remove_file(&path);
 }
+
+/// A call task's card through get_task (docs/written-kit.md, "A call's card"): the references of
+/// the contracts it is about, none while contracts are kept from agents; nothing on another kind.
+#[test]
+fn a_call_task_says_what_to_say_first_and_its_references() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = super::super::protocol::Server::new(&home.config, "en");
+    let project = call(&mut server, "add_project", json!({ "title": "Zz calls" }))["structuredContent"]["id"].as_str().unwrap().to_string();
+    for (party, reference, projects) in [("Zz Mobile", "N-100", json!([project])), ("Zz Power", "E-200", json!([]))] {
+        let added = call(&mut server, "add_contract", json!({ "fields": { "title": format!("Contract, {party}"), "kind": "telecom", "party": party, "reference": reference }, "projects": projects }));
+        assert_ne!(added["isError"], true, "{added}");
+    }
+    let made = call(&mut server, "add_task", json!({ "title": "Zz call the operator", "kind": "call", "projects": [project] }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap_or_else(|| panic!("{made}")).to_string();
+    let card = |server: &mut super::super::protocol::Server, uid: &str| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["call"].clone();
+    let read = card(&mut server, &uid);
+    assert!(read["say_first"].as_str().unwrap().ends_with("It is about: Zz calls."), "{read}");
+    assert_eq!(read["references"].as_array().unwrap().iter().map(|r| r["reference"].as_str().unwrap()).collect::<Vec<_>>(), ["N-100"], "{read}");
+    let other = call(&mut server, "add_task", json!({ "title": "Zz write to the operator", "kind": "write" }));
+    assert!(card(&mut server, other["structuredContent"]["uid"].as_str().unwrap()).is_null());
+    // Contracts kept from agents: the card stays, without their references.
+    let path = home.root.join("config/sioul/config-call.toml");
+    let mut config: toml::Table = std::fs::read_to_string(&home.config).unwrap().parse().unwrap();
+    let mcp = config.entry("mcp").or_insert_with(|| toml::Table::new().into()).as_table_mut().unwrap();
+    mcp.entry("reach").or_insert_with(|| toml::Table::new().into()).as_table_mut().unwrap().insert("contracts".into(), "off".into());
+    std::fs::write(&path, toml::to_string(&config).unwrap()).unwrap();
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let kept = card(&mut server, &uid);
+    assert!(kept["say_first"].is_string() && kept["references"].as_array().unwrap().is_empty(), "{kept}");
+}

@@ -2271,8 +2271,11 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
         /// Its tie « Avant » a meal (`meal_line`, model §7.3.1): its words, and the meals
         /// it can be tied to; null for a task that cannot have one.
         meal: serde_json::Value,
+        /// A call: what to say first and its references (`writtenkit::card_of`); null for any other task.
+        call: Option<sioul_core::callcard::CallCard>,
     }
     let config = load_config();
+    let call = crate::writtenkit::card_of(&config, &loaded, task);
     let limited = tasks::lists()
         .into_iter()
         .find(|c| format!("{}/{}", c.account, c.id) == task.list_id)
@@ -2324,7 +2327,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let place_said = desk.plan.items.get(uid).map(|planned| place_said(planned, tr())).unwrap_or_default();
     let gathered = gathered_of(task, &loaded);
     let meal = meal_line(&desk.settings, task, &loaded.tasks, today, &zone, sioul_core::zone::now().timestamp().as_second());
-    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal })
+    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal, call })
 }
 
 /// A task's tie « Avant » a meal on its card (model §7.3.1, review 99
@@ -6608,12 +6611,21 @@ pub(crate) fn task_from_line(qt: &QtThread, shared: &Arc<Shared>, path: &str, li
 
 /// A draft to the people a task involves, linked both ways; returns its id.
 pub(crate) fn draft_for_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> String {
-    let Ok(task) = find(shared, uid) else { return String::new() };
+    draft_about_task(qt, shared, uid, |draft, task| {
+        draft.subject = task.title.clone();
+        // Written for this task: sending it does the task (the preset "send-closes-task").
+        draft.for_task = task.uid.clone();
+    })
+    .unwrap_or_default()
+}
+
+/// A draft to the people a task involves, written by `fill`, linked both ways; its id.
+pub(crate) fn draft_about_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, fill: impl FnOnce(&mut Draft, &Task)) -> Result<String, String> {
+    let task = find(shared, uid)?;
     let loaded = loaded(shared);
     let config = load_config();
     let account = config.accounts.iter().find(|a| a.syncs()).map(|a| a.id.clone()).unwrap_or_default();
     let mut draft = Draft::new(&account);
-    draft.subject = task.title.clone();
     draft.to = task
         .contacts
         .iter()
@@ -6624,14 +6636,11 @@ pub(crate) fn draft_for_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> 
         })
         .collect();
     draft.links.push(links::task_uri(uid));
-    // Written for this task: sending it does the task (the preset "send-closes-task").
-    draft.for_task = uid.to_string();
-    if draft.save().is_err() {
-        return String::new();
-    }
+    fill(&mut draft, &task);
+    draft.save()?;
     let link = tasks::link_line(&Link { uri: links::draft_uri(&draft.id), label: String::new(), rel: "related".into() });
     let _ = change(qt, shared, uid, |text| tasks::add_lines(text, &[link], &sioul_core::zone::now()));
-    draft.id
+    Ok(draft.id)
 }
 
 /// A draft sending a note to the guests of the event it is about; returns its id.

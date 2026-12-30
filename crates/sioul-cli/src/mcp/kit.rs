@@ -5,16 +5,21 @@
 //! arguments, `phrase` (one of the person's ready sentences, its inserts
 //! filled) and `sheet` (the note « How to communicate with me », as a PDF).
 //! Both are notes: asked for only while agents may read the notes, and only
-//! the notes open to them. Nothing is sent.
+//! the notes open to them. Nothing is sent. And a call task's card, `call` in get_task's answer.
 
 use super::tools::Args;
 use super::access;
 use crate::{Session, one_line};
 use serde_json::{Value, json};
 use sioul_core::agents::Access;
+use sioul_core::callcard;
 use sioul_core::consent::Consent;
+use sioul_core::contracts::Contracts;
 use sioul_core::letter::Context;
+use sioul_core::letters::Letters;
+use sioul_core::links::{self, Loaded};
 use sioul_core::phrases::{self, Inserts, Phrase};
+use sioul_core::tasks::Task;
 use std::path::PathBuf;
 
 /// The notes' folder, while agents read the notes.
@@ -60,6 +65,21 @@ pub(super) fn sheet(s: &Session, args: &Args, consent: &Consent, account: &str, 
         return Err(access::kept("The sheet"));
     }
     phrases::sheet_file(&root, &path, &Inserts::own(&s.config, account), s.tr.language(), context).map(Some)
+}
+
+/// A call task's card for an agent (`callcard::of`): the letters, the contracts and the person's
+/// own opening only while agents read each, and only those open to them. None for another task.
+pub(super) fn call_card(s: &Session, loaded: &Loaded, consent: &Consent, task: &Task) -> Option<callcard::CallCard> {
+    if task.kind != callcard::CALL {
+        return None;
+    }
+    let access = Access::of(&s.config);
+    let letters = s.config.places().filter(|_| access.reach("letters").reads()).and_then(|p| Letters::load_at(&p).ok()).map(|l| l.list).unwrap_or_default();
+    let contracts = s.config.records_root().filter(|_| access.reach("contracts").reads()).and_then(|root| Contracts::load(&root).ok()).map(|c| c.list).unwrap_or_default();
+    let opening = root(s).ok().and_then(|root| callcard::opening_of(&root, &s.config.written, &|path| consent.allows_note(path), &s.tr));
+    let letters = letters.iter().filter(|l| consent.allows_letter(&l.id, &l.project));
+    let contracts = contracts.iter().filter(|c| consent.allows(&links::contract_uri(&c.id)));
+    callcard::of(task, &callcard::tied(&loaded.world(), task), letters, contracts, loaded, &Inserts::own(&s.config, ""), opening.as_deref(), &s.tr)
 }
 
 /// What is left to fill said at the end of an answer, and given in its data.

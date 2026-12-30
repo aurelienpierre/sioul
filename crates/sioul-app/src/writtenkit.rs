@@ -7,22 +7,26 @@
 //! verb reads or writes files on the acts' worker (`act_off` "written-kit").
 
 use crate::files::Probe as _;
-use crate::backend::{Shared, config_path, load_config, say, tr};
+use crate::backend::{QtThread, Shared, config_path, load_config, say, tr};
 use serde_json::{Value, json};
+use sioul_core::callcard;
 use sioul_core::config::{Config, SettingValue};
 use sioul_core::phrases::{self, Inserts};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// `act_off` "written-kit": `verb` "read" {to}, "start" {folder}, "choose" {part, path},
-/// "phrase" {path, draft, account, name} ({text, said, problem}), "sheet" {account} ({file,
+/// "call" {uid} ({call}: whether the task is one), "confirm" {uid} ({draft, problem}: a draft that
+/// says in writing what a call said), "phrase" {path, draft, account, name} ({text, said, problem}), "sheet" {account} ({file,
 /// problem}). What the first three answer is `shown`'s, with what went wrong. The second value:
 /// a setting that travels was written.
-pub(crate) fn call(shared: &Arc<Shared>, verb: &str, asked: &Value) -> (Value, bool) {
+pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, verb: &str, asked: &Value) -> (Value, bool) {
     let text = |key: &str| asked[key].as_str().unwrap_or_default().trim().to_string();
     match verb {
         "phrase" => (phrase(shared, &text("path"), &text("draft"), &text("account"), &text("name")), false),
         "sheet" => (sheet(&text("account")).map_or_else(|problem| json!({ "file": "", "problem": problem }), |file| json!({ "file": file.display().to_string(), "problem": "" })), false),
+        "call" => (json!({ "call": crate::work::loaded(shared).tasks.iter().any(|t| t.uid == text("uid") && t.kind == callcard::CALL) }), false),
+        "confirm" => (confirm(qt, shared, &text("uid")).map_or_else(|problem| json!({ "draft": "", "problem": problem }), |draft| json!({ "draft": draft, "problem": "" })), false),
         "start" | "choose" => {
             let done = if verb == "start" { start(&text("folder")) } else { choose(&text("part"), &text("path")) };
             let mut now = shown(&load_config(), "");
@@ -139,6 +143,31 @@ fn phrase(shared: &Arc<Shared>, path: &str, draft: &str, account: &str, name: &s
     }
     let (text, missing) = inserts.fill(&words);
     json!({ "text": text, "said": phrases::to_fill_words(&missing, tr()), "problem": "" })
+}
+
+/// What a task's card shows « For the call » (`callcard::of`), `related` being the task's own ties
+/// already read; None for a task that is no call: no file is read for it.
+pub(crate) fn card_of(config: &Config, loaded: &sioul_core::links::Loaded, task: &sioul_core::tasks::Task) -> Option<callcard::CallCard> {
+    if task.kind != callcard::CALL {
+        return None;
+    }
+    let letters = config.places().and_then(|p| sioul_core::letters::Letters::load_at(&p).ok()).map(|l| l.list).unwrap_or_default();
+    let contracts = config.records_root().and_then(|root| sioul_core::contracts::Contracts::load(&root).ok()).map(|c| c.list).unwrap_or_default();
+    let opening = root(config).and_then(|root| callcard::opening_of(&root, &config.written, &|_| true, tr()));
+    callcard::of(task, &callcard::tied(&loaded.world(), task), &letters, &contracts, loaded, &Inserts::own(config, ""), opening.as_deref(), tr())
+}
+
+/// What a call said, confirmed in writing: a draft to the people the task involves, tied to it.
+/// Never sent by itself; sending it does nothing to the task (`Draft::for_task` stays empty).
+fn confirm(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> Result<String, String> {
+    let config = load_config();
+    let loaded = crate::work::loaded(shared);
+    crate::work::draft_about_task(qt, shared, uid, |draft, task| {
+        let inserts = Inserts::own(&config, &draft.account).of_draft(draft, &loaded, sioul_core::zone::now().date(), tr());
+        // The day is the call's, whatever else the draft is tied to.
+        let inserts = Inserts { date: String::new(), ..inserts };
+        (draft.subject, draft.body) = callcard::confirmation(task, root(&config).as_deref(), &config.written, inserts, &loaded, tr());
+    })
 }
 
 /// The sheet as a PDF of the note as it is now, for one mail or one letter: among the files drafts

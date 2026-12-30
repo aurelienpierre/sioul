@@ -422,6 +422,8 @@ pub mod payments;
 pub mod pgp;
 pub mod phonemsgs;
 pub mod phones;
+// A call's card: what to say first, the references, the words that confirm it in writing.
+pub mod callcard;
 // « In writing »: the sheet and the ready sentences, kept as notes (docs/written-kit.md).
 pub mod phrases;
 pub mod plan;

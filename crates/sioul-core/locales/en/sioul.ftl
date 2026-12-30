@@ -16870,3 +16870,22 @@ written-insert-date = the date
 written-insert-to-name = their name
 written-insert-task = the task
 written-insert-project = the project
+
+# A call's card (docs/written-kit.md): on a task whose type is « call », what to say first and one's references; once done, what was said confirmed in writing.
+call-card = For the call
+call-say-first = To say first
+call-hello = { $named ->
+        [no] Hello.
+       *[yes] Hello, I am { $name }.
+    }
+call-about = It is about: { $what }.
+# The name of the note, among the ready sentences, whose words take the place of the two above.
+call-opening-note = Opening of a call
+call-references = My references
+call-notes = Your questions and what was said go in the notes.
+call-confirm = Confirm in writing
+call-confirm-about = Opens a draft to the same contact, with what the notes say of the call. You correct it and send it.
+call-confirm-subject = { $dated ->
+        [no] Our conversation: { $what }
+       *[yes] Our conversation of { $day }: { $what }
+    }

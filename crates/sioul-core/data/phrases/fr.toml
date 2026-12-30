@@ -39,6 +39,7 @@ text = "Je ne peux pas répondre au téléphone. Pouvez-vous m’écrire à {ema
 
 [[phrase]]
 name = "Je confirme ce que nous avons dit"
+role = "confirm"
 text = """
 À la suite de notre échange du {date}, voici ce que j’ai compris :
 
