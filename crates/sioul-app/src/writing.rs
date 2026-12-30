@@ -20,7 +20,7 @@ use crate::backend::{json, load_config, tr};
 use serde_json::{Value, json};
 use sioul_core::letter::attach::{self, Attachment, Kind};
 use sioul_core::letter::{self, Context, Header, Recipient, written};
-use sioul_core::letters::{Letters, State};
+use sioul_core::letters::Letters;
 use std::path::PathBuf;
 
 /// The previews kept in the cache: the newest few, the PDF viewer reading one while the next is made.
@@ -445,6 +445,7 @@ pub(crate) const LA_POSTE_ONLINE: &str = "https://www.laposte.fr/lettre-recomman
 /// Whether a letter is a draft (as `State` says it): the editor writes only those.
 #[cfg(test)]
 pub(crate) fn is_draft(state: &str) -> bool {
+    use sioul_core::letters::State;
     State::of(state) == Some(State::Draft)
 }
 

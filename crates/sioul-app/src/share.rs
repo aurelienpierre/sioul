@@ -50,13 +50,6 @@ fn key() -> Option<[u8; 32]> {
     key_checked().ok().flatten()
 }
 
-/// The sharing's key, read once from the keyring and held: none kept
-/// (`Ok(None)`), or the keyring not answering now (an error, nothing held,
-/// asked again at the next call). The Sharing page alone says a late
-/// keyring, and keeps showing sharing as set up (`status`); everything else
-/// reads `on`, false then, and the guards that ask whether another device
-/// may be there take it as yes (`configured() && !on()`).
-
 #[cfg(test)]
 thread_local! {
     /// Tests: the keyring not answering on this thread (`key_checked`).
@@ -64,6 +57,13 @@ thread_local! {
     /// Tests: sharing set up on this thread (a folder chosen), whatever the stand-in folders hold (`configured`).
     pub(crate) static SET_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
+
+/// The sharing's key, read once from the keyring and held: none kept
+/// (`Ok(None)`), or the keyring not answering now (an error, nothing held,
+/// asked again at the next call). The Sharing page alone says a late
+/// keyring, and keeps showing sharing as set up (`status`); everything else
+/// reads `on`, false then, and the guards that ask whether another device
+/// may be there take it as yes (`configured() && !on()`).
 fn key_checked() -> Result<Option<[u8; 32]>, sioul_sync::SyncError> {
     #[cfg(test)]
     if KEYRING_LATE.with(std::cell::Cell::get) {
