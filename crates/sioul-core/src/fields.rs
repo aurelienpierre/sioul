@@ -1510,6 +1510,7 @@ mod tests {
             holders: [("dentist".to_string(), "other".to_string())].into(),
             titles: said.clone(),
             plan: said.clone(),
+            what_comes: said.clone(),
             person: said.clone(),
             parent_person: said.clone(),
             busy_time: said,

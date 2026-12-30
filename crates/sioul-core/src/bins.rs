@@ -310,6 +310,10 @@ pub fn make(form: &Form, places: &Places<'_>, tr: &crate::i18n::Translator, take
         made.files.push(FileChange { path, before: None, after: Some(text) });
     }
     made.tasks = [out_uid.clone(), back_uid.clone()];
+    // The two tasks stand for the collections in What comes: their agenda is left out of it.
+    if let Err(e) = crate::agendas::set_field(places.config_path, &agenda, "what_comes", "no") {
+        return Err(undone(made, places, e));
+    }
     let rules = rules(form, &agenda, &out_uid, &back_uid).map(|r| Rule { by: places.by.to_string(), ..r });
     let at = now.timestamp().as_second();
     let put = crate::wiring::store::Rules::change(places.rules_path, |list| rules.iter().map(|r| list.put(r.clone(), at)).collect::<Result<Vec<String>, String>>()).and_then(|r| r);
@@ -331,6 +335,11 @@ fn undone(made: Made, places: &Places<'_>, error: String) -> String {
 /// Whether everything went (a file changed since stays, and so does its agenda).
 pub fn unmake(made: &Made, places: &Places<'_>) -> Result<bool, String> {
     let mut whole = true;
+    // Its word on What comes goes with it (`make`).
+    let agenda = if made.subscribed.is_empty() { made.agenda.clone() } else { format!("{}/{}", crate::subscribed::ACCOUNT, made.subscribed) };
+    if !agenda.is_empty() && crate::files::exists(places.config_path) {
+        crate::agendas::set_field(places.config_path, &agenda, "what_comes", "")?;
+    }
     if !made.rules.is_empty() {
         crate::wiring::store::Rules::change(places.rules_path, |list| {
             for id in &made.rules {
@@ -512,8 +521,11 @@ mod tests {
         assert_eq!(rules.rules.len(), 2);
         assert!(rules.rules.iter().all(|r| r.when.conditions[0].value == [made.agenda.clone()]));
         assert!(made.files.iter().all(|f| f.path.exists()));
+        let out = || crate::agendas::out_of_what_comes(&crate::config::Config::load(&config_path).unwrap());
+        assert_eq!(out().into_iter().collect::<Vec<_>>(), [made.agenda.clone()], "its tasks stand for it in What comes");
         assert!(unmake(&made, &places).unwrap(), "undone whole");
         assert!(made.files.iter().all(|f| !f.path.exists()));
+        assert!(out().is_empty(), "its word taken back too");
         assert!(crate::wiring::store::Rules::load(&rules_path).unwrap().rules.is_empty());
         let _ = std::fs::remove_dir_all(&list.dir);
         let _ = std::fs::remove_dir_all(&dir);

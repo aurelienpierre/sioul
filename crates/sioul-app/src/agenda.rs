@@ -1298,6 +1298,8 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "list": collection.map_or(a.tasks && !a.events, |c| c.takes("VTODO") && !c.takes("VEVENT")),
                 // Its tasks in your plan, unless you keep them out (review R7).
                 "in_plan": a.in_plan,
+                // Its events in What comes, unless left out of it (`agendas::Said::what_comes`).
+                "in_what_comes": a.in_what_comes,
                 "whose": a.whose.id(),
                 "person": a.person,
                 // Whose it is as its menu says it (`together::choose_owner`), where that comes from,

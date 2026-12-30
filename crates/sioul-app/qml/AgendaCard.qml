@@ -450,6 +450,25 @@ SafeDialog {
                 }
             }
 
+            // Its events in What comes, or left out of it until ticked in the filter (the bins'
+            // collections, which their tasks stand for): never for a list of tasks alone.
+            Section {
+                visible: !card.mirror && !card.setup.lists && card.agenda.events === true
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("agenda-mode-agenda")
+                sioul: card.setup.sioul
+                notes: [{ text: card.setup.sioul.text("agenda-in-what-comes-help") }]
+
+                WrapCheckBox {
+                    objectName: "agendaInWhatComes"
+                    Layout.fillWidth: true
+                    text: card.setup.sioul.text("agenda-in-what-comes")
+                    checked: card.agenda.in_what_comes !== false
+                    onToggled: card.setup.save(card.agendaId, "what_comes", checked ? "" : "no")
+                }
+            }
+
             // A calendar subscribed by its address: when this device last read it, or why not;
             // Refresh now, Change the address, Stop; whether it holds holidays.
             Section {

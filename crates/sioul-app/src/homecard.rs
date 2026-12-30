@@ -1707,7 +1707,7 @@ fn refresh(hours: &crate::hours::Hours, tell: bool) {
     let reminded = REMINDED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone().unwrap_or_default();
     let calls = crate::calls::for_card();
     let stopped = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()).map(|s| s.text);
-    let more = More { weather: weather_input(), dates: &dates, reminders: &reminded, calls: calls.as_deref(), stopped, kept: crate::agenda::kept_hidden() };
+    let more = More { weather: weather_input(), dates: &dates, reminders: &reminded, calls: calls.as_deref(), stopped, kept: crate::agenda::kept_hidden().into_iter().chain(sioul_core::agendas::out_of_what_comes(&config)).collect() };
     let card = snapshot_with(&moment, Some(&porch), Some(&plan), agenda.as_deref(), &doses, &more);
     let said = content(&card);
     let Ok(text) = serde_json::to_string(&card) else { return };

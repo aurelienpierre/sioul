@@ -329,6 +329,15 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
                 };
                 asked.said.push(AgendaChange::Field("plan", word));
             }
+            "what_comes" => {
+                let text = text_of(key, value)?.to_ascii_lowercase();
+                let word = match text.as_str() {
+                    "" | "yes" => String::new(),
+                    "no" => "no".to_string(),
+                    _ => return Err("“what_comes” is no (its events left out of What comes), or null.".into()),
+                };
+                asked.said.push(AgendaChange::Field("what_comes", word));
+            }
             "parent" => {
                 child_only(key)?;
                 asked.said.push(AgendaChange::Field("parent", one_line(&text_of(key, value)?)));

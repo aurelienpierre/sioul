@@ -538,6 +538,27 @@ Item {
             closeCard(setup)
         }
 
+        // An agenda left out of What comes from its card: unticked it writes `what_comes = "no"`,
+        // ticked again it takes the word back.
+        function test_an_agenda_is_left_out_of_what_comes_from_its_card() {
+            const setup = make()
+            const home = shown => Object.assign({}, root.view, { agendas: [Object.assign({}, root.row, { id: "local/home", name: "Home", events: true, tasks: false, in_what_comes: shown })] })
+            setup.view = home(true)
+            const box = shownIn(card(setup, "local/home"), "agendaInWhatComes")
+            compare(box.length, 1)
+            verify(box[0].checked, "in it unless said")
+            mock.calls = []
+            box[0].click()
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "what_comes", "no"]])
+            setup.view = home(false)
+            const out = shownIn(card(setup, "local/home"), "agendaInWhatComes")[0]
+            verify(!out.checked, "left out: unticked")
+            mock.calls = []
+            out.click()
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "what_comes", ""]])
+            closeCard(setup)
+        }
+
         // Someone else's: nothing to change, "Stop showing…" asked the same
         // way; its sharing read but not changed. This computer's: no server asked.
         function test_someone_elses_and_this_computers() {

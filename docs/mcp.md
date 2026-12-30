@@ -538,6 +538,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `person` | read and written | Someone of the household open to agents, of the agenda's relation. | belonging |
 | `parent_person` | read and written | A child's other parent open to agents. | child |
 | `busy_time` | read and written | Through its switch's own door (`agendas::set_busy_time`). | what |
+| `what_comes` | read and written | | what |
 | `place` | read only | Its account and id. | identity |
 | `file` | internal | Its folder: its place names it. | identity |
 | `display_name` | read and written | Its folder's name; the next sync tells its server. | what |

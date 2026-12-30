@@ -300,11 +300,17 @@ pub struct Said {
     /// setting and this switch are one. A Sioul 0.1.0 skips it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub busy_time: Option<String>,
+    /// Left out of What comes and of the phone's home card (`"no"`), unless
+    /// you tick it in the filter: events that a task already stands for (the
+    /// bins' collections). The Day, the Week and the Month show it. Unsaid,
+    /// in it. A Sioul before it passes over the field and shows them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what_comes: Option<String>,
 }
 
 impl Said {
     /// The fields an agenda's settings may write.
-    pub const FIELDS: [&'static str; 13] = ["whose", "name", "area", "reaches", "access", "parent", "parent_address", "parent_answers", "titles", "person", "parent_person", "role", "busy_time"];
+    pub const FIELDS: [&'static str; 14] = ["whose", "name", "area", "reaches", "access", "parent", "parent_address", "parent_answers", "titles", "person", "parent_person", "role", "busy_time", "what_comes"];
 
     /// "Counts as busy time" as you said it (`busy_time`); None unsaid, or a word this Sioul does not know.
     pub fn busy_word(&self) -> Option<bool> {
@@ -408,6 +414,8 @@ pub struct Agenda {
     pub titles: bool,
     /// Its tasks in your plan (`Said::plan`): unsaid, yes.
     pub in_plan: bool,
+    /// Its events in What comes (`Said::what_comes`): unsaid, yes.
+    pub in_what_comes: bool,
     /// What you said of it, field by field.
     pub said: Said,
     /// A calendar of busy blocks Sioul keeps for one of your availabilities
@@ -493,6 +501,7 @@ impl Agenda {
             standing: BTreeMap::new(),
             titles: said.titles.as_deref().is_some_and(|t| t.trim().eq_ignore_ascii_case("shown")),
             in_plan: !said.keeps_out_of_plan(),
+            in_what_comes: !said.keeps_out_of_what_comes(),
             said: said.clone(),
             mirror,
             busy_time: BusyTime::default(),
@@ -749,6 +758,17 @@ impl Said {
     pub fn keeps_out_of_plan(&self) -> bool {
         self.plan.as_deref().is_some_and(|p| p.trim().eq_ignore_ascii_case("no"))
     }
+
+    /// Left out of What comes unless you tick it there (`what_comes = "no"`).
+    pub fn keeps_out_of_what_comes(&self) -> bool {
+        self.what_comes.as_deref().is_some_and(|w| w.trim().eq_ignore_ascii_case("no"))
+    }
+}
+
+/// The places of the agendas left out of What comes by default
+/// (`Said::what_comes`): the phone's home card leaves them out too.
+pub fn out_of_what_comes(config: &Config) -> BTreeSet<String> {
+    config.agenda.calendars.iter().filter(|(_, said)| said.keeps_out_of_what_comes()).map(|(place, _)| place.clone()).collect()
 }
 
 /// The places of the lists whose tasks you keep out of your plan
@@ -1125,6 +1145,9 @@ fn field_word(field: &str, value: &str) -> Result<Option<String>, String> {
         // Its tasks kept out of your plan (review R7): "no", or nothing for in it.
         "plan" if value.eq_ignore_ascii_case("no") => Some("no".to_string()),
         "plan" => return Err(format!("{value}: no, or nothing")),
+        // Its events left out of What comes: "no", or nothing for in it.
+        "what_comes" if value.eq_ignore_ascii_case("no") => Some("no".to_string()),
+        "what_comes" => return Err(format!("{value}: no, or nothing")),
         _ => return Err(format!("{field}: not a field of an agenda")),
     })
 }
@@ -1837,10 +1860,11 @@ impl Override {
 }
 
 /// What an agenda does unless your word holds: left out when you keep it
-/// hidden on this device (`kept`, the places Show kept hidden for good),
-/// else as the hours admit it (`usual`).
+/// hidden on this device (`kept`, the places Show kept hidden for good) or
+/// when it is left out of What comes (`Said::what_comes`), else as the hours
+/// admit it (`usual`). The full views read `hidden_by_hand`, never this.
 pub fn default_on(agenda: &Agenda, hours: Hours, kept: &BTreeSet<String>) -> bool {
-    !kept.contains(&agenda.id) && usual(agenda, hours)
+    !kept.contains(&agenda.id) && agenda.in_what_comes && usual(agenda, hours)
 }
 
 /// Whether an agenda is shown now: your word while it holds; else left out
@@ -2077,6 +2101,34 @@ mod tests {
         assert!(set_field(&path, "local/github", "plan", "yes").is_err());
         set_field(&path, "local/github", "plan", "").unwrap();
         assert!(out_of_plan(&Config::load(&path).unwrap()).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An agenda left out of What comes (`what_comes = "no"`, the bins'
+    /// collections): out of the calm views, in the full ones; ticked, it
+    /// shows there; any other word refused; unsaid again, in both.
+    #[test]
+    fn an_agenda_is_left_out_of_what_comes_until_it_is_ticked() {
+        let dir = std::env::temp_dir().join(format!("sioul-out-of-what-comes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        set_field(&path, "local/bins", "what_comes", "no").unwrap();
+        assert!(set_field(&path, "local/bins", "what_comes", "yes").is_err());
+        let config = Config::load(&path).unwrap();
+        assert_eq!(out_of_what_comes(&config), BTreeSet::from(["local/bins".to_string()]));
+        let bins = agenda_of(&collection("local", "bins", &["VEVENT"]), &config);
+        let home = agenda_of(&collection("local", "home", &["VEVENT"]), &config);
+        assert!(!bins.in_what_comes && home.in_what_comes);
+        let (hours, kept, now) = (Hours { set: false, work: false, until: None }, BTreeSet::new(), 0);
+        let agendas = [bins, home];
+        assert_eq!(hidden(&agendas, hours, None, &kept, now), BTreeSet::from(["local/bins".to_string()]), "What comes");
+        assert!(hidden_by_hand_with_set(&agendas, hours, None, &kept, now).is_empty(), "the Day, the Week, the Month");
+        let ticked = turned(None, &agendas, &["local/bins".to_string()], true, hours, &kept, now).unwrap();
+        assert!(hidden(&agendas, hours, Some(&ticked), &kept, now).is_empty(), "ticked, it shows");
+        assert!(turned(Some(&ticked), &agendas, &["local/bins".to_string()], false, hours, &kept, now).is_none(), "unticked, back to its default");
+        set_field(&path, "local/bins", "what_comes", "").unwrap();
+        assert!(out_of_what_comes(&Config::load(&path).unwrap()).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

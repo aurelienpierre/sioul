@@ -29,6 +29,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Earlier versions of what is sealed**: listed in the window, read, and put back with one press ([Settings](settings.md#sealing)). Tried with stand-ins only.
 - **A payment in another currency**: what it came to in your books' currency is said in the window ([Time and invoices](time.md#paid-and-credit-notes)).
 - **A project's own models of task** changed where a rule names one, under **This model of task** ([Projects](projects.md)).
+- **An agenda left out of What comes**, by a switch in its card; the bins' collections start so ([Agenda](agenda.md)). Tried with stand-ins only.
 - **An account's servers corrected** in place, without removing the account ([First steps](first-steps.md#correct-servers)). Tried with stand-ins only.
 - **What still waits from your other devices**, in Settings ▸ Sharing: how many files, their size, since when ([Several devices](sharing.md)). Tried with stand-ins only.
 - **The overview of Budgets scrolls again**: in 0.7.0 and 0.7.1, what is under the first screen can't be reached. The lists of Budgets and the Porch's calls and texts also stay where you were when a line changes. Tried with stand-ins only.

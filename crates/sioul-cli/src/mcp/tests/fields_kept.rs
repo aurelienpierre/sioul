@@ -754,7 +754,7 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     };
     let update = |path: &std::path::Path, fields: &Value| update_at(&place, path, fields);
     // A child's agenda and the child it names, in one change, as Agenda ⚙'s card says them.
-    let own = json!({ "whose": "child", "person": "sioul:person/p-tilda", "area": "admin", "reaches": "outside-work", "access": "read", "titles": "shown", "plan": "no", "busy_time": "no" });
+    let own = json!({ "whose": "child", "person": "sioul:person/p-tilda", "area": "admin", "reaches": "outside-work", "access": "read", "titles": "shown", "plan": "no", "what_comes": "no", "busy_time": "no" });
     update(&path, &own).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
     // The other parent by a name the household has already (the window finds that person, or makes one).
