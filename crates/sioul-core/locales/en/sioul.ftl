@@ -4470,6 +4470,12 @@ take-meal-with = With a meal
 take-meal-after = After a meal
 take-meal-none = At a set time
 take-meal-off = { $meal } not today
+# A take tied to a meal, said in a medicine's line and in a dose's row.
+take-tie-before = Before: { $meal }
+take-tie-before-min = { $minutes } min before: { $meal }
+take-tie-with = With: { $meal }
+take-tie-after = After: { $meal }
+take-tie-after-min = { $minutes } min after: { $meal }
 medicine-needs-prescription = Needs a prescription to be bought
 medicine-ahead = Keep ahead
 health-read-box = Read a box

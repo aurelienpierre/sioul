@@ -1035,7 +1035,16 @@ pub(crate) fn card(shared: &Shared, asked: &str) -> String {
             record[sheets::CURRENCY] = json!(crate::invoices::rate_currency(&client, &crate::work::loaded(shared).contacts));
         }
         let options = options(shared, sheet, &record);
-        Ok(json!({ "kind": kind, "id": id, "uri": uri(kind, id), "title": title_of(sheet, &record), "sheet": sheet.view(tr(), false), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": false }))
+        let mut table = sheet.view(tr(), false);
+        // A medicine's boxes (a supply of the health list) show neither prices nor a project,
+        // and « Par boîte » is its block's own field (`SupplyBlock.qml`): those left out of its
+        // card's table, the record as it is.
+        if kind == "supply" && crate::supplies::of_health(id)
+            && let Some(spots) = table["spots"].as_array_mut()
+        {
+            spots.retain(|spot| !matches!(spot["field"].as_str().unwrap_or_default(), "buy" | "buy_vat" | "sell" | "project" | "per_pack"));
+        }
+        Ok(json!({ "kind": kind, "id": id, "uri": uri(kind, id), "title": title_of(sheet, &record), "sheet": table, "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": false }))
     });
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "id": id, "problem": problem })).to_string()
 }

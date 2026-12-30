@@ -38,6 +38,12 @@ pub(crate) fn needs() -> sioul_core::needs::Needs {
     load().needs
 }
 
+/// The health file as the doses read it (`load`), for the medicines' stock
+/// (`supplies`, `healthsupplies`).
+pub(crate) fn read() -> Health {
+    load()
+}
+
 /// The health file, and whether it is there but could not be read. A file
 /// that reads is kept beside it as last read (`health.toml.last-read`,
 /// written when it changed); one that does not read gives that copy
@@ -475,11 +481,210 @@ struct MedicineRow {
     usual: String,
     /// Its takes at set times each day, in time order, for its form: each
     /// take's own amount only when it differs from `usual` ("" otherwise).
+    #[serde(skip)]
     takes: Vec<Take>,
+    /// `takes` as the forms read them: each with its tie to a meal, when it has one.
+    #[serde(rename = "takes")]
+    takes_tied: Vec<TakeRow>,
     /// "until Monday 26 October"; "" for as long as it goes.
     ends: String,
     /// Paused, or past its last day: listed all the same, quieter.
     quiet: bool,
+    /// Its stock, when a supply of the health list follows it: the supply's
+    /// id and « 42 comprimés · 42 prises · jusqu’au 14 février ».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stock: Option<StockLine>,
+    /// The times of ties whose take is no longer there ("07:30"): said in its form.
+    ties_lost: Vec<String>,
+    /// Minutes between two reminders of a dose not answered, its own: 15, 30, 0 (once); none: as the others.
+    repeat: Option<u32>,
+    /// It needs a prescription to be bought, as read (her word, else whether
+    /// one is tied to it), and whether that is her word.
+    needs_prescription: bool,
+    needs_prescription_said: bool,
+    /// Days of stock kept at home beyond the errand's own.
+    ahead_days: u32,
+}
+
+/// A take as the forms read it: its time, its own amount, and its tie to a
+/// meal (`medicine_extras::TakeTie`: the meal's id, "" not tied; "before",
+/// "with" or "after"; the minutes counted).
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+struct TakeRow {
+    time: String,
+    amount: String,
+    meal: String,
+    when: String,
+    minutes: u32,
+}
+
+/// A medicine's stock under its line: its supply, and what is left in words.
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+struct StockLine {
+    supply: String,
+    words: String,
+}
+
+/// The medicines' boxes (the health list of supplies) and every device's
+/// movements of them, read once for a view or a minute; nothing while Health
+/// is off here, or before the first box.
+#[derive(Default)]
+pub(crate) struct Stock {
+    list: sioul_core::supplies::List,
+    latest: std::collections::BTreeMap<String, sioul_core::supplies::Move>,
+}
+
+impl Stock {
+    pub(crate) fn read() -> Stock {
+        let root = sioul_core::healthsupplies::default_root();
+        if !health_on() || !root.present_dir() {
+            return Stock::default();
+        }
+        let list = sioul_core::supplies::List::load(&root).unwrap_or_default();
+        if list.supplies.is_empty() {
+            return Stock::default();
+        }
+        let latest = sioul_core::supplies::latest(&sioul_core::supplies::read_moves(&root, &crate::supplies::device()).lines);
+        Stock { list, latest }
+    }
+
+    /// The supply that follows `medicine`, one not archived.
+    fn of(&self, medicine: &str) -> Option<&sioul_core::supplies::Supply> {
+        sioul_core::healthsupplies::of_medicine(&self.list, medicine).filter(|supply| !supply.archived)
+    }
+
+    /// What `medicine`'s line says of its stock; none when no supply follows it.
+    fn line(&self, health: &Health, medicine: &str, now: &Zoned) -> Option<StockLine> {
+        let supply = self.of(medicine)?;
+        Some(StockLine { supply: supply.id.clone(), words: sioul_core::healthsupplies::shown(health, supply, &self.latest, now, tr()).words })
+    }
+
+    /// What `medicine`'s stock holds, in units: « 41 comprimés », for a dose's row.
+    fn left(&self, medicine: &str) -> Option<String> {
+        let supply = self.of(medicine)?;
+        let units = sioul_core::supplies::stock_of(&sioul_core::supplies::lines_of(&self.latest, &supply.id));
+        Some(sioul_core::supplies::amount(units, &supply.unit, tr()))
+    }
+
+    /// The errands as the stock and the six presets make them
+    /// (`healthsupplies::errands`); `made`: whether an errand's task was made
+    /// already (the minute's loop), never for a view, so that an errand by
+    /// stock already made still shows its day.
+    fn errands(&self, health: &Health, made: &dyn Fn(&str) -> bool, now: &Zoned) -> Vec<sioul_core::health::Errand> {
+        let stocks = sioul_core::healthsupplies::stocks(health, &self.list, &self.latest, now, tr());
+        sioul_core::healthsupplies::errands(health, &health.extras, &stocks, &sioul_core::healthsupplies::Presets::of(&crate::backend::load_config()), made, now.date())
+    }
+}
+
+/// The errands a view shows: every one, made or not (`Stock::errands`).
+fn errands_shown(health: &Health, now: &Zoned) -> Vec<sioul_core::health::Errand> {
+    Stock::read().errands(health, &|_| false, now)
+}
+
+/// A take tied to a meal, in words: "With: Lunch", "30 min before: Breakfast".
+fn tie_said(when: &str, minutes: u32, meal: &str) -> String {
+    let key = match (when, minutes) {
+        (sioul_core::medicine_extras::BEFORE, 0) => "take-tie-before",
+        (sioul_core::medicine_extras::BEFORE, _) => "take-tie-before-min",
+        (sioul_core::medicine_extras::AFTER, 0) => "take-tie-after",
+        (sioul_core::medicine_extras::AFTER, _) => "take-tie-after-min",
+        _ => "take-tie-with",
+    };
+    say(key, &[("meal", meal.to_string()), ("minutes", minutes.to_string())])
+}
+
+/// What a dose's row says of the meal it follows: "With: Lunch", or "Lunch
+/// not today" when the meal is not that day (the dose is then at the meal's
+/// usual time all the same).
+fn meal_said(meal: &sioul_core::dosemeals::DoseMeal) -> String {
+    let name = block_name("meal", &meal.key, &meal.name);
+    if meal.off { say("take-meal-off", &[("meal", name)]) } else { tie_said(&meal.when, meal.minutes, &name) }
+}
+
+/// The settings' meals a take can be tied to, for the forms: each by its
+/// own id (`Needs::meal_ids`), its name as shown, and its usual start and
+/// end on the clock; none while meals are switched off.
+fn meals_offered(needs: &Needs) -> Vec<serde_json::Value> {
+    if !needs.meals_on {
+        return Vec::new();
+    }
+    needs
+        .meal_ids()
+        .into_iter()
+        .zip(&needs.meals)
+        .enumerate()
+        .map(|(index, (id, block))| {
+            let at = sioul_core::health::hhmm(&block.at).unwrap_or_default();
+            let end = at.split_once(':').and_then(|(h, m)| Some(h.parse::<u32>().ok()? * 60 + m.parse::<u32>().ok()?)).map(|start| start + block.minutes + block.after).map(|end| format!("{:02}:{:02}", end / 60 % 24, end % 60)).unwrap_or_default();
+            serde_json::json!({ "id": id, "name": block_name("meal", &format!("meal:{index}"), &block.name), "at": at, "end": end })
+        })
+        .collect()
+}
+
+/// A medicine's takes in words when one follows a meal: the tied ones by
+/// their meal ("30 min before: Breakfast"; "Lunch not today" when today's
+/// dose says so), the others by their time; each with its amount when they
+/// differ. None when no take is tied to a meal that is there: its line is
+/// then its times, as before.
+fn when_tied(health: &Health, m: &Medicine, now: &Zoned) -> Option<String> {
+    let Schedule::Day { amounts, .. } = &m.schedule else { return None };
+    let ids = health.needs.meal_ids();
+    let tie_of = |time: &str| health.extras.tie_of(&m.id, time).filter(|tie| health.needs.meals_on && ids.contains(&tie.meal));
+    let takes = m.takes();
+    if !takes.iter().any(|take| tie_of(&take.time).is_some()) {
+        return None;
+    }
+    // Today's doses of it, by their take's time on the clock: one whose meal is not today says so.
+    let midnight = now.date().to_zoned(now.time_zone().clone()).ok()?;
+    let end = midnight.checked_add(Span::new().days(1)).ok()?;
+    let today: Vec<sioul_core::health::Dose> = health.doses(&midnight.checked_sub(Span::new().hours(12)).ok()?, &end.checked_add(Span::new().hours(12)).ok()?).into_iter().filter(|d| d.medicine == m.id).collect();
+    let said: Vec<String> = takes
+        .iter()
+        .map(|take| {
+            let label = match tie_of(&take.time) {
+                Some(tie) => {
+                    let off = today.iter().find(|d| clock(d.clock(), now.time_zone()) == take.time && Timestamp::from_second(d.clock()).is_ok_and(|t| t.to_zoned(now.time_zone().clone()).date() == now.date())).and_then(|d| d.meal.as_ref()).filter(|meal| meal.off);
+                    match off {
+                        Some(meal) => meal_said(meal),
+                        None => {
+                            let index = ids.iter().position(|id| *id == tie.meal).unwrap_or(0);
+                            let name = health.needs.meals.get(index).map(|block| block_name("meal", &format!("meal:{index}"), &block.name)).unwrap_or_default();
+                            tie_said(&tie.when, u32::try_from(tie.counted()).unwrap_or(0), &name)
+                        }
+                    }
+                }
+                None => take.time.clone(),
+            };
+            if amounts.is_empty() || take.amount.is_empty() { label } else { format!("{label} · {}", take.amount) }
+        })
+        .collect();
+    Some(said.join(if amounts.is_empty() { "  ·  " } else { ", " }))
+}
+
+/// `medicine_row` with what the medicines' settings say of it (its takes'
+/// ties, its repeat, its prescription's need, the days kept ahead) and its
+/// stock's line.
+fn medicine_row_in(health: &Health, stock: &Stock, m: &Medicine, now: &Zoned) -> MedicineRow {
+    let mut row = medicine_row(m, now.date());
+    let extras = &health.extras;
+    for take in &mut row.takes_tied {
+        if let Some(tie) = extras.medicine.get(&m.id).and_then(|e| e.take.get(&take.time)) {
+            take.meal = tie.meal.clone();
+            take.when = tie.when.clone();
+            take.minutes = tie.minutes;
+        }
+    }
+    if let Some(when) = when_tied(health, m, now) {
+        row.line = [row.precise.clone(), when.clone(), row.amount.clone()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ");
+        row.when = when;
+    }
+    row.ties_lost = extras.ties_adrift(m);
+    row.repeat = extras.medicine.get(&m.id).and_then(|e| e.repeat).map(sioul_core::medicine_extras::repeat_read);
+    row.needs_prescription = extras.needs_prescription(m);
+    row.needs_prescription_said = extras.needs_prescription_said(&m.id);
+    row.ahead_days = extras.ahead_days(&m.id);
+    row.stock = stock.line(health, &m.id, now);
+    row
 }
 
 /// What a medicine says of its takes: each with its amount when they differ
@@ -502,11 +707,18 @@ fn medicine_row(m: &Medicine, today: Date) -> MedicineRow {
         line: [m.precise(), when.clone(), amount.clone()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · "),
         when,
         amount,
+        takes_tied: m.takes().into_iter().map(|t| TakeRow { amount: if t.amount == usual { String::new() } else { t.amount }, time: t.time, ..TakeRow::default() }).collect(),
         takes: m.takes().into_iter().map(|t| Take { amount: if t.amount == usual { String::new() } else { t.amount }, time: t.time }).collect(),
         usual,
         ends: m.until.map(|day| say("health-until", &[("day", tr().day_in(day, today))])).unwrap_or_default(),
         quiet: m.paused || m.until.is_some_and(|day| day < today),
         medicine: m.clone(),
+        stock: None,
+        ties_lost: Vec::new(),
+        repeat: None,
+        needs_prescription: m.prescription.is_some(),
+        needs_prescription_said: false,
+        ahead_days: 0,
     }
 }
 
@@ -548,8 +760,8 @@ fn paper_of(p: &Prescription, wallet: Option<&sioul_core::papers::Wallet>) -> (S
 }
 
 /// The medicines, in the order they were added (a row keeps its place).
-fn medicine_rows(health: &Health, today: Date) -> Vec<MedicineRow> {
-    health.medicines.iter().map(|m| medicine_row(m, today)).collect()
+fn medicine_rows(health: &Health, stock: &Stock, now: &Zoned) -> Vec<MedicineRow> {
+    health.medicines.iter().map(|m| medicine_row_in(health, stock, m, now)).collect()
 }
 
 /// What comes for a prescription, on a day.
@@ -578,8 +790,11 @@ fn coming(errands: &[sioul_core::health::Errand], p: &Prescription, today: Date)
 /// A prescription's coming visits in Health's words ("pharmacy from Friday
 /// 30 October", "renew by Sunday 31 January"): its dated card's lines (the
 /// unified agenda, part 4), as Health's list says them.
+///
+/// The first pharmacy day is the stock's when one is counted
+/// (`errands_shown`).
 pub(crate) fn prescription_next(health: &Health, p: &Prescription, today: Date) -> Vec<String> {
-    coming(&health.errands(), p, today)
+    coming(&errands_shown(health, &Zoned::now()), p, today)
         .into_iter()
         .map(|(what, day)| {
             let day = [("day", tr().day_in(day, today))];
@@ -606,8 +821,9 @@ fn covered(health: &Health, p: &Prescription) -> Vec<String> {
 }
 
 /// The prescriptions, in the order they were added, as the page lists them.
-fn prescription_rows(health: &Health, today: Date) -> Vec<PrescriptionRow> {
-    let errands = health.errands();
+fn prescription_rows(health: &Health, stock: &Stock, now: &Zoned) -> Vec<PrescriptionRow> {
+    let today = now.date();
+    let errands = stock.errands(health, &|_| false, now);
     // Read only when a prescription names a paper.
     let wallet = health.prescriptions.iter().any(|p| !p.paper.is_empty()).then(crate::papers::wallet).and_then(Result::ok);
     health
@@ -615,7 +831,7 @@ fn prescription_rows(health: &Health, today: Date) -> Vec<PrescriptionRow> {
         .iter()
         .map(|p| {
             let precise = tied(health, p).any(|m| !m.generic.trim().is_empty() || !m.strength.trim().is_empty());
-            let lines = if precise { tied(health, p).map(|m| medicine_row(m, today).line).collect() } else { Vec::new() };
+            let lines = if precise { tied(health, p).map(|m| medicine_row_in(health, stock, m, now).line).collect() } else { Vec::new() };
             let covers = if precise { Vec::new() } else { covered(health, p) };
             let (paper_title, paper_file) = paper_of(p, wallet.as_ref());
             PrescriptionRow {
@@ -635,7 +851,7 @@ fn prescription_rows(health: &Health, today: Date) -> Vec<PrescriptionRow> {
                     .collect(),
                 covers: if covers.is_empty() { String::new() } else { say("health-covers", &[("names", listed(&covers))]) },
                 fetched_today: p.last_refill == Some(today),
-                medicines: tied(health, p).map(|m| medicine_row(m, today)).collect(),
+                medicines: tied(health, p).map(|m| medicine_row_in(health, stock, m, now)).collect(),
                 prescription: p.clone(),
             }
         })
@@ -669,6 +885,25 @@ struct PageView {
     /// The medicines and the prescriptions: content of the page, changed there (their forms read them).
     medicines: Vec<MedicineRow>,
     prescriptions: Vec<PrescriptionRow>,
+    /// The settings' meals a take can be tied to (`meals_offered`); none while meals are off.
+    meals: Vec<serde_json::Value>,
+    /// The medicines' settings are kept by this version (`health-medicines.toml`);
+    /// `waiting`: they have not joined your other devices yet (`extras_waiting`).
+    medicine_extras: serde_json::Value,
+}
+
+/// Whether the medicines' settings wait to travel: another device counts
+/// for the doses and its entry, as last read here, does not say that its
+/// Sioul reads them (`share::medicines_read`); until every one does, each
+/// device keeps its own. Read from what this device knows of the others,
+/// the sharing's own gate being its memory's.
+fn extras_waiting() -> bool {
+    let now = Timestamp::now().as_second();
+    let peers = Peers::load(&Peers::path(&sioul_core::config::state_dir()));
+    peers.peers.values().any(|seen| {
+        let counts = sioul_core::health::counts(&seen.peer, now) && !(seen.peer.forgotten || seen.forgotten.is_some());
+        counts && !seen.entry.as_ref().is_some_and(|entry| entry.reads.get(sioul_sync::share::MEDICINE_EXTRAS_READS).is_some_and(|read| *read >= sioul_sync::share::MEDICINE_EXTRAS_SHARED))
+    })
 }
 
 /// The page's settings (⚙), what is set once: the pauses, where the errands
@@ -848,6 +1083,7 @@ fn page_of(reads: &Reads, waiting: &Waiting) -> String {
     let shown = SHOWN.lock().ok().and_then(|s| *s).unwrap_or(now.date());
     let week = week_view(&health, state, records, knowledge, shown, &now, waiting);
     let needs = &health.needs;
+    let stock = Stock::read();
     json(&PageView {
         any: unreadable || needs.meals_on || needs.naps_on || needs.sleep_on || !health.medicines.is_empty() || week.days.iter().any(|d| !d.items.is_empty()),
         sleep_noted: crate::sleepnoted::any(),
@@ -867,8 +1103,10 @@ fn page_of(reads: &Reads, waiting: &Waiting) -> String {
         .collect::<Vec<_>>()
         .join(" "),
         later: needs.later,
-        medicines: medicine_rows(&health, now.date()),
-        prescriptions: prescription_rows(&health, now.date()),
+        medicines: medicine_rows(&health, &stock, &now),
+        prescriptions: prescription_rows(&health, &stock, &now),
+        meals: meals_offered(needs),
+        medicine_extras: serde_json::json!({ "waiting": extras_waiting() }),
     })
 }
 
@@ -994,7 +1232,15 @@ fn week_view(health: &Health, state: &HealthState, records: &DoseRecords, knowle
     // while nothing was written since (`work::held_by_plan`); else from the
     // week's one read (`week_read`), never a read a day (review of 1880bce, M5).
     let held = |date: Date| crate::work::held_by_plan(date, now).unwrap_or_else(|| crate::work::held_from(date, now, events.clone()));
-    let days: Vec<DayView> = (0..7).filter_map(|n| monday.checked_add(Span::new().days(n)).ok()).map(|date| day_view(health, state, records, knowledge, &days, &Around { events: &events, held: &|| held(date), tonight: true }, date, now)).collect();
+    let mut days: Vec<DayView> = (0..7).filter_map(|n| monday.checked_add(Span::new().days(n)).ok()).map(|date| day_view(health, state, records, knowledge, &days, &Around { events: &events, held: &|| held(date), tonight: true }, date, now)).collect();
+    // Each day's errands in words, as the stock and the presets make them, read once for the week.
+    for errand in errands_shown(health, now) {
+        let day = errand.day.to_string();
+        if let Some(view) = days.iter_mut().find(|view| view.date == day) {
+            let what = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
+            view.lines.push(say("health-errand-day", &[("what", what)]));
+        }
+    }
     WeekView { monday: monday.to_string(), today: now.date().to_string(), days }
 }
 
@@ -1193,15 +1439,11 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
         items.push((minute(due), item));
     }
     items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| (a.1.kind == "dose").cmp(&(b.1.kind == "dose"))));
-    // Whole days and errands in words.
+    // Whole days in words (the week adds its errands: `week_view`).
     let mut lines = Vec::new();
     // Never another person's whole day (their day off, their "Unavailable"): not your day.
     for event in around.events.iter().filter(|e| !e.cancelled && e.all_day && !e.another_persons() && e.end > start && e.start < next) {
         lines.push(say("day-all-day", &[("what", event.summary.clone())]));
-    }
-    for errand in health.errands().into_iter().filter(|e| e.day == date) {
-        let what = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
-        lines.push(say("health-errand-day", &[("what", what)]));
     }
     DayView {
         date: date.to_string(),
