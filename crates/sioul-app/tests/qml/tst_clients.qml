@@ -374,6 +374,16 @@ Item {
         }
 
         // Let go and made again (PageKeeper.qml): the client open, the tab and the words given back.
+        // Alone, the head stands over its list, in the page's column; beside a client open, it takes its side.
+        function test_the_head_lines_up_with_its_list() {
+            const page = made()
+            page.tab = "all"
+            const left = item => item.mapToItem(page, 0, 0).x
+            tryVerify(() => Math.abs(left(one(page, "clientsHead")) - left(all(page, "clientsRow")[0])) <= 1, 2000, "the head over the list")
+            verify(one(page, "clientsHead").width <= 720)
+            page.open("c-1")
+            tryVerify(() => left(one(page, "clientsHead")) < 40, 2000, "at the left, the client beside it")
+        }
         function test_the_page_comes_back_as_it_was() {
             const page = made()
             page.tab = "all"

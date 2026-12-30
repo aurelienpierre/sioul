@@ -449,6 +449,9 @@ Item {
             Layout.fillHeight: true
             Layout.fillWidth: page.window.compact || page.openId === ""
             Layout.preferredWidth: 320
+            // Alone, the head stands over its list, both in the page's column (PageColumn.qml).
+            Layout.maximumWidth: page.window.compact || page.openId !== "" ? Number.POSITIVE_INFINITY : page.theme.readable
+            Layout.alignment: Qt.AlignHCenter
             spacing: 8
 
             ViewHead {
