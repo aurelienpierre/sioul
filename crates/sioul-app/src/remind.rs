@@ -268,10 +268,11 @@ fn own_choices_with(tr: &sioul_core::i18n::Translator, current: &[sioul_core::ow
 }
 
 /// An event's reminder before it, as its details say it (AgendaPage.qml),
-/// the occurrence starting at `start`: {line, remind, writable, free}:
+/// the occurrence starting at `start`: {line, remind, writable, free, more}:
 /// "Reminder: 13:15" (with its day when another), or "No reminder before
 /// it"; its own choice; whether it can be changed here; whether it leaves
-/// you free, when "As usual" gives none. "" when the event is not found.
+/// you free, when "As usual" gives none; whether further ones were set by
+/// hand, or it rings (the small bell on its time). "" when the event is not found.
 pub(crate) fn of_event(key: &str, start: i64) -> String {
     let Some(path) = crate::pim::ours(key) else { return String::new() };
     let Some(calendar) = crate::pim::collection_of(&path) else { return String::new() };
@@ -295,7 +296,7 @@ pub(crate) fn of_event(key: &str, start: i64) -> String {
         }
         None => tr().text("event-reminds-none", None),
     };
-    serde_json::json!({ "line": line, "remind": remind_word(&event.remind), "writable": !calendar.read_only, "free": reminders::leaves_free(event) }).to_string()
+    serde_json::json!({ "line": line, "remind": remind_word(&event.remind), "writable": !calendar.read_only, "free": reminders::leaves_free(event), "more": event.remind_rings || !event.also.is_empty() }).to_string()
 }
 
 /// Said once on each device, at the first start of a Sioul that has them

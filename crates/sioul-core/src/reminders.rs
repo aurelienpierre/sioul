@@ -117,6 +117,48 @@ impl Remind {
     }
 }
 
+/// Another program's alarm on an event or a task, as its card shows it: a
+/// grey chip, whose ✕ takes it off (`EventEdit::alarms_off`, `TaskEdit::alarms_off`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct AlarmSaid {
+    pub label: String,
+    /// What names it for the taking off: seconds from the event's start, or the task's instant.
+    pub at: i64,
+}
+
+/// An event's alarms in words, from its start: "15 minutes before", "2 hours
+/// before", "1 day before", "at its start", "10 minutes after its start".
+pub fn event_alarms_said(tr: &Translator, offsets: &[i64]) -> Vec<AlarmSaid> {
+    let lead = |seconds: i64| {
+        let minutes = seconds.unsigned_abs() / 60;
+        let mut args = crate::i18n::args();
+        if minutes >= 1440 && minutes % 1440 == 0 {
+            args.set("count", minutes / 1440);
+            tr.text("other-alarm-days", Some(&args))
+        } else if minutes > 120 && minutes % 60 == 0 {
+            args.set("count", minutes / 60);
+            tr.text("other-alarm-hours", Some(&args))
+        } else {
+            lead_text(tr, u32::try_from(minutes).unwrap_or(u32::MAX))
+        }
+    };
+    let said = |at: i64| {
+        let mut args = crate::i18n::args();
+        // Within its first minute, either side: at its start.
+        if at.unsigned_abs() < 60 {
+            return tr.text("other-alarm-start", None);
+        }
+        args.set("lead", lead(at));
+        tr.text(if at < 0 { "event-remind-before" } else { "other-alarm-after" }, Some(&args))
+    };
+    offsets.iter().map(|at| AlarmSaid { label: said(*at), at: *at }).collect()
+}
+
+/// A task's alarms in words, each by its day and time.
+pub fn task_alarms_said(tr: &Translator, instants: &[i64], zone: &jiff::tz::TimeZone) -> Vec<AlarmSaid> {
+    instants.iter().filter_map(|at| jiff::Timestamp::from_second(*at).ok().map(|t| AlarmSaid { label: tr.date(&t.to_zoned(zone.clone()), true), at: *at })).collect()
+}
+
 /// A reminder's time before, in words: "15 minutes", "1 hour", "none".
 pub fn lead_text(tr: &Translator, minutes: u32) -> String {
     let mut args = crate::i18n::args();
@@ -3404,4 +3446,16 @@ mod tests {
         assert_eq!(keys(&Features::only(&[Feature::Invoices])), ["asked:t", "wait:t", "invoice:F1", "own:e"]);
     }
 
+
+    /// Another program's alarm in words: before, at and after an event's
+    /// start; a task's by its day and time.
+    #[test]
+    fn another_program_s_alarm_is_said() {
+        let fr = Translator::new("fr");
+        let said: Vec<String> = event_alarms_said(&fr, &[-172_800, -86_400, -10_800, -3_600, -900, 0, 600]).into_iter().map(|a| a.label).collect();
+        assert_eq!(said, ["2 jours avant", "1 jour avant", "3 heures avant", "1 heure avant", "15 minutes avant", "au début", "10 minutes après le début"]);
+        let task = task_alarms_said(&fr, &[1_792_000_000], &jiff::tz::TimeZone::UTC);
+        assert_eq!((task.len(), task[0].at), (1, 1_792_000_000));
+        assert!(!task[0].label.is_empty());
+    }
 }

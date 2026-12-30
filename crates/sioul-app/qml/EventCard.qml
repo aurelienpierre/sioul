@@ -1068,7 +1068,7 @@ CardFrame {
 
         // Its time's pills: their own row on a computer, the first row's flow on a phone.
         timeParts: [
-            // Its time; a small bell when its reminder is not the usual one.
+            // Its time; a small bell when its reminder is not the usual one, or not its only one.
             Pill {
                 id: whenPill
 
@@ -1079,7 +1079,7 @@ CardFrame {
                 wordsWidth: card.width - 3 * card.pad - 60
                 readOnly: !card.timed && !card.organized
                 iconName: "view-calendar-day"
-                endIcon: (card.reminder.remind || "") !== "" ? "notification-active" : ""
+                endIcon: (card.reminder.remind || "") !== "" || card.reminder.more === true ? "notification-active" : ""
                 word: card.there ? card.event.when_pill || card.event.when : ""
                 // You in two places, or too close to another (several agendas): one sentence each in
                 // its time's editor, where it is moved, and to a screen reader here; no notice row on a

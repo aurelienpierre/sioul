@@ -82,6 +82,8 @@ pub fn event_of(task: &Task, time: Option<(i64, i64)>, today: Date, zone: &TimeZ
         // Its own reminders set by hand go along (the format review's M1).
         remind_rings: None,
         also_remind: Some(task.also_remind.clone()).filter(|list| !list.is_empty()),
+        // A new event has no other program's alarm to take off.
+        alarms_off: Vec::new(),
     }
 }
 

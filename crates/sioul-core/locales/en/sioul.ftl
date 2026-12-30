@@ -6013,6 +6013,18 @@ own-remind-days-before = { $days ->
     }
 own-remind-leave = when it is time to leave
 own-remind-rings = { $what } · rings
+other-alarm-days = { $count ->
+        [one] 1 day
+       *[other] { $count } days
+    }
+other-alarm-hours = { $count ->
+        [one] 1 hour
+       *[other] { $count } hours
+    }
+other-alarm-start = at the start
+other-alarm-after = { $lead } after the start
+other-alarm = Set by another program
+other-alarm-remove = Remove this alarm
 own-remind-add = Add a reminder
 own-remind-ring = Ring
 event-reminds = Reminder: { $when }

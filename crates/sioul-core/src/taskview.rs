@@ -1798,6 +1798,9 @@ pub struct DetailView {
     pub meaning_now: String,
     /// The long version holds today (`Task::long_for`): what the length pill says.
     pub long_now: bool,
+    /// Other programs' alarms on it (`Task::alarms`), in words, for the grey
+    /// chips beside its own reminders.
+    pub alarms: Vec<crate::reminders::AlarmSaid>,
     /// What waits of a routine whose undone turns add up, as its length pill
     /// says it (chores-routines §4.6, R6): « 10 min » on its own day, then
     /// « environ 30 min »; "" for any other task (`amount::of`, the minutes
@@ -2223,6 +2226,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
         long_now: task.long_for(cx.today),
+        alarms: crate::reminders::task_alarms_said(cx.tr, &task.alarms, &crate::zone::current()),
         amount_said,
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
         worked: crate::turns::worked_on_turn(task, cx.spent.get(&task.uid).copied().unwrap_or(0)),

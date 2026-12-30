@@ -405,25 +405,80 @@ fn people(component: &ICalendarComponent) -> (String, Vec<Attendee>) {
 /// An event's alarms, in seconds from its start (`length` turns those set from
 /// its end); one set at a fixed time counts only for an event that does not repeat.
 fn alarms_of(ical: &ICalendar, component: &ICalendarComponent, start: i64, length: i64) -> Vec<i64> {
+    let mut out: Vec<i64> = alarm_offsets(ical, component, start, length).into_iter().flatten().collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// `alarms_of`'s, one entry per VALARM in the file's order: none for one that does not count.
+fn alarm_offsets(ical: &ICalendar, component: &ICalendarComponent, start: i64, length: i64) -> Vec<Option<i64>> {
     let mut out = Vec::new();
     for child in component.component_ids.iter().filter_map(|id| ical.components.get(*id as usize)) {
         if child.component_type != ICalendarComponentType::VAlarm {
             continue;
         }
-        let Some(trigger) = child.property(&ICalendarProperty::Trigger) else { continue };
+        let Some(trigger) = child.property(&ICalendarProperty::Trigger) else {
+            out.push(None);
+            continue;
+        };
         let from_end = trigger.params.iter().any(|p| matches!(p.value, ICalendarParameterValue::Related(calcard::icalendar::ICalendarRelated::End)));
-        match trigger.values.first() {
-            Some(ICalendarValue::Duration(duration)) => out.push(duration.as_seconds() + if from_end { length } else { 0 }),
-            Some(ICalendarValue::PartialDateTime(at)) if !component.is_recurrent_or_override() => {
-                if let Some(at) = at.to_timestamp() {
-                    out.push(at - start);
-                }
-            }
-            _ => {}
-        }
+        out.push(match trigger.values.first() {
+            Some(ICalendarValue::Duration(duration)) => Some(duration.as_seconds() + if from_end { length } else { 0 }),
+            Some(ICalendarValue::PartialDateTime(at)) if !component.is_recurrent_or_override() => at.to_timestamp().map(|at| at - start),
+            _ => None,
+        });
     }
+    out
+}
+
+/// The alarms of an event's main VEVENT, one entry per VALARM in the file's
+/// order, in seconds from its first time's start (`alarm_offsets`).
+fn main_alarms(text: &str, zone: &TimeZone) -> Vec<Option<i64>> {
+    let Some(ical) = parse(&for_expansion(text)) else { return Vec::new() };
+    let Some((index, main)) = ical.components.iter().enumerate().find(|(_, c)| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none()) else { return Vec::new() };
+    let Some(first) = ical.expand_dates(calcard_zone(zone), FIRST_LOOKED_AT).events.into_iter().find(|e| e.comp_id as usize == index) else { return Vec::new() };
+    let start = first.start.timestamp();
+    let length = match first.end {
+        TimeOrDelta::Time(end) => end.timestamp() - start,
+        TimeOrDelta::Delta(delta) => delta.num_seconds(),
+    };
+    alarm_offsets(&ical, main, start, length)
+}
+
+/// Other programs' alarms on an event (its main VEVENT's `VALARM`s), in
+/// seconds from its start, for its form (`EventEdit::alarms_off`).
+pub fn alarms_of_text(text: &str, zone: &TimeZone) -> Vec<i64> {
+    let mut out: Vec<i64> = main_alarms(text, zone).into_iter().flatten().collect();
     out.sort_unstable();
     out.dedup();
+    out
+}
+
+/// An event's lines without its VALARMs whose place among them `off` names.
+fn without_these_alarms(event: Vec<String>, off: &[usize]) -> Vec<String> {
+    let (mut depth, mut nth, mut dropping) = (0usize, 0usize, false);
+    let mut out = Vec::with_capacity(event.len());
+    for (i, line) in event.into_iter().enumerate() {
+        let name = lines::name(&line);
+        // Its own BEGIN:VEVENT, the first line, opens nothing nested.
+        if i > 0 && name == "BEGIN" {
+            if depth == 0 && lines::value(&line).trim().eq_ignore_ascii_case("VALARM") {
+                dropping = off.contains(&nth);
+                nth += 1;
+            }
+            depth += 1;
+        }
+        if !dropping {
+            out.push(line);
+        }
+        if name == "END" && depth > 0 {
+            depth -= 1;
+            if depth == 0 {
+                dropping = false;
+            }
+        }
+    }
     out
 }
 
@@ -2115,6 +2170,11 @@ pub struct EventEdit {
     /// never wiped; an empty list takes them all off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub also_remind: Option<Vec<crate::ownremind::Own>>,
+    /// Other programs' alarms (`VALARM`) taken off with ✕, each by its seconds from the start,
+    /// as `alarms_of_text` gives it: never read back, and one the file no longer holds
+    /// at that time takes nothing off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alarms_off: Vec<i64>,
 }
 
 /// Busy or free as an event's main VEVENT says it (its TRANSP); none when it
@@ -2360,6 +2420,7 @@ pub fn edit_of_text(text: &str, zone: &TimeZone) -> Option<EventEdit> {
         for_you: crate::for_you::marked(&text_of(master, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
         remind_rings: Some(rings),
         also_remind: Some(also),
+        alarms_off: Vec::new(),
     })
 }
 
@@ -3056,6 +3117,8 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
     // Your own reminders unsaid (an older window, an agent that does not name them): as the file says them.
     let remind_rings = edit.remind_rings.or_else(|| before.as_ref().and_then(|b| b.remind_rings));
     let also_remind = edit.also_remind.clone().or_else(|| before.as_ref().and_then(|b| b.also_remind.clone()));
+    // Another program's alarms taken off, those the file still holds at that time, by their place among them.
+    let off: Vec<usize> = if edit.alarms_off.is_empty() { Vec::new() } else { main_alarms(text, &zone).iter().enumerate().filter(|(_, at)| at.is_some_and(|at| edit.alarms_off.contains(&at))).map(|(nth, _)| nth).collect() };
     // Its place unsaid: as the file has it. New words with the same pointer name another
     // place now: the pointer goes (a form that knows nothing of pointers keeps none that no longer holds).
     let was = before.as_ref().and_then(|b| b.place.clone());
@@ -3065,9 +3128,9 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
     };
     let moved = before.as_ref().is_some_and(|b| !same_field(&b.location, &edit.location));
     let place = if moved && place == was { None } else { place };
-    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, remind_rings, also_remind, place, ..edit.clone() });
+    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, remind_rings, also_remind, place, alarms_off: Vec::new(), ..edit.clone() });
     // Nothing changed: nothing is written, not even the stamps.
-    if before.as_ref() == Some(edit) {
+    if before.as_ref() == Some(edit) && off.is_empty() {
         return Ok(text.to_string());
     }
     let times_changed = before.as_ref().is_none_or(|b| (&b.start, &b.end, b.all_day, b.clock.trim()) != (&edit.start, &edit.end, edit.all_day, edit.clock.trim()));
@@ -3098,7 +3161,7 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
         None => Changed::ALL,
     };
     // Nothing changed but how the form gives text back: nothing is written, not even the stamps (N2).
-    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.also || changed.geo || changed.transp || changed.for_you) {
+    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.also || changed.geo || changed.transp || changed.for_you) && off.is_empty() {
         return Ok(text.to_string());
     }
     // Its place changed without a point: written with none.
@@ -3168,6 +3231,9 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
                 continue;
             }
             let sequence = event.iter().find(|l| lines::name(l) == "SEQUENCE").and_then(|l| lines::value(l).trim().parse::<u32>().ok()).unwrap_or(0);
+            if !off.is_empty() {
+                event = without_these_alarms(std::mem::take(&mut event), &off);
+            }
             // A further reminder this Sioul does not understand (a newer one's) is kept as it is.
             let mut kept: Vec<String> = event.drain(..).filter(|l| !rewritten(&lines::name(l)) || (lines::name(l) == crate::ownremind::ALSO_REMIND && !crate::ownremind::understood(l))).collect();
             let at = kept.iter().position(|l| lines::name(l) == "BEGIN" && lines::value(l).trim().eq_ignore_ascii_case("VALARM")).unwrap_or(kept.len());
@@ -5906,6 +5972,27 @@ mod tests {
         use crate::ownremind::{Own, When};
         use crate::reminders::How;
         assert_eq!(found[0].also, [Own { when: When::Before { minutes: 60 }, how: How::Tell }, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring }]);
+    }
+
+    /// Another program's alarm taken off with ✕: that one alone, in the main
+    /// event; the changed occurrences', and those said at another time, stay;
+    /// an alarm not there takes nothing off.
+    #[test]
+    fn another_program_s_alarm_is_taken_off_alone() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e1\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Choir\r\nSEQUENCE:3\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;RELATED=END:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:e1\r\nRECURRENCE-ID:20261021T080000Z\r\nDTSTART:20261021T100000Z\r\nDTEND:20261021T110000Z\r\nSUMMARY:Choir\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert_eq!(alarms_of_text(text, &zone), [-900, 3000]);
+        let before = edit_of_text(text, &zone).unwrap();
+        let off = apply(text, &EventEdit { alarms_off: vec![-900], ..before.clone() }, &zone).unwrap();
+        assert_eq!(alarms_of_text(&off, &zone), [3000], "{off}");
+        assert_eq!((off.matches("BEGIN:VALARM").count(), off.matches("END:VALARM").count()), (2, 2), "the changed time's stays: {off}");
+        assert!(off.contains("SEQUENCE:3") && off.contains("RRULE:FREQ=WEEKLY") && off.contains("ACTION:AUDIO"), "{off}");
+        assert_eq!(edit_of_text(&off, &zone).unwrap(), before, "nothing else changed");
+        assert_eq!(apply(text, &EventEdit { alarms_off: vec![-600], ..before.clone() }, &zone).unwrap(), text, "not there: nothing changes");
+        let both = apply(text, &EventEdit { title: "Choir, late".into(), alarms_off: vec![-900, 3000], ..before.clone() }, &zone).unwrap();
+        assert!(both.contains("SUMMARY:Choir\\, late") && alarms_of_text(&both, &zone).is_empty(), "{both}");
+        let renamed = apply(text, &EventEdit { title: "Choir, late".into(), ..before }, &zone).unwrap();
+        assert_eq!(alarms_of_text(&renamed, &zone), [-900, 3000], "kept through any other change");
     }
 
     /// Your own reminders written by the form or an agent (step 6): its

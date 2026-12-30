@@ -200,6 +200,9 @@ SafeDialog {
     // reminders"), each a chip on the same line; kept until Save.
     property bool remindRings: false
     property var alsoRemind: []
+    // Other programs' alarms on it ({label, at}), and those taken off with ✕, until Save.
+    property var alarms: []
+    property var alarmsOff: []
     readonly property var ownSaid: JSON.parse(dialog.sioul.ownReminderChoices(JSON.stringify(dialog.alsoRemind), !allDay.checked) || "{}")
 
     // A further reminder's how changed, or one added or taken off.
@@ -363,11 +366,14 @@ SafeDialog {
         dialog.zoneName = dialog.sioul.zoneName()
         dialog.clock = ""
         dialog.clockOther = false
+        dialog.alarms = []
+        dialog.alarmsOff = []
         if (key) {
             const found = JSON.parse(dialog.sioul.eventForm(key) || "null")
             if (!found)
                 return
             const e = found.edit
+            dialog.alarms = found.alarms || []
             dialog.countSaid = found.count_said || ""
             title.text = e.title
             place.text = e.location
@@ -610,6 +616,7 @@ SafeDialog {
             // A meeting with others keeps them as its file has them (null: unsaid, kept).
             remind_rings: dialog.withOthers ? null : dialog.remindRings,
             also_remind: dialog.withOthers ? null : dialog.alsoRemind,
+            alarms_off: dialog.alarmsOff,
             busy: dialog.busyTouched ? dialog.busy : null,
             for_you: dialog.forYou,
             geo: dialog.geo,
@@ -1482,6 +1489,34 @@ SafeDialog {
                                     onTriggered: dialog.setOwnHow(ownChip.index, "ring")
                                 }
                             }
+                        }
+                    }
+                    // Other programs' alarms on it: grey, each with its ✕, which takes it out of the file.
+                    Repeater {
+                        model: dialog.alarms
+
+                        delegate: TagChip {
+                            id: otherAlarm
+
+                            required property var modelData
+
+                            objectName: "eventOtherAlarm"
+                            theme: dialog.theme
+                            quiet: true
+                            name: modelData.label
+                            removable: !dialog.withOthers
+                            removeName: dialog.sioul.text("other-alarm-remove")
+                            Accessible.description: dialog.sioul.text("other-alarm")
+                            onRemoveAsked: {
+                                dialog.alarmsOff = dialog.alarmsOff.concat([otherAlarm.modelData.at])
+                                dialog.alarms = dialog.alarms.filter(a => a.at !== otherAlarm.modelData.at)
+                            }
+
+                            HoverHandler {
+                                id: otherHover
+                            }
+                            ToolTip.visible: otherHover.hovered
+                            ToolTip.text: dialog.sioul.text("other-alarm")
                         }
                     }
                     ToolButton {

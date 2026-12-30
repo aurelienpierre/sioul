@@ -1735,6 +1735,15 @@ Item {
             compare(JSON.stringify([sent.remind_rings, sent.also_remind]), JSON.stringify([true, [{ when: "days-before", days: 1, at: 1140, how: "ring" }]]))
             chip.removeAsked()
             compare(dialog.alsoRemind.length, 0, "× takes it off")
+            // Another program's alarm: a grey chip, its ✕ kept until Save.
+            dialog.alarms = [{ label: "15 minutes before", at: -900 }, { label: "1 day before", at: -86400 }]
+            const other = root.find(dialog.contentItem, "eventOtherAlarm")
+            verify(other !== null && other.visible && other.quiet && other.removable, "a grey chip with its ✕")
+            compare(other.name, "15 minutes before")
+            compare(dialog.form().alarms_off.length, 0)
+            other.removeAsked()
+            compare(dialog.alarms.map(a => a.at), [-86400])
+            compare(dialog.form().alarms_off, [-900])
             dialog.withOthers = true
             compare(JSON.stringify([dialog.form().remind_rings, dialog.form().also_remind]), "[null,null]", "a meeting with others: unsaid, kept")
             dialog.close()
@@ -3150,6 +3159,24 @@ Item {
             mock.focusSession = held("t2", back, false)
             compare(start.text, "task-start")
             mock.focusSession = ""
+        }
+
+        // Another program's alarm on a task: a grey chip beside its own reminders, a small bell on
+        // its date's pill; ✕ takes it off the card at once and out of the file with the save.
+        function test_another_program_s_alarm_is_a_grey_chip() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const when = root.find(panel, "taskWhen")
+            compare(when.endIcon, "", "nothing more than the usual: no bell")
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { due: "2026-10-14" }), alarms: [{ label: "Wed 14 Oct 08:00", at: 1791964800 }] })
+            compare(when.endIcon, "notification-active")
+            mock.calls = []
+            panel.takeAlarmOff(1791964800)
+            compare(panel.detail.alarms.length, 0)
+            compare(panel.detail.edit.alarms_off, [1791964800], "said to the save")
+            compare(when.endIcon, "")
         }
 
         // Time spent without the timer (TODO 16l): Start's menu ends with « Noter du temps… »

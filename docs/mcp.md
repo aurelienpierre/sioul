@@ -143,6 +143,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `supplies` | read and written | Each line {id, quantity, by}: `by` whose stock it is (an address); left out, a line keeps the owner its file says; `""` hands it back to the list's owner (`supplies::LIST_OWNER`); a line new to a task in a list someone shares with the person names them (`supplies::owned_in`). Two owners' lines of one supply stay two. | uses |
 | `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. | health |
 | `also_remind` | read and written | Its own reminders, counted from its date asked (a day alone: from its start), each as an event's `also_remind`. Unsaid: kept; `[]` takes them off. One that rings, newly asked, needs `mcp.ring`. | reminders |
+| `alarms_off` | internal | What × takes off in the window, never read back: another program's alarm is taken off by the person. | reminders |
 | `alarms` | read only | Other programs' alarms on it (`VALARM`), as instants in Unix seconds, told as an event's are; Sioul's own for other programs (`X-SIOUL-ALARM`) left out. | reminders |
 | `uid` | read only | Sioul makes it with the task. | identity |
 | `file` | internal | Its file on this computer: its address names it. | identity |
@@ -242,6 +243,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `for_you` | read and written | Its own line, Sioul's; for a meeting with others, in the person's own file. | what |
 | `remind_rings` | read and written | Its usual reminder rings (« Sonner », `HOW=RING` on `X-SIOUL-REMIND`). Unsaid: kept. Setting it true is the special permission “Reminders that ring” (`mcp.ring`). | reminders |
 | `also_remind` | read and written | Its further reminders set by hand, each `{when, how}`: `{"when": "before", "minutes": 60}`, `{"when": "days-before", "days": 1, "at": 1140}` (minutes from midnight), `{"when": "leave"}`; how `tell` or `ring` (`ring` new on the event needs `mcp.ring`). Unsaid: kept; `[]` takes them all off. One `X-SIOUL-ALSO-REMIND` line each. | reminders |
+| `alarms_off` | internal | What × takes off in the window, never read back: another program's alarm is taken off by the person. | reminders |
 | `uid` | read only | Sioul makes it with the event. | identity |
 | `file` | internal | Its file on this computer: its address names it. | identity |
 | `calendar` | read and written | Through the move journal. | identity |

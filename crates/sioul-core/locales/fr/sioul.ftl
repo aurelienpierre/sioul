@@ -6039,6 +6039,18 @@ own-remind-days-before = { $days ->
     }
 own-remind-leave = au moment de partir
 own-remind-rings = { $what } · sonne
+other-alarm-days = { $count ->
+        [one] 1 jour
+       *[other] { $count } jours
+    }
+other-alarm-hours = { $count ->
+        [one] 1 heure
+       *[other] { $count } heures
+    }
+other-alarm-start = au début
+other-alarm-after = { $lead } après le début
+other-alarm = Posé par une autre application
+other-alarm-remove = Retirer cette alarme
 own-remind-add = Ajouter un rappel
 own-remind-ring = Sonner
 event-reminds = Rappel : { $when }

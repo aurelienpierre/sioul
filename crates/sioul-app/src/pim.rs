@@ -665,6 +665,10 @@ struct EventView {
     /// meeting with others: it reminds you of nothing, so the editor offers
     /// no Remind (review of 3346ff96, 7).
     theirs: bool,
+    /// Other programs' alarms on it (`agenda::alarms_of_text`), in words, for
+    /// the grey chips beside its own reminders; none for an event of another
+    /// person's agenda, which reminds you of nothing.
+    alarms: Vec<sioul_core::reminders::AlarmSaid>,
 }
 
 /// The conflicts among `events` (the next two weeks', those whose deletion
@@ -867,7 +871,8 @@ pub(crate) fn event(key: &str) -> String {
         .map(|edit| {
             // A series counted in times, some of them in pauses: how many take place, in plain words (F36).
             let count_said = sioul_core::series::count_words(&text, &sioul_core::zone::now(), tr());
-            json(&EventView { edit, calendar: format!("{}/{}", calendar.account, calendar.id), calendar_name: calendar.label(&config, tr()), here_only: place, read_only: calendar.read_only, with_others: others, stays, organized, guests, count_said, theirs })
+            let alarms = if theirs { Vec::new() } else { sioul_core::reminders::event_alarms_said(tr(), &agenda::alarms_of_text(&text, &sioul_core::zone::current())) };
+            json(&EventView { edit, calendar: format!("{}/{}", calendar.account, calendar.id), calendar_name: calendar.label(&config, tr()), here_only: place, read_only: calendar.read_only, with_others: others, stays, organized, guests, count_said, theirs, alarms })
         })
         .unwrap_or_default()
 }

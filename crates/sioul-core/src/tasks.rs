@@ -1709,17 +1709,26 @@ fn instant_of(moment: &str, zone: &TimeZone) -> Option<i64> {
 /// marked as Sioul's own for other programs (`X-SIOUL-ALARM`) is left out;
 /// a trigger that does not read, or has nothing to count from, is none.
 fn alarms_of(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZone) -> Vec<i64> {
+    let mut out: Vec<i64> = alarm_blocks(source, range, task, zone).into_iter().map(|(_, at)| at).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// `alarms_of`'s alarms as the file holds them: each one's lines, from its
+/// BEGIN to its END, and its instant.
+fn alarm_blocks(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZone) -> Vec<(Range<usize>, i64)> {
     let (start, due) = (instant_of(&task.start, zone), instant_of(&task.due, zone));
     let mut out = Vec::new();
-    let (mut depth, mut trigger, mut marked) = (0usize, None::<String>, false);
-    for line in &source[range.start + 1..range.end.saturating_sub(1)] {
+    let (mut depth, mut trigger, mut marked, mut from_line) = (0usize, None::<String>, false, 0usize);
+    for (i, line) in source.iter().enumerate().take(range.end.saturating_sub(1)).skip(range.start + 1) {
         let name = lines::name(line);
         let value = lines::value(line).trim().to_ascii_uppercase();
         match name.as_str() {
             "BEGIN" => {
                 depth += 1;
                 if depth == 1 && value == "VALARM" {
-                    (trigger, marked) = (None, false);
+                    (trigger, marked, from_line) = (None, false, i);
                 }
             }
             "END" => {
@@ -1736,7 +1745,7 @@ fn alarms_of(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZo
                         let from = if lines::param(&line, "RELATED").is_some_and(|r| r.eq_ignore_ascii_case("END")) { due } else { start.or(due) };
                         minutes_of(&value).zip(from).and_then(|(minutes, from)| from.checked_add(minutes.checked_mul(60)?))
                     };
-                    out.extend(at);
+                    out.extend(at.map(|at| (from_line..i + 1, at)));
                 }
                 depth = depth.saturating_sub(1);
             }
@@ -1745,9 +1754,16 @@ fn alarms_of(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZo
             _ => {}
         }
     }
-    out.sort_unstable();
-    out.dedup();
     out
+}
+
+/// The text without another program's alarms at these instants (`TaskEdit::alarms_off`).
+fn without_alarms_at(text: &str, task: &Task, off: &[i64], zone: &TimeZone) -> String {
+    let source = lines::unfold(text);
+    let Some(range) = master_range(&source) else { return text.to_string() };
+    let gone: Vec<Range<usize>> = alarm_blocks(&source, &range, task, zone).into_iter().filter(|(_, at)| off.contains(at)).map(|(block, _)| block).collect();
+    let kept: Vec<String> = source.iter().enumerate().filter(|(i, _)| !gone.iter().any(|block| block.contains(i))).map(|(_, line)| line.clone()).collect();
+    lines::fold(&kept)
 }
 
 /// What the task form gives back, and what a task is as the form shows it.
@@ -1930,6 +1946,11 @@ pub struct TaskEdit {
     /// the field never takes them away; an empty list takes them off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub also_remind: Option<Vec<crate::ownremind::Own>>,
+    /// Other programs' alarms (`VALARM`) taken off with ✕, each by its instant (Unix seconds),
+    /// as `Task::alarms` gives it: never read back, and one the file no longer holds
+    /// at that time takes nothing off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alarms_off: Vec<i64>,
     /// A new step's place among its bigger task's steps (`next_in_sequence`),
     /// written by `new_task` alone; a task's place changes by `set_sequence`.
     /// Never read from a task, never given to the window.
@@ -2088,6 +2109,7 @@ impl TaskEdit {
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
             // None: none to keep, so that a task without one reads back as written.
             also_remind: Some(task.also_remind.clone()).filter(|list| !list.is_empty()),
+            alarms_off: Vec::new(),
         }
     }
 
@@ -3013,11 +3035,17 @@ fn needed_alarms_for(text: String, zone: &TimeZone, others: &dyn Fn() -> Box<dyn
 /// named by Sioul's own address of a card take the form written since 26
 /// November 2026 in their place (`contact_now`), one line per card and name.
 fn rewrite(text: &str, keep: impl Fn(&str) -> bool, added: Vec<String>, now: &Zoned) -> Result<String, String> {
+    rewrite_stamped(text, keep, added, now, false)
+}
+
+/// `rewrite`; `touched`: the text changed already (an alarm taken off), its
+/// stamps written again even with nothing dropped nor added.
+fn rewrite_stamped(text: &str, keep: impl Fn(&str) -> bool, added: Vec<String>, now: &Zoned, touched: bool) -> Result<String, String> {
     let source = lines::unfold(text);
     let range = master_range(&source).ok_or("no task")?;
     let own = own_lines(&source, &range);
     let dropped: Vec<usize> = own.iter().copied().filter(|&i| !STAMPS.contains(&lines::name(&source[i]).as_str()) && !keep(&source[i])).collect();
-    if dropped.is_empty() && added.is_empty() {
+    if dropped.is_empty() && added.is_empty() && !touched {
         return Ok(text.to_string());
     }
     let sequence = own.iter().find(|&&i| lines::name(&source[i]) == "SEQUENCE").and_then(|&i| lines::value(&source[i]).trim().parse::<u32>().ok()).unwrap_or(0);
@@ -3096,7 +3124,9 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.also_remind.as_ref().is_some_and(Vec::is_empty) && old.also_remind.is_none() {
         edit.also_remind = None;
     }
-    if old == edit && used.is_none() {
+    // Another program's alarms taken off: those the file still holds at that time.
+    let off: Vec<i64> = std::mem::take(&mut edit.alarms_off).into_iter().filter(|at| before.alarms.contains(at)).collect();
+    if old == edit && used.is_none() && off.is_empty() {
         return Ok(text.to_string());
     }
     // A time given for a day gone by says nothing: written for another reason, the task leaves it.
@@ -3167,7 +3197,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
             other => !changed.rewrites(other),
         }
     };
-    rewrite(text, keep, added, now)
+    if off.is_empty() {
+        return rewrite(text, keep, added, now);
+    }
+    rewrite_stamped(&without_alarms_at(text, &before, &off, zone), keep, added, now, true)
 }
 
 /// The task marked done, started, open again or dropped. A repeating task
@@ -4219,6 +4252,28 @@ mod tests {
         let off = apply(&retitled, &TaskEdit { play_auto: false, ..TaskEdit::of(&task_of_text(&retitled, &zone).unwrap()) }, &zone, &now).unwrap();
         let read = task_of_text(&off, &zone).unwrap();
         assert!(!read.play_auto && read.non_negotiable, "{off}");
+    }
+
+    /// Another program's alarm taken off with ✕: that one alone, its stamps
+    /// written again; an instant the file does not hold takes nothing off,
+    /// and the alarms stay through any other change.
+    #[test]
+    fn another_program_s_alarm_is_taken_off_alone() {
+        let zone = TimeZone::UTC;
+        let now: Zoned = "2026-10-12T09:00:00[UTC]".parse().unwrap();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:t1\r\nSUMMARY:Send the form\r\nDUE:20261014T120000Z\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;RELATED=END:-PT15M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20261014T080000Z\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let task = task_of_text(text, &zone).unwrap();
+        assert_eq!(task.alarms.len(), 2);
+        let (early, late) = (task.alarms[0], task.alarms[1]);
+        let off = apply(text, &TaskEdit { alarms_off: vec![late], ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&off, &zone).unwrap().alarms, vec![early], "{off}");
+        assert!(!off.contains("-PT15M") && off.contains("20261014T080000Z") && off.contains("SEQUENCE:1"), "{off}");
+        assert_eq!(off.matches("BEGIN:VALARM").count(), off.matches("END:VALARM").count());
+        assert_eq!(apply(text, &TaskEdit { alarms_off: vec![late + 60], ..TaskEdit::of(&task) }, &zone, &now).unwrap(), text, "not there: nothing changes");
+        let both = apply(text, &TaskEdit { title: "Send it".into(), alarms_off: vec![early, late], ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert!(both.contains("SUMMARY:Send it") && !both.contains("VALARM"), "{both}");
+        let renamed = apply(text, &TaskEdit { title: "Send it".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&renamed, &zone).unwrap().alarms, vec![early, late], "kept through any other change");
     }
 
     /// The alarms for a holder whose program is not Sioul: three, each naming what is not ticked,

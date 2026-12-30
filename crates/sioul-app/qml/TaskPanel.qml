@@ -1155,6 +1155,14 @@ CardFrame {
         panel.readEdit = edit
     }
 
+    // Another program's alarm taken off with ✕: gone from the card at once, from its file with the save.
+    function takeAlarmOff(at) {
+        if (!panel.detail || !panel.canEdit)
+            return
+        panel.change("alarms_off", [at])
+        panel.detail = Object.assign({}, panel.detail, { alarms: (panel.detail.alarms || []).filter(a => a.at !== at) })
+    }
+
     readonly property var marginMinutes: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]
     // The lengths its pill offers, as the form did; « Another length… » for the rest.
     readonly property var lengths: [2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240]
@@ -2028,6 +2036,8 @@ CardFrame {
                 readonly property var e: panel.edit
                 enabled: panel.canEdit
                 word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
+                // A small bell when it has reminders of its own, or another program's alarm.
+                endIcon: whenPill.e && (whenPill.e.due || "") !== "" && ((whenPill.e.also_remind || []).length > 0 || (panel.detail && (panel.detail.alarms || []).length > 0)) ? "notification-active" : ""
                 faint: !whenPill.e || (!panel.template && (whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
                 // A date the plan cannot keep at its pace: the pill in warm, the sentence in
                 // its editor, where the date is changed (no notice row on a card, 16 December 2026).
@@ -4573,7 +4583,7 @@ CardFrame {
                     // date asked: a chip each (a press chooses « Me prévenir » or « Sonner », × takes it
                     // off) and « + »; only once it has a date asked.
                     Label {
-                        visible: dueField.date !== ""
+                        visible: dueField.date !== "" || (panel.detail !== null && (panel.detail.alarms || []).length > 0)
                         text: panel.sioul.text("event-remind")
                         color: panel.theme.muted
                         Layout.maximumWidth: 120
@@ -4586,7 +4596,7 @@ CardFrame {
                         readonly property var said: JSON.parse(panel.sioul.ownReminderChoices(JSON.stringify(taskReminders.own), false) || "{}")
 
                         objectName: "taskReminders"
-                        visible: dueField.date !== ""
+                        visible: dueField.date !== "" || (panel.detail !== null && (panel.detail.alarms || []).length > 0)
                         Layout.fillWidth: true
                         spacing: 6
 
@@ -4628,9 +4638,34 @@ CardFrame {
                                 }
                             }
                         }
+                        // Other programs' alarms on it: grey, each with its ✕, which takes it out of the file.
+                        Repeater {
+                            model: (panel.detail && panel.detail.alarms) || []
+
+                            delegate: TagChip {
+                                id: otherAlarm
+
+                                required property var modelData
+
+                                objectName: "taskOtherAlarm"
+                                theme: panel.theme
+                                quiet: true
+                                name: modelData.label
+                                removable: panel.canEdit
+                                removeName: panel.sioul.text("other-alarm-remove")
+                                Accessible.description: panel.sioul.text("other-alarm")
+                                onRemoveAsked: panel.takeAlarmOff(otherAlarm.modelData.at)
+
+                                HoverHandler {
+                                    id: otherHover
+                                }
+                                ToolTip.visible: otherHover.hovered
+                                ToolTip.text: panel.sioul.text("other-alarm")
+                            }
+                        }
                         ToolButton {
                             objectName: "taskAddReminder"
-                            visible: panel.canEdit && (taskReminders.said.offers || []).length > 0
+                            visible: panel.canEdit && dueField.date !== "" && (taskReminders.said.offers || []).length > 0
                             icon.name: "list-add"
                             Accessible.name: panel.sioul.text("own-remind-add")
                             ToolTip.visible: hovered

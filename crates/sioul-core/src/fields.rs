@@ -108,6 +108,7 @@ const TASK_FORM: &[FormRule] = &[
     ("wait_at_end", ReadWrite, "", "In the task waited for, beside its gap (X-SIOUL-GAP-END): what happens when the wait ends, \"tell\" (unsaid), \"ring\" or \"quiet\", by the UID waited for."),
     ("frees", ReadWrite, "", "As the same wait said from the other end (« Libère »): DEPENDS-ON in each task it frees, or, that task's list only read, FINISHTOSTART without GAP in this one; one taken out, the wait taken out at both ends."),
     ("sort_order", ReadOnly, "A step's place among its bigger task's steps: move_step changes it, after or before another step.", ""),
+    ("alarms_off", Internal, "What × takes off in the window, never read back: another program's alarm is read in alarms, and taken off by the person.", ""),
 ];
 
 const TASK_FACTS: &[Fact] = &[
@@ -182,6 +183,7 @@ const EVENT_FORM: &[FormRule] = &[
     ("demands", ReadWrite, "", "For a meeting with others, in the person's own file (own_time), never in the meeting."),
     ("remind", ReadWrite, "", "For a meeting with others, in the person's own file (own_time), never in the meeting."),
     ("for_you", ReadWrite, "", "Its own line (X-SIOUL-FOR-YOU); for a meeting with others, in the person's own file (own_time), never in the meeting."),
+    ("alarms_off", Internal, "What × takes off in the window, never read back: another program's alarm is taken off by the person.", ""),
 ];
 
 const MEETING: &str = "A meeting with others is never written here: its server would tell every guest.";

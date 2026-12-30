@@ -528,6 +528,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         for_you: false,
         remind_rings: Some(true),
         also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
+        alarms_off: Vec::new(),
         place: Some(sioul_core::location::Place { contact: "sioul:contact/zz-fields-school".into(), address: String::new(), mine: Vec::new() }),
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
