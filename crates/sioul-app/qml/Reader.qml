@@ -140,6 +140,7 @@ CardFrame {
     readonly property string standingNow: reader.reading && reader.reading.standing && reader.reading.standing.now ? reader.reading.standing.now : ""
     // Its sign in the picture's place on the sender's line: usurped, or spam.
     readonly property string signKind: reader.standingNow === "usurped" || reader.standingNow === "spam" ? reader.standingNow : ""
+    // Each check's line, under « Pourquoi il est ici »: what the sender is, then what Sioul or your provider found, and who made it.
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
     property var invite: null
@@ -1504,7 +1505,9 @@ CardFrame {
 
             objectName: "reasonsFold"
             // « Pourquoi il est ici, et les vérifications »: the full head's.
-            visible: reader.fullHead && reader.item !== null && !!reader.item.reasons
+            visible: reader.fullHead && (reasonsFold.why.length > 0 || reasonsFold.checked.length > 0)
+            readonly property var why: reader.item && reader.item.reasons ? Array.from(reader.item.reasons) : []
+            readonly property var checked: reader.shieldWords === "" ? [] : reader.shieldWords.split("\n")
             Layout.fillWidth: true
             theme: reader.theme
             title: reader.sioul.text("ui-reasons")
@@ -1513,7 +1516,7 @@ CardFrame {
                 spacing: 2
 
                 Repeater {
-                    model: reader.item && reader.item.reasons ? reader.item.reasons : []
+                    model: reasonsFold.why.concat(reasonsFold.checked)
 
                     delegate: Label {
                         id: reason

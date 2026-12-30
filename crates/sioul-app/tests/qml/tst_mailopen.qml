@@ -862,6 +862,20 @@ Item {
             mock.reading = before
         }
 
+        function test_the_full_head_gives_each_check_its_line() {
+            const before = mock.reading
+            const shown = readerShown(900, { checks: "Checked by Sioul\nDKIM: pass (example.org)\nSPF: pass (example.org)" })
+            const fold = find(shown, "reasonsFold")
+            verify(!fold.visible, "the full head's")
+            find(shown, "readerHeadToggle").clicked()
+            tryVerify(() => fold.visible)
+            shown.reasonsShown = true
+            tryVerify(() => all(fold, i => i.text === "· DKIM: pass (example.org)" && i.visible).length === 1)
+            for (const line of ["· Checked by Sioul", "· SPF: pass (example.org)"])
+                compare(all(fold, i => i.text === line && i.visible).length, 1, line)
+            mock.reading = before
+        }
+
         function test_the_message_s_minimal_and_full_head() {
             const shown = readerShown(900, { received_at: "noa@work.example.org" })
             verify(find(shown, "cardType") !== null && find(shown, "cardType").visible)
