@@ -77,6 +77,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **What each app of your phone sends your computers** can be set by an AI agent from a computer, and the phone can ask for your yes first ([Notifications](notifications.md#messages-on-your-computers)). Tested with stand-ins only.
 - **Undo** after saving an event's form, after **Done, filed** and **Move…** on a letter ([Papers and letters](papers.md)). Tried with stand-ins only.
 - **A rule you add** no longer makes the others miss a change that came at the same moment ([Rules](rules.md)). Tried with stand-ins only.
+- **Receiving mail asks less of your server**: where it numbers its changes, a round asks only what changed, not every message's flags ([Works with](compatibility.md)). Tried with Dovecot, a test server.
+- **A subscribed calendar** whose server asks for a wait is left alone until then. Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

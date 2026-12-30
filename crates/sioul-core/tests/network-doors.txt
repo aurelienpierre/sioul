@@ -26,6 +26,7 @@ crates/sioul-sync/src/verify.rs	new	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/verify.rs	quick	1	MessageAuthenticator::new(
 crates/sioul-sync/src/discover.rs	mx_hosts	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/discover.rs	srv_records	1	MessageAuthenticator::new_system_conf(
+crates/sioul-sync/src/discover.rs	alias_of	1	MessageAuthenticator::new_system_conf(
 crates/sioul-sync/src/discover.rs	shows_its_own_certificate	1	lookup_host(
 crates/sioul-sync/src/stalls.rs	resolves_public	1	to_socket_addrs(
 # Discovery's check that a guessed server shows a certificate of its own name (a TLS handshake, nothing sent after it), its line written there.
