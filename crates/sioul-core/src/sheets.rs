@@ -643,7 +643,7 @@ mod tests {
     }
 
     /// No place names a field the type does not have (a renamed field leaves no stale spot),
-    /// but a value making a thing writes (a supply's first count, a bookmark's address).
+    /// but a value making a thing writes (a supply's first count, a bookmark's address, how a payment that repeats is paid).
     #[test]
     fn every_spot_names_a_field_of_its_type() {
         for sheet in SHEETS {
@@ -651,7 +651,7 @@ mod tests {
             let form = crate::fields::form_fields(sheet.kind);
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
-                let made_with = spot.only_new && (field == "stock" || field == "expiry" || field == "batch" || field == "address" || field == "every" || field == "capture");
+                let made_with = spot.only_new && (field == "stock" || field == "expiry" || field == "batch" || field == "address" || field == "every" || field == "capture" || field == "paying");
                 assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {

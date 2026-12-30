@@ -424,6 +424,8 @@ sioul-core/src/calls.rs	append_log	1	crate::files::append_lines(path, &lines)
 sioul-core/src/calls.rs	rewrite_lines	2	crate::files::remove_file(&fresh)
 sioul-core/src/calls.rs	rewrite_lines	1	crate::files::write_whole(path, &fresh, body)
 sioul-core/src/calls.rs	adopt_older_seen	1	crate::files::remove_file(&older)
+# sioul-core/src/calls.rs: this phone's own log of the calls written again without its unreadable lines, by « Check and mend »: no item.
+sioul-core/src/calls.rs	mend_log	1	crate::files::write_whole(path, &fresh, &kept)
 
 # sioul-core/src/crashlog/mod.rs: the crash log's journal and its reports (state/log, in clear by rule; docs/crash-log.md): no item.
 sioul-core/src/crashlog/mod.rs	begin	1	crate::files::OpenOptions::new()
