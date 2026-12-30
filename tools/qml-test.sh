@@ -37,11 +37,14 @@
 #
 # A test that names "qml-test: android" runs on the window's QML as the
 # phone's build has it (crates/sioul-app/build.rs): the files for computers
-# only left out (its `desktop_only`), each file of qml/android/ in place of
-# its namesake, in a copy made for the run, the test file beside it so that
-# its `import "../../qml"` finds that copy. A page that gives a property, or
+# only left out (its `desktop_only`), in a copy made for the run, the test file
+# beside it so that its `import "../../qml"` finds that copy. The files of
+# qml/android/ stay in that folder, as in the program: a page finds PdfView
+# there only through the window's module (`import com.aurelienpierre.sioul`),
+# whose stand-in gives it for the run. A page that gives a property, or
 # names a type, that the phone's files lack is refused there as on the phone,
-# where the computer's files hide it (the Notes page, 3 to 26 November 2026).
+# where the computer's files hide it (the Notes page, 3 to 26 November 2026;
+# the Letters page, which named PdfView without that import, until 30 December).
 # Such a test may read the set's files as text (XMLHttpRequest on file:, which
 # Qt allows with QML_XHR_ALLOW_FILE_READ): tst_onewindow.qml checks that no
 # file but main.qml declares a window.
@@ -216,15 +219,16 @@ on_phone_set() {
     run=$(mktemp -d /tmp/sioul-qml-android.XXXXXX) || return 1
     mkdir -p "$run/tests/qml"
     cp -r "$repo/crates/sioul-app/qml" "$run/qml"
-    rm -rf "$run/qml/android"
+    cp -r "$tests/stand-ins" "$run/stand-ins"
     for path in $gone; do
         rm -f "${run:?}/$path"
     done
-    cp "$repo/crates/sioul-app/qml/android/"*.qml "$run/qml/"
+    cp "$repo/crates/sioul-app/qml/android/PdfView.qml" "$run/stand-ins/com/aurelienpierre/sioul/"
+    echo "PdfView 1.0 PdfView.qml" >> "$run/stand-ins/com/aurelienpierre/sioul/qmldir"
     cp "$file" "$run/tests/qml/"
     status=0
     env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
-        QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$run/tests/qml/$(basename "$file")" "${@:2}" || status=$?
+        QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$run/stand-ins" -input "$run/tests/qml/$(basename "$file")" "${@:2}" || status=$?
     rm -rf "$run"
     return $status
 }

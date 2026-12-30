@@ -24,6 +24,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+// PdfView, on a phone: its file is in qml/android/, which only the module names.
+import com.aurelienpierre.sioul
 
 SafeDialog {
     id: card

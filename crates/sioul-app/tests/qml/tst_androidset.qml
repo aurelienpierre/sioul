@@ -263,7 +263,7 @@ Item {
             }
             verify(refused.length === 0, refused.join(" | "))
             // The phone's own PDF view, not the computer's (which draws with Qt PDF).
-            const pdf = Qt.createComponent(Qt.resolvedUrl("../../qml/PdfView.qml")).createObject(root, { source: "" })
+            const pdf = Qt.createComponent(Qt.resolvedUrl("../../qml/android/PdfView.qml")).createObject(root, { source: "" })
             verify(pdf !== null && pdf.document === null, "the phone's set: qml/android/PdfView.qml in place")
             pdf.destroy()
         }
