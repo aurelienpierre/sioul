@@ -416,9 +416,9 @@ pub fn connection(env: &dyn Fn(&str) -> Option<std::ffi::OsString>, exe: Option<
         return vec![image, mcp];
     }
     let name = format!("sioul{}", std::env::consts::EXE_SUFFIX);
-    let there = |path: PathBuf| crate::files::metadata(&path).is_ok_and(|m| m.is_file()).then_some(path);
+    let there = |path: PathBuf| crate::files::metadata(&path).is_ok_and(|m| m.present_file()).then_some(path);
     let found = env("PATH").and_then(|paths| std::env::split_paths(&paths).find_map(|dir| there(dir.join(&name))));
-    let same = |a: &Path, b: &Path| a == b || std::fs::canonicalize(a).ok().zip(std::fs::canonicalize(b).ok()).is_some_and(|(a, b)| a == b);
+    let same = |a: &Path, b: &Path| a == b || crate::files::canonicalize(a).ok().zip(crate::files::canonicalize(b).ok()).is_some_and(|(a, b)| a == b);
     let beside = exe.and_then(Path::parent).and_then(|dir| there(dir.join(&name))).filter(|beside| !found.is_some_and(|found| same(beside, &found)));
     vec![beside.map_or_else(|| "sioul".to_string(), |beside| beside.to_string_lossy().into_owned()), mcp]
 }
