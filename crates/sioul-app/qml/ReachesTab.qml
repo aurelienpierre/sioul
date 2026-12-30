@@ -86,7 +86,7 @@ ColumnLayout {
         onArrived: text => {
             tab.shown = JSON.parse(text || "null") || tab.shown
             if (tab.shown.phone)
-                appsAsked.again()
+                tab.appsAsked.again()
         }
     }
     // The Rules page's rows (`ask("rules-view")`, wiring::view): those that tell you, for

@@ -59,7 +59,7 @@ ApplicationWindow {
     minimumHeight: 420
     visible: true
     // The window's font (Settings ▸ Display ▸ « Police »), as SioulWindow.qml gives it.
-    font.family: window.theme.windowFamily || Qt.application.font.family
+    font.family: window.theme.windowFamily || Application.font.family
     color: window.theme.background
     title: window.sioul.textWith("sign-in-window-title", "host", window.site.shown)
     onClosing: window.answer("")

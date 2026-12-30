@@ -152,9 +152,9 @@ Panel {
     readonly property Item lineItem: barLine
     readonly property Item titleItem: frame.ownTitle ? headSlot : titleRow
     readonly property Item bodyItem: bodyColumn
-    readonly property Item toolbarItem: toolbar.item
+    readonly property Item toolbarItem: toolbar.item as Item
     // The first ties' list, once made.
-    readonly property Item tiesItem: ties.item
+    readonly property Item tiesItem: ties.item as Item
     // The scrolling body itself, for a kind that reads where it is scrolled (a message's HTML).
     readonly property Item scrollItem: scroll
     // What the title's field holds as it is typed, before Enter (a new movement's line read as typed).

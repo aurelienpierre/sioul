@@ -31,7 +31,7 @@ TapHandler {
     // "" when none: a tap on a link, on a paragraph that is no item of a checklist, or
     // under the last line.
     function boxAt(x, y) {
-        const words = tap.parent
+        const words = tap.parent as TextEdit
         if (!words || words.linkAt(x, y) !== "")
             return ""
         const at = words.positionAt(x, y)

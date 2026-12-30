@@ -281,7 +281,7 @@ Item {
 
         sioul: page.sioul
         writes: false
-        view: listLoader.item
+        view: listLoader.item as Item
     }
 
     function goTo(date) {

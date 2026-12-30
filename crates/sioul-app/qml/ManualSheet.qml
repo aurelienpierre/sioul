@@ -269,7 +269,7 @@ SafePopup {
                             readOnly: true
                             selectByMouse: !sheet.theme.touch
                             wrapMode: TextEdit.Wrap
-                            font.family: sheet.theme.windowFamily || Qt.application.font.family
+                            font.family: sheet.theme.windowFamily || Application.font.family
                             font.pixelSize: 15
                             color: sheet.theme.text
                             selectionColor: sheet.theme.selection
@@ -311,7 +311,7 @@ SafePopup {
                     readOnly: true
                     selectByMouse: !sheet.theme.touch
                     wrapMode: TextEdit.Wrap
-                    font.family: sheet.theme.windowFamily || Qt.application.font.family
+                    font.family: sheet.theme.windowFamily || Application.font.family
                     font.pixelSize: 15
                     color: sheet.theme.text
                     selectionColor: sheet.theme.selection

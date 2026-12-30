@@ -51,12 +51,12 @@ LineButton {
     }
 
     function grab(path) {
-        popupLoader.item.contentItem.grabToImage(result => result.saveToFile(path))
+        applet.popup.contentItem.grabToImage(result => result.saveToFile(path))
     }
 
     function openPopup() {
         popupLoader.active = true
-        popupLoader.item.open()
+        applet.popup.open()
     }
 
     // Its icon and the temperature, narrow too.

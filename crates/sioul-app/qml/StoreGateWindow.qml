@@ -40,14 +40,14 @@ ApplicationWindow {
     // The guide is not open yet: its sections and its search wait for the window.
     function openManual(button) {
         manualLoader.active = true
-        manualLoader.item.openFor(button)
+        manualLoader.made.openFor(button)
     }
 
     visible: true
     width: 560
     height: 640
     title: "Sioul"
-    color: theme.background
+    color: gateTheme.background
 
     Theme {
         id: gateTheme
@@ -66,6 +66,9 @@ ApplicationWindow {
 
     Loader {
         id: manualLoader
+
+        // What it holds, once made.
+        readonly property var made: manualLoader.item
 
         active: false
         sourceComponent: Component {
@@ -91,7 +94,7 @@ ApplicationWindow {
                 text: sioul.text("store-gate-title")
                 font.pixelSize: 22
                 wrapMode: Text.WordWrap
-                color: theme.text
+                color: gateTheme.text
             }
             Label {
                 objectName: "storeGateSaid"
@@ -100,7 +103,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 lineHeight: 1.25
-                color: theme.text
+                color: gateTheme.text
             }
             Label {
                 visible: sioul.stage === "waiting"
@@ -108,7 +111,7 @@ ApplicationWindow {
                 text: sioul.text("store-gate-waiting-help")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                color: theme.text
+                color: gateTheme.text
             }
 
             // The move: how far, calmly.
@@ -126,7 +129,7 @@ ApplicationWindow {
                 text: sioul.textCounted("store-gate-moving", sioul.total) + "  " + sioul.done + " / " + sioul.total
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                color: theme.text
+                color: gateTheme.text
             }
 
             // Waiting, or the key lost: the ways back.
@@ -143,7 +146,7 @@ ApplicationWindow {
 
                 Label {
                     text: sioul.text("store-gate-passphrase")
-                    color: theme.text
+                    color: gateTheme.text
                 }
                 // Which passphrase: the one kept, on its day (the sharing's then, if it was).
                 Label {
@@ -155,7 +158,7 @@ ApplicationWindow {
                     text: kept
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
-                    color: theme.text
+                    color: gateTheme.text
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -175,7 +178,7 @@ ApplicationWindow {
                 }
                 Label {
                     text: sioul.text("store-gate-code")
-                    color: theme.text
+                    color: gateTheme.text
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -195,7 +198,7 @@ ApplicationWindow {
                 }
                 Label {
                     text: sioul.text("store-gate-card-pin")
-                    color: theme.text
+                    color: gateTheme.text
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -220,7 +223,7 @@ ApplicationWindow {
                     text: sioul.answer
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
-                    color: theme.warm
+                    color: gateTheme.warm
                 }
                 // Without any way back: from the servers and the other devices. Only
                 // when the keyring holds no key (never while it is merely locked),
@@ -233,7 +236,7 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     lineHeight: 1.25
-                    color: theme.text
+                    color: gateTheme.text
                 }
                 Button {
                     objectName: "storeGateStartAgain"
@@ -250,7 +253,7 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     lineHeight: 1.25
-                    color: theme.warm
+                    color: gateTheme.warm
                 }
                 RowLayout {
                     visible: sioul.stage === "lost" && window.againAsked

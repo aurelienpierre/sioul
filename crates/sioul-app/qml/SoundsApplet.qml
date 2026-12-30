@@ -59,7 +59,7 @@ LineButton {
     onChosen: {
         applet.calm = JSON.parse(applet.sioul.calmSounds() || "[]")
         popupLoader.active = true
-        popupLoader.item.open()
+        popupLoader.made.open()
     }
 
     contentItem: RowLayout {
@@ -105,6 +105,9 @@ LineButton {
     // Made the first time it opens, its rows with it.
     Loader {
         id: popupLoader
+
+        // What it holds, once made.
+        readonly property var made: popupLoader.item
 
         active: false
         sourceComponent: LinePopup {

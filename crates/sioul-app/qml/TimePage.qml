@@ -515,6 +515,8 @@ Item {
                     model: page.shown ? (page.shown.routines || []).reduce((rows, d) => rows.concat([{ text: page.sioul.text(d.area === "none" ? "area-filter-routines-none" : "area-filter-" + d.area), said: d.said, under: false }]).concat(d.routines.map(r => ({ text: r.title, said: r.said, under: true }))), []) : []
 
                     delegate: RowLayout {
+                        id: routineLine
+
                         required property var modelData
 
                         objectName: "timeRoutineLine"
@@ -522,17 +524,17 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            leftPadding: modelData.under ? 16 : 0
-                            text: modelData.text
+                            leftPadding: routineLine.modelData.under ? 16 : 0
+                            text: routineLine.modelData.text
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
-                            font.weight: modelData.under ? Font.Normal : Font.DemiBold
+                            font.weight: routineLine.modelData.under ? Font.Normal : Font.DemiBold
                             color: page.theme.text
                         }
                         Label {
-                            text: modelData.said
+                            text: routineLine.modelData.said
                             textFormat: Text.PlainText
-                            color: modelData.under ? page.theme.muted : page.theme.text
+                            color: routineLine.modelData.under ? page.theme.muted : page.theme.text
                         }
                     }
                 }

@@ -114,12 +114,17 @@ SioulMenu {
         return newMenu.types.find(t => t.kind === kind) || null
     }
 
+    // A menu's line, whatever its kind; null past its last.
+    function lineAt(menu, index) {
+        return menu.itemAt(index)
+    }
+
     // The lines, made again: the page's types and their ways, a filet, every other type.
     // Each made with the menu as its owner: one made without would be the JavaScript
     // engine's, and collected while the menu still shows it.
     function build() {
         while (newMenu.count > 0) {
-            const sub = newMenu.itemAt(0) ? newMenu.itemAt(0).subMenu : null
+            const sub = newMenu.lineAt(newMenu, 0) ? newMenu.lineAt(newMenu, 0).subMenu : null
             if (sub) {
                 // A submenu's line is the menu's own: the submenu goes, and its line with it.
                 newMenu.removeMenu(sub)
@@ -148,12 +153,12 @@ SioulMenu {
                     for (const way of type.ways)
                         newMenu.addItem(lineComponent.createObject(newMenu.contentItem, { kind: way.kind, words: way.words, iconName: way.icon, place: "way", indent: 24 }))
             } else {
-                const sub = subComponent.createObject(newMenu, { kind: type.kind, objectName: "newSub:" + type.kind, title: newMenu.sioul.text(type.words) })
+                const sub = subComponent.createObject(newMenu, { kind: type.kind, objectName: "newSub:" + type.kind, title: newMenu.sioul.text(type.words) }) as SioulMenu
                 for (const way of type.ways)
                     sub.addItem(lineComponent.createObject(sub.contentItem, { kind: way.kind, words: way.words, iconName: way.icon, place: "way" }))
                 newMenu.addMenu(sub)
                 // The line Qt makes for the submenu: its type's icon and the menu's one indent.
-                const entry = newMenu.itemAt(newMenu.count - 1)
+                const entry = newMenu.lineAt(newMenu, newMenu.count - 1)
                 if (entry && entry.subMenu === sub) {
                     entry.icon.name = type.icon
                     entry.leftPadding = newMenu.lineIndent
@@ -167,13 +172,13 @@ SioulMenu {
         newMenu.unfolded = newMenu.unfolded === kind ? "" : kind
         newMenu.build()
         for (let i = 0; i < newMenu.count; ++i)
-            if (newMenu.itemAt(i).objectName === "newFold:" + kind)
+            if (newMenu.lineAt(newMenu, i).objectName === "newFold:" + kind)
                 newMenu.currentIndex = i
     }
 
     // The entry with the focus: its submenu opened beside it, its first way ready; true when it has one.
     function openSub() {
-        const item = newMenu.itemAt(newMenu.currentIndex)
+        const item = newMenu.lineAt(newMenu, newMenu.currentIndex)
         if (!item || !item.subMenu)
             return false
         item.subMenu.popup(item, item.width, 0)
@@ -194,7 +199,7 @@ SioulMenu {
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             // An entry with ways opens them; any other line is made, as a click makes it.
             if (!newMenu.openSub()) {
-                const item = newMenu.itemAt(newMenu.currentIndex)
+                const item = newMenu.lineAt(newMenu, newMenu.currentIndex)
                 if (item && item.enabled)
                     item.triggered()
                 if (item && item.objectName.indexOf("newFold:") !== 0)
@@ -255,7 +260,7 @@ SioulMenu {
                     newMenu.focusCurrent()
                     event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    const item = sub.itemAt(sub.currentIndex)
+                    const item = newMenu.lineAt(sub, sub.currentIndex)
                     if (item && item.enabled)
                         item.triggered()
                     sub.close()

@@ -54,7 +54,7 @@ SafeDialog {
         target: Qt.application
 
         function onStateChanged() {
-            if (browser.opened && Qt.application.state === Qt.ApplicationActive) {
+            if (browser.opened && Application.state === Qt.ApplicationActive) {
                 browser.access = browser.sioul.filesAccess()
                 browser.go(browser.shown.path)
             }

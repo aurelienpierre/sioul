@@ -51,7 +51,7 @@ Item {
     FontMetrics {
         id: cardBody
 
-        font: host.window && host.window.font !== undefined ? host.window.font : Qt.application.font
+        font: host.window && host.window.font !== undefined ? host.window.font : Application.font
     }
     // The kinds' cards made so far (on a phone, an appointment's and a meal's unloaded once closed).
     property var made: ({})

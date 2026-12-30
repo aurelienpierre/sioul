@@ -15,7 +15,7 @@ Canvas {
     property real high: 0
     property real target: 0
     // Its words in the window's font (« Police »): a canvas takes no font from the window.
-    readonly property string family: chart.theme.windowFamily || Qt.application.font.family
+    readonly property string family: chart.theme.windowFamily || Application.font.family
 
     onPointsChanged: chart.requestPaint()
     onFamilyChanged: chart.requestPaint()

@@ -75,7 +75,7 @@ Item {
 
     // The task in hand put in the background: back in `minutes`, or at `at` ("10:45"), else when you want.
     function putInBackground(minutes, at) {
-        const line = focusWindow.choosing && menu.item ? menu.item.line : ""
+        const line = focusWindow.choosing && menu.made ? menu.made.line : ""
         focusWindow.backgroundSaid = focusWindow.sioul.focusBackground("", minutes, at, line)
         focusWindow.choosing = false
         focusWindow.meanwhile = null
@@ -411,6 +411,9 @@ Item {
             // « En fond »'s menu, made when asked: when to come back, and where you stopped.
             Loader {
                 id: menu
+
+                // What it holds, once made.
+                readonly property var made: menu.item
 
                 active: focusWindow.choosing
                 visible: active

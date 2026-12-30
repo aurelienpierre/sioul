@@ -286,7 +286,7 @@ SioulWindow {
         target: Qt.application
 
         function onStateChanged() {
-            if (Qt.application.state !== Qt.ApplicationActive)
+            if (Application.state !== Qt.ApplicationActive)
                 window.keepPage()
         }
     }
@@ -832,7 +832,7 @@ SioulWindow {
         enabled: Qt.platform.os === "android"
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden) {
+            if (Application.state === Qt.ApplicationSuspended || Application.state === Qt.ApplicationHidden) {
                 // What was typed in an invoice's editor, written before Android may end Sioul.
                 if (window.budgetsPage)
                     window.budgetsPage.flushInvoices()
@@ -844,7 +844,7 @@ SioulWindow {
                 // What it draws with, given back while away (android/main.cpp).
                 window.releaseResources()
             }
-            else if (Qt.application.state === Qt.ApplicationActive) {
+            else if (Application.state === Qt.ApplicationActive) {
                 sioul.backHere()
                 // What waited while it was away: the plan, the mode, the sites' notices.
                 sioul.refreshMode()

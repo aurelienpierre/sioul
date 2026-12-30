@@ -141,19 +141,22 @@ Item {
     function writeLetter(id) {
         editorLoader.active = true
         if (id === "")
-            editorLoader.item.newLetter({}, page.stateShown === "draft" ? page.folderShown : "")
+            editorLoader.made.newLetter({}, page.stateShown === "draft" ? page.folderShown : "")
         else
-            editorLoader.item.openLetter(id)
+            editorLoader.made.openLetter(id)
     }
 
     // "Reply by letter": a new draft to the letter's sender, its reference as yours, in its folder.
     function replyLetter(letter) {
         editorLoader.active = true
-        editorLoader.item.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "" }, letter.folder || "")
+        editorLoader.made.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "" }, letter.folder || "")
     }
 
     Loader {
         id: editorLoader
+
+        // What it holds, once made.
+        readonly property var made: editorLoader.item
 
         objectName: "letterEditorLoader"
         active: false

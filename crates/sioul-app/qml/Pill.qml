@@ -12,6 +12,8 @@
 // touch area half-way to the next. A pill never takes the focus: the line
 // being typed keeps it.
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl

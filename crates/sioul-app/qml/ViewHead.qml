@@ -347,8 +347,8 @@ ColumnLayout {
 
             Rectangle {
                 Layout.leftMargin: 8
-                width: 10
-                height: 10
+                implicitWidth: 10
+                implicitHeight: 10
                 radius: 5
                 color: head.theme.warm
             }

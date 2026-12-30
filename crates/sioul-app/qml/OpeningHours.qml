@@ -29,7 +29,7 @@ import QtQuick.Layouts
 Section {
     id: hours
 
-    required property var sioul
+    required sioul
     required property var window
     // The card's file.
     property string key: ""

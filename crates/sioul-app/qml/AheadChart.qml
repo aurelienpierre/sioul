@@ -17,7 +17,7 @@ Canvas {
     // `moneyview::ChartView`: {name, floor_label, chart: {points, without, floor_cents, marks, low_cents, high_cents, from, to}}.
     property var shown: null
     // Its words in the window's font (« Police »): a canvas takes no font from the window.
-    readonly property string family: chart.theme.windowFamily || Qt.application.font.family
+    readonly property string family: chart.theme.windowFamily || Application.font.family
 
     implicitHeight: 150
     Accessible.role: Accessible.Chart

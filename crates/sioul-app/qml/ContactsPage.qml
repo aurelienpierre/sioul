@@ -29,7 +29,6 @@
 
 pragma ComponentBehavior: Bound
 
-import QtQml.Models
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs

@@ -6,7 +6,7 @@
 # generated, with the pages beside them, so qmllint knows Sioul's own types.
 # Run `cargo build --release -p sioul-app` first. Then checks that words from outside
 # are drawn as plain text, never guessed rich (tools/check-plain-text.py).
-# Exits with 1 when qmllint fails or a binding does.
+# Exits with 1 when qmllint warns of anything or a binding does.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 target=${CARGO_TARGET_DIR:-$repo/target}
@@ -40,7 +40,7 @@ if ! command -v "$qmllint" > /dev/null; then
 fi
 echo "lint-qml.sh: $("$qmllint" --version 2>/dev/null || echo "$qmllint") on $types"
 status=0
-"$qmllint" -I "$lint" qml/*.qml qml/style/*.qml qml-desktop/*.qml || status=$?
+"$qmllint" --max-warnings 0 -I "$lint" qml/*.qml qml/style/*.qml qml-desktop/*.qml || status=$?
 python3 "$repo/tools/check-plain-text.py" || status=1
 # A line that starts with "(" right after a call continues that call: JavaScript
 # inserts no semicolon there, so `f(x)` then `(a as B).go()` calls what f gave

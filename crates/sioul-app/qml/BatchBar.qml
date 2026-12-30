@@ -422,7 +422,7 @@ ColumnLayout {
                 component Act: MenuItem {
                     id: act
 
-                    required property Item of
+                    required property var of
                     property var opens: null
 
                     objectName: "more:" + act.of.objectName
