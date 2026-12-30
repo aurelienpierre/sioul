@@ -46,6 +46,9 @@ Item {
     readonly property var sender: compose.draft ? (compose.draft.accounts.find(a => a.id === (compose.draft.accounts.length > 1 ? from.currentValue : compose.draft.account)) || null) : null
     // Its signature goes below the text when the message is sent: drawn there, never typed.
     property bool signatureBelow: compose.draft !== null && compose.draft.signature_below === true
+    // "below", "in-text" or "attached" (a forward's).
+    property string originalGoes: compose.draft ? compose.draft.original_goes || "below" : "below"
+    readonly property string originalSaid: !compose.draft ? "" : compose.originalGoes === "in-text" ? compose.draft.in_text : compose.originalGoes === "attached" ? compose.draft.attached : compose.signatureShown ? compose.draft.then : compose.draft.below
     readonly property bool hasSignature: compose.sender !== null && compose.sender.has_signature === true
     readonly property bool signatureShown: compose.signatureBelow && compose.hasSignature
     // What OpenPGP allows: signing with your key, encrypting to every recipient's.
@@ -117,8 +120,30 @@ Item {
             body: body.text,
             sign: sign.checked,
             encrypt: encrypt.checked,
-            signature_below: compose.signatureBelow
+            signature_below: compose.signatureBelow,
+            original_goes: compose.originalGoes
         })
+    }
+
+    // Where the message answered goes: below the text, in it, or attached whole (mail.rs, `DraftView`).
+    function setOriginal(goes) {
+        compose.originalGoes = goes
+        autosave.restart()
+    }
+
+    // The message answered written at the end of the text, in quote lines, to be cut and
+    // answered between them: one step of undo; nothing goes below any more.
+    function quoteInText() {
+        const quote = compose.sioul.quoteInText(compose.draftId)
+        if (quote === "") {
+            compose.note = compose.sioul.text("compose-quote-too-long")
+            compose.problem = true
+            return
+        }
+        const cursor = body.cursorPosition
+        body.insert(body.length, (body.text.endsWith("\n\n") ? "" : body.text.endsWith("\n") ? "\n" : "\n\n") + quote)
+        body.cursorPosition = cursor
+        compose.setOriginal("in-text")
     }
 
     // The signature below the text, or not, for this message alone.
@@ -218,6 +243,21 @@ Item {
                 }
                 compose.leaving = true
                 compose.close()
+                return
+            }
+            // A picture pasted or dropped in the text is kept: named where the cursor is, its words
+            // selected, to be written over.
+            if (what === "pictured") {
+                if (problem) {
+                    compose.note = line
+                    compose.problem = true
+                    return
+                }
+                const at = body.selectionStart
+                spacing.replace(body, at, body.selectionEnd, line)
+                body.select(at + 2, at + line.indexOf("]("))
+                body.forceActiveFocus()
+                autosave.restart()
                 return
             }
             if (what !== "attached" && what !== "detached") {
@@ -576,10 +616,60 @@ Item {
                         background: null
                         onTextChanged: if (body.activeFocus) autosave.restart()
 
+                        // Formatted text pasted as Markdown (frommarkup.rs), one step of undo;
+                        // Ctrl+Shift+V pastes its plain words.
+                        // A picture alone goes in the text (textpictures.rs), once kept (`onDraftWritten`).
+                        function pasteHere() {
+                            if (compose.sioul.textPicture(compose.draftId, ""))
+                                return
+                            const markdown = compose.sioul.pastedMarkdown()
+                            if (markdown === "") {
+                                body.paste()
+                                return
+                            }
+                            const start = body.selectionStart
+                            const length = body.length - (body.selectionEnd - start)
+                            spacing.replace(body, start, body.selectionEnd, markdown)
+                            body.cursorPosition = start + body.length - length
+                            autosave.restart()
+                        }
+
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_V && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))
+                                body.paste()
+                            else if (event.matches(StandardKey.Paste))
+                                body.pasteHere()
+                            else
+                                return
+                            event.accepted = true
+                        }
+
                         TextSpacing {
+                            id: spacing
+
                             document: body.textDocument
                             spacing: compose.theme.readingSpacing
                         }
+                    }
+                }
+                // Pictures dropped on the text go in it; any other file is attached, as anywhere else on the window.
+                DropArea {
+                    objectName: "composePictureDrop"
+                    anchors.fill: parent
+                    enabled: !compose.previewing
+                    onDropped: drop => {
+                        if (!drop.hasUrls)
+                            return
+                        const pictures = drop.urls.filter(url => /\.(png|jpe?g|webp|gif)$/i.test(url.toString()))
+                        const others = drop.urls.filter(url => !pictures.includes(url))
+                        const at = body.positionAt(drop.x + editor.contentItem.contentX, drop.y + editor.contentItem.contentY)
+                        if (pictures.length > 0)
+                            body.cursorPosition = at
+                        for (const url of pictures)
+                            compose.sioul.textPicture(compose.draftId, url.toString())
+                        if (others.length > 0)
+                            compose.attach(others)
+                        drop.accept()
                     }
                 }
                 ScrollView {
@@ -594,7 +684,7 @@ Item {
                         width: previewScroll.availableWidth
                         // Markdown made HTML in Rust as it leaves (compose::mail_html): HTML written in it shows as words, a picture
                         // rich on purpose: from elsewhere as a link, one of this computer as its words, as the recipients get it.
-                        text: compose.previewing ? String(compose.sioul.mailPreview(body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
+                        text: compose.previewing ? String(compose.sioul.mailPreview(compose.draftId, body.text) + (compose.signatureShown ? compose.sioul.signatureBelow(compose.draftId, compose.sender.id) : "") + (compose.originalGoes === "below" ? compose.sioul.quoteBelow(compose.draftId) : "")).replace(/<a href=/g, '<a style="color:' + compose.theme.accent + '" href=') : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true
@@ -655,13 +745,52 @@ Item {
             // then the message answered: it names its sender, plain text.
             Label {
                 objectName: "composeBelow"
-                visible: compose.draft !== null && compose.draft.below !== ""
+                visible: compose.originalSaid !== ""
                 Layout.fillWidth: true
-                text: compose.draft ? (compose.signatureShown ? compose.draft.then : compose.draft.below) : ""
+                text: compose.originalSaid
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: compose.theme.muted
                 font.pixelSize: 13
+            }
+            // It may go elsewhere: in the text, attached whole, or back below.
+            Link {
+                id: originalLine
+
+                objectName: "composeOriginal"
+                visible: compose.originalSaid !== "" && compose.draft.original_moves === true
+                theme: compose.theme
+                text: compose.sioul.text("compose-original")
+                font.pixelSize: 13
+                onActivated: originalMenu.popup(originalLine, 0, originalLine.height)
+
+                SioulMenu {
+                    id: originalMenu
+
+                    objectName: "composeOriginalMenu"
+
+                    MenuItem {
+                        objectName: "composeOriginalInText"
+                        visible: compose.originalGoes !== "in-text"
+                        height: visible ? implicitHeight : 0
+                        text: compose.sioul.text("compose-original-in-text")
+                        onTriggered: compose.quoteInText()
+                    }
+                    MenuItem {
+                        objectName: "composeOriginalAttach"
+                        visible: compose.draft !== null && compose.draft.kind === "forward" && compose.originalGoes !== "attached"
+                        height: visible ? implicitHeight : 0
+                        text: compose.sioul.text("compose-original-attach")
+                        onTriggered: compose.setOriginal("attached")
+                    }
+                    MenuItem {
+                        objectName: "composeOriginalBelow"
+                        visible: compose.originalGoes !== "below"
+                        height: visible ? implicitHeight : 0
+                        text: compose.sioul.text("compose-original-below")
+                        onTriggered: compose.setOriginal("below")
+                    }
+                }
             }
 
             // Attachments: those you added, and those a forward carries.

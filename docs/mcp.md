@@ -772,9 +772,11 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 | `sign` | read and written | Signed with the person's OpenPGP key when sent. | sending |
 | `encrypt` | read and written | An answer to encrypted mail stays encrypted: turning it off there is refused. | sending |
 | `signature_below` | read and written | The signature of the address it leaves from goes below the text at Send ([client.md](client.md#your-signature)); false for a message without one, or with one typed in `body`. | sending |
+| `original_goes` | read and written | Where the message answered or forwarded goes at Send: `below` the text, as it was; `in-text`, its words quoted in `body` already, nothing added; `attached`, for a forward, whole as one file ([client.md](client.md#the-original-below-your-text)). | sending |
 | `links` | read and written | Each open to agents, as `draft_message` takes them. | tied_to |
 | `for_task` | read only | Set by a task's own Write… | tied_to |
 | `invoice` | read only | Set by an invoice's Write the mail. | tied_to |
+| `quote_plain` | internal | Sioul's own mark: the original was held for usurped or spam, so it is quoted without its look. | identity |
 | `copy_as_received` | internal | Sioul's own mark on its copy of the original. | identity |
 | `calendar` | read only | An invitation Sioul carries itself. | tied_to |
 | `outbox` | read only | This computer's outbox: Sioul sends it itself; never changed by an agent. | sending |

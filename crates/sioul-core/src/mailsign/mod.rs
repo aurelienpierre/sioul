@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 /// What a kept picture weighs at most, in bytes.
 pub const HEAVIEST: usize = 32 * 1024;
+/// The most a picture in a message's text weighs (`textpictures`).
+pub const HEAVIEST_IN_TEXT: usize = 300 * 1024;
 /// The folder of the kept pictures, in the data folder.
 pub const FOLDER: &str = "signatures";
 /// The links a signature holds at most, and a label's letters.
@@ -37,6 +39,8 @@ pub enum Place {
     Photo,
     /// Below them.
     Logo,
+    /// In a message's text (`textpictures`), never in a signature.
+    Text,
 }
 
 impl Place {
@@ -53,7 +57,13 @@ impl Place {
         match self {
             Place::Photo => (96, 96),
             Place::Logo => (200, 72),
+            Place::Text => (640, 640),
         }
+    }
+
+    /// The most it weighs, in bytes.
+    pub fn heaviest(self) -> usize {
+        if self == Place::Text { HEAVIEST_IN_TEXT } else { HEAVIEST }
     }
 }
 
@@ -100,16 +110,16 @@ impl Picture {
     /// was given (`data_url`): none for anything else.
     pub fn from_data_url(text: &str) -> Option<Picture> {
         let (_, coded) = text.split_once(";base64,")?;
-        Picture::made_here(base64::engine::general_purpose::STANDARD.decode(coded.trim()).ok()?)
+        Picture::made_here(base64::engine::general_purpose::STANDARD.decode(coded.trim()).ok()?, HEAVIEST)
     }
 
-    fn made_here(bytes: Vec<u8>) -> Option<Picture> {
+    pub(crate) fn made_here(bytes: Vec<u8>, heaviest: usize) -> Option<Picture> {
         let extension = match crate::notes::picture_type(&bytes)? {
             "image/png" => "png",
             "image/jpeg" => "jpg",
             _ => return None,
         };
-        (bytes.len() <= HEAVIEST).then(|| Picture::new(bytes, extension))
+        (bytes.len() <= heaviest).then(|| Picture::new(bytes, extension))
     }
 }
 
@@ -140,7 +150,7 @@ pub fn kept(folder: &Path, name: &str) -> Option<Picture> {
     if !is_name(name) {
         return None;
     }
-    Picture::made_here(crate::files::read(folder.join(name)).ok()?).filter(|picture| picture.name() == name)
+    Picture::made_here(crate::files::read(folder.join(name)).ok()?, HEAVIEST).filter(|picture| picture.name() == name)
 }
 
 /// How long a picture no account names stays: an Undo, or another device

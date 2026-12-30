@@ -602,6 +602,13 @@ pub mod qobject {
         #[qinvokable]
         fn attach(self: Pin<&mut Sioul>, id: &QString, url: &QString) -> QString;
 
+        /// A picture for a draft's text, off the window's thread: the file at
+        /// `url`, or, "" given, the clipboard's when it holds a picture and no
+        /// words. Whether there is one; the Markdown that names it, or what
+        /// went wrong, comes with `draft_written` ("pictured").
+        #[qinvokable]
+        fn text_picture(self: Pin<&mut Sioul>, id: &QString, url: &QString) -> bool;
+
         /// Takes an attachment off a draft: one added, or one a forward carries;
         /// off the window's thread, its window told by `draft_written`.
         #[qinvokable]
@@ -613,14 +620,30 @@ pub mod qobject {
 
         /// A message's text as its HTML version leaves (`compose::mail_html`),
         /// for the writing window's Preview: a picture of this computer as
-        /// its words, as the recipients get it, never drawn from its file.
+        /// its words, as the recipients get it, never drawn from its file;
+        /// those kept with the draft `id` drawn, as they leave with it.
         #[qinvokable]
-        fn mail_preview(self: &Sioul, markdown: &QString) -> QString;
+        fn mail_preview(self: &Sioul, id: &QString, markdown: &QString) -> QString;
 
         /// The signature of `account` as it leaves below the text of the
         /// draft `id`, for that Preview (`mail::signature_below`).
         #[qinvokable]
         fn signature_below(self: &Sioul, id: &QString, account: &QString) -> QString;
+
+        /// The message answered or forwarded as it leaves below the text of
+        /// the draft `id`, for that Preview (`mail::quote_below`).
+        #[qinvokable]
+        fn quote_below(self: &Sioul, id: &QString) -> QString;
+
+        /// The same in Markdown quote lines, for « Quote in the text »
+        /// (`mail::quote_in_text`); "" when it cannot be.
+        #[qinvokable]
+        fn quote_in_text(self: &Sioul, id: &QString) -> QString;
+
+        /// The clipboard's formatted text as Markdown (`frommarkup::pasted`);
+        /// "" when its plain text says as much, and is what to paste.
+        #[qinvokable]
+        fn pasted_markdown(self: &Sioul) -> QString;
 
         /// The writing window's text once « From » changes: the signature of
         /// the address before gives way to the new one's
@@ -6199,6 +6222,7 @@ fn draft_said(order: &crate::draftswriter::Order) -> &'static str {
     match order {
         Order::Save { .. } => "saved",
         Order::Attach { .. } => "attached",
+        Order::Picture { .. } => "pictured",
         Order::Detach { .. } => "detached",
         Order::Closed { .. } => "closed",
         Order::Take => "taken",
@@ -6229,6 +6253,11 @@ fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::
             let problem = mail::attach(&id, &url).err();
             told(id, "attached", problem.clone().unwrap_or_default(), problem.is_some());
         }
+        // The Markdown that names it, for its window to write in the text.
+        Order::Picture { id, url, bytes } => match mail::text_picture(&id, &url, bytes) {
+            Ok(line) => told(id, "pictured", line, false),
+            Err(e) => told(id, "pictured", e, true),
+        },
         Order::Detach { id, index, forwarded } => {
             let problem = mail::detach(&id, index, forwarded).err();
             if let Some(e) = &problem {
@@ -9410,6 +9439,14 @@ impl qobject::Sioul {
         QString::default()
     }
 
+    fn text_picture(self: Pin<&mut Self>, id: &QString, url: &QString) -> bool {
+        let url = url.to_string();
+        let bytes = if url.is_empty() { crate::clipboard_picture() } else { Some(Vec::new()) };
+        let Some(bytes) = bytes else { return false };
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Picture { id: id.to_string(), url, bytes });
+        true
+    }
+
     fn detach(self: Pin<&mut Self>, id: &QString, index: i32, forwarded: bool) {
         let index = usize::try_from(index).unwrap_or(usize::MAX);
         ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Detach { id: id.to_string(), index, forwarded });
@@ -9419,12 +9456,24 @@ impl qobject::Sioul {
         QString::from(&sioul_core::compose::markdown_html(&markdown.to_string()))
     }
 
-    fn mail_preview(&self, markdown: &QString) -> QString {
-        QString::from(&sioul_core::compose::mail_html(&markdown.to_string()))
+    fn mail_preview(&self, id: &QString, markdown: &QString) -> QString {
+        QString::from(&sioul_core::textpictures::preview(&id.to_string(), &markdown.to_string()))
     }
 
     fn signature_below(&self, id: &QString, account: &QString) -> QString {
         QString::from(&crate::mail::signature_below(&id.to_string(), &account.to_string()))
+    }
+
+    fn quote_below(&self, id: &QString) -> QString {
+        QString::from(&crate::mail::quote_below(&id.to_string()))
+    }
+
+    fn quote_in_text(&self, id: &QString) -> QString {
+        QString::from(&crate::mail::quote_in_text(&id.to_string()))
+    }
+
+    fn pasted_markdown(&self) -> QString {
+        QString::from(&crate::clipboard_html().and_then(|html| sioul_core::frommarkup::pasted(&html)).unwrap_or_default())
     }
 
     fn signature_swapped(&self, body: &QString, before: &QString, after: &QString) -> QString {

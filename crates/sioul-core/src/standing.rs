@@ -108,6 +108,13 @@ pub fn of(word: Option<Source>, role: Option<Role>, lane: &Lane) -> (Standing, B
     }
 }
 
+/// Whether an answer to a message, or its forward, carries its plain form
+/// (`compose::Draft::quote_plain`), never the look it came with: usurped
+/// mail, spam, and hostile mail to a shielded address.
+pub fn plain_when_quoted(word: Option<Source>, role: Option<Role>, lane: &Lane) -> bool {
+    *lane == Lane::Hostile || of(word, role, lane).0 != Standing::Legitimate
+}
+
 /// Whether a message in a folder of `role` lies where `standing` says: spam
 /// in Junk, usurped in the folder for it, legitimate anywhere else.
 pub fn settled(role: Option<Role>, standing: Standing) -> bool {

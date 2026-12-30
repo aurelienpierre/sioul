@@ -1592,6 +1592,7 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     // A copy of the message answered stays with the draft: it may be archived before the answer leaves.
     draft.keep_original()?;
     draft.body = body;
+    draft.quote_plain = sioul_core::standing::plain_when_quoted(sioul_core::spam::labels::said_word(&judged.card), sioul_sync::mailbox::folder_of(account, &path).map(|f| f.role), &judged.lane);
     draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
     draft.links = links;
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.

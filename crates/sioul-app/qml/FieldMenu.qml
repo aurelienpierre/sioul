@@ -45,7 +45,8 @@ Menu {
         objectName: "fieldMenuPaste"
         text: menu.plain(menu.words.paste)
         enabled: !menu.field.readOnly && menu.field.canPaste !== false
-        onTriggered: menu.field.paste()
+        // A field with a paste of its own (Compose.qml: formatted text as Markdown).
+        onTriggered: typeof menu.field.pasteHere === "function" ? menu.field.pasteHere() : menu.field.paste()
     }
     MenuItem {
         objectName: "fieldMenuSelectAll"

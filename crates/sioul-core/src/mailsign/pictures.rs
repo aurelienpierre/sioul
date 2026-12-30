@@ -9,7 +9,7 @@
 //! else of the file leaves with it (no position, no camera, no time, no
 //! comment, no colour profile).
 
-use super::{HEAVIEST, Picture, Place};
+use super::{Picture, Place};
 use crate::signature::{self, Rgba};
 use std::io::Cursor;
 
@@ -19,7 +19,7 @@ pub const LARGEST_FILE: u64 = 20 << 20;
 const MOST_PIXELS: u64 = 64_000_000;
 /// A photo larger than twice this on its short side is averaged by blocks as it is read, down to
 /// this at least: more than any place needs (`Place::drawn`, twice).
-const SHRUNK_TO: u32 = 512;
+const SHRUNK_TO: u32 = 1280;
 const FIRST_QUALITY: u8 = 88;
 const LAST_QUALITY: u8 = 40;
 
@@ -81,7 +81,13 @@ pub fn from_bytes(bytes: &[u8], place: Place) -> Result<Picture, Refused> {
     if read.p3 {
         srgb_from_p3(&mut image);
     }
-    written(&image, kind == "image/jpeg", place).ok_or(Refused::Unread)
+    let photo = kind == "image/jpeg";
+    let made = written(&image, photo, place).or_else(|| {
+        // Too heavy still, in a text: at the size it is drawn at.
+        let (widest, tallest) = place.drawn();
+        written(&signature::fit(&image, widest, tallest), photo, place)
+    });
+    made.ok_or(Refused::Unread)
 }
 
 /// A picture as its file holds it, before it is made upright.
@@ -279,11 +285,11 @@ fn srgb_from_p3(image: &mut Rgba) {
     }
 }
 
-/// The picture written at most `HEAVIEST` bytes: a photo as a JPEG, its
+/// The picture written at most `Place::heaviest` bytes: a photo as a JPEG, its
 /// quality lowered as needed; one with transparency, or a drawing, as a PNG,
 /// at the size it is drawn at when it weighs too much, then as a JPEG on white.
 fn written(image: &Rgba, photo: bool, place: Place) -> Option<Picture> {
-    let light = |bytes: &Vec<u8>| bytes.len() <= HEAVIEST;
+    let light = |bytes: &Vec<u8>| bytes.len() <= place.heaviest();
     if !photo {
         let (widest, tallest) = place.drawn();
         let whole = signature::png::encode(image);

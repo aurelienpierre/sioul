@@ -191,6 +191,13 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
                 new.encrypt = encrypt;
             }
             "signature_below" => new.signature_below = fields::read::<bool>(key, value)?,
+            "original_goes" => {
+                let goes = fields::read::<sioul_core::compose::OriginalGoes>(key, value)?;
+                if goes == sioul_core::compose::OriginalGoes::Attached && draft.kind != sioul_core::compose::DraftKind::Forward {
+                    return Err("“attached” is for a forward: an answer quotes the message below its text, or in it.".into());
+                }
+                new.original_goes = goes;
+            }
             "links" => {
                 let known = write::known_all(&loaded.world(), consent, &fields::read::<Vec<String>>(key, value)?)?;
                 write::may_write(consent, &write::projects_among(&known))?;
@@ -257,7 +264,7 @@ pub(super) fn fields_schema() -> Value {
     let mut schema = fields::schema("draft");
     // Named by its groups when it is too long to describe here: those words stay.
     if schema["properties"].is_object() {
-        schema["description"] = json!("Any field of the draft, as get_draft's `fields` gives them, merged over it: account, to, cc, bcc, subject, body, attachments, dropped, sign, encrypt, signature_below, links; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
+        schema["description"] = json!("Any field of the draft, as get_draft's `fields` gives them, merged over it: account, to, cc, bcc, subject, body, attachments, dropped, sign, encrypt, signature_below, original_goes, links; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
     }
     schema
 }

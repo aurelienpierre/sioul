@@ -327,6 +327,7 @@ pub mod features;
 pub mod folders;
 pub mod forged;
 pub mod for_you;
+pub mod frommarkup;
 pub mod github;
 pub mod handed;
 pub mod headers;
@@ -473,6 +474,7 @@ pub mod supplyneeds;
 pub mod taskview;
 pub mod thingsearch;
 // texts: SMS phase (b), read and sent through the phone (docs/texts.md).
+pub mod textpictures;
 pub mod texts;
 pub mod tasks;
 pub mod text;

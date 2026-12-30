@@ -347,6 +347,7 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
         "sign": true,
         "encrypt": true,
         "signature_below": false,
+        "original_goes": "in-text",
         "links": ["sioul:project/housing"],
     });
     for name in fields::writable("draft") {

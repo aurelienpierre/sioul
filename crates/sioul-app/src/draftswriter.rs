@@ -32,6 +32,9 @@ pub(crate) enum Order {
     Save { id: String, edit: String },
     /// A file (a `file://` URL) attached to draft `id`.
     Attach { id: String, url: String },
+    /// A picture for the text of draft `id` (`mail::text_picture`): a file (a `file://` URL), or,
+    /// `url` empty, the clipboard's own bytes.
+    Picture { id: String, url: String, bytes: Vec<u8> },
     /// An attachment taken off draft `id`: one added (by position) or one a forward carries.
     Detach { id: String, index: usize, forwarded: bool },
     /// The writing window of draft `id` closed: an empty draft goes (`mail::closed`).
@@ -94,7 +97,7 @@ impl Order {
     /// The draft it is about; "" for what other applications handed.
     pub(crate) fn draft(&self) -> &str {
         match self {
-            Order::Save { id, .. } | Order::Attach { id, .. } | Order::Detach { id, .. } | Order::Closed { id } | Order::Send { id } | Order::Discard { id } | Order::Sign { id, .. } => id,
+            Order::Save { id, .. } | Order::Attach { id, .. } | Order::Picture { id, .. } | Order::Detach { id, .. } | Order::Closed { id } | Order::Send { id } | Order::Discard { id } | Order::Sign { id, .. } => id,
             Order::Take => "",
         }
     }
@@ -231,7 +234,7 @@ impl Writer {
             let saves: Vec<(String, String, &'static str)> = line.waiting.iter().filter_map(|(o, _)| match o {
                 Order::Save { id, edit } => Some((id.clone(), edit.clone(), "")),
                 Order::Send { id } | Order::Sign { id, .. } => Some((id.clone(), String::new(), "send")),
-                Order::Attach { id, .. } => Some((id.clone(), String::new(), "attach")),
+                Order::Attach { id, .. } | Order::Picture { id, .. } => Some((id.clone(), String::new(), "attach")),
                 Order::Detach { id, .. } => Some((id.clone(), String::new(), "detach")),
                 Order::Discard { id } => Some((id.clone(), String::new(), "discard")),
                 Order::Closed { .. } | Order::Take => None,
