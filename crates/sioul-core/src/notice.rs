@@ -621,6 +621,7 @@ mod tests {
             (Row::SecurityAlerts, Some(Informative)),
             (Row::Purchases, Some(Informative)),
             (Row::Doses, Some(Actionable)),
+            (Row::Dependant, Some(Actionable)),
             (Row::Wake, Some(Actionable)),
             (Row::Alarms, Some(Actionable)),
             (Row::Before, Some(Informative)),
