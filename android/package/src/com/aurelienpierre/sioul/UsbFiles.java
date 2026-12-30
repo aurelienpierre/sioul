@@ -79,6 +79,8 @@ import org.json.JSONObject;
  * logs only a read through the vault, its path alone; Android logs a
  * refusal's message (its DatabaseUtils, at the binder's edge), which says at
  * most the path asked.
+ * The list of what does not work ({@link #ISSUES}) is read the same way, at
+ * an address of its own beside the four roots.
  */
 public final class UsbFiles extends ContentProvider
 {
@@ -135,6 +137,25 @@ public final class UsbFiles extends ContentProvider
     static final String VAULT = "vault";
     /** What a client's file is named, or the folder it is in: never read through the vault. */
     static final String CLIENTS = "clients";
+
+    /**
+     * What does not work and needs fixing (docs/issues.md), read whole at
+     * {@code content://…debug/issues}, in plain text, or {@code /issues.json}:
+     * no file's address, a list that Sioul makes for the read
+     * ({@link Door#issuesAlone}). It names accounts and servers, never a
+     * password nor anything's content.
+     */
+    static final String ISSUES = "issues";
+    static final String ISSUES_JSON = "issues.json";
+
+    /** Whether an address asks the list of problems: "issues" or "issues.json", else null. */
+    static String issues(List<String> segments)
+    {
+        if (segments == null || segments.size() != 1)
+            return null;
+        String asked = segments.get(0);
+        return ISSUES.equals(asked) || ISSUES_JSON.equals(asked) ? asked : null;
+    }
 
     /** Whether a path is a client's file or folder: a part named "clients", or a name that starts with "sioul-clients". */
     static boolean clients(String path)
@@ -462,6 +483,21 @@ public final class UsbFiles extends ContentProvider
         return cursor;
     }
 
+    /** What does not work ({@link #ISSUES}), handed as a file: a closed store is said, never an empty list. */
+    private static ParcelFileDescriptor problems(Context context, String asked) throws FileNotFoundException
+    {
+        // Said by its name alone, never what it holds.
+        Log.i(DoseAlarms.TAG, "USB: read through the vault: /" + asked);
+        byte[] list = Door.issuesAlone(context, ISSUES_JSON.equals(asked));
+        if (list == null)
+            throw new FileNotFoundException("Sioul's store is closed: open Sioul on this phone first.");
+        try {
+            return piped(list);
+        } catch (IOException e) {
+            throw new FileNotFoundException("Not handed: " + e.getMessage());
+        }
+    }
+
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException
     {
@@ -469,6 +505,9 @@ public final class UsbFiles extends ContentProvider
         if (!"r".equals(mode))
             throw new SecurityException("Sioul's files are read only over USB.");
         Context context = getContext();
+        String issues = issues(uri.getPathSegments());
+        if (issues != null)
+            return problems(context, issues);
         File file = resolve(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir());
         if (throughVault(uri)) {
             // Checked on the resolved path and on the path as written; Rust is handed the latter (R17-1, R18-5).

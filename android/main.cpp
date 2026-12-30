@@ -128,6 +128,8 @@ extern "C" bool sioul_android_write(const char *path, const uint8_t *bytes, size
 // R17-2): the keyring reached, nothing else of Sioul's start; the store opened per read.
 extern "C" bool sioul_android_init_reader(void *vm, void *context);
 extern "C" int sioul_android_read_alone(const char *path, uint8_t **bytes, size_t *length);
+// What does not work and needs fixing, read the same way (crates/sioul-app/src/door.rs, docs/issues.md).
+extern "C" int sioul_android_issues_alone(bool json, uint8_t **bytes, size_t *length);
 
 namespace {
 
@@ -1443,42 +1445,62 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativ
     return out;
 }
 
-// The USB provider's read through the store (Door.readAlone, in the :files process): Sioul's
-// folders set, the keyring lent to Rust once, and none of Sioul's start (no security key, no
-// putting back in clear finished, no store kept): then the file read alone. Any thread.
-extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativeReadAlone(JNIEnv *env, jclass, jobject context, jstring path)
+// Set up for a read alone, in the :files process: Sioul's folders set, the keyring lent to Rust
+// once, and none of Sioul's start (no security key, no putting back in clear finished, no store
+// kept). Whether it is. Any thread.
+static bool readyForAReadAlone(JNIEnv *env, jobject context)
 {
-    if (!path || !context)
-        return nullptr;
     // Set up once it worked: a setup that failed (the keyring not ready yet) is tried again at the
     // next read, never kept as done for the life of the process (review 18 R18-9).
     static std::mutex setup;
     static bool ready = false;
-    {
-        const std::lock_guard<std::mutex> held(setup);
-        if (!ready) {
-            const LocalFrame frame(env);
-            setFolders(env, context);
-            // Lent to Rust for good once it took it: a global reference, released when the setup failed.
-            const jobject lent = env->NewGlobalRef(context);
-            ready = sioul_android_init_reader(javaVm, lent);
-            if (!ready)
-                env->DeleteGlobalRef(lent);
-        }
+    const std::lock_guard<std::mutex> held(setup);
+    if (!ready) {
+        const LocalFrame frame(env);
+        setFolders(env, context);
+        // Lent to Rust for good once it took it: a global reference, released when the setup failed.
+        const jobject lent = env->NewGlobalRef(context);
+        ready = sioul_android_init_reader(javaVm, lent);
         if (!ready)
-            return nullptr;
+            env->DeleteGlobalRef(lent);
     }
-    uint8_t *bytes = nullptr;
-    size_t length = 0;
-    if (sioul_android_read_alone(utf8(env, path).constData(), &bytes, &length) != 0)
-        return nullptr;
+    return ready;
+}
+
+// Bytes Rust read, handed to Java, then given back to Rust; null when Java has no room for them.
+static jbyteArray handedToJava(JNIEnv *env, uint8_t *bytes, size_t length)
+{
     const jbyteArray out = length <= static_cast<size_t>(INT32_MAX) ? env->NewByteArray(static_cast<jsize>(length)) : nullptr;
     if (out && length > 0)
         env->SetByteArrayRegion(out, 0, static_cast<jsize>(length), reinterpret_cast<const jbyte *>(bytes));
     sioul_android_bytes_free(bytes, length);
-    if (threw(env))
+    return threw(env) ? nullptr : out;
+}
+
+// The USB provider's read through the store (Door.readAlone, in the :files process): the file read
+// alone, the store opened for it and closed after. Any thread.
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativeReadAlone(JNIEnv *env, jclass, jobject context, jstring path)
+{
+    if (!path || !context || !readyForAReadAlone(env, context))
         return nullptr;
-    return out;
+    uint8_t *bytes = nullptr;
+    size_t length = 0;
+    if (sioul_android_read_alone(utf8(env, path).constData(), &bytes, &length) != 0)
+        return nullptr;
+    return handedToJava(env, bytes, length);
+}
+
+// What does not work and needs fixing (Door.issuesAlone, in the :files process), in plain text or
+// JSON, the store opened for this read alone; null when it is closed. Any thread.
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativeIssuesAlone(JNIEnv *env, jclass, jobject context, jboolean json)
+{
+    if (!context || !readyForAReadAlone(env, context))
+        return nullptr;
+    uint8_t *bytes = nullptr;
+    size_t length = 0;
+    if (sioul_android_issues_alone(json == JNI_TRUE, &bytes, &length) != 0)
+        return nullptr;
+    return handedToJava(env, bytes, length);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_aurelienpierre_sioul_Door_nativeWrite(JNIEnv *env, jclass, jstring path, jbyteArray bytes)
