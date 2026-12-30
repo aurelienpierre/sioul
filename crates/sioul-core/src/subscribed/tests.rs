@@ -628,6 +628,23 @@ fn restless_rules_and_too_many_series_are_kept_out() {
     assert_eq!(read(many.as_bytes()), Err(Problem::TooMany));
 }
 
+/// A server that says when to come back is not asked before, at the opening
+/// either; its next answer ends the wait, and so does another address.
+#[test]
+fn a_server_is_not_asked_before_the_time_it_gave() {
+    crate::config::stand_ins_only();
+    let id = "later-said";
+    let s = Subscription { url: "https://later.example/a.ics".into(), ..Subscription::default() };
+    assert_eq!(take(id, &s, Answer::Later { status: 429, wait: 7_200 }, 10_000), Ok(Taken::Kept(Problem::Status(429))));
+    assert!(!due(id, &s, 17_199, false, 0) && !due(id, &s, 17_199, true, 0), "a problem's hour is over, its time is not");
+    assert!(due(id, &s, 17_200, false, 0));
+    let other = Subscription { url: "https://other.example/a.ics".into(), ..s.clone() };
+    assert!(due(id, &other, 10_100, false, 0), "another address owes it nothing");
+    take(id, &s, Answer::Refused(Problem::Network), 17_200).unwrap();
+    assert!(due(id, &s, 17_200 + OPENED_AGAIN, true, 0), "the wait is over");
+    let _ = std::fs::remove_file(Fetched::path(id));
+}
+
 /// The review's F3 and F4: after a problem a calendar is asked again at
 /// growing intervals, an hour then two, four… a day at most; a copy that
 /// could not be written (a full disk) keeps the last one, is said, and is

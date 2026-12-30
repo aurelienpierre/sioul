@@ -42,6 +42,8 @@ pub struct Reply {
     pub location: String,
     pub etag: String,
     pub last_modified: String,
+    /// When it said to come back (`Retry-After`), "" otherwise.
+    pub retry_after: String,
     /// Its body when it is a success, ten megabytes and one byte at most once unpacked.
     pub body: Vec<u8>,
 }
@@ -111,9 +113,9 @@ impl Hop for Network {
         let mut answer = request.call().map_err(|e| problem_of(&e))?;
         let status = answer.status().as_u16();
         let header = |name: &str| answer.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().trim().to_string();
-        let (location, etag, last_modified) = (header("location"), header("etag"), header("last-modified"));
+        let (location, etag, last_modified, retry_after) = (header("location"), header("etag"), header("last-modified"), header("retry-after"));
         let body = if (200..300).contains(&status) { read_capped(answer.body_mut().as_reader())? } else { Vec::new() };
-        Ok(Reply { status, location, etag, last_modified, body })
+        Ok(Reply { status, location, etag, last_modified, retry_after, body })
     }
 }
 
@@ -174,7 +176,10 @@ pub fn fetch_with(url: &str, validators: Option<(String, String)>, hop: &dyn Hop
                 };
             }
             404 | 410 => return Answer::Refused(Problem::Gone),
-            status => return Answer::Refused(Problem::Status(status)),
+            status => {
+                let wait = if matches!(status, 429 | 503) { crate::hostclock::parse_retry_after(&reply.retry_after, jiff::Timestamp::now().as_second()) } else { None };
+                return wait.map_or(Answer::Refused(Problem::Status(status)), |wait| Answer::Later { status, wait });
+            }
         }
     }
     Answer::Refused(Problem::Redirects)
@@ -252,6 +257,22 @@ mod tests {
     }
 
     const CALENDAR: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEVENT\r\nUID:a@example.org\r\nDTSTAMP:20261118T100000Z\r\nDTSTART;VALUE=DATE:20261225\r\nSUMMARY:Holiday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+    /// A server that asks to come back later is believed; one that says
+    /// nothing readable is tried again as after any fault.
+    #[test]
+    fn a_server_says_when_to_come_back() {
+        let busy = |status: u16, after: &str| Reply { status, retry_after: after.into(), ..Reply::default() };
+        let hop = StandIn::new(&[
+            ("https://calendar.example.org/a.ics", busy(429, "7200")),
+            ("https://calendar.example.org/b.ics", busy(503, "")),
+            ("https://calendar.example.org/c.ics", busy(500, "7200")),
+        ]);
+        let of = |name: &str| fetch_with(&format!("https://calendar.example.org/{name}.ics"), None, &hop);
+        assert_eq!(of("a"), Answer::Later { status: 429, wait: 7200 });
+        assert_eq!(of("b"), Answer::Refused(Problem::Status(503)));
+        assert_eq!(of("c"), Answer::Refused(Problem::Status(500)), "only a server too busy says when");
+    }
 
     /// A calendar is fetched over https; `webcal://` read as https; an http
     /// address refused before any request.

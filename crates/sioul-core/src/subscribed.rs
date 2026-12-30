@@ -833,6 +833,10 @@ pub struct Fetched {
     /// How many askings in a row gave nothing (`every`: tried again at growing intervals, F3).
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub failures: u32,
+    /// Not asked again by itself before then, as its server said
+    /// (`Retry-After`, Unix seconds); 0 when it said nothing.
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub not_before: i64,
     /// How often it asks to be read, seconds; 0 when it says nothing.
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub refresh: i64,
@@ -966,14 +970,16 @@ pub fn every(subscription: &Subscription, state: &Fetched) -> i64 {
 /// Whether a calendar is to be read now: never read from this address
 /// here; when Sioul opens (`opening`), unless read in the last ten minutes;
 /// else once its time has come (`every`), and `at_least` seconds after the
-/// last asking (a phone's few times a day, F23; 0 on a computer).
+/// last asking (a phone's few times a day, F23; 0 on a computer). Never
+/// before its server said to come back (`Fetched::not_before`), at the
+/// opening either.
 pub fn due(id: &str, subscription: &Subscription, now: i64, opening: bool, at_least: i64) -> bool {
     let state = Fetched::load(id);
     if state.address != address_of(&subscription.url) || state.tried == 0 {
         return true;
     }
     let since = now - state.tried;
-    since < 0 || since >= if opening { OPENED_AGAIN } else { every(subscription, &state).max(at_least) }
+    since < 0 || (now >= state.not_before && since >= if opening { OPENED_AGAIN } else { every(subscription, &state).max(at_least) })
 }
 
 /// What the network gave for a calendar (sioul-sync's `feeds`).
@@ -985,6 +991,8 @@ pub enum Answer {
     Unchanged,
     /// Nothing that may be read.
     Refused(Problem),
+    /// The server asked to come back later (429 or 503 with `Retry-After`): its status, and the seconds it said.
+    Later { status: u16, wait: i64 },
 }
 
 /// What became of an answer.
@@ -1023,6 +1031,7 @@ pub fn take(id: &str, subscription: &Subscription, answer: Answer, now: i64) -> 
     // "Unchanged" is judged against the copy on the disk, never this device's note alone (F11).
     let intact = same_address && intact(id, &state);
     state.tried = now;
+    state.not_before = 0;
     // Its entry as it reads now: what stands for it if it stops reading (F20).
     if !subscription.unread {
         state.entry = Some(Subscription { url: String::new(), ..subscription.clone() });
@@ -1047,6 +1056,10 @@ pub fn take(id: &str, subscription: &Subscription, answer: Answer, now: i64) -> 
     };
     match answer {
         Answer::Refused(problem) => refused(state, problem),
+        Answer::Later { status, wait } => {
+            state.not_before = now.saturating_add(wait.max(0));
+            refused(state, Problem::Status(status))
+        }
         Answer::Unchanged if intact => {
             state.checked = now;
             clear(&mut state);
