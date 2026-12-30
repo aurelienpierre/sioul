@@ -36,7 +36,10 @@ selector in overrides/main.html, which reads /versions.json.
     versions.py assemble SITE VERSIONS
         Copies each frozen version of the folder VERSIONS (a checkout of the
         branch website-versions, or a folder that does not exist: no version
-        yet) into the site built in SITE, and writes SITE/versions.json.
+        yet) into the site built in SITE, and writes SITE/versions.json. Of
+        the versions X.Y.*, the newest alone is published: 0.2.6 stands for
+        0.2.1 to 0.2.5, whose copies stay on the branch and whose addresses
+        lead to the same page of the one published, else to its first.
         A version is published as the guide it froze: its copy of the
         developers' notes (dev/, ai/dev/, their entries in search.json) is
         left out, and its links to them lead to main's notes (the notes
@@ -161,6 +164,33 @@ def key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
+def newest_patches(found: list[str]) -> dict[str, str]:
+    """Each version, and the one published for it: the newest of its X.Y."""
+    newest: dict[tuple[int, ...], str] = {}
+    for version in sorted(found, key=key):
+        newest[key(version)[:2]] = version
+    return {version: newest[key(version)[:2]] for version in found}
+
+
+def lead_on(site: Path, kept: Path, older: str, newest: str) -> None:
+    """The pages of `older`, not published, each a few bytes that open the
+    same page of `newest`, or its first page (in its language) when it has none."""
+    for page in sorted(kept.rglob("*.html")):
+        inside = page.relative_to(kept)
+        if inside.parts[0] == "dev":
+            to = f"{SITE}{inside.as_posix()}" if (site / inside).is_file() else f"{SITE}dev/index.html"
+        elif (site / newest / inside).is_file():
+            to = f"{SITE}{newest}/{inside.as_posix()}"
+        else:
+            to = f"{SITE}{newest}/" + ("fr/" if inside.parts[0] == "fr" else "")
+        target = site / older / inside
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
+            f'<title>Sioul {newest}</title><meta http-equiv="refresh" content="0; url={to}">'
+            f'<a href="{to}">Sioul {newest}</a>\n', encoding="utf-8")
+
+
 def assemble(site: Path, versions: Path) -> None:
     if not (site / "index.html").is_file():
         sys.exit(f"versions.py: {site} holds no built site.")
@@ -170,10 +200,16 @@ def assemble(site: Path, versions: Path) -> None:
         for folder in versions.iterdir():
             if folder.is_dir() and VERSION.match(folder.name) and (folder / "version.json").is_file():
                 found.append((folder, json.loads((folder / "version.json").read_text(encoding="utf-8"))))
+    published = newest_patches([folder.name for folder, _ in found])
+    for folder, _ in found:
+        if (site / folder.name).exists():
+            sys.exit(f"versions.py: the site built already holds {folder.name}/: a page of main may not take a version's address.")
     for folder, meta in sorted(found, key=lambda pair: key(pair[0].name), reverse=True):
         target = site / folder.name
-        if target.exists():
-            sys.exit(f"versions.py: the site built already holds {folder.name}/: a page of main may not take a version's address.")
+        if published[folder.name] != folder.name:
+            # The newest first: what stands for it is there already.
+            lead_on(site, folder, folder.name, published[folder.name])
+            continue
         shutil.copytree(folder, target)
         guide_only(site, folder.name)
         listed.append({"version": folder.name, "title": folder.name, "aliases": [], "path": f"{folder.name}/", "date": meta.get("date", "")})

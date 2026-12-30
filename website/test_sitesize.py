@@ -384,6 +384,33 @@ class FrozenGuideOnly(unittest.TestCase):
             self.assertEqual([entry["version"] for entry in json.loads((site / "versions.json").read_text())],
                              ["main", "0.3.0"])
 
+    def test_only_the_newest_patch_of_a_version_is_published(self) -> None:
+        """Every X.Y once, its newest; the addresses of the others open the
+        same page of it, or its first page; the branch keeps them all."""
+        self.assertEqual(versions.newest_patches(["0.2.9", "0.2.10", "0.1.0", "1.2.0"]),
+                         {"0.2.9": "0.2.10", "0.2.10": "0.2.10", "0.1.0": "0.1.0", "1.2.0": "1.2.0"})
+        with tempfile.TemporaryDirectory() as folder:
+            site, kept = Path(folder) / "site", Path(folder) / "versions"
+            write(site, "index.html", "<html></html>")
+            write(site, "dev/index.html", "<html>main's notes</html>")
+            for name in ["0.2.9", "0.2.10", "0.3.0"]:
+                write(kept / name, "version.json", json.dumps({"version": name, "date": "2026-12-01"}))
+                write(kept / name, "index.html", f"<html>{name}</html>")
+                write(kept / name, "guide/tasks.html", f"<html>{name}'s tasks</html>")
+            write(kept / "0.2.9", "fr/guide/gone.html", "<html>a page 0.2.10 no longer has</html>")
+            write(kept / "0.2.9", "dev/sharing.html", "<html>a note</html>")
+            write(kept / "0.2.9", "assets/big.png", "a picture")
+            with contextlib.redirect_stdout(io.StringIO()):
+                versions.assemble(site, kept)
+            self.assertEqual([entry["version"] for entry in json.loads((site / "versions.json").read_text())],
+                             ["main", "0.3.0", "0.2.10"])
+            here = "https://sioul.aurelienpierre.com/"
+            for page, to in {"index.html": "0.2.10/index.html", "guide/tasks.html": "0.2.10/guide/tasks.html",
+                             "fr/guide/gone.html": "0.2.10/fr/", "dev/sharing.html": "dev/index.html"}.items():
+                self.assertIn(f"url={here}{to}\"", (site / "0.2.9" / page).read_text(encoding="utf-8"))
+            self.assertFalse((site / "0.2.9/assets").exists())
+            self.assertEqual((kept / "0.2.9/guide/tasks.html").read_text(encoding="utf-8"), "<html>0.2.9's tasks</html>")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -10,10 +10,11 @@
 # has a frozen copy of its own guide beside it, /X.Y.Z/ (and /X.Y.Z/fr/),
 # built once from its tag's own website/ and kept on the branch
 # website-versions; /versions.json lists them for the choice of versions
-# above every page.
+# above every page. Of the versions X.Y.*, the newest alone is published:
+# the addresses of the older ones lead to its pages.
 #
 # - A push to main (that changes the website, the notes, the code or this
-#   workflow) builds main and publishes it with every frozen version, as kept.
+#   workflow) builds main and publishes it with the frozen versions.
 # - A tag vX.Y.Z freezes that version (job "freeze"), then starts this
 #   workflow on main, which publishes main with it: the environment
 #   github-pages takes deployments from main alone, and refused every tag's
