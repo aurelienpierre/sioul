@@ -447,6 +447,25 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
         assert_eq!(refused["isError"], true, "{fields}: {refused}");
         assert!(text(&refused).contains(said), "{fields}: {}", text(&refused));
     }
+    // What this computer shares: read, each part switched as its row does, said with Undo; notes
+    // and papers are turned on in the window alone.
+    let here = sioul_sync::share::Here::path(&sioul_core::config::state_dir());
+    let parts_before = std::fs::read_to_string(&here).unwrap();
+    assert_eq!((first["shares"]["settings"].as_bool(), first["shares"]["notes"].as_bool()), (Some(true), Some(false)), "{first:?}");
+    let part = |server: &mut super::super::protocol::Server, part: &str, value: &str| call(server, "devices", json!({ "action": "set", "device": id, "field": format!("shares.{part}"), "value": value }));
+    for (name, value, said) in [("frob", "on", "A part is one of"), ("spam", "maybe", "on or off"), ("notes", "on", "in Sioul's window alone"), ("papers", "on", "in Sioul's window alone")] {
+        let refused = part(&mut server, name, value);
+        assert!(refused["isError"] == true && text(&refused).contains(said), "{name} {value}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(&here).unwrap(), parts_before, "a refusal writes nothing");
+    let off = part(&mut server, "spam", "off");
+    assert_eq!((off["isError"].as_bool(), off["structuredContent"]["changed"].as_bool()), (Some(false), Some(true)), "{off}");
+    assert_eq!(part(&mut server, "spam", "off")["structuredContent"]["changed"], false, "already so");
+    let listed = call(&mut server, "devices", json!({ "action": "list" }));
+    let now = listed["structuredContent"]["devices"].as_array().unwrap().iter().find(|d| d["here"] == true).cloned().unwrap();
+    assert_eq!((now["fields"]["shares"]["spam"].as_bool(), now["fields"]["shares"]["settings"].as_bool()), (Some(false), Some(true)), "{now}");
+    assert!(said_about("stop sharing").files.iter().any(|f| f.path == here && f.before.as_deref() == Some(parts_before.as_str())), "said with Undo");
+    std::fs::write(&here, &parts_before).unwrap();
     let twice = call(&mut server, "devices", json!({ "action": "set", "device": id, "field": "name", "value": "Desk", "fields": { "name": "Desk" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");

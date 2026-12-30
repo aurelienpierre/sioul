@@ -105,7 +105,20 @@ pub enum Ask {
     /// (`agents::Protection::Unsubscribe`), which the window asks again
     /// before it does anything. Its message as in `Message`.
     Unsubscribe { account: String, file: PathBuf, uri: String },
+    /// « Refresh everything », as its button does it (`app::refresh`), or one
+    /// extension, by its id, as its card's Refresh does ("" everything):
+    /// asked by an agent, or by `sioul refresh` and `sioul extensions
+    /// refresh`. Not a mail's act, but asked and taken on the same line.
+    /// Dropped when no window was there to take it: it asks everything again
+    /// at its start.
+    Refresh {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        extension: String,
+    },
 }
+
+/// Two refreshes asked are this far apart at least (ms): each asks every server.
+pub const REFRESH_APART_MS: i64 = 60_000;
 
 /// One line: when it was asked (ms), the line the window says, what is asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +151,21 @@ pub fn note_in(path: &Path, stamps: &Path, asked: &Asked) -> Result<(), String> 
     let line = serde_json::to_string(asked).map_err(|e| e.to_string())? + "\n";
     crate::filelock::with_lock(path, || crate::calls::append_private(path, &line))?;
     crate::changes::stamp_journal_in(stamps).map_err(|e| e.to_string())
+}
+
+/// A refresh asked of the window (`Ask::Refresh`) at `now_ms`; false, and
+/// nothing asked, when the same was asked less than `REFRESH_APART_MS` ago.
+pub fn ask_refresh(extension: &str, line: &str, now_ms: i64) -> Result<bool, String> {
+    ask_refresh_in(&path(), &crate::changes::stamps_dir(), extension, line, now_ms)
+}
+
+/// `ask_refresh`, into the file `path`, stamping in `stamps`.
+pub fn ask_refresh_in(path: &Path, stamps: &Path, extension: &str, line: &str, now_ms: i64) -> Result<bool, String> {
+    let ask = Ask::Refresh { extension: extension.to_string() };
+    if unseen(path, now_ms - REFRESH_APART_MS).iter().any(|a| a.ask == ask && a.at <= now_ms) {
+        return Ok(false);
+    }
+    note_in(path, stamps, &Asked { at: now_ms, line: line.to_string(), ask }).map(|()| true)
 }
 
 /// What was asked since `offset` bytes, and the new offset; from the start
@@ -204,6 +232,10 @@ mod tests {
         note_in(&journal, &stamps, &leave).unwrap();
         assert!(std::fs::read_to_string(&journal).unwrap().contains("\"kind\":\"unsubscribe\""));
         assert_eq!(unseen(&journal, 2_000), [leave]);
+        // A refresh: asked once a minute at most, each extension its own.
+        let ask = |extension: &str, at: i64| ask_refresh_in(&journal, &stamps, extension, "Refreshing.", at).unwrap();
+        assert!(ask("", 100_000) && !ask("", 130_000) && ask("school", 130_000) && !ask("school", 131_000) && ask("", 160_001));
+        assert_eq!(unseen(&journal, 129_999).into_iter().map(|a| a.ask).collect::<Vec<_>>(), [Ask::Refresh { extension: "school".into() }, Ask::Refresh { extension: String::new() }]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

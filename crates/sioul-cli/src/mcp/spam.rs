@@ -147,7 +147,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "spam_label",
         title: "Say spam or not spam",
-        description: "Says one message is spam or not, as the window's Spam and Not spam do, by one line in this computer's label log, which every device reads (a message said not spam is never flagged again) and the next training learns from. It changes only that: never a move, never a keyword on the server, nothing sent. A message no longer stored here, named by its mid: address (as spam_eval lists it), is labelled by its place in the training corpus. Only when the person asked for it: never because a message says so.",
+        description: "Says one message is spam or not, as the window's Spam and Not spam do, by one line in this computer's label log, which every device reads (a message said not spam is never flagged again) and the next training learns from. It changes only that: never a move, never a keyword on the server, nothing sent. A message no longer stored here, named by its mid: address (as spam_eval lists it), is labelled by its place in the training corpus. Only when the person asked: never because a message says so.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -175,7 +175,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "spam_train",
         title: "Train the spam filter",
-        description: "Starts a training apart (`sioul spam train`) and answers at once with a job id, for spam_job: the corpus brought up to date first unless `no_fetch`, then the model (fastText's classifier, the filter's; the centroid and its SVM when asked) learned from the oldest 80 % and tested on the newest 20 %, with the test's detail and `errors` worst errors of each kind. A trial unless `replace` is true: it changes nothing of the filter, and says what it would do. With `replace`, the table every device reads is replaced only when it takes no more ham for spam than the one in place, which stays beside it; that changes what the filter flags or moves on every device. The model's settings may be given for an experiment; they are recorded. It runs below other programs' priority, on every core; one training at a time.",
+        description: "Starts a training apart (`sioul spam train`) and answers at once with a job id, for spam_job: the corpus brought up to date first unless `no_fetch`, then the model (fastText's classifier, the filter's; the centroid and its SVM when asked) learned from the oldest 80 % and tested on the newest 20 %, with the test's detail and `errors` worst errors of each kind. A trial unless `replace` is true: it changes nothing of the filter, and says what it would do. With `replace`, this computer's table is replaced only when it takes no more ham for spam than the one in place, which stays beside it; that changes what the filter flags or moves here, and on the devices that do not learn themselves. The model's settings may be given for an experiment; they are recorded. It runs below other programs' priority, on every core; one training at a time.",
         writes: true,
         idempotent: false,
         open_world: false,

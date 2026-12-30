@@ -65,9 +65,9 @@ fn shortened(words: &str) -> String {
 }
 
 /// The longest a `fields` argument is described in full, in characters of
-/// its JSON (some 600 of a model's tokens): longer, it names its groups and
+/// its JSON (some 500 of a model's tokens): longer, it names its groups and
 /// their fields, and `field_groups` describes them.
-pub(super) const IN_FULL: usize = 2500;
+pub(super) const IN_FULL: usize = 2000;
 
 /// The `fields` of a `kind` that `reader` gives, described in full, or, too
 /// long for that, by its groups (docs/mcp.md, "The groups").
@@ -134,7 +134,7 @@ pub(super) fn mark_held(value: &Value) -> Option<&'static str> {
 /// that `unmasked` did not take back to what it hides: written, it would
 /// erase what the mark hides (`items::refuse_marks`, the same rule for the
 /// named arguments; `tools::call`, for every other argument of a write).
-fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
+pub(super) fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
     match mark_held(value) {
         Some(mark) => Err(format!("“{key}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it, or leave “{key}” as it is; the hidden parts are changed in Sioul's window.")),
         None => Ok(()),

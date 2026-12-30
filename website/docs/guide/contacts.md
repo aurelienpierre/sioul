@@ -217,6 +217,12 @@ Google contacts work the same way, with less kept: Sioul writes them as Google r
 
 Changing a contact's photo in Sioul is not built. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your cards while **Contacts** is on **Read** in **Settings ▸ AI agents**, and looks for a place on the map, 30 times a day at most. **Your household** is a row of its own, and each person stays closed to agents until you open them.
+
+On **Read and write**, and when you ask, it adds a card or changes one, with **Undo** in the window. It never changes a card's picture, nor what agents may see of a person.
+
 ## Going further {#going-further}
 
 - **When two cards are taken for one person**: a number, an e-mail address or a name that more than four cards share (a switchboard, an office, a common name) says nothing of one person, so it makes no pair. The pairs that share most come first. Cards you can only read are never cleaned nor merged.

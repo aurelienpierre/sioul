@@ -85,7 +85,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_text_draft",
         title: "Change a draft text",
-        description: "Rewrites one draft an agent left in the Texts page; it changes the draft alone, by its id (`texts` gives a conversation's drafts): `fields` to (one person's number: the draft goes into that conversation) and body (its words). It stays a draft, NEVER sent: the person reads it in the Texts page, then sends it or discards it. Said in Sioul's window with Undo.",
+        description: "Rewrites one draft an agent left in the Texts page; it changes the draft alone, by its id (`texts` gives a conversation's drafts): `fields` to (one person's number: the draft goes into that conversation) and body (its words). It stays a draft, NEVER sent: the person reads it in the Texts page, then sends it or discards it. Said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,

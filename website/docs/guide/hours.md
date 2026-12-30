@@ -193,6 +193,12 @@ Reaching you is apart from it:
 
 Nothing ends when Sioul starts or closes any more: each has its own end.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) is asked to respect your hours. What now is for is always told to it: work, your admin, leisure, a meal or sleep.
+
+While **Settings, hours and devices** is on **Read and write** in **Settings ▸ AI agents**, and when you ask, it adds, changes or removes a range of hours, or says **I'm working** or **Free time** for you, with **Undo** in the window.
+
 ## When no hours are set
 
 The Porch asks, in a card, for the hours not set yet, with **Set my hours**, which opens Settings at them, and **Leave as is**, which stops asking. Nothing changes until you set some. The same for the night, with **Set my night**.

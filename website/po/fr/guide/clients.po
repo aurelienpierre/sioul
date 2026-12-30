@@ -233,56 +233,71 @@ msgstr "Écrire sur GitHub : ni commentaire, ni étiquette, ni fermeture, ni f
 
 #. heading
 #: docs/guide/clients.md:82
+msgid "With an AI agent"
+msgstr "Avec un agent d’IA"
+
+#. paragraph
+#: docs/guide/clients.md:84
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices and books** is on **Read** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos factures, vos brouillons et les livres de l’année tant que **Factures et livres** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**, et l’identité de facturation de vos clients tant que **Clients** l’est."
+
+#. paragraph
+#: docs/guide/clients.md:86
+msgid "On **Read and write**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing."
+msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il prépare un brouillon de facture à partir du temps d’un projet, le change, et note qu’une facture est payée, avec **Annuler** dans la fenêtre. Il n’émet ni n’envoie jamais de facture, et ne déclare rien."
+
+#. heading
+#: docs/guide/clients.md:88
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/clients.md:84
+#: docs/guide/clients.md:90
 msgid "**Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul is not built ([Time and invoices](time.md#not-there-yet))."
 msgstr "**L’envoi des factures électroniques.** À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, avec le SIREN du client. Chaque facture que Sioul émet est un PDF/A-3 gardé tel qu’émis, qui porte sa Factur-X, en franchise de TVA sans numéro de TVA aussi (votre SIREN est donné là où la norme demande un numéro fiscal), et que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans [Paramètres ▸ Factures](settings.md#invoices), et déposez-y chaque PDF. L’envoi par votre plateforme depuis Sioul n’est pas construit ([Le temps et les factures](time.md#not-there-yet))."
 
 #. item
-#: docs/guide/clients.md:85
+#: docs/guide/clients.md:91
 msgid "Quotes."
 msgstr "Les devis."
 
 #. heading
-#: docs/guide/clients.md:87
+#: docs/guide/clients.md:93
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/clients.md:89
+#: docs/guide/clients.md:95
 msgid "People who work for themselves declare and pay their own taxes, where an employer does it for employees (Milanez & Bratta 2019), and compliance costs weigh most on the smallest businesses (Evans 2003). People with a disability work for themselves more often: 9.1 % of those employed in the US in 2025, against 5.9 % of others (U.S. Bureau of Labor Statistics 2026). So Sioul carries a small business's admin too, from the client's first mail to the paid invoice and its declaration."
 msgstr "Les personnes qui travaillent pour elles-mêmes déclarent et paient leurs propres impôts, là où un employeur le fait pour ses salariés (Milanez & Bratta 2019), et le coût des obligations pèse le plus sur les plus petites entreprises (Evans 2003). Les personnes handicapées travaillent plus souvent pour elles-mêmes : 9,1 % de celles qui avaient un emploi aux États-Unis en 2025, contre 5,9 % des autres (U.S. Bureau of Labor Statistics 2026). Alors Sioul porte aussi les démarches d’une petite entreprise, du premier courriel du client à la facture payée et à sa déclaration."
 
 #. item
-#: docs/guide/clients.md:90
+#: docs/guide/clients.md:96
 msgid "With irregular income, what matters is how long the money lasts: monthly income varied by 39 % over a year of household diaries (Hannagan & Morduch 2015). So a work budget can set aside a share of each payment for taxes as it arrives, and reserves count in weeks of your own spending."
 msgstr "Avec des revenus irréguliers, ce qui compte est combien de temps l’argent dure : le revenu mensuel a varié de 39 % sur une année de carnets de ménages (Hannagan & Morduch 2015). Alors un budget de travail peut mettre de côté une part de chaque paiement pour les impôts dès son arrivée, et les réserves se comptent en semaines de vos propres dépenses."
 
 #. paragraph
-#: docs/guide/clients.md:92
+#: docs/guide/clients.md:98
 msgid "More in [what the research says](../dev/research.md), findings 31 and 44."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 31 et 44."
 
 #. heading
-#: docs/guide/clients.md:94
+#: docs/guide/clients.md:100
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/clients.md:96
+#: docs/guide/clients.md:102
 msgid "Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul's invoices carry their Factur-X; you upload them to your approved platform yourself. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps)."
 msgstr "Clockify, Harvest, Kimai et Freebe en font plus pour les devis et les frais, et Freebe fait déjà les factures électroniques que la France va demander. Les factures de Sioul portent leur Factur-X ; vous les déposez vous-même sur votre plateforme agréée. Sioul garde toute la boucle, des courriels du client à la facture payée, dans une seule fenêtre et dans des fichiers sur vos appareils. Les tableaux, en octobre 2026 : [Le temps et les factures](time.md#compared-with-other-apps) et [Les projets](projects.md#compared-with-other-apps)."
 
 #. heading
-#: docs/guide/clients.md:98
+#: docs/guide/clients.md:104
 msgid "Yours"
 msgstr "À vous"
 
 #. paragraph
-#: docs/guide/clients.md:100
+#: docs/guide/clients.md:106
 msgid "Your time, your clients and your invoices stay on your device, in plain files: no account to open, no subscription, no server of ours. Sioul is free software (GPL-3.0-or-later). [Privacy and security](privacy-security.md)"
 msgstr "Votre temps, vos clients et vos factures restent sur votre appareil, en fichiers ordinaires : pas de compte à ouvrir, pas d’abonnement, pas de serveur à nous. Sioul est un logiciel libre (GPL-3.0 ou ultérieure). [Vie privée et sécurité](privacy-security.md)"
 

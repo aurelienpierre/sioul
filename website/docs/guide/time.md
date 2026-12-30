@@ -278,6 +278,12 @@ The Time page has the [Projects](projects.md#in-quiet-time) page's filter, and s
 - Saying in the window what a payment in another currency came to in euros: the command line's `sioul invoices received` says it ([Paid, and credit notes](#paid-and-credit-notes)).
 - The time running in the notifications of Windows and macOS: the focus window alone shows it there.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the time noted, by project, and what is not billed yet, while **Time spent** is on **Read** in **Settings ▸ AI agents**.
+
+On **Read and write**, and when you ask, it starts, pauses and stops the timer, notes time by hand, and corrects or takes out a stretch, with **Undo** in the window. Time already on an invoice stays as it is.
+
 ## Going further {#going-further}
 
 ### How the plan learns from your time {#how-the-plan-learns-from-your-time}

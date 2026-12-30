@@ -149,6 +149,36 @@ pub(super) fn undo_of(was: (PathBuf, Option<String>)) -> Vec<FileChange> {
     if change.before == change.after { Vec::new() } else { vec![change] }
 }
 
+/// The wallet's papers: someone of the household known by the name on their
+/// paper alone is found among them when a letter is addressed to them.
+fn papers_kept(places: &sioul_core::storage::Places) -> Vec<Paper> {
+    Wallet::load_at(places).map(|w| w.papers).unwrap_or_default()
+}
+
+/// Sets on `$now` each field that differs from `$old` to `$changed`.
+macro_rules! set_over {
+    ($old:ident, $changed:ident, $now:ident: $($($field:ident).+),+) => {
+        $(if $old.$($field).+ != $changed.$($field).+ {
+            $now.$($field).+ = $changed.$($field).+.clone();
+        })+
+    };
+}
+
+/// What the agent changed of a letter, set over the letter as the list says
+/// it now: what the window or another device changed meanwhile is kept. Its
+/// state and its files are the moving code's.
+fn letter_over(old: &Letter, changed: &Letter, mut now: Letter) -> Letter {
+    set_over!(old, changed, now: received, project, status, task, tags);
+    set_over!(old, changed, now: reading.sender, reading.kind, reading.amount, reading.dated, reading.deadline, reading.why, reading.appointment, reading.registered, reading.reference, reading.addressee);
+    now
+}
+
+/// The same for a paper.
+fn paper_over(old: &Paper, changed: &Paper, mut now: Paper) -> Paper {
+    set_over!(old, changed, now: kind, title, file, issued, until, holder, notes, renewal, added, measure, unchecked, tags);
+    now
+}
+
 /// The projects (by id or address) and addresses given, checked as `link`
 /// checks them, each once.
 fn ties_of(args: &Args, world: &links::World, consent: &sioul_core::consent::Consent) -> Result<Vec<String>, String> {
@@ -197,6 +227,7 @@ pub fn add_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // The file copied whole into the papers' folder under a free name, as the window keeps one.
     let mut moved = false;
+    let mut files = Vec::new();
     if let Some(source) = &source {
         let name = source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let named = wallet.keep_file(source, &name)?;
@@ -207,6 +238,9 @@ pub fn add_paper(s: &Session, args: &Args) -> Result<Answer, String> {
             }
             crate::files::remove_file(source).map_err(|e| format!("{}: {e}", source.display()))?;
             moved = true;
+            files.push(FileChange::moved(source, &target));
+        } else if target != *source {
+            files.push(FileChange::made(&target));
         }
         paper.file = named;
     }
@@ -216,7 +250,8 @@ pub fn add_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     for tie in &ties {
         write::tie(s, &loaded, tie, &uri)?;
     }
-    say_in_window(s.say("agent-paper-made", &[("title", title.clone())]), undo_of(was));
+    files.extend(undo_of(was));
+    say_in_window(s.say("agent-paper-made", &[("title", title.clone())]), files);
     let file = paper.file.clone();
     let mut text = format!("Paper “{}” added to the wallet: <{uri}>.", crate::one_line(&title));
     if !file.is_empty() {
@@ -277,16 +312,29 @@ pub fn update_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // A new file, copied whole into the papers' folder under a free name, as the window keeps one
     // chosen; the file it had stays where it is. Its antivirus mark goes with the old file.
+    let mut files = Vec::new();
     if let Some(source) = &asked.file {
         let name = source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         paper.file = wallet.keep_file(source, &name)?;
+        let target = wallet.docs.path_of(&paper.file);
+        if target != *source {
+            files.push(FileChange::made(&target));
+        }
     }
     if paper.file != old.file {
         paper.unchecked = false;
     }
     let was = before(&places.records.join(papers::MANIFEST));
-    Wallet::change_at(&places, |w| w.put(paper.clone()))?;
-    say_in_window(s.say("agent-paper-changed", &[("title", paper.title.clone())]), undo_of(was));
+    // Over the paper as the wallet says it now: what changed meanwhile is kept.
+    let written = Wallet::change_at(&places, |w| w.get(&id).cloned().map(|now| w.put(paper_over(&old, &paper, now))))?;
+    if written.is_none() {
+        for copy in &files {
+            let _ = crate::files::remove_file(&copy.path);
+        }
+        return Err(format!("No paper is at <{uri}> any more. Nothing was written."));
+    }
+    files.extend(undo_of(was));
+    say_in_window(s.say("agent-paper-changed", &[("title", paper.title.clone())]), files);
     let wallet = Wallet::load_at(&places)?;
     let fields = wallet.get(&id).map(|p| super::filed::paper_record(s, &loaded, &consent, &wallet, p));
     Ok(Answer { text: format!("Paper “{}” changed: <{uri}>.", crate::one_line(&paper.title)), data: json!({ "paper": uri, "changed": true, "fields": fields }) })
@@ -420,7 +468,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.push(letter.project.clone());
     }
     write::may_write(&consent, &projects)?;
-    if access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
+    if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
         return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // Something to do while received or a draft; done once sent, unless said.
@@ -457,7 +505,15 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         write::tie(s, &loaded, tie, &uri)?;
     }
     let sender = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
-    say_in_window(s.say("agent-letter-made", &[("sender", sender.clone())]), undo_of(was));
+    // Undo takes away the copy made (or moves the scan back) and the text read, with its line.
+    let scan = Letters::load_at(&places)?.file_path(&letter);
+    let mut files = vec![if moving { FileChange::moved(&source, &scan) } else { FileChange::made(&scan) }];
+    let words = Letters::folder(&places.records).join(format!("{id}.txt"));
+    if crate::files::exists(&words) {
+        files.push(FileChange::of(&words, None));
+    }
+    files.extend(undo_of(was));
+    say_in_window(s.say("agent-letter-made", &[("sender", sender.clone())]), files);
     Ok(Answer { text: letter_said(&letter, &uri, if moving { "moved there" } else { "copied there" }), data: letter_json(&letter, &uri, &tied) })
 }
 
@@ -498,7 +554,7 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let now = Letters::load_at(&places)?;
     let old = now.get(&id).cloned().ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
-    if !consent.allows_projects([old.project.as_str()]) || consent.keeps_for_persons(&uri) {
+    if !consent.allows_letter(&old.id, &old.project) {
         return Err(access::kept("This letter"));
     }
     // Every field (`fields`, docs/mcp.md "Every field"): each as the named argument that writes it,
@@ -538,7 +594,7 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         changed.task = String::new();
     }
     // A new addressee who is someone of the household kept from agents: the letter would be kept.
-    if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
+    if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
         return Err("This letter would be kept from agents once written: its addressee is someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // The day it went, how and its tracking number, as the window's "Mark as sent…" asks them:
@@ -567,12 +623,11 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     if changed == old && !moves {
         return Ok(Answer { text: "Nothing to change: give state, folder, sender, kind, amount, date, deadline, notes, project, done or task, or any field in fields.".into(), data: json!({ "letter": uri, "changed": false }) });
     }
+    let mut moved = Vec::new();
     let letter = Letters::try_change_at(&places, |all| {
-        let mut letter = changed.clone();
-        // The file as the list says now (another change meanwhile); the move code files it.
-        if let Some(current) = all.get(&id) {
-            letter.file = current.file.clone();
-        }
+        // Over the letter as the list says it now (another change meanwhile); the move code files it.
+        let current = all.get(&id).cloned().ok_or_else(|| format!("No letter is at <{uri}> any more. Nothing was written."))?;
+        let mut letter = letter_over(&old, &changed, current);
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));
             let to = state.unwrap_or(letter.state);
@@ -592,15 +647,20 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
                     all.file_into(&mut letter, to, &folder)?;
                 }
             } else {
-                all.file_into(&mut letter, to, &folder)?;
+                moved = all.file_moving(&mut letter, to, &folder)?;
             }
         }
         all.put(letter.clone());
         Ok(letter)
     })?;
-    let mut files = undo_of(was);
+    let mut files: Vec<FileChange> = moved.iter().map(|(from, to)| FileChange::moved(from, to)).collect();
+    files.extend(undo_of(was));
     if let Some(task) = &task {
         files.extend(write::tie(s, &loaded, task, &uri)?.1);
+    }
+    // A written letter sent, or a draft again, had its files written anew: said without Undo, its other state is the way back.
+    if !old.markdown.is_empty() && matches!((old.state, letter.state), (State::Draft, State::Sent) | (State::Sent, State::Draft)) {
+        files.clear();
     }
     let sender = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     say_in_window(s.say("agent-letter-changed", &[("sender", sender)]), files);

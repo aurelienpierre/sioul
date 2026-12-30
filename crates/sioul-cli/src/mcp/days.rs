@@ -5,7 +5,8 @@
 //! `day` reads a day, what Sioul places on it (its appointments, the tasks
 //! due or starting that day) and the lines the person wrote; `write_day`
 //! adds, changes, strikes, ties or takes out one line, said in the window
-//! with Undo. The page is a note: the notes' access rule holds (its folder
+//! with Undo. Both also hold how the day went (docs/reviews.md), while the
+//! person's own health is open to agents. The page is a note: the notes' access rule holds (its folder
 //! in a project closed to agents is refused; in none, while things outside
 //! projects are open).
 
@@ -18,6 +19,7 @@ use serde_json::json;
 use sioul_core::agentwrites::FileChange;
 use sioul_core::days::{self, Edit, Line};
 use sioul_core::links::{self, Loaded};
+use sioul_core::reviews::{self, Felt, Kind, Mix, Review, Reviews};
 
 /// The day asked (`date`), today when left out.
 fn day_asked(args: &Args) -> Result<jiff::civil::Date, String> {
@@ -81,6 +83,10 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
     if page.lines.is_empty() {
         text.push("Nothing written on this day.".into());
     }
+    let review = reviewed(s, day);
+    if let Some(said) = &review {
+        text.push(review_words(said));
+    }
     Ok(Answer {
         text: text.join("\n"),
         data: json!({
@@ -94,8 +100,85 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
             "before": before.iter().map(|(uri, title, asked, minutes)| json!({ "uri": uri, "title": title, "asked_before": asked, "minutes": minutes })).collect::<Vec<_>>(),
             "lines": lines,
             "note": note,
+            "review": review,
         }),
     })
+}
+
+/// One of a day's two reviews as data: "" where nothing was said.
+fn review_json(review: Option<&Review>) -> serde_json::Value {
+    let Some(r) = review else { return serde_json::Value::Null };
+    let at = jiff::Timestamp::from_second(r.at).ok().filter(|_| r.at > 0).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default();
+    json!({ "at": at, "felt": r.felt.map_or("", Felt::id), "mix": r.mix.map_or("", Mix::id), "memo": r.memo })
+}
+
+/// How the day went, as the person said it (docs/reviews.md); None while their own health is
+/// closed to agents, as the hours in bed and a watch's readings.
+fn reviewed(s: &Session, day: jiff::civil::Date) -> Option<serde_json::Value> {
+    sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth).then(|| {
+        let kept = Reviews::load_between(&Reviews::default_path(), day, day).day(day).cloned().unwrap_or_default();
+        json!({
+            "weather": kept.weather.map_or("", sioul_core::today::Weather::word),
+            "later": kept.later.map_or("", sioul_core::today::Weather::word),
+            "work": review_json(kept.work.as_ref()),
+            "night": review_json(kept.night.as_ref()),
+        })
+    })
+}
+
+/// The same in one line of text.
+fn review_words(review: &serde_json::Value) -> String {
+    let word = |v: &serde_json::Value| v.as_str().filter(|t| !t.is_empty()).map(one_line).unwrap_or_else(|| "not said".into());
+    let one = |name: &str| match &review[name] {
+        serde_json::Value::Null => "not given".to_string(),
+        r => format!("felt {}, mix {}, note: {}", word(&r["felt"]), word(&r["mix"]), word(&r["memo"])),
+    };
+    format!("How it went: weather {}; end of work: {}; before sleep: {}.", word(&review["weather"]), one("work"), one("night"))
+}
+
+/// `write_day`'s action review: one of the day's two reviews (`review` work or night) written as
+/// the window's sheet writes it, `felt`, `mix` and `memo` each kept when left out and cleared by
+/// "". The person's own words: only with `person_asked`, while their own health is open. It does
+/// not close the work day (« Done for today » is theirs). Said in the window with Undo.
+fn write_review(s: &Session, args: &Args) -> Result<Answer, String> {
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("How a day went is the person's own word: write it only when they said it and asked you to, with person_asked true. Nothing was written.".into());
+    }
+    if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth) {
+        return Err(access::own_health_refusal());
+    }
+    let now = sioul_core::zone::now();
+    let day = day_asked(args)?;
+    if day > now.date() {
+        return Err(format!("{day} is still to come: how it went cannot be said yet. Nothing was written."));
+    }
+    let kind = Kind::parse(&args.needed("review")?).ok_or("“review” is work (the end of the work day) or night (before sleep). Nothing was written.")?;
+    if !["felt", "mix", "memo"].iter().any(|name| args.has(name)) {
+        return Err("Nothing to write: give felt, mix or memo.".into());
+    }
+    let dir = Reviews::default_path();
+    let path = reviews::month_path(&dir, day);
+    let before = crate::files::read_to_string(&path).ok();
+    let mut review = Reviews::load_between(&dir, day, day).day(day).and_then(|d| d.review(kind)).cloned().unwrap_or_default();
+    if args.has("felt") {
+        review.felt = args.text("felt")?.map(|t| Felt::parse(&t).ok_or("“felt” is light, usual, heavy, gave_back or \"\". Nothing was written.")).transpose()?;
+    }
+    if args.has("mix") {
+        review.mix = args.text("mix")?.map(|t| Mix::parse(&t).ok_or("“mix” is too_much, about_right, too_empty or \"\". Nothing was written.")).transpose()?;
+    }
+    if args.has("memo") {
+        let shown = super::mask::text_as(&review.memo, super::mask::of(s));
+        let given = super::fields::unmasked("memo", &json!(args.body("memo")?), Some(&json!(shown)), Some(&json!(review.memo)))?;
+        if given.as_str() != Some(review.memo.as_str()) {
+            super::fields::refuse_marks("memo", &given)?;
+        }
+        review.memo = given.as_str().unwrap_or_default().to_string();
+    }
+    review.at = now.timestamp().as_second();
+    reviews::save(&dir, day, kind, &review, now.time_zone())?;
+    let line = s.say("agent-day-reviewed", &[("day", day.to_string())]);
+    say_in_window(line.clone(), vec![FileChange::of(&path, before)]);
+    Ok(Answer { text: line, data: json!({ "date": day.to_string(), "review": reviewed(s, day) }) })
 }
 
 /// One line written on a day: add (`words`), change (`line`, `was`, `words`),
@@ -105,6 +188,9 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn write_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let day = day_asked(args)?;
     let action = args.needed("action")?;
+    if action == "review" {
+        return write_review(s, args);
+    }
     let (dir, note) = where_of(s, day)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
@@ -148,7 +234,7 @@ pub fn write_day(s: &Session, args: &Args) -> Result<Answer, String> {
             let (at, was) = target()?;
             Edit::Remove { at, was }
         }
-        other => return Err(format!("“action” is add, change, strike, unstrike, tie or remove; not “{}”.", one_line(other))),
+        other => return Err(format!("“action” is add, change, strike, unstrike, tie, remove or review; not “{}”.", one_line(other))),
     };
     crate::files::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // Read again, changed and written under the notes' lock (the one every writer of notes and the

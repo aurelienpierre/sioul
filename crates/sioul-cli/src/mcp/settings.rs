@@ -897,6 +897,71 @@ fn device_rows(s: &Session) -> (Vec<sioul_sync::device_table::Row>, bool) {
     (rows, read.sharing)
 }
 
+/// What a device shares, part by part (`share::PARTS`; docs/database.md, "Parts"): this computer's
+/// own switches (`share::Here::parts`), else what its sealed entry says; null when it does not say.
+fn shares_json(s: &Session, row: Option<&sioul_sync::device_table::Row>) -> Value {
+    use sioul_sync::share;
+    let Some(row) = row else { return Value::Null };
+    let shares: Box<dyn Fn(&str) -> bool> = if row.here {
+        let here = share::Here::load(&sioul_core::config::state_dir());
+        Box::new(move |part| here.shares(part, &s.config))
+    } else {
+        match &row.parts {
+            Some(parts) => Box::new(|part| parts.iter().any(|p| p == part)),
+            None => return Value::Null,
+        }
+    };
+    Value::Object(share::PARTS.iter().map(|part| ((*part).to_string(), json!(shares(part)))).collect())
+}
+
+/// One part this computer shares or not, as its switch in Settings ▸ Sharing ▸ What travels from
+/// this device: this computer's alone, since no device switches another's parts. Notes and papers
+/// are turned on in the window only, which knows whether a sync app or a server already carries
+/// them (`app::share::refused`). A part of phone's words asks that type open to writing too. The
+/// window tells the other devices at its next exchange.
+fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &str) -> Result<Answer, String> {
+    use sioul_sync::share;
+    let Some(part) = share::PARTS.iter().copied().find(|p| *p == part) else {
+        return Err(format!("A part is one of: {}; nothing was changed.", share::PARTS.join(", ")));
+    };
+    if !here {
+        return Err(format!("What {} shares is chosen on it alone (its Settings ▸ Sharing): an agent sets this computer's parts only. Nothing was changed.", one_line(name)));
+    }
+    let on = match value.to_lowercase().as_str() {
+        "on" | "true" => true,
+        "off" | "false" => false,
+        _ => return Err("shares.<part> is on or off; nothing was changed.".into()),
+    };
+    let kind = if part == sioul_core::phonemsgs::PART { "phone" } else if part == sioul_core::texts::PART { "texts" } else { "settings" };
+    if !super::gates::writes(s, kind) {
+        return Err(super::gates::closed_to_writes(kind));
+    }
+    if on && matches!(part, "notes" | "papers") {
+        return Err("Notes and papers are turned on in Sioul's window alone (Settings ▸ Sharing), which checks that no sync app carries them already. Nothing was changed.".into());
+    }
+    let state = sioul_core::config::state_dir();
+    let words = s.tr.text(&format!("share-part-{part}"), None);
+    let line = s.say(if on { "agent-device-shares" } else { "agent-device-shares-no-more" }, &[("part", words)]);
+    let write = || -> Result<(), String> {
+        // Between two exchanges, as the window writes it: one never reads half the parts.
+        let memory = state.join("share").join("memory.json");
+        let _running = (0..SHARES_TRIES).find_map(|_| share::exchange_lock(&memory, false).transpose()).unwrap_or_else(|| Err("Sioul is exchanging with your devices: try again in a minute. Nothing was changed.".into()))?;
+        let mut here = share::Here::load(&state);
+        if here.shares(part, &s.config) != on {
+            here.parts.insert(part.to_string(), on);
+            here.save(&state)?;
+        }
+        Ok(())
+    };
+    // Its name made first, so that Undo never takes it back with the switch.
+    let _ = share::Here::load(&state);
+    let said = change_and_say(&share::Here::path(&state), write, |()| line)?;
+    Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "field": format!("shares.{part}"), "value": if on { "on" } else { "off" }, "changed": said.is_some() }) })
+}
+
+/// Tries of a second each, for a running exchange to end.
+const SHARES_TRIES: u8 = 20;
+
 /// Whether a device has a section Calls on its card, as Settings ▸ Devices
 /// offers one: a phone, a device whose line says what it lets ring, or one
 /// that says it screens calls.
@@ -1018,6 +1083,10 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let field = args.needed("field")?;
     let value = args.line("value")?.unwrap_or_default();
+    if let Some(part) = field.strip_prefix("shares.") {
+        let here = rows.iter().any(|row| row.id == id && row.here);
+        return set_part(s, &id, &name, here, part, &value);
+    }
     // Each field read and checked before anything is written.
     let calls = field.starts_with("calls.");
     match field.as_str() {
@@ -1053,7 +1122,7 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 return Err(format!("{} is no phone: the faster fetch for codes after an unlock is a phone's (Settings ▸ Devices, the phone's card). Nothing was changed.", one_line(&name)));
             }
         }
-        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep), code_fetch (a phone's faster fetch for codes after an unlock: on, off, usual) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
+        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep), shares.<part> (what this computer shares), code_fetch (a phone's faster fetch for codes after an unlock: on, off, usual) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
     }
     let path = writable_config(s)?;
     let shown = if value.is_empty() { "its default".to_string() } else { value.clone() };
@@ -1107,6 +1176,7 @@ pub(super) fn device_record(s: &Session, id: &str, row: Option<&sioul_sync::devi
         ("calls_offered", json!(takes_calls(&s.config, id, &form))),
         ("reads_calls_lines", json!(row.is_some_and(|r| !r.no_lines))),
         ("dnd", dnd),
+        ("shares", shares_json(s, row)),
     ];
     super::shared::record("device", serde_json::to_value(&said).unwrap_or(Value::Null), facts, super::mask::of(s))
 }

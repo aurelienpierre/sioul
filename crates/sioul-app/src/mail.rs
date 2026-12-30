@@ -1505,6 +1505,14 @@ pub(crate) fn agent_asked(qt: &QtThread, shared: &Arc<Shared>, asked: sioul_core
     if let sioul_core::agentmail::Ask::Unsubscribe { file, .. } = &asked.ask {
         return agent_unsubscribe(qt, shared, file);
     }
+    // Everything asked again, or one extension: its own line says how it ends.
+    if let sioul_core::agentmail::Ask::Refresh { extension } = &asked.ask {
+        if extension.is_empty() {
+            return crate::backend::refresh_everything(qt);
+        }
+        tell(qt, shared, line);
+        return crate::extensions::refresh_asked(qt, extension);
+    }
     let (works, topic) = match agent_works(&load_config(), &asked.ask) {
         Ok(planned) => planned,
         Err(problem) => return tell(qt, shared, problem),
@@ -1533,8 +1541,8 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
     use sioul_core::agentmail::Ask;
     let (account, file, uri, acts, gone_for_good) = match ask {
         Ask::Discard { draft } => return Ok((vec![Work::Discard { draft: draft.clone() }], None)),
-        // Taken by `agent_unsubscribe`, never here.
-        Ask::Unsubscribe { .. } => return Ok((Vec::new(), None)),
+        // Taken before (`agent_unsubscribe`, a refresh), never here.
+        Ask::Unsubscribe { .. } | Ask::Refresh { .. } => return Ok((Vec::new(), None)),
         Ask::Message { account, file, uri, acts, gone_for_good } => (account, file, uri, acts, *gone_for_good),
     };
     let gone = || tr().text("mail-message-gone", None);

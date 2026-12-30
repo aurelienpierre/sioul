@@ -79,6 +79,12 @@ Noa, a web designer in the invented town of Exempleville, and the client Fernhil
 - Change an issued invoice: a credit note corrects it.
 - Write to GitHub: no comment, label, close or merge.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices and books** is on **Read** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is.
+
+On **Read and write**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing.
+
 ## Not there yet {#not-there-yet}
 
 - **Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul is not built ([Time and invoices](time.md#not-there-yet)).

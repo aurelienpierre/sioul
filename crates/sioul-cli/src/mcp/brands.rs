@@ -11,7 +11,7 @@
 //! A change goes through the writers the Words tab uses (`words::set_brand`,
 //! `remove_brand`, `reset_brand`), into the default profile's config.toml in
 //! the sealed store, and is said in the window with Undo, as `edit_config`'s
-//! changes are. Only when the person asked for it.
+//! changes are. Only when the person asked.
 
 use super::tools::{Answer, Args, Tool, object};
 use crate::Session;
@@ -21,7 +21,7 @@ use std::path::Path;
 pub const TOOLS: &[Tool] = &[Tool {
     name: "brands",
     title: "Brands forged mail borrows",
-    description: "Lists, or changes in the person's own words, the brands whose names a forged message may borrow (Settings ▸ Words, “Borrowed names”): each with its names and domains, whether it is also an everyday word (then it counts only alone or beside the words of a service), whether a message borrowing it moves into the folder for forged mail or is only marked, where it comes from (Sioul's packs, the brand data gathered from public sources, the person's own words, a mail host), and the brand data's facts (countries, sources, confidence, each domain's mail records). `list` reads them, with the person's own changes and own domains (never a brand); `set` makes one brand as asked (its domains, everyday, moves), adding it when it is new; `remove` takes one out; `reset` takes the person's changes to one brand, or to all, back to what Sioul ships. A change changes config.toml as the Words tab does, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+    description: "Lists, or changes in the person's own words, the brands whose names a forged message may borrow (Settings ▸ Words, “Borrowed names”): each with its names and domains, whether it is also an everyday word (then it counts only alone or beside the words of a service), whether a message borrowing it moves into the folder for forged mail or is only marked, where it comes from (Sioul's packs, the brand data gathered from public sources, the person's own words, a mail host), and the brand data's facts (countries, sources, confidence, each domain's mail records). `list` reads them, with the person's own changes and own domains (never a brand); `set` makes one brand as asked (its domains, everyday, moves), adding it when it is new; `remove` takes one out; `reset` takes the person's changes to one brand, or to all, back to what Sioul ships. A change changes config.toml as the Words tab does, and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
     writes: true,
     idempotent: true,
     open_world: false,

@@ -107,6 +107,12 @@ On Android, where no sync app carries your notes folder, Sioul's sharing can: sw
 
 A linked note that has not arrived yet shows faded, with "Not on this device yet: it may still be syncing (Nextcloud, Dropbox)."
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) searches and reads your notes while **Notes** is on **Read** in **Settings ▸ AI agents**: those of the projects you opened, and those of no project if you let it. Codes, account and card numbers are masked unless you open them.
+
+On **Read and write**, it adds a note, never over another one. When you ask, it changes a note's text, its properties, its name or its folder, with **Undo** in the window; what names the note follows it.
+
 ## Going further {#going-further}
 
 - **Ties written in the note**: when you tie a note to something, Sioul writes its address at the top of the note, between two `---` lines, under `links:` (or `task:`, `event:`, `mail:`, `contact:`). You can write them there yourself, or remove them; the addresses are under [For technical readers](#for-technical-readers).

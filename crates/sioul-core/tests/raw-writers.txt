@@ -39,6 +39,10 @@ sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
 
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/textpictures.rs: the pictures of a draft's text, kept beside it and removed with it (data/drafts): no item.
+sioul-core/src/textpictures.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
+sioul-core/src/textpictures.rs	remove_all	1	crate::files::remove_file(entry.path())
+
 # sioul-core/src/viewdisplay.rs: what each full view's head shows on this device, set one view at a time by the window and by agents (state, view-display.toml): no item.
 sioul-core/src/viewdisplay.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 

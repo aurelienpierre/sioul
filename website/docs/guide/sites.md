@@ -183,6 +183,12 @@ Each site's address and choices are in Sioul's settings. The sites' cookies and 
 
 When Sioul closes, it closes each site as a browser closes its tabs: a site that keeps your login in the open page, as Discord does, finds it the next time.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the list of your sites and their settings while **Sites** is on **Read** in **Settings ▸ AI agents**. It never sees a site's page, its cookies, nor your logins.
+
+On **Read and write**, and when you ask, it adds a site or changes its settings, with **Undo** in the window.
+
 ## Going further {#going-further}
 
 - **What a site is for** (⋮ ▸ **For**: work, your admin, leisure, or several) decides the hours in which it comes forward ([Hours](hours.md)). Unsaid, it follows its type: secure mailboxes are your admin; chats, social networks and dating are leisure.

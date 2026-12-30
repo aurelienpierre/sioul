@@ -360,7 +360,7 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "device",
         &[
-            group("what", WHAT, &["name", "area", "at", "number", "system", "form", "here"]),
+            group("what", WHAT, &["name", "area", "at", "number", "system", "form", "here", "shares"]),
             group("phone", "What a phone lets ring and shares.", &["calls", "calls_offered", "reads_calls_lines", "code_fetch", "number_android", "dnd"]),
             group("identity", IDENTITY, &["id", "state", "joined", "changed"]),
         ],

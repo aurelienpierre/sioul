@@ -46,7 +46,9 @@ impl Journal {
         // What agents asked of mail meanwhile: done now, each with its Undo.
         let _ = agentmail::trim(now);
         let mail_seen = agentmail::seen_path();
-        let asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        let mut asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        // A refresh asked of no window: this start asks everything again already.
+        asked.retain(|a| !matches!(a.ask, agentmail::Ask::Refresh { .. }));
         let (_, mail_offset) = agentmail::since(u64::MAX);
         let _ = agentwrites::mark_seen(&mail_seen, asked.last().map_or(now, |a| a.at.max(now)));
         let count = unseen.len() + asked.len();
@@ -92,6 +94,10 @@ pub(crate) fn heard_from_agent(qt: &QtThread, shared: &Arc<Shared>, said: agentw
         crate::pim::nudge(shared, account);
     }
     let line = said.line.clone();
+    // A change no Undo takes back (a note moved, a written letter marked as sent): said without one.
+    if said.files.is_empty() {
+        return crate::backend::tell(qt, shared, line);
+    }
     mail::offer_back_quietly(qt, shared, line, move |qt, shared| put_back(qt, shared, &said, &accounts));
 }
 

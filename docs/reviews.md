@@ -67,8 +67,11 @@ Both notices are decided once, for every system: the end of work's by `reviews::
 ## Tested
 `cargo test -p sioul-core reviews` (a review kept and read back, both reviews of one day, older and hand-written files, a day with only its weather, what the status line offers when, the words in English and French); `cargo test -p sioul-sync share::tests::the_days_reviews_travel_whole`; `cargo test -p sioul-app reviews` (the balance in words, never a number; the end of work's notice within its ten minutes only; a press asking for its own day's sheet; the phone's work notice going at 05:00; a sheet closed after the turn of the day closing its own; whether the notice can still come asked before what reaches you; hours ending after midnight dating their button with the day before); `cargo test -p sioul-app eventalarms` (what a tapped notice may open; the two notices' words as `android/jvm-checks/DayNotesCheck.java` reads them, compared with that file); `cargo test -p sioul-sync notify` (the Linux notices' buttons as before; a press on macOS read as its button, a click as the first); `tools/qml-test.sh tst_tray.qml` (the tray's two entries, a click on its message); `android/jvm-checks/run.sh` (`DayNotesCheck`: each notice's buttons and what each opens, the presses kept apart; fifteen minutes of alarms with the end of work's entry past its time and a list given every second: its alarm set 9 times, where it was set 1,560 times before 15 October 2026; a time Rust moved earlier, though past, set again at once; a time that only grows, or one done with, never). Seen on the demo profile at desktop and phone sizes, in English and French (`SIOUL_GRAB_STEPS=review`).
 
+## By an agent
+While **Your own health** is open to agents, `day` gives a day's weather and both reviews, and `write_day` (`action` review) writes one, only as the person said it and asked for it ([mcp.md](mcp.md)): the answers left out stay as they were, "" clears one. It never closes the work day. Test: `the_person_s_own_health_reaches_agents_as_its_row_says` (`crates/sioul-cli/tests/own_health.rs`).
+
 ## Not built
 - A next-morning "rested / not" (CB14's second signal).
-- Answering by the command line or the AI agent.
+- Answering by the command line.
 - Buttons on Windows' notices: an AppUserModelID set up by the installer and the zip package, and a COM activator, so that a press from the action centre reaches Sioul.
 - macOS's newer notifications (UNUserNotificationCenter), once notify-rust's support is more than a preview.

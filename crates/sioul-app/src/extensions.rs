@@ -3800,6 +3800,17 @@ pub(crate) fn refresh_all(qt: &QtThread, part: crate::refresh::Part) {
     }
 }
 
+/// One extension refreshed at the person's word, asked outside the window (an
+/// agent, the command line; `agentmail::Ask::Refresh`), on a thread of its own.
+/// Nothing in a demo profile, nor for one not enabled here (`refresh_since`).
+pub(crate) fn refresh_asked(qt: &QtThread, id: &str) {
+    if crate::backend::offline() {
+        return;
+    }
+    let (qt, id) = (qt.clone(), id.to_string());
+    crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
+}
+
 /// The phone's background step: the extensions due refreshed here, in the
 /// service's process (no sign-in page there); never waited for long.
 pub(crate) fn background_step() {

@@ -292,6 +292,12 @@ In quiet time ([Hours](hours.md#quiet-time)), **Now** keeps only what fits now: 
 
 While you sleep ([Hours](hours.md#sleep): the night from winding down to waking, a nap), **Now** waits behind one sentence, "Sleep: nothing disturbs until 07:00.", and **Show anyway**. The tabs stay in reach: **The day**, **List**, **Board**, **Gantt** and **Search** show everything. On Now, **New ▾ ▸ A task** shows it anyway, a new task's form open. Task reminders wait too, for waking.
 
+## With an AI agent {#with-an-ai-agent}
+
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your tasks while **Tasks, routines and reminders** is on **Read** in **Settings ▸ AI agents**: the next step and why, the day laid out, every open task in the plan's order. It sees a project's tasks only once you open that project to agents.
+
+On **Read and write**, it adds tasks and marks them done. When you ask, it also changes, deletes or moves them, their steps and their list to tick, and your routines, with **Undo** in the window. What it does with what it reads is up to the agent.
+
 ## Going further {#going-further}
 
 ### Pinned to a time {#pinned-to-a-time}
@@ -538,7 +544,6 @@ Watering the plants, the bins, the laundry: a task that comes back is one task w
 
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 
-- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) can read your tasks, add some and mark them done, on this device's files; when you ask, it also changes, deletes or moves them, their steps and their list to tick, each change said in the window with **Undo**. It sees a project's tasks only once you open that project to agents. What it does with what it reads is up to the agent.
 - **From the command line**: `sioul tasks` and `sioul focus` do what the page does ([below](#from-the-command-line)).
 
 ## Why it works this way {#why-it-works-this-way}

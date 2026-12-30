@@ -43,8 +43,25 @@ impl FileChange {
         FileChange { path: path.to_path_buf(), before: None, after: digest(path).map(|d| format!("{DIGEST}{d}")) }
     }
 
+    /// A file a change moved from `from` to `to`: Undo moves it back while its
+    /// bytes are those moved and nothing took its place. A Sioul from before
+    /// 30 December 2026 reads its `after` as a text the file does not hold,
+    /// and puts nothing back.
+    pub fn moved(from: &Path, to: &Path) -> FileChange {
+        FileChange { path: to.to_path_buf(), before: None, after: digest(to).map(|d| format!("{MOVED}{d}:{}", from.display())) }
+    }
+
+    /// Where the change took the file from, and its digest then, when it moved it.
+    fn moved_from(&self) -> Option<(&str, &Path)> {
+        let (digest, from) = self.after.as_deref()?.strip_prefix(MOVED)?.split_once(':')?;
+        Some((digest, Path::new(from)))
+    }
+
     /// Whether the file is still as the agent left it: its text, or its digest.
     fn as_left(&self) -> bool {
+        if let Some((wanted, from)) = self.moved_from() {
+            return digest(&self.path).as_deref() == Some(wanted) && !from.present();
+        }
         match self.after.as_deref().and_then(|a| a.strip_prefix(DIGEST)) {
             Some(wanted) => digest(&self.path).as_deref() == Some(wanted),
             None => crate::files::read_to_string(&self.path).ok() == self.after,
@@ -75,6 +92,10 @@ impl FileChange {
 /// What a change's `after` starts with for a file that is no text, its
 /// SHA-256 following: a text never starts with a NUL.
 pub const DIGEST: &str = "\u{0}sha256:";
+
+/// What a change's `after` starts with for a file it moved, its SHA-256
+/// following, then ":" and where it was.
+pub const MOVED: &str = "\u{0}moved-sha256:";
 
 /// A file's SHA-256, in hexadecimal; None when it cannot be read.
 fn digest(path: &Path) -> Option<String> {
@@ -169,7 +190,19 @@ impl Said {
                 return false;
             }
         }
-        for f in self.files.iter().filter(|f| !store(f)) {
+        // The files moved, back where they were, before the list that names them there: one that
+        // cannot go back sends the others again where the change left them, and nothing is put back.
+        let moved: Vec<(&Path, &Path)> = self.files.iter().filter_map(|f| f.moved_from().map(|(_, from)| (from, f.path.as_path()))).collect();
+        for (at, (from, to)) in moved.iter().enumerate() {
+            let made = from.parent().is_none_or(|folder| crate::files::create_dir_all(folder).is_ok());
+            if !made || crate::filelock::move_whole(to, from).is_err() {
+                for (from, to) in &moved[..at] {
+                    let _ = crate::filelock::move_whole(from, to);
+                }
+                return false;
+            }
+        }
+        for f in self.files.iter().filter(|f| !store(f) && f.moved_from().is_none()) {
             if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
                 let done = match &f.before {
                     Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop),
@@ -367,6 +400,32 @@ mod tests {
         std::fs::write(&made, &bytes).unwrap();
         assert!(said.put_back());
         assert!(!made.exists(), "as the agent left it: gone");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file a change moved goes back where it was, with the list that names
+    /// it; changed since, or its place taken, nothing is put back.
+    #[test]
+    fn a_file_moved_goes_back_where_it_was() {
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-moved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sent")).unwrap();
+        let (from, to, list) = (dir.join("draft").join("a.pdf"), dir.join("sent").join("a.pdf"), dir.join("list.toml"));
+        std::fs::write(&to, b"%PDF a").unwrap();
+        std::fs::write(&list, "sent/a.pdf").unwrap();
+        let change = FileChange::moved(&from, &to);
+        let kept: FileChange = serde_json::from_str(&serde_json::to_string(&change).unwrap()).unwrap();
+        let said = Said { at: 1, line: "An agent moved it.".into(), files: vec![FileChange { path: list.clone(), before: Some("draft/a.pdf".into()), after: Some("sent/a.pdf".into()) }, kept] };
+        std::fs::write(&to, b"%PDF changed").unwrap();
+        assert!(!said.put_back(), "changed since");
+        std::fs::write(&to, b"%PDF a").unwrap();
+        std::fs::create_dir_all(dir.join("draft")).unwrap();
+        std::fs::write(&from, b"another").unwrap();
+        assert!(!said.put_back(), "its place taken");
+        assert_eq!((std::fs::read(&from).unwrap(), std::fs::read_to_string(&list).unwrap()), (b"another".to_vec(), "sent/a.pdf".to_string()));
+        std::fs::remove_dir_all(dir.join("draft")).unwrap();
+        assert!(said.put_back());
+        assert_eq!((std::fs::read(&from).unwrap(), to.exists(), std::fs::read_to_string(&list).unwrap()), (b"%PDF a".to_vec(), false, "draft/a.pdf".to_string()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

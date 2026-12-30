@@ -3841,7 +3841,6 @@ invoice-issued-not-copied = La facture { $number } est émise ; sa copie n’a
 time-note = Noter du temps
 time-field-project = Pour
 time-field-length = Combien de temps
-time-field-length-hint = 1h30, 45m, 90
 time-field-day = Quand
 time-field-note = Ce que c’était
 time-field-note-hint = Une réunion, un appel…
@@ -5424,7 +5423,7 @@ share-part-phone-messages-carries = Tirés des notifications des applications qu
 share-part-texts = SMS
 share-part-texts-carries = Les SMS de votre téléphone, tout l’historique avec les images, sons et vidéos des messages multimédias, lus sur le téléphone et gardés sur vos ordinateurs comme une archive qui ne fait que grandir ; les SMS que vous écrivez sur un ordinateur pour que votre téléphone les envoie, et ce qu’il est advenu de chacun. Scellés, sur chaque appareil aussi : la copie d’un ordinateur ne s’ouvre qu’avec votre clé de partage. Désactivé tant que vous ne l’activez pas : sur votre téléphone, et sur chaque ordinateur qui doit les lire ou les écrire.
 share-part-spam = Filtre à indésirables
-share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas, authentique ou usurpé, sur chaque appareil, et les usurpations que chacun a rangées (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale ou ne range à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
+share-part-spam-carries = La table que fait un appareil qui apprend, pour vos appareils qui n’apprennent pas eux-mêmes, et ce que vous avez dit indésirable ou pas, authentique ou usurpé, sur chaque appareil, et les usurpations que chacun a rangées (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale ou ne range à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
 share-part-health = Santé
 share-part-health-carries = Les médicaments, les ordonnances et ce que vous en avez pris.
 share-part-time = Temps
@@ -7596,6 +7595,7 @@ sender-one-blocked = Bloqué
 sender-categories = Comme le disent ses groupes
 sender-circle = Comme vos proches
 sender-no-list = Aucune liste
+sender-no-choice = Aucun choix propre
 sender-from-address = { $list } : son propre choix.
 sender-from-category = { $list }, comme le dit le groupe { $name }.
 sender-from-domain = { $list }, comme le dit { $name }.
@@ -8858,7 +8858,7 @@ spam-app-disk = Pas assez de place sur le disque pour apprendre : faites de la
 spam-app-fold = La nouvelle table ne donnerait pas les scores du modèle lui-même : rien n’a changé. C’est une faute de Sioul : signalez-la, s’il vous plaît.
 spam-app-error = L’apprentissage s’est arrêté : { $detail }
 spam-app-none = Pas encore de table : « Entraîner maintenant » en fait une à partir de vos courriels. D’ici là, le filtre ne dit rien.
-spam-app-none-phone = Pas encore de table : entraînez le filtre sur votre ordinateur (Courriels ▸ ⚙, « Entraîner maintenant »). Sa table arrive ici scellée, avec la partie « Filtre à indésirables » partagée sur les deux appareils.
+spam-app-none-phone = Pas encore de table : cet appareil n’apprend pas de lui-même. Entraînez le filtre sur un autre de vos appareils (Courriels ▸ ⚙, « Entraîner maintenant »). Sa table arrive ici scellée, avec la partie « Filtre à indésirables » partagée sur les deux appareils.
 spam-app-table = En service : appris par { $device } { $when }, sur { $ham } courriels légitimes et { $spam } indésirables.
 spam-app-table-here = En service : appris ici { $when }, sur { $ham } courriels légitimes et { $spam } indésirables.
 spam-app-table-somewhere = En service : appris { $when }, sur { $ham } courriels légitimes et { $spam } indésirables.
@@ -8866,7 +8866,7 @@ spam-app-table-numbers = Testé sur vos courriels les plus récents avant de les
 spam-app-refused = La table la plus récente ne peut pas servir ici : { $why }. Celle d’avant reste en service.
 spam-app-refused-none = La table la plus récente ne peut pas servir ici : { $why }. D’ici là, le filtre ne dit rien.
 spam-app-refused-version = une autre version de Sioul l’a faite ; donnez la même version à chaque appareil
-spam-app-refused-damaged = elle est abîmée ; relancez l’apprentissage sur l’ordinateur
+spam-app-refused-damaged = elle est abîmée ; relancez l’apprentissage sur l’appareil qui l’a faite
 spam-app-last-title = Le dernier apprentissage
 spam-app-last-new = Appris { $when } : la table est écrite ; le filtre peut maintenant dire ce qu’il pense de vos courriels.
 spam-app-last-replaced = Appris { $when } : la nouvelle table est en service. Sur les { $n } courriels les plus récents que la précédente n’a jamais vus, elle prend { $new ->
@@ -10346,6 +10346,8 @@ agent-agenda-show-changed = { $value ->
        *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
     }
 agent-view-display-changed = Un agent d’IA a réglé « { $field } » de la vue « { $view } » sur { $value }, sur cet appareil.
+agent-device-shares = Un agent d’IA a mis cet ordinateur à partager « { $part } » avec vos autres appareils, à votre demande.
+agent-device-shares-no-more = Un agent d’IA a arrêté le partage de « { $part } » par cet ordinateur, à votre demande. Rien n’est retiré ailleurs.
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
 agent-brand-set = Un agent d’IA a modifié la marque « { $name } » dans vos mots.
 agent-brand-removed = Un agent d’IA a retiré la marque « { $name } » de vos mots.
@@ -16659,6 +16661,7 @@ set-days-enter-task = Une tâche
 
 # Un agent a écrit sur la page d’une journée (bullet journal 15o).
 agent-day-written = Un agent a écrit sur la page du { $day }.
+agent-day-reviewed = Un agent IA a écrit comment s’est passé le { $day }, à votre demande.
 
 # « La journée », la page où l’on écrit (bullet journal 15o, la page de la fenêtre).
 day-write = Une ligne
@@ -16939,3 +16942,18 @@ issue-unread = Sa liste n’a pas pu être lue.
 issue-at-least = Au moins { $n } autres échecs ont été comptés sans entrée à eux.
 issues-closed-store = Les données de Sioul sont fermées : ouvrez d’abord Sioul sur ce téléphone.
 issues-no-device = Aucun appareil, ou plus d’un, ne porte le nom « { $name } » : `sioul devices` les donne.
+
+# `sioul extensions` et `sioul refresh`, et l’outil `refresh` des agents.
+cli-extensions-none = Aucune extension sur cet appareil.
+cli-extension-on = En marche.
+cli-extension-off = Arrêtée.
+cli-extension-brought = A apporté quelque chose pour la dernière fois le { $when }.
+cli-extension-problem = Son dernier problème : { $problem }.
+cli-extension-waiting = La version { $version } attend votre accord (Paramètres ▸ Extensions).
+cli-extension-not-on = { $name } est arrêtée sur cet appareil : mettez-la d’abord en marche dans Paramètres ▸ Extensions.
+cli-extension-unknown = Aucune extension « { $name } » sur cet appareil : `sioul extensions` les liste, chacune avec son identifiant.
+cli-refresh-everything = Tout est actualisé, comme demandé hors de la fenêtre.
+cli-refresh-extension = { $name } est actualisée, comme demandé hors de la fenêtre.
+agent-refresh-extension = Un agent d’IA actualise { $name }, à votre demande.
+cli-refresh-asked = Demandé à la fenêtre de Sioul, qui le fait maintenant si elle est ouverte. Fermée, elle actualise tout à sa prochaine ouverture.
+cli-refresh-just-asked = Déjà demandé il y a moins d’une minute : rien de plus n’a été demandé.

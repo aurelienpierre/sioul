@@ -3812,7 +3812,6 @@ invoice-issued-not-copied = Invoice { $number } is issued; its copy could not be
 time-note = Note time
 time-field-project = For
 time-field-length = How long
-time-field-length-hint = 1h30, 45m, 90
 time-field-day = When
 time-field-note = What it was
 time-field-note-hint = A meeting, a call…
@@ -5398,7 +5397,7 @@ share-part-phone-messages-carries = From the notifications of the apps you choos
 share-part-texts = Texts
 share-part-texts-carries = Your phone's texts, the whole history with the multimedia messages' pictures, sounds and videos, read on the phone and kept on your computers as an archive that only grows; the texts you write on a computer for your phone to send, and what became of each. Sealed, on every device too: a computer's copy opens only with your sharing key. Off until you turn it on: on your phone, and on each computer that should read or write them.
 share-part-spam = Spam filter
-share-part-spam-carries = The table your computer's training makes, so that every device judges mail alike, and what you said is spam or not, genuine or forged, on each device, and the forged mail each moved (which message, where and when; never a word of it), so that no device flags or moves again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
+share-part-spam-carries = The table a device that learns makes, for your devices that do not learn themselves, and what you said is spam or not, genuine or forged, on each device, and the forged mail each moved (which message, where and when; never a word of it), so that no device flags or moves again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
 share-part-health = Health
 share-part-health-carries = Medicines, prescriptions and the doses taken.
 share-part-time = Time
@@ -7567,6 +7566,7 @@ sender-one-blocked = Blocked
 sender-categories = As their groups say
 sender-circle = As one of your people
 sender-no-list = No list
+sender-no-choice = No choice of their own
 sender-from-address = { $list }: their own choice.
 sender-from-category = { $list }, as the group { $name } says.
 sender-from-domain = { $list }, as { $name } says.
@@ -8807,7 +8807,7 @@ spam-app-disk = Not enough room on the disk to train: make room (Sioul keeps 1 G
 spam-app-fold = The new table would not give the model's own scores: nothing was changed. It is a fault of Sioul's: please report it.
 spam-app-error = The training stopped: { $detail }
 spam-app-none = No table yet: Train now makes one from your mail. Until then the filter says nothing.
-spam-app-none-phone = No table yet: train the filter on your computer (Mail ▸ ⚙, Train now). Its table comes here sealed, with the part “Spam filter” shared on both devices.
+spam-app-none-phone = No table yet: this device does not learn by itself. Train the filter on another of your devices (Mail ▸ ⚙, Train now): its table comes here sealed, with the part “Spam filter” shared on both devices.
 spam-app-table = In use: trained by { $device } { $when }, from { $ham } wanted messages and { $spam } spam.
 spam-app-table-here = In use: trained here { $when }, from { $ham } wanted messages and { $spam } spam.
 spam-app-table-somewhere = In use: trained { $when }, from { $ham } wanted messages and { $spam } spam.
@@ -8815,7 +8815,7 @@ spam-app-table-numbers = Tested on your newest mail before learning it too: from
 spam-app-refused = The newest table cannot be used here: { $why }. The one before stays in use.
 spam-app-refused-none = The newest table cannot be used here: { $why }. Until then the filter says nothing.
 spam-app-refused-version = another version of Sioul made it; give every device the same version
-spam-app-refused-damaged = it is damaged; train again on the computer
+spam-app-refused-damaged = it is damaged; train again on the device that made it
 spam-app-last-title = The last training
 spam-app-last-new = Trained { $when }: the table is written; the filter can now say what it makes of your mail.
 spam-app-last-replaced = Trained { $when }: the new table is in use. On the { $n } newest messages the one before never saw, it takes { $new ->
@@ -10285,6 +10285,8 @@ agent-agenda-show-changed = { $value ->
        *[off] An AI agent turned off “{ $choice }” in the agenda's Filters on this device.
     }
 agent-view-display-changed = An AI agent set “{ $field }” of the view “{ $view }” to { $value } on this device.
+agent-device-shares = An AI agent made this computer share “{ $part }” with your other devices, as you asked.
+agent-device-shares-no-more = An AI agent made this computer stop sharing “{ $part }”, as you asked. Nothing is taken out elsewhere.
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-brand-set = An AI agent changed the brand “{ $name }” in your words.
 agent-brand-removed = An AI agent took the brand “{ $name }” out of your words.
@@ -16181,6 +16183,7 @@ set-days-enter-task = A task
 
 # An agent wrote on a day's page (bullet journal 15o).
 agent-day-written = An agent wrote on the page of { $day }.
+agent-day-reviewed = An AI agent wrote how { $day } went, as you asked.
 
 # « La journée », the page one writes on (bullet journal 15o, the window's page).
 day-write = A line
@@ -16461,3 +16464,18 @@ issue-unread = Its list could not be read.
 issue-at-least = At least { $n } more failures were counted without an entry of their own.
 issues-closed-store = Sioul's data is closed: open Sioul on this phone first.
 issues-no-device = No one device is named “{ $name }”: `sioul devices` lists them.
+
+# `sioul extensions` and `sioul refresh`, and the agents' tool `refresh`.
+cli-extensions-none = No extension on this device.
+cli-extension-on = On.
+cli-extension-off = Off.
+cli-extension-brought = Last brought something on { $when }.
+cli-extension-problem = Its last problem: { $problem }.
+cli-extension-waiting = Version { $version } waits for your yes (Settings ▸ Extensions).
+cli-extension-not-on = { $name } is off on this device: turn it on in Settings ▸ Extensions first.
+cli-extension-unknown = No extension “{ $name }” on this device: `sioul extensions` lists them, each with its id.
+cli-refresh-everything = Everything refreshed, as you asked outside the window.
+cli-refresh-extension = { $name } refreshed, as you asked outside the window.
+agent-refresh-extension = An AI agent refreshes { $name }, as you asked.
+cli-refresh-asked = Asked of Sioul's window, which does it now if it is open. Closed, it refreshes everything when it next opens.
+cli-refresh-just-asked = Already asked less than a minute ago: nothing more was asked.

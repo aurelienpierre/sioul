@@ -315,11 +315,11 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     // The whole record given back as read changes nothing.
     let same = call(&mut server, "update_letter", json!({ "letter": letter, "fields": second }));
     assert_eq!(same["structuredContent"]["changed"], false, "{same}");
-    // Undo puts the list back (the scan stays where it was moved: Undo puts lists back, not files moved).
+    // Undo puts the list back, and the scan where the list names it again.
     assert!(said_about("Zz Office, billing").put_back(), "Undo");
     let back = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
     reads_as_written(&back, &first, &[], "the letter after Undo");
-    std::fs::rename(store.join(&moved), store.join(scan)).unwrap();
+    assert!(store.join(scan).is_file() && !store.join(&moved).exists(), "the scan went back");
     // Refused, saying why, nothing written.
     let letters = std::fs::read_to_string(&list).unwrap();
     refused_each(

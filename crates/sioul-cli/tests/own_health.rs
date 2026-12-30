@@ -211,6 +211,12 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
         assert!(refused.to_string().contains("Your own health"), "{tool}: {refused}");
     }
     assert!(!root.join("data/sioul/readings/2026.toml").exists(), "nothing written while closed");
+    // How a day went too: null in the day's page, refused, nothing written.
+    let page = server.call("day", json!({}));
+    assert!(page["isError"] != true && page["structuredContent"]["review"].is_null(), "{page}");
+    let refused = server.call("write_day", json!({ "action": "review", "review": "work", "felt": "heavy", "person_asked": true }));
+    assert!(refused["isError"] == true && text(&refused).contains("Your own health"), "{refused}");
+    assert!(!root.join("data/sioul/reviews").exists(), "nothing written while closed");
     let papers = server.call("papers", json!({}));
     assert!(!papers.to_string().contains("Thornbury") && papers["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "the health card kept, counted: {papers}");
     // The switch is the person's: written by no tool, the store as it was.
@@ -327,6 +333,40 @@ fn the_person_s_own_health_reaches_agents_as_its_row_says() {
     let line = sioul_core::i18n::Translator::new("en").text("task-weather-reading-set-fog", None);
     assert_eq!(now["structuredContent"]["weather_note"].as_str(), Some(line.as_str()), "{now}");
     let _ = std::fs::remove_file(&today_path);
+    drop(server);
+    // The day's page is a note: open to writing, on a server of its own.
+    let open = std::fs::read_to_string(root.join("config/sioul/config.toml")).unwrap().replace("open_unsaid = false", "open_unsaid = true");
+    std::fs::write(root.join("config/sioul/config.toml"), open).unwrap();
+    let mut server = Served::start(&root);
+    // How a day went, as the person said it: every answer read and written, the ones left out
+    // kept, "" clearing; a word not known, a day to come or nothing said refused.
+    let write = |server: &mut Served, more: serde_json::Value| {
+        let mut arguments = json!({ "date": "2026-12-22", "action": "review", "review": "work" });
+        arguments.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        server.call("write_day", arguments)
+    };
+    let unasked = write(&mut server, json!({ "felt": "heavy" }));
+    assert!(unasked["isError"] == true && text(&unasked).contains("person_asked"), "{unasked}");
+    let said = write(&mut server, json!({ "felt": "heavy", "memo": "Too many calls.", "person_asked": true }));
+    assert!(said["isError"] != true, "{said}");
+    let more = write(&mut server, json!({ "mix": "too_much", "person_asked": true }));
+    assert!(more["isError"] != true, "{more}");
+    let read = server.call("day", json!({ "date": "2026-12-22" }));
+    let work = &read["structuredContent"]["review"]["work"];
+    assert_eq!((work["felt"].as_str(), work["mix"].as_str(), work["memo"].as_str()), (Some("heavy"), Some("too_much"), Some("Too many calls.")), "{read}");
+    assert!(read["structuredContent"]["review"]["night"].is_null() && read["structuredContent"]["review"]["weather"] == "", "{read}");
+    let cleared = write(&mut server, json!({ "memo": "", "person_asked": true }));
+    let work = &cleared["structuredContent"]["review"]["work"];
+    assert_eq!((work["felt"].as_str(), work["memo"].as_str()), (Some("heavy"), Some("")), "{cleared}");
+    let month = root.join("data/sioul/reviews/2026-12.toml");
+    let before = std::fs::read(&month).unwrap();
+    for wrong in [json!({ "felt": "awful" }), json!({ "mix": "odd" }), json!({ "review": "noon", "felt": "light" }), json!({ "date": "2999-01-01", "felt": "light" }), json!({})] {
+        let mut wrong = wrong;
+        wrong["person_asked"] = json!(true);
+        let refused = write(&mut server, wrong);
+        assert_eq!(refused["isError"], true, "{refused}");
+    }
+    assert_eq!(std::fs::read(&month).unwrap(), before, "a refusal writes nothing");
     drop(server);
 
     // A persons' store that does not read: the person's health closed everywhere, papers included.
