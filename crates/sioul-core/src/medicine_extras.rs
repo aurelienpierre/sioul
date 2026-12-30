@@ -1,0 +1,562 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! What a medicine says besides its times and its amounts (docs/health.md,
+//! "Medicines"): its takes tied to a meal, how often the reminder of a dose
+//! not answered comes again, whether it needs a prescription to be bought,
+//! how many days of it to keep ahead.
+//!
+//! Kept in a file of its own beside the health file
+//! (`health-medicines.toml`), by the medicine's id, in the health part of the
+//! sharing, which travels once every device reads it: an older Sioul neither
+//! reads nor drops it, and the health file keeps its format. Where the file
+//! is not there (an older Sioul, a device it has not reached), every dose
+//! falls due at its clock time and is reminded once: the safe reading.
+//!
+//! Nothing here writes the health file, the doses' marks nor their records.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::health::{Health, Medicine, Schedule};
+
+/// The file, in the data folder.
+pub const FILE: &str = "health-medicines.toml";
+
+/// Minutes between two reminders of a dose not answered, unless said otherwise.
+pub const REPEAT: u32 = 15;
+/// The most days of stock kept ahead.
+pub const AHEAD_MOST: u32 = 365;
+
+/// `minutes` before eating starts.
+pub const BEFORE: &str = "before";
+/// When eating starts.
+pub const WITH: &str = "with";
+/// `minutes` after the meal ends.
+pub const AFTER: &str = "after";
+/// The ways a take may be tied to a meal.
+pub const WHENS: [&str; 3] = [BEFORE, WITH, AFTER];
+/// Minutes before a meal, unless said otherwise.
+pub const BEFORE_MIN: u32 = 30;
+/// The most minutes before or after a meal: six hours.
+pub const MINUTES_MOST: u32 = 360;
+
+/// A take tied to a meal: the take keeps its clock time in the health file,
+/// which stays its dose's key and what an older Sioul reminds at; only the
+/// moment it falls due follows the meal (`dosemeals::due_at`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TakeTie {
+    /// The meal's own name (`needs::Block::id`, as `Needs::meal_ids` gives it).
+    #[serde(default)]
+    pub meal: String,
+    /// One of `WHENS`; a word this version does not know: the take is read as not tied, and kept.
+    #[serde(default)]
+    pub when: String,
+    /// Before: minutes before eating starts. After: minutes after the meal ends. With: not read.
+    #[serde(default)]
+    pub minutes: u32,
+    /// What a later version writes, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl TakeTie {
+    /// Whether this version can follow it: a meal named, in a way it knows.
+    pub fn known(&self) -> bool {
+        !self.meal.trim().is_empty() && WHENS.contains(&self.when.as_str())
+    }
+
+    /// The minutes it counts, never past `MINUTES_MOST`; none for « with ».
+    pub fn counted(&self) -> i64 {
+        if self.when == WITH { 0 } else { i64::from(self.minutes.min(MINUTES_MOST)) }
+    }
+}
+
+/// One medicine's settings.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Extra {
+    /// This medicine's own minutes between two reminders; unsaid: the file's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<u32>,
+    /// Said only when it was changed; unsaid: whether a prescription is tied to the medicine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_prescription: Option<bool>,
+    /// Days of stock to keep at home beyond the errand's own; read without prescription only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead_days: Option<u32>,
+    /// Its takes tied to a meal, by the take's time as the health file has it ("07:30").
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub take: BTreeMap<String, TakeTie>,
+    /// What a later version writes, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl Extra {
+    fn says_nothing(&self) -> bool {
+        self.repeat.is_none() && self.needs_prescription.is_none() && self.ahead_days.is_none() && self.take.is_empty() && self.other.is_empty()
+    }
+}
+
+/// Every medicine's settings, by its id in the health file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Extras {
+    /// Minutes between two reminders of a dose not answered, for every
+    /// medicine that says none: 15 or 30; 0: never again. Unsaid: `REPEAT`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<u32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub medicine: BTreeMap<String, Extra>,
+    /// What a later version writes beside them, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+/// Minutes between two reminders as read: 0, 15 or 30; another number is
+/// the nearer of 15 and 30.
+pub fn repeat_read(minutes: u32) -> u32 {
+    match minutes {
+        0 => 0,
+        1..=22 => 15,
+        _ => 30,
+    }
+}
+
+/// What a medicine's form changed; what is not said stays.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Edit {
+    /// `Some(None)`: as the other medicines.
+    pub repeat: Option<Option<u32>>,
+    /// `Some(None)`: unsaid again. Said as what it reads unsaid, it is kept unsaid.
+    pub needs_prescription: Option<Option<bool>>,
+    pub ahead_days: Option<u32>,
+    /// Every take's tie, as the form has them: they replace the medicine's
+    /// ties whole, so that a tie to a time no longer there leaves.
+    pub takes: Option<Vec<TakeEdit>>,
+}
+
+/// One take's tie, as a form or an agent says it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TakeEdit {
+    /// The take's time, "07:30" or "7:30".
+    pub time: String,
+    /// The meal's own name; "" unties.
+    pub meal: String,
+    pub when: String,
+    /// None: the usual of its way (`BEFORE_MIN` before, 0 after).
+    pub minutes: Option<u32>,
+}
+
+/// Why a change was not made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// Two takes of one medicine tied to the same meal the same way: they would be one moment.
+    Twice,
+    /// Not a meal of the settings.
+    Meal,
+    /// Not one of `WHENS`.
+    When,
+    /// Not a time the medicine is taken at.
+    Time(String),
+    /// A medicine taken every few hours follows its last take, never a meal.
+    Hours,
+    /// The file could not be written.
+    File(String),
+}
+
+impl Refused {
+    /// The text that says it (`i18n`).
+    pub fn said(&self, tr: &crate::i18n::Translator) -> String {
+        match self {
+            Refused::Twice => tr.text("take-meal-twice", None),
+            Refused::Meal => tr.text("take-meal-gone", None),
+            Refused::When => tr.text("take-meal-when-unknown", None),
+            Refused::Time(time) => {
+                let mut args = crate::i18n::args();
+                args.set("time", time.clone());
+                tr.text("take-time-gone", Some(&args))
+            }
+            Refused::Hours => tr.text("take-meal-hours", None),
+            Refused::File(e) => e.clone(),
+        }
+    }
+}
+
+/// The times a medicine is taken at, as its ties key them: each take's of a
+/// medicine at set times, the one time of a medicine every few days; none
+/// for a medicine every few hours.
+pub fn take_times(medicine: &Medicine) -> Vec<String> {
+    match &medicine.schedule {
+        Schedule::Day { .. } => medicine.takes().into_iter().map(|t| t.time).collect(),
+        Schedule::Days { time, .. } => crate::health::hhmm(time).into_iter().collect(),
+        Schedule::Hours { .. } => Vec::new(),
+    }
+}
+
+impl Extras {
+    /// `$XDG_DATA_HOME/sioul/health-medicines.toml`.
+    pub fn default_path() -> PathBuf {
+        crate::config::data_dir().join(FILE)
+    }
+
+    /// The file as it reads; none there, or one that does not read: no
+    /// setting, every dose at its clock time, reminded as `REPEAT` says.
+    pub fn load(path: &Path) -> Extras {
+        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// This device's.
+    pub fn load_here() -> Extras {
+        Extras::load(&Extras::default_path())
+    }
+
+    /// `change` made to the settings at `path` and written, under the file's
+    /// lock, which the sharing takes too; nothing changed, nothing written.
+    /// With the health file as it reads now (`health`), the entries of
+    /// medicines no longer there leave with the write (`sweep`).
+    pub fn change_in(path: &Path, health: Option<&Health>, change: impl FnOnce(&mut Extras) -> Result<(), Refused>) -> Result<Extras, Refused> {
+        let mut refused = None;
+        let written = crate::filelock::with_lock(path, || {
+            let mut all = Extras::load(path);
+            let before = all.clone();
+            if let Err(why) = change(&mut all) {
+                refused = Some(why);
+                return Ok(before);
+            }
+            if all == before {
+                return Ok(all);
+            }
+            if let Some(health) = health {
+                all.sweep(health);
+            }
+            crate::filelock::set_aside_if_unreadable::<Extras>(path, crate::filelock::Form::Toml)?;
+            let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+            if let Some(parent) = path.parent() {
+                crate::files::create_dir_all(parent).map_err(fail)?;
+            }
+            let text = format!("# What each medicine says besides its times (docs/health.md, \"Medicines\").\n{}", toml::to_string(&all).map_err(|e| e.to_string())?);
+            crate::filelock::replace(path, text.as_bytes()).map_err(fail)?;
+            Ok(all)
+        });
+        match refused {
+            Some(why) => Err(why),
+            None => written.map_err(Refused::File),
+        }
+    }
+
+    /// The entries of medicines that are neither in the health file nor
+    /// marked taken out there (`Health::removed`, kept a week: its Undo may
+    /// bring the medicine back) dropped; and the entries that say nothing.
+    pub fn sweep(&mut self, health: &Health) {
+        self.medicine.retain(|id, extra| !extra.says_nothing() && (health.medicines.iter().any(|m| m.id == *id) || health.removed.contains_key(id)));
+    }
+
+    /// Minutes between two reminders of a dose of `medicine` not answered:
+    /// its own, else the file's, else `REPEAT`; read as 0, 15 or 30.
+    pub fn repeat_of(&self, medicine: &str) -> u32 {
+        repeat_read(self.medicine.get(medicine).and_then(|e| e.repeat).or(self.repeat).unwrap_or(REPEAT))
+    }
+
+    /// The file's own minutes, for every medicine that says none.
+    pub fn repeat_usual(&self) -> u32 {
+        repeat_read(self.repeat.unwrap_or(REPEAT))
+    }
+
+    /// Whether `medicine` needs a prescription to be bought: as said, else
+    /// whether a prescription is tied to it.
+    pub fn needs_prescription(&self, medicine: &Medicine) -> bool {
+        self.medicine.get(&medicine.id).and_then(|e| e.needs_prescription).unwrap_or(medicine.prescription.is_some())
+    }
+
+    /// Whether that was said, or is read from the medicine's prescription.
+    pub fn needs_prescription_said(&self, medicine: &str) -> bool {
+        self.medicine.get(medicine).is_some_and(|e| e.needs_prescription.is_some())
+    }
+
+    /// Days of stock to keep at home beyond the errand's own.
+    pub fn ahead_days(&self, medicine: &str) -> u32 {
+        self.medicine.get(medicine).and_then(|e| e.ahead_days).unwrap_or(0).min(AHEAD_MOST)
+    }
+
+    /// The tie of the take of `medicine` at `time` ("07:30"), when this
+    /// version can follow it (`TakeTie::known`).
+    pub fn tie_of(&self, medicine: &str, time: &str) -> Option<&TakeTie> {
+        self.medicine.get(medicine)?.take.get(time).filter(|tie| tie.known())
+    }
+
+    /// Whether any take of any medicine follows a meal.
+    pub fn any_tie(&self) -> bool {
+        self.medicine.values().any(|e| e.take.values().any(TakeTie::known))
+    }
+
+    /// The ties of `medicine` that name a time it is no longer taken at
+    /// (changed on an older device, or by hand): ignored, said in its form,
+    /// dropped at that form's next save (`apply` with its takes).
+    pub fn ties_adrift(&self, medicine: &Medicine) -> Vec<String> {
+        let times = take_times(medicine);
+        self.medicine.get(&medicine.id).map(|e| e.take.keys().filter(|time| !times.contains(time)).cloned().collect()).unwrap_or_default()
+    }
+
+    /// The minutes between two reminders for every medicine that says none: 15, 30, or 0 for never again.
+    pub fn set_repeat(&mut self, minutes: u32) {
+        self.repeat = Some(repeat_read(minutes));
+    }
+
+    /// `edit` set over the settings of `medicine`. `meals`: the settings'
+    /// meals by their own names (`Needs::meal_ids`); a take newly tied must
+    /// name one of them. Refused, nothing changed.
+    pub fn apply(&mut self, medicine: &Medicine, edit: &Edit, meals: &[String]) -> Result<(), Refused> {
+        let mut one = self.medicine.get(&medicine.id).cloned().unwrap_or_default();
+        if let Some(repeat) = edit.repeat {
+            one.repeat = repeat.map(repeat_read);
+        }
+        if let Some(needs) = edit.needs_prescription {
+            one.needs_prescription = needs.filter(|said| *said != medicine.prescription.is_some());
+        }
+        if let Some(days) = edit.ahead_days {
+            one.ahead_days = Some(days.min(AHEAD_MOST)).filter(|days| *days > 0);
+        }
+        if let Some(takes) = &edit.takes {
+            let times = take_times(medicine);
+            let mut ties: BTreeMap<String, TakeTie> = BTreeMap::new();
+            for take in takes.iter().filter(|t| !t.meal.trim().is_empty()) {
+                if matches!(medicine.schedule, Schedule::Hours { .. }) {
+                    return Err(Refused::Hours);
+                }
+                let time = crate::health::hhmm(&take.time).filter(|t| times.contains(t)).ok_or_else(|| Refused::Time(take.time.trim().to_string()))?;
+                if !WHENS.contains(&take.when.as_str()) {
+                    return Err(Refused::When);
+                }
+                let meal = take.meal.trim().to_string();
+                // What it was keeps its meal though the meal is gone (said in the form); a tie newly made names a meal that is there.
+                let was = one.take.get(&time).filter(|was| was.meal == meal);
+                if was.is_none() && !meals.contains(&meal) {
+                    return Err(Refused::Meal);
+                }
+                if ties.values().any(|other| other.meal == meal && other.when == take.when) {
+                    return Err(Refused::Twice);
+                }
+                let minutes = match take.when.as_str() {
+                    WITH => 0,
+                    BEFORE => take.minutes.unwrap_or(BEFORE_MIN).min(MINUTES_MOST),
+                    _ => take.minutes.unwrap_or(0).min(MINUTES_MOST),
+                };
+                let other = was.map(|was| was.other.clone()).unwrap_or_default();
+                ties.insert(time, TakeTie { meal, when: take.when.clone(), minutes, other });
+            }
+            // A tie this version cannot follow (a later version's way) stays where its take still is.
+            for (time, tie) in one.take.iter().filter(|(time, tie)| !tie.known() && times.contains(time)) {
+                ties.entry(time.clone()).or_insert_with(|| tie.clone());
+            }
+            one.take = ties;
+        }
+        if one.says_nothing() {
+            self.medicine.remove(&medicine.id);
+        } else {
+            self.medicine.insert(medicine.id.clone(), one);
+        }
+        Ok(())
+    }
+
+    /// A take's time changed in its form, from `from` to `to`: its tie moves
+    /// with it. Nothing tied there, or a tie at `to` already: nothing moves.
+    pub fn move_take(&mut self, medicine: &str, from: &str, to: &str) {
+        let (Some(from), Some(to)) = (crate::health::hhmm(from), crate::health::hhmm(to)) else { return };
+        let Some(one) = self.medicine.get_mut(medicine) else { return };
+        if from != to && !one.take.contains_key(&to)
+            && let Some(tie) = one.take.remove(&from)
+        {
+            one.take.insert(to, tie);
+        }
+    }
+
+    /// The medicine `id` taken out in Sioul: its entry leaves in the same
+    /// gesture; the one it was, for its Undo (`put_back`).
+    pub fn remove(&mut self, id: &str) -> Option<Extra> {
+        self.medicine.remove(id)
+    }
+
+    /// An entry taken out (`remove`) put back as it was.
+    pub fn put_back(&mut self, id: &str, was: Extra) {
+        self.medicine.insert(id.to_string(), was);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sioul-medicine-extras-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn medicine(id: &str, times: &[&str]) -> Medicine {
+        Medicine {
+            id: id.into(),
+            name: id.into(),
+            dose: "1 tablet".into(),
+            schedule: Schedule::Day { times: times.iter().map(|t| t.to_string()).collect(), amounts: BTreeMap::new() },
+            prescription: None,
+            until: None,
+            paused: false,
+            generic: String::new(),
+            strength: String::new(),
+            since: None,
+        }
+    }
+
+    fn tie(time: &str, meal: &str, when: &str) -> TakeEdit {
+        TakeEdit { time: time.into(), meal: meal.into(), when: when.into(), minutes: None }
+    }
+
+    /// A key a later Sioul wrote, at the top, in a medicine or in a take's
+    /// tie, is read aside and written back by this version's writes.
+    #[test]
+    fn an_unknown_key_is_kept() {
+        let dir = folder("unknown");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "repeat = 30\nlater = \"kept\"\n\n[medicine.thyrolan]\nahead_days = 3\ncolour = \"white\"\n\n[medicine.thyrolan.take.\"07:30\"]\nmeal = \"0\"\nwhen = \"before\"\nminutes = 30\nwater = true\n\n[medicine.thyrolan.take.\"20:00\"]\nmeal = \"2\"\nwhen = \"fasting\"\n").unwrap();
+        let health = Health { medicines: vec![medicine("thyrolan", &["07:30", "20:00"])], ..Health::default() };
+        let all = Extras::change_in(&path, Some(&health), |all| {
+            all.set_repeat(15);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(all.repeat, Some(15));
+        let text = std::fs::read_to_string(&path).unwrap();
+        for kept in ["later = \"kept\"", "colour = \"white\"", "water = true", "when = \"fasting\""] {
+            assert!(text.contains(kept), "{kept}: {text}");
+        }
+        // A way to tie that this version does not know: the take is read as not tied, and kept, also through a form's save.
+        assert!(all.tie_of("thyrolan", "20:00").is_none() && all.tie_of("thyrolan", "07:30").is_some());
+        let all = Extras::change_in(&path, Some(&health), |all| all.apply(&health.medicines[0], &Edit { takes: Some(vec![tie("07:30", "0", WITH)]), ..Edit::default() }, &["0".into()])).unwrap();
+        assert_eq!(all.medicine["thyrolan"].take["20:00"].when, "fasting");
+        assert_eq!((all.medicine["thyrolan"].take["07:30"].when.as_str(), all.medicine["thyrolan"].take["07:30"].other.get("water").and_then(toml::Value::as_bool)), (WITH, Some(true)));
+        // Nothing changed: nothing written.
+        let before = std::fs::read(&path).unwrap();
+        Extras::change_in(&path, Some(&health), |_| Ok(())).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An entry whose medicine is not in the health file says nothing to
+    /// anyone, stays while the medicine is marked taken out there (its Undo
+    /// may bring it back), and leaves at the next write once the mark is gone.
+    #[test]
+    fn an_entry_without_its_medicine_is_ignored_then_dropped() {
+        let dir = folder("dropped");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "[medicine.gone]\nrepeat = 30\n\n[medicine.lumiel]\nneeds_prescription = true\n").unwrap();
+        let lumiel = medicine("lumiel", &["08:00"]);
+        let mut health = Health { medicines: vec![lumiel.clone()], ..Health::default() };
+        health.removed.insert("gone".into(), 1_800_000_000);
+        let all = Extras::change_in(&path, Some(&health), |all| {
+            all.set_repeat(30);
+            Ok(())
+        })
+        .unwrap();
+        assert!(all.medicine.contains_key("gone"), "marked taken out: kept for its Undo");
+        health.removed.clear();
+        let all = Extras::change_in(&path, Some(&health), |all| {
+            all.set_repeat(15);
+            Ok(())
+        })
+        .unwrap();
+        assert!(!all.medicine.contains_key("gone") && all.medicine.contains_key("lumiel"));
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("gone"));
+        // Without the health file at hand (it does not read), nothing is dropped.
+        std::fs::write(&path, "[medicine.gone]\nrepeat = 30\n").unwrap();
+        let all = Extras::change_in(&path, None, |all| {
+            all.set_repeat(30);
+            Ok(())
+        })
+        .unwrap();
+        assert!(all.medicine.contains_key("gone"));
+        // Taken out in Sioul: its entry leaves in the gesture, and comes back with its Undo.
+        let mut all = Extras::load(&path);
+        let was = all.remove("gone").unwrap();
+        assert!(all.medicine.is_empty());
+        all.put_back("gone", was);
+        assert_eq!(all.medicine["gone"].repeat, Some(30));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The minutes between two reminders read as 0, 15 or 30, whatever is
+    /// written; a medicine's own first, then the file's, then fifteen.
+    #[test]
+    fn repeat_reads_as_0_15_or_30() {
+        assert_eq!([0, 1, 10, 15, 20, 22, 23, 30, 45, 600].map(repeat_read), [0, 15, 15, 15, 15, 15, 30, 30, 30, 30]);
+        let mut all = Extras::default();
+        assert_eq!((all.repeat_of("lumiel"), all.repeat_usual()), (15, 15));
+        all.repeat = Some(40);
+        assert_eq!(all.repeat_of("lumiel"), 30);
+        all.medicine.insert("lumiel".into(), Extra { repeat: Some(0), ..Extra::default() });
+        assert_eq!((all.repeat_of("lumiel"), all.repeat_of("corvan")), (0, 30));
+        let lumiel = medicine("lumiel", &["08:00"]);
+        all.apply(&lumiel, &Edit { repeat: Some(None), ..Edit::default() }, &[]).unwrap();
+        assert_eq!(all.repeat_of("lumiel"), 30, "as the others again");
+        assert!(!all.medicine.contains_key("lumiel"), "an entry that says nothing is not kept");
+    }
+
+    /// Whether a prescription is needed reads from the medicine's own
+    /// prescription until it is said; said as it reads, it stays unsaid.
+    #[test]
+    fn a_prescription_is_needed_as_said_else_as_the_medicine_has_one() {
+        let mut all = Extras::default();
+        let free = medicine("magnelia", &["08:00"]);
+        let prescribed = Medicine { prescription: Some("p1".into()), ..medicine("thyrolan", &["07:30"]) };
+        assert!(!all.needs_prescription(&free) && all.needs_prescription(&prescribed));
+        all.apply(&prescribed, &Edit { needs_prescription: Some(Some(false)), ahead_days: Some(900), ..Edit::default() }, &[]).unwrap();
+        assert!(!all.needs_prescription(&prescribed) && all.needs_prescription_said("thyrolan"));
+        assert_eq!(all.ahead_days("thyrolan"), AHEAD_MOST);
+        all.apply(&prescribed, &Edit { needs_prescription: Some(Some(true)), ahead_days: Some(0), ..Edit::default() }, &[]).unwrap();
+        assert!(all.needs_prescription(&prescribed) && !all.needs_prescription_said("thyrolan"));
+        assert_eq!(all.ahead_days("thyrolan"), 0);
+    }
+
+    /// The take ties' checks: a time the medicine is taken at, a meal of the
+    /// settings, a way this version knows, never two takes on one meal the
+    /// same way; a take's time changed moves its tie; a tie to a time gone is
+    /// said and leaves at the form's next save.
+    #[test]
+    fn a_take_s_tie_is_checked_and_follows_its_take() {
+        let meals: Vec<String> = vec!["0".into(), "1".into(), "2".into()];
+        let thyrolan = medicine("thyrolan", &["07:30", "12:00", "20:00"]);
+        let mut all = Extras::default();
+        let takes = |takes: Vec<TakeEdit>| Edit { takes: Some(takes), ..Edit::default() };
+        assert_eq!(all.apply(&thyrolan, &takes(vec![tie("07:30", "0", BEFORE), tie("12:00", "0", BEFORE)]), &meals), Err(Refused::Twice));
+        assert_eq!(all.apply(&thyrolan, &takes(vec![tie("09:00", "0", BEFORE)]), &meals), Err(Refused::Time("09:00".into())));
+        assert_eq!(all.apply(&thyrolan, &takes(vec![tie("07:30", "9", BEFORE)]), &meals), Err(Refused::Meal));
+        assert_eq!(all.apply(&thyrolan, &takes(vec![tie("07:30", "0", "fasting")]), &meals), Err(Refused::When));
+        assert!(all.medicine.is_empty(), "refused: nothing changed");
+        let hourly = Medicine { schedule: Schedule::Hours { hours: 6, from: 0 }, ..medicine("dolvex", &[]) };
+        assert_eq!(all.apply(&hourly, &takes(vec![tie("07:30", "0", WITH)]), &meals), Err(Refused::Hours));
+        // The same meal two ways is two moments; the usual minutes of each way.
+        all.apply(&thyrolan, &takes(vec![tie("7:30", "0", BEFORE), tie("12:00", "0", AFTER), TakeEdit { minutes: Some(900), ..tie("20:00", "2", AFTER) }]), &meals).unwrap();
+        let said = |all: &Extras, time: &str| all.tie_of("thyrolan", time).map(|t| (t.meal.clone(), t.when.clone(), t.minutes));
+        assert_eq!(said(&all, "07:30"), Some(("0".into(), BEFORE.into(), 30)));
+        assert_eq!(said(&all, "12:00"), Some(("0".into(), AFTER.into(), 0)));
+        assert_eq!(said(&all, "20:00"), Some(("2".into(), AFTER.into(), MINUTES_MOST)));
+        // A take's time changed in its form: the tie goes with it.
+        all.move_take("thyrolan", "07:30", "06:45");
+        assert!(said(&all, "07:30").is_none() && said(&all, "06:45").is_some());
+        // The medicine still says 07:30 (changed elsewhere): the tie at 06:45 names a time that is not there.
+        assert_eq!(all.ties_adrift(&thyrolan), vec!["06:45".to_string()]);
+        // The form saved with its takes as it shows them: the tie adrift leaves; an empty meal unties.
+        all.apply(&thyrolan, &takes(vec![tie("12:00", "", ""), tie("20:00", "2", AFTER)]), &meals).unwrap();
+        assert!(all.ties_adrift(&thyrolan).is_empty() && said(&all, "12:00").is_none() && said(&all, "20:00").is_some());
+        // A meal gone from the settings: the tie it had stays through a save (said in the form), a new one to it is refused.
+        all.apply(&thyrolan, &takes(vec![tie("20:00", "2", AFTER)]), &["0".into()]).unwrap();
+        assert_eq!(all.apply(&thyrolan, &takes(vec![tie("12:00", "2", WITH)]), &["0".into()]), Err(Refused::Meal));
+        // Every few days: its one time.
+        let weekly = Medicine { schedule: Schedule::Days { days: 7, time: "9:00".into(), from: jiff::civil::date(2030, 1, 1) }, ..medicine("osteva", &[]) };
+        all.apply(&weekly, &takes(vec![tie("09:00", "0", WITH)]), &meals).unwrap();
+        assert!(all.tie_of("osteva", "09:00").is_some() && all.any_tie());
+    }
+}

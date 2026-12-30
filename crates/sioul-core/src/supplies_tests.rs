@@ -1092,3 +1092,80 @@ fn a_supply_put_back_takes_no_other_supply_s_items() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A medicine's supply, invented: tablets, 30 a box.
+fn tablets(root: &Path) {
+    std::fs::write(file_in(root), "version = 2\n\n[[supply]]\nid = \"thyrolan\"\nname = \"Thyrolan\"\nunit = \"tablet\"\nper_pack = 30\nean = \"3400930000120\"\nean_also = [\"3400930000137\", \"not a code\"]\nmedicine = \"thyrolan\"\nmedicine_since = 1798460000\nper_take = 0.5\n").unwrap();
+}
+
+/// A box already started comes in as what is left in it, and says what it
+/// held when full: 30 a box, 12 left, the stock is 12 and its row « 12 of 30 ».
+#[test]
+fn a_started_box_is_received_as_what_is_left() {
+    let root = folder("started");
+    tablets(&root);
+    let supply = List::load(&root).unwrap().get("thyrolan").unwrap().clone();
+    assert_eq!((supply.per_pack, supply.per_take, supply.medicine.as_str(), supply.medicine_since), (Some(q("30")), Some(q("0.5")), "thyrolan", Some(1_798_460_000)));
+    assert_eq!(supply.ean_also, vec!["3400930000137".to_string()], "a code that is none is passed over");
+    let known = ItemChange { expiry: Some("2028-03-31".into()), batch: Some("AB12".into()), serial: Some("71203984512345".into()), full: Some("30".into()), ..ItemChange::default() };
+    let id = add_item(&root, "desk", "thyrolan", &known, q("12"), 100).unwrap();
+    assert_eq!(stock(&root, "desk", "thyrolan"), q("12"));
+    let lots = lots_of(&root, "thyrolan");
+    assert_eq!((lots.len(), lots[0].item.id.as_str(), lots[0].quantity, lots[0].item.full, lots[0].item.serial.as_str()), (1, id.as_str(), q("12"), Some(q("30")), "71203984512345"));
+    assert!(lots[0].started());
+    // Its size put right, then unsaid; a size that is no number is refused; every other key stays.
+    change_item(&root, "thyrolan", &id, &ItemChange { full: Some("28".into()), ..ItemChange::default() }).unwrap();
+    assert_eq!(lots_of(&root, "thyrolan")[0].item.full, Some(q("28")));
+    assert!(change_item(&root, "thyrolan", &id, &ItemChange { full: Some("many".into()), ..ItemChange::default() }).is_err());
+    change_item(&root, "thyrolan", &id, &ItemChange { full: Some(String::new()), serial: Some(String::new()), ..ItemChange::default() }).unwrap();
+    let lot = lots_of(&root, "thyrolan").remove(0);
+    assert_eq!((lot.item.full, lot.item.serial.as_str(), lot.item.batch.as_str(), lot.started()), (None, "", "AB12", false));
+    // The supply's new keys are written key by key, and taken out when emptied.
+    change(&root, "thyrolan", &Change { per_pack: Some("28".into()), per_take: Some(String::new()), ean_also: Some(Vec::new()), ..Change::default() }).unwrap();
+    let supply = List::load(&root).unwrap().get("thyrolan").unwrap().clone();
+    assert_eq!((supply.per_pack, supply.per_take, supply.ean_also.len(), supply.medicine.as_str()), (Some(q("28")), None, 0, "thyrolan"));
+    assert_eq!(change(&root, "thyrolan", &Change { ean_also: Some(vec!["1234".into()]), ..Change::default() }).unwrap_err().word, "supplies-ean-unreadable");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A use of the product as a whole (a dose) comes out of the box already
+/// started first, then of the first to expire, then of the oldest.
+#[test]
+fn a_started_box_empties_first_then_the_first_to_expire() {
+    let root = folder("started-first");
+    tablets(&root);
+    let full = |expiry: &str| ItemChange { expiry: Some(expiry.into()), full: Some("30".into()), ..ItemChange::default() };
+    let soon = add_item(&root, "desk", "thyrolan", &full("2027-06-30"), q("30"), 100).unwrap();
+    let late = add_item(&root, "desk", "thyrolan", &full("2028-06-30"), q("30"), 200).unwrap();
+    let started = add_item(&root, "desk", "thyrolan", &full("2029-06-30"), q("12"), 300).unwrap();
+    let held = |root: &Path| lots_of(root, "thyrolan").into_iter().map(|l| (l.item.id, l.quantity.text())).collect::<Vec<_>>();
+    assert_eq!(held(&root), vec![(started.clone(), "12".to_string()), (soon.clone(), "30".to_string()), (late.clone(), "30".to_string())], "the started box is the first taken");
+    // Ten doses: all from the started box, though it expires last.
+    record(&root, "desk", &[line("d1", 400, "thyrolan", Kind::Used, "10")], &[]).unwrap();
+    assert_eq!(held(&root), vec![(started.clone(), "2".to_string()), (soon.clone(), "30".to_string()), (late.clone(), "30".to_string())]);
+    // Five more: the started box emptied, then the first to expire, which is now the started one.
+    record(&root, "desk", &[line("d2", 500, "thyrolan", Kind::Used, "5")], &[]).unwrap();
+    assert_eq!(held(&root), vec![(soon.clone(), "27".to_string()), (late.clone(), "30".to_string())]);
+    record(&root, "desk", &[line("d3", 600, "thyrolan", Kind::Used, "1")], &[]).unwrap();
+    assert_eq!(held(&root), vec![(soon, "26".to_string()), (late, "30".to_string())]);
+    assert_eq!(stock(&root, "desk", "thyrolan"), q("56"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A supply whose items say no size is shared out as before: first expired
+/// first out, whatever each holds.
+#[test]
+fn a_supply_of_another_kind_shares_out_as_before() {
+    let root = folder("as-before");
+    three(&root);
+    let soon = add_item(&root, "desk", "cards", &ItemChange { expiry: Some("2027-01-31".into()), ..ItemChange::default() }, q("10"), 100).unwrap();
+    let late = add_item(&root, "desk", "cards", &ItemChange { expiry: Some("2027-06-30".into()), ..ItemChange::default() }, q("4"), 200).unwrap();
+    let none = add_item(&root, "desk", "cards", &ItemChange { batch: Some("L9".into()), ..ItemChange::default() }, q("2"), 300).unwrap();
+    record(&root, "desk", &[line("u1", 400, "cards", Kind::Used, "3")], &[]).unwrap();
+    let lots = lots_of(&root, "cards");
+    assert_eq!(lots.iter().map(|l| (l.item.id.clone(), l.quantity.text())).collect::<Vec<_>>(), vec![(soon, "7".to_string()), (late, "4".to_string()), (none, "2".to_string())]);
+    assert!(lots.iter().all(|l| !l.started() && l.item.full.is_none() && l.item.serial.is_empty()));
+    let text = std::fs::read_to_string(file_in(&root)).unwrap();
+    assert!(!text.contains("full") && !text.contains("serial"), "{text}");
+    let _ = std::fs::remove_dir_all(&root);
+}

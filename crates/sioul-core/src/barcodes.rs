@@ -78,6 +78,12 @@ pub struct Reading {
     pub link: String,
     /// A QR code's text.
     pub text: String,
+    /// The box's own serial number (AI 21), of a medicine's box alone
+    /// (`is_medicine`): what tells two boxes of one lot apart, and a box read
+    /// twice (`healthsupplies::box_of_serial`). "" for any other product, whose
+    /// serial is read and left aside; never sent anywhere, never shown
+    /// outside the health list of supplies.
+    pub serial: String,
 }
 
 impl Reading {
@@ -350,6 +356,8 @@ fn percent_decoded(text: &str) -> String {
 fn of_pairs(pairs: &[(String, String)], today: jiff::civil::Date, link: String) -> Reading {
     let mut reading = Reading { kind: Kind::Gs1, link, ..Reading::default() };
     let mut expiry_rank = 0;
+    // Kept only once the code is known a medicine's: the pairs come in any order.
+    let mut serial = String::new();
     for (ai, value) in pairs {
         match ai.as_str() {
             "01" | "02" if reading.gtin.is_empty() || ai == "01" => {
@@ -374,6 +382,7 @@ fn of_pairs(pairs: &[(String, String)], today: jiff::civil::Date, link: String) 
                 }
             }
             "10" => reading.batch = value.trim().to_string(),
+            "21" => serial = value.trim().to_string(),
             "37" | "30" => reading.count = value.parse::<i64>().ok().filter(|n| *n > 0).map(Qty::whole),
             weight if weight.len() == 4 && weight.starts_with("310") => {
                 let decimals = weight[3..].parse::<u32>().unwrap_or(0).min(5);
@@ -397,6 +406,9 @@ fn of_pairs(pairs: &[(String, String)], today: jiff::civil::Date, link: String) 
     }
     if reading.kind == Kind::Gs1 && is_shop_code(&reading.gtin) && !reading.gtin.is_empty() && reading.expiry.is_empty() && reading.batch.is_empty() {
         reading.kind = Kind::Shop;
+    }
+    if reading.kind == Kind::Gs1 && is_medicine(&reading.gtin) {
+        reading.serial = serial;
     }
     reading
 }
@@ -559,6 +571,24 @@ mod tests {
         let r = read("3760123456784", "3760123456784", "]E0", "EAN-13", false, today());
         assert_eq!((r.kind, r.expiry.as_str()), (Kind::Product, ""));
         assert!(!is_medicine("4006381333931"));
+    }
+
+    /// A medicine's box says which box it is (its serial, AI 21), however its code is read and
+    /// wherever the serial stands in it; any other product's serial is read and left aside.
+    #[test]
+    fn a_medicine_s_box_keeps_its_serial_and_a_product_s_never() {
+        let r = read("(01)03400930000120(17)280331(10)AB12(21)71203984512345", "", "]d2", "DataMatrix", true, today());
+        assert_eq!((r.serial.as_str(), r.batch.as_str()), ("71203984512345", "AB12"));
+        // The serial before the expiry and the lot, in the content with its separators.
+        let r = read("x", "0103400930000120\u{1d}21XY-7\u{1d}1728033110L-9", "]d2", "DataMatrix", true, today());
+        assert_eq!((r.serial.as_str(), r.batch.as_str(), r.expiry.as_str()), ("XY-7", "L-9", "2028-03-31"));
+        // A box that carries none.
+        let r = read("(01)03400930000120(17)280331(10)AB12", "", "]d2", "DataMatrix", true, today());
+        assert_eq!(r.serial, "");
+        // A product that is no medicine: its lot is kept, its serial never.
+        let r = read("(01)04006381333931(10)L1(21)S-123", "", "]d2", "DataMatrix", true, today());
+        assert_eq!((r.kind, r.batch.as_str(), r.serial.as_str()), (Kind::Gs1, "L1", ""));
+        assert!(!is_medicine(&r.gtin));
     }
 
     /// The element string's reader takes no harm from a hostile code.

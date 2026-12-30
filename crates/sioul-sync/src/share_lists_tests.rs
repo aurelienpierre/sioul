@@ -390,3 +390,108 @@ fn a_settings_file_lost_or_born_again_takes_nothing_out() {
     assert!(!there.contains("theme = \"dark\"") && there.contains("language = \"fr\""), "{there}");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The medicines' three stores (`MEDICINE_EXTRAS`, `HEALTH_SUPPLIES`,
+/// `HEALTH_SUPPLY_MOVES`): in the health part alone, never with the projects'
+/// lists; each device's own until every device says it reads them (an older
+/// Sioul neither receives nor drops them); then a medicine's settings travel
+/// whole by its id, the boxes by their supply, and each device's own file of
+/// movements whole, so that a dose taken out of the stock on one device is
+/// counted on the other. Invented medicines.
+#[test]
+fn the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_device_reads_them() {
+    use sioul_core::healthsupplies::{self, BoxIn, Shelves};
+    use sioul_core::medicine_extras::{Extra, Extras, TakeTie};
+    use sioul_core::supplies as s;
+    let base = scratch("medicines-gate");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(base.as_path(), "desk"), Computer::new(base.as_path(), "phone"));
+    const NAMES: [&str; 3] = [MEDICINE_EXTRAS, HEALTH_SUPPLIES, HEALTH_SUPPLY_MOVES];
+    // The health part, and no other: a device that does not share its health shares none of them.
+    let every = stores_of(&Config::default(), &desk.roots, &|_| true);
+    for name in NAMES {
+        assert_eq!(every.iter().filter(|store| store.name == name).map(|store| store.part).collect::<Vec<_>>(), ["health"], "{name}");
+    }
+    assert!(!stores_of(&Config::default(), &desk.roots, &|part| part != "health").iter().any(|store| NAMES.contains(&store.name.as_str())));
+    let says = |c: &Computer, reads: bool| {
+        let id = c.id.clone();
+        crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder.as_path(), &key)), |e| {
+            e.id = id;
+            e.kind = crate::devices::COMPUTER.into();
+            e.working = true;
+            e.format = FORMAT;
+            e.doses = true;
+            if reads {
+                medicines_read(&mut e.reads);
+            }
+        })
+        .unwrap();
+    };
+    let swap = |c: &Computer, now: i64| {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        exchange(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores_of(&Config::default(), &c.roots, &|_| true), now).unwrap();
+    };
+    let mut now = NOW;
+    let rounds = |now: &mut i64| {
+        for _ in 0..3 {
+            swap(&desk, *now);
+            *now += MINUTE;
+            swap(&phone, *now);
+            *now += MINUTE;
+        }
+    };
+    let root = |c: &Computer| c.roots.data.join(healthsupplies::FOLDER);
+    let extras = |c: &Computer| Extras::load(&c.roots.data.join(sioul_core::medicine_extras::FILE));
+    let back = |path: &Path| {
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(before).unwrap();
+    };
+    // The desk reads them; the phone runs an older Sioul.
+    says(&desk, true);
+    says(&phone, false);
+    Extras::change_in(&desk.roots.data.join(sioul_core::medicine_extras::FILE), None, |all| {
+        all.set_repeat(30);
+        let tie = TakeTie { meal: "0".into(), when: "before".into(), minutes: 30, ..TakeTie::default() };
+        all.medicine.insert("thyrolan".into(), Extra { ahead_days: Some(3), take: [("07:30".to_string(), tie)].into(), ..Extra::default() });
+        Ok(())
+    })
+    .unwrap();
+    let shelves = Shelves::load(None, Some(&root(&desk))).unwrap();
+    let id = shelves.add(true, &s::Change { name: Some("Thyrolan".into()), unit: Some("tablet".into()), per_pack: Some("30".into()), ean: Some("3400930000120".into()), medicine: Some("thyrolan".into()), medicine_since: Some(1_798_460_000), ..Default::default() }).unwrap();
+    let supply = s::List::load(&root(&desk)).unwrap().get(&id).unwrap().clone();
+    healthsupplies::receive(&root(&desk), &desk.id, &supply, &BoxIn { expiry: "2028-03-31".into(), batch: "AB12".into(), serial: "71203984512345".into(), ..BoxIn::default() }, 1_798_460_000).unwrap();
+    for path in [desk.roots.data.join(sioul_core::medicine_extras::FILE), s::file_in(&root(&desk)), s::moves_dir(&root(&desk)).join(s::device_file(&desk.id))] {
+        back(&path);
+    }
+    rounds(&mut now);
+    assert!(extras(&phone) == Extras::default() && !root(&phone).exists(), "each its own while one device does not read them");
+    // The phone is updated: it says it reads them, and receives all three.
+    says(&phone, true);
+    rounds(&mut now);
+    let there = extras(&phone);
+    assert_eq!((there.repeat, there.medicine["thyrolan"].ahead_days, there.medicine["thyrolan"].take["07:30"].minutes), (Some(30), Some(3), 30));
+    let list = s::List::load(&root(&phone)).unwrap();
+    let on_phone = list.get(&id).expect("the supply reached the phone");
+    assert_eq!((on_phone.medicine.as_str(), on_phone.per_pack, on_phone.items.len(), on_phone.items[0].serial.as_str(), on_phone.items[0].full), ("thyrolan", Some(s::Qty::whole(30)), 1, "71203984512345", Some(s::Qty::whole(30))));
+    let stock = |c: &Computer| s::stock_of(&s::lines_of(&s::latest(&s::read_moves(&root(c), &c.id).lines), &id)).text();
+    assert_eq!(stock(&phone), "30");
+    // A dose leaves the stock on the phone, in its own file: the desk counts it.
+    s::record(&root(&phone), &phone.id, &[s::Move { id: healthsupplies::dose_line_id("thyrolan", jiff::civil::date(2026, 12, 30), 0), at: 1_798_500_000, on: Some(1_798_498_800), supply: id.clone(), kind: s::Kind::Used, quantity: s::Qty::whole(1), ..Default::default() }], &[]).unwrap();
+    back(&s::moves_dir(&root(&phone)).join(s::device_file(&phone.id)));
+    // One medicine's settings changed on each device: the later word on that medicine wins whole, the file's own key travels alone.
+    Extras::change_in(&phone.roots.data.join(sioul_core::medicine_extras::FILE), None, |all| {
+        all.medicine.get_mut("thyrolan").unwrap().take.clear();
+        all.medicine.get_mut("thyrolan").unwrap().repeat = Some(15);
+        Ok(())
+    })
+    .unwrap();
+    back(&phone.roots.data.join(sioul_core::medicine_extras::FILE));
+    rounds(&mut now);
+    assert_eq!((stock(&desk), stock(&phone)), ("29".to_string(), "29".to_string()));
+    for c in [&desk, &phone] {
+        let all = extras(c);
+        assert_eq!((all.repeat, all.medicine["thyrolan"].repeat, all.medicine["thyrolan"].take.len(), all.medicine["thyrolan"].ahead_days), (Some(30), Some(15), 0, Some(3)), "{}", c.id);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}

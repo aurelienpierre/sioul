@@ -4442,6 +4442,12 @@ take-meal-off = { $meal } not today
 medicine-needs-prescription = Needs a prescription to be bought
 medicine-ahead = Keep ahead
 health-read-box = Read a box
+take-meal-twice = Two takes of this medicine follow the same meal the same way: they would be one moment.
+take-meal-gone = tied to a meal that is no longer there
+take-time-gone = tied to a time that is no longer there ({ $time })
+take-meal-when-unknown = Before, with or after a meal.
+take-meal-hours = A medicine taken every few hours follows its last take, not a meal.
+medicine-extras-waiting = These settings have not joined your other devices yet.
 health-medicine = The medicine
 health-paused = paused
 health-prescriptions = Prescriptions
@@ -12161,6 +12167,9 @@ supplies-field-sell = Reselling price, a unit
 supplies-field-optional = optional
 supplies-field-low-at = Low at
 supplies-field-low-at-hint = never low
+supplies-field-per-pack = Per box
+supplies-field-per-take = Per take
+supplies-field-medicine = Medicine followed
 supplies-field-bought-by = Usually bought by
 supplies-field-project = Its tasks to resupply go to the project
 supplies-first-count = How many there are now
@@ -12178,6 +12187,30 @@ supplies-box-missing = missing
 supplies-doses-left = { $doses } doses · until { $day }
 supplies-to-recount = to count again
 supplies-box-which = This box is:
+supplies-medicine-tied = “{ $what }” is this medicine's stock already: a medicine has one card, and another box's code joins it.
+supplies-medicine-not-health = Only a supply of the medicines' list can follow a medicine.
+supplies-code-taken = This code is “{ $what }”'s already.
+supplies-box-there = Box already recorded on { $what }.
+supplies-box-size-needed = Say how many are left in this box, or how many a full box holds.
+supplies-boxes = { $boxes ->
+    [one] 1 box
+   *[other] { $boxes } boxes
+}
+supplies-boxes-and-units = { $boxes ->
+    [one] 1 box and { $units }
+   *[other] { $boxes } boxes and { $units }
+}
+supplies-boxes-expired = { $boxes ->
+    [one] 1 box past its date
+   *[other] { $boxes } boxes past their date
+}
+supplies-doses-only = { $doses } doses
+supplies-doses-paused = { $doses } doses · paused
+supplies-doses-about = about { $doses } doses · until about { $day }
+supplies-doses-about-only = about { $doses } doses
+supplies-lowers-at-marks = goes down at each take marked
+supplies-box-of = { $left } of { $full }
+supplies-box-expires = expires on { $day }
 supplies-arrived-title = How many came in?
 supplies-card-planned = Planned
 supplies-card-planned-none = No open task plans to use it.

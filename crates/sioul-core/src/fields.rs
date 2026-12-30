@@ -558,6 +558,11 @@ const SUPPLY_FORM: &[FormRule] = &[
     ("fields", ReadWrite, "", "By field id, as the supplies' own fields define them: a text, a number, true or false; \"\" takes a value out."),
     ("items", ReadWrite, "", "What is known of each lot, by its id (lots gives them): in, expiry, batch, order, order_mail, each as its card writes it (supplies::change_item); a new lot comes in through supply_stock."),
     ("opening", Internal, "When the list moved to its second format with this supply in it: Sioul's own mark for its first lot.", ""),
+    ("per_pack", ReadOnly, "Set on its card (Per box); agents write it once the medicines' tools do.", ""),
+    ("ean_also", ReadOnly, "Joined on its card when a box is read under another code; agents write it once the medicines' tools do.", ""),
+    ("medicine", ReadOnly, "Tied on its card (healthsupplies::tie), which refuses a second supply for one medicine; agents write it once the medicines' tools do.", ""),
+    ("medicine_since", ReadOnly, "Stamped by Sioul when the tie to its medicine is made.", ""),
+    ("per_take", ReadOnly, "Set on its card (Per take); agents write it once the medicines' tools do.", ""),
 ];
 
 const STOCK: &str = "Worked out from its movements: supply_stock says a count or what came in; a task done says what it used.";
@@ -2121,7 +2126,7 @@ mod tests {
             other: crate::later::Later::default(),
         };
         check("contract", serde_json::to_value(contract).unwrap());
-        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into() };
+        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into(), serial: "s".into(), full: Some(crate::supplies::Qty::whole(30)) };
         let supply = crate::supplies::Supply {
             id: "s".into(),
             name: "Stamps".into(),

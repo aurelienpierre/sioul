@@ -339,6 +339,9 @@ pub mod github;
 pub mod handed;
 pub mod headers;
 pub mod health;
+pub mod healthsupplies;
+#[cfg(test)]
+mod frozen_tests;
 pub mod holders;
 pub mod i18n;
 pub mod ids;
@@ -481,6 +484,7 @@ pub mod stopped;
 // Calendars subscribed by their web address (docs/client.md, "Calendars by their address").
 pub mod subscribed;
 // Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
+pub mod medicine_extras;
 pub mod supplies;
 pub mod supplyneeds;
 pub mod taskview;

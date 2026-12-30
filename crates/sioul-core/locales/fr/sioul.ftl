@@ -4471,6 +4471,12 @@ take-meal-off = { $meal } pas aujourd’hui
 medicine-needs-prescription = Ordonnance nécessaire pour l’acheter
 medicine-ahead = Garder d’avance
 health-read-box = Lire une boîte
+take-meal-twice = Deux prises de ce médicament suivent le même repas de la même façon : ce serait un seul moment.
+take-meal-gone = lié à un repas qui n’existe plus
+take-time-gone = lié à un horaire qui n’existe plus ({ $time })
+take-meal-when-unknown = Avant, pendant ou après un repas.
+take-meal-hours = Un médicament pris toutes les quelques heures suit sa dernière prise, pas un repas.
+medicine-extras-waiting = Ces réglages n’ont pas encore rejoint vos autres appareils.
 health-medicine = Le médicament
 health-paused = en pause
 health-prescriptions = Ordonnances
@@ -12646,6 +12652,9 @@ supplies-field-sell = Prix de revente, à l’unité
 supplies-field-optional = facultatif
 supplies-field-low-at = Seuil
 supplies-field-low-at-hint = jamais bas
+supplies-field-per-pack = Par boîte
+supplies-field-per-take = Par prise
+supplies-field-medicine = Médicament suivi
 supplies-field-bought-by = Acheté d’habitude par
 supplies-field-project = Ses tâches pour réapprovisionner vont dans le projet
 supplies-first-count = Combien il y en a maintenant
@@ -12663,6 +12672,30 @@ supplies-box-missing = il manque
 supplies-doses-left = { $doses } prises · jusqu’au { $day }
 supplies-to-recount = à recompter
 supplies-box-which = Cette boîte est :
+supplies-medicine-tied = « { $what } » est déjà le stock de ce médicament : un médicament a une seule fiche, et le code d’une autre boîte la rejoint.
+supplies-medicine-not-health = Seule une fiche de la liste des médicaments peut suivre un médicament.
+supplies-code-taken = Ce code est déjà celui de « { $what } ».
+supplies-box-there = Boîte déjà enregistrée le { $what }.
+supplies-box-size-needed = Dites combien il reste dans cette boîte, ou combien contient une boîte pleine.
+supplies-boxes = { $boxes ->
+    [one] 1 boîte
+   *[other] { $boxes } boîtes
+}
+supplies-boxes-and-units = { $boxes ->
+    [one] 1 boîte et { $units }
+   *[other] { $boxes } boîtes et { $units }
+}
+supplies-boxes-expired = { $boxes ->
+    [one] 1 boîte périmée
+   *[other] { $boxes } boîtes périmées
+}
+supplies-doses-only = { $doses } prises
+supplies-doses-paused = { $doses } prises · en pause
+supplies-doses-about = environ { $doses } prises · jusque vers le { $day }
+supplies-doses-about-only = environ { $doses } prises
+supplies-lowers-at-marks = baisse à chaque prise notée
+supplies-box-of = { $left } sur { $full }
+supplies-box-expires = périme le { $day }
 supplies-arrived-title = Combien en sont arrivés ?
 supplies-card-planned = Prévu
 supplies-card-planned-none = Aucune tâche ouverte ne prévoit de l’utiliser.

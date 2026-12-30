@@ -371,7 +371,7 @@ sioul-core/src/sealed/check.rs	set_aside_copy	1	std::fs::File::options()
 sioul-core/src/sealed/store.rs	sweep_old	1	std::fs::remove_file(entry.path())
 
 # sioul-core/src/supplies.rs: the supplies' list and this device's file of their movements (docs/supplies.md), beside the projects: no item.
-sioul-core/src/supplies.rs	change	1	write_whole(&file, &written)
+sioul-core/src/supplies.rs	change_among	1	write_whole(&file, &written)
 sioul-core/src/supplies.rs	edit_list	1	write_whole(file, &written)
 sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &temporary, text)
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
@@ -1580,6 +1580,11 @@ sioul-core/src/connections.rs	append	1	crate::files::OpenOptions::new()
 # sioul-core/src/gestures.rs: the gestures of the day (data/health-gestures.toml): no item.
 sioul-core/src/gestures.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&all).map_err(|e| e.to_string())?)
 sioul-core/src/gestures.rs	change_in	1	crate::files::rename(&temporary, path)
+
+# sioul-core/src/medicine_extras.rs: the medicines' settings beside the health file (data/health-medicines.toml): no item.
+sioul-core/src/medicine_extras.rs	change_in	1	crate::filelock::replace(path, text.as_bytes())
+# sioul-core/src/healthsupplies.rs: the health list of supplies, made empty at its first use (data/health-supplies/sioul-supplies.toml): no item.
+sioul-core/src/healthsupplies.rs	ensure	1	crate::filelock::replace(&file, format!("# The medicines' boxes (docs/health.md).\nversion = {}\n", supplies::VERSION).as_bytes())
 # sioul-core/src/ways.rs: the person's own times for a way (notes/sioul-ways.toml, its lock held): no item.
 sioul-core/src/ways.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&ways).map_err(|e| e.to_string())?)
 sioul-core/src/ways.rs	change_in	1	crate::files::rename(&temporary, path)

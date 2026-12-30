@@ -550,6 +550,25 @@ pub struct Supply {
     /// item said up to then is its opening item's (`opening_id`). None for a
     /// supply made since, or never moved.
     pub opening: Option<i64>,
+    /// How many units a full box or pack holds (30 tablets): what « Reçu… »
+    /// proposes for one box, and what a box's `full` is when it comes in.
+    /// Any supply may say it; none: unsaid.
+    pub per_pack: Option<Qty>,
+    /// The codes of other boxes of the same thing, besides `ean` (a generic,
+    /// another size): a box read under any of them is this supply's
+    /// (`healthsupplies::supply_of_code`). Each checked as `ean` is. An older
+    /// Sioul keeps the key and finds the supply by `ean` alone.
+    pub ean_also: Vec<String>,
+    /// The medicine it is the stock of, by its id in the health file
+    /// (`health::Medicine::id`); "" none. Read in the health list of supplies
+    /// alone (`healthsupplies`).
+    pub medicine: String,
+    /// When the tie to its medicine was made, Unix seconds: doses due before
+    /// it never move the stock (`healthsupplies::wanted`).
+    pub medicine_since: Option<i64>,
+    /// How many units one take uses; unsaid: read from the take's amount
+    /// (`healthsupplies::per_take_of`).
+    pub per_take: Option<Qty>,
 }
 
 /// What is known of one item of a product: a lot or a box that came in.
@@ -569,6 +588,14 @@ pub struct Item {
     pub order: String,
     /// The order's or the invoice's mail, as a `mid:` address.
     pub order_mail: String,
+    /// A medicine's box: its own serial number, as its code says it
+    /// (`barcodes::Reading::serial`); "" for a box that carries none. A box
+    /// read twice is found by it (`healthsupplies::box_of_serial`).
+    pub serial: String,
+    /// How many units it held when full (the supply's `per_pack` when it
+    /// came in); none: not known. A box holding less is a started one: taken
+    /// first (`Lot::order_key`), and said « 12 of 30 ».
+    pub full: Option<Qty>,
 }
 
 impl Supply {
@@ -664,6 +691,11 @@ fn supply_of(table: &toml::Table) -> Option<Supply> {
         fields: table.get("fields").and_then(toml::Value::as_table).map(|t| t.iter().filter(|(k, _)| is_id(k)).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default(),
         items: items_of(table),
         opening: None,
+        per_pack: quantity("per_pack").filter(|q| !q.is_zero()),
+        ean_also: table.get("ean_also").and_then(toml::Value::as_array).map(|codes| codes.iter().filter_map(|c| c.as_str().and_then(crate::barcodes::gtin)).collect()).unwrap_or_default(),
+        medicine: text("medicine"),
+        medicine_since: table.get("medicine_since").and_then(toml::Value::as_integer),
+        per_take: quantity("per_take").filter(|q| !q.is_zero()),
     })
 }
 
@@ -679,7 +711,8 @@ fn items_of(table: &toml::Table) -> Vec<Item> {
         if id.is_empty() || out.iter().any(|i| i.id == id) {
             continue;
         }
-        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail") });
+        let full = t.get("full").and_then(Qty::of_toml).filter(|q| *q > Qty::ZERO);
+        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail"), serial: text("serial"), full });
     }
     out
 }
@@ -734,6 +767,17 @@ pub struct Change {
     /// Custom fields changed, by id: a text, a number or a yes-no; an empty
     /// text takes the value out.
     pub fields: Option<BTreeMap<String, toml::Value>>,
+    /// As typed: "30"; "" for unsaid.
+    pub per_pack: Option<String>,
+    /// As typed: "1", "0,5"; "" for unsaid (read from the take's amount).
+    pub per_take: Option<String>,
+    /// Every other code, as typed, each checked (`barcodes::gtin`); an empty list takes the key out.
+    pub ean_also: Option<Vec<String>>,
+    /// The medicine's id; "" unties, and takes `medicine_since` out with it.
+    /// Through `healthsupplies::tie`, which refuses a second supply for one medicine.
+    pub medicine: Option<String>,
+    /// When the tie was made (Unix seconds), written with `medicine`.
+    pub medicine_since: Option<i64>,
 }
 
 /// Why a change was refused, as a word of the translations, with what was typed.
@@ -744,7 +788,7 @@ pub struct Refused {
 }
 
 impl Refused {
-    fn new(word: &'static str, what: impl Into<String>) -> Refused {
+    pub(crate) fn new(word: &'static str, what: impl Into<String>) -> Refused {
         Refused { word, what: what.into() }
     }
 
@@ -767,6 +811,14 @@ impl From<crate::filelock::LockRefused> for Refused {
 /// comment kept, under the file's lock; never written over a file that does
 /// not read. Returns its id.
 pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused> {
+    change_among(root, id, change, &[])
+}
+
+/// `change`, a new supply's id made unique among `elsewhere` too: the ids of
+/// another list beside this one (`healthsupplies::Shelves`: the plain list
+/// and the health one), since a task's line and an address name a supply by
+/// its id alone.
+pub fn change_among(root: &Path, id: &str, change: &Change, elsewhere: &[String]) -> Result<String, Refused> {
     let file = file_in(root);
     crate::filelock::with_lock(&file, || {
         let text = match crate::files::read_list(&file) {
@@ -783,7 +835,7 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
             if name.is_empty() {
                 return Err(Refused::new("supplies-name-needed", ""));
             }
-            let taken: Vec<&str> = read.supplies.iter().map(|s| s.id.as_str()).collect();
+            let taken: Vec<&str> = read.supplies.iter().map(|s| s.id.as_str()).chain(elsewhere.iter().map(String::as_str)).collect();
             id_for(name, &taken)
         } else {
             id.trim().to_string()
@@ -825,7 +877,7 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
                 put(table, key, toml_edit::value(value));
             }
         }
-        for (key, value) in [("low_at", &change.low_at), ("bought_by", &change.bought_by)] {
+        for (key, value) in [("low_at", &change.low_at), ("bought_by", &change.bought_by), ("per_pack", &change.per_pack), ("per_take", &change.per_take)] {
             let Some(value) = value else { continue };
             if value.trim().is_empty() {
                 table.remove(key);
@@ -843,6 +895,31 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
         }
         if let Some(fields) = &change.fields {
             set_fields(table, fields);
+        }
+        if let Some(codes) = &change.ean_also {
+            let mut also = toml_edit::Array::new();
+            for typed in codes.iter().filter(|c| !c.trim().is_empty()) {
+                let code = crate::barcodes::gtin(typed).ok_or_else(|| Refused::new("supplies-ean-unreadable", typed.trim()))?;
+                if !also.iter().any(|c| c.as_str() == Some(code.as_str())) {
+                    also.push(code);
+                }
+            }
+            if also.is_empty() {
+                table.remove("ean_also");
+            } else {
+                put(table, "ean_also", toml_edit::value(also));
+            }
+        }
+        if let Some(medicine) = &change.medicine {
+            if medicine.trim().is_empty() {
+                table.remove("medicine");
+                table.remove("medicine_since");
+            } else {
+                put(table, "medicine", toml_edit::value(medicine.trim()));
+                if let Some(since) = change.medicine_since {
+                    put(table, "medicine_since", toml_edit::value(since));
+                }
+            }
         }
         // What it now says must read back as the list, else nothing is written.
         let written = doc.to_string();
@@ -1285,9 +1362,17 @@ pub struct Lot {
 }
 
 impl Lot {
-    /// Its expiry, else none: first in the order things are taken.
-    fn order_key(&self) -> (bool, String, i64, String) {
-        (self.item.expiry.is_empty(), self.item.expiry.clone(), self.came, self.item.id.clone())
+    /// The order things are taken in: a box already started first (it holds
+    /// less than its `full`: read only when `full` is said, so that a supply
+    /// whose items say none is shared out as before), then the first to
+    /// expire, one with no expiry last, then the oldest.
+    pub fn order_key(&self) -> (bool, bool, String, i64, String) {
+        (!self.started(), self.item.expiry.is_empty(), self.item.expiry.clone(), self.came, self.item.id.clone())
+    }
+
+    /// A box that holds something, and less than it did when full.
+    pub fn started(&self) -> bool {
+        self.item.full.is_some_and(|full| self.quantity > Qty::ZERO && self.quantity < full)
     }
 }
 
@@ -1444,11 +1529,15 @@ pub struct ItemChange {
     pub batch: Option<String>,
     pub order: Option<String>,
     pub order_mail: Option<String>,
+    /// A medicine's box: its serial, as its code says it.
+    pub serial: Option<String>,
+    /// How many units it held when full, as typed: "30"; "" for not known.
+    pub full: Option<String>,
 }
 
 impl ItemChange {
     fn is_empty(&self) -> bool {
-        [&self.came_in, &self.expiry, &self.batch, &self.order, &self.order_mail].iter().all(|v| v.as_deref().is_none_or(|t| t.trim().is_empty()))
+        [&self.came_in, &self.expiry, &self.batch, &self.order, &self.order_mail, &self.serial, &self.full].iter().all(|v| v.as_deref().is_none_or(|t| t.trim().is_empty()))
     }
 }
 
@@ -1465,6 +1554,11 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
     if item.trim().is_empty() {
         return Err(Refused::new("supplies-gone", supply));
     }
+    let full = match change.full.as_deref().map(str::trim) {
+        None => None,
+        Some("") => Some(None),
+        Some(typed) => Some(Some(Qty::parse(typed).filter(|q| *q > Qty::ZERO).ok_or_else(|| Refused::new("supplies-number-unreadable", typed))?)),
+    };
     edit_list(&file, |doc| {
         let table = supply_table(doc, supply)?;
         if !table.contains_key("item") {
@@ -1477,13 +1571,20 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
             items.push(t);
         }
         let t = items.iter_mut().find(|t| t.get("id").and_then(Node::as_str) == Some(item)).ok_or_else(|| Refused::new("supplies-gone", item))?;
-        for (key, value) in [("in", &change.came_in), ("expiry", &change.expiry), ("batch", &change.batch), ("order", &change.order), ("order_mail", &change.order_mail)] {
+        for (key, value) in [("in", &change.came_in), ("expiry", &change.expiry), ("batch", &change.batch), ("order", &change.order), ("order_mail", &change.order_mail), ("serial", &change.serial)] {
             let Some(value) = value else { continue };
             if value.trim().is_empty() {
                 t.remove(key);
             } else {
                 put(t, key, toml_edit::value(value.trim()));
             }
+        }
+        match full {
+            Some(Some(full)) => put(t, "full", Node::Value(full.toml())),
+            Some(None) => {
+                t.remove("full");
+            }
+            None => {}
         }
         Ok(())
     })

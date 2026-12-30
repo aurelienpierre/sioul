@@ -619,6 +619,43 @@ pub const GESTURES_READS: &str = "gestures";
 /// What a device's entry says once its Sioul reads them (`devices::Entry::reads["gestures"]`).
 pub const GESTURES_SHARED: u32 = 1;
 
+/// What each medicine says besides its times (`sioul_core::medicine_extras`):
+/// one medicine's entry whole, by its id, the later word winning, so that a
+/// take's tie to a meal never travels without its way and its minutes; the
+/// file's own keys (`repeat`) one by one.
+static MEDICINE_EXTRAS_RULES: Rules = Rules { keyed: &[], whole: &["medicine.*"], local: &[], next: None };
+
+/// The medicines' settings, in the data folder, in the health part.
+pub const MEDICINE_EXTRAS: &str = "data/health-medicines.toml";
+
+/// Their name in a device's entry (`devices::Entry::reads`).
+pub const MEDICINE_EXTRAS_READS: &str = "medicine-extras";
+
+/// What a device's entry says once its Sioul reads them (`devices::Entry::reads["medicine-extras"]`).
+pub const MEDICINE_EXTRAS_SHARED: u32 = 1;
+
+/// The health list of supplies (`sioul_core::healthsupplies`: the medicines'
+/// boxes), in the data folder, in the health part: the supplies' list in
+/// today's format (`SUPPLIES_RULES`), each `[[supply]]` by its id.
+pub const HEALTH_SUPPLIES: &str = "data/health-supplies/sioul-supplies.toml";
+
+/// The health list's movements, beside it: each device's own file, travelling whole, as `SUPPLY_MOVES`.
+pub const HEALTH_SUPPLY_MOVES: &str = "data/health-supplies/sioul-supplies-moves/";
+
+/// Their name in a device's entry (`devices::Entry::reads`): the list and its movements, one gate.
+pub const HEALTH_SUPPLIES_READS: &str = "health-supplies";
+
+/// What a device's entry says once its Sioul reads them (`devices::Entry::reads["health-supplies"]`).
+pub const HEALTH_SUPPLIES_SHARED: u32 = 1;
+
+/// What this build reads of the stores behind the one gate (`all_read`) that
+/// the medicines brought: said in this device's own entry (`devices::Entry::reads`)
+/// by whoever writes it, beside the others it says there.
+pub fn medicines_read(reads: &mut BTreeMap<String, u32>) {
+    reads.insert(MEDICINE_EXTRAS_READS.to_string(), MEDICINE_EXTRAS_SHARED);
+    reads.insert(HEALTH_SUPPLIES_READS.to_string(), HEALTH_SUPPLIES_SHARED);
+}
+
 /// Whether store `store` travels at `level`: at least one other device
 /// counts (`present`, the devices `turns_shared` counts), and every one of
 /// them says in its sealed entry that its Sioul reads that store at that
@@ -1809,6 +1846,13 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // The gestures of the day: sealed with the health part; they travel once every other device
         // says it reads the store (`all_read`).
         file("health", GESTURES, d.join(sioul_core::gestures::FILE), Shape::Toml(&GESTURES_RULES)),
+        // What each medicine says besides its times (a take with a meal, its reminders' pace, its
+        // refills): the same way, so that an older Sioul never holds a file it would keep waiting.
+        file("health", MEDICINE_EXTRAS, d.join(sioul_core::medicine_extras::FILE), Shape::Toml(&MEDICINE_EXTRAS_RULES)),
+        // The health list of supplies (the medicines' boxes) and its movements, each device's file
+        // whole: in the health part, never with the projects' lists; the same gate.
+        file("health", HEALTH_SUPPLIES, sioul_core::supplies::file_in(&d.join(sioul_core::healthsupplies::FOLDER)), Shape::Toml(&SUPPLIES_RULES)),
+        folder("health", HEALTH_SUPPLY_MOVES, sioul_core::supplies::moves_dir(&d.join(sioul_core::healthsupplies::FOLDER)), Shape::Whole, &[]),
         file("time", "data/time/running.toml", d.join("time").join("running.toml"), Shape::Whole),
         // Your own time around meetings with others (the unified agenda's part 4): a file
         // of its own, beside `data/time/` and not in it. It travels only once every other
@@ -4698,6 +4742,16 @@ struct Memory {
     /// Missing: not yet. An older Sioul writes the memory back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     gestures_open: bool,
+    /// The medicines' settings (`MEDICINE_EXTRAS`) travelled from here once
+    /// every device said it reads the store (`all_read`), as `gestures_open`.
+    /// Missing: not yet. An older Sioul writes the memory back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    medicine_extras_open: bool,
+    /// The health list of supplies and its movements (`HEALTH_SUPPLIES`,
+    /// `HEALTH_SUPPLY_MOVES`) travelled from here once every device said it
+    /// reads them (`all_read`), as `gestures_open`. Missing: not yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    health_supplies_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -9061,6 +9115,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if gestures && !memory.gestures_open && all_read(sharing, &memory, now_ms, GESTURES_READS, GESTURES_SHARED) {
         memory.gestures_open = true;
     }
+    let medicine_extras = stores.iter().any(|s| s.name == MEDICINE_EXTRAS);
+    if medicine_extras && !memory.medicine_extras_open && all_read(sharing, &memory, now_ms, MEDICINE_EXTRAS_READS, MEDICINE_EXTRAS_SHARED) {
+        memory.medicine_extras_open = true;
+    }
+    let health_supplies = stores.iter().any(|s| s.name == HEALTH_SUPPLIES || s.name == HEALTH_SUPPLY_MOVES);
+    if health_supplies && !memory.health_supplies_open && all_read(sharing, &memory, now_ms, HEALTH_SUPPLIES_READS, HEALTH_SUPPLIES_SHARED) {
+        memory.health_supplies_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -9090,6 +9152,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == PLACES && !memory.places_open)
             || (s.name == TRAVEL && !memory.travel_open)
             || (s.name == GESTURES && !memory.gestures_open)
+            || (s.name == MEDICINE_EXTRAS && !memory.medicine_extras_open)
+            || ((s.name == HEALTH_SUPPLIES || s.name == HEALTH_SUPPLY_MOVES) && !memory.health_supplies_open)
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {

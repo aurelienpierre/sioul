@@ -367,6 +367,8 @@ const SUPPLY: Sheet = Sheet {
         spot("batch", Place::Detail, Line, "supplies-item-batch-label", "", true),
         pill("low_at", Number, "supplies-field-low-at", ""),
         detail("packaging", Line, "supplies-field-packaging", ""),
+        // How many a full box holds: what « Reçu… » proposes, and a medicine's boxes are counted by.
+        detail("per_pack", Number, "supplies-field-per-pack", ""),
         detail("unit", Line, "supplies-field-unit", ""),
         detail("ean", Line, "supplies-field-ean", ""),
         detail("buy", Amount, "supplies-field-buy-before-vat", ""),

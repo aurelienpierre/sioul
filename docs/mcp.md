@@ -678,6 +678,11 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. | what |
 | `items` | read and written | What is known of each lot, by its id (`supplies::change_item`); a new lot comes in through `supply_stock`. | inventory |
 | `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. | identity |
+| `per_pack` | read only | Set on its card; agents write it once the medicines' tools do. | buying |
+| `ean_also` | read only | Joined on its card when a box is read under another code. | buying |
+| `medicine` | read only | Tied on its card (`healthsupplies::tie`). | inventory |
+| `medicine_since` | read only | Stamped by Sioul when the tie is made. | inventory |
+| `per_take` | read only | Set on its card. | inventory |
 | `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. | inventory |
 | `planned` | read only | Computed from the open tasks' supplies. | inventory |
 | `free` | read only | Computed. | inventory |
