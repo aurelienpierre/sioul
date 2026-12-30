@@ -3348,8 +3348,8 @@ SioulWindow {
             ]
             // The button of what reaches you and its card (SIOUL_GRAB_STEPS=reach; the
             // runner's `phone` at 412 points, what passes the right edge said in the log):
-            // As usual, Reachable's lengths, Reachable pressed for an hour, Do not disturb
-            // for an hour, then As usual again. On a demo profile: it presses the states.
+            // nothing said, the ends of Do not disturb, everything let through for a quarter of an
+            // hour, Do not disturb for an hour, then stopped. On a demo profile: it presses the lines.
             readonly property var reachSteps: [
                 () => window.page = 0,
                 () => {},
@@ -3357,28 +3357,25 @@ SioulWindow {
                 () => window.statusLine.reachButton.openCard(),
                 () => {},
                 () => grabber.savePopup(window.statusLine.reachButton.cardLoader.item, "reach-card"),
-                () => window.statusLine.reachButton.cardLoader.item.choosing = "reachable",
+                () => window.statusLine.reachButton.cardLoader.item.lineOf("dnd").openChoices(),
                 () => {},
                 () => grabber.savePopup(window.statusLine.reachButton.cardLoader.item, "reach-card-lengths"),
-                () => window.statusLine.reachButton.cardLoader.item.chooseLength("reachable", "60"),
+                () => window.statusLine.reachButton.cardLoader.item.lineOf("dnd").menu.close(),
+                () => window.statusLine.reachButton.cardLoader.item.say("through"),
                 () => {},
-                () => grabber.savePopup(window.statusLine.reachButton.cardLoader.item, "reach-card-reachable"),
-                () => window.statusLine.reachButton.cardLoader.item.close(),
+                () => grabber.saveChecked("reach-line-through"),
+                () => window.statusLine.reachButton.openCard(),
                 () => {},
-                () => grabber.saveChecked("reach-line-reachable"),
+                () => grabber.savePopup(window.statusLine.reachButton.cardLoader.item, "reach-card-through"),
+                () => window.statusLine.reachButton.cardLoader.item.end("through"),
+                () => {},
                 () => sioul.dndToggle(true, 60),
                 () => {},
                 () => grabber.saveChecked("reach-line-dnd"),
                 () => window.statusLine.reachButton.openCard(),
-                () => window.statusLine.reachButton.cardLoader.item.choosing = "dnd",
                 () => {},
                 () => grabber.savePopup(window.statusLine.reachButton.cardLoader.item, "reach-card-dnd"),
-                () => window.statusLine.reachButton.cardLoader.item.usual(),
-                () => window.statusLine.reachButton.cardLoader.item.close(),
-                () => window.statusLine.reachButton.openMenu(),
-                () => {},
-                () => grabber.saveWindow("reach-menu"),
-                () => window.statusLine.reachButton.menuLoader.item.close(),
+                () => window.statusLine.reachButton.cardLoader.item.end("dnd"),
                 () => window.close()
             ]
             // The writing window (SIOUL_GRAB_STEPS=compose; the runner's `phone` at a
@@ -8285,14 +8282,11 @@ SioulWindow {
                     window.statusLine.reachButton.openCard()
                     return 1
                 }, () => grabber.tourSave("reach-card", "the status line's card of what reaches you"), () => {
-                    window.statusLine.reachButton.cardLoader.item.choosing = "dnd"
+                    window.statusLine.reachButton.cardLoader.item.lineOf("dnd").openChoices()
                     return 1
-                }, () => grabber.tourSave("reach-card-lengths", "the card's Do not disturb, its lengths shown, none chosen"), () => {
+                }, () => grabber.tourSave("reach-card-lengths", "the ends of the card's Do not disturb"), () => {
+                    window.statusLine.reachButton.cardLoader.item.lineOf("dnd").menu.close()
                     window.statusLine.reachButton.cardLoader.item.close()
-                    window.statusLine.reachButton.openMenu()
-                    return 1
-                }, () => grabber.tourSave("reach-menu", "the status line's menu of what reaches you"), () => {
-                    window.statusLine.reachButton.menuLoader.item.close()
                     const shown = tab()
                     if (shown)
                         shown.show("table", "")

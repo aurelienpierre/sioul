@@ -33,9 +33,15 @@ Item {
 
         // The two long names as the French words say them; every other word its key.
         function text(key) {
-            return ({ "review-close-work": "Travail fini pour aujourd’hui", "review-close-night": "Journée finie, avant de dormir" })[key] || key
+            return ({ "review-close-work": "Travail fini", "review-close-night": "Journée finie, avant de dormir" })[key] || key
         }
+        property int synced_: 0
+        property bool realtime: false
         function syncNow() {
+            mock.synced_ += 1
+        }
+        function setRealtimeMode(on) {
+            mock.realtime = on
         }
     }
 
@@ -116,7 +122,7 @@ Item {
             const inList = findChild(places, "closingInList")
             verify(inList.visible && inList.height >= 2 * places.row, "at the end of the places")
             // Their names on two lines, never cut.
-            for (const words of ["Travail fini pour aujourd’hui", "Journée finie, avant de dormir"]) {
+            for (const words of ["Travail fini", "Journée finie, avant de dormir"]) {
                 const text = label(places, words)
                 verify(text !== undefined, words)
                 verify(!text.truncated, words + " is cut")
@@ -129,6 +135,39 @@ Item {
             tryVerify(() => last.y >= list.contentY - 0.5 && last.y + last.height <= list.contentY + list.height + 0.5, 2000, "Clients in view")
         }
 
+        // « Relever les courriels chaque minute » is in « Tout actualiser »'s menu: a right click, or
+        // the Menu key; ticked while it lasts. A click still only refreshes.
+        function test_the_refresh_button_s_menu_fetches_mail_every_minute() {
+            const places = createTemporaryObject(placesComponent, root, { height: 760 })
+            waitForRendering(places)
+            // Its foot inside the window, where the pointer goes.
+            places.height = root.height
+            places.width = 216
+            waitForRendering(places)
+            const refresh = all(places, i => i.iconName === "view-refresh")[0]
+            const menu = refresh.contextMenu
+            mock.synced_ = 0
+            mouseClick(refresh)
+            compare(mock.synced_, 1)
+            verify(!menu.visible)
+            mouseClick(refresh, refresh.width / 2, refresh.height / 2, Qt.RightButton)
+            tryVerify(() => menu.opened, 2000, "the right click at " + refresh.mapToItem(root, 0, 0) + " in " + root.width + " × " + root.height + ", " + menu.visible)
+            const line = menu.itemAt(0)
+            compare(line.text, "reach-card-mail")
+            verify(!line.checked)
+            mouseClick(line)
+            compare(mock.realtime, true)
+            verify(line.checked, "ticked while it lasts")
+            compare(mock.synced_, 1, "the menu does not refresh")
+            tryVerify(() => !menu.visible)
+            refresh.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Menu)
+            tryVerify(() => menu.opened, 2000, "the Menu key")
+            line.triggered()
+            compare(mock.realtime, false)
+            menu.close()
+        }
+
         // A tall column (a computer's window, a pointer's rows): closing the day stays in the
         // foot, its names on one line as before.
         function test_a_tall_column_keeps_closing_the_day_in_its_foot() {
@@ -138,7 +177,7 @@ Item {
             verify(!places.cramped)
             verify(findChild(places, "closingInFoot").visible, "in the foot")
             verify(!findChild(places, "closingInList").visible, "not among the places")
-            const text = label(places, "Travail fini pour aujourd’hui")
+            const text = label(places, "Travail fini")
             verify(text !== undefined)
             compare(text.maximumLineCount, 1, "one line in a pointer's row")
         }

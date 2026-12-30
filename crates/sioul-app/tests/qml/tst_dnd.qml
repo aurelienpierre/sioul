@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// What reaches you, in the card « Maintenant » behind the bar's door
-// (NowDoor.qml, NowCard.qml, ReachPart.qml; the bell's own card until the
-// redesign of « now », do-not-disturb's switch until part 5), and do-not-disturb's
-// settings (DndSetup.qml), each part where the window shows it: "device"
+// Do-not-disturb's settings (DndSetup.qml; the card « Maintenant »'s lines
+// are tst_nowcard.qml's), each part where the window shows it: "device"
 // (What reaches you ▸ Do not disturb), "list" (What reaches you ▸ Exceptions,
 // the Always through list) and "phone" (This phone). On a stand-in for Sioul:
 // no Sioul started, no profile read. Run by tools/qml-test.sh. The numbers
@@ -28,9 +26,6 @@ Item {
     QtObject {
         id: mock
 
-        property var toggles: []
-        property var chosen: []
-        property int letThrough: 0
         property var changes: []
         property bool android: false
         // Starred people both ways (`stars::switch_view`), and each person's places, when on.
@@ -43,18 +38,6 @@ Item {
         function text(key) { return key === "dnd-setup-list-help" ? "The same list on every device. What reaches you is its row, above; the blocked never. On a phone, their messages ring." : key }
         function textWith(key, name, value) { return key + "(" + value + ")" }
         function textArgs(key, args) { return key + JSON.stringify(JSON.parse(args)) }
-        function dndToggle(on, minutes) { mock.toggles = mock.toggles.concat([[on, minutes]]) }
-        function reachChoose(state, length) { mock.chosen = mock.chosen.concat([[state, length]]) }
-        function letPhoneThrough() { mock.letThrough += 1 }
-        property bool realtime: false
-        property var through: []
-        property var calls: ({ shown: false, through: false, line: "" })
-        property var talks: []
-        property var talked: []
-        function reachTalk(verb, key) { mock.talked = mock.talked.concat([[verb, key]]); return "" }
-        function setRealtimeMode(on) { mock.realtime = on }
-        function callsThrough(on, minutes) { mock.through = mock.through.concat([[on, minutes]]) }
-        function reachCard() { return JSON.stringify({ now: ["Work and admin until 17:00.", "The people you know reach you at once."], held: "", talks: mock.talks, realtime: mock.realtime, screening: mock.calls.shown ? "Numbers nobody knows go to your voicemail, at all hours." : "", calls: mock.calls }) }
         function setup() {
             const s = { here: { on: true, line: "Sioul can silence this desktop's notifications, with Plasma's do-not-disturb.", lines: ["dnd-setup-plasma-mail"], consent: "", offers: [{ key: "plasma", label: "Plasma's notification settings" }] }, gnome: false, people: mock.people, problem: "", said: "", android: mock.android }
             if (mock.starring !== undefined)
@@ -74,33 +57,6 @@ Item {
         }
     }
 
-    // The bar's door on a stand-in for the window, whose moment the test gives.
-    Component {
-        id: buttonComponent
-
-        Item {
-            id: shown
-
-            property var moment: ({ dnd: { on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, reach_hours: 61200, reach_hours_time: "17:00", reach_tonight: 81000, reach_tonight_time: "22:30", reach_capped: [false, false, true] } })
-            readonly property var pauses: ({ nothing: false, usual_end: "", can_keep: false })
-            property bool compact: false
-            readonly property alias door: door
-            function setFreeTime(on) {}
-            function reviewDay(kind) {}
-            function showParameters(tab) {}
-
-            width: 400
-            height: 36
-
-            NowDoor {
-                id: door
-
-                sioul: mock
-                theme: testTheme
-                window: shown
-            }
-        }
-    }
     Component {
         id: setupComponent
 
@@ -108,210 +64,6 @@ Item {
             width: 412
             sioul: mock
             theme: testTheme
-        }
-    }
-
-    TestCase {
-        name: "ReachPart"
-        when: windowShown
-
-        readonly property var usualDnd: ({ on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, reach_hours: 61200, reach_hours_time: "17:00", reach_tonight: 81000, reach_tonight_time: "22:30", reach_capped: [false, false, true] })
-
-        // The door, its window's moment as given.
-        function door(properties) {
-            return createTemporaryObject(buttonComponent, root, properties || {}).door
-        }
-
-        function cardOf(button) {
-            button.openCard()
-            const card = button.cardLoader.item
-            tryVerify(() => card.opened)
-            // Laid out: its parts placed after the frame that shows them.
-            waitForRendering(card.contentItem)
-            wait(50)
-            return card
-        }
-
-        function find(item, name) {
-            if (item.objectName === name)
-                return item
-            const kids = item.children || []
-            for (let i = 0; i < kids.length; ++i) {
-                const found = find(kids[i], name)
-                if (found)
-                    return found
-            }
-            if (item.contentItem && item.contentItem !== item) {
-                const found = find(item.contentItem, name)
-                if (found)
-                    return found
-            }
-            return null
-        }
-
-        function menuTexts(menu) {
-            const texts = []
-            for (let i = 0; i < menu.count; ++i) {
-                const item = menu.itemAt(i)
-                if (item && item.visible && item.text)
-                    texts.push(item.objectName)
-            }
-            return texts
-        }
-
-        // The three states side by side; Reachable and Do not disturb show their lengths, As usual applies at once.
-        function test_the_card_presses_each_state() {
-            mock.chosen = []
-            mock.toggles = []
-            const button = door()
-            const card = cardOf(button)
-            verify(find(card.contentItem, "state-usual").highlighted, "as usual now")
-            mouseClick(find(card.contentItem, "state-reachable"))
-            wait(50)
-            const labels = card.lengths("reachable").map(l => l.label)
-            verify(labels.indexOf("reach-len-until(17:00)") >= 0 && labels.indexOf("reach-len-tonight") >= 0 && labels.indexOf("reach-len-off") >= 0, labels)
-            compare(card.lengths("reachable")[2].name, "reach-for-120-latest(22:30)", "two hours past the night's start: said so")
-            tryVerify(() => find(card.contentItem, "length-reachable-60") !== null)
-            mouseClick(find(card.contentItem, "length-reachable-60"))
-            compare(mock.chosen[mock.chosen.length - 1][0], "reachable")
-            compare(mock.chosen[mock.chosen.length - 1][1], "60")
-            mouseClick(find(card.contentItem, "state-dnd"))
-            wait(50)
-            tryVerify(() => find(card.contentItem, "length-dnd-30") !== null)
-            mouseClick(find(card.contentItem, "length-dnd-30"))
-            compare(mock.toggles[mock.toggles.length - 1][0], true)
-            compare(mock.toggles[mock.toggles.length - 1][1], 30)
-            card.close()
-            const reachable = door({ moment: { dnd: Object.assign({}, usualDnd, { state: "reachable", reachable: { line: "Reachable until 17:00.", until: "17:00" } }) } })
-            mouseClick(find(cardOf(reachable).contentItem, "state-usual"))
-            compare(mock.chosen[mock.chosen.length - 1][0], "usual", "Reachable ended")
-            reachable.cardLoader.item.close()
-            const on = door({ moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", line: "Do not disturb, here only." }) } })
-            mouseClick(find(cardOf(on).contentItem, "state-usual"))
-            compare(mock.toggles[mock.toggles.length - 1][0], false, "do-not-disturb off")
-            on.cardLoader.item.close()
-            // At night, until tonight and until turned off both end at waking: one choice.
-            const night = door({ moment: { dnd: Object.assign({}, usualDnd, { reach_hours: 0, reach_tonight_time: "07:00", reach_at_night: true }) } })
-            const asleep = cardOf(night).lengths("reachable").map(l => l.label)
-            verify(asleep.indexOf("reach-len-waking") >= 0 && asleep.indexOf("reach-len-off") < 0 && asleep.indexOf("reach-len-tonight") < 0, asleep)
-            night.cardLoader.item.close()
-        }
-
-        // During a pause: no Reachable, nothing let through.
-        function test_a_pause_offers_no_reachable() {
-            const button = door({ moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", paused: true, line: "Do not disturb, here only." }) } })
-            const card = cardOf(button)
-            verify(!find(card.contentItem, "state-reachable").enabled)
-            verify(!find(card.contentItem, "let-through").visible)
-            card.close()
-            button.openMenu()
-            const menu = button.menuLoader.item
-            tryVerify(() => menu.opened)
-            const shown = menuTexts(menu)
-            verify(shown.indexOf("menu-reachable") < 0 && shown.indexOf("menu-dnd") >= 0 && shown.indexOf("menu-usual") >= 0, shown)
-            menu.close()
-        }
-
-        // What the phone holds let through (a computer: without saying what), Mail every minute,
-        // the call screening apart: Expecting a call, Screen calls again.
-        function test_the_card_s_other_parts() {
-            mock.letThrough = 0
-            mock.through = []
-            mock.realtime = false
-            mock.calls = { shown: true, through: false, line: "" }
-            const button = door()
-            const card = cardOf(button)
-            compare(card.view.screening, "Numbers nobody knows go to your voicemail, at all hours.")
-            mouseClick(find(card.contentItem, "let-through"))
-            compare(mock.letThrough, 1)
-            const every = find(card.contentItem, "mail-every-minute")
-            mouseClick(every)
-            compare(mock.realtime, true, "Mail every minute on")
-            const expecting = find(card.contentItem, "expecting")
-            verify(expecting.visible)
-            mouseClick(expecting)
-            compare(mock.through[mock.through.length - 1][0], true)
-            compare(mock.through[mock.through.length - 1][1], 60)
-            card.close()
-            mock.calls = { shown: true, through: true, line: "Expecting a call until 15:00: numbers nobody knows ring." }
-            const again = find(cardOf(button).contentItem, "expecting")
-            compare(again.text, "calls-note-again")
-            mouseClick(again)
-            compare(mock.through[mock.through.length - 1][0], false, "screened again")
-            button.cardLoader.item.close()
-            mock.calls = { shown: false, through: false, line: "" }
-        }
-
-        // The card never repeats what the time is for (the status line's button says it): the
-        // reach part draws what comes at once alone; « Tout laisser passer » lit stops with
-        // « Arrêter », its name saying what it stops.
-        function test_the_reach_part_never_says_the_time() {
-            const button = door()
-            const card = cardOf(button)
-            const now = find(card.contentItem, "reach-now")
-            verify(now !== null)
-            compare(now.count, 1)
-            compare(now.itemAt(0).text, "The people you know reach you at once.")
-            const said = []
-            const walk = item => {
-                if (!item)
-                    return
-                if (item.visible && typeof item.text === "string")
-                    said.push(item.text)
-                for (const kid of item.children || [])
-                    walk(kid)
-                if (item.contentItem && item.contentItem !== item)
-                    walk(item.contentItem)
-            }
-            walk(card.contentItem)
-            verify(said.every(text => text.indexOf("Work and admin until 17:00.") < 0), said.join(" | "))
-            card.close()
-            // Everything let through: « Arrêter » beside its line, named whole.
-            const lit = door({ moment: { dnd: { on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, through: { line: "Everything passes until 15:30." } } } })
-            const open = cardOf(lit)
-            const stop = find(open.contentItem, "through-stop")
-            verify(stop !== null && stop.visible)
-            compare(stop.text, "through-stop-short")
-            compare(stop.Accessible.name, "through-stop-short, through-stop", "the visible word first, then what it stops")
-            open.close()
-        }
-
-        // The held conversations by their titles (on the phone; part 6): each let through now, or then.
-        function test_held_conversations_are_let_through() {
-            mock.talked = []
-            mock.talks = [{ key: "talk-1", title: "Noa", app: "Signal" }, { key: "talk-2", title: "Family", app: "Messages" }]
-            const button = door()
-            const card = cardOf(button)
-            const now = find(card.contentItem, "talk-now-0")
-            const then = find(card.contentItem, "talk-then-1")
-            verify(now !== null && then !== null)
-            verify(now.Accessible.name.indexOf("Noa") >= 0, now.Accessible.name)
-            mouseClick(now)
-            mouseClick(then)
-            compare(JSON.stringify(mock.talked), JSON.stringify([["now", "talk-1"], ["then", "talk-2"]]))
-            card.close()
-            mock.talks = []
-        }
-
-        // Every control named for screen readers; nothing past the card's edge, however narrow.
-        function test_every_control_is_named_and_fits() {
-            mock.calls = { shown: true, through: false, line: "" }
-            const button = door()
-            const card = cardOf(button)
-            mouseClick(find(card.contentItem, "state-reachable"))
-            card.width = 300
-            wait(50)
-            const names = ["state-reachable", "state-usual", "state-dnd", "length-reachable-30", "length-reachable-hours", "length-reachable-tonight", "length-reachable-off", "let-through", "mail-every-minute", "expecting"]
-            const column = card.contentItem.contentItem.children[0]
-            for (const name of names) {
-                const item = find(card.contentItem, name)
-                verify(item !== null, name)
-                verify(item.Accessible.name !== "", name + ": named")
-                const at = item.mapToItem(column, 0, 0)
-                verify(at.x >= -0.5 && at.x + item.width <= column.width + 0.5, name + ": " + at.x + " + " + item.width + " in " + column.width)
-            }
-            card.close()
-            mock.calls = { shown: false, through: false, line: "" }
         }
     }
 

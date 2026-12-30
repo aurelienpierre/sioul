@@ -3,7 +3,7 @@
 
 //! What you say about now, in the card « Maintenant » (docs/pauses.md, "What
 //! you say, and what comes first"): « Je travaille » for a length, « Temps
-//! libre », « Travail fini pour aujourd'hui », and the way back to the plan.
+//! libre », « Travail fini », and the way back to the plan.
 //! The meal's own statements are `needs` (`Needs::eat_now`, `done_eating`);
 //! « C'est trop » is `pause` (`start_pause`).
 //!
@@ -133,7 +133,7 @@ pub struct Offers {
     pub free: bool,
     /// Said now, Free time begins when the meal you started ends (Unix seconds): « après le repas ».
     pub free_after: Option<i64>,
-    /// « Travail fini pour aujourd'hui ».
+    /// « Travail fini ».
     pub done: bool,
     /// The way back from what you said.
     pub back: Option<Back>,
@@ -302,7 +302,7 @@ pub fn say_free(overrides: &mut Overrides, blocks: &Blocks, now: &Zoned, moment:
     Ok(blocks.eating(stamp).map(|k| k.end))
 }
 
-/// « Travail fini pour aujourd'hui » said at `now`, as an agent says it (the
+/// « Travail fini » said at `now`, as an agent says it (the
 /// window's goes through the day's review, then `pause::close_day`): leisure
 /// until work comes back (`back`, Unix seconds); « Je travaille » ends.
 pub fn say_done(overrides: &mut Overrides, blocks: &Blocks, back: i64, now: &Zoned, moment: impl Fn(&Overrides) -> Mode) -> Result<(), NotNow> {

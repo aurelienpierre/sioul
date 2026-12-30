@@ -1083,22 +1083,22 @@ pub(crate) fn undo(kept: &exceptions::Kept) -> String {
 /// The moment now, in sentences: the time and until when, the layers on top
 /// of it, then what comes at once, what is shown without a word, what waits
 /// (`Attention::person` and `level`: what the matrix decides now).
-/// The card "What reaches you now" (the status line's button, ReachPart.qml;
-/// the proposal's 3.5 and 3.6): what now is and what comes at once, in two
-/// sentences; on a phone, what it holds, by app, never by conversation; the
-/// call screening in a sentence while a phone of yours screens calls, and
-/// Expecting a call (`calls::moment`); Mail every minute (Real time).
-pub(crate) fn now_card(hours: &crate::hours::Hours, realtime: bool) -> String {
+/// What the card « Maintenant » asks beside the moment (NowCard.qml) and the
+/// door's tip (NowDoor.qml): what now is and what comes at once, in two
+/// sentences; on a phone, what it holds, by app, and how many; on a computer,
+/// whether a phone of yours gives Sioul its notifications; Expecting a call,
+/// while a phone of yours screens calls (`calls::moment`).
+pub(crate) fn now_card(hours: &crate::hours::Hours) -> String {
     let attention = crate::hours::attention();
     let now = crate::hours::attention_now(hours);
-    let mut said = now_sentences(hours, &attention, &now, reach());
+    let reach = reach();
+    let mut said = now_sentences(hours, &attention, &now, reach);
     said.truncate(2);
-    let held = if cfg!(target_os = "android") { crate::appnotes::porch_line() } else { String::new() };
-    let calls = crate::calls::moment();
-    let screening = if calls["shown"] == true { screening_line(&load_config()) } else { String::new() };
+    let phone = cfg!(target_os = "android");
+    let (held, count) = if phone { (crate::appnotes::porch_line(), crate::appnotes::waiting_here()) } else { (String::new(), 0) };
     // The conversations the phone holds, by their titles: on the phone alone, never sent elsewhere.
     let talks = crate::appnotes::held_talks();
-    json!({ "now": said, "held": held, "talks": talks, "realtime": realtime, "screening": screening, "calls": calls }).to_string()
+    json!({ "now": said, "held": held, "held_count": count, "phone_holds": reach.phones == Phones::Holding, "talks": talks, "calls": crate::calls::moment() }).to_string()
 }
 
 /// The call screening in a sentence, as `[screening]` says it (`Screening::of`).

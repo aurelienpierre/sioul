@@ -67,7 +67,7 @@ Planning costs energy too. Give it a time of its own, short, on a day and at an 
 - **A good moment**: **Free time**, in the card **Now**, makes now leisure until you come back. [Free time](pauses.md#free-time)
 - **A moment that is too much**: **Too much**, at the end of the status line. Everything waits, nothing is asked, and the rest of the day is lighter. [Too much](pauses.md)
 
-**At the end of the day**, **Work done for today**, or **Day done, before sleep** in the evening, asks how the day felt and whether its mix was too much, about right or too empty, each answer optional. That is what the plan learns from: a day said too much after a full one lowers what a day holds at once; it rises only after a week of days that went well, and slowly. A day you did not describe counts for nothing. [The end of the day](tasks.md#the-end-of-the-day), [Before sleep](health.md#before-sleep)
+**At the end of the day**, **Work done**, or **Day done, before sleep** in the evening, asks how the day felt and whether its mix was too much, about right or too empty, each answer optional. That is what the plan learns from: a day said too much after a full one lowers what a day holds at once; it rises only after a week of days that went well, and slowly. A day you did not describe counts for nothing. [The end of the day](tasks.md#the-end-of-the-day), [Before sleep](health.md#before-sleep)
 
 ## What you can show a clinician {#show-a-clinician}
 
@@ -79,7 +79,7 @@ Planning costs energy too. Give it a time of its own, short, on a day and at an 
 Camille, invented, lives with long COVID in the invented town of Exempleville. Admin on Tuesdays and Fridays from 10:00 to 10:45; a rest every day at 14:00; "The week" on Mondays at 11:00, twenty minutes. **Much lighter** and **Even days** on.
 
 - **Monday, 11:00.** Four things written, one line each: the doctor's form, the electricity bill, a call to the insurer, a birthday card. The call gets **Feelings 6**, the form **Thinking 5**. The card goes to Camille's sister, in the list they share. The Week shows the rest spread over Tuesday and Friday, one heavy thing a day.
-- **Tuesday, 10:00.** **Haze**. Now gives the bill alone: "Its date is 30 June: three weeks left." Fifteen minutes. **Work done for today**: about right.
+- **Tuesday, 10:00.** **Haze**. Now gives the bill alone: "Its date is 30 June: three weeks left." Fifteen minutes. **Work done**: about right.
 - **Tuesday, 14:00.** The phone's card says the rest; **I'm having a nap**, then **I'm getting up** at 15:10. The evening meal keeps its time.
 - **Wednesday.** No admin; nothing of it is shown. **Cook…** on dinner: "Soup", laid in the time dinner keeps for getting it ready.
 - **Thursday.** A visit to the clinic at 11:00, rated **Body and senses 7**. Wednesday and Friday hold less by themselves.

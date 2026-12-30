@@ -30,14 +30,14 @@ Each rule is marked:
 
 ## Where the state lives
 
-- **In `quiet.toml`, the sharing's "time" part** (chosen here). The pauses are overrides of what now is, as "Work done for today" and "A little longer" already are, in the same file; the time part carries it with the plan's other files, and every device that plans needs it to lay the same day (Free time's moved end, the lighter day after a pause). A pause pressed on one device is a pause on all (P8), once the sharing has carried it: at each device's next exchange, a minute at most when the window is open; a phone with Sioul put away follows when it is opened again (Android freezes an app in the back).
+- **In `quiet.toml`, the sharing's "time" part** (chosen here). The pauses are overrides of what now is, as "Work done" and "A little longer" already are, in the same file; the time part carries it with the plan's other files, and every device that plans needs it to lay the same day (Free time's moved end, the lighter day after a pause). A pause pressed on one device is a pause on all (P8), once the sharing has carried it: at each device's next exchange, a minute at most when the window is open; a phone with Sioul put away follows when it is opened again (Android freezes an app in the back).
 - **Two stamps per pause**, `free_since`/`free_ended`, `paused_since`/`paused_ended`: on while the press is later than the end. Never a key taken away: the sharing merges key by key, and a pause is never half on (G).
 - **The setup** is in the configuration, `[free_time]` and `[pause]`, with the settings part. The pause's recordings to rest by come from the folder of the notes chosen in its settings (`[pause] sounds`, `a/b`, and the folders below it; `PauseSettings::holds_sound`, `work::calm_sounds`); unsaid or empty, from a folder named as the words say (`[tasks] sounds_folders`: « sounds », « sons »), as before (29 December 2026). An older Sioul ignores the key and keeps reading the named folder. Movement's switch (`free_time.movement`) says in its help which categories count as movement (`[tasks] movement`, Settings ▸ Words).
 - A device whose time part is off pauses alone.
 
 ## What you say, and what comes first
 
-What now is for can be changed by what you say in the card « Maintenant » (`qml/NowCard.qml`): « Je mange », « Je travaille » for a length, « Temps libre », « Travail fini pour aujourd'hui », and « C'est trop » at the bar's end. One rule decides what comes first, and the card's "?" says it in these words:
+What now is for can be changed by what you say in the card « Maintenant » (`qml/NowCard.qml`): « Je mange », « Je travaille » for a length, « Temps libre », « Travail fini », and « C'est trop » at the bar's end. One rule decides what comes first, and the card's "?" says it in these words:
 
 > What you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and "Too much" come before everything.
 
@@ -102,7 +102,7 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 - **What no longer fits goes to later days**, as the plan always lays it, with no count (GP10, GP14); a dated step that can no longer be done is said as the plan always says it. (R)
 - **Said once** (GP16): coming back, the status line says "Today, work runs until 19:00." and nothing more; no countdown, no "hours owed", no number of steps moved. (R)
 - **One key keeps the usual end** (GP11, GP19): "Keep my usual end", beside that sentence, in the status line's menu during Free time and while the end is moved, no reason asked; that day nothing more moves. The setting "The end of work moves" off makes it the default. (R)
-- **Sioul ends the moved time itself** (GP21): from the usual end to the moved end the time is work (`Reason::Extended`, no line: it was said once); at the moved end, leisure. "Work done for today" ends it earlier, as any day (GP15). (R)
+- **Sioul ends the moved time itself** (GP21): from the usual end to the moved end the time is work (`Reason::Extended`, no line: it was said once); at the moved end, leisure. "Work done" ends it earlier, as any day (GP15). (R)
 - While Free time goes on, the plan already lays today as if you came back now.
 
 ### Never
@@ -146,7 +146,7 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 - "You are back. Nothing was lost." (O, P23)
 - **The rest of today** (P23, capacity criterion 36):
   - lighter (unsaid): today's room and heavy steps are no more than a hazy day's, 60 % and one heavy (`pause::today_level`, the `lighter` days in `quiet.toml`); "The rest of today is lighter." when today's work is not over;
-  - no more work today: the day closed as "Work done for today", without its sheet; "Work waits until tomorrow at 09:00.";
+  - no more work today: the day closed as "Work done", without its sheet; "Work waits until tomorrow at 09:00.";
   - as planned.
   The morning's weather is not changed: the evening's review never sees the pause (P25). (R)
 - **The work of the paused hours goes to later days** (P7): the day is not extended, a moved end of today is dropped. (R, O)

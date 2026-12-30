@@ -5,7 +5,8 @@
 // where your things live, then, apart at the bottom, closing the work day or
 // the day (at any hour), the accounts, the rules (actions between your
 // things, no thing of their own: the owner's word of 5 December 2026), the
-// settings and one button that refreshes everything; at its foot, level with the status line where that
+// settings and one button that refreshes everything (its menu: e-mail fetched
+// every minute); at its foot, level with the status line where that
 // line is at the bottom, the button that shows their names or keeps their
 // icons only (F9; on a computer, at the title bar's left end). One icon each
 // (RailButton.qml), their names beside them when `named`; scrolled when the
@@ -332,6 +333,35 @@ Item {
                 enabled: !column.sioul.busy
                 sayTip: column.window.sayRailTip
                 onChosen: column.sioul.syncNow()
+                // « Relever les courriels chaque minute »: how often, beside the button that fetches.
+                hasMenu: true
+                readonly property alias contextMenu: refreshMenu
+                onMenuAsked: {
+                    refreshButton.showTip(false, 0)
+                    refreshMenu.popup()
+                }
+
+                SioulMenu {
+                    id: refreshMenu
+
+                    objectName: "refreshMenu"
+
+                    MenuItem {
+                        objectName: "mail-every-minute"
+                        text: column.sioul.text("reach-card-mail")
+                        checkable: true
+                        checked: column.sioul.realtime === true
+                        Accessible.description: column.theme.plain(column.sioul.text("ui-realtime-help"))
+                        ToolTip.visible: hovered
+                        ToolTip.text: column.theme.plain(column.sioul.text("ui-realtime-help"))
+                        ToolTip.delay: 600
+                        onTriggered: {
+                            const on = column.sioul.realtime !== true
+                            column.sioul.setRealtimeMode(on)
+                            checked = Qt.binding(() => column.sioul.realtime === true)
+                        }
+                    }
+                }
             }
         }
     }

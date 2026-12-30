@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/glossary.md:2
 msgctxt "front:description"
-msgid "Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Too much, Ties, hours, how the day is, Always through, Done for now, Work done for today, your people and sites - with what each does and the page that says the rest."
-msgstr "Les mots de Sioul, chacun à côté d’un mot ordinaire - le Porche, Maintenant, Ce qui vous joint, Temps libre, C’est trop, Liens, les heures, comment est la journée, Passent toujours, Terminé pour l’instant, Travail fini pour aujourd’hui, vos proches et les sites - avec ce que chacun fait et la page qui dit le reste."
+msgid "Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Too much, Ties, hours, how the day is, Always through, Done for now, Work done, your people and sites - with what each does and the page that says the rest."
+msgstr "Les mots de Sioul, chacun à côté d’un mot ordinaire - le Porche, Maintenant, Ce qui vous joint, Temps libre, C’est trop, Liens, les heures, comment est la journée, Passent toujours, Terminé pour l’instant, Travail fini, vos proches et les sites - avec ce que chacun fait et la page qui dit le reste."
 
 #. heading
 #: docs/guide/glossary.md:5
@@ -224,8 +224,8 @@ msgstr "Ferme le Porche sur ce qu’il montrait ; ce qui est plus récent atte
 #. cell
 #: docs/guide/glossary.md:21
 msgctxt "column: Sioul's word"
-msgid "[**Work done for today**](tasks.md)"
-msgstr "[**Travail fini pour aujourd’hui**](tasks.md)"
+msgid "[**Work done**](tasks.md)"
+msgstr "[**Travail fini**](tasks.md)"
 
 #. cell
 #: docs/guide/glossary.md:21

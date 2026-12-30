@@ -1320,6 +1320,15 @@ pub(crate) fn porch_line_at(now: &jiff::Zoned) -> String {
     appnotes::porch_line(tr(), &Ledger::load(&path), now)
 }
 
+/// How many notifications this phone holds now (0 on a computer, which holds none).
+pub(crate) fn waiting_here() -> usize {
+    let path = Ledger::default_path();
+    if !path.present() {
+        return 0;
+    }
+    appnotes::waiting_count(&Ledger::load(&path), &sioul_core::zone::now())
+}
+
 /// The Porch's JSON with its line on other apps (`apps_line`), when there is one.
 pub(crate) fn with_line(porch: String) -> String {
     let line = porch_line();

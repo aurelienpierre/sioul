@@ -387,7 +387,7 @@ pub fn press_work_now(overrides: &mut Overrides, evening: &Evening, moves: bool,
     crate::statements::say_work(overrides, crate::statements::WorkFor::ThisTime, evening, moves, now, moment).ok().flatten()
 }
 
-/// The day closed ("Work done for today"): leisure until work comes back
+/// The day closed ("Work done"): leisure until work comes back
 /// (`back`); "A little longer" and "Work now" end with it (review F6).
 pub fn close_day(overrides: &mut Overrides, back: i64, now: i64) {
     overrides.work_until = None;
@@ -907,7 +907,7 @@ mod tests {
         start_free(&mut o, stamp("2026-10-02T20:40"));
         let later = at("2026-10-02T20:45");
         assert_eq!((moment(&o, &later).reason, o.work_now), (Reason::FreeTime, None));
-        // "Work done for today" after "Work now": the day is closed, at once.
+        // "Work done" after "Work now": the day is closed, at once.
         let mut o = Overrides { work_now: Some(stamp("2026-10-02T22:00")), ..Overrides::default() };
         close_day(&mut o, stamp("2026-10-05T09:00"), stamp("2026-10-02T20:50"));
         assert_eq!(moment(&o, &at("2026-10-02T21:00")).reason, Reason::DoneForTheDay);

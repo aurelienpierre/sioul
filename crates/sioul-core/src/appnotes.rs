@@ -2259,7 +2259,7 @@ pub fn apps_in_words(tr: &Translator, labels: &[String]) -> String {
 /// past twelve; none when nothing waits.
 fn waiting_sentence<'a>(tr: &Translator, held: impl Iterator<Item = &'a Held>, now: &Zoned) -> Option<String> {
     let stamp = now.timestamp().as_second();
-    let mut waiting: Vec<&Held> = held.filter(|h| h.kind != "never" && h.until > stamp).collect();
+    let mut waiting: Vec<&Held> = held.filter(|h| waits(h, stamp)).collect();
     waiting.sort_by_key(|h| (h.until, h.label.clone()));
     let first = waiting.first()?;
     let mut labels: Vec<String> = Vec::new();
@@ -2273,6 +2273,18 @@ fn waiting_sentence<'a>(tr: &Translator, held: impl Iterator<Item = &'a Held>, n
     args.set("when", when_text(tr, first.until, now));
     let one_time = waiting.iter().all(|h| h.until == first.until);
     Some(tr.text(if one_time { "appnotes-porch-held" } else { "appnotes-porch-held-first" }, Some(&args)))
+}
+
+/// Held until a time still to come: held for good never waits.
+fn waits(held: &Held, stamp: i64) -> bool {
+    held.kind != "never" && held.until > stamp
+}
+
+/// How many notifications wait now, as `porch_line` counts them (the card
+/// « Maintenant »: « Afficher les 3 notifications retenues »).
+pub fn waiting_count(ledger: &Ledger, now: &Zoned) -> usize {
+    let stamp = now.timestamp().as_second();
+    ledger.held.values().filter(|h| waits(h, stamp)).count()
 }
 
 /// The Porch's line on other apps (docs/porch.md): what waits and until

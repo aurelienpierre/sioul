@@ -78,7 +78,7 @@ fn an_agent_says_what_now_is_for_as_the_card_does() {
     assert!(Overrides::load(&path).free_from().is_none());
     assert!(write("back_from_free_time", None, "20:41", &none).unwrap_err().contains("does not offer"));
 
-    // Work done for today in work's hours, then back to today's plan.
+    // Work done in work's hours, then back to today's plan.
     assert!(write("work", None, "10:00", &none).unwrap_err().contains("does not offer"), "« Je travaille » in work's hours: nothing to say");
     write("done_for_today", None, "15:00", &none).unwrap().expect("the day closed");
     assert!(Overrides::load(&path).rest_until.is_some());

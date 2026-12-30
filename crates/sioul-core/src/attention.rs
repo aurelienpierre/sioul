@@ -190,7 +190,7 @@ pub enum Kind {
     Needs,
     /// The pause to move.
     Move,
-    /// "Work hours are over", with "Work done for today".
+    /// "Work hours are over", with "Work done".
     WorkOver,
     /// The time running: a focus session's own notification.
     Time,

@@ -5,7 +5,7 @@
 //! docs/pauses.md, "What you say, and what comes first"): what the card
 //! offers now, read in `now`'s `card`, and each of its statements said as
 //! the window says it, through the same functions (`sioul_core::statements`):
-//! « Je travaille » for a length, Free time and its end, Work done for today,
+//! « Je travaille » for a length, Free time and its end, Work done,
 //! back to the plan, and « C'est trop » and its end. The meal's are
 //! `meal_now`'s. What the window would not offer now is refused, nothing
 //! changed. « C'est trop » is said only when the person asked for it
@@ -58,7 +58,7 @@ fn refused(why: NotNow) -> String {
 /// The card « Maintenant » as the window shows it now, for `now`: what now is
 /// for in the bar's few words (a meal by its usual name), whether the person
 /// said it, what the card offers (« Je travaille » with each length's end,
-/// Free time and whether it begins after the meal, Work done for today, the
+/// Free time and whether it begins after the meal, Work done, the
 /// way back), whether « C'est trop » holds, and whether what is said holds on
 /// every device.
 pub(super) fn card(s: &Session, overrides: &Overrides, blocks: &Blocks, mode: &Mode, now: &Zoned) -> Value {

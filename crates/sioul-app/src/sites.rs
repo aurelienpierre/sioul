@@ -683,7 +683,8 @@ pub(crate) fn notified(qt: &QtThread, shared: &Arc<Shared>, id: &str, key: &str,
     use sioul_core::attention::{Event, Level, Source};
     let config = load_config();
     let Some(site) = sites::sites(&config).into_iter().find(|s| s.id == id) else { return false };
-    let everywhere = shared.realtime.load(std::sync::atomic::Ordering::Relaxed);
+    // While everything is let through, on this device or another of yours: every site's at once.
+    let everywhere = shared.reachable.load(std::sync::atomic::Ordering::Relaxed);
     // A call waits for nobody: shown at once, unless the site is silenced or
     // resting, or the matrix holds calls in sites now.
     let call = sites::is_call(title, text) && !site.muted;

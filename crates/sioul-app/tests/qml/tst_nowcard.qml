@@ -62,17 +62,21 @@ Item {
         function dndToggle(on, minutes) { mock.said = mock.said.concat(["dnd " + on + " " + minutes]) }
         function reachChoose(state, length) { mock.said = mock.said.concat(["reach " + state + " " + length]) }
         function letEverythingThrough(on, minutes) { mock.said = mock.said.concat(["through " + on + " " + minutes]) }
-        function letPhoneThrough() {}
+        function letPhoneThrough() { mock.said = mock.said.concat(["held shown"]) }
+        function comeBack() { mock.said = mock.said.concat(["come back"]); return "null" }
         function reachTalk(verb, key) { return "" }
         function setRealtimeMode(on) {}
-        function callsThrough(on, minutes) {}
-        function dndChange(verb, json) { return "{}" }
-        function reachCard() { return JSON.stringify({ now: ["Work until 12:30."], held: "", talks: [], realtime: false, screening: "", calls: { shown: false, through: false, line: "" } }) }
+        function callsThrough(on, minutes) { mock.said = mock.said.concat(["calls " + on + " " + minutes]) }
+        function dndChange(verb, json) { mock.said = mock.said.concat(["change dnd " + verb]); return "{}" }
+        property var calls: ({ shown: false, through: false, line: "", until: "" })
+        property bool phoneHolds: false
+        property int heldCount: 0
+        function reachCard() { return JSON.stringify({ now: ["Work until 12:30.", "The people you know reach you at once."], held: "", held_count: mock.heldCount, phone_holds: mock.phoneHolds, talks: [], calls: mock.calls }) }
         function calmSounds() { return "[]" }
         function undo() { mock.said = mock.said.concat(["undo"]) }
     }
 
-    // What the core offers at 11:30 in work hours, As usual: « Je mange », Free time, Work done for today.
+    // What the core offers at 11:30 in work hours, As usual: « Je mange », Free time, Work done.
     function workHours() {
         return {
             quiet: false, sleep: false, time: "work", reason: "working", line: "",
@@ -169,6 +173,45 @@ Item {
             shell.compact = false
             shell.moment = root.workHours()
             shell.pauses = { nothing: false, usual_end: "17:00", moved_end: "", can_keep: false }
+            mock.calls = { shown: false, through: false, line: "", until: "" }
+            mock.phoneHolds = false
+            mock.heldCount = 0
+            mock.problem = ""
+        }
+
+        // The lines drawn, by their name, in their order.
+        function lines(card) {
+            return ["hold", "eat", "sleep", "work", "free", "done", "stopped", "dnd", "through", "call", "notes", "sounds"].filter(id => card.lineOf(id).visible)
+        }
+
+        // Every word drawn in the card.
+        function words(card) {
+            return all(card.contentItem, i => i.visible && typeof i.text === "string" && i.text !== "").map(i => i.text)
+        }
+
+        // What « ⇕ » of a line holds, by key.
+        function choices(card, id) {
+            return card.lineOf(id).choices.map(c => c.key)
+        }
+
+        // A choice of a line's « ⇕ », pressed in its menu.
+        function pick(card, id, key) {
+            const line = card.lineOf(id)
+            mouseClick(line.othersButton)
+            tryVerify(() => line.menu.opened)
+            for (let i = 0; i < line.menu.count; ++i) {
+                const item = line.menu.itemAt(i)
+                if (item && item.objectName === "choice-" + key) {
+                    item.triggered()
+                    line.menu.close()
+                    return
+                }
+            }
+            fail("no choice " + key)
+        }
+
+        function last() {
+            return mock.said[mock.said.length - 1]
         }
 
         // A line on a computer's title bar (`atTop`) or a phone's bottom line, `width` wide.
@@ -260,94 +303,127 @@ Item {
             compare(mock.said, ["too much", "too much"], "the Pause key")
             keyClick(Qt.Key_P)
             compare(mock.said.length, 2, "no letter key")
-            verify(named(line.nowDoor.cardLoader, "now-say") === null, "never inside the card")
+            verify(!cardOf(line).lineOf("hold").visible, "never inside the card")
         }
 
-        // The card: each row with its end; « Je travaille » only as offered; Work done for today opens the review.
+        // The card draws lines, thin lines and ⚙ alone: no heading, no sentence, no switch; and never the door's words.
+        function test_only_lines_and_never_the_door_s_words() {
+            const free = root.leisure()
+            free.now = Object.assign({}, free.now, { kind: "free", short: "Free time", then: "Free time", back: "free-time", free: false, work: [] })
+            const passing = root.workHours()
+            passing.dnd = { on: false, state: "reachable", reachable: null, paused: false, through: { until: "11:45", line: "Everything comes through until 11:45." } }
+            passing.dnd_short = "Everything through until 11:45"
+            for (const phone of [true, false]) {
+                for (const moment of [root.workHours(), root.eating(), root.leisure(), free, passing]) {
+                    shell.moment = moment
+                    const line = made(phone ? 412 : 1400, phone)
+                    const card = cardOf(line)
+                    const said = words(card)
+                    for (const door of [moment.now.short, moment.now.then, moment.now.next, "Work until 12:30."].filter(w => w !== "" && w !== "Free time"))
+                        verify(said.every(w => w.indexOf(door) < 0), door + " said again: " + said.join(" | "))
+                    if (!phone && moment.dnd_short !== "")
+                        verify(said.every(w => w.indexOf(moment.dnd_short) < 0), "nor what reaches you: " + said.join(" | "))
+                    compare(all(card.contentItem, i => i.visible && i.checkable === true).length, 0, "no switch")
+                    compare(all(card.contentItem, i => i.visible && i.Accessible.role === Accessible.Heading).length, 0, "no heading")
+                    card.close()
+                    line.destroy()
+                }
+            }
+        }
+
+        // The lines of each moment, in their order: they never move.
+        function test_the_lines_of_each_moment() {
+            mock.calls = { shown: true, through: false, line: "", until: "" }
+            const day = root.workHours()
+            day.need = { sleep: [{ action: "nap", text: "I'm having a nap", end: "nap, until 14:30" }] }
+            shell.moment = day
+            const phone = made(412, true)
+            let card = cardOf(phone)
+            compare(lines(card), ["eat", "sleep", "free", "done", "stopped", "dnd", "through", "call", "sounds"])
+            card.close()
+            phone.destroy()
+            const line = made(1400, false)
+            shell.moment = root.eating()
+            card = cardOf(line)
+            compare(lines(card), ["eat", "free", "stopped", "dnd", "through", "call"])
+            card.close()
+            shell.moment = root.leisure()
+            card = cardOf(line)
+            compare(lines(card), ["eat", "work", "free", "stopped", "dnd", "through", "call"])
+            card.close()
+        }
+
+        // Each statement with its end, said by one press, which closes the card.
         function test_the_card_says_each_statement_with_its_end() {
             shell.moment = root.leisure()
             const line = made(1400, false)
             const card = cardOf(line)
-            const eat = named(card.contentItem, "now-eat")
-            verify(eat.visible)
-            compare(eat.end, "meal-say-until {\"name\":\"lunch\",\"until\":\"20:00\"}")
-            mouseClick(eat)
+            compare(card.lineOf("eat").end, "meal-say-until {\"name\":\"lunch\",\"until\":\"20:00\"}")
+            mouseClick(card.lineOf("eat").row)
             compare(mock.said, ["eat "])
-            for (const length of ["this-time", "60", "120"])
-                verify(named(card.contentItem, "now-work-" + length) !== null, length)
-            compare(named(card.contentItem, "now-work-this-time").text, "work-len-until: 22:00")
-            compare(named(card.contentItem, "now-work-60").Accessible.name, "work-len-name: 20:00", "its end said before the press")
-            mouseClick(named(card.contentItem, "now-work-60"))
-            compare(mock.said[mock.said.length - 1], "work 60")
-            const free = named(card.contentItem, "now-free")
-            compare(free.end, "free-until-back")
-            mouseClick(free)
+            verify(!card.opened, "a press closes the card")
+            cardOf(line)
+            compare(card.lineOf("work").end, "work-len-until: 22:00")
+            compare(choices(card, "work"), ["work:60", "work:120"], "the other lengths")
+            mouseClick(card.lineOf("work").row)
+            compare(last(), "work this-time")
+            cardOf(line)
+            pick(card, "work", "work:60")
+            compare(last(), "work 60")
+            cardOf(line)
+            compare(card.lineOf("free").end, "free-until-back")
+            mouseClick(card.lineOf("free").row)
             compare(shell.asked, ["free true"])
-            verify(!named(card.contentItem, "now-done").visible, "no work to close in the evening")
-            card.close()
             shell.moment = root.workHours()
-            const work = cardOf(line)
-            verify(!named(work.contentItem, "now-work").parent.visible, "no « Je travaille » in work's hours")
-            mouseClick(named(work.contentItem, "now-done"))
+            cardOf(line)
+            verify(!card.lineOf("work").visible, "no « Je travaille » in work's hours")
+            mouseClick(card.lineOf("done").row)
             compare(shell.asked[shell.asked.length - 1], "review work")
-            verify(!work.opened, "the card gives way to the review")
+            verify(!card.opened, "the card gives way to the review")
             // « Où j'en suis… », global to the app (16s): always in the card, its one line asked.
-            const again = cardOf(line)
-            const stopped = named(again.contentItem, "now-stopped")
-            verify(stopped !== null && stopped.visible && named(again.contentItem, "now-say").visible, "always offered")
-            compare(stopped.text, "new-stopped")
-            mouseClick(stopped)
+            cardOf(line)
+            mouseClick(card.lineOf("stopped").row)
             compare(shell.asked[shell.asked.length - 1], "need ")
-            verify(!again.opened, "the card gives way to the line")
+            verify(!card.opened, "the card gives way to the line")
         }
 
-        // While a meal you started goes on: no « Je travaille »; « J'ai fini » and the other meal in the
-        // first row; Free time says it begins after the meal.
+        // While a meal you started goes on: its line is lit and ends with « J'ai fini »; the other
+        // meal behind « ⇕ »; Free time begins after it.
         function test_no_work_while_you_eat_a_meal_you_started() {
             shell.moment = root.eating()
             const line = made(1400, false)
             const card = cardOf(line)
-            compare(named(card.contentItem, "now-line").text, "now-head {\"line\":\"Meal until 10:42\",\"who\":\"now-by-you\"}")
-            compare(named(card.contentItem, "now-next").text, "now-next: work until 12:30, then lunch")
-            verify(!named(card.contentItem, "now-work").parent.visible, "« Je travaille » not offered")
-            verify(!named(card.contentItem, "now-eat").visible, "eating already")
-            compare(named(card.contentItem, "now-free").end, "free-after-meal")
-            mouseClick(named(card.contentItem, "now-meal-instead"))
-            mouseClick(named(card.contentItem, "now-meal-done"))
-            compare(mock.said, ["eat meal:1", "done eating"])
+            const eat = card.lineOf("eat")
+            verify(eat.lit)
+            compare(eat.back, "meal-done")
+            compare(eat.backButton.Accessible.name, "meal-done meal-say", "the button named with its line")
+            verify(eat.row.Accessible.checked, "said checked")
+            verify(!card.lineOf("work").visible, "« Je travaille » not offered")
+            compare(card.lineOf("free").end, "free-after-meal")
+            pick(card, "eat", "eat:meal:1")
+            compare(last(), "eat meal:1")
+            cardOf(line)
+            mouseClick(eat.backButton)
+            compare(last(), "done eating")
+            verify(!card.opened)
         }
 
-        // ⇕ beside « Je mange »: today's meals, the one chosen started now; what went wrong said on the line.
+        // ⇕ beside « Je mange »: today's other meals; what went wrong said on the status line.
         function test_another_meal_and_what_went_wrong() {
             const line = made(1400, false)
             const card = cardOf(line)
-            const other = named(card.contentItem, "now-eat-other")
-            verify(other.visible)
-            compare(other.Accessible.name, "meal-say-other")
-            mouseClick(other)
-            const menu = card.mealMenu
-            tryVerify(() => menu.opened)
-            const names = []
-            let dinner = null
-            for (let i = 0; i < menu.count; ++i) {
-                names.push(menu.itemAt(i).text)
-                if (menu.itemAt(i).text === "meal-now-which: Dinner")
-                    dinner = menu.itemAt(i)
-            }
-            compare(names, ["meal-now-which: Breakfast", "meal-now-which: Lunch", "meal-now-which: Dinner"])
-            dinner.triggered()
+            compare(card.lineOf("eat").choices.map(c => c.text), ["meal-now-which: Breakfast", "meal-now-which: Dinner"])
+            pick(card, "eat", "eat:meal:2")
             compare(mock.said, ["eat meal:2"])
-            menu.close()
-            // A refusal from the backend: said on the line, nothing else.
             mock.problem = "No meal is set."
-            mouseClick(named(card.contentItem, "now-eat"))
+            cardOf(line)
+            mouseClick(card.lineOf("eat").row)
             compare(mock.status, "No meal is set.")
-            mock.problem = ""
         }
 
-        // Health in the plan: the moment's statements in the first row, as the core words them,
-        // each pressed says its action and its block; « Je dors » in « Vous pouvez dire » from its own list.
-        function test_the_moment_s_statements_come_first() {
+        // Health in the plan: at a meal's time, the line says it with its own block, « Plus tard »
+        // and « Pas aujourd'hui » behind « ⇕ »; a night said is lit, « Je me lève » ends it.
+        function test_the_moment_s_statements() {
             const lunch = root.workHours()
             lunch.need = { key: "meal:1", kind: "meal", name: "Lunch", state: "time", said: false, line: "Lunch: it's time",
                 first: [{ action: "eat", text: "I'm eating" }, { action: "later", text: "Later" }, { action: "not-today", text: "Not today" }],
@@ -355,25 +431,28 @@ Item {
             shell.moment = lunch
             const line = made(1400, false)
             const card = cardOf(line)
-            compare(named(card.contentItem, "now-need-eat").text, "I'm eating")
-            mouseClick(named(card.contentItem, "now-need-later"))
-            mouseClick(named(card.contentItem, "now-need-not-today"))
-            mouseClick(named(card.contentItem, "now-rest"))
-            compare(mock.said, ["need later meal:1", "need not-today meal:1", "need nap "])
-            verify(!named(card.contentItem, "now-rest-other").visible, "one rest only: no ⇕")
-            card.close()
-            // A night said: only « Je me lève » and « Annuler », nothing besides.
+            mouseClick(card.lineOf("eat").row)
+            for (const key of ["later", "not-today"]) {
+                cardOf(line)
+                pick(card, "eat", key)
+            }
+            cardOf(line)
+            verify(!card.lineOf("sleep").othersButton.visible, "one rest only: no ⇕")
+            mouseClick(card.lineOf("sleep").row)
+            compare(mock.said, ["need eat meal:1", "need later meal:1", "need not-today meal:1", "need nap "])
             const night = root.workHours()
             night.need = { key: "sleep", kind: "sleep", name: "Night", state: "going-on", said: true, line: "Night since 01:30",
                 first: [{ action: "up", text: "I'm getting up" }, { action: "take-back", text: "Undo" }], rest: [], sleep: [] }
+            night.now = Object.assign({}, night.now, { kind: "night" })
             shell.moment = night
             mock.said = []
-            const again = cardOf(line)
-            mouseClick(named(again.contentItem, "now-need-up"))
-            mouseClick(named(again.contentItem, "now-need-take-back"))
-            compare(mock.said, ["need up sleep", "need take-back sleep"])
-            verify(!named(again.contentItem, "now-rest").visible)
-            again.close()
+            cardOf(line)
+            verify(!card.lineOf("eat").visible, "no meal offered in the night")
+            compare(card.lineOf("sleep").back, "I'm getting up")
+            pick(card, "sleep", "take-back")
+            cardOf(line)
+            mouseClick(card.lineOf("sleep").backButton)
+            compare(mock.said, ["need take-back sleep", "need up sleep"])
             // The bar: a meal at its time says so in the door's place, its icon in the accent colour.
             compare(line.nowDoor.timeWords, "Night since 01:30")
             shell.moment = lunch
@@ -382,7 +461,6 @@ Item {
             shell.moment = root.workHours()
             verify(!line.nowDoor.needCalls)
             compare(line.nowDoor.timeWords, "Work until 12:30, then lunch")
-            mock.said = []
         }
 
         // B12: tonight's waking, behind ⇕ beside the rest (« Réveil à… »), even with one rest only:
@@ -395,151 +473,297 @@ Item {
             shell.moment = evening
             const line = made(1400, false)
             const card = cardOf(line)
-            const other = named(card.contentItem, "now-rest-other")
-            verify(other.visible, "one rest, and the waking: ⇕ shows")
-            mouseClick(other)
-            const menu = card.restMenu
-            tryVerify(() => menu.opened)
-            let wake = null
-            for (let i = 0; i < menu.count; ++i)
-                if (menu.itemAt(i).objectName === "now-wake-at")
-                    wake = menu.itemAt(i)
-            verify(wake !== null && wake.visible, "« Réveil à… » in the menu")
-            compare(wake.text, "need-wake-menu")
-            wake.triggered()
-            menu.close()
+            compare(card.lineOf("sleep").choices, [{ key: "wake", text: "need-wake-menu" }])
+            pick(card, "sleep", "wake")
             tryVerify(() => card.wakePopup.opened)
+            verify(card.opened, "the card stays behind its field")
             const field = named(card.wakePopup.contentItem, "now-wake-field")
             compare(field.text, "09:00", "the waking as planned")
             field.text = "08:15"
             mouseClick(named(card.wakePopup.contentItem, "now-wake-set"))
             compare(mock.said, ["change " + JSON.stringify({ date: "", key: "sleep", action: "wake", to: "08:15" })])
-            card.close()
-            // No night set: the waking is not offered, and one rest alone has no ⇕.
             evening.need = Object.assign({}, evening.need, { wake: "" })
             shell.moment = Object.assign({}, evening)
-            const again = cardOf(line)
-            verify(!named(again.contentItem, "now-rest-other").visible)
-            again.close()
-            mock.said = []
+            cardOf(line)
+            verify(!card.lineOf("sleep").othersButton.visible)
         }
 
-        // « Je dors » is there whenever « Je mange » is, with no moment at all (`need.sleep`, never
-        // `rest`): by day the nap first, the night at ⇕; in the evening the night first; nothing
-        // while asleep; the night alone without any nap.
-        function test_je_dors_is_there_whenever_je_mange_is() {
+        // « Je dors » is always offered: by day the nap first, the night at ⇕; in the evening the
+        // night first; the night alone without any nap.
+        function test_i_sleep_is_always_offered() {
             const day = root.workHours()
             day.need = { sleep: [{ action: "nap", text: "I'm having a nap", end: "nap, until 14:30" }, { action: "to-bed", text: "I'm going to bed", end: "night, until 7:00" }], wake: "07:00" }
             shell.moment = day
             const line = made(1400, false)
             const card = cardOf(line)
-            verify(named(card.contentItem, "now-eat").visible, "« Je mange »")
-            const sleep = named(card.contentItem, "now-rest")
-            verify(sleep.visible, "« Je dors » beside it")
-            compare(sleep.text, "sleep-say", "« Je dors »")
-            compare(sleep.end, "nap, until 14:30")
-            verify(named(card.contentItem, "now-rest-other").visible, "the night at ⇕")
-            mouseClick(sleep)
+            compare(card.lineOf("sleep").text, "sleep-say")
+            compare(card.lineOf("sleep").end, "nap, until 14:30")
+            compare(choices(card, "sleep"), ["rest:to-bed", "wake"])
+            mouseClick(card.lineOf("sleep").row)
             compare(mock.said, ["need nap "])
-            card.close()
-            mock.said = []
-            // In the evening: the night first.
+            cardOf(line)
+            pick(card, "sleep", "rest:to-bed")
+            compare(last(), "need to-bed ")
             const evening = root.leisure()
-            evening.need = { sleep: [{ action: "to-bed", text: "I'm going to bed", end: "night, until 7:00" }, { action: "nap", text: "I'm having a nap", end: "nap, until 22:50" }], wake: "07:00" }
+            evening.need = { sleep: [{ action: "to-bed", text: "I'm going to bed", end: "night, until 7:00" }], wake: "" }
             shell.moment = evening
-            const night = cardOf(line)
-            compare(named(night.contentItem, "now-rest").end, "night, until 7:00")
-            mouseClick(named(night.contentItem, "now-rest"))
-            compare(mock.said, ["need to-bed "])
-            mock.said = []
-            night.close()
-            // No nap in the settings, no night's waking: the night alone, no ⇕.
-            const alone = root.workHours()
-            alone.need = { sleep: [{ action: "to-bed", text: "I'm going to bed" }], wake: "" }
-            shell.moment = alone
-            const one = cardOf(line)
-            verify(named(one.contentItem, "now-rest").visible)
-            verify(!named(one.contentItem, "now-rest-other").visible)
-            one.close()
-            // Asleep: nothing of sleep to say.
-            const asleep = root.workHours()
-            asleep.need = { key: "nap:0", kind: "nap", name: "Nap", state: "going-on", said: true, line: "", first: [{ action: "up", text: "I'm getting up" }], rest: [], sleep: [] }
-            shell.moment = asleep
-            const resting = cardOf(line)
-            verify(!named(resting.contentItem, "now-rest").visible)
-            resting.close()
-            mock.said = []
+            cardOf(line)
+            compare(card.lineOf("sleep").end, "night, until 7:00")
+            mouseClick(card.lineOf("sleep").row)
+            compare(last(), "need to-bed ")
         }
 
-        // The way back, always in the first row: Free time's three, « Je travaille »'s and the day's.
-        function test_the_way_back_is_in_the_first_row() {
+        // What you said of the time is dropped with the same words, each by its own function.
+        function test_a_lit_line_ends_with_its_own_word() {
             const free = root.leisure()
-            free.reason = "free-time"
-            free.now = Object.assign({}, free.now, { kind: "free", short: "Free time", then: "Free time", by_you: true, back: "free-time", free: false, work: [] })
+            free.now = Object.assign({}, free.now, { kind: "free", back: "free-time", free: false, work: [] })
             shell.moment = free
             shell.pauses = { nothing: false, usual_end: "17:00", moved_end: "", can_keep: true }
             const line = made(1400, false)
             const card = cardOf(line)
-            mouseClick(named(card.contentItem, "now-back-free"))
-            mouseClick(named(card.contentItem, "now-keep-end"))
-            mouseClick(named(card.contentItem, "now-nothing"))
+            compare(card.lineOf("free").back, "now-back-plan")
+            pick(card, "free", "keep-end")
+            compare(last(), "keep end")
+            cardOf(line)
+            mouseClick(card.lineOf("free").backButton)
             compare(shell.asked, ["free false"])
-            compare(mock.said, ["keep end", "nothing true"])
-            verify(!named(card.contentItem, "now-back-usual").visible)
-            card.close()
-            const late = root.leisure()
-            late.now = Object.assign({}, late.now, { back: "usual-hours", by_you: true })
-            shell.moment = late
-            const back = cardOf(line)
-            compare(named(back.contentItem, "now-back-usual").text, "mode-usual-hours")
-            mouseClick(named(back.contentItem, "now-back-usual"))
-            compare(mock.said[mock.said.length - 1], "back to the plan")
-            back.close()
-            late.now = Object.assign({}, late.now, { back: "todays-plan" })
-            shell.moment = Object.assign({}, late)
-            compare(named(cardOf(line).contentItem, "now-back-usual").text, "mode-back-to-plan")
+            for (const [back, id] of [["usual-hours", "work"], ["todays-plan", "done"]]) {
+                const said = root.leisure()
+                said.now = Object.assign({}, said.now, { back: back, by_you: true })
+                shell.moment = said
+                mock.said = []
+                cardOf(line)
+                verify(card.lineOf(id).lit, id)
+                compare(card.lineOf(id).back, "now-back-plan")
+                mouseClick(card.lineOf(id).row)
+                compare(mock.said, ["back to the plan"], "a press of the lit line does what its button says")
+            }
         }
 
-        // The scope said once, at the card's foot; the rule of what comes first behind "?".
-        function test_the_scope_is_said_once() {
+        // One press says the end shown; « ⇕ » of the three lines holds the same four, the end of
+        // these hours left out when there is none.
+        function test_one_press_says_the_end_shown_and_the_same_four_ends() {
+            mock.calls = { shown: true, through: false, line: "", until: "" }
+            const day = root.workHours()
+            day.dnd = Object.assign({}, day.dnd, { end_time: "12:30", end_at: Date.now() / 1000 + 1800 })
+            shell.moment = day
             const line = made(1400, false)
             const card = cardOf(line)
-            compare(named(card.contentItem, "now-scope").text, "now-scope-all")
-            verify(!named(card.contentItem, "now-order-help").visible)
-            mouseClick(named(card.contentItem, "now-order"))
-            verify(named(card.contentItem, "now-order-help").visible)
-            compare(named(card.contentItem, "now-order-help").text, "now-order-help")
+            const ends = { dnd: "reach-len-60", through: "reach-len-15", call: "reach-len-60" }
+            for (const id of ["dnd", "through", "call"]) {
+                cardOf(line)
+                compare(card.lineOf(id).end, ends[id])
+                compare(choices(card, id), ["15", "60", "end", "0"])
+                mouseClick(card.lineOf(id).row)
+                verify(!card.opened)
+            }
+            compare(mock.said, ["dnd true 60", "through true 15", "calls true 60"])
+            mock.said = []
+            for (const id of ["dnd", "through", "call"]) {
+                for (const key of ["end", "0"]) {
+                    cardOf(line)
+                    pick(card, id, key)
+                }
+            }
+            compare(mock.said, ["dnd true -1", "dnd true 0", "through true 30", "through true 0", "calls true 30", "calls true 0"])
+            shell.moment = root.workHours()
+            cardOf(line)
+            compare(choices(card, "dnd"), ["15", "60", "0"], "no end known: three")
+        }
+
+        // Closed or open, never both lit; « Joignable », which an older Sioul may still say, lights
+        // the open one and is never written here.
+        function test_never_both_ways_and_reachable_never_written() {
+            const line = made(1400, false)
+            const over = root.eating()
+            over.dnd = Object.assign({}, over.dnd, { through: { until: "11:45", line: "Everything comes through until 11:45." } })
+            shell.moment = over
+            const card = cardOf(line)
+            verify(card.lineOf("through").lit && !card.lineOf("dnd").lit)
+            compare(card.lineOf("through").back, "through-stop-short")
+            mouseClick(card.lineOf("through").backButton)
+            compare(mock.said, ["through false 0"])
+            shell.moment = root.eating()
+            cardOf(line)
+            verify(!card.lineOf("through").lit && card.lineOf("dnd").lit)
+            mouseClick(card.lineOf("dnd").backButton)
+            compare(last(), "dnd false 0")
+            const older = root.workHours()
+            older.dnd = { on: false, state: "reachable", reachable: { until: "17:00", line: "Reachable until 17:00." }, paused: false }
+            shell.moment = older
+            cardOf(line)
+            verify(card.lineOf("through").lit)
+            mouseClick(card.lineOf("through").backButton)
+            compare(last(), "reach usual ")
+            verify(mock.said.every(w => w.indexOf("reach reachable") < 0))
+        }
+
+        // The end a phone's door cannot say is under the line's name there, never on a computer;
+        // « J'attends un appel », in no door, says its own on both; why it holds when not pressed here.
+        function test_the_phone_says_the_end_the_door_cannot() {
+            mock.calls = { shown: true, through: true, line: "Expecting a call until 15:00.", until: "15:00" }
+            for (const phone of [true, false]) {
+                shell.moment = root.eating()
+                const line = made(phone ? 412 : 1400, phone)
+                const card = cardOf(line)
+                compare(card.lineOf("dnd").note, phone ? "work-len-until: 11:00" : "")
+                compare(card.lineOf("call").note, "work-len-until: 15:00")
+                mouseClick(card.lineOf("call").backButton)
+                compare(last(), "calls false 0")
+                const busy = root.eating()
+                busy.dnd = Object.assign({}, busy.dnd, { manual: false, why: "busy", here_off: true })
+                shell.moment = busy
+                cardOf(line)
+                compare(card.lineOf("dnd").note, phone ? "now-why-busy, work-len-until: 11:00" : "now-why-busy")
+                pick(card, "dnd", "again")
+                compare(last(), "change dnd again")
+                card.close()
+                line.destroy()
+            }
+        }
+
+        // The held notifications, shown once: on a phone while it holds some, on a computer while a
+        // phone gives Sioul its own; never while everything passes.
+        function test_the_held_notifications() {
+            const line = made(1400, false)
+            const card = cardOf(line)
+            verify(!card.lineOf("notes").visible, "no phone gives its notifications")
             card.close()
+            mock.phoneHolds = true
+            cardOf(line)
+            compare(card.lineOf("notes").text, "reach-let-through")
+            mouseClick(card.lineOf("notes").row)
+            compare(mock.said, ["held shown"])
+            const passing = root.workHours()
+            passing.dnd = Object.assign({}, passing.dnd, { through: { until: "", line: "" } })
+            shell.moment = passing
+            cardOf(line)
+            verify(!card.lineOf("notes").visible)
+            card.close()
+            shell.moment = root.workHours()
+            card.android = true
+            cardOf(line)
+            verify(!card.lineOf("notes").visible, "a phone that holds nothing")
+            card.close()
+            mock.heldCount = 3
+            cardOf(line)
+            compare(card.lineOf("notes").text, "now-held-show")
+        }
+
+        // Everything held: one line, lit, « Revenir ».
+        function test_everything_held() {
+            const held = root.workHours()
+            held.now = Object.assign({}, held.now, { kind: "hold" })
+            held.dnd = Object.assign({}, held.dnd, { on: true, paused: true })
+            shell.moment = held
+            const line = made(412, true)
+            const card = cardOf(line)
+            compare(lines(card), ["hold"])
+            verify(!named(card.contentItem, "now-settings").visible)
+            mouseClick(card.lineOf("hold").backButton)
+            compare(mock.said, ["come back"])
+        }
+
+        // Said only when what you say here holds on this device alone; ⚙ opens what reaches you.
+        function test_this_device_only_and_the_settings() {
+            const line = made(1400, false)
+            const card = cardOf(line)
+            verify(!named(card.contentItem, "now-scope").visible)
             const alone = root.workHours()
             alone.now.everywhere = false
             shell.moment = alone
-            compare(named(cardOf(line).contentItem, "now-scope").text, "now-scope-here")
+            verify(named(card.contentItem, "now-scope").visible)
+            compare(named(card.contentItem, "now-scope").text, "now-here-only")
+            mouseClick(named(card.contentItem, "now-settings"))
+            compare(shell.asked, ["settings attention"])
+            verify(!card.opened)
         }
 
-        // What reaches you is in the card: the three states, their lengths, Let everything through.
-        function test_what_reaches_you_is_in_the_card() {
+        // Whole on a phone and a computer, in Sioul's own French, every line at once: nothing wider
+        // than the card, a finger's height on a phone.
+        function test_whole_at_392_and_440() {
+            mock.words = Object.assign({}, root.french, { "sleep-say": "Je dors", "meal-say": "Je mange", "meal-done": "J’ai fini", "work-say-for-you": "Je travaille, sur ce temps pour vous", "free-time": "Temps libre",
+                "through-say": "Tout laisser passer", "dnd-switch": "Ne pas déranger", "calls-switch": "J’attends un appel", "through-stop-short": "Arrêter", "reach-let-through": "Afficher les notifications retenues du téléphone", "now-here-only": "Sur cet appareil seulement" })
+            mock.calls = { shown: true, through: true, line: "", until: "15:00" }
+            mock.phoneHolds = true
+            for (const phone of [true, false]) {
+                const moment = root.leisure()
+                moment.now = Object.assign({}, moment.now, { over_for_you: true, everywhere: false })
+                moment.dnd = Object.assign({}, root.eating().dnd, { end_time: "22:00" })
+                moment.need = { sleep: [{ action: "nap", text: "Je fais la sieste", end: "sieste, jusqu’à 19:30" }, { action: "to-bed", text: "Je vais me coucher", end: "" }] }
+                shell.moment = moment
+                const line = made(phone ? 412 : 1400, phone)
+                const card = cardOf(line)
+                // The window here is wide: a phone's card is 392 of its 412 points.
+                if (phone)
+                    card.width = 392
+                waitForRendering(card.contentItem)
+                wait(50)
+                for (const id of lines(card)) {
+                    const say = card.lineOf(id)
+                    verify(say.row.height >= (phone ? 44 : 32), id + ": " + say.row.height)
+                    verify(say.width <= card.contentItem.width + 0.5, id + " wider than the card")
+                    for (const part of [say.row, say.backButton, say.othersButton].filter(p => p.visible))
+                        verify(part.x + part.width <= say.width + 0.5, id + ": a part past its line")
+                    for (const label of all(say.row, i => i.visible && i.wrapMode !== undefined && typeof i.text === "string"))
+                        verify(!label.truncated && label.width >= Math.min(label.implicitWidth, 40), id + ": " + label.text)
+                    if (phone && say.othersButton.visible)
+                        verify(say.othersButton.width >= 44 && say.othersButton.height >= 44, id + ": « ⇕ » for a finger")
+                }
+                card.close()
+                line.destroy()
+            }
+        }
+
+        // The keyboard: F8 opens on the first line and closes; ↑ ↓ move; Enter says; → opens « ⇕ »,
+        // ← or Escape closes it, then the card, and the door has the focus; no letter key.
+        function test_keys() {
             const line = made(1400, false)
-            const card = cardOf(line)
-            verify(named(card.contentItem, "state-usual").highlighted, "as usual now")
-            mouseClick(named(card.contentItem, "state-dnd"))
-            tryVerify(() => named(card.contentItem, "length-dnd-30") !== null)
-            // Laid out in the frame after the one that made it.
-            waitForRendering(card.contentItem)
-            wait(50)
-            mouseClick(named(card.contentItem, "length-dnd-30"))
-            mouseClick(named(card.contentItem, "through-quarter"))
-            compare(mock.said, ["dnd true 30", "through true 15"])
-            card.close()
-            // The devices' own words, folded.
-            shell.moment = root.eating()
-            const on = cardOf(line)
-            verify(named(on.contentItem, "reach-devices").visible)
-            // The right click's short menu of the three states stays on the door.
-            on.close()
-            line.nowDoor.openMenu()
-            const menu = line.nowDoor.menuLoader.item
-            tryVerify(() => menu.opened)
-            menu.close()
+            keyClick(Qt.Key_F8)
+            const card = line.nowDoor.cardLoader.item
+            tryVerify(() => card.opened, 2000, "F8 opens the card")
+            const eat = card.lineOf("eat")
+            tryVerify(() => eat.row.activeFocus, 2000, "on its first line")
+            verify(eat.row.visualFocus, "its ring drawn")
+            // ↑ ↓ from line to line are the window's own row's (style/StyleItemDelegate.qml,
+            // tst_style.qml), which a test without the window's style does not have.
+            if (eat.row.keyedRow === true) {
+                keyClick(Qt.Key_Down)
+                verify(card.lineOf("free").row.activeFocus, "on " + root.Window.activeFocusItem)
+                keyClick(Qt.Key_Up)
+                verify(eat.row.activeFocus)
+            }
+            keyClick(Qt.Key_E)
+            compare(mock.said, [], "no letter key")
+            for (const close of [Qt.Key_Escape, Qt.Key_Left]) {
+                keyClick(Qt.Key_Right)
+                tryVerify(() => eat.menu.opened, 2000, "→ opens ⇕")
+                keyClick(close)
+                tryVerify(() => !eat.menu.visible, 2000, "closed by " + close + ", the keyboard on " + root.Window.activeFocusItem)
+                verify(card.opened, "the card stays")
+                verify(eat.row.activeFocus, "the keyboard back on the line")
+            }
+            keyClick(Qt.Key_Return)
+            compare(mock.said, ["eat "])
+            tryVerify(() => !card.visible)
+            keyClick(Qt.Key_F8)
+            tryVerify(() => card.opened)
+            keyClick(Qt.Key_F8)
+            tryVerify(() => !card.visible, 2000, "F8 again closes it")
+            line.nowDoor.openCard()
+            tryVerify(() => card.opened)
+            keyClick(Qt.Key_Pause)
+            compare(last(), "too much", "the Pause key, from the card too")
+            tryVerify(() => !card.visible)
+        }
+
+        // The door's tip says what comes at once now, read when the pointer rests on it; no menu of its own.
+        function test_the_door_s_tip_says_what_comes_at_once() {
+            const line = made(1400, false)
+            line.nowDoor.readArrives()
+            compare(line.nowDoor.tip, "The people you know reach you at once.")
+            mouseClick(line.nowDoor, 5, 5, Qt.RightButton)
+            verify(!line.nowDoor.menuOpen, "a right click opens nothing")
         }
 
         // A phone: Undo above the line for its ten seconds, never in the door's place; the sounds in the card.
@@ -564,8 +788,8 @@ Item {
             mock.status = ""
             verify(!line.soundsApplet.visible, "no room for the sounds in a phone's line")
             const card = cardOf(line)
-            verify(named(card.contentItem, "now-sounds").visible)
-            mouseClick(named(card.contentItem, "now-sounds"))
+            verify(card.lineOf("sounds").visible)
+            mouseClick(card.lineOf("sounds").row)
             tryVerify(() => !card.opened && line.soundsApplet.menuOpen, 2000, "the card gives way to the sounds")
         }
 
@@ -583,7 +807,7 @@ Item {
             keyClick(Qt.Key_Down)
             const card = line.nowDoor.cardLoader.item
             tryVerify(() => card.opened, 2000, "Down opens the card")
-            named(card.contentItem, "now-order").forceActiveFocus()
+            named(card.contentItem, "now-settings").forceActiveFocus()
             keyClick(Qt.Key_Escape)
             tryVerify(() => !card.opened)
             verify(line.nowDoor.activeFocus, "the focus back to the door")

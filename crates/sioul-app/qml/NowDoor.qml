@@ -7,11 +7,11 @@
 // then what reaches you, only when it is not As usual (« Ne pas déranger
 // jusqu'à 11:00 »). Never cut: the sentence beside it gives way first. On a
 // phone, the time alone in words, the reach state as its bell. A click, a
-// tap, Enter, Space or Down opens the card « Maintenant » (NowCard.qml), and
-// Escape there gives the focus back here (the menu button pattern); a right
-// click or a long press, a short menu: Reachable for an hour, Do not disturb
-// for an hour, As usual. Its name for screen readers starts with what it
-// shows (WCAG 2.5.3). No letter key anywhere.
+// tap, Enter, Space, Down, or F8 from anywhere, opens the card « Maintenant »
+// (NowCard.qml), and Escape there gives the focus back here (the menu button
+// pattern). The pointer resting on it, or a long press, says what comes at
+// once now. Its name for screen readers starts with what it shows
+// (WCAG 2.5.3). No letter key anywhere.
 
 pragma ComponentBehavior: Bound
 
@@ -48,29 +48,35 @@ LineButton {
     readonly property string bellIcon: door.dnd.on === true ? "notification-disabled" : door.dnd.state === "reachable" ? "notification-active" : "notification-inactive"
     // The card, once made (tests, the documentation's pictures).
     readonly property alias cardLoader: cardLoader
-    readonly property alias menuLoader: menuLoader
+    // What comes at once now, in a sentence, read when the tip is asked for.
+    property string arrives: ""
 
     // Asked for the sounds from the card (a phone's « Sons… »).
     signal soundsAsked
 
-    function openCard() {
+    function openCard(byKey) {
         cardLoader.active = true
         const card = cardLoader.item as NowCard
+        card.openedByKey = byKey === true || door.visualFocus
         card.open()
     }
 
-    function openMenu() {
-        menuLoader.active = true
-        const menu = menuLoader.item as SioulMenu
-        menu.popup()
+    // F8: opened with the keyboard on its first line, or closed.
+    function toggleCard() {
+        const card = cardLoader.item as NowCard
+        if (card !== null && card.opened)
+            card.close()
+        else
+            door.openCard(true)
     }
 
-    // As usual: do-not-disturb off, or Reachable ended.
-    function usual() {
-        if (door.dnd.on === true)
-            door.sioul.dndToggle(false, 0)
-        else if (door.dnd.state === "reachable")
-            door.sioul.reachChoose("usual", "")
+    // `reaches::now_card`'s second sentence; the first, what the time is for, is the door's own words.
+    function readArrives() {
+        try {
+            door.arrives = (JSON.parse(door.sioul.reachCard()).now || []).slice(1).join(" ")
+        } catch (e) {
+            door.arrives = ""
+        }
     }
 
     objectName: "nowDoor"
@@ -81,13 +87,14 @@ LineButton {
     icon.name: door.kindIcon
     // Its words on a phone too: the line's one sentence.
     display: AbstractButton.TextBesideIcon
-    tipOnHold: false
     name: door.theme.plain(door.reach !== "" ? door.timeWords + ", " + door.reach : door.timeWords)
-    tip: door.sioul.text("now-door-help")
+    tip: door.arrives !== "" ? door.arrives : door.sioul.text("now-door-help")
     Accessible.role: Accessible.ButtonMenu
-    menuOpen: (cardLoader.item !== null && (cardLoader.item as Popup).opened) || (menuLoader.item !== null && (menuLoader.item as SioulMenu).opened)
+    menuOpen: cardLoader.item !== null && (cardLoader.item as Popup).opened
     onChosen: door.openCard()
-    Keys.onDownPressed: door.openCard()
+    Keys.onDownPressed: door.openCard(true)
+    onHoveredChanged: if (door.hovered) door.readArrives()
+    onSayingChanged: if (door.saying) door.readArrives()
 
     contentItem: Row {
         spacing: 6
@@ -127,26 +134,6 @@ LineButton {
         }
     }
 
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        // A touch has no buttons: on a touch screen, the long press below.
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onTapped: door.openMenu()
-    }
-    TapHandler {
-        id: hold
-
-        acceptedDevices: PointerDevice.TouchScreen
-        onLongPressed: {
-            // Letting go then changes nothing.
-            door.held = true
-            const window = door.Window.window
-            if (window)
-                window.menuAt = hold.point.scenePosition
-            door.openMenu()
-        }
-    }
-
     // Made the first time it opens.
     Loader {
         id: cardLoader
@@ -161,32 +148,6 @@ LineButton {
             compact: door.compact
             edgeItem: door.bar
             onSoundsAsked: door.soundsAsked()
-        }
-    }
-    Loader {
-        id: menuLoader
-
-        active: false
-        sourceComponent: SioulMenu {
-            MenuItem {
-                objectName: "menu-reachable"
-                visible: door.dnd.paused !== true && door.dnd.state !== "reachable"
-                height: visible ? implicitHeight : 0
-                text: door.dnd.reach_capped !== undefined && door.dnd.reach_capped[1] === true ? door.theme.plain(door.sioul.textWith("reach-for-60-latest", "time", door.dnd.reach_tonight_time || "")) : door.sioul.text("reach-for-60")
-                onTriggered: door.sioul.reachChoose("reachable", "60")
-            }
-            MenuItem {
-                objectName: "menu-dnd"
-                text: door.sioul.text("reach-menu-dnd")
-                onTriggered: door.sioul.dndToggle(true, 60)
-            }
-            MenuItem {
-                objectName: "menu-usual"
-                visible: door.dnd.on === true || door.dnd.state === "reachable"
-                height: visible ? implicitHeight : 0
-                text: door.sioul.text("reach-usual")
-                onTriggered: door.usual()
-            }
         }
     }
 }

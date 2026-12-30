@@ -1,5 +1,5 @@
 ---
-description: Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Too much, Ties, hours, how the day is, Always through, Done for now, Work done for today, your people and sites - with what each does and the page that says the rest.
+description: Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Too much, Ties, hours, how the day is, Always through, Done for now, Work done, your people and sites - with what each does and the page that says the rest.
 ---
 
 # Sioul's words {#glossary}
@@ -18,7 +18,7 @@ Sioul names its places and its buttons in words of its own, chosen to say what e
 | [**How is today?**](tasks.md#how-is-today) | how much you can do today | Clear, haze or fog, said by you, never guessed: a hazy or foggy day holds less work. |
 | [**Always through**](notifications.md) | your priority contacts | The people whose calls and messages reach you always, through do-not-disturb, Free time and Too much. |
 | [**Done for now**](porch.md#done-for-now) | close the inbox for now | Closes the Porch on what it showed; anything newer waits for the next time it opens. Nothing is deleted or marked read. |
-| [**Work done for today**](tasks.md) | end the work day | Closes the work day, early or not: a short screen says when work comes back and its first step, and the rest of the day is yours. |
+| [**Work done**](tasks.md) | end the work day | Closes the work day, early or not: a short screen says when work comes back and its first step, and the rest of the day is yours. |
 | [**Your people**](contacts.md#household) | the people you do admin for | You, a child, a parent you help: each has a page in Contacts with their papers, agendas, letters and budgets. |
 | [**Sites**](sites.md) | websites kept logged in | The secure mailboxes of banks and offices, chats and video calls, pinned and logged in once, their notifications held for your hours (on a computer; on a phone, in your browser). |
 

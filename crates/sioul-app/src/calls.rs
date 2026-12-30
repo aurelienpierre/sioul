@@ -497,21 +497,22 @@ pub(crate) fn press(on: bool, minutes: i32) -> Result<(), String> {
     Ok(())
 }
 
-/// The status line's part (main.qml, ReachPart.qml): {shown (a phone of
-/// yours screens calls), through, line, until_at}.
+/// The card « Maintenant »'s part (NowCard.qml): {shown (a phone of
+/// yours screens calls), through, line, until (its end in words), until_at}.
 pub(crate) fn moment() -> serde_json::Value {
     // As every reader reads it (R-1): a gone phone screens nothing, a gone device expects no call.
     let switch = switches::read_switch(&here_id());
     let shown = screens_here() || rules::screens_anywhere(&switch);
     if !shown {
-        return json!({ "shown": false, "through": false, "line": "", "until_at": 0 });
+        return json!({ "shown": false, "through": false, "line": "", "until": "", "until_at": 0 });
     }
     let now = sioul_core::zone::now();
     let now_ms = now.timestamp().as_millisecond();
     let through = through_now(&switch).filter(|t| t.holds(now_ms));
     let emergency = if cfg!(target_os = "android") { state()["emergency_at"].as_i64().unwrap_or(0) } else { 0 };
     let line = rules::through_line(tr(), through.as_ref(), emergency, now_ms, &|ms| words_at(ms, &now));
-    json!({ "shown": true, "through": through.is_some(), "line": line, "until_at": through.map_or(0, |t| t.until) })
+    let until = through.as_ref().map(|t| t.until).filter(|until| *until > 0).map(|until| words_at(until, &now)).unwrap_or_default();
+    json!({ "shown": true, "through": through.is_some(), "line": line, "until": until, "until_at": through.map_or(0, |t| t.until) })
 }
 
 /// At each step of the background service: the table made again if need be

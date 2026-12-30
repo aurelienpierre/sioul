@@ -3802,8 +3802,8 @@ pub mod qobject {
         #[qinvokable]
         fn reaches_view(self: &Sioul) -> QString;
 
-        /// The card "What reaches you now", as JSON (`reaches::now_card`): now in two
-        /// sentences, what the phone holds, the call screening, Mail every minute.
+        /// What the card « Maintenant » asks beside the moment, as JSON (`reaches::now_card`): now
+        /// in two sentences, what the phone holds, Expecting a call.
         #[qinvokable]
         fn reach_card(self: &Sioul) -> QString;
 
@@ -4190,7 +4190,7 @@ pub mod qobject {
         #[qinvokable]
         fn crash_place(self: &Sioul, page: &QString);
 
-        /// Real time on or off: every folder of every address fetched each minute, and the Porch open.
+        /// Real time on or off: every folder of every address fetched each minute, nothing else.
         #[qinvokable]
         fn set_realtime_mode(self: Pin<&mut Sioul>, on: bool);
 
@@ -5101,7 +5101,7 @@ pub(crate) struct Shared {
     /// that asked meanwhile, and the word it tells them once it is made.
     pub(crate) ties_job: Job,
     pub(crate) ties_told: Mutex<Option<Box<dyn FnOnce() + Send>>>,
-    /// Real time: every folder each minute, the Porch open.
+    /// Real time: every folder each minute.
     pub(crate) realtime: AtomicBool,
     /// When Real time ends by itself at the latest (Unix seconds; 0 none:
     /// `everywhere::realtime_ends`), and the hours it was ticked in
@@ -12728,7 +12728,7 @@ impl qobject::Sioul {
     }
 
     fn reach_card(&self) -> QString {
-        QString::from(&crate::reaches::now_card(&self.shared().hours, self.shared().realtime.load(Ordering::Relaxed)))
+        QString::from(&crate::reaches::now_card(&self.shared().hours))
     }
 
     fn reaches_act(mut self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {
@@ -13267,7 +13267,6 @@ impl qobject::Sioul {
             *hours = if on { crate::everywhere::realtime_hours(&self.shared().hours, &now) } else { String::new() };
         }
         shared.realtime.store(on, Ordering::Relaxed);
-        shared.opened_anyway.store(on || shared.opened_anyway.load(Ordering::Relaxed), Ordering::Relaxed);
         update_paces(&shared);
         self.as_mut().set_realtime(on);
         let line = if on {

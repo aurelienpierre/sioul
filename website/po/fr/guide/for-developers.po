@@ -130,8 +130,8 @@ msgstr "**14 h.** Un ticket fermé sur GitHub comme non prévu : abandonné ic
 
 #. item
 #: docs/guide/for-developers.md:39
-msgid "**17:00.** **Work done for today**: the GitHub list waits for tomorrow's working hours."
-msgstr "**17 h.** **Travail fini pour aujourd’hui** : la liste GitHub attend les heures de travail de demain."
+msgid "**17:00.** **Work done**: the GitHub list waits for tomorrow's working hours."
+msgstr "**17 h.** **Travail fini** : la liste GitHub attend les heures de travail de demain."
 
 #~ msgid "What Sioul will not do for you"
 #~ msgstr "Ce que Sioul ne fera pas pour vous"

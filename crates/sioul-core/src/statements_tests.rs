@@ -287,7 +287,7 @@ fn the_card_offers_in_the_evening_and_in_work_hours() {
     let today = Today::at(&now, &none);
     let offered = offers(&Overrides::default(), &today.blocks, &now, today.moment(&now));
     assert_eq!(offered.work, vec![(WorkFor::ThisTime, stamp("19:00")), (WorkFor::Minutes(60), stamp("18:30")), (WorkFor::Minutes(120), stamp("19:30")), (WorkFor::Tonight, stamp("22:00"))]);
-    // In work's hours: « Travail fini pour aujourd'hui », no « Je travaille ».
+    // In work's hours: « Travail fini », no « Je travaille ».
     let now = at("10:00");
     let today = Today::at(&now, &none);
     let offered = offers(&Overrides::default(), &today.blocks, &now, today.moment(&now));

@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/pauses.md:2
 msgctxt "front:description"
-msgid "What you say about now in Sioul, and what comes first - the card Now behind the status line's door (I'm eating, I'm working, Free time, Work done for today, what reaches you); Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Too much, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter."
-msgstr "Ce que vous dites de maintenant dans Sioul, et ce qui passe avant – la carte Maintenant derrière la porte de la ligne d’état (Je mange, Je travaille, Temps libre, Travail fini pour aujourd’hui, ce qui vous joint) ; le temps libre, pour saisir un bon moment : le moment présent devient des loisirs, et le temps de travail qu’il prend repousse d’autant la fin du travail du jour, dans des limites, pour des étapes légères seulement ; C’est trop, pour un moment qui submerge : tout est mis en attente, rien n’est demandé, rien n’est envoyé, aucun travail ne va sur la soirée, et le reste de la journée est allégé."
+msgid "What you say about now in Sioul, and what comes first - the card Now behind the status line's door (I'm eating, I'm working, Free time, Work done, what reaches you); Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Too much, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter."
+msgstr "Ce que vous dites de maintenant dans Sioul, et ce qui passe avant – la carte Maintenant derrière la porte de la ligne d’état (Je mange, Je travaille, Temps libre, Travail fini, ce qui vous joint) ; le temps libre, pour saisir un bon moment : le moment présent devient des loisirs, et le temps de travail qu’il prend repousse d’autant la fin du travail du jour, dans des limites, pour des étapes légères seulement ; C’est trop, pour un moment qui submerge : tout est mis en attente, rien n’est demandé, rien n’est envoyé, aucun travail ne va sur la soirée, et le reste de la journée est allégé."
 
 #. heading
 #: docs/guide/pauses.md:5
@@ -50,8 +50,8 @@ msgstr "**Maintenant** : à quoi sert le moment, jusqu’à quand, et si c’e
 
 #. item
 #: docs/guide/pauses.md:18
-msgid "**You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm sleeping** (by day a nap, in the evening the night: \"nap, until 14:30\", \"night, until 7:00\"; ⇕ for the other, and **Wake up at…** for that night's waking), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done for today** in work or admin hours, and **Where I stopped…**, one line on where you were, for when you are back. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm."
-msgstr "**Vous pouvez dire**, chacun avec sa fin, dite avant que vous appuyiez : **Je mange** (quel repas, jusqu’à quand ; ⇕ pour un autre), **Je dors** (de jour une sieste, le soir la nuit : « sieste, jusqu’à 14:30 », « nuit, jusqu’à 7:00 » ; ⇕ pour l’autre, et **Réveil à…** pour le réveil de cette nuit-là), **Je travaille** (jusqu’à la fin du moment où vous êtes, une heure, deux heures, jusqu’à ce soir : [Je travaille](hours.md#work-now)), **Temps libre** (jusqu’à votre retour, ou après le repas pendant un repas que vous avez commencé), **Travail fini pour aujourd’hui** pendant les heures de travail ou de démarches, et **Où j’en suis…**, une ligne sur là où vous en étiez, pour votre retour. Un appui le dit tout de suite, avec **Annuler** pendant dix secondes ; rien ne vous demande de confirmer."
+msgid "**You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm sleeping** (by day a nap, in the evening the night: \"nap, until 14:30\", \"night, until 7:00\"; ⇕ for the other, and **Wake up at…** for that night's waking), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done** in work or admin hours, and **Where I stopped…**, one line on where you were, for when you are back. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm."
+msgstr "**Vous pouvez dire**, chacun avec sa fin, dite avant que vous appuyiez : **Je mange** (quel repas, jusqu’à quand ; ⇕ pour un autre), **Je dors** (de jour une sieste, le soir la nuit : « sieste, jusqu’à 14:30 », « nuit, jusqu’à 7:00 » ; ⇕ pour l’autre, et **Réveil à…** pour le réveil de cette nuit-là), **Je travaille** (jusqu’à la fin du moment où vous êtes, une heure, deux heures, jusqu’à ce soir : [Je travaille](hours.md#work-now)), **Temps libre** (jusqu’à votre retour, ou après le repas pendant un repas que vous avez commencé), **Travail fini** pendant les heures de travail ou de démarches, et **Où j’en suis…**, une ligne sur là où vous en étiez, pour votre retour. Un appui le dit tout de suite, avec **Annuler** pendant dix secondes ; rien ne vous demande de confirmer."
 
 #. item
 #: docs/guide/pauses.md:19
@@ -100,8 +100,8 @@ msgstr "**Je travaille** jusqu’à la fin de ce moment passe par-dessus un repa
 
 #. item
 #: docs/guide/pauses.md:32
-msgid "Free time said after **Work done for today** comes back to the day closed."
-msgstr "Le temps libre dit après **Travail fini pour aujourd’hui** revient à la journée close."
+msgid "Free time said after **Work done** comes back to the day closed."
+msgstr "Le temps libre dit après **Travail fini** revient à la journée close."
 
 #. paragraph
 #: docs/guide/pauses.md:34
@@ -180,8 +180,8 @@ msgstr "**Garder ma fin habituelle**, à côté de cette phrase ou dans la premi
 
 #. item
 #: docs/guide/pauses.md:56
-msgid "**Sioul ends it**: at the moved end, work rests, as after any work day. **Work done for today** ends it earlier, as any day."
-msgstr "**Sioul y met fin** : à la fin décalée, le travail se repose, comme après toute journée de travail. **Travail fini pour aujourd’hui** y met fin plus tôt, comme n’importe quel jour."
+msgid "**Sioul ends it**: at the moved end, work rests, as after any work day. **Work done** ends it earlier, as any day."
+msgstr "**Sioul y met fin** : à la fin décalée, le travail se repose, comme après toute journée de travail. **Travail fini** y met fin plus tôt, comme n’importe quel jour."
 
 #. item
 #: docs/guide/pauses.md:57
@@ -285,8 +285,8 @@ msgstr "**Allégé, comme un jour de brume**, sauf autre choix : aujourd’hui
 
 #. item
 #: docs/guide/pauses.md:90
-msgid "**No more work today**: the work day closes, as with **Work done for today**. \"Work waits until tomorrow at 09:00.\""
-msgstr "**Plus de travail aujourd’hui** : la journée de travail se clôt, comme avec **Travail fini pour aujourd’hui**. « Le travail attend jusqu’à demain à 09:00. »"
+msgid "**No more work today**: the work day closes, as with **Work done**. \"Work waits until tomorrow at 09:00.\""
+msgstr "**Plus de travail aujourd’hui** : la journée de travail se clôt, comme avec **Travail fini**. « Le travail attend jusqu’à demain à 09:00. »"
 
 #. item
 #: docs/guide/pauses.md:91

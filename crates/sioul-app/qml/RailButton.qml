@@ -43,6 +43,8 @@ Button {
     // Where its tip is said: the window's function (button, shown, milliseconds),
     // at the right of the places; else Qt's own tip, above it.
     property var sayTip: null
+    // It has a menu: a right click, a long press, the Menu key or Shift+F10 ask for it (`menuAsked`).
+    property bool hasMenu: false
     // A long press on a touch screen said its name: letting go opens nothing.
     property bool held: false
     // Its icon, for the window to turn (the sync's button while it syncs, Places.qml).
@@ -50,6 +52,8 @@ Button {
 
     // Clicked, or Space or Enter, unless a long press only said its name.
     signal chosen
+    // Its menu asked for (`hasMenu`).
+    signal menuAsked
 
     // Its tip shown or hidden for `ms` milliseconds: by the window when it says the
     // places' tips (`sayTip`), else by Qt.
@@ -92,14 +96,28 @@ Button {
     }
     Keys.onReturnPressed: rail.chosen()
     Keys.onEnterPressed: rail.chosen()
+    Keys.onPressed: event => {
+        if (rail.hasMenu && rail.theme.menuKey(event, rail))
+            rail.menuAsked()
+    }
 
     // A touch screen has no pointer to rest: a long press says what it is.
     TapHandler {
         acceptedDevices: PointerDevice.TouchScreen
         onLongPressed: {
             rail.held = true
-            rail.showTip(true, 3000)
+            if (rail.hasMenu)
+                rail.menuAsked()
+            else
+                rail.showTip(true, 3000)
         }
+    }
+    TapHandler {
+        enabled: rail.hasMenu
+        acceptedButtons: Qt.RightButton
+        // A touch has no buttons: on a touch screen, the long press above.
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onTapped: rail.menuAsked()
     }
 
     background: Rectangle {
@@ -145,7 +163,7 @@ Button {
             // A caret after the name ("  ▾") drawn from Sioul's arrows beside it (`afterCaret`), never a font.
             text: rail.named ? rail.name + (afterCaret.text !== "" ? "" : rail.after) : ""
             textFormat: Text.PlainText
-            // A long name (« Travail fini pour aujourd'hui ») on two lines where the row is a
+            // A long name (« Travail fini ») on two lines where the row is a
             // finger's (44), elided only beyond them; on one line in a pointer's row (36).
             wrapMode: Text.Wrap
             maximumLineCount: rail.height >= 40 ? 2 : 1

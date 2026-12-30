@@ -37,7 +37,7 @@ Now is always one of five times:
 | **Admin** | your hours for your admin | [Settings ▸ Hours](settings.md#hours) |
 | **Meals** | each meal, from getting it ready to its end | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
 | **Sleep** | the night, from winding down to waking; each nap, with its minutes to come back | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
-| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done for today**; and the times you keep for what you enjoy, leisure Sioul also defends ([Time for you](time-for-you.md)) | nothing to set; [Settings ▸ Hours](settings.md#hours) for a time for you |
+| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done**; and the times you keep for what you enjoy, leisure Sioul also defends ([Time for you](time-for-you.md)) | nothing to set; [Settings ▸ Hours](settings.md#hours) for a time for you |
 
 **When they overlap**, sleep comes first, then meals, then a time for you, then the hours: lunch inside your working hours is a meal while it lasts; **I'm working** until tonight ends where the night begins. Working and admin hours may overlap: then what each brings comes, all together.
 
@@ -150,7 +150,7 @@ As of 17 November 2026, from Google's and Slack's own help pages. Other tools we
 
 ## Quiet time
 
-Quiet time is whenever it is not work's time: leisure (the evening, days without working hours, time off, the rest of a day you closed with **Work done for today**), admin hours, a meal, sleep. Work rests until it comes back:
+Quiet time is whenever it is not work's time: leisure (the evening, days without working hours, time off, the rest of a day you closed with **Work done**), admin hours, a meal, sleep. Work rests until it comes back:
 
 - the Porch shows codes, and the mail your lists let through now;
 - work addresses fold on the Mail page, without their dots, and **All addresses** ticks only what the hours bring ([Mail](mail.md#all-addresses));
@@ -160,7 +160,7 @@ Quiet time is whenever it is not work's time: leisure (the evening, days without
 
 The status line says until when: "Leisure until tomorrow at 09:00".
 
-**Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done for today** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep.
+**Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep.
 
 **The way back is never suggested.** It is there if you need it, in the first row of the card **Now**, behind the status line's door: **Back to the usual hours** after **I'm working**, or, the day you closed it, **Back to today's plan**. **I'm working**, in the same card, works at any time but sleep, **Too much** and a meal you started ([below](#work-now)).
 
@@ -179,7 +179,7 @@ Without a night set in Settings ▸ Hours, nights are leisure and nothing keeps 
 
 ## I'm working, Reachable, and work until tonight {#work-now}
 
-**I'm working** is one row of the card **Now**, behind the status line's door, on a computer and on a phone, whenever work rests: a usual meal, Free time, leisure, your admin's hours, a day you closed. Its lengths are choices, each with its end said before you press it: **until 22:00** (the end of the time you are in), **an hour**, **two hours**, **until tonight**. Work's tasks show at once, as in your working hours. Until the end of this time, it goes over a usual meal and a time for you; an hour, two or until tonight stop at them, which show, and come back after them. Midnight is the latest end; **Back to the usual hours**, in the card's first row, ends it sooner. What you say last replaces what you said before: it ends Free time, as coming back does, and opens a day you closed; Free time, **Too much** or **Work done for today** ends it. While you eat a meal you started, it is not offered: **I've finished** first. Your hours are never changed. Sleep comes first. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
+**I'm working** is one row of the card **Now**, behind the status line's door, on a computer and on a phone, whenever work rests: a usual meal, Free time, leisure, your admin's hours, a day you closed. Its lengths are choices, each with its end said before you press it: **until 22:00** (the end of the time you are in), **an hour**, **two hours**, **until tonight**. Work's tasks show at once, as in your working hours. Until the end of this time, it goes over a usual meal and a time for you; an hour, two or until tonight stop at them, which show, and come back after them. Midnight is the latest end; **Back to the usual hours**, in the card's first row, ends it sooner. What you say last replaces what you said before: it ends Free time, as coming back does, and opens a day you closed; Free time, **Too much** or **Work done** ends it. While you eat a meal you started, it is not offered: **I've finished** first. Your hours are never changed. Sleep comes first. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
 
 Reaching you is apart from it:
 

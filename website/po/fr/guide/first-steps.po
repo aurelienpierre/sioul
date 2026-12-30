@@ -35,8 +35,8 @@ msgstr "La fenêtre"
 
 #. paragraph
 #: docs/guide/first-steps.md:14
-msgid "  [![Sioul's window: across the top, its title bar, the status line with the door that says what now is for, a line of news, the sound button, the weather, and apart at its end Too much, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places, the Porch first and marked as the one shown, and at the bottom, Work done for today and Day done, before sleep, then Accounts, Rules, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")"
-msgstr "  [![La fenêtre de Sioul : en haut, sur toute la largeur, sa barre de titre, la ligne d’état avec la porte qui dit à quoi sert maintenant, une ligne de nouvelles, le bouton des sons, la météo, et à part, à son extrémité, C’est trop, puis les boutons de la fenêtre ; à gauche, une étroite colonne d’icônes, Nouveau (un plus), puis les lieux, le Porche en premier et marqué comme celui affiché, et en bas, Travail fini pour aujourd’hui et Journée finie, avant de dormir, puis Comptes, Règles, Paramètres et Tout actualiser ; à droite, le Porche.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")"
+msgid "  [![Sioul's window: across the top, its title bar, the status line with the door that says what now is for, a line of news, the sound button, the weather, and apart at its end Too much, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places, the Porch first and marked as the one shown, and at the bottom, Work done and Day done, before sleep, then Accounts, Rules, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")"
+msgstr "  [![La fenêtre de Sioul : en haut, sur toute la largeur, sa barre de titre, la ligne d’état avec la porte qui dit à quoi sert maintenant, une ligne de nouvelles, le bouton des sons, la météo, et à part, à son extrémité, C’est trop, puis les boutons de la fenêtre ; à gauche, une étroite colonne d’icônes, Nouveau (un plus), puis les lieux, le Porche en premier et marqué comme celui affiché, et en bas, Travail fini et Journée finie, avant de dormir, puis Comptes, Règles, Paramètres et Tout actualiser ; à droite, le Porche.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")"
 
 #. paragraph
 #: docs/guide/first-steps.md:17
@@ -75,8 +75,8 @@ msgstr "**Les lieux**, une icône chacun, dans cet ordre : Porche (une corbeil
 
 #. item
 #: docs/guide/first-steps.md:27
-msgid "**Apart at the bottom**: **Work done for today** (a ticked list) and, under it, **Day done, before sleep** (a moon), at any hour ([the end of the day](tasks.md#the-end-of-the-day)); then four icons, side by side when the names show: Accounts (a person), Rules, Settings (sliders), and Refresh everything, which fetches mail, the agenda, tasks and contacts again at once."
-msgstr "**À part en bas** : **Travail fini pour aujourd’hui** (une liste cochée) et, dessous, **Journée finie, avant de dormir** (une lune), à toute heure ([la fin de la journée](tasks.md#the-end-of-the-day)) ; puis quatre icônes, côte à côte quand les noms s’affichent : Comptes (une personne), Règles, Paramètres (des curseurs), et Tout actualiser, qui relève à nouveau, d’un coup, les courriels, l’agenda, les tâches et les contacts."
+msgid "**Apart at the bottom**: **Work done** (a ticked list) and, under it, **Day done, before sleep** (a moon), at any hour ([the end of the day](tasks.md#the-end-of-the-day)); then four icons, side by side when the names show: Accounts (a person), Rules, Settings (sliders), and Refresh everything, which fetches mail, the agenda, tasks and contacts again at once."
+msgstr "**À part en bas** : **Travail fini** (une liste cochée) et, dessous, **Journée finie, avant de dormir** (une lune), à toute heure ([la fin de la journée](tasks.md#the-end-of-the-day)) ; puis quatre icônes, côte à côte quand les noms s’affichent : Comptes (une personne), Règles, Paramètres (des curseurs), et Tout actualiser, qui relève à nouveau, d’un coup, les courriels, l’agenda, les tâches et les contacts."
 
 #. paragraph
 #: docs/guide/first-steps.md:29
@@ -945,8 +945,8 @@ msgstr "Garder Sioul ouvert"
 
 #. paragraph
 #: docs/guide/first-steps.md:254
-msgid "On a computer, Sioul opens maximized; ++f11++ shows it full screen, and back. Its icon in the system tray shows or hides the window: closing the window hides it there, and Sioul goes on behind it, mail, reminders and medicines included. **Quit Sioul** is in the icon's menu, or ++ctrl+q++; the menu also has **Work done for today** and **Day done, before sleep**. Without a system tray (GNOME without its extension), closing the window quits."
-msgstr "Sur un ordinateur, Sioul s’ouvre agrandi ; ++f11++ le met en plein écran, et l’en sort. Son icône dans la zone de notification affiche ou masque la fenêtre : fermer la fenêtre la masque là, et Sioul continue derrière, courriels, rappels et médicaments compris. **Quitter Sioul** est dans le menu de l’icône, ou ++ctrl+q++ ; ce menu a aussi **Travail fini pour aujourd’hui** et **Journée finie, avant de dormir**. Sans zone de notification (GNOME sans son extension), fermer la fenêtre quitte Sioul."
+msgid "On a computer, Sioul opens maximized; ++f11++ shows it full screen, and back. Its icon in the system tray shows or hides the window: closing the window hides it there, and Sioul goes on behind it, mail, reminders and medicines included. **Quit Sioul** is in the icon's menu, or ++ctrl+q++; the menu also has **Work done** and **Day done, before sleep**. Without a system tray (GNOME without its extension), closing the window quits."
+msgstr "Sur un ordinateur, Sioul s’ouvre agrandi ; ++f11++ le met en plein écran, et l’en sort. Son icône dans la zone de notification affiche ou masque la fenêtre : fermer la fenêtre la masque là, et Sioul continue derrière, courriels, rappels et médicaments compris. **Quitter Sioul** est dans le menu de l’icône, ou ++ctrl+q++ ; ce menu a aussi **Travail fini** et **Journée finie, avant de dormir**. Sans zone de notification (GNOME sans son extension), fermer la fenêtre quitte Sioul."
 
 #. paragraph
 #: docs/guide/first-steps.md:256

@@ -214,6 +214,11 @@ Item {
         sequence: "Pause"
         onActivated: line.sioul.pauseNow()
     }
+    // The card « Maintenant », the keyboard on its first line; again, closed.
+    Shortcut {
+        sequence: "F8"
+        onActivated: door.toggleCard()
+    }
 
     // What follows the last act, in the line on a computer, above it on a phone.
     Component {

@@ -1052,7 +1052,7 @@ pub enum WhyNot {
     Waits,
     /// No hours are ever set for what it is for (on days its office opens).
     NoHours,
-    /// The day is closed: a day off, or "Work done for today".
+    /// The day is closed: a day off, or "Work done".
     DayClosed,
     /// Its office or its place is closed today, or not open long enough in its hours.
     PlaceShut,

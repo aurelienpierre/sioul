@@ -1,5 +1,5 @@
 ---
-description: What you say about now in Sioul, and what comes first - the card Now behind the status line's door (I'm eating, I'm working, Free time, Work done for today, what reaches you); Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Too much, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter.
+description: What you say about now in Sioul, and what comes first - the card Now behind the status line's door (I'm eating, I'm working, Free time, Work done, what reaches you); Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Too much, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter.
 ---
 
 # Free time and Too much
@@ -15,7 +15,7 @@ Sioul is not an emergency service. It does not watch you, and it acts only when 
 A click or a tap on the status line's door opens the card **Now**. In order:
 
 - **Now**: what the time is for, until when, and whether you said it or the plan did ("Meal until 10:42, as you asked."), then what comes next. The way back from what you said is here, and only here: **I've finished** and the other meal instead, during a meal you started; at a meal's time **I'm eating**, **Later** and **Not today**; **I'm getting up** during a nap or a night you said; **Come back from free time**, **Keep my usual end** and **Nothing at all**, in Free time; **Back to the usual hours** after **I'm working**; **Back to today's plan** the day you closed it.
-- **You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm sleeping** (by day a nap, in the evening the night: "nap, until 14:30", "night, until 7:00"; ⇕ for the other, and **Wake up at…** for that night's waking), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done for today** in work or admin hours, and **Where I stopped…**, one line on where you were, for when you are back. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm.
+- **You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm sleeping** (by day a nap, in the evening the night: "nap, until 14:30", "night, until 7:00"; ⇕ for the other, and **Wake up at…** for that night's waking), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done** in work or admin hours, and **Where I stopped…**, one line on where you were, for when you are back. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm.
 - **What reaches you**: As usual, Do not disturb or Reachable, Let everything through, and the rest of [What reaches you](notifications.md#the-button-and-its-card).
 - On a phone, **Sounds…**, which have no room in its line.
 - At its foot, once: "What you say here holds on all your devices." (or, on a device that does not share the time, that it holds for it alone), and **?** for what comes first.
@@ -29,7 +29,7 @@ One rule, which the card's **?** says: what you say comes before the plan. What 
 - **I'm working** said during Free time ends Free time and starts at once; Free time said after **I'm working** ends it for good, and coming back from Free time brings back your hours, not the work you said before.
 - A meal you start fits inside: during it, **I'm working** is not offered (it would change nothing until the meal ends), and **Free time** says it begins after the meal.
 - **I'm working** until the end of this time goes over a usual meal and a time for you; for an hour, two or until tonight, it stops at them, and comes back after them.
-- Free time said after **Work done for today** comes back to the day closed.
+- Free time said after **Work done** comes back to the day closed.
 
 Each rule has its test in Sioul's code, and the developers' notes keep them in one table ([docs/pauses.md](../dev/pauses.md#what-you-say-and-what-comes-first)).
 
@@ -53,7 +53,7 @@ When Free time takes some of your working hours, the end of today's work moves l
 - **It never goes past** an hour before you wind down for the night, your latest end of work (two hours after your usual end, unless you set **Latest end of work** in [Settings ▸ Pauses](settings.md#pauses)), the room the evening's time for you needs before the night, or midnight. It goes around the evening's events, meals and admin hours.
 - **Only light steps** go after your usual end; the day holds no more than before: what no longer fits goes to the next days, as the plan always lays it.
 - **Keep my usual end**, beside that sentence or in the card's first row, leaves the end where it was, no reason asked: "Work ends at 17:00, as usual." Turn **The end of work moves** off in the settings to make it always so.
-- **Sioul ends it**: at the moved end, work rests, as after any work day. **Work done for today** ends it earlier, as any day.
+- **Sioul ends it**: at the moved end, work rests, as after any work day. **Work done** ends it earlier, as any day.
 - Nothing is counted: no hours owed, no countdown, no record of your pauses.
 
 ## Too much {#pause}
@@ -87,7 +87,7 @@ Sioul's window is covered with a few lines: "Everything is on hold. Sioul is kee
 "You are back. Nothing was lost." The rest of the day is as you chose in the settings:
 
 - **Lighter, as a hazy day**, unless you chose otherwise: today holds no more than a hazy day ([How is today?](tasks.md#how-is-today)), less room and one heavy step at most. "The rest of today is lighter.", while today's work is not over.
-- **No more work today**: the work day closes, as with **Work done for today**. "Work waits until tomorrow at 09:00."
+- **No more work today**: the work day closes, as with **Work done**. "Work waits until tomorrow at 09:00."
 - **As planned**: nothing changes.
 
 When tomorrow is a working day, "Tomorrow can be lighter too.", with **Lighten tomorrow**, which makes tomorrow lighter, as a hazy day; doing nothing changes nothing. **Continue** shows Sioul again. What was held comes back slowly: the Porch opens at your next admin hours (else your next working hours, else tomorrow morning), or when you open it. Nothing asks what happened, nothing rates it, and closing the day in the evening does not mention it.
