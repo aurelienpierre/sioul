@@ -970,8 +970,8 @@ const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
 const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
 const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
-/// The list of what needs fixing, the last of all: read only.
-const PROBLEMS: &[&str] = &["issues"];
+/// The list of what needs fixing, then what an agent may do, the last of all: read only.
+const PROBLEMS: &[&str] = &["issues", "access"];
 const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
@@ -3231,6 +3231,8 @@ fn health_never_reaches_an_agent() {
         ("say_now", json!({ "action": "up" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
+        ("access", json!({}), Answers),
+        ("access", json!({ "tool": "no_such_tool" }), Refused),
         ("issues", json!({}), Answers),
         ("issues", json!({ "state": "all", "part": "mail", "since": last_week.to_string() }), Answers),
         ("issues", json!({ "issue": "000000000000" }), Refused),

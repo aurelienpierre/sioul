@@ -144,11 +144,11 @@ pub(super) fn schema(tool: &Tool) -> Value {
     let mut schema = (tool.schema)();
     if let Some(reader) = reader(tool.name) {
         let flat = reader.parts.iter().all(|(.., shape)| *shape == Flat);
-        let place = if flat { "beside what it always gives" } else { "in `fields`" };
+        let place = if flat { "" } else { " (in `fields`)" };
         schema["properties"]["groups"] = json!({
             "type": "array",
             "items": { "type": "string" },
-            "description": format!("Its fields to give {place}, by group: {}; or \"all\" (field_groups: {}). Without it, the essential alone.", reader.names().join(", "), reader.kinds().join(", ")),
+            "description": format!("The groups of fields to add to the essential{place}: {}, or \"all\". field_groups: {}.", reader.names().join(", "), reader.kinds().join(", ")),
         });
     }
     schema

@@ -68,6 +68,14 @@ fn a_type_s_row_decides_its_tools() {
     assert!(!shown(&found).contains("sioul:note/"), "{found}");
     let followed = call(&mut page, "links", json!({ "uri": "sioul:note/notes/letters.md" }));
     assert_eq!(followed["isError"], true, "{followed}");
+    // The same, said by `access`: the rows' names, and whether a tool may run with its action.
+    let may = call(&mut page, "access", json!({}))["structuredContent"].clone();
+    let reach = |id: &str| may["types"].as_array().unwrap().iter().find(|t| t["type"] == id).unwrap()["reach"].clone();
+    assert_eq!((reach("mail"), reach("notes"), reach("tasks")), (json!("read"), json!("off"), json!("write")), "{may}");
+    assert!(may["projects"]["open"].is_array() && may["projects"]["closed"].is_number(), "{may}");
+    for (arguments, runs) in [(json!({ "tool": "edit_config", "action": "list" }), true), (json!({ "tool": "edit_config", "action": "set" }), false), (json!({ "tool": "read_note" }), false), (json!({ "tool": "read_message" }), true)] {
+        assert_eq!(call(&mut page, "access", arguments.clone())["structuredContent"]["may_run"], runs, "{arguments}");
+    }
     // A tie written at a read-only end is refused before anything is written.
     let tie = refused(&mut page, "link", json!({ "from": "mid:letter-1@housing.example", "to": "sioul:task/saturday" }));
     assert!(tie.contains("read only for agents"), "{tie}");
@@ -211,11 +219,17 @@ fn a_new_profile_keeps_everything_until_opened() {
     for kept in ["porch", "list_tasks", "agenda", "search_contacts", "budgets", "search_notes", "list_projects", "edit_config", "spam_status", "add_task"] {
         assert!(!listed.iter().any(|n| n == kept), "{kept} kept on a new profile: {listed:?}");
     }
-    for open in ["now", "docs", "find", "links", "field_groups"] {
+    for open in ["now", "docs", "find", "links", "field_groups", "access"] {
         assert!(listed.iter().any(|n| n == open), "{open}, of no type, listed: {listed:?}");
     }
     let tasks = refused(&mut new, "list_tasks", json!({}));
     assert!(tasks.contains("kept from agents") && tasks.contains("Settings ▸ AI agents"), "{tasks}");
+    // What it may do, by the rows' own names, and why a tool is refused; no project named.
+    let may = call(&mut new, "access", json!({}))["structuredContent"].clone();
+    assert!(may["types"].as_array().unwrap().iter().all(|t| t["reach"] == "off") && may["projects"].is_null() && may["outside_projects"] == false, "{may}");
+    assert_eq!(may["types"][0]["name"], "Mail and drafts", "{may}");
+    let why = call(&mut new, "access", json!({ "tool": "list_tasks" }))["structuredContent"].clone();
+    assert!(why["may_run"] == false && why["why"].as_str().is_some_and(|w| tasks.contains(w)), "the refusal's own words: {why}");
     let found = call(&mut new, "find", json!({ "query": "rent" }));
     assert!(!found.to_string().contains("sioul:task/") && !found.to_string().contains("mid:"), "nothing of a kept type: {found}");
     let config = sioul_core::config::Config::load(&path).unwrap();
@@ -411,7 +425,7 @@ fn a_feature_off_closes_its_tools() {
     // Review 16 R16-5: every tool belongs to one feature or to the backbone, said here: a new
     // tool fails until it is placed (the money records and the health tool were in neither).
     const BACKBONE: &[&str] = &[
-        "add_calendar", "add_contact", "add_event", "add_note", "add_project", "add_routine", "add_steps", "add_task", "agenda", "agenda_settings", "attach_to_event", "call_routine", "calls", "call_template", "check_address", "check_item", "complete_task", "convert_item", "delete_draft", "delete_event", "delete_message", "delete_routine", "delete_task", "detach_from_event", "devices", "docs", "draft_message", "draft_reply", "draft_text", "edit_config", "edit_rule", "event_to_task", "fill_pdf_form", "field_groups", "find", "find_time", "rotations", "update_rotation", "get_contact", "get_draft", "get_event", "get_project", "get_task", "hours", "link", "links", "list_projects", "list_rules", "list_tasks", "look_up_hours", "mailbox", "meal_now", "move_step", "now", "pdf_form", "persons", "phone_messages", "porch", "preview_rule", "profile", "put_off", "day_weather", "read_message", "read_note", "reminders", "routine_presets", "routines", "say_now", "search_contacts", "search_mail", "search_notes", "search_texts", "set_checklist", "set_project_state", "task_to_event", "texts", "timer", "unlink", "unsubscribe", "update_calendar", "update_contact", "update_draft", "update_event", "update_message", "update_profile", "update_project", "update_reminder", "update_routine", "update_task", "view_display", "weather", "issues",
+        "access", "add_calendar", "add_contact", "add_event", "add_note", "add_project", "add_routine", "add_steps", "add_task", "agenda", "agenda_settings", "attach_to_event", "call_routine", "calls", "call_template", "check_address", "check_item", "complete_task", "convert_item", "delete_draft", "delete_event", "delete_message", "delete_routine", "delete_task", "detach_from_event", "devices", "docs", "draft_message", "draft_reply", "draft_text", "edit_config", "edit_rule", "event_to_task", "fill_pdf_form", "field_groups", "find", "find_time", "rotations", "update_rotation", "get_contact", "get_draft", "get_event", "get_project", "get_task", "hours", "link", "links", "list_projects", "list_rules", "list_tasks", "look_up_hours", "mailbox", "meal_now", "move_step", "now", "pdf_form", "persons", "phone_messages", "porch", "preview_rule", "profile", "put_off", "day_weather", "read_message", "read_note", "reminders", "routine_presets", "routines", "say_now", "search_contacts", "search_mail", "search_notes", "search_texts", "set_checklist", "set_project_state", "task_to_event", "texts", "timer", "unlink", "unsubscribe", "update_calendar", "update_contact", "update_draft", "update_event", "update_message", "update_profile", "update_project", "update_reminder", "update_routine", "update_task", "view_display", "weather", "issues",
         "brands", "bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture", "folders", "change_folder", "move_note",
         "spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train",
         "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note", "sites", "add_site", "update_site",
