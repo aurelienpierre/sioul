@@ -373,7 +373,7 @@ pub(crate) fn owners_from_cards(qt: &crate::backend::QtThread, shared: &std::syn
     for (place, card) in together::owners_said_by_cards(&sioul_core::agendas::all(&config), &addresses, &loaded.contacts, &persons, &done) {
         // Kept first: an owner taken back is never given again.
         if let Err(problem) = sioul_core::agendaview::owner_given_in(&view, &place) {
-            eprintln!("sioul: {place}: {problem}");
+            eprintln!("sioul: an agenda's owner: {problem}");
             continue;
         }
         match choose_owner(&place, &card, &loaded.contacts) {
@@ -381,7 +381,7 @@ pub(crate) fn owners_from_cards(qt: &crate::backend::QtThread, shared: &std::syn
                 chosen.line = format!("{} {}", chosen.line, tr().text("agenda-owner-from-card", None));
                 offer_owner_back(qt, shared, chosen);
             }
-            Err(problem) => eprintln!("sioul: {place}: {problem}"),
+            Err(problem) => eprintln!("sioul: an agenda's owner: {problem}"),
         }
     }
 }
