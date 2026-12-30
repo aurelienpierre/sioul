@@ -21,7 +21,7 @@
 //! (`file`), the templates (`template`), the ties and their index (`ties`),
 //! the options that protect (`protect`), keeping and erasing (`keep`), an
 //! extension's people (`extension`), the move from these profiles
-//! (`moving`), all through the store's door (`door`).
+//! (`moving`), what the view shows (`view`), all through the store's door (`door`).
 
 pub mod address;
 pub mod appointment;
@@ -36,6 +36,7 @@ pub mod record;
 pub mod search;
 pub mod template;
 pub mod ties;
+pub mod view;
 #[cfg(test)]
 mod files_tests;
 

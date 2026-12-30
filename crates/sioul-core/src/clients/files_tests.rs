@@ -67,6 +67,30 @@ fn a_file_appears_when_used_and_each_part_stands_alone() {
     assert_eq!(file::write_note(&door, &client.id, &stale, &none), Err(super::Error::Changed));
 }
 
+/// A part put back by Undo: while it is as the change left it, never over a
+/// later one; never a record, a list, nor a path of its own making.
+#[test]
+fn a_part_is_put_back_while_nothing_changed_it_since() {
+    let door = Memory::new();
+    let none = Settings::default();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+    let path = file::description_path(&client.id);
+    file::write_description(&door, &client.id, "One", None, &none).unwrap();
+    file::write_description(&door, &client.id, "Two", None, &none).unwrap();
+    assert_eq!(file::put_part_back(&door, &path, Some("One"), Some("Two")), Ok(true));
+    assert_eq!(file::part_text(&door, &path).unwrap().as_deref(), Some("One"));
+    file::write_description(&door, &client.id, "Three", None, &none).unwrap();
+    assert_eq!(file::put_part_back(&door, &path, None, Some("One")), Ok(false), "changed since: left as it is");
+    let note = file::write_note(&door, &client.id, &file::Note { text: "x".into(), ..Default::default() }, &none).unwrap();
+    let at = file::note_path(&client.id, &note.id);
+    let kept = file::part_text(&door, &at).unwrap();
+    assert_eq!(file::put_part_back(&door, &at, None, kept.as_deref()), Ok(true), "a new note's Undo takes it out");
+    assert!(file::notes(&door, &client.id).unwrap().items.is_empty());
+    for other in [record::record_path(&client.id), file::rows_path(&client.id), format!("{}/notes/../client.md", record::folder(&client.id))] {
+        assert_eq!(file::put_part_back(&door, &other, None, None), Err(super::Error::Refused("path")), "{other}");
+    }
+}
+
 /// Every evolution of the folder tree: added (everywhere, empty), renamed
 /// (id stays), removed while a file holds something (stays there only),
 /// unknown to an older device.

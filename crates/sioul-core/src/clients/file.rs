@@ -103,6 +103,53 @@ pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u
     Ok(generation)
 }
 
+// ---------------------------------------------------------------- a part put back
+
+/// Whether a logical path is a part of a client's file an Undo may put back:
+/// its description, a note, a row; never its record, an attachment, a list.
+fn undoable(path: &str) -> bool {
+    use super::address::valid_id;
+    let Some(rest) = path.strip_prefix(&format!("{}/", super::record::ROOT)) else { return false };
+    match rest.split('/').collect::<Vec<_>>().as_slice() {
+        [client, "description.md"] => valid_id(client),
+        [client, "notes", note] => valid_id(client) && note.strip_suffix(".md").is_some_and(valid_id),
+        [client, "db", kind, row] => valid_id(client) && valid_id(kind) && row.strip_suffix(".toml").is_some_and(valid_id),
+        _ => false,
+    }
+}
+
+/// A part's text as it is, for an Undo: None while there is none.
+pub fn part_text(door: &dyn Door, path: &str) -> Result<Option<String>, Error> {
+    Ok(door.read_text(path)?.map(|(text, _)| text))
+}
+
+/// A part of a file (`undoable`) as it was before a change, put back while it
+/// is still as that change left it (`after`): written again as `before`, or
+/// taken out when there was none. Whether it was.
+pub fn put_part_back(door: &dyn Door, path: &str, before: Option<&str>, after: Option<&str>) -> Result<bool, Error> {
+    if !undoable(path) {
+        return Err(Error::Refused("path"));
+    }
+    let now = door.read_text(path)?;
+    if now.as_ref().map(|(text, _)| text.as_str()) != after {
+        return Ok(false);
+    }
+    match (before, now) {
+        (Some(text), Some((_, generation))) => {
+            door.write(path, text.as_bytes(), Expect::Generation(generation))?;
+        }
+        (Some(text), None) => {
+            door.write(path, text.as_bytes(), Expect::Absent)?;
+        }
+        (None, Some(_)) => {
+            door.remove(path)?;
+        }
+        (None, None) => {}
+    }
+    crate::changes::said(crate::changes::Kind::Clients);
+    Ok(true)
+}
+
 // ---------------------------------------------------------------- notes
 
 /// A note of the file, its front matter read.
