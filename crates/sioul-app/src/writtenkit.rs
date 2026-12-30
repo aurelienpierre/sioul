@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// `act_off` "written-kit": `verb` "read" {to}, "start" {folder}, "choose" {part, path},
-/// "call" {uid} ({call}: whether the task is one), "confirm" {uid} ({draft, problem}: a draft that
+/// "call" {uid} ({call}: whether the task is one), "show" {path} ({text, problem}: a sentence, or the sheet for "", to show in
+/// large letters), "confirm" {uid} ({draft, problem}: a draft that
 /// says in writing what a call said), "phrase" {path, draft, account, name} ({text, said, problem}), "sheet" {account} ({file,
 /// problem}). What the first three answer is `shown`'s, with what went wrong. The second value:
 /// a setting that travels was written.
@@ -24,6 +25,7 @@ pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, verb: &str, asked: &Valu
     let text = |key: &str| asked[key].as_str().unwrap_or_default().trim().to_string();
     match verb {
         "phrase" => (phrase(shared, &text("path"), &text("draft"), &text("account"), &text("name")), false),
+        "show" => (show(shared, &text("path")), false),
         "sheet" => (sheet(&text("account")).map_or_else(|problem| json!({ "file": "", "problem": problem }), |file| json!({ "file": file.display().to_string(), "problem": "" })), false),
         "call" => (json!({ "call": crate::work::loaded(shared).tasks.iter().any(|t| t.uid == text("uid") && t.kind == callcard::CALL) }), false),
         "confirm" => (confirm(qt, shared, &text("uid")).map_or_else(|problem| json!({ "draft": "", "problem": problem }), |draft| json!({ "draft": draft, "problem": "" })), false),
@@ -119,6 +121,22 @@ fn choose(part: &str, path: &str) -> Result<String, String> {
 
 fn set(part: &str, path: &str) -> Result<(), String> {
     sioul_core::config::set_value(&config_path(), &format!("written.{part}"), &SettingValue::Text(path.to_string()))
+}
+
+/// A sentence's words, or the sheet's (`path` ""), as they are read on the screen by someone else:
+/// filled with what is known, without the marks of Markdown (`phrases::plain`).
+fn show(shared: &Arc<Shared>, path: &str) -> Value {
+    if !path.is_empty() {
+        let mut said = phrase(shared, path, "", "", "");
+        said["text"] = json!(phrases::plain(said["text"].as_str().unwrap_or_default()));
+        return said;
+    }
+    let config = load_config();
+    match root(&config).zip(config.written.sheet()).map(|(root, path)| phrases::words(&root, &path)) {
+        Some(Ok(words)) => json!({ "text": phrases::plain(&Inserts::own(&config, "").fill(&words).0), "problem": "" }),
+        Some(Err(problem)) => json!({ "text": "", "problem": problem }),
+        None => json!({ "text": "", "problem": tr().text("written-none", None) }),
+    }
 }
 
 /// A sentence's words, filled for the mail `draft` ("" elsewhere) leaving from `account`, for

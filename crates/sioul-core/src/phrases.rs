@@ -88,6 +88,18 @@ pub fn words(root: &Path, path: &str) -> Result<String, String> {
     Ok(untitled(notes::body_of(&text)).to_string())
 }
 
+/// Words as someone reads them on a screen held out to them: the marks of Markdown taken off (a
+/// heading's, a list's, bold), the lines as they are.
+pub fn plain(words: &str) -> String {
+    let line = |line: &str| {
+        let bare = line.trim_start_matches('#');
+        let line = if bare.len() < line.len() && bare.starts_with(' ') { bare.trim_start() } else { line };
+        let line = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")).map_or_else(|| line.to_string(), |item| format!("• {item}"));
+        line.replace("**", "")
+    };
+    words.lines().map(line).collect::<Vec<_>>().join("\n")
+}
+
 /// A note's body without the title on its first line, trimmed.
 fn untitled(body: &str) -> &str {
     let body = body.trim();

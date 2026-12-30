@@ -76,8 +76,9 @@ use serde::Serialize;
 /// passes from one holder to another calls its bag (`task/hand-over`). Phase
 /// 32 (`SHORT_WAITS`): a short wait between two steps goes in the background.
 /// Phase 33 (`TO_PAY`): a rule reads what there is to pay for a task or an event.
-/// Phase 34 (`PAY_FOLLOWED`): a line of a budget follows it.
-pub const PHASE: u8 = PAY_FOLLOWED;
+/// Phase 34 (`PAY_FOLLOWED`): a line of a budget follows it. Phase 35
+/// (`CONFIRMED`): a call done makes a task to confirm it in writing.
+pub const PHASE: u8 = CONFIRMED;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -764,6 +765,8 @@ const NUMBER_TESTS: &[Test] = &[test("above", Value::Number), test("below", Valu
 /// A task's estimate: a number, or none at all (phase 12: a bigger task without
 /// an estimate of its own closes with its last step, `bigger-task-closes`).
 const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number), test("exists", Value::None), test("missing", Value::None)];
+/// Whom a task or an event involves: a card, or anyone at all (phase 35).
+const CONTACT_TESTS: &[Test] = &[test("is", Value::Contact), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
 const WORDS: &[Test] = &[test("has-words", Value::Words)];
 const SAME_TEXT: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text)];
@@ -823,7 +826,7 @@ const TASK: TypeDecl = TypeDecl {
         later("list", &[test("is", Value::List)], 2),
         later("project", &[test("is", Value::Project), test("is-not", Value::Project)], 2),
         later("tag", &[test("is", Value::Text)], 2),
-        later("contact", &[test("is", Value::Contact)], 2),
+        later("contact", CONTACT_TESTS, 2),
         later("draft", PRESENT, 2),
         choice("area", AREAS),
         choice("type", TASK_TYPES),
@@ -1216,7 +1219,7 @@ const EVENT: TypeDecl = TypeDecl {
         later("category", SAME_TEXT, 3),
         later("all-day", PRESENT, 3),
         later("tentative", PRESENT, 3),
-        later("contact", &[test("is", Value::Contact)], 3),
+        later("contact", CONTACT_TESTS, 3),
         // The public service its place or its title names (`publicservices`).
         later("office", PRESENT, PUBLIC_HOURS),
         // A journey (journeys J6): the appointment it serves, and its way (walk, bike, car, bus, train, other).
@@ -2475,6 +2478,16 @@ pub const PAY_FOLLOWED: u8 = 34;
 pub const PAY_PLANNED: &str = "pay-planned";
 pub const PAY_PLANNED_EVENT: &str = "pay-planned-event";
 
+/// Phase 35 (30 December 2026, the written kit): a rule asks whether a task
+/// or an event involves someone (`contact` « exists »), and Sioul's own model
+/// `CONFIRM_MODEL` makes a task to write to them (preset B.18
+/// `CALL_CONFIRMED`, off until said). A Sioul of phase 34 keeps such rules and
+/// never runs them.
+pub const CONFIRMED: u8 = 35;
+
+/// The preset of phase 35: a call done makes a task to confirm it in writing.
+pub const CALL_CONFIRMED: &str = "call-done-confirm-task";
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2863,6 +2876,8 @@ const PRESETS: &[PresetDecl] = &[
     // What there is to pay for a task or an event is planned in its project's budget, and follows it (phase 34).
     preset(PAY_PLANNED, "F.12", ("task", "pay-changes"), ("movement", "follow-pay"), PAY_FOLLOWED),
     preset(PAY_PLANNED_EVENT, "F.13", ("event", "pay-changes"), ("movement", "follow-pay"), PAY_FOLLOWED),
+    // A call done makes a task to confirm it in writing (phase 35). Off until you turn it on.
+    PresetDecl { conditions: &[("type", "is", &["call"]), ("contact", "exists", &[])], with: &[("model", CONFIRM_MODEL)], ..preset(CALL_CONFIRMED, "B.18", ("task", "is-done"), ("task", "make"), CONFIRMED) },
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     // The task made for a letter done: the letter dealt with, off the Porch (14 December 2026). On until you turn it off.
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
@@ -3083,6 +3098,7 @@ pub const BY_ENGINE: &[&str] = &[
     crate::ways::LEARNS,
     PAY_PLANNED,
     PAY_PLANNED_EVENT,
+    CALL_CONFIRMED,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -3113,7 +3129,7 @@ pub const BY_ENGINE: &[&str] = &[
 /// ships off too (28 December 2026): while nothing pairs the service's payout
 /// to the bank with the lines its messages made, the bank's credit counts as
 /// income beside them, the same money twice.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old
@@ -3216,6 +3232,10 @@ pub fn lasting(kind: &str, event: &str) -> bool {
 /// The model of task "payment-refused-task" names: Sioul's own, never in
 /// your list of models (`engine::builtin_model`), named in your language.
 pub const PAYMENT_REFUSED_MODEL: &str = "sioul:payment-refused";
+
+/// The model of task "call-done-confirm-task" names, Sioul's own too: a task
+/// to write, to whom the task it comes from involves (`engine::builtin_model`).
+pub const CONFIRM_MODEL: &str = "sioul:confirm-in-writing";
 
 /// The rule a preset says.
 fn preset_rule(p: &PresetDecl) -> super::store::Rule {

@@ -109,10 +109,15 @@ pub const CODE_TIE: &str = "joins";
 /// How a delivery report is tied to the message you sent (`tie-to-sent`).
 pub const BOUNCE_TIE: &str = "answers";
 
-/// The model of task a preset names that is Sioul's own (`declare::PAYMENT_REFUSED_MODEL`),
+/// The models of task that are Sioul's own, which a preset names: each its id, its words
+/// (`<words>`, `<words>-prefix`), for the next business day.
+const BUILTIN: &[(&str, &str)] = &[(declare::PAYMENT_REFUSED_MODEL, "rules-model-payment-refused"), (declare::CONFIRM_MODEL, "rules-model-confirm")];
+
+/// The model of task a preset names that is Sioul's own (`BUILTIN`),
 /// named in your language; none for any other id.
 pub fn builtin_model(id: &str, tr: &Translator) -> Option<Model> {
-    (id == declare::PAYMENT_REFUSED_MODEL).then(|| Model { id: id.to_string(), name: tr.text("rules-model-payment-refused", None), prefix: tr.text("rules-model-payment-refused-prefix", None), business_days: Some(1), ..Model::default() })
+    let (id, words) = BUILTIN.iter().find(|(own, _)| *own == id)?;
+    Some(Model { id: (*id).to_string(), name: tr.text(words, None), prefix: tr.text(&format!("{words}-prefix"), None), business_days: Some(1), ..Model::default() })
 }
 
 /// The Message-IDs a delivery report quotes, bare: each `Message-ID:` line
@@ -545,6 +550,8 @@ pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
         .filter(|p| off.is_empty() || !(off.contains(&p.rule.when.kind) || off.contains(&p.rule.then.kind)))
         .map(|p| {
             let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
+            // One off until you turn it on acts on what comes from then, never on the week before.
+            let since = if declare::OFF_UNTIL_SAID.contains(&p.id) { since.max(crate::wiring::call::preset_settings(config, p.id).since.unwrap_or(0)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
         })
         .collect()
@@ -1204,6 +1211,7 @@ impl<'a> Engine<'a> {
         let rule = c.rule;
         let id = Self::fixed(rule, "model").ok_or("rules-refused-no-model")?;
         let model = builtin_model(&id, c.tr).or_else(|| store::model(&self.models, &id).map(|m| m.model.clone())).ok_or("rules-refused-no-model")?;
+        let confirms = model.id == declare::CONFIRM_MODEL;
         let project = self.project_for(rule, c.subject, Some(&model))?;
         let shown = c.subject.shown_title();
         let title = match (rule.then.with.get("title"), &shown, c.subject) {
@@ -1251,8 +1259,11 @@ impl<'a> Engine<'a> {
         if !found {
             // Its supplies, the person's own in a list someone shares with them (review-2 S6).
             let supplies = crate::supplies::for_list(&model.supplies, &list, &self.own);
-            let edit = crate::tasks::TaskEdit { title, due: due.to_string(), estimate: model.estimate.unwrap_or(0), projects: project.into_iter().collect(), supplies, ..crate::tasks::TaskEdit::default() };
+            let edit = crate::tasks::TaskEdit { title, due: due.to_string(), estimate: model.estimate.unwrap_or(0), projects: project.into_iter().collect(), supplies, kind: if confirms { "write".into() } else { String::new() }, ..crate::tasks::TaskEdit::default() };
+            // To write to whom the call was with.
+            let with = c.subject.item().filter(|_| confirms).map(|i| i.with.iter().map(crate::tasks::contact_line).collect::<Vec<_>>()).unwrap_or_default();
             let text = crate::tasks::new_task(&edit, &uid, &self.zone, &stamp)
+                .and_then(|text| if with.is_empty() { Ok(text) } else { crate::tasks::add_lines(&text, &with, &stamp) })
                 .and_then(|text| crate::tasks::add_lines(&text, &[format!("{}:{}", routetasks::ORIGIN, crate::lines::escape(&object)), format!("{RULE}:{}", crate::lines::escape(&rule.id))], &stamp))
                 .map_err(|e| {
                     c.work.problems.push(e);

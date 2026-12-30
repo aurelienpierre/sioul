@@ -13399,6 +13399,16 @@ rule-if-task-repeats = { $test ->
        *[exists] that comes back
     }
 # An event's guests and its lasting the whole day, as a condition (the preset "A preparation set aside after its appointment" says both).
+rule-if-task-contact = { $test ->
+        [exists] with someone
+        [missing] with nobody named
+       *[is] with { $value }
+    }
+rule-if-event-contact = { $test ->
+        [exists] with someone
+        [missing] with nobody named
+       *[is] with { $value }
+    }
 rule-if-event-guests = { $test ->
         [missing] without guests
        *[exists] with guests
@@ -13524,6 +13534,8 @@ rules-refused-no-task = No open task was waiting for this message.
 rules-refused-no-rotation = That rotation is no longer in the settings.
 rules-model-payment-refused = A payment refused
 rules-model-payment-refused-prefix = Payment refused:
+rules-model-confirm = Confirm in writing
+rules-model-confirm-prefix = Confirm in writing:
 rule-act-site = { $wrote ->
         [no] { $Subject } was with its site already.
        *[yes] { $Subject } folded into its site.
@@ -16862,6 +16874,9 @@ written-not-there = { $path } is not in your notes.
 written-open = Open
 written-phrase = Sentence
 written-phrase-help = Puts one of your ready sentences where the cursor is.
+written-show = Show in large letters…
+written-show-help = Shows a sentence, or your sheet, alone on the screen: for a counter, when speaking does not come.
+written-show-other = Another one
 written-attach-sheet = How to communicate with me
 written-to-fill = To fill in: { $what }.
 written-insert-name = your name
@@ -16889,3 +16904,7 @@ call-confirm-subject = { $dated ->
         [no] Our conversation: { $what }
        *[yes] Our conversation of { $day }: { $what }
     }
+
+# A call done makes a task to confirm it in writing (phase 35 of the rules, preset B.18).
+rule-preset-name-call-done-confirm-task = A call done: confirm it in writing
+rule-preset-call-done-confirm-task = When a call that names someone is done, a task to confirm it in writing is made for the next business day, with the same contact and the same project. It is off until you turn it on.

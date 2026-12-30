@@ -110,6 +110,16 @@ Button {
         }
     }
 
+    // On a phone, one of them shown in large letters instead of written (ShowWords.qml).
+    property bool shows: Qt.platform.os === "android"
+    function show() {
+        if (button.showing.item === null)
+            button.showing.setSource("ShowWords.qml", { parent: button.Overlay.overlay, sioul: button.sioul, theme: button.theme })
+        button.showing.item.begin()
+    }
+    readonly property Loader showing: Loader {
+    }
+
     SioulMenu {
         id: menu
 
@@ -127,6 +137,17 @@ Button {
                 onTriggered: button.pick(line.modelData.path)
             }
             onObjectAdded: (index, object) => menu.insertItem(index, object)
+            onObjectRemoved: (index, object) => menu.removeItem(object)
+        }
+        Instantiator {
+            model: button.shows ? 1 : 0
+
+            delegate: MenuItem {
+                objectName: "phraseShow"
+                text: button.sioul.text("written-show")
+                onTriggered: button.show()
+            }
+            onObjectAdded: (index, object) => menu.addItem(object)
             onObjectRemoved: (index, object) => menu.removeItem(object)
         }
     }

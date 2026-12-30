@@ -69,6 +69,7 @@ On your own page, for whoever would rather write than call: a sheet that says ho
 - **Sentence ▾**, beside where you write a message, a letter or a text, puts one of your sentences where the cursor is: "Please answer me in writing", "I confirm what we said". Add a sentence by adding a note to the folder.
 - `{name}`, `{email}`, `{to.name}`, `{date}`, `{task}` and `{project}` in a sentence are filled from the message and what it is tied to. What Sioul does not know stays as "…", selected, for you to type.
 - **The sheet** joins a message, under **A paper**, or a letter, as a PDF page made from the note as it is then. When you write to someone for the first time, it comes first in that menu. Sioul never attaches it by itself.
+- **Show in large letters…**, on a phone, at the end of **Sentence ▾** and here: your sheet or one of your sentences alone on the screen, to hold out at a counter when speaking does not come. Nothing is said aloud.
 
 ## A contact {#a-contact}
 

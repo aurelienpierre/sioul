@@ -1107,7 +1107,7 @@ fn a_call_task_says_what_to_say_first_and_its_references() {
     let _home = home_lock();
     let home = home();
     let mut server = super::super::protocol::Server::new(&home.config, "en");
-    let project = call(&mut server, "add_project", json!({ "title": "Zz calls" }))["structuredContent"]["id"].as_str().unwrap().to_string();
+    let project = call(&mut server, "add_project", json!({ "fields": { "title": "Zz calls" } }))["structuredContent"]["project"].as_str().unwrap().to_string();
     for (party, reference, projects) in [("Zz Mobile", "N-100", json!([project])), ("Zz Power", "E-200", json!([]))] {
         let added = call(&mut server, "add_contract", json!({ "fields": { "title": format!("Contract, {party}"), "kind": "telecom", "party": party, "reference": reference }, "projects": projects }));
         assert_ne!(added["isError"], true, "{added}");

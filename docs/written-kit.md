@@ -46,13 +46,18 @@ A task whose kind is « A call » (`call`) shows « For the call », folded, in 
 - **What to say first**: "Hello, I am {name}. It is about: {project}.", the task's title when it has no project. A ready sentence whose note is named « Opening of a call » (« Début d’un appel » in French) takes its place.
 - **References**: those of the contracts tied to the task or to its projects, or whose party is a contact of the task, then those of the letters tied to them or filed in its projects, the newest first; each once, at most eight. None is guessed from a text.
 - **Confirm in writing**, on the card once the call is done, and in the status line beside « Done ». It opens a draft to the task's contacts (`work::draft_about_task`), tied to the task: the sentence « I confirm what we said », as the person keeps it, else as the starting texts have it (`role = "confirm"`), the day the call was done, and what the notes say in the place of its line « - … ». A line ticked in the notes is a plain line; one not ticked, a question left without its answer, stays out. Nothing is sent, and sending it does nothing to the task.
+- To have it asked by a task instead, the rule B.18 `call-done-confirm-task`, off until turned on ([rules.md](rules.md)).
 - A contact with no e-mail address: the draft opens with nobody in « To ».
+
+## Shown instead of said
+
+On a phone, « Show in large letters… », at the end of « Sentence ▾ » and on the person's own page, lists the sheet and the ready sentences; one press shows its words alone on the screen, large (`ShowWords.qml`, `phrases::plain`). For a counter or a desk, when speaking does not come. Nothing is said aloud, kept or sent.
 
 ## The window
 
 - `WrittenKit.qml`, on the person's own page in Contacts: the two parts, each opened or chosen again, and « Set up… ».
 - `PhraseButton.qml`, « Sentence ▾ », in the mail, letter and text editors, hidden while there is no sentence. The list is read again at each press.
-- Everything goes through one act made off the window's thread (`act_off` "written-kit"): `read`, `start`, `choose`, `phrase`, `sheet`, `call` (whether a task is one), `confirm`.
+- Everything goes through one act made off the window's thread (`act_off` "written-kit"): `read`, `start`, `choose`, `phrase`, `sheet`, `call` (whether a task is one), `confirm`, `show`.
 
 ## Agents
 

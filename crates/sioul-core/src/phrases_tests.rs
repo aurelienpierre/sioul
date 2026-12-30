@@ -16,6 +16,12 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
+/// Shown to someone: no mark of Markdown left, every word there.
+#[test]
+fn words_shown_have_no_marks() {
+    assert_eq!(plain("## Before\n\n- Write **to me**.\n* By post\n#1 stays"), "Before\n\n• Write to me.\n• By post\n#1 stays");
+}
+
 #[test]
 fn the_starting_texts_are_there_in_both_languages_and_name_no_health() {
     let (en, fr) = (starting("en"), starting("fr-FR"));

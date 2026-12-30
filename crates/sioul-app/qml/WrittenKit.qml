@@ -168,6 +168,29 @@ ColumnLayout {
         }
     }
 
+    // On a phone: one of them alone on the screen, in large letters (ShowWords.qml).
+    property bool shows: Qt.platform.os === "android"
+    Loader {
+        id: showing
+
+        visible: false
+    }
+    Button {
+        objectName: "writtenShow"
+        visible: kit.shows && kit.shown !== null && (kit.shown.sheet.there === true || (kit.shown.list || []).length > 0)
+        flat: true
+        text: kit.sioul.text("written-show")
+        ToolTip.visible: hovered
+        ToolTip.delay: 600
+        ToolTip.text: kit.sioul.text("written-show-help")
+        Accessible.description: kit.sioul.text("written-show-help")
+        onClicked: {
+            if (showing.item === null)
+                showing.setSource("ShowWords.qml", { parent: kit.Overlay.overlay, sioul: kit.sioul, theme: kit.theme })
+            showing.item.begin()
+        }
+    }
+
     Button {
         objectName: "writtenStart"
         visible: kit.shown !== null && kit.shown.notes && !(kit.shown.sheet.there && kit.shown.phrases.there) && kit.asking !== "start"

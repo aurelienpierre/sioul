@@ -53,6 +53,9 @@ pub struct Item {
     pub tags: Vec<String>,
     /// Its cards' UIDs.
     pub contacts: Vec<String>,
+    /// A task: whom it involves, as its file says them, for a task made to write to them
+    /// (`declare::CONFIRM_MODEL`); outside its digest.
+    pub with: Vec<crate::tasks::ContactRef>,
     /// A task tied to a draft.
     pub draft: bool,
     /// An event with guests.
@@ -403,6 +406,7 @@ pub fn of_task(task: &Task) -> Item {
         projects: task.projects.clone(),
         tags: task.categories.clone(),
         contacts,
+        with: task.contacts.clone(),
         draft,
         created: task.created,
         done: (task.status == Status::Completed).then_some(task.completed).flatten(),

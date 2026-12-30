@@ -79,6 +79,8 @@ Item {
                 mock.writtenAsked.push(asked)
             if (asked.verb === "phrase")
                 return JSON.stringify({ text: "See you on … then.", said: "to fill: the date", problem: "" })
+            if (asked.verb === "show")
+                return JSON.stringify({ text: asked.path === "" ? "Before" : "See you.", problem: "" })
             if (asked.verb === "sheet")
                 return JSON.stringify({ file: "/stand-in/My sheet.pdf", problem: "" })
             return JSON.stringify({ notes: true, set: true, sheet: { path: "W/Sheet.md", there: true, uri: "sioul:note/W/Sheet.md" }, phrases: { path: "W/S", there: true, count: 1 }, list: [{ path: "W/S/A & B.md", name: "A & B" }], folder: "W", first: mock.writtenFirst, said: "", problem: "" })
@@ -556,6 +558,37 @@ Item {
             compare(page.said, "to fill: the date")
             page.said = ""
             box.text = ""
+        }
+
+        // « Show in large letters… », a phone's (ShowWords.qml): the sheet and the sentences listed,
+        // one alone on the screen, then the list again; nothing written in the box.
+        function test_a_ready_sentence_is_shown_in_large_letters() {
+            const button = findChild(page, "phraseButton")
+            const box = findChild(page, "textsDraft")
+            const entry = () => {
+                for (let i = 0; i < button.choices.count; ++i)
+                    if (button.choices.itemAt(i).objectName === "phraseShow")
+                        return button.choices.itemAt(i)
+                return null
+            }
+            compare(entry(), null, "a phone's alone")
+            button.shows = true
+            tryVerify(() => entry() !== null)
+            entry().triggered()
+            tryVerify(() => button.showing.item !== null && button.showing.item.opened)
+            const show = button.showing.item
+            compare(show.lines.map(l => l.name), ["written-sheet", "A & B"])
+            show.pick("W/S/A & B.md")
+            const words = findChild(show.contentItem, "shownWords")
+            compare(words.text, "See you.")
+            verify(words.visible && words.font.pixelSize > 30, "large")
+            compare(box.text, "")
+            findChild(show.footer, "showOther").clicked()
+            verify(!words.visible)
+            show.pick("")
+            compare(words.text, "Before")
+            show.close()
+            button.shows = false
         }
 
         // Send: one multimedia message with the words; once shared, all let go.

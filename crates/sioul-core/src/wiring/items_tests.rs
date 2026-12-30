@@ -533,3 +533,50 @@ fn proposing_times_tells_once_and_writes_nothing() {
     assert!(again.done.is_empty() && again.notices.is_empty(), "told once on every device: {:?}", again.done);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A call done makes a task to confirm it in writing (preset B.18, phase 35): to write, for the
+/// next business day, with the call's contact and project, once whichever device sees it; off
+/// until it is turned on; none for a call that names nobody, nor for another type of task.
+#[test]
+fn a_call_done_makes_a_task_to_confirm_it_in_writing() {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-confirm-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("list")).unwrap();
+    let list = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "list".into(), dir: dir.join("list"), name: "List".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+    let engine = |device: &str, on: Option<bool>, turned: Option<&str>| {
+        let mut config = crate::config::Config::default();
+        for id in declare::BY_ENGINE {
+            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: if *id == declare::CALL_CONFIRMED { on } else { Some(false) }, since: turned.map(at), ..Default::default() });
+        }
+        let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        engine.presets_since = at("2026-11-20T00:00");
+        engine.acts = Acts::read(&dir.join("acts"));
+        engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+        engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
+        let target = list.clone();
+        engine.lists = Box::new(move |_: &Model| Some(target.clone()));
+        engine
+    };
+    let done = |uid: &str, kind: &str, contact: &str| {
+        task_item(&format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20261120T080000Z\r\nCREATED:20261120T080000Z\r\nSUMMARY:Ask about the roof\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261123T090000Z\r\nX-SIOUL-CONCEPT;VALUE=URI:tag:aurelienpierre.com,2026:sioul/task-type/{kind}\r\n{contact}END:VTODO\r\nEND:VCALENDAR\r\n"))
+    };
+    let with = "CONTACT;ALTREP=\"urn:uuid:c-1\":Zz Office\r\n";
+    let items = vec![done("c-named", "call", with), done("c-nobody", "call", ""), done("w-named", "write", with)];
+    assert!(items[0].field("type") == ["call"] && items[0].with.len() == 1, "{:?}", items[0]);
+    let tr = Translator::new("en");
+    let run = |device: &str, on: Option<bool>, turned: Option<&str>| engine(device, on, turned).on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join(device).join("memory.json")), &tr);
+    assert!(run("off", None, None).done.is_empty(), "off until it is turned on");
+    assert!(run("late", Some(true), Some("2026-11-23T11:00")).done.is_empty(), "turned on after the call: from then on");
+    let out = run("desk", Some(true), Some("2026-11-22T08:00"));
+    assert_eq!(out.done.iter().map(|d| (d.act.rule.as_str(), d.act.object.as_str())).collect::<Vec<_>>(), [("preset:call-done-confirm-task", "sioul:task/c-named")], "{:?}", out.problems);
+    let file = list.dir.join(format!("{}.ics", engine::task_uid("preset:call-done-confirm-task", "sioul:task/c-named")));
+    let text = std::fs::read_to_string(&file).unwrap();
+    let made = crate::tasks::task_of_text(&text, &jiff::tz::TimeZone::UTC).unwrap();
+    assert_eq!((made.title.as_str(), made.kind.as_str(), made.due.as_str()), ("Confirm in writing: Ask about the roof", "write", "2026-11-24"), "{text}");
+    assert_eq!(made.contacts, items[0].with);
+    // The phone, the desk's record here: nothing again, the same file.
+    let again = run("phone", Some(true), None);
+    assert!(again.done.iter().all(|d| !d.act.wrote) && std::fs::read_to_string(&file).unwrap() == text, "{:?}", again.done.len());
+    let _ = std::fs::remove_dir_all(&dir);
+}

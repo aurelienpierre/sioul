@@ -529,6 +529,15 @@ Test: `money_tests::what_a_task_asks_is_planned_on_its_day`.
 
 Tests: `money_tests::what_a_task_asks_follows_it_in_its_budget`, `money_tests::what_an_event_asks_follows_it_in_its_budget`.
 
+**Phase 35 (`CONFIRMED`, 30 December 2026): a call confirmed in writing.** `declare::PHASE` is `declare::CONFIRMED`, 35 ([written-kit.md](written-kit.md)).
+
+- **A task's and an event's `contact`** gain the tests « exists » and « missing », beside « is ».
+- **Sioul's own models of task** are a small table (`engine::BUILTIN`): `sioul:payment-refused`, and `sioul:confirm-in-writing`, a task to write (`kind` « write »), for the next business day, with the contacts and the project of the task it comes from. They are in nobody's list of models.
+- **Preset B.18 `call-done-confirm-task`**: a call done that names someone → `task/make` with that model. Off until you turn it on (`OFF_UNTIL_SAID`). Undo takes the task out.
+- **Older devices**: a Sioul of phase 34 or before keeps such rules and never runs them.
+
+Test: `items_tests::a_call_done_makes_a_task_to_confirm_it_in_writing`.
+
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 
 - **D.10 `preparation-firm`**: `task/is-tied` (tied, tied to another, or made so) → `task/mark-firm` (`pairs::made_firm`): « Non négociable » and the line that says the rule set it ([tasks.md](tasks.md#not-negotiable)). Nothing written on a task marked already, nor on one whose mark the rule set was taken off. Act `firm`; its Undo takes the mark off, for good.

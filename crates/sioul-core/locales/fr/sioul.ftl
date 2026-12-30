@@ -13887,6 +13887,16 @@ rule-if-task-repeats = { $test ->
        *[exists] qui revient
     }
 # Les invités d’un événement et sa durée d’une journée entière, en condition (le préréglage « Une préparation mise de côté après son rendez-vous » dit les deux).
+rule-if-task-contact = { $test ->
+        [exists] avec quelqu’un
+        [missing] où personne n’est nommé
+       *[is] avec { $value }
+    }
+rule-if-event-contact = { $test ->
+        [exists] avec quelqu’un
+        [missing] où personne n’est nommé
+       *[is] avec { $value }
+    }
 rule-if-event-guests = { $test ->
         [missing] sans invités
        *[exists] avec des invités
@@ -14012,6 +14022,8 @@ rules-refused-no-task = Aucune tâche ouverte n’attendait ce message.
 rules-refused-no-rotation = Ce roulement n’est plus dans les réglages.
 rules-model-payment-refused = Un paiement refusé
 rules-model-payment-refused-prefix = Paiement refusé :
+rules-model-confirm = Confirmer par écrit
+rules-model-confirm-prefix = Confirmer par écrit :
 rule-act-site = { $wrote ->
         [no] { $Subject } était déjà avec son site.
        *[yes] { $Subject } replié dans son site.
@@ -17353,6 +17365,9 @@ written-not-there = { $path } n’est pas dans vos notes.
 written-open = Ouvrir
 written-phrase = Formule
 written-phrase-help = Met une de vos formules là où est le curseur.
+written-show = Montrer en grand…
+written-show-help = Affiche une phrase, ou votre fiche, seule à l’écran : pour un guichet, quand parler ne vient pas.
+written-show-other = Une autre
 written-attach-sheet = Ma fiche
 written-to-fill = À compléter : { $what }.
 written-insert-name = votre nom
@@ -17380,3 +17395,7 @@ call-confirm-subject = { $dated ->
         [no] Notre échange : { $what }
        *[yes] Notre échange du { $day } : { $what }
     }
+
+# A call done makes a task to confirm it in writing (phase 35 of the rules, preset B.18).
+rule-preset-name-call-done-confirm-task = Un appel fait : le confirmer par écrit
+rule-preset-call-done-confirm-task = Quand un appel où quelqu’un est nommé est fait, une tâche pour le confirmer par écrit est créée pour le jour ouvré suivant, avec le même contact et le même projet. Elle reste éteinte tant que vous ne l’allumez pas.

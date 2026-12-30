@@ -341,6 +341,7 @@ fn main() {
         "qml/PersonBlock.qml",
         "qml/PhraseButton.qml",
         "qml/CallTaskCard.qml",
+        "qml/ShowWords.qml",
         "qml/WrittenKit.qml",
         // PDF forms filled, and a signature drawn (docs/pdf-forms.md).
         "qml/PdfFormDialog.qml",

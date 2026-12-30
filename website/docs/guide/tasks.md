@@ -384,6 +384,7 @@ A task of the type **A call** has **For the call** in its details: open it befor
 - **My references**: the numbers you will be asked for, taken from the contracts and letters tied to the task or to its project. A press copies one.
 - Your questions and what was said go in the task's notes.
 - **Confirm in writing**, once it is done, opens a message to the same contact with the day and what your notes say. A question left unticked stays out. You correct it, and you send it.
+- To find it again the next day instead, turn on **A call done: confirm it in writing** in [Rules](rules.md): each call you finish makes a task to write to the same contact.
 
 Sioul does not make the call, listens to nothing and sends nothing by itself.
 
