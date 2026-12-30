@@ -2073,7 +2073,7 @@ fn an_account_s_signature_is_read_and_written() {
     let mut server = server();
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "account" }));
     let keys = listed["structuredContent"]["keys"].as_array().unwrap();
-    for key in ["account[].signature", "account[].signature_photo", "account[].signature_logo", "account[].signature_links", "account[].signature_pictures_in_replies"] {
+    for key in ["account[].signature", "account[].signature_photo", "account[].signature_logo", "account[].signature_links[]", "account[].signature_pictures_in_replies"] {
         assert!(keys.iter().any(|k| k["key"] == key && k["access"] == "read and written"), "{key}: {listed}");
     }
     let path = home.root.join("config/sioul/config-signature.toml");
