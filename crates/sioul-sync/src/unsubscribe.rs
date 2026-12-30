@@ -510,6 +510,7 @@ mod tests {
 
     impl Stand {
         fn new(name: &str) -> Stand {
+            crate::dav::stand_in::home();
             sioul_core::config::stand_ins_only();
             let id = format!("leave-{name}-{}", std::process::id());
             let root = sioul_core::config::data_dir().join(&id);

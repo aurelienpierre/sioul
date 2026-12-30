@@ -666,6 +666,7 @@ mod tests {
     /// typed, whatever a binding left under the same keyring name says.
     #[test]
     fn a_changed_sending_server_is_given_no_password() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let mut account = Account::imap("bound-send", "bound-send@example.org", "imap.bound-send.example", 993, Security::Tls, None);
         account.smtp_host = Some("smtp.bound-send.example".into());
@@ -871,6 +872,7 @@ mod tests {
     /// to be refused again; forgiven (a new password saved), it goes.
     #[test]
     fn a_refused_sending_password_is_not_sent_again_by_itself() {
+        crate::dav::stand_in::home();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();

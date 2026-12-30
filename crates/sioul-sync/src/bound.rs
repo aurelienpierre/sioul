@@ -611,6 +611,7 @@ mod tests {
     /// between the dialog's showing and its OK is named, never bound.
     #[test]
     fn only_what_the_dialog_named_is_confirmed() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let mut account = Account::imap("named", "named@example.org", "imap.named.example", 993, sioul_core::config::Security::Tls, None);
         account.smtp_host = Some("smtp.named.example".into());

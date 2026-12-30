@@ -4190,8 +4190,9 @@ mod tests {
         let drawn: Vec<_> = view.blocks.iter().filter(|b| b.key.starts_with("chore")).collect();
         assert_eq!(drawn.len(), 3, "{:?} {:?}", view.blocks, view.unlaid);
         assert!(drawn.iter().all(|b| b.start >= clock("17:00") && b.end <= clock("18:30")), "{drawn:?}");
-        // What admin no longer finds today says why.
-        assert!(tasks.iter().any(|t| made.items[&t.uid].why_not_today == Some(WhyNot::DayFull)), "{:?}", made.items);
+        // What admin no longer finds today says why: what is left of its hours is the half hour for you and the margin.
+        let later: Vec<_> = tasks.iter().map(|t| &made.items[&t.uid]).filter(|p| p.start != Some(today)).collect();
+        assert!(!later.is_empty() && later.iter().all(|p| p.why_not_today == Some(WhyNot::KeptFree)), "{later:?}");
     }
 
     /// Why today does not lay a task: no hours ever for it, its start ahead, a day off, hours too

@@ -3667,7 +3667,8 @@ pub(crate) mod stand_in {
 
     /// The tests' home: the XDG folders point into it, set once, before any
     /// test reading them goes on (each asks for the home first, and waits here
-    /// while it is made); the other tests of this crate read none. Each test
+    /// while it is made): a test that writes in Sioul's folders and reads them
+    /// again without asking for it could find them moved in between. Each test
     /// syncs an account of its own, so they run side by side.
     pub(crate) fn home() -> &'static Path {
         static HOME: OnceLock<PathBuf> = OnceLock::new();

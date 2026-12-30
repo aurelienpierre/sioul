@@ -654,6 +654,7 @@ mod tests {
 
     fn list_dir(account: &str) -> std::path::PathBuf {
         // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         Kind::Calendars.root().join(account).join("tasks-L")
     }
@@ -699,6 +700,7 @@ mod tests {
     #[ignore]
     fn against_a_stand_in() {
         // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let base = std::env::var("SIOUL_TEST_GOOGLE_TASKS").expect("SIOUL_TEST_GOOGLE_TASKS");
         let agent = crate::http::agent(Said::new("tasks-google"), Policy::new().http_status_as_error(false));

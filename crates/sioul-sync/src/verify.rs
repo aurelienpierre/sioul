@@ -755,6 +755,7 @@ mod tests {
     /// too. No filter's mark: no tag is taken off.
     #[tokio::test]
     async fn your_provider_s_subject_tag_is_taken_off_before_dkim() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -792,6 +793,7 @@ mod tests {
     /// why, and the sender is verified.
     #[tokio::test]
     async fn dmarc_is_judged_again_from_the_restored_signature() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -817,6 +819,7 @@ mod tests {
     /// the provider, on top, still proves the sender.
     #[tokio::test]
     async fn a_line_the_sender_wrote_is_never_where_spf_is_checked() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -863,6 +866,7 @@ mod tests {
     /// stamp put on top, and judged by that stamp alone.
     #[tokio::test]
     async fn a_header_under_this_installation_s_id_is_checked_all_the_same() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -886,6 +890,7 @@ mod tests {
     /// keeps that arrival stamp under its own.
     #[tokio::test]
     async fn checks_that_do_not_finish_prove_nothing_and_are_made_again() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         use sioul_core::trust::{UNFINISHED_COMMENT, own_stamps};
         let verifier = Verifier::new().expect("a verifier");
@@ -926,6 +931,7 @@ mod tests {
     /// next start; answered then, its own stamp in its place.
     #[tokio::test]
     async fn a_check_the_dns_did_not_answer_is_made_again() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         use sioul_core::trust::{UNFINISHED_COMMENT, own_stamps};
         let verifier = Verifier::new().expect("a verifier");
@@ -954,6 +960,7 @@ mod tests {
     /// shown the original's.
     #[tokio::test]
     async fn a_report_around_the_original_is_checked_on_the_original() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -988,6 +995,7 @@ mod tests {
     #[tokio::test]
     async fn a_late_check_never_forges_old_mail() {
         use sioul_core::trust::{LATE_COMMENT, Trust, own_stamps};
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let id = verifier.id.clone();
@@ -1026,6 +1034,7 @@ mod tests {
     /// Stamps an earlier Sioul wrote late, softened once per folder, in place.
     #[test]
     fn stamps_written_late_before_are_softened_in_place_once() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let message = delivered(&signed_notice("Your letter was posted.", false), "", false);
@@ -1053,6 +1062,7 @@ mod tests {
     /// in place, its name and time kept; a folder done is not looked at again.
     #[test]
     fn stored_tagged_mail_is_checked_again_once() {
+        crate::dav::stand_in::home();
         sioul_core::config::stand_ins_only();
         let verifier = Verifier::new().expect("a verifier");
         let tagged = delivered(&signed_notice("Your letter was posted.", false), "***Possible-SPAM***", true);
