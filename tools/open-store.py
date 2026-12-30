@@ -482,7 +482,7 @@ def client_file(path: str) -> bool:
 
 
 def key_passphrase(path: str) -> bool:
-    return ("/pgp/own/" in path or "/pgp/removed/" in path) and path.endswith(".passphrase")
+    return ("/pgp/own/" in path or "/pgp/removed/" in path or "/smime-own/" in path) and path.endswith(".passphrase")
 
 
 def safe(path: str) -> bool:

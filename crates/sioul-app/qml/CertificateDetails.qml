@@ -3,7 +3,7 @@
 
 // S/MIME certificates, folded: who each names, its authority, what that authority
 // checked, until when it is valid, its fingerprint; and « Ne plus garder ce certificat »
-// on one kept here. Used by a message's full head and by Accounts ▸ Encryption.
+// on one kept here (one of yours is set aside instead). Used by a message's full head and by Accounts ▸ Encryption.
 
 pragma ComponentBehavior: Bound
 
@@ -14,7 +14,7 @@ import QtQuick.Layouts
 Fold {
     id: details
 
-    // [{fingerprint, holder, lines, kept}] (`view::CertificateView`).
+    // [{fingerprint, holder, lines, kept, yours}] (`view::CertificateView`).
     property var certificates: []
     // One no longer kept: what shows it reads again.
     signal forgotten
@@ -64,7 +64,7 @@ Fold {
                 Button {
                     objectName: "certificateForget"
                     visible: certificate.modelData.kept
-                    text: details.sioul.text("smime-forget")
+                    text: details.sioul.text(certificate.modelData.yours ? "smime-remove-yours" : "smime-forget")
                     onClicked: details.acts.act("smime-forget", { fingerprint: certificate.modelData.fingerprint }, () => "{}", answer => {
                         details.problem = answer.problem || ""
                         if (!answer.problem)

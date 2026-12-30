@@ -2,7 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! S/MIME (RFC 8551), read and checked: who signed a message, and whether that is its
-//! sender. Nothing is signed nor decrypted with a certificate here yet.
+//! sender. What is encrypted to your own certificates is opened by [`own`]; nothing is
+//! signed nor encrypted with one yet.
 //!
 //! - **Nothing of the network**: no revocation list, no OCSP, no missing certificate fetched,
 //!   whatever address a certificate names. Whoever made the certificate chose those addresses.
@@ -20,6 +21,8 @@
 //! The structures are read by the small reader below ([`ber`]), which takes BER as mail
 //! programs stream it; the signatures and the chains are checked by `webpki` with `ring`, as
 //! every TLS connection of Sioul is.
+
+pub mod own;
 
 use crate::files::Probe as _;
 use crate::pgp::{canonical, kind_of, message_mark, outer_headers, sole_sender, write_key};
@@ -162,6 +165,17 @@ mod ber {
         Some((Node { tag, whole: &bytes[..at + 2], body: &bytes[start..at], parts }, at + 2))
     }
 
+    /// The bytes that say a length, as short as can be.
+    pub fn length(out: &mut Vec<u8>, length: usize) {
+        if length < 0x80 {
+            out.push(length as u8);
+        } else {
+            let bytes: Vec<u8> = length.to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+            out.push(0x80 | bytes.len() as u8);
+            out.extend(bytes);
+        }
+    }
+
     impl<'a> Node<'a> {
         pub fn is(&self, tag: u8) -> Option<&Self> {
             (self.tag == tag).then_some(self)
@@ -186,13 +200,7 @@ mod ber {
         pub fn der(&self, tag: u8) -> Vec<u8> {
             let body: Cow<[u8]> = if self.tag & 0x20 == 0 { Cow::Borrowed(self.body) } else { Cow::Owned(self.parts.iter().flat_map(|part| part.der(part.tag)).collect()) };
             let mut out = vec![tag];
-            if body.len() < 0x80 {
-                out.push(body.len() as u8);
-            } else {
-                let length: Vec<u8> = body.len().to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
-                out.push(0x80 | length.len() as u8);
-                out.extend(length);
-            }
+            length(&mut out, body.len());
             out.extend_from_slice(&body);
             out
         }
@@ -405,8 +413,9 @@ pub struct Signature {
 /// What S/MIME says of a message.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Seen {
-    /// Encrypted: not opened here yet.
     pub encrypted: bool,
+    /// Why it stays closed, when it is encrypted and did not open.
+    pub closed: own::Closed,
     pub signatures: Vec<Signature>,
     /// The certificates of authorities the signatures carried, kept once one of them is recognised.
     #[serde(skip)]
@@ -420,23 +429,51 @@ pub fn looks_protected(raw: &[u8]) -> bool {
 }
 
 /// Opens an S/MIME message, `certificates` known: the message as it reads, when its text is
-/// inside its signature, and what was found; none when it is not one.
+/// inside its signature, and what was found; none when it is not one. An encrypted one stays closed.
 pub fn open(raw: &[u8], certificates: &Certificates) -> Option<(Option<Vec<u8>>, Seen)> {
+    open_with(raw, certificates, &[], &|_| None)
+}
+
+/// [`open`], an encrypted message opened with your certificates `own`, whose keys open with
+/// what `passphrase` gives. Encryption counts at the message's root alone; what is under it may
+/// be signed, and is checked the same way.
+pub fn open_with(raw: &[u8], certificates: &Certificates, own: &[own::Own], passphrase: &own::Passphrase) -> Option<(Option<Vec<u8>>, Seen)> {
     if !looks_protected(raw) {
         return None;
     }
+    let mark = message_mark(raw);
+    let (body, bytes) = {
+        let message = mail_parser::MessageParser::default().parse(raw)?;
+        let root = message.parts.first()?;
+        if !matches!(kind_of(root).0.as_str(), "application/pkcs7-mime" | "application/x-pkcs7-mime") {
+            return signed(raw, &mark, certificates);
+        }
+        (root.raw_body_offset() as usize, root.contents().to_vec())
+    };
+    let tree = ber::read(&bytes)?;
+    let id = tree.is(ber::SEQUENCE)?.parts.first()?.is(ber::OID)?.body;
+    if id != oid::ENVELOPED && id != oid::AUTH_ENVELOPED {
+        return signed(raw, &mark, certificates);
+    }
+    let content = match own::opened(&tree, own, passphrase) {
+        Ok(content) => content,
+        Err(closed) => return Some((None, Seen { encrypted: true, closed, ..Seen::default() })),
+    };
+    let clear = as_it_reads(raw, body, &content);
+    let (inside, seen) = looks_protected(&clear).then(|| signed(&clear, &mark, certificates)).flatten().unwrap_or_default();
+    Some((Some(inside.unwrap_or(clear)), Seen { encrypted: true, ..seen }))
+}
+
+/// A signed message (its mark `mark`), checked: [`open`] without what encryption adds.
+fn signed(raw: &[u8], mark: &str, certificates: &Certificates) -> Option<(Option<Vec<u8>>, Seen)> {
     let message = mail_parser::MessageParser::default().parse(raw)?;
     let root = message.parts.first()?;
     let (kind, protocol) = kind_of(root);
     let when = arrival(&message);
-    let judge = Judge { senders: senders(&message), sole: sole_sender(raw), when, mark: message_mark(raw), certificates };
+    let judge = Judge { senders: senders(&message), sole: sole_sender(raw), when, mark: mark.to_string(), certificates };
     if matches!(kind.as_str(), "application/pkcs7-mime" | "application/x-pkcs7-mime") {
         let bytes = root.contents();
         let tree = ber::read(bytes)?;
-        let id = tree.is(ber::SEQUENCE)?.parts.first()?.is(ber::OID)?.body;
-        if id == oid::ENVELOPED || id == oid::AUTH_ENVELOPED {
-            return Some((None, Seen { encrypted: true, ..Seen::default() }));
-        }
         let signed = Signed::of(&tree)?;
         let content = signed.content.as_ref()?;
         let seen = judge.seen(&signed, &[content]);
@@ -560,7 +597,7 @@ impl Judge<'_> {
         let signatures: Vec<Signature> = signed.signers.iter().map(|signer| self.signature(signer, &carried, ways).unwrap_or_default()).collect();
         // The certificates between a recognised signer and its authority, for a later message without them.
         let carried = if signatures.iter().any(|s| s.recognised) { carried.into_iter().filter(|c| c.ca && c.issuer_der != c.subject_der).map(|c| c.der).collect() } else { Vec::new() };
-        Seen { encrypted: false, signatures, carried }
+        Seen { signatures, carried, ..Seen::default() }
     }
 
     /// One signer (RFC 5652, SignerInfo); none when it is in no shape to be checked.
@@ -825,10 +862,14 @@ fn keep(root: &Path, certificate: &Certificate, role: Role, addresses: Vec<Strin
 
 /// A certificate in PEM.
 pub fn pem(der: &[u8]) -> String {
+    pem_of("CERTIFICATE", der)
+}
+
+fn pem_of(label: &str, der: &[u8]) -> String {
     use base64::Engine;
     let text = base64::engine::general_purpose::STANDARD.encode(der);
     let lines: Vec<&str> = text.as_bytes().chunks(64).filter_map(|line| std::str::from_utf8(line).ok()).collect();
-    format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n", lines.join("\n"))
+    format!("-----BEGIN {label}-----\n{}\n-----END {label}-----\n", lines.join("\n"))
 }
 
 /// Keeps what a message read brought, when its sender's domain vouches for it (the caller

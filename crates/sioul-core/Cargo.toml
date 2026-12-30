@@ -29,6 +29,18 @@ sequoia-openpgp.workspace = true
 # target through sioul-sync's TLS (the same version, with ring): nothing new is compiled.
 webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["ring", "std"] }
 pki-types = { package = "rustls-pki-types", version = "1", features = ["std"] }
+# S/MIME's own certificates and what is encrypted to them (smime/own.rs): keys, ciphers and
+# derivations already built for every target by sequoia-openpgp and rustls, at their versions;
+# only `rc2` is new, for the older `.p12` files that authorities still deliver.
+ring = "0.17"
+rsa = "0.9"
+p256 = { version = "0.13", features = ["ecdh"] }
+p384 = { version = "0.13", features = ["ecdh"] }
+aes = "0.8"
+aes-gcm = "0.10"
+cbc = { version = "0.1", features = ["std", "block-padding"] }
+des = "0.8"
+rc2 = "0.8"
 directories.workspace = true
 jiff.workspace = true
 fluent-bundle.workspace = true

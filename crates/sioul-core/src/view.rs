@@ -1841,6 +1841,8 @@ pub struct CertificateView {
     pub lines: Vec<String>,
     /// Kept here: "Stop keeping this certificate" is offered.
     pub kept: bool,
+    /// Yours, with its key: "Set this certificate aside" instead.
+    pub yours: bool,
 }
 
 /// What a certificate says, line by line: its authority, what that authority checked, until
@@ -1881,11 +1883,20 @@ pub fn certificate_lines(certificate: &crate::smime::Certificate, recognised: Op
 /// What S/MIME found, said as OpenPGP's line is.
 pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> ProtectionView {
     use crate::smime::Found;
+    use crate::smime::own::Closed;
     let mut parts = Vec::new();
     if seen.encrypted {
-        parts.push(tr.text("smime-encrypted-not-yet", None));
+        parts.push(tr.text(
+            match seen.closed {
+                Closed::No => "smime-encrypted",
+                Closed::NoCertificate => "smime-encrypted-other",
+                Closed::NoPassphrase => "smime-encrypted-locked",
+                Closed::Unread => "smime-encrypted-unread",
+            },
+            None,
+        ));
     }
-    let mut fine = true;
+    let mut fine = seen.closed == Closed::No;
     for signature in &seen.signatures {
         let mut args = i18n::args();
         args.set("signer", signature.certificate.as_ref().map(crate::smime::Certificate::holder).unwrap_or_default());
@@ -1908,7 +1919,7 @@ pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> Protecti
             let certificate = s.certificate.as_ref()?;
             // Its authority was looked for only once the signature itself held.
             let recognised = matches!(s.found, Found::Signed | Found::Other | Found::Unknown).then_some(s.recognised);
-            Some(CertificateView { fingerprint: certificate.fingerprint.clone(), holder: certificate.holder(), lines: certificate_lines(certificate, recognised, &s.kept, tr), kept: !s.kept.is_empty() })
+            Some(CertificateView { fingerprint: certificate.fingerprint.clone(), holder: certificate.holder(), lines: certificate_lines(certificate, recognised, &s.kept, tr), kept: !s.kept.is_empty(), yours: false })
         })
         .collect();
     let author = seen.signatures.iter().any(|s| s.author);

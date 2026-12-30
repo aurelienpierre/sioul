@@ -337,6 +337,7 @@ Item {
         // Mail signed with a certificate (S/MIME): each kept one folded under its holder, forgotten
         // by its button; the page reads the list again by `keysChanged`.
         function test_the_certificates_kept_are_listed() {
+            page.showTab(2)
             page.keys = { keys: [], without_key: [], certificates: [
                 { fingerprint: "AA11", holder: "Sample Firm <office@example.org>", lines: ["smime-issuer Sample Authority"], kept: true }
             ] }
@@ -349,6 +350,22 @@ Item {
             compare(named(page, "smimeImport").length, 1)
             page.keys = { keys: [], without_key: [] }
             compare(named(page, "smimeCertificate").length, 0)
+        }
+
+        // A file with a key (.p12): its password is asked once Sioul says so, sent with the file
+        // and not kept in the field; a wrong one is said and asked again.
+        function test_a_certificate_s_file_asks_its_password() {
+            page.showTab(2)
+            wait(50)
+            const field = named(page, "smimePassword")[0]
+            compare(named(page, "smimeImportNow").length, 1)
+            page.importCertificate("file:///tmp/mine.p12", "")
+            compare(page.smimeAsking, "", "nothing asked for a file without a key")
+            page.smimeAsking = "file:///tmp/mine.p12"
+            field.text = "porte bleue"
+            named(page, "smimeImportNow")[0].clicked()
+            compare(field.text, "")
+            compare(page.smimeAsking, "")
         }
 
         function test_a_phone_s_width_keeps_every_card_within_it() {

@@ -6,12 +6,14 @@
 Makes an e-mail authority, one between, and certificates of invented people at
 example.org with Python's `cryptography`, signs messages with `openssl cms` in each
 form mail programs write, and checks each good one with `openssl cms -verify`:
-OpenSSL is the judge Sioul is held to. The keys are thrown away. Run by hand, never
-by the tests.
+OpenSSL is the judge Sioul is held to. The keys are thrown away. With `own`, makes only what
+is encrypted to an invented person and that person's `.p12` files (`smime/own`), whose
+password is PASSWORD. Run by hand, never by the tests.
 """
 
 import datetime as dt
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -34,6 +36,8 @@ def day(text):
 def key(kind="rsa"):
     if kind == "p256":
         return ec.generate_private_key(ec.SECP256R1())
+    if kind == "p384":
+        return ec.generate_private_key(ec.SECP384R1())
     return rsa.generate_private_key(65537, 1024 if kind == "rsa1024" else 2048)
 
 
@@ -56,6 +60,7 @@ def make(name, subject, private, issuer, *, email=None, legacy=None, usage=Exten
         build = build.add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
         # Where a program could be made to call: never asked by Sioul when a message opens.
         build = build.add_extension(x509.CRLDistributionPoints([x509.DistributionPoint([x509.UniformResourceIdentifier("http://crl.example.org/list.crl")], None, None, None)]), critical=False)
+    build = build.add_extension(x509.SubjectKeyIdentifier.from_public_key(private.public_key()), critical=False)
     if email:
         build = build.add_extension(x509.SubjectAlternativeName([x509.RFC822Name(email)]), critical=False)
     if policy:
@@ -160,5 +165,67 @@ def main():
     print(len(list(OUT.iterdir())), "files")
 
 
+PASSWORD = "porte bleue é 9"
+
+
+def p12(name, who, *options, password=PASSWORD):
+    args = ["pkcs12", "-export", "-in", str(TMP / f"{who}.crt"), "-inkey", str(TMP / f"{who}.key"), "-certfile", str(TMP / "above.crt"), "-name", "Mail"]
+    (OUT / "own" / f"{name}.p12").write_bytes(openssl(*args, *options, "-passout", f"pass:{password}"))
+
+
+def encrypted(name, whos, *options, body=BODY, check=None):
+    """One message encrypted to `whos` by OpenSSL, and opened again by it with the last one's key."""
+    args = ["cms", "-encrypt", "-binary", "-outform", "DER", *options]
+    for one in whos:
+        args += ["-recip", str(TMP / f"{one}.crt")]
+        args += check or []
+    der = openssl(*args, data=body.encode())
+    (TMP / "sealed.der").write_bytes(der)
+    clear = openssl("cms", "-decrypt", "-binary", "-inform", "DER", "-in", str(TMP / "sealed.der"), "-recip", str(TMP / f"{whos[-1]}.crt"), "-inkey", str(TMP / f"{whos[-1]}.key"))
+    assert clear == body.encode(), name
+    head = HEAD.format(sender=JANE, name=name) + 'MIME-Version: 1.0\r\nContent-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\nContent-Transfer-Encoding: base64\r\n\r\n'
+    (OUT / "own" / f"{name}.eml").write_bytes((head + base64(der)).encode())
+
+
+def own():
+    (OUT / "own").mkdir(parents=True, exist_ok=True)
+    root = make("root", named("Example Mail Root", "Example Trust"), key(), None, ca=True)
+    between = make("between", named("Example Mail CA", "Example Trust"), key(), root, ca=True)
+    (TMP / "above.crt").write_bytes((TMP / "between.crt").read_bytes() + (TMP / "root.crt").read_bytes())
+    noa = named("Noa Petit")
+    make("noa", noa, key(), between, email="noa@example.net")
+    make("noa-p256", noa, key("p256"), between, email="noa@example.net")
+    make("noa-p384", noa, key("p384"), between, email="noa@example.net")
+    make("paul", named("Paul Petit"), key(), between, email="paul@example.org")
+    make("jeanne", named("Jeanne Martin"), key(), between, email="jeanne@example.org")
+    make("nobody", named("No address"), key(), between)
+    p12("rsa", "noa")
+    p12("rsa-legacy", "noa", "-legacy")
+    p12("rsa-des3", "noa", "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1")
+    p12("rsa-sha512", "noa", "-macalg", "sha512", "-certpbe", "AES-128-CBC", "-keypbe", "AES-192-CBC")
+    p12("no-password", "noa", password="")
+    p12("p256", "noa-p256")
+    p12("p384", "noa-p384")
+    p12("no-address", "nobody")
+    encrypted("aes128", ["noa"], "-aes128")
+    encrypted("aes256", ["paul", "noa"], "-aes256")
+    encrypted("des3", ["noa"], "-des3")
+    encrypted("gcm", ["noa"], "-aes-256-gcm")
+    encrypted("by-key", ["noa"], "-aes256", "-keyid")
+    encrypted("streamed", ["noa"], "-aes256", "-stream", "-indef")
+    encrypted("oaep", ["noa"], "-aes256", check=["-keyopt", "rsa_padding_mode:oaep"])
+    encrypted("oaep256", ["noa"], "-aes256", check=["-keyopt", "rsa_padding_mode:oaep", "-keyopt", "rsa_oaep_md:sha256"])
+    encrypted("ec256", ["noa-p256"], "-aes256")
+    encrypted("ec256-sha256", ["noa-p256"], "-aes-128-gcm", check=["-keyopt", "ecdh_kdf_md:sha256"])
+    encrypted("ec384", ["noa-p384"], "-aes256", check=["-keyopt", "ecdh_kdf_md:sha384"])
+    encrypted("to-another", ["paul"], "-aes256")
+    signed_inside = openssl("cms", "-sign", "-binary", "-nodetach", "-outform", "DER", "-md", "sha256", "-signer", str(TMP / "jeanne.crt"), "-inkey", str(TMP / "jeanne.key"), "-certfile", str(TMP / "between.crt"), data=BODY.encode())
+    encrypted("signed", ["noa"], "-aes256", body="Content-Type: application/pkcs7-mime; smime-type=signed-data; name=smime.p7m\r\nContent-Transfer-Encoding: base64\r\n\r\n" + base64(signed_inside))
+    # Someone else's From and Subject written inside: no header of the message.
+    encrypted("headers-inside", ["noa"], "-aes256", body="From: boss@example.org\r\nSubject: Other\r\n" + BODY)
+    (OUT / "own" / "root.pem").write_bytes((TMP / "root.crt").read_bytes())
+    print(len(list((OUT / "own").iterdir())), "files")
+
+
 if __name__ == "__main__":
-    main()
+    own() if "own" in sys.argv[1:] else main()

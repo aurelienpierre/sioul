@@ -238,7 +238,7 @@ fn a_signature_is_said_in_a_line() {
     assert_eq!((bad.line.as_str(), bad.fine, bad.author, bad.author_by), ("La signature ne correspond pas au courriel", false, false, ""));
     assert!(said(mail!("unknown")).certificates[0].lines.contains(&"Autorité non reconnue".to_string()));
     let sealed = said(mail!("encrypted"));
-    assert!(sealed.encrypted && sealed.line.contains("ne l’ouvre pas encore"));
+    assert!(sealed.encrypted && !sealed.fine && sealed.line.contains("pour un certificat qui n’est pas ici"));
 }
 
 /// A stranger's bytes: cut anywhere, changed anywhere, nested without end, they are read or

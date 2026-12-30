@@ -1320,7 +1320,7 @@ pub mod qobject {
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
         /// (`invoice_again`'s JSON), "smime-forget" {fingerprint} ({problem}). A file chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
-        /// "pgp-import" {url, passphrase} ({problem}), "smime-import" {url} ({problem}), "letters-add" {files} ({said}),
+        /// "pgp-import" {url, passphrase} ({problem}), "smime-import" {url, password} ({problem, ask}), "letters-add" {files} ({said}),
         /// "letters-link" {files} (`letters_link`'s JSON),
         /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
         /// {id, source, items: [{url, options}]} ({source, error}, `writing::attach` in turn),
@@ -6965,7 +6965,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         "invoice-again" => crate::projects::invoice_again(&text("number")),
         // An S/MIME certificate no longer kept (Accounts ▸ Encryption, a message's full head).
         "smime-forget" => {
-            let problem = sioul_core::smime::remove(&text("fingerprint")).err().unwrap_or_default();
+            let problem = crypto::forget_certificate(&text("fingerprint")).err().unwrap_or_default();
             let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
             serde_json::json!({ "problem": problem }).to_string()
         }
@@ -6999,15 +6999,15 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
             }
             Err(problem) => serde_json::json!({ "problem": problem }).to_string(),
         },
-        // S/MIME certificates kept from a file.
-        "smime-import" => match crypto::import_certificates(&text("url")) {
-            Ok(line) => {
-                tell(qt, shared, line);
+        // S/MIME certificates kept from a file; its password is used here and dropped with the act.
+        "smime-import" => {
+            let done = crypto::import_certificates(&text("url"), &text("password"));
+            if !done.said.is_empty() {
+                tell(qt, shared, done.said);
                 let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
-                serde_json::json!({ "problem": "" }).to_string()
             }
-            Err(problem) => serde_json::json!({ "problem": problem }).to_string(),
-        },
+            serde_json::json!({ "problem": done.problem, "ask": done.ask }).to_string()
+        }
         // Scans chosen here copied into the letters' folder, to be read at a coming minute.
         "letters-add" => serde_json::json!({ "said": crate::letters::add(&asked["files"].to_string()) }).to_string(),
         // Scans linked where they are, to be read at a coming minute; those a phone cannot link, given back.

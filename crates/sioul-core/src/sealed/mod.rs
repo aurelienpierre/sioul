@@ -408,7 +408,7 @@ pub struct Kept {
 pub fn offered_back(path: &LogicalPath) -> bool {
     let text = path.as_str();
     let kept_apart = ["data/calendars/", "data/contacts/", "data/mail/", "data/set-aside/"].iter().any(|folder| text.starts_with(folder));
-    matches!(path.root_name(), "config" | "data") && !kept_apart && !export::holds_client_bytes(path) && !text.contains("/pgp/") && !text.split('/').any(|part| part.starts_with("health") || part.starts_with('.'))
+    matches!(path.root_name(), "config" | "data") && !kept_apart && !export::holds_client_bytes(path) && !text.contains("/pgp/") && !text.contains("/smime-own/") && !text.split('/').any(|part| part.starts_with("health") || part.starts_with('.'))
 }
 
 /// What a purge removed, how many blobs it could not (a second purge, or the

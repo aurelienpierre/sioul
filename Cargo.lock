@@ -4306,6 +4306,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc2"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62c64daa8e9438b84aaae55010a93f396f8e60e3911590fcba770d04643fc1dd"
+dependencies = [
+ "cipher 0.4.4",
+]
+
+[[package]]
 name = "read-fonts"
 version = "0.39.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5098,12 +5107,16 @@ dependencies = [
 name = "sioul-core"
 version = "0.7.1"
 dependencies = [
+ "aes 0.8.4",
+ "aes-gcm",
  "ammonia",
  "base64 0.22.1",
  "calcard",
+ "cbc 0.1.2",
  "chacha20poly1305",
  "chrono",
  "chrono-tz",
+ "des",
  "directories",
  "flate2",
  "fluent-bundle",
@@ -5123,14 +5136,19 @@ dependencies = [
  "lopdf",
  "mail-builder",
  "mail-parser",
+ "p256",
+ "p384",
  "png",
  "psl",
  "pulldown-cmark",
  "qrcodegen",
  "quick-xml",
  "quote",
+ "rc2",
  "regex",
+ "ring",
  "roxmltree",
+ "rsa 0.9.10",
  "rustls-pki-types",
  "rustls-webpki",
  "rustybuzz",
@@ -5541,7 +5559,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

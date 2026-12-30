@@ -1588,7 +1588,7 @@ fn the_files_with_earlier_versions_are_listed_and_a_removed_one_comes_back() {
     store.restore(&p("data/documents/plan.md"), last).unwrap();
     assert_eq!(text(&store, "data/documents/plan.md").unwrap(), "data/documents/plan.md 1");
     assert!(offered_back(&p("config/config.toml")) && offered_back(&p("data/documents/plan.md")));
-    for kept_apart in ["data/calendars/local/x/a.ics", "data/contacts/local/x/a.vcf", "data/mail/a/cur/1", "state/share/memory.json", "cache/x", "data/health.toml", "data/health/doses.jsonl", "data/pgp/own/a.asc", "data/clients/a.toml", "data/set-aside/2026-12-01/config/config.toml"] {
+    for kept_apart in ["data/calendars/local/x/a.ics", "data/contacts/local/x/a.vcf", "data/mail/a/cur/1", "state/share/memory.json", "cache/x", "data/health.toml", "data/health/doses.jsonl", "data/pgp/own/a.asc", "data/smime-own/a.toml", "data/clients/a.toml", "data/set-aside/2026-12-01/config/config.toml"] {
         assert!(!offered_back(&p(kept_apart)), "{kept_apart}");
     }
     let _ = std::fs::remove_dir_all(&base);

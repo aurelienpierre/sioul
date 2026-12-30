@@ -62,11 +62,11 @@ pub fn holds_client_bytes(path: &LogicalPath) -> bool {
 
 /// The copy of an OpenPGP key's passphrase that a sealed profile keeps beside
 /// the key (`pgp::keep_passphrase_copy`), in `pgp/own/` or set aside with its
-/// key in `pgp/removed/`: never written out, the key itself going still
+/// key in `pgp/removed/`, or an S/MIME key's (`smime-own/`): never written out, the key itself going still
 /// encrypted (review of batch-12-04c, S1).
 pub fn passphrase_copy(path: &LogicalPath) -> bool {
     let text = path.as_str();
-    (text.contains("/pgp/own/") || text.contains("/pgp/removed/")) && text.ends_with(".passphrase")
+    (text.contains("/pgp/own/") || text.contains("/pgp/removed/") || text.contains("/smime-own/")) && text.ends_with(".passphrase")
 }
 
 /// Whether `to` may take a copy in clear: empty (or not there yet), and
@@ -163,5 +163,8 @@ mod tests {
         assert!(!is("data/records/a.toml") && !is("state/share/history/notes/x"));
         assert!(passphrase_copy(&LogicalPath::new("data/pgp/removed/AB.passphrase").unwrap()));
         assert!(!passphrase_copy(&LogicalPath::new("data/pgp/own/AB.asc").unwrap()));
+        for (path, copy) in [("data/smime-own/AB.passphrase", true), ("data/smime-own/removed/AB.passphrase", true), ("data/smime-own/AB.toml", false)] {
+            assert_eq!(passphrase_copy(&LogicalPath::new(path).unwrap()), copy, "{path}");
+        }
     }
 }

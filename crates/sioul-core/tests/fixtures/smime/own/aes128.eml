@@ -1,0 +1,20 @@
+Received: from mail.example.org by mx.example.net; Wed, 30 Sep 2026 09:00:00 +0000
+From: Jeanne Martin <jeanne@example.org>
+To: Noa <noa@example.net>
+Subject: Rendez-vous
+Message-ID: <aes128@example.org>
+Date: Wed, 30 Sep 2026 10:59:00 +0200
+MIME-Version: 1.0
+Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"
+Content-Transfer-Encoding: base64
+
+MIICMAYJKoZIhvcNAQcDoIICITCCAh0CAQAxggFmMIIBYgIBADBKMDIxFjAUBgNVBAoMDUV4YW1w
+bGUgVHJ1c3QxGDAWBgNVBAMMD0V4YW1wbGUgTWFpbCBDQQIUVkhe1vOoyujE0eWSDz8EZMNar08w
+DQYJKoZIhvcNAQEBBQAEggEAE9FWPIQyddeTl6RbNh3RrzK2yjB7zU2HRkLP89Eb9I2HEpy50Dne
+HFllCqiQDOLTXv6+smqgEJ1ob2l38usiCrqNFyEOlVrSDKpXWkN9DbZNg3Ew7mtJz7V4/xdsiB8b
+3IcidN4A/eS8u8pUrjMoxOq7xd5ocCRNtKHyXdPpS5OYJDWryNSC1QTtAt4+vYBwkkdWCOamX+HA
+bTmM67ViCTGtt/6HrIwyuZpDEEsTVinWhkoExPP7TWQqDflJ1Qwv4E7eUn8E4hcLzOjrw81Nz6BL
+cxi5y4f9l51UoD9KJxv6ulFj2d2Au7OkaZXdIJWDbxYXgnfwQSuqFTGPtb5VGzCBrQYJKoZIhvcN
+AQcBMB0GCWCGSAFlAwQBAgQQBV6OrDu4WB7Ix0xH9uaPToCBgLHKk6RPwTs8SKJoidqKXNKC/OLX
+vIqJx4L3cTkysCFAv/8FedwwAfLuiYCswd+CtROk2/DKykj8+qq4XfVuvTnvHhwE5UjNHRQ5YOwS
+4P7e0JwxvZNK9qgiytah6wpn+aQ7L/29zqMbS3ko2hLsBbmJktO4HLFNLnNfIN9kHDdt

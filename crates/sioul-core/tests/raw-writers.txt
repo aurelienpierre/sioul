@@ -748,6 +748,9 @@ sioul-core/src/persons.rs	save	1	crate::files::remove_file(&fresh)
 
 # sioul-core/src/smime.rs: others' certificates: no item.
 sioul-core/src/smime.rs	remove_at	1	crate::files::remove_file(root.join(format!("{}.toml", fingerprint.to_ascii_lowercase())))
+# sioul-core/src/smime/own.rs: your S/MIME certificates and their passphrases' copies: no item.
+sioul-core/src/smime/own.rs	remove_at	1	crate::files::rename(root.join(&name), aside.join(&name))
+sioul-core/src/smime/own.rs	keep_passphrase_copy	1	crate::files::write(&path, passphrase)
 # sioul-core/src/pgp.rs: OpenPGP keys and their copies: no item.
 sioul-core/src/pgp.rs	keep_others_for_their_addresses_at	1	crate::filelock::replace(mark, text.as_bytes())
 sioul-core/src/pgp.rs	write_key	1	crate::files::remove_file(&temporary)

@@ -31,12 +31,12 @@ fn looks_protected(raw: &[u8]) -> bool {
 /// security key".
 ///
 /// Signed with a certificate (S/MIME): checked with the authorities and the certificates
-/// known here, nothing asked of the network.
+/// known here, nothing asked of the network. Encrypted to one: opened with yours.
 pub(crate) fn open(raw: &[u8]) -> Option<(Option<Vec<u8>>, PgpView)> {
     if smime::looks_protected(raw)
-        && let Some((opened, seen)) = smime::open(raw, &smime::Certificates::load())
+        && let Some((opened, seen)) = smime::open_with(raw, &smime::Certificates::load(), &smime::own::load(), &secret::smime_passphrase)
     {
-        return Some((opened, PgpView { encrypted: seen.encrypted, opened: !seen.encrypted, smime: Some(seen), ..PgpView::default() }));
+        return Some((opened, PgpView { encrypted: seen.encrypted, opened: seen.encrypted && opened.is_some(), smime: Some(seen), ..PgpView::default() }));
     }
     if !looks_protected(raw) {
         return None;
@@ -316,7 +316,7 @@ struct KeysView {
     /// another computer read: a line each, and "Use a security key", rather
     /// than "Make a key for" (review of 19 October 2026, N4).
     read_here: Vec<String>,
-    /// Others' S/MIME certificates kept here, and the authorities you chose.
+    /// Your S/MIME certificates, then others' kept here, and the authorities you chose.
     certificates: Vec<view::CertificateView>,
 }
 
@@ -327,19 +327,61 @@ fn certificates_view() -> Vec<view::CertificateView> {
         if kept.role == smime::Role::Authority {
             lines.insert(0, tr().text("smime-is-authority", None));
         }
-        view::CertificateView { fingerprint: kept.certificate.fingerprint.clone(), holder: kept.certificate.holder(), lines, kept: true }
+        view::CertificateView { fingerprint: kept.certificate.fingerprint.clone(), holder: kept.certificate.holder(), lines, kept: true, yours: false }
     };
-    smime::list().into_iter().map(said).collect()
+    let yours = |own: smime::own::Own| {
+        let mut lines = view::certificate_lines(&own.certificate, None, &own.since, tr());
+        lines.insert(0, tr().text("smime-yours", None));
+        view::CertificateView { fingerprint: own.certificate.fingerprint.clone(), holder: own.certificate.holder(), lines, kept: true, yours: true }
+    };
+    smime::own::load().into_iter().map(yours).chain(smime::list().into_iter().map(said)).collect()
 }
 
-/// Keeps the certificates of a file you chose; the line that says whose.
-pub(crate) fn import_certificates(url: &str) -> Result<String, String> {
-    let nothing = || tr().text("smime-import-nothing", None);
-    let chosen = crate::chosen::take(url)?;
-    let bytes = crate::files::read(chosen.path()).map_err(|e| format!("{}: {e}", chosen.path().display()))?;
+/// What came of a certificate's file: the line that says whose were kept, or the problem;
+/// `ask`: it holds a key and its password is wanted, or was another one.
+#[derive(Default)]
+pub(crate) struct CertificateFile {
+    pub said: String,
+    pub problem: String,
+    pub ask: bool,
+}
+
+/// Keeps the certificates of a file you chose. A `.p12` file is opened with `password`, used
+/// here and dropped; its key is then locked with a passphrase of Sioul's, kept in the keyring.
+pub(crate) fn import_certificates(url: &str, password: &str) -> CertificateFile {
+    use smime::own::Refused;
+    let problem = |problem: String| CertificateFile { problem, ..CertificateFile::default() };
+    let kept = |kept: &[smime::Certificate]| CertificateFile { said: say("smime-imported", &[("names", kept.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", "))]), ..CertificateFile::default() };
+    let chosen = match crate::chosen::take(url) {
+        Ok(chosen) => chosen,
+        Err(e) => return problem(e),
+    };
+    let bytes = match crate::files::read(chosen.path()) {
+        Ok(bytes) => bytes,
+        Err(e) => return problem(format!("{}: {e}", chosen.path().display())),
+    };
     drop(chosen);
-    let kept = smime::import(&bytes).map_err(|_| nothing())?;
-    Ok(say("smime-imported", &[("names", kept.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", "))]))
+    if !smime::own::looks_p12(&bytes) {
+        return smime::import(&bytes).map_or_else(|_| problem(tr().text("smime-import-nothing", None)), |found| kept(&found));
+    }
+    let mut lock = |fingerprint: &str| {
+        let passphrase = pgp::new_passphrase()?;
+        secret::save_smime_passphrase(fingerprint, &passphrase).map_err(|e| e.to_string())?;
+        Ok(passphrase)
+    };
+    match smime::own::import(&bytes, password, &mut lock) {
+        Ok(found) => kept(&found),
+        // The first try, without a password: it is asked, nothing went wrong.
+        Err(Refused::Password) => CertificateFile { problem: if password.is_empty() { String::new() } else { tr().text("smime-import-wrong-password", None) }, ask: true, ..CertificateFile::default() },
+        Err(Refused::NoCertificate) => problem(tr().text("smime-import-nothing", None)),
+        Err(Refused::Unread) => problem(tr().text("smime-import-unread", None)),
+        Err(Refused::NotKept) => problem(tr().text("smime-import-not-kept", None)),
+    }
+}
+
+/// Stops keeping a certificate; one of yours is set aside, never deleted.
+pub(crate) fn forget_certificate(fingerprint: &str) -> Result<(), String> {
+    if smime::own::load().iter().any(|own| own.certificate.fingerprint == fingerprint) { smime::own::remove(fingerprint) } else { smime::remove(fingerprint) }
 }
 
 /// Your addresses Accounts offers "Make a key for", and those it offers to

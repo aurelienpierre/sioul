@@ -314,13 +314,10 @@ Item {
         id: smimePicker
 
         title: page.sioul.text("smime-import")
-        nameFilters: [page.sioul.text("smime-import-files") + " (*.crt *.cer *.pem *.der *.p7c *.p7b)", page.sioul.text("ui-all-files") + " (*)"]
+        nameFilters: [page.sioul.text("smime-import-files") + " (*.p12 *.pfx *.crt *.cer *.pem *.der *.p7c *.p7b)", page.sioul.text("ui-all-files") + " (*)"]
         onAccepted: {
-            page.smimeReading = true
-            page.actsOff.act("smime-import", { url: smimePicker.selectedFile.toString() }, () => "{}", answer => {
-                page.smimeReading = false
-                page.smimeProblem = answer.problem || ""
-            })
+            page.smimeProblem = ""
+            page.importCertificate(smimePicker.selectedFile.toString(), "")
         }
     }
 
@@ -360,7 +357,19 @@ Item {
     property bool othersShown: false
     // An S/MIME certificate's file being read, and what went wrong with it.
     property bool smimeReading: false
+    // A file whose password is wanted (a .p12, with its key): its address.
+    property string smimeAsking: ""
     property string smimeProblem: ""
+
+    // A certificate's file read and kept, off the window's thread; its password asked when it has one.
+    function importCertificate(url, password) {
+        page.smimeReading = true
+        page.actsOff.act("smime-import", { url: url, password: password }, () => "{}", answer => {
+            page.smimeReading = false
+            page.smimeProblem = answer.problem || ""
+            page.smimeAsking = answer.ask ? url : ""
+        })
+    }
     property string importing: ""
     // A key's file being read off the window's thread (`actOff` "pgp-import"): its button waits.
     property bool keyReading: false
@@ -389,7 +398,7 @@ Item {
 
     // Let go after a while unseen (PageKeeper.qml): never while a security key is being set up,
     // a key imported, looked for or sent, or an account removed; made again, at the same tab.
-    readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
+    readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.smimeAsking !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
     function keptState() {
         return { tab: tabs.currentIndex, others: page.othersShown, list: yoursKept.place() }
     }
@@ -2054,6 +2063,43 @@ Item {
                                             theme: page.theme
                                             title: modelData.holder
                                             certificates: [modelData]
+                                        }
+                                    }
+                                    Label {
+                                        visible: page.smimeAsking !== ""
+                                        Layout.fillWidth: true
+                                        text: page.sioul.text("smime-import-asks")
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.muted
+                                    }
+                                    RowLayout {
+                                        visible: page.smimeAsking !== ""
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        PasswordField {
+                                            id: smimePassword
+
+                                            objectName: "smimePassword"
+                                            Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            placeholderText: page.sioul.text("smime-import-password")
+                                            onAccepted: smimeImportNow.clicked()
+                                        }
+                                        Button {
+                                            id: smimeImportNow
+
+                                            objectName: "smimeImportNow"
+                                            enabled: !page.smimeReading
+                                            text: page.sioul.text(page.smimeReading ? "import-reading" : "ui-import")
+                                            onClicked: {
+                                                if (page.smimeReading)
+                                                    return
+                                                const password = smimePassword.text
+                                                smimePassword.text = ""
+                                                page.importCertificate(page.smimeAsking, password)
+                                            }
                                         }
                                     }
                                     Button {

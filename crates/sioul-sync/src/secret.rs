@@ -431,6 +431,42 @@ fn copy_once(fingerprint: &str, passphrase: &str) {
     }
 }
 
+fn smime_user(fingerprint: &str) -> String {
+    format!("S/MIME certificate {fingerprint}")
+}
+
+/// The passphrase of the key of your S/MIME certificate `fingerprint`, as [`pgp_passphrase`]:
+/// the keyring's, else the copy sealed beside the key.
+pub fn smime_passphrase(fingerprint: &str) -> Option<String> {
+    if cfg!(test) || testing() {
+        return None;
+    }
+    match read_password(&smime_user(fingerprint)) {
+        Ok(passphrase) => Some(passphrase),
+        Err(e) => {
+            let copy = sioul_core::smime::own::passphrase_copy(fingerprint);
+            if copy.is_none() && !matches!(e, keyring::Error::NoEntry) {
+                eprintln!("sioul: the keyring did not give an S/MIME key's passphrase now ({e}): asked again at the next reading");
+            }
+            copy
+        }
+    }
+}
+
+/// Keeps the passphrase of your S/MIME certificate's key in the keyring, and its copy beside
+/// the key on a sealed profile.
+pub fn save_smime_passphrase(fingerprint: &str, passphrase: &str) -> Result<(), SyncError> {
+    if testing() {
+        return Ok(());
+    }
+    if let Err(e) = sioul_core::smime::own::keep_passphrase_copy(fingerprint, passphrase) {
+        eprintln!("sioul: the copy of an S/MIME key's passphrase was not kept beside it ({e}); the keyring keeps it");
+    }
+    let entry = Entry::new(SERVICE, &smime_user(fingerprint)).map_err(|e| SyncError::Keyring(e.to_string()))?;
+    let passphrase = passphrase.to_string();
+    guarded_write(move || entry.set_password(&passphrase).map_err(|e| SyncError::Keyring(e.to_string())))
+}
+
 /// In a test build with `SIOUL_TEST_PASSWORD`, the passphrase every key gets
 /// (the keyring is left alone); None in Sioul's builds.
 pub fn test_passphrase() -> Option<String> {
