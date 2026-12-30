@@ -242,7 +242,7 @@ CardFrame {
     property bool freeing: false
     // « Libère autre chose » finds an appointment too: « Avant un rendez-vous » is no line of
     // its own (creation design §3).
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "needs", "stepOf", "meal"]
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "needs", "pay", "stepOf", "meal"]
     // The pairing's mark of a task's appointment (`pairs::APPOINTMENT`), held on a new task.
     readonly property string appointmentRel: "tag:aurelienpierre.com,2026:sioul/rel/appointment"
 
@@ -419,6 +419,9 @@ CardFrame {
         // « Ce qu'il faut » (shared supplies B4): shown on a task that needs something, or gathers.
         case "needs":
             return (e.supplies_needed || []).length > 0 || e.gathers === true
+        // « À payer » (docs/tasks.md): shown on a task that asks some money.
+        case "pay":
+            return (e.to_pay || []).length > 0
         case "appointment":
             return !!panel.detail.appointment
         case "stepOf":
@@ -3887,6 +3890,34 @@ CardFrame {
                 editable: panel.canEdit
                 value: (panel.edit.supplies_needed || []).map(n => (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
                 onEdited: value => panel.change("supplies_needed", value)
+            }
+        }
+    }
+    // What there is to pay (« À payer »): a line a sum, typed in one go.
+    Loader {
+        objectName: "taskPays"
+        active: panel.sectionsOn && panel.edit !== null && panel.shows("pay")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("pay-section")
+                }
+                PayLines {
+                    Layout.fillWidth: true
+                    opacity: panel.keeps("pay") ? 1 : 0.45
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    // A Google Tasks list keeps none of Sioul's lines.
+                    editable: panel.canEdit && panel.keeps("pay")
+                    value: panel.edit !== null ? panel.edit.to_pay || [] : []
+                    onEdited: value => panel.change("to_pay", value)
+                }
             }
         }
     }

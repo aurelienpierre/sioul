@@ -512,6 +512,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     // What it needs (« Ce qu'il faut », shared supplies B4), each as its line says it: its own
     // lines, else the person's own file's for an event that may not be written.
     card["needs"] = serde_json::json!(sioul_core::supplyneeds::event_needs(&o.uid, &text, &sioul_core::own_time::current()).iter().map(sioul_core::supplyneeds::Need::text).collect::<Vec<_>>());
+    // What there is to pay (« À payer », `pay`): its own, else the person's own file's.
+    card["to_pay"] = serde_json::json!(o.to_pay);
     // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
     // whose hours fall in one, said once on its card (nothing answered by itself).
     card["for_you"] = serde_json::json!(o.for_you);
@@ -2325,7 +2327,20 @@ fn head_frames(items: &[timeline::Item], plan: Option<&work::PlanShown>, occurre
     // line names none), for its second sentence in work and admin time.
     let to_sunday = 8 - i64::from(today.weekday().to_monday_one_offset());
     let dates = crate::dated::items(known, occurrences, None, today, to_sunday, now, &errand_in(known));
-    let inputs = timeline::HeadInputs { now: now.timestamp().as_second(), next_midnight: next_start, moments: &moments, today: &today_items, tomorrow: &tomorrow_items, nights: &nights, dates: &dates, first_hour: load_config().agenda.day_start, zone: &zone, tr: tr() };
+    // What there is to pay today and tomorrow, a task named as the timeline names it.
+    let sums = |list: &[timeline::Item], events: &[Occurrence], day: jiff::civil::Date| {
+        let laid = |uid: &str| list.iter().any(|item| matches!(item.kind, timeline::Kind::Block | timeline::Kind::Step) && item.owner == uid);
+        // Named by its own line that day; a task with none, by its title, but an errand's or one hidden now.
+        let titled = |uid: &str, title: &str| {
+            let line = list.iter().find(|item| item.owner == uid || matches!(&item.source, timeline::Source::Calendar { uid: event, .. } if event == uid));
+            let kept = || hidden(uid) || known.iter().any(|t| t.uid == uid && !t.errand.is_empty());
+            line.map_or_else(|| if kept() { String::new() } else { title.to_string() }, |item| item.title.clone())
+        };
+        let events: Vec<Occurrence> = events.iter().filter(|o| !filtered.contains(&timeline::collection_of(&o.key))).cloned().collect();
+        sioul_core::pay::of_day(&events, known, &laid, &titled, day, &zone)
+    };
+    let (pay_today, pay_tomorrow) = (sums(&today_items, occurrences, today), sums(&tomorrow_items, &tomorrow_events, tomorrow));
+    let inputs = timeline::HeadInputs { now: now.timestamp().as_second(), next_midnight: next_start, moments: &moments, today: &today_items, tomorrow: &tomorrow_items, nights: &nights, dates: &dates, first_hour: load_config().agenda.day_start, pay_today: &pay_today, pay_tomorrow: &pay_tomorrow, zone: &zone, tr: tr() };
     timeline::head_line(&inputs)
 }
 

@@ -1359,6 +1359,30 @@ pub(crate) fn set_event_needs(qt: &QtThread, shared: &Arc<Shared>, key: &str, ne
     Ok(())
 }
 
+/// What there is to pay for an event set from its card (« À payer »,
+/// `pay`), where its needs are kept (`categories_home`); said with Undo.
+pub(crate) fn set_event_pays(qt: &QtThread, shared: &Arc<Shared>, key: &str, pays: &[sioul_core::pay::Pay]) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    let home = categories_home(&path, &text);
+    let own = sioul_core::own_time::default_path();
+    let uid = uid_of(&text).unwrap_or_default();
+    let before = sioul_core::pay::event_pays(&uid, &text, &sioul_core::own_time::current());
+    if !sioul_core::pay::set_event_pays(&path, home, &own, pays, &jiff::Timestamp::now())? {
+        return Ok(());
+    }
+    let accounts: Vec<String> = if home == sioul_core::event_categories::Home::Event { account_of(&path).into_iter().collect() } else { Vec::new() };
+    mail::offer_back(qt, shared, tr().text("event-saved", None), {
+        let accounts = accounts.clone();
+        move |qt, shared| match sioul_core::pay::set_event_pays(&path, home, &sioul_core::own_time::default_path(), &before, &jiff::Timestamp::now()) {
+            Ok(_) => undone(qt, shared, &accounts),
+            Err(problem) => problem,
+        }
+    });
+    let _ = undone(qt, shared, &accounts);
+    Ok(())
+}
+
 /// An event's categories set from its card, where they are kept
 /// (`categories_home`), said with Undo.
 pub(crate) fn set_event_categories(qt: &QtThread, shared: &Arc<Shared>, key: &str, categories: &[String]) -> Result<(), String> {

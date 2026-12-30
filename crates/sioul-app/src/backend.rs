@@ -1690,6 +1690,14 @@ pub mod qobject {
         #[qinvokable]
         fn prepare_supplies_as(self: Pin<&mut Sioul>, order: &QString) -> QString;
 
+        /// A sum to pay as typed (« 2,10 € bus ») read as JSON (`pay::Pay`); "" when it says no sum.
+        #[qinvokable]
+        fn pay_typed(self: &Sioul, text: &QString) -> QString;
+
+        /// A sum to pay (JSON, `pay::Pay`) as its line shows it; "" for none.
+        #[qinvokable]
+        fn pay_text(self: &Sioul, pay: &QString) -> QString;
+
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
         /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
@@ -10714,6 +10722,14 @@ impl qobject::Sioul {
 
     fn prepare_supplies(self: Pin<&mut Self>, uris: &QString, what: &QString) -> QString {
         QString::from(&work::prepare_supplies(&self.qt_thread(), &self.shared(), &uris.to_string(), &what.to_string()))
+    }
+
+    fn pay_typed(&self, text: &QString) -> QString {
+        QString::from(&sioul_core::pay::parse(&text.to_string()).map(|pay| json(&pay)).unwrap_or_default())
+    }
+
+    fn pay_text(&self, pay: &QString) -> QString {
+        QString::from(&serde_json::from_str::<sioul_core::pay::Pay>(&pay.to_string()).map(|pay| pay.text(tr())).unwrap_or_default())
     }
 
     fn tick_need(self: Pin<&mut Self>, uid: &QString, name: &QString, on: bool) -> QString {

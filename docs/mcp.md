@@ -180,6 +180,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. `by` as for `supplies`. | uses |
 | `used_said` | read only | Noted with `supplies_used`. | uses |
 | `supplies_needed` | read and written | What it needs (« Ce qu'il faut », shared supplies B1): `[{name, quantity, unit}]`, its `RESOURCES` lines; given, it replaces them, `[]` empties them; a unit other than mg, g, kg, ml, cl, l or "" refused. On an event too: in the event where it may be written, else the person's own file (`own_time`), never a meeting with others. | uses |
+| `to_pay` | read and written | What there is to pay for it (« À payer »): `[{amount, about, means, words, currency}]`, its `X-SIOUL-PAY` lines; `amount` in units, above 0; `means` `cash`, `card` or "" (unsaid); `currency` ISO 4217, EUR when left out. Given, it replaces them, `[]` empties them; anything else refused, with nothing written. On an event too: in the event where it may be written, else the person's own file (`own_time`), never a meeting with others. Nothing is masked. | money |
 | `gathers` | read and written | It gathers what the things it is before need (« Les courses »): the concept `…/supplies/gathers`. | uses |
 | `brings` | read and written | A list to bring (« La liste à emporter »): the concept `…/supplies/brings`; its checklist follows what the things it is before need and what people have (preset `bring-list-follows`, rules phase 21). `prepare_supplies` with `what: bring` sets it. | uses |
 | `supplies_held` | read and written | What each person has, in a task that gathers: `[{by, who, name, quantity, unit, bought, since}]`, one per person and thing (`X-SIOUL-HAS`); each given replaces that person's word on that thing, stamped now without `since`; `by` left out is the person; another person's may be written, the later word winning. | uses |
@@ -268,9 +269,11 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. | identity |
 | `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it. | where |
 | `supplies_needed` | read and written | What it needs (RESOURCES); for an event that may not be written, kept in the person's own file (own-time.toml). | uses |
+| `to_pay` | read and written | What there is to pay for it, as a task's; for an event that may not be written, kept in the person's own file (own-time.toml). | money |
 | `way` | read and written | A journey's way (X-SIOUL-WAY): its id, "" unsaid. | where |
 | `driver` | read and written | Who drives a journey, as the form sets it. | where |
 | `own_needs` | read only | What it needs in the person's own words (own-time.toml), for an event that may not be written; written through supplies_needed. | uses |
+| `own_pays` | read only | What there is to pay in the person's own file (own-time.toml), for an event that may not be written; written through to_pay. | money |
 
 #### An external invoice's fields
 

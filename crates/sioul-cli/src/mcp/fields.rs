@@ -545,6 +545,21 @@ pub(super) fn needs_given(value: &Value) -> Result<Vec<sioul_core::supplyneeds::
     given.iter().map(|n| n.cleaned().filter(|c| n.quantity.is_none_or(|q| q >= sioul_core::supplies::Qty::ZERO) && (c.unit == n.unit.trim().to_lowercase() || n.unit.trim().is_empty())).ok_or_else(|| format!("{shape} Not “{}”.", one_line(&n.text())))).collect()
 }
 
+/// Sums to pay as given (`to_pay`), made plain; one with no amount above
+/// zero, or a means or a currency Sioul does not know, refused before
+/// anything is written; null for none.
+pub(super) fn pays_given(value: &Value) -> Result<Vec<sioul_core::pay::Pay>, String> {
+    let shape = "“to_pay” is a list of {amount, about, means, words, currency}: an amount in units above 0 (2.1), about true or false, means cash, card or \"\" (unsaid), a few words, a currency of three letters (EUR when left out).";
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let given: Vec<sioul_core::pay::Pay> = serde_json::from_value(value.clone()).map_err(|e| format!("{shape} {e}"))?;
+    if given.len() > sioul_core::pay::SUMS_MOST {
+        return Err(format!("{shape} At most {} of them.", sioul_core::pay::SUMS_MOST));
+    }
+    given.iter().map(|p| p.cleaned().ok_or_else(|| format!("{shape} Not {}.", one_line(&json!(p).to_string())))).collect()
+}
+
 /// What people have, as given (`supplies_held`): {by, who, name, quantity,
 /// unit, bought, since} each; `by` left out is the person (`me`).
 pub(super) fn held_given(value: &Value, me: &str) -> Result<Vec<sioul_core::supplyneeds::Held>, String> {
@@ -748,6 +763,10 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
             // What it needs, made plain and checked here; written by the form's own path.
             "supplies_needed" => {
                 patch.insert(key.clone(), json!(needs_given(value)?));
+            }
+            // What there is to pay, the same.
+            "to_pay" => {
+                patch.insert(key.clone(), json!(pays_given(value)?));
             }
             // What each person has (shared supplies B3): each line that person's word on that thing.
             "supplies_held" => {
@@ -1306,6 +1325,9 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             "categories" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).0),
             // What it needs: the person's own file's for it, else its own lines (`supplyneeds::event_needs`).
             "supplies_needed" => json!(sioul_core::supplyneeds::event_needs(&found.uid, &found.text, &sioul_core::own_time::current())),
+            // What there is to pay, the same; the person's own file's alone beside it.
+            "to_pay" => json!(sioul_core::pay::event_pays(&found.uid, &found.text, &sioul_core::own_time::current())),
+            "own_pays" => json!(sioul_core::own_time::current().events.get(&found.uid).map(sioul_core::own_time::Own::to_pay).unwrap_or_default()),
             "categories_from" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).1.map_or("", sioul_core::event_categories::Home::word)),
             // The person's own word for it (`own_time::Own::area`, 16u), else its agenda's.
             "area" => json!(event_area(s, found).0),
@@ -1375,6 +1397,8 @@ pub(super) struct EventAsked {
     pub driver: Option<Option<sioul_core::holders::Holder>>,
     /// What it needs (`supplies_needed`), in its main event: [] empties them.
     pub needs: Option<Vec<sioul_core::supplyneeds::Need>>,
+    /// What there is to pay (`to_pay`), in its main event: [] empties it.
+    pub to_pay: Option<Vec<sioul_core::pay::Pay>>,
 }
 
 /// An event's `before` as given: tasks the agent may see and change, by
@@ -1476,6 +1500,10 @@ impl EventAsked {
             Some(needs) => sioul_core::supplyneeds::with_needs(&text, needs, &jiff::Timestamp::now()).ok_or("This event's file does not read.")?,
             None => text,
         };
+        let text = match &self.to_pay {
+            Some(pays) => sioul_core::pay::with_pays(&text, pays, &jiff::Timestamp::now()).ok_or("This event's file does not read.")?,
+            None => text,
+        };
         let text = match &self.status {
             Some(status) if !status.is_empty() => agenda::with_status(&text, status).ok_or("This event's file does not read.")?,
             Some(_) => agenda::remove_lines(&text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
@@ -1489,13 +1517,13 @@ impl EventAsked {
 
     /// Whether it asks anything.
     pub(super) fn is_empty(&self) -> bool {
-        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none() && self.driver.is_none() && self.needs.is_none()
+        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none() && self.driver.is_none() && self.needs.is_none() && self.to_pay.is_none()
     }
 }
 
 /// The fields of a meeting with others that the person's own file holds
 /// (`own_time`), never the meeting's: the only ones written for one.
-pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you", "categories", "supplies_needed"];
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you", "categories", "supplies_needed", "to_pay"];
 
 /// The fields of an event written through an argument of their own.
 const EVENT_ARGUMENTS: &[&str] = &["calendar"];
@@ -1535,6 +1563,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             }
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
             "supplies_needed" => asked.needs = Some(needs_given(value)?),
+            "to_pay" => asked.to_pay = Some(pays_given(value)?),
             "area" => asked.area = Some(area_given(value)?),
             // A new event's self-care or chore; one that repeats says it for one time, once made.
             // Unsaid ("" or null) passes on either kind (review 38 R38-1): only a word is refused.

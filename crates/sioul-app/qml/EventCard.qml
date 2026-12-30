@@ -1801,6 +1801,35 @@ CardFrame {
         }
     }
 
+    // What there is to pay (« À payer »), as what it needs: shown on an event that has some, or chosen in « + ».
+    Loader {
+        objectName: "eventPays"
+        active: card.there && !card.isTask && !card.making && ((card.event.to_pay || []).length > 0 || card.added.pay === true)
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 2
+
+                DetailHead {
+                    theme: card.theme
+                    text: card.sioul.text("pay-section")
+                }
+                PayLines {
+                    objectName: "eventPayLines"
+                    Layout.fillWidth: true
+                    sioul: card.sioul
+                    theme: card.theme
+                    // The person's own: in the event, or their own file for one that may not be written.
+                    editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
+                    value: card.there ? card.event.to_pay || [] : []
+                    onEdited: value => card.change({ field: "pay", value: value }, { to_pay: value })
+                }
+            }
+        }
+    }
+
     // The details it has, each under its heading: getting there, what to bring, coming back.
     ColumnLayout {
         visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0)
@@ -2889,6 +2918,13 @@ CardFrame {
                     offered: card.there && !card.isTask && !card.shows("needs") && (card.event.needs || []).length === 0
                     text: card.sioul.text("needs-section")
                     onTriggered: card.add("needs")
+                }
+                // « À payer »: a line a sum, beside the time kept around it.
+                Add {
+                    objectName: "eventAdd:pay"
+                    offered: card.there && !card.isTask && card.added.pay !== true && (card.event.to_pay || []).length === 0
+                    text: card.sioul.text("pay-section")
+                    onTriggered: card.add("pay")
                 }
                 Add {
                     objectName: "eventAdd:margins"

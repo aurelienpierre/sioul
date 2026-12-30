@@ -122,6 +122,10 @@ pub struct Occurrence {
     /// changed occurrence's own, else its series'.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<crate::ownremind::Own>,
+    /// What there is to pay for it (« À payer », `pay`): a changed occurrence's
+    /// own, else its series'; the person's own file's, over both.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub to_pay: Vec<crate::pay::Pay>,
     /// Which time of its series it is (`Turn::rid`), for a repeating event alone; "" otherwise.
     #[serde(skip)]
     pub rid: String,
@@ -894,6 +898,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
                 remind: remind_of(&ical, component),
                 remind_rings: own_reminders_of(&ical, component).0,
                 also: own_reminders_of(&ical, component).1,
+                to_pay: pays_of(&ical, component),
                 for_you: crate::for_you::marked(&text_of(component, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
                 with_others,
                 organized,
@@ -2266,6 +2271,24 @@ fn own_reminders_of(ical: &ICalendar, component: &ICalendarComponent) -> (bool, 
     };
     let own = read(component);
     if own.0 || !own.1.is_empty() || component.property(&ICalendarProperty::RecurrenceId).is_none() {
+        return own;
+    }
+    ical.components
+        .iter()
+        .find(|c| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none() && c.uid() == component.uid())
+        .map(read)
+        .unwrap_or_default()
+}
+
+/// What there is to pay for it (`pay::PAY`), a changed occurrence's own, else its series'.
+fn pays_of(ical: &ICalendar, component: &ICalendarComponent) -> Vec<crate::pay::Pay> {
+    let pay = ICalendarProperty::Other(crate::pay::PAY.to_string());
+    let read = |c: &ICalendarComponent| -> Vec<crate::pay::Pay> {
+        let param = |e: &calcard::icalendar::ICalendarEntry, key: &str| e.params.iter().find(|p| matches!(&p.name, ICalendarParameterName::Other(n) if n.eq_ignore_ascii_case(key))).and_then(|p| p.value.as_text()).map(str::to_string).unwrap_or_default();
+        c.entries.iter().filter(|e| e.name == pay).filter_map(|e| crate::pay::read(e.values.first().and_then(ICalendarValue::as_text).unwrap_or_default(), &|key| param(e, key))).collect()
+    };
+    let own = read(component);
+    if !own.is_empty() || component.property(&ICalendarProperty::RecurrenceId).is_none() {
         return own;
     }
     ical.components
@@ -4098,6 +4121,11 @@ pub struct EventRef {
     /// with the events by `links::Loaded::read`, off the window's thread, so
     /// that a card reads no file (review 27 R27-8); empty for none.
     pub own_needs: Vec<crate::supplyneeds::Need>,
+    /// What there is to pay for it (« À payer », `pay::PAY`), as its own file says it.
+    pub to_pay: Vec<crate::pay::Pay>,
+    /// The same in the person's own file, for an event that may not be
+    /// written; read as `own_needs`; empty for none.
+    pub own_pays: Vec<crate::pay::Pay>,
     /// Its guests' addresses (ATTENDEE), the organizer aside.
     pub guests: Vec<String>,
     /// The addresses of the cards it is with (`CONTACT;ALTREP=…`, RFC 5545
@@ -4142,6 +4170,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
             "DESCRIPTION" => found.notes = lines::unescape(lines::value(line).trim()),
             "CATEGORIES" => found.categories.extend(crate::tasks::split_list(lines::value(line))),
             crate::supplyneeds::RESOURCES => found.needs.extend(crate::supplyneeds::of_value(lines::value(line))),
+            crate::pay::PAY => found.to_pay.extend(crate::pay::of_line(line)),
             "LINK" => found.links.push(crate::tasks::link_of(line)),
             "RELATED-TO" => found.related.push(crate::tasks::relation_of(line)),
             "REFID" => found.projects.push(lines::unescape(lines::value(line).trim())),

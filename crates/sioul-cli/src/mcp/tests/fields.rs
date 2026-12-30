@@ -269,6 +269,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "supplies": [{ "id": "stamps", "quantity": 1, "by": "kim@example.net" }],
         // What it needs, and whether it gathers what the things it is before need (shared supplies B1, B3).
         "supplies_needed": [{ "name": "Enveloppes", "quantity": 3 }, { "name": "Encre", "quantity": 50, "unit": "ml" }],
+        // What there is to pay for it.
+        "to_pay": [{ "amount": 2.1, "about": false, "means": "cash", "words": "bus", "currency": "EUR" }],
         "gathers": true,
         // A list to bring, which the preset `bring-list-follows` keeps up (shared supplies B5).
         "brings": true,
@@ -581,6 +583,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "projects": [],
         // What it needs (shared supplies B1): its RESOURCES lines.
         "supplies_needed": [{ "name": "Partitions", "quantity": 2 }, { "name": "Thé", "quantity": null }],
+        "to_pay": [{ "amount": 6.0, "about": true, "means": "", "words": "programme", "currency": "CHF" }],
         "calendar": format!("local/{}", other.id),
     });
     let changed = changed.as_object().unwrap().clone();

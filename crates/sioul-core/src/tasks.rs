@@ -1055,6 +1055,8 @@ pub struct Task {
     pub resupply_by: String,
     /// What it needs (« Ce qu'il faut », `supplyneeds::RESOURCES`): a name, a quantity, a unit each.
     pub supplies_needed: Vec<crate::supplyneeds::Need>,
+    /// What there is to pay for it (« À payer », `pay::PAY`), a line each.
+    pub to_pay: Vec<crate::pay::Pay>,
     /// It gathers what the things it comes before need (« Les courses »,
     /// `supplyneeds::GATHERS_CONCEPT`).
     pub gathers: bool,
@@ -1607,6 +1609,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.supplies_used.extend(crate::supplies::use_of(line));
             }
             crate::supplyneeds::RESOURCES => task.supplies_needed.extend(crate::supplyneeds::of_value(value)),
+            crate::pay::PAY => task.to_pay.extend(crate::pay::of_line(line)),
             crate::supplyneeds::HAS => task.supplies_held.extend(crate::supplyneeds::held_of(line)),
             crate::supplies::TURN_USED => {
                 task.turn_used_at = lines::param(line, crate::supplies::TURN_AT).and_then(|at| jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", at.trim()).ok()).and_then(|d| d.to_zoned(TimeZone::UTC).ok()).map(|z| z.timestamp().as_second());
@@ -1944,6 +1947,11 @@ pub struct TaskEdit {
     /// "kg", "ml", "cl", "l" or "" (a count). Given, the list replaces its needs.
     #[serde(default)]
     pub supplies_needed: Vec<crate::supplyneeds::Need>,
+    /// What there is to pay for it (« À payer », `pay`), a line each: {amount,
+    /// about, means ("cash", "card", "" unsaid), words, currency}. Given, the
+    /// list replaces its sums.
+    #[serde(default)]
+    pub to_pay: Vec<crate::pay::Pay>,
     /// It gathers what the things it comes before need (« Les courses »):
     /// the sum of their needs, and what each person has, on its card.
     #[serde(default)]
@@ -2073,6 +2081,7 @@ impl TaskEdit {
             sort_order: None,
             supplies: task.supplies.clone(),
             supplies_needed: task.supplies_needed.clone(),
+            to_pay: task.to_pay.clone(),
             gathers: task.gathers,
             brings: task.brings,
             // No mark: none to keep (`None`), so that a task without one reads back as written.
@@ -2134,6 +2143,7 @@ impl TaskEdit {
             rhythm: if self.rhythm == Rhythm::WhenWanted { Rhythm::WhenWanted } else if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity, by: crate::supplies::owner_of(&u.by) }).collect()),
             supplies_needed: self.supplies_needed.iter().filter_map(crate::supplyneeds::Need::cleaned).collect(),
+            to_pay: crate::pay::all_cleaned(&self.to_pay),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
             also_remind: self.also_remind.as_ref().map(|list| list.iter().filter_map(|own| own.bounded()).collect()),
@@ -2636,6 +2646,7 @@ struct Changed {
     estimate_long: bool,
     supplies: bool,
     needs: bool,
+    to_pay: bool,
     gathers: bool,
     brings: bool,
     errand: bool,
@@ -2677,6 +2688,7 @@ impl Changed {
             estimate_long: old.estimate_long != new.estimate_long,
             supplies: old.supplies != new.supplies,
             needs: old.supplies_needed != new.supplies_needed,
+            to_pay: old.to_pay != new.to_pay,
             gathers: old.gathers != new.gathers,
             brings: old.brings != new.brings,
             // Left out, the mark stays (`TaskEdit::errand`).
@@ -2686,7 +2698,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, others: true, way: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, dependant: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, others: true, way: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, dependant: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, to_pay: true, gathers: true, brings: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2717,6 +2729,7 @@ impl Changed {
             SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
             crate::supplyneeds::RESOURCES => self.needs,
+            crate::pay::PAY => self.to_pay,
             crate::health::ERRAND => self.errand,
             crate::ownremind::ALSO_REMIND => self.also_remind,
             _ => false,
@@ -2864,6 +2877,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.needs {
         out.extend(edit.supplies_needed.iter().map(crate::supplyneeds::Need::line));
+    }
+    if changed.to_pay {
+        out.extend(edit.to_pay.iter().map(crate::pay::Pay::line));
     }
     if changed.gathers && edit.gathers {
         out.push(concept_line(crate::supplyneeds::GATHERS_CONCEPT));

@@ -250,6 +250,8 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Res
         "meaning" => pim::set_event_meaning(qt, shared, key, word("value"), word("rid")).map(|()| key.to_string()),
         // What it needs (« Ce qu'il faut »): each as typed, where its categories are kept.
         "needs" => pim::set_event_needs(qt, shared, key, &serde_json::from_value::<Vec<String>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),
+        // What there is to pay (« À payer »): each a `pay::Pay`, at the same place.
+        "pay" => pim::set_event_pays(qt, shared, key, &serde_json::from_value::<Vec<sioul_core::pay::Pay>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),
         "categories" => pim::set_event_categories(qt, shared, key, &serde_json::from_value::<Vec<String>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),
         "calendar" => pim::patch_event(qt, shared, key, &serde_json::Map::new(), word("value")),
         "notes" => {

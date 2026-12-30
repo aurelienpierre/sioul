@@ -790,7 +790,12 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         }
         let Some(start) = at(event.start) else { continue };
         let when = if event.all_day { tr.day(start.date()) } else { tr.date(&start, true) };
-        let place = |text: String| if event.location.is_empty() { text } else if text.is_empty() { event.location.clone() } else { format!("{text} · {}", event.location) };
+        // The money to have on you for it (« Prévoir 2,10 € en espèces (bus). »), in its own reminder.
+        let money = crate::pay::on_you(event.to_pay.iter().map(|p| (p, ""))).map(|m| m.line(tr, "pay-bring")).unwrap_or_default();
+        let place = |text: String| {
+            let said = if event.location.is_empty() { text } else if text.is_empty() { event.location.clone() } else { format!("{text} · {}", event.location) };
+            [said, money.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
+        };
         // Its own alarms: set by you or the one who invited you. The alarm's
         // offset is the event file's: too far to be a time, none.
         // Never another person's alarms.
@@ -830,10 +835,10 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                     leave.set("in", in_text(tr, ready - told));
                     leave.set("what", if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() });
                     leave.set("time", if at(told).is_some_and(|t| t.date() == start.date()) { hm(event.start) } else { tr.date(&start, true) });
-                    (tr.text("reminder-leave", Some(&leave)), said.into_iter().chain([event.location.clone()]).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n"))
+                    (tr.text("reminder-leave", Some(&leave)), said.into_iter().chain([money.clone(), event.location.clone()]).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n"))
                 }
                 // A leg moved with it, its timetable not checked: said once, here (part E).
-                None => (tr.text("reminder-before", Some(&args)), [if event.legs_doubt { format!("{margin} {}", tr.text("reminder-legs-unconfirmed", None)).trim().to_string() } else { margin }, event.location.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")),
+                None => (tr.text("reminder-before", Some(&args)), [if event.legs_doubt { format!("{margin} {}", tr.text("reminder-legs-unconfirmed", None)).trim().to_string() } else { margin }, money.clone(), event.location.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")),
             };
             out.push(Reminder {
                 key: format!("before:{}:{}", event.uid, event.start),

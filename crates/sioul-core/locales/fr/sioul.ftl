@@ -4669,7 +4669,7 @@ loss-contacts = les personnes qui y sont liées
 loss-categories = ses catégories
 loss-assigned = à qui elle est assignée
 loss-margins = le temps gardé avant et après
-loss-costs = ce qu’elle coûte et ce qu’elle apporte
+loss-costs = ce qu’elle demande et ce qu’elle apporte
 loss-place = son lieu
 loss-projects = ses propres projets
 loss-felt = comment elle s’est passée (« Comment ça s’est passé ? »)
@@ -4905,7 +4905,7 @@ sync-error-google-again = { $account } : Google demande de vous reconnecter.
 sync-error-google-testing = { $account } : Google a mis fin à la connexion au bout de sept jours, comme il le fait tant que votre projet Google est en test. Dans Google Cloud : Google Auth Platform ▸ Audience ▸ Publier l’application ; puis reconnectez-vous : elle dure ensuite.
 google-no-collections = Google ne crée pas de carnet d’adresses depuis un autre programme : créez-le sur les pages de Google. Un agenda se crée dans Agenda ⚙ ▸ Vos agendas.
 google-tasks-greyed = Google Tasks ne garde pas ceci.
-task-limited = Cette liste est sur Google Tasks : ce que Google ne garde pas est grisé (un jour de début, une durée, un projet, un type, les heures de bureau, des catégories, ce que ça coûte, la répétition, l’attente d’une autre tâche, les étapes d’étapes). Il ne garde ni l’heure d’une date ni le lien à un événement : ils ne sont pas proposés ici.
+task-limited = Cette liste est sur Google Tasks : ce que Google ne garde pas est grisé (un jour de début, une durée, un projet, un type, les heures de bureau, des catégories, ce que ça demande, ce qu’il y a à payer, la répétition, l’attente d’une autre tâche, les étapes d’étapes). Il ne garde ni l’heure d’une date ni le lien à un événement : ils ne sont pas proposés ici.
 
 # GitHub, une fois demandé : tickets et pull requests en tâches.
 set-code-group = Code
@@ -6144,7 +6144,7 @@ paper-steps-health-cover = La redemander sur votre compte ameli (ou par le formu
 time-budget-hour = D’ici { $hour } : environ { $need } d’étapes, { $room } de place.
 time-budget = Jusqu’au { $date } : environ { $need } d’étapes, { $room } de place.
 time-budget-short = Jusqu’au { $date } : environ { $need } d’étapes, { $room } de place. Demander plus de temps, ou alléger le plan ?
-task-field-energy = Ce que ça coûte
+task-field-energy = Ce que ça demande
 task-energy-usual = Comme d’habitude
 task-energy-light = Léger
 task-energy-heavy = Lourd
@@ -6153,7 +6153,7 @@ task-field-before = Avant : y aller, se préparer
 task-field-after = Après : revenir
 task-margins-hint = Gardé libre dans le plan autour, jamais compté comme une pause.
 task-rating-unsaid = —
-# Ce que ça coûte et ce que ça apporte, en tuiles (CostTiles.qml) : un nom, une jauge de 0 à 10, un mot, une question.
+# Ce que ça demande et ce que ça apporte, en tuiles (CostTiles.qml) : un nom, une jauge de 0 à 10, un mot, une question.
 tile-cognitive = Réflexion
 tile-emotional = Émotions
 tile-anxiety = Inquiétude
@@ -6193,7 +6193,7 @@ tile-proposed-kind = En pâle : comment les tâches de ce type se sont passée
 tile-proposed-both = En pâle : comment cette tâche et celles de son type se sont passées. Un appui sur une tuile ne règle que celle-là.
 # Ce qui était prévu, dit à côté d’une note ressentie (« Comment ça s’est passé ? »).
 rating-foreseen = prévu : { $value }
-# Ce que ça coûte, dès qu’un coût est noté : calculé, pas choisi (« Lourd, d’après les notes »).
+# Ce que ça demande, dès qu’un coût est noté : calculé, pas choisi (« Lourd, d’après les notes »).
 task-energy-computed = { $level }, d’après les notes
 # Les détails d’une tâche, puis son formulaire.
 ui-details = Détails
@@ -10552,7 +10552,7 @@ rules-agent-closed = Cette règle nomme un projet qui n’est pas ouvert aux age
 event-delete-with-others = Une réunion avec d’autres n’est jamais supprimée ici : son serveur l’annulerait ou la déclinerait pour eux. Répondez-y, ou supprimez-la dans son application d’agenda.
 event-change-with-others = Une réunion avec d’autres garde son heure, son titre, son lieu, ses notes et son agenda tels que son organisateur les a mis : son serveur préviendrait chaque invité d’un changement. Votre temps autour, ses coûts et votre rappel se changent ici.
 event-organizes-guests = Il vous nomme organisateur d’invités : écrit ici, votre serveur les inviterait. Les invités s’ajoutent depuis le formulaire de l’événement, qui dit d’abord qui en est prévenu.
-agent-meeting-never-written = C’est une réunion avec d’autres : Sioul ne la change pas ici, son serveur préviendrait chaque invité d’un changement. Seul votre temps autour (le temps gardé avant et après, ce qu’elle coûte et apporte, votre rappel) peut être réglé : Sioul le garde dans votre propre fichier, jamais dans la réunion.
+agent-meeting-never-written = C’est une réunion avec d’autres : Sioul ne la change pas ici, son serveur préviendrait chaque invité d’un changement. Seul votre temps autour (le temps gardé avant et après, ce qu’elle demande et apporte, votre rappel) peut être réglé : Sioul le garde dans votre propre fichier, jamais dans la réunion.
 invitation-cancel-changed = Il a changé entre-temps : rien n’a été retiré.
 invitation-cancel-refused = Cette annulation ne vient pas de l’organisateur de la réunion, ou la réunion est la vôtre : rien n’a été retiré.
 invitation-older = Votre calendrier garde une version de cette réunion au moins aussi récente que cette invitation : ses heures y restent telles quelles, votre réponse y est, et elle est envoyée.
@@ -12646,6 +12646,21 @@ supplies-moved-used = Utilisé : { $quantity }
 supplies-archive = Archiver
 supplies-unarchive = Le reprendre
 supplies-section = Stocks
+# Ce qu’il y a à payer pour une tâche ou un évènement (docs/tasks.md) : des sommes tapées d’un trait.
+pay-section = À payer
+pay-add = 2,10 € bus
+pay-means = Le moyen de paiement
+pay-means-unsaid = Non dit
+pay-means-cash = En espèces
+pay-means-card = Par carte
+pay-unread = Commencez par la somme : « 2,10 € bus ».
+# $amount : une somme avec sa devise.
+pay-about = environ { $amount }
+pay-in-cash = { $amount } en espèces
+# L’argent à avoir sur soi. $money : « 8,10 € en espèces (bus, laverie) ».
+pay-tomorrow = Demain : prévoir { $money }.
+pay-today = À prévoir aujourd’hui : { $money }.
+pay-bring = Prévoir { $money }.
 needs-section = Ce qu’il faut
 needs-add = 250 g beurre
 needs-prepare = Préparer…
@@ -12788,6 +12803,7 @@ supplies-items-used-up-hide = Cacher les épuisés
 set-supplies-compare = Comparer les prix avec
 set-supplies-compare-help = L’adresse web que « Comparer les prix » ouvre dans votre navigateur, { "{" }ean{ "}" } tenant la place de l’EAN du produit. Google Shopping par défaut ; toute boutique ou recherche qui prend un EAN dans son adresse convient.
 loss-supplies = les stocks qu’elle utilise
+loss-pay = ce qu’il y a à payer
 ## Les règles qui font une tâche de chaque courriel (docs/notes-folder.md, « Routes that make tasks »).
 routetasks-days = { $n ->
         [0] Demandée le jour où arrive le courriel, ou le jour travaillé suivant
@@ -16207,13 +16223,14 @@ task-detail-assigned = Avec quelqu’un
 task-detail-waits = Attend autre chose
 task-detail-frees = Libère autre chose
 task-detail-margins = Trajet, préparation
-task-detail-costs = Ce que ça coûte et apporte
+task-detail-costs = Ce que ça demande et apporte
 task-detail-office = Bureau ouvert, facturation
 task-detail-start = Peut commencer un jour donné
 task-detail-kind = Type de tâche
 task-detail-step-of = Étape d’une autre tâche
 task-detail-supplies = Stocks qu’elle utilise
 task-detail-needs = Ce qu’il faut
+task-detail-pay = À payer
 task-links-more = { $n ->
         [one] et une autre
        *[other] et { $count } autres

@@ -4877,7 +4877,7 @@ sync-error-google-again = { $account }: Google asks you to sign in again.
 sync-error-google-testing = { $account }: Google ended the sign-in after seven days, as it does while your Google project is in testing. In Google Cloud: Google Auth Platform ▸ Audience ▸ Publish app; then sign in again: it lasts after that.
 google-no-collections = Google makes no address book from another program: make it on Google's pages. A calendar is made in Agenda ⚙ ▸ Your agendas.
 google-tasks-greyed = Google Tasks does not keep this.
-task-limited = This list is on Google Tasks: what Google does not keep is greyed (a start day, a length, a project, a kind, office hours, categories, what it takes, repeating, waiting for another task, steps of steps). It keeps no hour on a date and no tie to an event, so neither is offered here.
+task-limited = This list is on Google Tasks: what Google does not keep is greyed (a start day, a length, a project, a kind, office hours, categories, what it takes, what there is to pay, repeating, waiting for another task, steps of steps). It keeps no hour on a date and no tie to an event, so neither is offered here.
 
 # GitHub, once asked: issues and pull requests as tasks.
 set-code-group = Code
@@ -12161,6 +12161,21 @@ supplies-moved-used = Used: { $quantity }
 supplies-archive = Archive
 supplies-unarchive = Bring it back
 supplies-section = Supplies
+# What there is to pay for a task or an event (docs/tasks.md): sums typed in one go.
+pay-section = To pay
+pay-add = 2.10 bus
+pay-means = How it is paid
+pay-means-unsaid = Not said
+pay-means-cash = In cash
+pay-means-card = By card
+pay-unread = Start with the amount: “2.10 bus”.
+# $amount: a sum with its currency.
+pay-about = about { $amount }
+pay-in-cash = { $amount } in cash
+# The money to have on you. $money: “8.10 € in cash (bus, laundromat)”.
+pay-tomorrow = Tomorrow, have on you: { $money }.
+pay-today = To have on you today: { $money }.
+pay-bring = Have on you: { $money }.
 needs-section = What it needs
 needs-add = 250 g butter
 needs-prepare = Prepare…
@@ -12303,6 +12318,7 @@ supplies-items-used-up-hide = Hide the used up
 set-supplies-compare = Compare prices with
 set-supplies-compare-help = The web address “Compare prices” opens in your browser, { "{" }ean{ "}" } standing for the product's EAN. Google Shopping by default; any shop or search that takes an EAN in its address works.
 loss-supplies = the supplies it uses
+loss-pay = what there is to pay
 ## Routes that make a task of each message (docs/notes-folder.md, "Routes that make tasks").
 routetasks-days = { $n ->
         [0] Asked on the day the mail comes, or the next business day
@@ -15726,6 +15742,7 @@ task-detail-kind = Kind of task
 task-detail-step-of = A step of another task
 task-detail-supplies = Supplies it uses
 task-detail-needs = What it needs
+task-detail-pay = To pay
 task-links-more = { $n ->
         [one] and one other
        *[other] and { $count } others

@@ -716,7 +716,8 @@ mod tests {
     /// memory says of it), none here; 24 December each occurrence's `meaning`
     /// (self-care or chore, card-unity step 7), unsaid here; 30 December each
     /// block's `travel`, `trip` and `pair` (a way's band, docs/tasks.md,
-    /// "Trips") and each occurrence's `point` (where its place is), none here; every value
+    /// "Trips") and each occurrence's `point` (where its place is), and its `to_pay` (what
+    /// there is to pay for it, `pay`), none here; every value
     /// recorded is as it was.
     #[test]
     fn the_plan_the_warning_and_the_reminders_read_the_events_as_they_are() {

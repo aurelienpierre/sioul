@@ -292,12 +292,14 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
     let text = crate::agenda::new_event_with_uid(edit, &task.uid, zone)?;
     // What the task was tied to, the event is (its blocks aside: they go).
     // Its tie to an appointment it prepared is the task's, which goes (`pairs`).
-    let links: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
+    let mut kept: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
+    // What it needs and what there is to pay go along: moved, the task goes.
+    kept.extend(task.supplies_needed.iter().map(crate::supplyneeds::Need::line).chain(task.to_pay.iter().map(crate::pay::Pay::line)));
     // An errand made an appointment stays health whatever it is renamed: it keeps
     // the errand's UID (A1), which the record still knows once the task is gone
     // (`Consent::keep_errands`; the check of ef8c0ca, item 2). No tie to itself
     // is written (review 25 R25-19: it travelled to whoever shares the calendar).
-    let text = crate::agenda::add_lines(&text, &links).unwrap_or(text);
+    let text = crate::agenda::add_lines(&text, &kept).unwrap_or(text);
     let mut gone = vec![PathBuf::from(&task.key)];
     for path in blocks {
         if !gone.contains(path) {
@@ -382,6 +384,9 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
     edit.links = unfolded.iter().filter(|l| lines::name(l) == "LINK").map(|l| crate::tasks::link_of(l)).filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).collect();
     // Its UID kept (shared ties A1).
     let uid = unfolded.iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(crate::vdir::new_name);
+    // What it needs and what there is to pay go along: the event's, else the person's own for it.
+    let own = crate::own_time::current();
+    (edit.supplies_needed, edit.to_pay) = (crate::supplyneeds::event_needs(&uid, &text, &own), crate::pay::event_pays(&uid, &text, &own));
     // Into a list others see: its mail and card ties stay on this device (review 27 R27-4).
     let ties: Vec<crate::links::Edge> = crate::links::kept_off_shared(&mut edit, None, list.audience()).into_iter().map(|to| crate::links::Edge { from: crate::links::task_uri(&uid), to, how: "link".into() }).collect();
     let mut task_text = crate::tasks::new_task(&edit, &uid, &zone, now)?;
@@ -571,5 +576,28 @@ mod tests {
         assert_eq!(task_of(&event).also_remind, Some(vec![eve]));
         let none = event_of(&Task { also_remind: Vec::new(), ..task }, None, "2026-10-20".parse().unwrap(), &zone);
         assert_eq!((none.also_remind.clone(), task_of(&none).also_remind), (None, None), "none: unsaid");
+    }
+
+    /// What it needs and what there is to pay move with a task made an event, and back: never lost, never twice.
+    #[test]
+    fn needs_and_sums_go_along() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now: Zoned = "2027-01-04T12:00[Europe/Paris]".parse().unwrap();
+        let dir = std::env::temp_dir().join(format!("sioul-pay-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (needs, sums) = (vec![crate::supplyneeds::parse("2 Sacs").unwrap()], vec![crate::pay::parse("2,10 € bus en espèces").unwrap(), crate::pay::parse("environ 6 laverie").unwrap()]);
+        let task = Task { uid: "zz-moves".into(), key: dir.join("t.ics").display().to_string(), title: "Laverie".into(), supplies_needed: needs.clone(), to_pay: sums.clone(), ..Task::default() };
+        let edit = EventEdit { title: "Laverie".into(), start: "2027-01-05T10:00".into(), end: "2027-01-05T11:00".into(), ..EventEdit::default() };
+        let target = Collection { kind: crate::vdir::Kind::Calendars, account: "a".into(), id: "c".into(), dir: dir.clone(), name: "C".into(), color: None, read_only: false, components: Vec::new() };
+        let made = task_to_event(&task, &[], &[], &edit, &target, &|_, _| false, &zone).unwrap();
+        assert_eq!((crate::supplyneeds::needs_in(&made.text), crate::pay::pays_in(&made.text)), (needs.clone(), sums.clone()), "{}", made.text);
+        let path = dir.join("e.ics");
+        std::fs::write(&path, &made.text).unwrap();
+        let back = event_to_task(&path, &target, &|_| Ok(target.clone()), false, &|_, _| false, &now).unwrap();
+        let task = crate::tasks::task_of_text(&back.text, &zone).unwrap();
+        assert_eq!((task.supplies_needed, task.to_pay), (needs, sums));
+        assert!(back.made.iter().all(|(_, block)| !block.contains(crate::pay::PAY)), "a time block carries no sum");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

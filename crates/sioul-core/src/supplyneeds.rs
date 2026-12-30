@@ -236,7 +236,7 @@ fn main_lines(source: &[String]) -> Option<(std::ops::Range<usize>, Vec<usize>)>
 }
 
 /// The main task's or event's own lines of a text.
-fn own_lines_of(text: &str) -> Vec<String> {
+pub(crate) fn own_lines_of(text: &str) -> Vec<String> {
     let source = lines::unfold(text);
     main_lines(&source).map(|(_, own)| own.into_iter().map(|i| source[i].clone()).collect()).unwrap_or_default()
 }

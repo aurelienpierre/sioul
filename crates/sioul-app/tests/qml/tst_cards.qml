@@ -657,6 +657,15 @@ Item {
         property bool refuseDates: false
         // Task t10 follows its office's hours (ticked "Needs an open office").
         property bool followed: false
+        // A sum to pay, as pay.rs reads one typed and shows it: « 2.1 EUR bus ».
+        function payTyped(text) {
+            const found = /^(\d+(?:[.,]\d+)?)\s*(?:EUR)?\s*(.*)$/.exec(text)
+            return found ? JSON.stringify({ amount: Number(found[1].replace(",", ".")), about: false, means: "", words: found[2], currency: "EUR" }) : ""
+        }
+        function payText(pay) {
+            const p = JSON.parse(pay)
+            return (p.amount + " EUR " + (p.words || "")).trim()
+        }
         function saveTask(uid, edit, list) {
             mock.calls.push({ what: "saveTask", uid: uid, edit: JSON.parse(edit) })
             if (mock.refuseDates)
@@ -2671,6 +2680,58 @@ Item {
             wait(50)
             verify(!root.find(host.taskPanel, "taskNeeds").visible)
             verify(host.taskPanel.offers("needs"))
+            host.width = 520
+        }
+
+        // « À payer » (docs/tasks.md): shown on a task that asks some, else offered in « + »; a sum
+        // typed in one go, its means at its right; words with no sum stay in their field and
+        // nothing is saved. At 412 points, nothing wider than the card.
+        function test_what_there_is_to_pay_on_a_task() {
+            const host = makeHost()
+            host.width = 412
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            verify(!root.find(panel, "taskPays").visible)
+            verify(panel.offers("pay"))
+            panel.addDetail("pay")
+            wait(20)
+            const section = root.find(panel, "taskPays")
+            verify(section.visible)
+            const add = root.find(section, "payAdd")
+            const saves = () => mock.calls.filter(c => c.what === "saveTask")
+            mock.calls = []
+            add.text = "the bus"
+            add.accepted()
+            compare(saves().length, 0)
+            compare(add.text, "the bus", "kept in its field")
+            verify(root.find(section, "payUnread").visible)
+            add.text = "2,10 bus"
+            add.accepted()
+            wait(20)
+            compare(add.text, "")
+            verify(!root.find(section, "payUnread").visible)
+            compare(saves().length, 1)
+            const bus = { amount: 2.1, about: false, means: "", words: "bus", currency: "EUR" }
+            compare(JSON.stringify(saves()[0].edit.to_pay), JSON.stringify([bus]))
+            const means = root.find(section, "payMeans:0")
+            verify(means.mapToItem(panel, means.width, 0).x <= panel.width + 0.5, "inside the card at 412 points")
+            means.activated(1)
+            wait(20)
+            compare(saves()[1].edit.to_pay[0].means, "cash")
+            // Its words changed: still in cash; left as it is: nothing saved.
+            const line = root.find(section, "payLine:0")
+            line.editingFinished()
+            compare(saves().length, 2, "nothing changed")
+            line.text = "3 bus"
+            line.editingFinished()
+            wait(20)
+            compare(JSON.stringify(saves()[2].edit.to_pay), JSON.stringify([Object.assign({}, bus, { amount: 3, means: "cash" })]))
+            const again = root.find(section, "payLine:0")
+            again.text = ""
+            again.editingFinished()
+            wait(20)
+            compare(saves()[3].edit.to_pay.length, 0, "emptied, it goes")
             host.width = 520
         }
 

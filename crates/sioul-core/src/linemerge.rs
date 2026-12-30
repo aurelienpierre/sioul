@@ -151,6 +151,8 @@ fn role(kind: &str, line: &str) -> Role {
                 _ => Role::Fact(format!("RESOURCES;{}", lines::unescape(value).trim().to_lowercase())),
             }
         }
+        // A sum to pay is one fact by its words: its amount changed on both sides is one change.
+        "X-SIOUL-PAY" => Role::Fact(format!("PAY;{}", lower(&lines::param(line, "X-SIOUL-WORDS").unwrap_or_default()))),
         "X-SIOUL-HAS" => Role::Fact(format!("HAS;{};{}", lower(value), lower(&lines::param(line, "X-SIOUL-OF").unwrap_or_default()))),
         "X-SIOUL-SUPPLY" => Role::Fact(format!("SUPPLY;{};{}", lines::param(line, "X-SIOUL-ID").unwrap_or_default(), lower(&lines::param(line, "X-SIOUL-BY").unwrap_or_default()))),
         // A task's people are its assignees; an event's are guests, never merged (see `merge`).

@@ -1459,6 +1459,11 @@ pub struct HeadInputs<'a> {
     /// as the rest of Sioul reads it) to 18:00, never just after midnight
     /// (review of e5bd27b, later 4; review of 21436bf, later 12).
     pub first_hour: Option<u32>,
+    /// What there is to pay today and tomorrow (`pay::of_day`): the money to
+    /// have on you is said at the end of the line, today's while today holds
+    /// something, then tomorrow's.
+    pub pay_today: &'a [crate::pay::Asked],
+    pub pay_tomorrow: &'a [crate::pay::Asked],
     pub zone: &'a TimeZone,
     pub tr: &'a Translator,
 }
@@ -1495,6 +1500,8 @@ pub fn head_line(i: &HeadInputs) -> Vec<HeadFrame> {
     for (from, until, _) in i.moments {
         bounds.extend([*from, *until]);
     }
+    // What there was to pay for goes with it.
+    bounds.extend(i.pay_today.iter().map(|asked| asked.until));
     // Each night's end: from then, the next night's alarm.
     bounds.extend(i.nights.iter().map(|(end, _)| *end));
     // With no hours set, the day's work runs from its first hour to 18:00 for the line (`head_at`).
@@ -1604,6 +1611,10 @@ fn head_at(i: &HeadInputs, t: i64) -> String {
         if let Some(alarm) = alarm {
             parts.push(say("head-alarm", &[("time", clock(alarm))]));
         }
+        // The evening before: the money to have on you.
+        if let Some(money) = crate::pay::left_at(i.pay_tomorrow, t) {
+            parts.push(money.line(tr, "pay-tomorrow"));
+        }
         return parts.join(" ");
     }
     let mut parts = Vec::new();
@@ -1635,6 +1646,9 @@ fn head_at(i: &HeadInputs, t: i64) -> String {
     if working && let Some((date, item, kind)) = nearest_date(i.dates, t, i.zone) {
         let today = jiff::Timestamp::from_second(t).map_or(date, |s| s.to_zoned(i.zone.clone()).date());
         parts.push(say("head-date", &[("kind", tr.text(kind.word(), None)), ("what", item.title.clone()), ("date", tr.day(date)), ("left", crate::dated::left(tr, today, date))]));
+    }
+    if let Some(money) = crate::pay::left_at(i.pay_today, t) {
+        parts.push(money.line(tr, "pay-today"));
     }
     parts.join(" ")
 }
@@ -2150,7 +2164,7 @@ mod tests {
             (at("2026-10-05T09:00"), at("2026-10-05T17:00"), moment(Hours::Work, Reason::Working, "2026-10-05T17:00")),
             (at("2026-10-05T17:00"), at("2026-10-06T00:00"), moment(Hours::Leisure, Reason::Evening, "2026-10-06T09:00")),
         ];
-        let line = |now: &str| head_line(&HeadInputs { now: at(now), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &[], first_hour: None, zone: &zone, tr: &tr });
+        let line = |now: &str| head_line(&HeadInputs { now: at(now), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &[], first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         let frames = line("2026-10-05T10:40");
         assert_eq!(frames[0].text, "Time for you until 11:00. Next: 12:10 Lunch.");
         assert_eq!((frames[0].from, frames[0].until), (at("2026-10-05T10:40"), at("2026-10-05T11:00")), "it holds until time for you ends");
@@ -2163,11 +2177,11 @@ mod tests {
         let mut theirs = thing("Lesson", Kind::Event, "2026-10-06T08:00", "2026-10-06T09:00");
         theirs.holds_time = false;
         let tomorrow = [theirs, dentist.clone()];
-        let frames = head_line(&HeadInputs { now: at("2026-10-05T18:00"), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: &tomorrow, nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &[], first_hour: None, zone: &zone, tr: &tr });
+        let frames = head_line(&HeadInputs { now: at("2026-10-05T18:00"), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: &tomorrow, nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &[], first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         assert_eq!(frames[0].text, "Tomorrow: 09:30 Dentist, leave at 09:05. Alarm at 07:00.", "{frames:?}");
         // Free time: the moment alone.
         let free = vec![(at("2026-10-05T09:00"), at("2026-10-05T16:00"), moment(Hours::Leisure, Reason::FreeTime, "2026-10-05T16:00"))];
-        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:40"), next_midnight: at("2026-10-06T00:00"), moments: &free, today: &today, tomorrow: &[], nights: &[], dates: &[], first_hour: None, zone: &zone, tr: &tr });
+        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:40"), next_midnight: at("2026-10-06T00:00"), moments: &free, today: &today, tomorrow: &[], nights: &[], dates: &[], first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         assert_eq!(frames[0].text, "Free time until 16:00.");
     }
 
@@ -2381,7 +2395,7 @@ mod tests {
         let caf = crate::dated::item(&crate::dated::Dated { kind: crate::dated::Kind::Task, key: "caf".into(), address: "sioul:task/caf".into(), title: "CAF form".into(), date: day("2026-10-09"), at: None }, day("2026-10-05"), &tr);
         let notice = crate::dated::item(&crate::dated::Dated { kind: crate::dated::Kind::Notice, key: "box".into(), address: "sioul:contract/box".into(), title: "Internet box".into(), date: day("2026-10-06"), at: None }, day("2026-10-05"), &tr);
         let dates = vec![notice, caf];
-        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, zone: &zone, tr: &tr });
+        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &moments, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         let at_ = |t: &str| frames.iter().find(|f| f.from <= at(t) && at(t) < f.until).map(|f| f.text.clone()).unwrap_or_default();
         assert_eq!(at_("2026-10-05T10:00"), "Work until 17:00. Next: 19:10 Dinner. Date asked: CAF form, Friday 9 October: four days left.", "the notice day never");
         assert_eq!(at_("2026-10-05T18:00"), "Tomorrow: 09:30 Dentist. Alarm at 07:00.", "dinner and the night to come: tomorrow, no date");
@@ -2389,7 +2403,7 @@ mod tests {
         // No hours set (everything comes, all day): the day's line until 18:00, its date
         // named; tomorrow's after (review of part 4, later 8).
         let any = vec![(at("2026-10-05T00:00"), at("2026-10-06T00:00"), crate::quiet::Mode { until: None, ..moment(Hours::Any, Reason::NoHours, "2026-10-06T00:00") })];
-        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, zone: &zone, tr: &tr });
+        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &today, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         let at_ = |t: &str| frames.iter().find(|f| f.from <= at(t) && at(t) < f.until).map(|f| f.text.clone()).unwrap_or_default();
         assert_eq!(at_("2026-10-05T10:00"), "Next: 19:10 Dinner. Date asked: CAF form, Friday 9 October: four days left.");
         assert_eq!(at_("2026-10-05T19:00"), "Tomorrow: 09:30 Dentist. Alarm at 07:00.");
@@ -2398,7 +2412,7 @@ mod tests {
         let mut concert = thing("Concert", Kind::Event, "2026-10-05T20:00", "2026-10-05T22:00");
         concert.time = Time::span(at("2026-10-05T20:00"), at("2026-10-05T22:00"));
         let evening = vec![concert];
-        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &evening, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, zone: &zone, tr: &tr });
+        let frames = head_line(&HeadInputs { now: at("2026-10-05T10:00"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &evening, tomorrow: std::slice::from_ref(&dentist), nights: &[(at("2026-10-06T07:00"), Some(at("2026-10-06T07:00")))], dates: &dates, first_hour: None, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
         let at_ = |t: &str| frames.iter().find(|f| f.from <= at(t) && at(t) < f.until).map(|f| f.text.clone()).unwrap_or_default();
         assert_eq!(at_("2026-10-05T10:00"), "Next: 20:00 Concert. Date asked: CAF form, Friday 9 October: four days left.");
         assert_eq!(at_("2026-10-05T19:00"), "Next: 20:00 Concert.");
@@ -2406,7 +2420,7 @@ mod tests {
         // (08:00 here; else 07:00), named from then (review of e5bd27b, later 4; of 21436bf,
         // later 12).
         for (first, before, after) in [(Some(8), "2026-10-05T07:30", "2026-10-05T08:10"), (None, "2026-10-05T06:30", "2026-10-05T07:10")] {
-            let frames = head_line(&HeadInputs { now: at("2026-10-05T00:30"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &evening, tomorrow: std::slice::from_ref(&dentist), nights: &[], dates: &dates, first_hour: first, zone: &zone, tr: &tr });
+            let frames = head_line(&HeadInputs { now: at("2026-10-05T00:30"), next_midnight: at("2026-10-06T00:00"), moments: &any, today: &evening, tomorrow: std::slice::from_ref(&dentist), nights: &[], dates: &dates, first_hour: first, pay_today: &[], pay_tomorrow: &[], zone: &zone, tr: &tr });
             let at_ = |t: &str| frames.iter().find(|f| f.from <= at(t) && at(t) < f.until).map(|f| f.text.clone()).unwrap_or_default();
             assert_eq!(at_("2026-10-05T00:30"), "Next: 20:00 Concert.", "{first:?}");
             assert_eq!(at_(before), "Next: 20:00 Concert.", "{first:?}");

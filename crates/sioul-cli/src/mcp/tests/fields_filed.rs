@@ -817,6 +817,9 @@ fn a_task_that_gathers_says_what_people_have() {
         json!({ "supplies_held": [{ "name": "Beurre", "quantity": 1, "by": "a@example.org", "since": "yesterday" }] }),
         json!({ "supplies_needed": [{ "name": "Beurre", "quantity": 1, "unit": "parsec" }] }),
         json!({ "supplies_needed": [{ "name": "", "quantity": 1 }] }),
+        json!({ "to_pay": [{ "amount": 0, "words": "bus" }] }),
+        json!({ "to_pay": [{ "amount": 2.1, "means": "shells" }] }),
+        json!({ "to_pay": [{ "amount": 2.1, "price": 3 }] }),
     ] {
         let refused = call(&mut server, "update_task", json!({ "task": uid, "fields": wrong.clone() }));
         assert_eq!(refused["isError"], true, "{wrong}: {refused}");
@@ -949,6 +952,13 @@ fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
     let kept = call(&mut server, "update_event", json!({ "event": "sioul:event/zz-read-meal", "fields": { "supplies_needed": needs } }));
     assert_eq!(kept["isError"], false, "{kept}");
     assert!(sioul_core::own_time::load(&own).events.get("zz-read-meal").is_some_and(|o| o.needs == ["Pain"]), "in the person's own file");
+    // What there is to pay, the same door; its needs stay.
+    let paid = call(&mut server, "update_event", json!({ "event": "sioul:event/zz-read-meal", "fields": { "to_pay": [{ "amount": 2.1, "means": "cash", "words": "bus" }] } }));
+    assert_eq!(paid["isError"], false, "{paid}");
+    let kept = sioul_core::own_time::load(&own).events.get("zz-read-meal").cloned().unwrap_or_default();
+    assert_eq!((kept.needs, kept.pays), (vec!["Pain".to_string()], vec!["X-SIOUL-PAY;X-SIOUL-MEANS=CASH;X-SIOUL-WORDS=bus;X-SIOUL-CURRENCY=EUR:2.10".to_string()]));
+    let read = call(&mut server, "get_event", json!({ "event": "sioul:event/zz-read-meal" }));
+    assert_eq!(read["structuredContent"]["fields"]["to_pay"], json!([{ "amount": 2.1, "about": false, "means": "cash", "words": "bus", "currency": "EUR" }]), "{read}");
     let _ = sioul_core::own_time::set(&own, "zz-read-meal", None);
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_file(calendar.state_path());

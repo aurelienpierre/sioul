@@ -324,6 +324,7 @@ fn main() {
         "qml/CodeCamera.qml",
         "qml/SupplyLines.qml",
         "qml/NeedLines.qml",
+        "qml/PayLines.qml",
         "qml/SuppliesUsed.qml",
         // A route that makes a task of each message: its form.
         // The Rules page (docs/rules.md): the page, its table, its editor, a value's control, a

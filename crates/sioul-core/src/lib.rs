@@ -416,6 +416,8 @@ pub mod notes;
 // notice: one notification about one thing, its class and how it is posted (docs/notifications.md).
 pub mod notice;
 pub mod notices;
+// What a task or an event asks to pay (« À payer », docs/tasks.md).
+pub mod pay;
 pub mod payments;
 pub mod pgp;
 pub mod phonemsgs;

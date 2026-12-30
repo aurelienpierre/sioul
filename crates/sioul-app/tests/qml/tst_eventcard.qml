@@ -121,6 +121,15 @@ Item {
         // « Préparer… » asked (shared supplies B5): [uris, what] each; a task that gathers for « dinner ».
         property var prepared: []
         property var gathering: null
+        // A sum to pay, as pay.rs reads one typed and shows it: « 2.1 EUR bus ».
+        function payTyped(text) {
+            const found = /^(\d+(?:[.,]\d+)?)\s*(?:EUR)?\s*(.*)$/.exec(text)
+            return found ? JSON.stringify({ amount: Number(found[1].replace(",", ".")), about: false, means: "", words: found[2], currency: "EUR" }) : ""
+        }
+        function payText(pay) {
+            const p = JSON.parse(pay)
+            return (p.amount + " EUR " + (p.words || "")).trim()
+        }
         function prepareSupplies(uris, what) {
             mock.prepared.push([uris, what])
             return ""
@@ -566,6 +575,34 @@ Item {
             field.accepted()
             compare(mock.changes, [{ key: "garage", field: "edit", value: { title: "Contre-visite" } }])
         }
+
+        // « À payer » on an event: each change sends every sum, to be kept where its needs are.
+        function test_what_there_is_to_pay() {
+            root.compact = true
+            win.width = 412
+            win.height = 891
+            const bus = { amount: 2.1, about: false, means: "cash", words: "bus", currency: "EUR" }
+            mock.events = Object.assign({}, mock.events, { doctor: mock.made("doctor", { summary: "Médecin", when_pill: "sam. 19 déc. · 9:00 – 10:00", to_pay: [bus] }), light: mock.made("light", { summary: "Marché", when_pill: "sam. 19 déc. · 9:00 – 10:00" }) })
+            let host = open("light")
+            verify(!shown(host.eventCard, "eventPays"), "a card shows what a thing has")
+            host.eventCard.add("pay")
+            verify(shown(host.eventCard, "eventPays"))
+            host.destroy()
+            host = open("doctor")
+            const card = host.eventCard
+            verify(shown(card, "eventPays"))
+            compare(root.find(card, "payLine:0").text, "2.1 EUR bus")
+            const means = root.find(card, "payMeans:0")
+            compare(means.currentIndex, 1)
+            verify(means.mapToItem(card, means.width, 0).x <= card.width + 0.5, "inside the card at 412 points")
+            mock.changes = []
+            const add = root.find(card, "payAdd")
+            add.text = "30 consultation"
+            add.accepted()
+            compare(mock.changes, [{ key: "doctor", field: "pay", value: [bus, { amount: 30, about: false, means: "", words: "consultation", currency: "EUR" }] }])
+            host.destroy()
+        }
+
 
         // Shared supplies B4: « Ce qu'il faut » on an event's card, after its notes: its lines as
         // typed; one typed adds a line, a line emptied goes; « Préparer… » makes « Les courses »

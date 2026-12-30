@@ -572,7 +572,7 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
             Some(k) if !given => Some(k.clone()),
             kept => {
                 let k = kept.cloned().unwrap_or_default();
-                Some(sioul_core::own_time::Own { categories: k.categories, area: k.area, needs: k.needs, meaning: k.meaning, meaning_on: k.meaning_on, other: k.other, ..own.clone() })
+                Some(sioul_core::own_time::Own { categories: k.categories, area: k.area, needs: k.needs, pays: if own.pays.is_empty() { k.pays } else { own.pays.clone() }, meaning: k.meaning, meaning_on: k.meaning_on, other: k.other, ..own.clone() })
             }
         })?;
     }

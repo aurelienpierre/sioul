@@ -473,11 +473,11 @@ pub(super) fn before_checked(s: &Session, consent: &Consent, events: &[agenda::E
     Ok(())
 }
 
-/// An event's needs and categories written in the person's own file
+/// An event's needs, sums to pay and categories written in the person's own file
 /// (`home` the own file: an event that may not take them), each when given:
 /// the file's change, for Undo; none when nothing changed.
-fn own_written(found: &Found, home: sioul_core::event_categories::Home, needs: Option<&[sioul_core::supplyneeds::Need]>, categories: Option<&[String]>) -> Result<Vec<FileChange>, String> {
-    if needs.is_none() && categories.is_none() {
+fn own_written(found: &Found, home: sioul_core::event_categories::Home, needs: Option<&[sioul_core::supplyneeds::Need]>, pays: Option<&[sioul_core::pay::Pay]>, categories: Option<&[String]>) -> Result<Vec<FileChange>, String> {
+    if needs.is_none() && pays.is_none() && categories.is_none() {
         return Ok(Vec::new());
     }
     let path = sioul_core::own_time::default_path();
@@ -485,6 +485,9 @@ fn own_written(found: &Found, home: sioul_core::event_categories::Home, needs: O
     let mut changed = false;
     if let Some(needs) = needs {
         changed |= sioul_core::supplyneeds::set_event_needs(&found.path, home, &path, needs, &jiff::Timestamp::now())?;
+    }
+    if let Some(pays) = pays {
+        changed |= sioul_core::pay::set_event_pays(&found.path, home, &path, pays, &jiff::Timestamp::now())?;
     }
     if let Some(categories) = categories {
         changed |= sioul_core::event_categories::set(&found.path, home, &path, categories)?;
@@ -509,12 +512,19 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     // the one door (B1). Read and checked first; written only once every other field given is
     // checked too, beside the event's own change, one Undo (review 26 R26-14).
     let mut own_needs: Option<Vec<sioul_core::supplyneeds::Need>> = None;
+    let mut own_pays: Option<Vec<sioul_core::pay::Pay>> = None;
     let mut own_categories: Option<Vec<String>> = None;
     if home == sioul_core::event_categories::Home::OwnFile {
         if let Some(value) = given.as_mut().and_then(|g| g.remove("supplies_needed"))
             && record.get("supplies_needed") != Some(&value)
         {
             own_needs = Some(super::fields::needs_given(&value)?);
+        }
+        // What there is to pay, the same.
+        if let Some(value) = given.as_mut().and_then(|g| g.remove("to_pay"))
+            && record.get("to_pay") != Some(&value)
+        {
+            own_pays = Some(super::fields::pays_given(&value)?);
         }
         let categories_asked = match given.as_mut().and_then(|g| g.remove("categories")) {
             Some(value) => {
@@ -526,18 +536,18 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
             None => false,
         };
         let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
-        if more && found.calendar.read_only && (own_needs.is_some() || categories_asked) {
+        if more && found.calendar.read_only && (own_needs.is_some() || own_pays.is_some() || categories_asked) {
             return Err(s.tr.text("agenda-read-only", None));
         }
-        if !more && (own_needs.is_some() || categories_asked) {
+        if !more && (own_needs.is_some() || own_pays.is_some() || categories_asked) {
             let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-            let files = own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?;
+            let files = own_written(&found, home, own_needs.as_deref(), own_pays.as_deref(), own_categories.as_deref())?;
             let changed = !files.is_empty();
             if changed {
                 say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
             }
             if !categories_asked {
-                return Ok(Answer { text: "Its needs are kept in the person's own file.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
+                return Ok(Answer { text: "What it needs and what there is to pay are kept in the person's own file.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
             }
             let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
             return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "categories_from": home.word(), "sent": false }) });
@@ -684,7 +694,7 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     }
     // Its needs and categories in the person's own file, now that every field is checked (R26-14), written
     // first and put back if the event's write fails: no error after a write (review 27 R27-7).
-    let own_files = own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?;
+    let own_files = own_written(&found, home, own_needs.as_deref(), own_pays.as_deref(), own_categories.as_deref())?;
     let mut files = if change.is_empty() {
         Vec::new()
     } else {
@@ -803,6 +813,7 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
             // The person's categories for it: their own file, never the meeting (`event_categories`).
             "categories" => own.categories = sioul_core::event_categories::once(&categories_given(value)?),
             // What it needs for the person: their own file, never the meeting (shared supplies B1).
+            "to_pay" => own = own.with_pays(&super::fields::pays_given(value)?),
             "supplies_needed" => own.needs = super::fields::needs_given(value)?.iter().map(sioul_core::supplyneeds::Need::text).collect(),
             _ => return Err(refused()),
         }
@@ -862,6 +873,9 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
         }
         if own.needs != first.needs {
             next.needs = own.needs.clone();
+        }
+        if own.pays != first.pays {
+            next.pays = own.pays.clone();
         }
         (next != sioul_core::own_time::Own::default()).then_some(next)
     };

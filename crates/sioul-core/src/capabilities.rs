@@ -52,7 +52,7 @@ pub fn task_fields_lost(provider: Provider, is_step: bool) -> Vec<&'static str> 
     if provider != Provider::GoogleTasks {
         return Vec::new();
     }
-    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "non_negotiable", "dependant", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs"];
+    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "non_negotiable", "dependant", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs", "pay"];
     if is_step {
         lost.push("steps");
     }
@@ -117,6 +117,8 @@ pub fn task_losses(task: &Task, to: Provider) -> Vec<&'static str> {
     add(task.demands != crate::demands::Demands::default(), "costs");
     // Its supplies, planned or used, and a task to resupply's mark: lines of Sioul's own (docs/supplies.md).
     add(!task.supplies.is_empty() || task.used_said || !task.resupply.is_empty(), "supplies");
+    // What there is to pay for it, lines of Sioul's own too.
+    add(!task.to_pay.is_empty(), "pay");
     // Google keeps its own order of steps, which Sioul does not write.
     add(task.parent().is_some() && task.sort_order.is_some(), "order");
     lost
@@ -182,5 +184,8 @@ mod tests {
         let needed = Task { dependant: true, ..Task::default() };
         assert_eq!(task_losses(&needed, Provider::GoogleTasks), vec!["dependant"]);
         assert!(task_fields_lost(Provider::GoogleTasks, false).contains(&"dependant"));
+        let paid = Task { to_pay: vec![crate::pay::parse("2,10 € bus").unwrap()], ..Task::default() };
+        assert_eq!(task_losses(&paid, Provider::GoogleTasks), vec!["pay"]);
+        assert!(task_losses(&paid, Provider::Dav).is_empty() && task_fields_lost(Provider::GoogleTasks, false).contains(&"pay"));
     }
 }

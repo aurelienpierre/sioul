@@ -92,6 +92,12 @@ pub struct Own {
     /// when it writes the file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// What there is to pay for it (« À payer », `pay`), each as its line says
+    /// it (`X-SIOUL-PAY;…:2.10`): kept here as its needs are, and for the same
+    /// events. A line not understood is kept as it is; a Sioul without it
+    /// keeps it too (`other`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pays: Vec<String>,
     /// Self-care or chore (« Corvée ou soin de soi », card-unity step 7, 24
     /// December 2026): "care", "chore", "" unsaid; for an event that does not
     /// repeat. Kept here for any event, as its area: your own word, never
@@ -214,6 +220,7 @@ impl Own {
             categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
             area: kept.map(|k| k.area.clone()).unwrap_or_default(),
             needs: kept.map(|k| k.needs.clone()).unwrap_or_default(),
+            pays: kept.map(|k| k.pays.clone()).unwrap_or_default(),
             meaning: kept.map(|k| k.meaning.clone()).unwrap_or_default(),
             meaning_on: kept.map(|k| k.meaning_on.clone()).unwrap_or_default(),
             other: kept.map(|k| k.other.clone()).unwrap_or_default(),
@@ -268,7 +275,20 @@ impl Own {
     /// Whether it holds your categories or your area alone (or what a later
     /// version keeps): no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: MeaningOn::default(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), pays: Vec::new(), meaning: String::new(), meaning_on: MeaningOn::default(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
+    }
+
+    /// What there is to pay for it, each line that reads.
+    pub fn to_pay(&self) -> Vec<crate::pay::Pay> {
+        self.pays.iter().filter_map(|line| crate::pay::of_line(line)).collect()
+    }
+
+    /// The entry with these sums, a line a later Sioul wrote kept as it is.
+    #[must_use]
+    pub fn with_pays(mut self, pays: &[crate::pay::Pay]) -> Own {
+        self.pays.retain(|line| crate::pay::of_line(line).is_none());
+        self.pays.extend(crate::pay::all_cleaned(pays).iter().map(crate::pay::Pay::line));
+        self
     }
 
     pub fn margins(&self) -> Margins {
@@ -337,12 +357,13 @@ fn stamp_of(path: &Path, meta: Option<&crate::files::Metadata>) -> Stamp {
     Stamp { writes: WRITES.load(std::sync::atomic::Ordering::SeqCst), modified: meta.and_then(|m| m.modified().ok()), len: meta.map_or(0, crate::files::Metadata::len), identity }
 }
 
-/// Each event's own needs (`EventRef::own_needs`) from the person's own file
+/// Each event's own needs (`EventRef::own_needs`) and sums to pay (`own_pays`) from the person's own file
 /// as it is now, read here (a loader's thread): what a card shows without
 /// reading a file (review 27 R27-8).
 pub fn fill_own_needs(events: &mut [crate::agenda::EventRef]) {
     let own = load(&default_path());
     for event in events.iter_mut() {
+        event.own_pays = own.events.get(&event.uid).map(Own::to_pay).unwrap_or_default();
         event.own_needs = own.events.get(&event.uid).map(|mine| mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect()).unwrap_or_default();
     }
 }
@@ -452,6 +473,10 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
         }
         // Self-care or chore, your own word for it (card-unity step 7): for its time, when it repeats.
         o.meaning = mine.meaning_for(o.recurring, &o.rid).to_string();
+        // What there is to pay for it, yours where the event may not say it.
+        if !mine.pays.is_empty() {
+            o.to_pay = mine.to_pay();
+        }
         // An entry of categories alone says nothing of the time around it.
         if o.with_others && !mine.categories_only() {
             o.margins = mine.margins();
