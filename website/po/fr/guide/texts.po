@@ -115,8 +115,8 @@ msgstr "**En écrivant**, sous le fil : d’abord les brouillons d’un agent 
 
 #. item
 #: docs/guide/texts.md:31
-msgid "**The keyboard**: Up and Down move in the list and Enter opens a conversation; Escape closes it."
-msgstr "**Au clavier** : Haut et Bas parcourent la liste et Entrée ouvre une conversation ; Échap la ferme."
+msgid "**The keyboard**: Up and Down move in the list and Enter opens a conversation; Escape closes it. In the writing box, Enter makes a new line and Ctrl+Enter sends."
+msgstr "**Au clavier** : Haut et Bas parcourent la liste et Entrée ouvre une conversation ; Échap la ferme. Dans la zone d’écriture, Entrée va à la ligne et Ctrl+Entrée envoie."
 
 #. item
 #: docs/guide/texts.md:32

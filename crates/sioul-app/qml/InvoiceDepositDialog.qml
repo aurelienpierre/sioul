@@ -205,6 +205,8 @@ SafeDialog {
         mainName: "invoiceDepositSave"
         cancelName: "invoiceDepositCancel"
         mainEnabled: dialog.pending.length === 0
+        // What it does cannot be undone: pressed, never by Ctrl+Enter.
+        finishes: false
         mainText: dialog.sioul.text("invoices-deposit-make")
         onAccepted: dialog.save()
         onRejected: dialog.close()

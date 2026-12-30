@@ -118,6 +118,53 @@ Item {
         signalName: "confirmed"
     }
 
+    // What the page under a dialog would do with the same key (a draft in front).
+    property int under: 0
+
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        onActivated: root.under += 1
+    }
+
+    // A dialog that writes Markdown, in a foot's care.
+    SafeDialog {
+        id: writing
+
+        property int saved: 0
+        property int read: 0
+
+        parent: root
+        anchors.centerIn: parent
+        modal: true
+        width: 380
+
+        contentItem: Column {
+            MarkdownField {
+                id: writingField
+
+                width: 300
+                height: 80
+                theme: testTheme
+                onFinished: writing.read += 1
+            }
+            TextArea {
+                id: writingPlain
+
+                width: 300
+                height: 80
+            }
+        }
+
+        footer: DialogFoot {
+            id: writingFoot
+
+            sioul: mock
+            theme: testTheme
+            mainText: "ui-save"
+            onAccepted: writing.saved += 1
+        }
+    }
+
     TestCase {
         name: "DialogFrame"
         when: windowShown
@@ -139,10 +186,58 @@ Item {
             form.close()
             narrow.close()
             question.close()
+            writing.close()
+            writing.saved = 0
+            writing.read = 0
+            writingFoot.finishes = true
+            writingFoot.mainEnabled = true
+            root.under = 0
             form.problem = ""
             form.saved = 0
             form.cancelled = 0
             confirmedSpy.clear()
+        }
+
+        // Ctrl+Enter, either Enter key, does the dialog's main action from its fields, once; not from
+        // Cancel, not while it cannot be pressed nor where it cannot be undone; the page under it hears
+        // nothing. A Markdown field in the dialog finishes its own writing first.
+        function test_ctrl_enter_finishes_the_dialog() {
+            writing.open()
+            tryVerify(() => writing.opened)
+            writingPlain.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(writing.saved, 1)
+            keyClick(Qt.Key_Enter, Qt.ControlModifier | Qt.KeypadModifier)
+            compare(writing.saved, 2)
+            compare(writingPlain.text, "", "nothing typed")
+            keyClick(Qt.Key_Return)
+            compare(writing.saved, 2, "Enter alone is a new line")
+            writingField.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare([writing.saved, writing.read], [2, 1], "the writing first")
+            writingPlain.forceActiveFocus()
+            writingFoot.mainEnabled = false
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            writingFoot.mainEnabled = true
+            writingFoot.finishes = false
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            writingFoot.finishes = true
+            writingFoot.cancelButton.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(writing.saved, 2)
+            compare(root.under, 0, "the page under it hears nothing")
+            writing.close()
+            tryVerify(() => !writing.visible)
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(root.under, 1, "closed: the page's own again")
+        }
+
+        // A question asked before what cannot be undone takes no such key.
+        function test_ctrl_enter_never_answers_a_question() {
+            question.open()
+            tryVerify(() => question.opened)
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(confirmedSpy.count, 0)
         }
 
         // The main action filled, Cancel not; both keep the names the dialog gives them; what removes

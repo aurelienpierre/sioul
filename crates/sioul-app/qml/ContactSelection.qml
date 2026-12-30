@@ -490,6 +490,8 @@ ColumnLayout {
                     theme: bar.theme
                     mainName: "batchGo"
                     mainEnabled: ask.count > 0
+                    // What it does cannot be undone: pressed, never by Ctrl+Enter.
+                    finishes: ask.action !== "delete"
                     mainText: bar.sioul.text(ask.action === "delete" ? "batch-go-delete" : "batch-go")
                     onAccepted: ask.accept()
                     onRejected: ask.reject()

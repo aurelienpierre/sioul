@@ -178,6 +178,8 @@ ColumnLayout {
             footer: DialogFoot {
                 sioul: leave.sioul
                 theme: leave.theme
+                // What it does cannot be undone: pressed, never by Ctrl+Enter.
+                finishes: false
                 mainText: leave.found.button
                 onAccepted: sheet.accept()
                 onRejected: sheet.reject()

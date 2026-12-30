@@ -106,6 +106,14 @@ StyleItemDelegate {
         }
     }
 
+    // Enter opens it; Ctrl+Enter marks it read, as its ✓ does.
+    function entered(event) {
+        if (!(event.modifiers & Qt.ControlModifier))
+            row.opened()
+        else if (row.readable && !event.isAutoRepeat)
+            row.readPressed()
+    }
+
     Layout.fillWidth: true
     leftPadding: 8
     rightPadding: 6
@@ -113,8 +121,8 @@ StyleItemDelegate {
     bottomPadding: row.compact ? 6 : 4
     Accessible.name: [row.notice.who, row.notice.what, row.notice.when, row.amount].filter(t => !!t).join(", ")
     onClicked: row.opened()
-    Keys.onReturnPressed: row.opened()
-    Keys.onEnterPressed: row.opened()
+    Keys.onReturnPressed: event => row.entered(event)
+    Keys.onEnterPressed: event => row.entered(event)
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
             row.showMenu(null)

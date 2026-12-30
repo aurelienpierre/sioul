@@ -332,6 +332,8 @@ SafeDialog {
         mainName: "storageMoveNow"
         cancelName: "storageMoveLater"
         // An action, never the dialog's accept: the window stays to say how the move went.
+        // What it does cannot be undone: pressed, never by Ctrl+Enter.
+        finishes: false
         mainText: move.view.moved !== true ? move.sioul.text("storage-move-now") : ""
         mainEnabled: move.view.open === true && (move.view.lost || "") === "" && move.view.notes_state !== "unreadable" && move.view.moving !== true && !(move.pressed && (move.view.said || "") === "")
         cancelText: move.sioul.text(move.view.moved === true ? "ui-close" : "storage-move-later")

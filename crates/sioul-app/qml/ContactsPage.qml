@@ -1220,6 +1220,8 @@ Item {
                     mainName: "personEndSave"
                     cancelName: "personEndCancel"
                     mainEnabled: !ending.asking
+                    // What it does cannot be undone: pressed, never by Ctrl+Enter.
+                    finishes: false
                     mainText: page.sioul.text("person-ends")
                     onAccepted: ending.save()
                     onRejected: ending.close()

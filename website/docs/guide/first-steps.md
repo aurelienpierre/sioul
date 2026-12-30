@@ -47,7 +47,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++f9++ | The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away |
 | ++f11++ | Full screen, or back |
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
-| ++ctrl+enter++ | Send, in the writing window; in a note or a card's notes being written, back to reading them, saved |
+| ++ctrl+enter++ | Finished: send, in the writing window and in a text's box; in a note or a card's notes being written, back to reading them, saved; in a dialog, its main button (Save, say), except where it can't be undone |
 
 **In a list** (the Porch, Mail's messages, the Agenda's What comes, Tasks, Contacts, Notes), Tab reaches a row, then the row's own buttons. The arrows go from row to row without stopping on those buttons, a Porch section's title included, and a screen reader says each row in words as the focus lands on it (on the Porch: who, what and when). In these lists no letter or digit does anything, whatever the keyboard's layout.
 
@@ -57,6 +57,7 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++home++ ++end++ | The first or the last row |
 | ++page-up++ ++page-down++ | About a screen up or down |
 | ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
+| ++ctrl+enter++ | On a task, ticks it, as its circle does; on a Porch line that offers ✓, marks it read |
 | the Menu key, or ++shift+f10++ | The row's menu |
 | ++escape++ | Closes what the row opened, and the focus comes back to the row |
 

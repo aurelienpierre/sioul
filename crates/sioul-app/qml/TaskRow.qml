@@ -78,6 +78,14 @@ ItemDelegate {
     // Folded, its one line: its appointment's time and its next step, never a count.
     readonly property var details: row.task.folded ? [row.task.fold_line || "", row.task.comes_back || ""].filter(t => t !== "") : [row.task.comes_back || "", row.task.due, row.task.estimate, row.task.steps, row.task.waits, row.task.stopped].filter(t => t !== "")
 
+    // Enter opens it; Ctrl+Enter ticks it, as its circle does.
+    function entered(event) {
+        if (!(event.modifiers & Qt.ControlModifier))
+            row.open(row.task.uid)
+        else if (circle.visible && circle.enabled && !event.isAutoRepeat)
+            circle.clicked()
+    }
+
     leftPadding: 8 + row.depth * 22
     padding: row.compact ? 4 : 8
     highlighted: row.selected || row.picked
@@ -92,7 +100,8 @@ ItemDelegate {
         else
             row.open(row.task.uid)
     }
-    Keys.onReturnPressed: row.open(row.task.uid)
+    Keys.onReturnPressed: event => row.entered(event)
+    Keys.onEnterPressed: event => row.entered(event)
     Accessible.name: row.task.title
 
     background: Rectangle {

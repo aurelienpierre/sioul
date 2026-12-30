@@ -3360,6 +3360,29 @@ Item {
             mock.taskSaves = ""
         }
 
+        // Enter, either key, opens the row; Ctrl+Enter ticks it, as its circle does, and nothing where
+        // the circle can't be pressed or stands for the selection.
+        function test_a_row_s_enter_opens_and_ctrl_enter_ticks() {
+            const task = { uid: "keys", title: "Water the plants", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false }
+            const row = createTemporaryObject(taskRowComponent, root, { task: task, width: 600, pickable: true })
+            const opened = [], ticked = []
+            row.open.connect(uid => opened.push(uid))
+            row.tick.connect(uid => ticked.push(uid))
+            row.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Enter)
+            compare([opened.length, ticked.length], [2, 0])
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            keyClick(Qt.Key_Enter, Qt.ControlModifier)
+            compare([opened.length, ticked], [2, ["keys", "keys"]])
+            row.task = Object.assign({}, task, { read_only: true })
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            row.task = task
+            row.selecting = true
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare([opened.length, ticked.length], [2, 2])
+        }
+
         // A new task's preset domain reads plainly, never faded (review F7); nothing preset
         // (a blank profile), its pill is faint, as every pill with nothing said.
         function test_a_blank_form_s_boxes_are_not_faded() {

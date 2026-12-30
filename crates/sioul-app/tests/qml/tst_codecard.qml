@@ -62,6 +62,13 @@ Item {
         signalName: "mainPressed"
     }
 
+    SignalSpy {
+        id: read
+
+        target: card
+        signalName: "readPressed"
+    }
+
     TestCase {
         name: "CodeCard"
         when: windowShown
@@ -83,12 +90,28 @@ Item {
         function init() {
             opened.clear()
             copied.clear()
+            read.clear()
         }
 
         function test_a_click_opens_its_message() {
             mouseClick(card, 20, card.height / 2)
             compare(opened.count, 1)
             compare(copied.count, 0)
+        }
+
+        // Enter, either key, opens it; Ctrl+Enter marks it read, as its ✓ does, where it offers one.
+        function test_enter_opens_and_ctrl_enter_reads() {
+            card.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Enter)
+            compare([opened.count, read.count], [2, 0])
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare([opened.count, read.count], [2, 1])
+            const notice = card.notice
+            card.notice = Object.assign({}, notice, { readable: false })
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            card.notice = notice
+            compare([opened.count, read.count], [2, 1])
         }
 
         function test_copy_copies_and_opens_nothing() {

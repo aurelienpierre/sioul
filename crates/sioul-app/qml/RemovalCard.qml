@@ -292,6 +292,8 @@ SafeDialog {
         objectName: "removalFoot"
         sioul: card.sioul
         theme: card.theme
+        // What it does cannot be undone: pressed, never by Ctrl+Enter.
+        finishes: false
         mainText: card.blocked ? "" : card.confirmText()
         cancelText: card.sioul.text("agenda-keep")
         onAccepted: card.confirm()

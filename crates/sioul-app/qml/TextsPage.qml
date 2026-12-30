@@ -1410,6 +1410,14 @@ Item {
                         wrapMode: TextEdit.Wrap
                         Accessible.name: page.sioul.text("texts-write")
                         onTextChanged: page.count()
+                        // Ctrl+Enter sends it, as Send does, while Send can be pressed; Enter is a new line.
+                        Keys.onPressed: event => {
+                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                event.accepted = true
+                                if (sendButton.enabled && !event.isAutoRepeat)
+                                    page.send()
+                            }
+                        }
 
                         background: Rectangle {
                             color: page.theme.field
@@ -1423,6 +1431,8 @@ Item {
                     spacing: 2
 
                     Button {
+                        id: sendButton
+
                         objectName: "textsSend"
                         enabled: !page.attaching && (draft.text.trim() !== "" || page.attached.length > 0) && page.counted.over !== true
                         text: page.sioul.text("texts-send")

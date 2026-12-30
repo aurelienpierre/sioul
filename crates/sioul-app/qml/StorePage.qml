@@ -875,6 +875,8 @@ ColumnLayout {
         footer: DialogFoot {
             sioul: store.sioul
             theme: store.theme
+            // What it does cannot be undone: pressed, never by Ctrl+Enter.
+            finishes: false
             mainText: store.sioul.text("store-seal-now")
             mainEnabled: sealCard.kept
             onRejected: sealCard.reject()
@@ -919,6 +921,8 @@ ColumnLayout {
         footer: DialogFoot {
             sioul: store.sioul
             theme: store.theme
+            // What it does cannot be undone: pressed, never by Ctrl+Enter.
+            finishes: false
             mainText: store.sioul.text("store-unseal-go")
             onRejected: unsealCard.reject()
             onAccepted: {
@@ -1160,6 +1164,8 @@ ColumnLayout {
         footer: DialogFoot {
             sioul: store.sioul
             theme: store.theme
+            // What it does cannot be undone: pressed, never by Ctrl+Enter.
+            finishes: false
             mainText: store.sioul.text(removeCard.asked && store.result && store.result.ok && !store.busy ? "ui-close" : "store-way-take-out")
             mainEnabled: !store.busy && (removeCard.asked && store.result && store.result.ok || (!removeCard.last || removeAccept.checked) && (!store.hasPassphrase || removeKeyring.checked || removeCurrent.text !== ""))
             cancels: !(removeCard.asked && store.result && store.result.ok)

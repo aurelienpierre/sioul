@@ -49,6 +49,10 @@ Pane {
     // The main action carries the accent; off where the dialog's body holds the act to take
     // first (the vault's passkey), never to give it to Cancel (that is `cautious`).
     property bool mainAccent: true
+    // Ctrl+Enter, from any of the dialog's fields, does the main action ("finished": the keyboard's
+    // grammar, docs/qt-quick.md). Never where what it does cannot be undone, though its accent says
+    // nothing of it: such a dialog says false; a `cautious` one never does.
+    property bool finishes: true
     // What went wrong, said above the buttons, in the warm colour; "" for nothing.
     property string problem: ""
     // The two buttons' objectNames, for a dialog's own tests ("dialogMain" and "dialogCancel" unless it names them).
@@ -70,6 +74,14 @@ Pane {
     // Where the buttons start: under what went wrong, when something did.
     readonly property real buttonsTop: problemLine.visible ? problemLine.height + foot.theme.rowGap : 0
 
+    // The keyboard is on one of the foot's buttons.
+    readonly property bool activeFocusInside: {
+        for (let item = foot.Window.activeFocusItem; item; item = item.parent)
+            if (item === foot)
+                return true
+        return false
+    }
+
     // The main action.
     signal accepted
     // Cancel.
@@ -79,6 +91,14 @@ Pane {
     topPadding: foot.theme.rowGap
 
     background: Item {}
+
+    // A modal dialog's shortcut is heard alone: Qt keeps those under it quiet. On Cancel, or on what
+    // stands at the left, the key is left to nobody.
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        enabled: foot.visible && foot.finishes && !foot.cautious && foot.mainEnabled && foot.mainText !== "" && (!foot.activeFocusInside || mainButton.activeFocus)
+        onActivated: foot.accepted()
+    }
 
     contentItem: Item {
         implicitWidth: asideRow.implicitWidth + (asideRow.implicitWidth > 0 ? foot.theme.gap : 0) + rightRow.implicitWidth

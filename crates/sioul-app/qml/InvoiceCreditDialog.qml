@@ -110,6 +110,8 @@ SafeDialog {
         sioul: dialog.sioul
         theme: dialog.theme
         mainName: "invoiceCreditSave"
+        // What it does cannot be undone: pressed, never by Ctrl+Enter.
+        finishes: false
         mainText: dialog.sioul.text("invoices-credit-make")
         onAccepted: dialog.save()
         onRejected: dialog.close()

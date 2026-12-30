@@ -541,6 +541,25 @@ Item {
             compare(count("unattach"), 0, "their files deleted by texts.rs once shared")
         }
 
+        // Ctrl+Enter in the writing box sends as Send does, only while Send can be pressed; Enter alone is a new line.
+        function test_ctrl_enter_sends_the_draft() {
+            const box = findChild(page, "textsDraft")
+            const before = count("send")
+            box.text = ""
+            box.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(count("send"), before, "nothing written, nothing sent")
+            compare(box.text, "")
+            box.text = "On arrive."
+            box.cursorPosition = box.length
+            keyClick(Qt.Key_Return)
+            compare(box.text, "On arrive.\n")
+            compare(count("send"), before)
+            keyClick(Qt.Key_Enter, Qt.ControlModifier)
+            compare(count("send"), before + 1)
+            compare(lastAsked("send").body.trim(), "On arrive.")
+        }
+
         // One removed: the others made again, sharing the message anew; the last removed, all let go.
         function test_removing_one_makes_the_others_again() {
             page.attachFiles(["file:///stand-in/a.mp4", "file:///stand-in/b.mp4"])
