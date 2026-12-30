@@ -2288,7 +2288,9 @@ fn own_form_of(kind: Kind, path: &Path, text: String) -> String {
     if kind != Kind::Calendars || sioul_core::agenda::with_others(&text) {
         return text;
     }
-    let Some((migrated, _)) = sioul_core::interop::migrate_text(&text) else { return text };
+    let form = sioul_core::interop::migrate_text(&text).map(|(migrated, _)| migrated);
+    // Signed by Sioul where a program that drops its lines wrote it last (`interop::put_back`).
+    let Some(migrated) = sioul_core::interop::signed(form.as_deref().unwrap_or(&text)).or(form) else { return text };
     if !read_text(path).is_ok_and(|now| now == text) {
         return migrated;
     }
@@ -3402,6 +3404,20 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
                 }
             }
         }
+    }
+    // Changed there alone, by a program that wrote it from its own model and dropped Sioul's lines:
+    // put back over its change, and sent at the next sync (`interop::put_back`). Never in a meeting
+    // with others, nor a calendar you only read (`agenda::may_change`).
+    if kind == Kind::Calendars
+        && let Some(i) = position
+        && !state.items[i].hash.is_empty()
+        && let Ok(ours) = read_text(&path)
+        && vdir::content_hash(ours.as_bytes()) == state.items[i].hash
+        && let Some(whole) = sioul_core::interop::put_back(&ours, data)
+        && !sioul_core::agenda::with_others(data)
+        && sioul_core::agenda::may_change(data, state.read_only, &own(), sioul_core::agenda::Change::Write(&whole)).is_ok()
+    {
+        merged = Some(whole);
     }
     // Its deletion refused: a meeting you organize said with its cancellations in your Drafts
     // withdrawn while its guests are still asked there, and, for those its cancellation reached,
@@ -5263,6 +5279,50 @@ mod tests {
         dav.put("shared", "shop.ics", &task("20261223T131000Z", "Courses C", &[]));
         let report = sync_one(&client, "lines", &home, "shared").unwrap();
         assert_eq!(report.conflicts.len(), 1, "no base, no merge: {report:?}");
+    }
+
+    /// An event another program saved without Sioul's lines (Thunderbird's
+    /// releases, Outlook's add-in): its change kept, the lines back here and
+    /// on the server, on two devices that both saw it, nothing set aside. A
+    /// line taken off in Sioul after that program wrote stays off on both.
+    #[test]
+    fn lines_another_program_dropped_come_back_and_one_taken_off_does_not() {
+        home();
+        let (dav, home) = Dav::start(&["agenda"]);
+        let event = |prodid: &str, title: &str, extra: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:{prodid}\r\nBEGIN:VEVENT\r\nUID:class\r\nDTSTAMP:20261224T080000Z\r\nDTSTART:20991104T090000Z\r\nDTEND:20991104T100000Z\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\nEND:VCALENDAR\r\n");
+        let (sioul, thunderbird) = ("-//Sioul//Sioul//EN", "-//Mozilla.org/NONSGML Mozilla Calendar V1.1//EN");
+        let own = "X-SIOUL-BEFORE:PT15M\r\nX-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:a\r\nX-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:b\r\n";
+        dav.put("agenda", "class.ics", &event(sioul, "Class", own));
+        let client = client();
+        let sync = |account: &str| {
+            let report = sync_one(&client, account, &home, "agenda").unwrap();
+            assert!(report.conflicts.is_empty() && report.problems.is_empty(), "{account}: {report:?}");
+            report
+        };
+        let here = |account: &str| std::fs::read_to_string(folder(account, "agenda").join("class.ics")).unwrap();
+        let ours = |text: &str| text.matches("X-SIOUL-").count();
+        sync("desk");
+        sync("phone");
+        dav.put("agenda", "class.ics", &event(thunderbird, "Class, room 2", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:b\r\n"));
+        // Both see it before either sends.
+        sync("desk");
+        sync("phone");
+        for account in ["desk", "phone"] {
+            assert!(ours(&here(account)) == 3 && here(account).contains("SUMMARY:Class, room 2"), "{}", here(account));
+        }
+        assert_eq!(sync("desk").sent, 1);
+        sync("phone");
+        assert_eq!((sync("desk").sent, sync("phone").sent), (0, 0), "settled");
+        assert_eq!(dav.items("agenda")["class.ics"], here("phone"));
+        assert_eq!(ours(&here("phone")), 3);
+        // It saves again, this time with every line; the phone then takes the last off before the desk looks.
+        dav.put("agenda", "class.ics", &event(thunderbird, "Class, room 3", own));
+        sync("phone");
+        vdir::write_item(&folder("phone", "agenda").join("class.ics"), &event(thunderbird, "Class, room 3", "")).unwrap();
+        assert_eq!(sync("phone").sent, 1);
+        sync("desk");
+        assert_eq!((ours(&here("desk")), sync("desk").sent), (0, 0), "{}", here("desk"));
+        assert!(here("desk").contains("SUMMARY:Class, room 3") && here("desk").contains(sioul));
     }
 
     /// A meeting you organize (decision 7 of the event card, 5 November

@@ -65,6 +65,7 @@ Sioul writes a few lines of its own into your events, tasks and cards (their nam
 - **Thunderbird** keeps one line of each kind: an item with several ties keeps only one after Thunderbird saves it. Its development version keeps them all since November 2026.
 - **KOrganizer, Kontact and Merkuro** merge several lines of one kind into one: read only for items with ties.
 - **Outlook with CalDav Synchronizer** rewrites an item from Outlook's own fields: everything Sioul added is gone at its first change. Use its one-way setting (server to Outlook).
+- **Sioul puts back what these three drop**: at its next look at your server, their change stays and Sioul's own lines return, on the server too. One exception: a meeting with other people, which Sioul never rewrites by itself. Tried on made-up items only: read only stays the safer choice.
 - **Apple's Calendar, Reminders and Contacts**: not known yet. Read them freely; prefer changing Sioul's items elsewhere until they are tried.
 
 In every case your event, your task or your card stays whole: its time, title, place, notes and people. What may go is only what Sioul added.

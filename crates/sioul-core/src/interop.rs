@@ -250,6 +250,137 @@ pub fn migrate_text(text: &str) -> Option<(String, Mended)> {
     Some((lines::fold(&out), mended))
 }
 
+/// The programs that write an item again from their own model and lose some
+/// of Sioul's lines (docs/compatibility.md, "Lines another program drops"),
+/// by what their `PRODID` holds: Thunderbird's releases keep one line of each
+/// name, KDE's folds them into one, Outlook's add-in drops them all. A server
+/// that stamps every item with its own name is none of them.
+const REWRITERS: [&str; 4] = ["mozilla", "k desktop environment", "ddaysoftware", "caldavsynchronizer"];
+/// Who writes, as Sioul says it.
+const PRODID: &str = "PRODID:-//Sioul//Sioul//EN";
+
+fn prodid(source: &[String]) -> Option<usize> {
+    source.iter().position(|l| lines::raw_name(l) == "PRODID")
+}
+
+fn by_rewriter(line: &str) -> bool {
+    let said = lines::value(line).to_ascii_lowercase();
+    REWRITERS.iter().any(|name| said.contains(name))
+}
+
+/// An item changed here that one of those programs wrote last, said written
+/// by Sioul from now on: a line of Sioul's taken off here is then never read,
+/// on another device, as dropped by that program (`put_back`). None when
+/// another wrote it.
+pub fn signed(text: &str) -> Option<String> {
+    let mut source = lines::unfold(text);
+    let at = prodid(&source).filter(|&at| by_rewriter(&source[at]))?;
+    source[at] = PRODID.to_string();
+    Some(lines::fold(&source))
+}
+
+/// A task or an event as its server holds it (`theirs`), Sioul's own lines
+/// put back where the program that wrote it last dropped them: those of
+/// `base`, the version this device and the server agreed on before. Only
+/// when that program is one of `REWRITERS` and had not written `base`: none
+/// of them shows these lines, so none was taken off by the person there.
+/// Each `X-SIOUL-` name whose lines are not those of `base`, in the same
+/// component (its UID and RECURRENCE-ID), is given them again; a `CONTACT`
+/// that lost the card it named names it again. Everything else is theirs.
+/// The same text on every device that does it. None when nothing is missing.
+pub fn put_back(base: &str, theirs: &str) -> Option<String> {
+    let (base, mut source) = (lines::unfold(base), lines::unfold(theirs));
+    let at = prodid(&source).filter(|&at| by_rewriter(&source[at]))?;
+    if prodid(&base).is_some_and(|was| by_rewriter(&base[was])) {
+        return None;
+    }
+    source[at] = PRODID.to_string();
+    let before: std::collections::BTreeMap<_, _> = components(&base).into_iter().map(|c| (c.key, c.own)).collect();
+    let mut changed = false;
+    // From the last component to the first: the places of the earlier ones stay.
+    for component in components(&source).into_iter().rev() {
+        let Some(lines_before) = before.get(&component.key) else { continue };
+        let ours = |line: &str| lines::raw_name(line).starts_with("X-SIOUL-");
+        let names: std::collections::BTreeSet<String> = lines_before.iter().map(|(_, l)| l).filter(|l| ours(l)).map(|l| lines::raw_name(l)).collect();
+        let (mut dropped, mut added) = (Vec::new(), Vec::new());
+        for name in names {
+            let of = |all: &[(usize, String)]| -> Vec<(usize, String)> { all.iter().filter(|(_, l)| lines::raw_name(l) == name).cloned().collect() };
+            let (was, now) = (of(lines_before), of(&component.own));
+            let meaning = |all: &[(usize, String)]| all.iter().map(|(_, l)| alike(l)).collect::<std::collections::BTreeSet<_>>();
+            if meaning(&was) != meaning(&now) {
+                dropped.extend(now.into_iter().map(|(i, _)| i));
+                added.extend(was.into_iter().map(|(_, l)| l));
+            }
+        }
+        // The card a contact's line named, when its text is still there without it.
+        for (i, line) in component.own.iter().filter(|(_, l)| lines::raw_name(l) == "CONTACT" && lines::param(l, "ALTREP").is_none()) {
+            if let Some((_, was)) = lines_before.iter().find(|(_, l)| lines::raw_name(l) == "CONTACT" && lines::param(l, "ALTREP").is_some() && lines::value(l) == lines::value(line)) {
+                source[*i] = was.clone();
+                changed = true;
+            }
+        }
+        if added.is_empty() {
+            continue;
+        }
+        changed = true;
+        source.splice(component.end..component.end, added);
+        for i in dropped.into_iter().rev().collect::<std::collections::BTreeSet<usize>>().into_iter().rev() {
+            source.remove(i);
+        }
+    }
+    changed.then(|| lines::fold(&source))
+}
+
+/// A line whatever way its writer quotes and orders its parameters.
+fn alike(line: &str) -> (Vec<(String, String)>, String) {
+    let (head, value) = split(line);
+    let mut params: Vec<(String, String)> = parts(head).iter().skip(1).map(|p| param_of(p)).map(|(n, v)| (n, v.to_string())).collect();
+    params.sort();
+    (params, value.trim().to_string())
+}
+
+/// A task or an event among an item's lines: which it is (its kind, UID and
+/// RECURRENCE-ID), its own lines (its alarms' left aside) and their places,
+/// and its END's.
+struct Component {
+    key: (String, String, String),
+    own: Vec<(usize, String)>,
+    end: usize,
+}
+
+fn components(source: &[String]) -> Vec<Component> {
+    let (mut out, mut depth) = (Vec::new(), 0usize);
+    let mut now: Option<Component> = None;
+    for (i, line) in source.iter().enumerate() {
+        let name = lines::raw_name(line);
+        if name == "BEGIN" {
+            depth += 1;
+            let kind = lines::value(line).trim().to_ascii_uppercase();
+            if depth == 2 && matches!(kind.as_str(), "VEVENT" | "VTODO") {
+                now = Some(Component { key: (kind, String::new(), String::new()), own: Vec::new(), end: i });
+            }
+        } else if name == "END" {
+            depth = depth.saturating_sub(1);
+            if depth == 1
+                && let Some(mut done) = now.take()
+            {
+                done.end = i;
+                out.push(done);
+            }
+        } else if depth == 2
+            && let Some(component) = now.as_mut()
+        {
+            match name.as_str() {
+                "UID" => component.key.1 = lines::value(line).trim().to_string(),
+                "RECURRENCE-ID" => component.key.2 = lines::value(line).trim().to_string(),
+                _ => {}
+            }
+            component.own.push((i, line.clone()));
+        }
+    }
+    out
+}
+
 /// What `migrate_folder` did in one collection.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Migrated {
@@ -337,6 +468,60 @@ pub fn migrate_folder(dir: &Path, components: &[String], events_to: Option<&vdir
 mod tests {
     use super::*;
     use crate::tasks::{self, Link};
+
+    const THUNDERBIRD: &str = "PRODID:-//Mozilla.org/NONSGML Mozilla Calendar V1.1//EN";
+
+    fn series(prodid: &str, title: &str, own: &str, apart: &str) -> String {
+        format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{prodid}\r\nBEGIN:VEVENT\r\nUID:s-1\r\nDTSTART:20991104T090000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:{title}\r\n{own}BEGIN:VALARM\r\nACTION:DISPLAY\r\nX-SIOUL-IN-ALARM:theirs\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:s-1\r\nRECURRENCE-ID:20991111T090000Z\r\nDTSTART:20991111T100000Z\r\nSUMMARY:{title}\r\n{apart}END:VEVENT\r\nEND:VCALENDAR\r\n")
+    }
+
+    /// Each program that writes an item from its own model, as its code does
+    /// it (interop report, 5 December 2026): one line of each name kept, all
+    /// folded into one, all gone. Their change stays, Sioul's lines come back,
+    /// each in its own occurrence, and the text says who wrote it.
+    #[test]
+    fn sioul_s_lines_come_back_after_a_program_that_drops_them() {
+        let links = "X-SIOUL-LINK;LINKREL=related;LABEL=\"Plan\";VALUE=URI:uid:a\r\nX-SIOUL-LINK;LINKREL=related;VALUE=URI:uid:b\r\n";
+        let contact = "CONTACT;ALTREP=\"urn:uuid:0f3c\":Someone\\, made up\r\n";
+        let base = series(PRODID, "Class", &format!("X-SIOUL-BEFORE:PT15M\r\n{links}{contact}"), "X-SIOUL-REFID:trip\r\n");
+        let bare = "CONTACT:Someone\\, made up\r\n";
+        let ways = [
+            (THUNDERBIRD, format!("X-SIOUL-BEFORE:PT15M\r\nX-SIOUL-LINK;VALUE=URI;LINKREL=related:uid:b\r\n{contact}"), "X-SIOUL-REFID:trip\r\n"),
+            ("PRODID:-//K Desktop Environment//NONSGML libkcal 4.3//EN", format!("X-SIOUL-BEFORE:PT15M\r\nX-SIOUL-LINK;LINKREL=related;LABEL=Plan;VALUE=URI:uid:a,uid:b\r\n{bare}"), "X-SIOUL-REFID:trip\r\n"),
+            ("PRODID:-//ddaysoftware.com//NONSGML DDay.iCal 1.0//EN", bare.to_string(), ""),
+        ];
+        for (prodid, own, apart) in ways {
+            let theirs = series(prodid, "Class, moved", &own, apart);
+            let back = put_back(&base, &theirs).unwrap_or_else(|| panic!("{prodid}"));
+            let there = lines::unfold(&back);
+            let sorted = |text: &str| components(&lines::unfold(text)).into_iter().map(|c| c.own.into_iter().map(|(_, l)| l).collect::<std::collections::BTreeSet<_>>()).collect::<Vec<_>>();
+            let whole = series(PRODID, "Class, moved", &format!("X-SIOUL-BEFORE:PT15M\r\n{links}{contact}"), "X-SIOUL-REFID:trip\r\n");
+            assert_eq!(sorted(&back), sorted(&whole), "{prodid}: {back}");
+            assert!(there.iter().any(|l| l == PRODID) && there.iter().filter(|l| *l == "X-SIOUL-IN-ALARM:theirs").count() == 1, "{back}");
+            assert_eq!(put_back(&base, &back), None, "once");
+            assert_eq!(put_back(&base, &theirs), Some(back), "the same on every device");
+        }
+    }
+
+    /// Nothing is put back where a line may have been taken off on purpose:
+    /// by Sioul on another device, by a program not known to drop them, by a
+    /// server that signs every item, or once the version before was theirs too.
+    #[test]
+    fn a_line_taken_off_on_purpose_stays_off() {
+        let base = series(PRODID, "Class", "X-SIOUL-REFID:trip\r\n", "");
+        for prodid in [PRODID, "PRODID:DAVx5/4.5 ical4j/4.1", "PRODID:-//Google Inc//Google Calendar 70.9054//EN", "PRODID:-//Nextcloud calendar v4//EN"] {
+            assert_eq!(put_back(&base, &series(prodid, "Class", "", "")), None, "{prodid}");
+        }
+        let theirs = series(THUNDERBIRD, "Class", "X-SIOUL-REFID:trip\r\n", "");
+        assert_eq!(put_back(&base, &theirs), None, "nothing missing: theirs as it is");
+        assert_eq!(put_back(&theirs, &series(THUNDERBIRD, "Class", "", "")), None);
+        // Taken off here, over a version of Thunderbird's: signed, so that no other device puts it back.
+        let off = signed(&series(THUNDERBIRD, "Class", "", "")).unwrap();
+        assert_eq!((put_back(&base, &off), signed(&off)), (None, None));
+        // Another line, one Sioul does not hold here, is theirs.
+        let more = series(THUNDERBIRD, "Class", "X-SIOUL-REFID:trip\r\nX-SIOUL-COST:2\r\n", "");
+        assert_eq!(put_back(&base, &more), None);
+    }
 
     /// A task as Sioul wrote them before 27 October 2026, with every kind of
     /// line the tasks of the check had (fiction): links with and without a

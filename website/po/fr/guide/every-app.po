@@ -741,36 +741,41 @@ msgstr "**Outlook avec CalDav Synchronizer** réécrit un élément à partir de
 
 #. item
 #: docs/guide/every-app.md:68
+msgid "**Sioul puts back what these three drop**: at its next look at your server, their change stays and Sioul's own lines return, on the server too. One exception: a meeting with other people, which Sioul never rewrites by itself. Tried on made-up items only: read only stays the safer choice."
+msgstr "**Sioul remet ce que ces trois-là perdent** : quand il regarde de nouveau votre serveur, leur changement reste et les lignes propres à Sioul reviennent, sur le serveur aussi. Une exception : une réunion avec d’autres personnes, que Sioul ne réécrit jamais de lui-même. Essayé sur des éléments inventés seulement : la lecture seule reste le choix le plus sûr."
+
+#. item
+#: docs/guide/every-app.md:69
 msgid "**Apple's Calendar, Reminders and Contacts**: not known yet. Read them freely; prefer changing Sioul's items elsewhere until they are tried."
 msgstr "**Calendrier, Rappels et Contacts d’Apple** : pas encore connus. Lisez librement ; modifiez plutôt les éléments de Sioul ailleurs tant qu’ils ne sont pas essayés."
 
 #. paragraph
-#: docs/guide/every-app.md:70
+#: docs/guide/every-app.md:71
 msgid "In every case your event, your task or your card stays whole: its time, title, place, notes and people. What may go is only what Sioul added."
 msgstr "Dans tous les cas, votre événement, votre tâche ou votre fiche reste entier : son heure, son titre, son lieu, ses notes et ses personnes. Seul ce que Sioul a ajouté peut se perdre."
 
 #. heading
-#: docs/guide/every-app.md:72
+#: docs/guide/every-app.md:73
 msgid "Leaving with everything"
 msgstr "Partir avec tout"
 
 #. paragraph
-#: docs/guide/every-app.md:74
+#: docs/guide/every-app.md:75
 msgid "Most of what you keep is already outside Sioul:"
 msgstr "L’essentiel de ce que vous gardez est déjà hors de Sioul :"
 
 #. item
-#: docs/guide/every-app.md:76
+#: docs/guide/every-app.md:77
 msgid "**Mail, agendas, tasks and contacts are on your servers.** Point any program at the same accounts: everything is there."
 msgstr "**Courriels, agendas, tâches et contacts sont sur vos serveurs.** Branchez n’importe quel logiciel sur les mêmes comptes : tout y est."
 
 #. item
-#: docs/guide/every-app.md:77
+#: docs/guide/every-app.md:78
 msgid "**Notes, papers and letters are files in your folders.** Keep the folders."
 msgstr "**Notes, papiers et courriers sont des fichiers dans vos dossiers.** Gardez les dossiers."
 
 #. item
-#: docs/guide/every-app.md:78
+#: docs/guide/every-app.md:79
 msgid ""
 "**What only Sioul keeps** is sealed on a computer's disk, so that a lost disk or a backup in other hands gives nothing away. Write it out in clear, into an empty folder of yours, on a computer where Sioul runs:\n"
 "   - `sioul store export --to <folder>`: everything, each in its standard format (Maildir, `.ics`, `.vcf`, TOML, JSON).\n"
@@ -787,22 +792,22 @@ msgstr ""
 "   - `sioul invoices export` et `sioul bookmarks export <dossier>` : vos factures en tableau, vos favoris en dossiers."
 
 #. paragraph
-#: docs/guide/every-app.md:85
+#: docs/guide/every-app.md:86
 msgid "**What does not hold yet, said plainly:**"
 msgstr "**Ce qui ne tient pas encore, dit simplement :**"
 
 #. item
-#: docs/guide/every-app.md:87
+#: docs/guide/every-app.md:88
 msgid "No general-purpose tool opens Sioul's sealed files. Two things do: `sioul store export --from <copy> --to <folder>`, on any computer with Sioul, and, without Sioul, a small program in its repository, `tools/open-store.py`. Both need a way back kept beforehand in Settings ▸ Sealing: a passphrase or a recovery code (a security key too, for the first). With none, only your computer's keyring opens them. Their format is [written down](../dev/store-format.md), and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id)."
 msgstr "Aucun outil d’usage général n’ouvre les fichiers scellés de Sioul. Deux choses les ouvrent : `sioul store export --from <copie> --to <dossier>`, sur tout ordinateur où Sioul est installé, et, sans Sioul, un petit programme de son dépôt, `tools/open-store.py`. Les deux demandent un moyen de retour gardé d’avance dans Paramètres ▸ Scellement : une phrase de passe ou un code de récupération (une clé de sécurité aussi, pour le premier). Sans aucun, seul le trousseau de votre ordinateur les ouvre. Leur format est [mis par écrit](../dev/store-format.md), et chacune de ses parties est un standard publié (XChaCha20-Poly1305, HKDF, Argon2id)."
 
 #. item
-#: docs/guide/every-app.md:88
+#: docs/guide/every-app.md:89
 msgid "A phone has no command line: on a phone alone, what only Sioul keeps is reached through Sioul. Your mail, agendas, tasks, contacts and notes are not concerned."
 msgstr "Un téléphone n’a pas de ligne de commande : sur un téléphone seul, ce que seul Sioul garde s’atteint par Sioul. Vos courriels, agendas, tâches, contacts et notes ne sont pas concernés."
 
 #. item
-#: docs/guide/every-app.md:89
+#: docs/guide/every-app.md:90
 msgid "Your rules and mail filters run only in Sioul: another program keeps their file but does not run them."
 msgstr "Vos règles et vos filtres de courriel ne tournent que dans Sioul : un autre logiciel garde leur fichier mais ne les exécute pas."
 
