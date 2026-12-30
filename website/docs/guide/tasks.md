@@ -385,6 +385,7 @@ A task of the type **A call** has **For the call** in its details: open it befor
 - Your questions and what was said go in the task's notes.
 - **Confirm in writing**, once it is done, opens a message to the same contact with the day and what your notes say. A question left unticked stays out. You correct it, and you send it.
 - To find it again the next day instead, turn on **A call done: confirm it in writing** in [Rules](rules.md): each call you finish makes a task to write to the same contact.
+- **An appointment with a public service: write to it first**, off too, makes a task a week before the appointment: say in writing what you need, before you are there.
 
 Sioul does not make the call, listens to nothing and sends nothing by itself.
 

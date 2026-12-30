@@ -241,6 +241,7 @@ fn values(field: &str, kind: Value, list: &[String], names: &Names, tr: &Transla
         .filter(|v| !v.is_empty())
         .map(|v| match kind {
             Value::Text if field == "folder" => folder(tr, v),
+            Value::Text if v == declare::WRITE_BEFORE => quoted(tr, &tr.text("rules-template-write-before", None)),
             Value::Text | Value::Words => quoted(tr, v),
             Value::Choice if field == "circle" => said(tr, &format!("rule-circle-{v}"), None).unwrap_or_else(|| declare::choice_name(tr, field, v)),
             Value::Choice => declare::choice_name(tr, field, v),

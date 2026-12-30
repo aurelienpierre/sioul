@@ -534,9 +534,11 @@ Tests: `money_tests::what_a_task_asks_follows_it_in_its_budget`, `money_tests::w
 - **A task's and an event's `contact`** gain the tests « exists » and « missing », beside « is ».
 - **Sioul's own models of task** are a small table (`engine::BUILTIN`): `sioul:payment-refused`, and `sioul:confirm-in-writing`, a task to write (`kind` « write »), for the next business day, with the contacts and the project of the task it comes from. They are in nobody's list of models.
 - **Preset B.18 `call-done-confirm-task`**: a call done that names someone → `task/make` with that model. Off until you turn it on (`OFF_UNTIL_SAID`). Undo takes the task out.
+- **Preset D.13 `write-before-appointment`**: a time of an appointment comes (`event/time-comes`, a week ahead), it names a public service (`office`), without guests → `task/call-template` with Sioul's own template `sioul:write-before-appointment` (`eachtime::own_template`), in nobody's list of tasks: a task to write, with the appointment's contacts and projects, tied « Avant » to that time, once on every device. Off until you turn it on; set aside with its appointment (D.8).
+- **A preset that is off at first** acts from the moment it was last turned on (`[presets.<id>] since`), never on the week before.
 - **Older devices**: a Sioul of phase 34 or before keeps such rules and never runs them.
 
-Test: `items_tests::a_call_done_makes_a_task_to_confirm_it_in_writing`.
+Tests: `items_tests::a_call_done_makes_a_task_to_confirm_it_in_writing`, `eachtime_tests::an_appointment_with_a_public_service_makes_a_task_to_write_first`.
 
 **Phase 29 (`PREPARED`, 30 December 2026): what prepares an appointment cannot wait.** `PREPARED` is 29. A task gains two events, read from its memo `prepares` (`objects::PREPARES`, outside its digest: the appointment it is tied « Avant » and which time of it; "" for a step laid after it), each stamped and named by its file's own change, so that every device names it alike; a memory kept before phase 29 raises none:
 

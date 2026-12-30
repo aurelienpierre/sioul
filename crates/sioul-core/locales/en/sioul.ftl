@@ -16908,3 +16908,7 @@ call-confirm-subject = { $dated ->
 # A call done makes a task to confirm it in writing (phase 35 of the rules, preset B.18).
 rule-preset-name-call-done-confirm-task = A call done: confirm it in writing
 rule-preset-call-done-confirm-task = When a call that names someone is done, a task to confirm it in writing is made for the next business day, with the same contact and the same project. It is off until you turn it on.
+rule-preset-name-write-before-appointment = An appointment with a public service: write to it first
+rule-preset-write-before-appointment = A week before an appointment that names a public service, and that has no guests, a task to write to it first is made, to do before the appointment, with the same contact and the same project. It is off until you turn it on.
+rules-template-write-before = Write before the appointment
+rules-template-write-before-prefix = Write first:

@@ -238,3 +238,54 @@ fn a_turn_after_another_holder_s_calls_the_bag() {
     let _ = std::fs::remove_dir_all(&list.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An appointment that names a public service makes, a week ahead, a task to write to it first
+/// (preset D.13, phase 35): Sioul's own template, tied before it, once whichever device sees it;
+/// none for another appointment nor a meeting with guests, and nothing until it is turned on.
+#[test]
+fn an_appointment_with_a_public_service_makes_a_task_to_write_first() {
+    let dir = scratch("write-first");
+    let calendar = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime offices", None, &["VEVENT"]).unwrap();
+    let list = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, "Eachtime letters", None, &["VTODO"]).unwrap();
+    for (uid, title, guests) in [("first-office", "Appointment about the file", ""), ("first-other", "Coffee", ""), ("first-meeting", "Meeting about the file", "ORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:them@example.org\r\n")] {
+        std::fs::write(calendar.dir.join(format!("{uid}.ics")), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261201T000000Z\r\nDTSTART:20261221T100000Z\r\nDTEND:20261221T110000Z\r\nSUMMARY:{title}\r\nREFID:taxes\r\n{guests}END:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
+    }
+    // Two of them name a public service, as the directory's words would say it (`objects::events_office`).
+    let items: Vec<objects::Item> = items_of(&calendar)
+        .into_iter()
+        .map(|mut item| {
+            if item.title.contains("about the file") {
+                item.fields.insert(objects::OFFICE, vec!["mairie".into()]);
+            }
+            item
+        })
+        .collect();
+    assert_eq!(items.len(), 3);
+    let tr = Translator::new("en");
+    let run = |device: &str, on: bool| {
+        let mut config = crate::config::Config::default();
+        for id in crate::wiring::declare::BY_ENGINE {
+            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(on && *id == crate::wiring::declare::WRITTEN_BEFORE), ..Default::default() });
+        }
+        let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        engine.zone = TimeZone::UTC;
+        engine.presets_since = 0;
+        engine.acts = Acts::read(&dir.join("acts"));
+        engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+        let target = list.clone();
+        engine.lists = Box::new(move |_: &crate::wiring::store::Model| Some(target.clone()));
+        engine.on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join(format!("{device}.json"))), &tr)
+    };
+    assert!(run("off", false).done.is_empty());
+    let out = run("desk", true);
+    assert_eq!(out.done.iter().map(|d| (d.act.rule.as_str(), d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("preset:write-before-appointment", "called", true)], "{:?}", out.problems);
+    let made: Vec<crate::tasks::Task> = std::fs::read_dir(&list.dir).unwrap().flatten().filter_map(|f| std::fs::read_to_string(f.path()).ok()).filter_map(|t| crate::tasks::task_of_text(&t, &TimeZone::UTC)).collect();
+    assert_eq!(made.len(), 1);
+    let task = &made[0];
+    assert_eq!((task.title.as_str(), task.kind.as_str(), task.projects.clone(), task.template_of.as_str()), ("Write first: Appointment about the file", "write", vec!["taxes".to_string()], ""));
+    assert_eq!((crate::pairs::appointment_of(task).as_deref(), task.due.as_str(), task.after), (Some("first-office"), "2026-12-21T10:00", false), "done before it");
+    assert!(run("phone", true).done.iter().all(|d| !d.act.wrote), "once across devices");
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}

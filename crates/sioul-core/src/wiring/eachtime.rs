@@ -34,7 +34,8 @@ use crate::wiring::dispatch::{Call, Doing, Mode, Undoing};
 use crate::wiring::engine::{self, Engine, digest};
 use crate::wiring::kept::{every_task, param, task_here};
 use crate::wiring::objects::{self, COMING, Item};
-use crate::wiring::store::Param;
+use crate::wiring::declare;
+use crate::wiring::store::{Model, Param};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
@@ -151,6 +152,23 @@ fn waited_turn(all: &[crate::tasks::Task], words: &str, key: &str) -> Option<Str
     template_named(all, words).map(|t| turn_uid(&t.uid, key))
 }
 
+/// Sioul's own template « Write before the appointment » (`declare::WRITE_BEFORE`): a task to
+/// write, to whom the appointment is with, in its projects, named after it.
+fn own_template(item: &Item, tr: &crate::i18n::Translator) -> crate::tasks::Task {
+    let title = format!("{} {}", tr.text("rules-template-write-before-prefix", None).trim(), crate::masking::text(item.title.trim()));
+    crate::tasks::Task { uid: links::id_of(declare::WRITE_BEFORE), title, kind: "write".into(), projects: item.projects.clone(), ..crate::tasks::Task::default() }
+}
+
+/// The cards an appointment is with, as a task names whom it involves.
+fn whom(item: &Item) -> Vec<String> {
+    if item.contacts.is_empty() {
+        return Vec::new();
+    }
+    let cards = crate::contacts::all();
+    let named = |uid: &String| cards.iter().find(|c| c.uid == *uid).map(|c| crate::tasks::ContactRef { name: c.name.clone(), uri: links::contact_uri(uid) });
+    item.contacts.iter().filter_map(named).map(|c| crate::tasks::contact_line(&c)).collect()
+}
+
 /// « Avant chaque fois »: the template called for the time that comes (see the module).
 pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-param")?.clone();
@@ -158,8 +176,9 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
     let words = param(c, "template").ok_or("rules-problem-param")?;
     let zone = e.zone.clone();
     let all = every_task(e);
-    let template = template_named(&all, &words).ok_or("rules-refused-no-task")?.clone();
-    let (list, _) = task_here(e, &template.uid).ok_or("rules-refused-no-task")?;
+    let own = words == declare::WRITE_BEFORE;
+    let template = if own { own_template(&item, c.tr) } else { template_named(&all, &words).ok_or("rules-refused-no-task")?.clone() };
+    let list = if own { (e.lists)(&Model::default()).ok_or("rules-refused-no-list")? } else { task_here(e, &template.uid).ok_or("rules-refused-no-task")?.0 };
     if list.read_only {
         return Err("rules-refused-read-only");
     }
@@ -226,8 +245,11 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
     edit.at = String::new();
     edit.status = Status::NeedsAction;
     edit.notes = with_boxes(&crate::checklist::reopened(&template.notes), &names);
+    // Sioul's own names whom to write to, and no template: none is kept.
+    let mut marks = if own { whom(&item) } else { vec![format!("{}:{}", crate::tasks::TEMPLATE, template.uid)] };
+    marks.push(format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id)));
     let made = crate::tasks::new_task(&edit, &uid, &zone, &stamp)
-        .and_then(|t| crate::tasks::add_lines(&t, &[format!("{}:{}", crate::tasks::TEMPLATE, template.uid), format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id))], &stamp))
+        .and_then(|t| crate::tasks::add_lines(&t, &marks, &stamp))
         .and_then(|t| crate::pairs::turn_tied(&t, &tied.uid, &tied.rid, tied.start, tied.end, window, after, &stamp))
         .and_then(|t| match &waits {
             Some(first) => crate::tasks::add_lines(&t, &[crate::tasks::relation_line("DEPENDS-ON", first, 0)], &stamp),

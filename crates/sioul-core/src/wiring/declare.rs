@@ -2481,12 +2481,21 @@ pub const PAY_PLANNED_EVENT: &str = "pay-planned-event";
 /// Phase 35 (30 December 2026, the written kit): a rule asks whether a task
 /// or an event involves someone (`contact` « exists »), and Sioul's own model
 /// `CONFIRM_MODEL` makes a task to write to them (preset B.18
-/// `CALL_CONFIRMED`, off until said). A Sioul of phase 34 keeps such rules and
+/// `CALL_CONFIRMED`, off until said); a rule calls Sioul's own template
+/// `WRITE_BEFORE` too (D.13 `WRITTEN_BEFORE`, off until said). A Sioul of phase 34 keeps such rules and
 /// never runs them.
 pub const CONFIRMED: u8 = 35;
 
 /// The preset of phase 35: a call done makes a task to confirm it in writing.
 pub const CALL_CONFIRMED: &str = "call-done-confirm-task";
+
+/// The other one: an appointment with a public service makes, a week ahead, a
+/// task to write to it first (preset D.13, off until said).
+pub const WRITTEN_BEFORE: &str = "write-before-appointment";
+
+/// The template that preset names: Sioul's own, a task to write to whom the
+/// appointment is with (`eachtime::own_template`), in nobody's list of tasks.
+pub const WRITE_BEFORE: &str = "sioul:write-before-appointment";
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2937,6 +2946,8 @@ const PRESETS: &[PresetDecl] = &[
     preset(crate::pairs::PREPARATION_UNFIRM, "D.11", ("task", "is-untied"), ("task", "unmark-firm"), PREPARED),
     // The minutes of a journey planned, kept for its two places (phase 30).
     preset(crate::ways::LEARNS, "D.12", ("event", "journey-planned"), ("event", "keep-journey-time"), JOURNEY_TIMES),
+    // An appointment with a public service, a week ahead: a task to write to it first (phase 35). Off until you turn it on.
+    PresetDecl { conditions: &[("office", "exists", &[]), ("guests", "missing", &[])], with: &[("template", WRITE_BEFORE)], ..preset(WRITTEN_BEFORE, "D.13", ("event", "time-comes"), ("task", "call-template"), CONFIRMED) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -3099,6 +3110,7 @@ pub const BY_ENGINE: &[&str] = &[
     PAY_PLANNED,
     PAY_PLANNED_EVENT,
     CALL_CONFIRMED,
+    WRITTEN_BEFORE,
     "time-blocks-end-done",
     "time-blocks-end-aside",
     "turn-skipped-skips-waiters",
@@ -3129,7 +3141,7 @@ pub const BY_ENGINE: &[&str] = &[
 /// ships off too (28 December 2026): while nothing pairs the service's payout
 /// to the bank with the lines its messages made, the bank's credit counts as
 /// income beside them, the same money twice.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED, WRITTEN_BEFORE];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old
