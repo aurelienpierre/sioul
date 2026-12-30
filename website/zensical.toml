@@ -61,6 +61,7 @@ nav = [
       { "Notes" = "guide/notes.md" },
       { "Projects" = "guide/projects.md" },
       { "Supplies" = "guide/supplies.md" },
+      { "Clients and their files" = "guide/client-files.md" },
       { "Time and invoices" = "guide/time.md" },
       { "Budgets and bank accounts" = "guide/budgets.md" },
       { "Papers and letters" = "guide/papers.md" },

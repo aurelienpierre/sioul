@@ -1,0 +1,189 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/client-files.md:2
+msgctxt "front:description"
+msgid "Clients in Sioul - the people you work for, under the word you call them, and a file for each - what stays true of them, notes, records of each session, attachments - sealed on your devices, found by one search, exported or erased when they ask."
+msgstr "Les clients dans Sioul - les personnes pour qui vous travaillez, sous le mot que vous leur donnez, et un dossier pour chacune - ce qui reste vrai d’elles, des notes, une fiche de chaque séance, des pièces jointes - scellé sur vos appareils, retrouvé par une seule recherche, exporté ou effacé quand elles le demandent."
+
+#. heading
+#: docs/guide/client-files.md:5
+msgid "Clients and their files"
+msgstr "Les clients et leurs dossiers"
+
+#. heading
+#: docs/guide/client-files.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/client-files.md:9
+msgid "**Clients** lists the people you work for, and keeps a file for each when you want one: what stays true of them, your notes, a record of each session, a signed consent. **Today** shows who comes today and tomorrow. Everything about one person is on their page: their appointments, their projects, their invoices, their file. If you only send invoices, you see names and billing details, and nothing else asks for anything."
+msgstr "**Clients** réunit les personnes pour qui vous travaillez, et garde un dossier pour chacune quand vous en voulez un : ce qui reste vrai d’elle, vos notes, une fiche de chaque séance, un consentement signé. **Aujourd’hui** montre qui vient aujourd’hui et demain. Tout ce qui concerne une personne est sur sa page : ses rendez-vous, ses projets, ses factures, son dossier. Si vous n’envoyez que des factures, vous voyez des noms et des coordonnées de facturation, et rien d’autre ne vous est demandé."
+
+#. heading
+#: docs/guide/client-files.md:11
+msgid "Protected by default"
+msgstr "Protégé d’office"
+
+#. item
+#: docs/guide/client-files.md:13
+msgid "A client's file is sealed on your device and in the folder between your devices: only Sioul reads it. No client's name is in the name of a file."
+msgstr "Le dossier d’un client est scellé sur votre appareil et dans le dossier entre vos appareils : seul Sioul le lit. Aucun nom de client n’est dans le nom d’un fichier."
+
+#. item
+#: docs/guide/client-files.md:14
+msgid "It is kept only on a device where the files Sioul keeps are sealed. On a device where they are not yet, Clients shows your clients' billing details alone."
+msgstr "Il n’est gardé que sur un appareil où les fichiers que Sioul garde sont scellés. Sur un appareil où ils ne le sont pas encore, Clients montre seulement les coordonnées de facturation de vos clients."
+
+#. item
+#: docs/guide/client-files.md:15
+msgid "AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents))."
+msgstr "Les agents d’IA ne lisent pas les dossiers tant que vous ne le permettez pas ([Paramètres ▸ Agents d’IA](settings.md#ai-agents))."
+
+#. item
+#: docs/guide/client-files.md:16
+msgid "An attachment opens in another application through a copy in clear, which Sioul takes away the next time it starts. A program or a script never opens."
+msgstr "Une pièce jointe s’ouvre dans une autre application par une copie en clair, que Sioul retire à son prochain démarrage. Un programme ou un script ne s’ouvre jamais."
+
+#. item
+#: docs/guide/client-files.md:17
+msgid "What you can take back says so with **Undo** in the status line. Erasing is the exception, and asks first."
+msgstr "Ce que vous pouvez reprendre le dit, avec **Annuler** dans la ligne d’état. Effacer est l’exception, et demande d’abord."
+
+#. heading
+#: docs/guide/client-files.md:19
+msgid "The page"
+msgstr "La page"
+
+#. paragraph
+#: docs/guide/client-files.md:21
+msgid "**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students."
+msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les appelez** lui donne votre propre mot : patients, adhérents, élèves."
+
+#. item
+#: docs/guide/client-files.md:23
+msgid "**Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two."
+msgstr "**Aujourd’hui** : les clients des rendez-vous d’aujourd’hui et de demain. Quand le titre d’un rendez-vous contient le nom d’un seul client et que rien d’autre ne dit qui vient, Sioul demande **Avec… ?** : appuyez dessus pour lier les deux."
+
+#. item
+#: docs/guide/client-files.md:24
+msgid "**All**: every client, with the day of their last appointment; the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it."
+msgstr "**Tous** : chaque client, avec le jour de son dernier rendez-vous ; les clients archivés sont repliés à la fin. **Rechercher** cherche partout à la fois : les noms, les cartes, les descriptions, les notes, les fiches, les noms des pièces jointes, et le texte des fichiers PDF joints sur un ordinateur. Chaque résultat dit où sont les mots, et l’ouvre."
+
+#. paragraph
+#: docs/guide/client-files.md:26
+msgid "**New** ▸ **A client** makes one; so does a contact's card."
+msgstr "**Nouveau** ▸ **Un client** en crée un ; la carte d’un contact aussi."
+
+#. heading
+#: docs/guide/client-files.md:28
+msgid "A client's page"
+msgstr "La page d’un client"
+
+#. item
+#: docs/guide/client-files.md:30
+msgid "At the top, since when they are a client, their last appointment and the next one. **Edit** opens their card: name, contact cards, billing details."
+msgstr "En haut, depuis quand cette personne est cliente, son dernier rendez-vous et le prochain. **Modifier** ouvre sa carte : nom, cartes de contact, coordonnées de facturation."
+
+#. item
+#: docs/guide/client-files.md:31
+msgid "**Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept."
+msgstr "**Écrire la séance**, quand cette personne a un rendez-vous aujourd’hui et que vous gardez des fiches de séances : le jour et l’heure sont remplis, et la fiche est liée au rendez-vous et à ses projets. Une fiche enregistrée sans rien dedans n’est pas gardée."
+
+#. item
+#: docs/guide/client-files.md:32
+msgid "**Bill this client** opens a draft invoice for them."
+msgstr "**Facturer ce client** ouvre un brouillon de facture à son nom."
+
+#. item
+#: docs/guide/client-files.md:33
+msgid "**Tied to this client**: their invoices, projects and appointments, each one press away."
+msgstr "**Lié à ce client** : ses factures, ses projets et ses rendez-vous, chacun à un appui."
+
+#. item
+#: docs/guide/client-files.md:34
+msgid "**Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere or removes it."
+msgstr "**Son dossier** : une seule ligne, **Garder des notes et des fiches sur ce client…**, tant que vous n’avez rien écrit. Ensuite sa description, vos fiches par modèle, la plus récente d’abord, et vos notes et pièces jointes par dossier. Le **⋮** d’une pièce jointe l’enregistre ailleurs ou la retire."
+
+#. item
+#: docs/guide/client-files.md:35
+msgid "**History**: what happened, on one line of time."
+msgstr "**Historique** : ce qui s’est passé, sur une seule ligne de temps."
+
+#. paragraph
+#: docs/guide/client-files.md:37
+msgid "When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen."
+msgstr "Quand un autre appareil a changé la même chose pendant que vous écriviez, Sioul le dit et garde à l’écran ce que vous avez tapé."
+
+#. paragraph
+#: docs/guide/client-files.md:39
+msgid "**⋮** beside the name:"
+msgstr "**⋮** à côté du nom :"
+
+#. item
+#: docs/guide/client-files.md:41
+msgid "**Archive** puts a client away; the same menu takes them out of the archive."
+msgstr "**Archiver** range un client ; le même menu le sort des archives."
+
+#. item
+#: docs/guide/client-files.md:42
+msgid "**Export for them…**, on a computer: their whole file, readable without Sioul, in a new folder where you choose. This is what you give someone who asks for what you keep about them. The copy is not sealed."
+msgstr "**Exporter pour cette personne…**, sur un ordinateur : son dossier entier, lisible sans Sioul, dans un nouveau dossier là où vous le choisissez. C’est ce que vous donnez à une personne qui demande ce que vous gardez sur elle. La copie n’est pas scellée."
+
+#. item
+#: docs/guide/client-files.md:43
+msgid "**Erase…** says what goes and what stays, then asks. Their file goes for good, on your other devices too at their next exchange. The invoices you issued stay, as the law asks."
+msgstr "**Effacer…** dit ce qui part et ce qui reste, puis demande. Son dossier part pour de bon, sur vos autres appareils aussi à leur prochain échange. Les factures que vous avez émises restent, comme la loi le demande."
+
+#. heading
+#: docs/guide/client-files.md:45
+msgid "Folders and records"
+msgstr "Dossiers et fiches"
+
+#. paragraph
+#: docs/guide/client-files.md:47
+msgid "**Folders and records…**, on a client's page, says what every file offers. **Start from a trade** gives a first set (beauty care, a care practice, consulting, a craft), which is then yours to change:"
+msgstr "**Dossiers et fiches…**, sur la page d’un client, dit ce que chaque dossier de client propose. **Partir d’un métier** donne un premier ensemble (soins esthétiques, cabinet de soins, conseil, artisanat), qui est ensuite à vous :"
+
+#. item
+#: docs/guide/client-files.md:49
+msgid "**Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open."
+msgstr "**Vos fiches** : chaque modèle de fiche et ses champs : une ligne, un texte, un nombre, un montant, un jour, une durée, un choix ou plusieurs, oui ou non. **Proposée sur un rendez-vous, comme sa séance** fait d’un modèle celui que **Écrire la séance** peut ouvrir."
+
+#. item
+#: docs/guide/client-files.md:50
+msgid "**Your folders**: where notes go."
+msgstr "**Vos dossiers** : là où vont les notes."
+
+#. paragraph
+#: docs/guide/client-files.md:52
+msgid "Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again."
+msgstr "Renommez tout, quand vous voulez. Retirer un champ, un modèle ou un dossier le cache de ce qui vient ensuite : ce que vos dossiers y contiennent est gardé, et **Remettre** le montre de nouveau."
+
+#. heading
+#: docs/guide/client-files.md:54
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/client-files.md:56
+msgid "Counting across your clients' records (how many treatments this year, by whom)."
+msgstr "Compter à travers les fiches de vos clients (combien de soins cette année, par qui)."
+
+#. item
+#: docs/guide/client-files.md:57
+msgid "Saying that two clients are the same person."
+msgstr "Dire que deux clients sont la même personne."
+
+#. item
+#: docs/guide/client-files.md:58
+msgid "Putting an attachment in a folder, or taking a photo straight into a file."
+msgstr "Ranger une pièce jointe dans un dossier, ou prendre une photo directement dans un dossier de client."

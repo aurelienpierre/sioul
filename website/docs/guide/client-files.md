@@ -1,0 +1,58 @@
+---
+description: Clients in Sioul - the people you work for, under the word you call them, and a file for each - what stays true of them, notes, records of each session, attachments - sealed on your devices, found by one search, exported or erased when they ask.
+---
+
+# Clients and their files
+
+## In short {#in-short}
+
+**Clients** lists the people you work for, and keeps a file for each when you want one: what stays true of them, your notes, a record of each session, a signed consent. **Today** shows who comes today and tomorrow. Everything about one person is on their page: their appointments, their projects, their invoices, their file. If you only send invoices, you see names and billing details, and nothing else asks for anything.
+
+## Protected by default {#what-is-protected}
+
+- A client's file is sealed on your device and in the folder between your devices: only Sioul reads it. No client's name is in the name of a file.
+- It is kept only on a device where the files Sioul keeps are sealed. On a device where they are not yet, Clients shows your clients' billing details alone.
+- AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents)).
+- An attachment opens in another application through a copy in clear, which Sioul takes away the next time it starts. A program or a script never opens.
+- What you can take back says so with **Undo** in the status line. Erasing is the exception, and asks first.
+
+## The page {#the-page}
+
+**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students.
+
+- **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
+- **All**: every client, with the day of their last appointment; the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
+
+**New** ▸ **A client** makes one; so does a contact's card.
+
+## A client's page {#a-clients-file}
+
+- At the top, since when they are a client, their last appointment and the next one. **Edit** opens their card: name, contact cards, billing details.
+- **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
+- **Bill this client** opens a draft invoice for them.
+- **Tied to this client**: their invoices, projects and appointments, each one press away.
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere or removes it.
+- **History**: what happened, on one line of time.
+
+When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
+
+**⋮** beside the name:
+
+- **Archive** puts a client away; the same menu takes them out of the archive.
+- **Export for them…**, on a computer: their whole file, readable without Sioul, in a new folder where you choose. This is what you give someone who asks for what you keep about them. The copy is not sealed.
+- **Erase…** says what goes and what stays, then asks. Their file goes for good, on your other devices too at their next exchange. The invoices you issued stay, as the law asks.
+
+## Folders and records {#folders-and-records}
+
+**Folders and records…**, on a client's page, says what every file offers. **Start from a trade** gives a first set (beauty care, a care practice, consulting, a craft), which is then yours to change:
+
+- **Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open.
+- **Your folders**: where notes go.
+
+Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again.
+
+## Not there yet {#not-there-yet}
+
+- Counting across your clients' records (how many treatments this year, by whom).
+- Saying that two clients are the same person.
+- Putting an attachment in a folder, or taking a photo straight into a file.

@@ -6,7 +6,7 @@ description: "Sioul for health professionals - therapists, nurses, physiotherapi
 
 "I care for patients all day; my own admin waits until the evening."
 
-Sioul is for your own admin: your hours, your mail, your papers, your money, your own calls, and the invoices of patients who pay you directly. Patients' files, care notes and history of appointments stay in your practice's software. This page strings the places Sioul uses into one setup and one day; each step ends with the page that says the rest.
+Sioul is for your own admin: your hours, your mail, your papers, your money, your own calls, and the invoices of patients who pay you directly. Patients' files, care notes and history of appointments stay in your practice's software; what you want to keep for yourself about a patient, and that no server should read, has its place in their [client's file](client-files.md), sealed. This page strings the places Sioul uses into one setup and one day; each step ends with the page that says the rest.
 
 ## Set it up, once {#set-it-up}
 

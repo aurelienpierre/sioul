@@ -68,7 +68,7 @@ QtObject {
         { page: 8, name: "ui-time", iconName: "clock" },
         { page: 9, name: "ui-budgets", iconName: "wallet-open" },
         { page: 17, name: "ui-supplies", iconName: "sioul-supplies" },
-        { page: 20, name: "ui-clients", iconName: "view-financial-account" }
+        { page: 20, name: "ui-clients", iconName: "system-users" }
     ]
     // The places this device shows, in that order.
     readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true) && order.hidden.indexOf(place.name) < 0)

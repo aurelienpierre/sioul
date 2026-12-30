@@ -25,8 +25,8 @@ msgstr "« Je soigne des patients toute la journée ; mon propre administrat
 
 #. paragraph
 #: docs/guide/for-health-professionals.md:9
-msgid "Sioul is for your own admin: your hours, your mail, your papers, your money, your own calls, and the invoices of patients who pay you directly. Patients' files, care notes and history of appointments stay in your practice's software. This page strings the places Sioul uses into one setup and one day; each step ends with the page that says the rest."
-msgstr "Sioul sert à votre propre administratif : vos heures, vos courriels, vos papiers, votre argent, vos propres appels, et les factures des patients qui vous paient directement. Les dossiers des patients, les notes de soins et l’historique des rendez-vous restent dans le logiciel de votre cabinet. Cette page relie les places que Sioul utilise en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+msgid "Sioul is for your own admin: your hours, your mail, your papers, your money, your own calls, and the invoices of patients who pay you directly. Patients' files, care notes and history of appointments stay in your practice's software; what you want to keep for yourself about a patient, and that no server should read, has its place in their [client's file](client-files.md), sealed. This page strings the places Sioul uses into one setup and one day; each step ends with the page that says the rest."
+msgstr "Sioul sert à votre propre administratif : vos heures, vos courriels, vos papiers, votre argent, vos propres appels, et les factures des patients qui vous paient directement. Les dossiers des patients, les notes de soins et l’historique des rendez-vous restent dans le logiciel de votre cabinet ; ce que vous voulez garder pour vous sur un patient, et qu’aucun serveur ne devrait lire, a sa place dans son [dossier de client](client-files.md), scellé. Cette page relie les places que Sioul utilise en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
 
 #. heading
 #: docs/guide/for-health-professionals.md:11

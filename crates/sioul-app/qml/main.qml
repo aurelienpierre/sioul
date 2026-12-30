@@ -1432,7 +1432,7 @@ SioulWindow {
             window.openProject(item.key || decodeURIComponent(item.uri.replace(/^sioul:(project|case)\//, "")))
         // A client, or a part of their file: their page (ClientsPage.qml); a billing profile alone, its side card.
         else if (item.kind === "client")
-            window.openClient(decodeURIComponent((item.uri || "").slice("sioul:client/".length).split("/")[0]))
+            window.showClient(decodeURIComponent((item.uri || "").slice("sioul:client/".length).split("/")[0]))
         else if (item.kind === "health")
             window.page = 10
         // The usual meals, naps and the night, in Settings ▸ Hours at their heading (the
@@ -1584,7 +1584,7 @@ SioulWindow {
     }
 
     // A client's page, by their id.
-    function openClient(id) {
+    function showClient(id) {
         cardHost.leave()
         window.page = 20
         window.clientsPage.open(id)
