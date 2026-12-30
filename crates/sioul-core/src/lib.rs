@@ -336,6 +336,8 @@ pub mod i18n;
 pub mod ids;
 pub mod interop;
 pub mod invoice;
+// issues: the warnings and errors that need fixing, sealed (docs/issues.md).
+pub mod issues;
 pub mod languages;
 pub mod looks;
 pub mod lines;
