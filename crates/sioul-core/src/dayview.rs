@@ -24,7 +24,7 @@
 
 use crate::agenda::Occurrence;
 use crate::areas::Area;
-use crate::itinerary::{Held, Spot};
+use crate::itinerary::{Held, Point, Spot};
 use crate::plan::{Plan, Planned, SHORTEST, Settings, WHOLE};
 use crate::tasks::Task;
 use jiff::Zoned;
@@ -39,7 +39,8 @@ pub struct Block {
     pub start: i64,
     pub end: i64,
     /// "event", "task", "meal", "nap", "margin" (getting there and back, getting
-    /// ready), "done" (a task done today, kept in view).
+    /// ready), "travel" (the rough way to an event that says none, or back),
+    /// "done" (a task done today, kept in view).
     pub kind: &'static str,
     pub title: String,
     /// A task's UID, an event's file.
@@ -63,6 +64,11 @@ pub struct Block {
     /// An event (or its margins) that is a meeting with others: never moved
     /// here (`agenda::may_change`); false for anything else.
     pub with_others: bool,
+    /// A way Sioul keeps (a "margin" or a "travel"): "rough" when worked out
+    /// (`itinerary::Known::minutes`), "flat" for the flat leg; "" for a time typed and all else.
+    pub travel: &'static str,
+    /// An errand laid that day, its ways with it: its trip's number, from 1; 0 for all else.
+    pub trip: u32,
 }
 
 /// A stretch of the day's hours and what it is for: "work", "admin",
@@ -153,6 +159,10 @@ pub const GAIN_LEAST: i64 = 15;
 pub const FOR_YOU_EVENING: i64 = 30;
 /// The free time kept for steps running long is shown from this long.
 pub const SLACK_SHOWN: i64 = 10;
+/// The most stops of one trip.
+const TRIP_STOPS: usize = 8;
+/// The most orders of a trip's stops tried against the day, the shortest first.
+const TRIP_ORDERS: usize = 120;
 
 /// A step of today, as the day orders it.
 #[derive(Debug, Clone)]
@@ -189,6 +199,57 @@ struct Anchor<'a> {
     kept: (i64, i64),
     /// Whether it keeps a way before and after it.
     ways: (bool, bool),
+    /// Its index among the day's places, when it holds one there.
+    place: Option<usize>,
+}
+
+/// What a place of the day is: an event of the day by its index, or a step by its UID.
+enum Owner<'a> {
+    Event(usize),
+    Step(&'a Task),
+}
+
+/// The rough way kept before (`after` false) or after a place of the day, by its index (`lay_on`).
+struct Way {
+    of: usize,
+    after: bool,
+    span: (i64, i64),
+    /// The same as held, its pause with it.
+    kept: (i64, i64),
+}
+
+impl Way {
+    fn new(of: usize, after: bool, span: (i64, i64), pause: i64) -> Way {
+        Way { of, after, span, kept: if after { (span.0, span.1 + pause) } else { (span.0 - pause, span.1) } }
+    }
+}
+
+/// The steps of one stop, back to back, and where it is.
+struct Stop<'a> {
+    steps: Vec<Step<'a>>,
+    point: Option<Point>,
+}
+
+/// Where a trip may hang on a thing of the day, on one side of it (`lay_on`).
+struct Hook {
+    /// The thing, and the one the way goes straight to or from on the other end, by their indexes
+    /// among the day's places; None: home.
+    of: usize,
+    other: Option<usize>,
+    after: bool,
+    /// The minutes the stop adds there.
+    added: f64,
+}
+
+/// When a trip's steps, in their order, may start: the starts of the first that put each in its
+/// own free time; the hours of the first; seconds from the first's start to the last's end; the
+/// latest start for every hour asked; whether a step's conditions are set aside.
+struct Starts {
+    allowed: Vec<(i64, i64)>,
+    in_hours: Vec<(i64, i64, Area)>,
+    whole: i64,
+    latest: Option<i64>,
+    waived: bool,
 }
 
 /// Today's steps in the plan's order, moved only to keep two heavy ones, or
@@ -242,6 +303,13 @@ pub fn errand_hours(date: Date, view: &DayView, plan: &Plan) -> Option<(Date, BT
     (!hours.is_empty() || plan.ready.iter().any(|uid| errand(uid))).then_some((date, hours))
 }
 
+/// When to leave for each errand the day lays after a rough way, and the minutes of that way
+/// (`Plan::leaves`).
+pub fn leaves(view: &DayView) -> BTreeMap<String, (i64, u32)> {
+    let there = |b: &&Block| b.kind == "margin" && b.travel == "rough" && view.blocks.iter().any(|t| t.kind == "task" && t.key == b.key && t.start == b.end);
+    view.blocks.iter().filter(there).map(|b| (b.key.clone(), (b.start, u32::try_from((b.end - b.start) / 60).unwrap_or(0)))).collect()
+}
+
 /// `plan` told the hours today's layout gives its errands (`errand_hours`), for a program that shows
 /// Now and does not lay the day: nothing read nor laid while no step ready is an errand. `events`:
 /// today's.
@@ -249,6 +317,7 @@ pub fn give_errand_hours(plan: &mut Plan, now: &Zoned, events: impl FnOnce() -> 
     if plan.ready.iter().any(|uid| plan.items.get(uid).is_some_and(|p| !p.errand.is_empty())) {
         let view = lay_on(now.date(), now, &events(), plan, tasks, settings, Drawn::ADMIN);
         plan.errand_hours = errand_hours(now.date(), &view, plan);
+        plan.leaves = leaves(&view);
     }
 }
 
@@ -386,9 +455,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     for event in &timed {
         // An event from the evening before, or of several days, shows its part of that day.
         let (start, end) = (event.start.max(midnight), event.end.max(event.start + 15 * 60).min(day_end));
-        view.blocks.push(Block { start, end, kind: "event", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: event.location.clone(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others });
+        view.blocks.push(Block { start, end, kind: "event", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: event.location.clone(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0 });
         // Its margins, shown apart: getting there and back is not the event, nor a pause.
-        let margin = |from: i64, to: i64| Block { start: from.max(midnight), end: to.min(day_end), kind: "margin", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others };
+        let margin = |from: i64, to: i64| Block { start: from.max(midnight), end: to.min(day_end), kind: "margin", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0 };
         for block in [margin(start - i64::from(event.margins.before) * 60, start), margin(end, end + i64::from(event.margins.after) * 60)] {
             if block.end > block.start {
                 view.blocks.push(block);
@@ -404,7 +473,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             Some(&(from, to)) => (from.max(midnight), to.min(day_end).max(from.max(midnight) + 15 * 60)),
             None => ((done - length).max(midnight), done.max(midnight + 15 * 60)),
         };
-        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
+        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0 });
     }
     // Meals and naps, kept free (`needs`), as that day has them (its own
     // changes): shown, a step never laid over them. Today's moved past its
@@ -418,7 +487,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         for kept in settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().filter(|k| k.kind != "sleep") {
             let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
             if end > start {
-                view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
+                view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0 });
             }
         }
         // Each time for you, as that day has it (docs/areas.md, "Time for you"): a soft
@@ -427,7 +496,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         for kept in settings.for_you_on(date, &zone) {
             let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
             if end > start {
-                view.blocks.push(Block { start, end, kind: crate::for_you::KIND, title: String::new(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: kept.name.clone(), read_only: false, recurring: false, with_others: false });
+                view.blocks.push(Block { start, end, kind: crate::for_you::KIND, title: String::new(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: kept.name.clone(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0 });
             }
         }
     }
@@ -483,6 +552,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         read_only: false,
         recurring: false,
         with_others: false,
+        travel: "",
+        trip: 0,
     };
     // A step laid: its margins at both ends, shown apart (getting there and back is not the step, nor a pause).
     let lay = |view: &mut DayView, step: &Step, from: i64, to: i64, part: u32, pinned: bool| {
@@ -527,6 +598,24 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // its margins before and after, whatever else is.
     let (pinned, others): (Vec<Step>, Vec<Step>) = steps.into_iter().partition(|s| block_today(&s.task.uid).is_some() || s.task.at_on(date, &zone).is_some());
     let mut anchors: Vec<Anchor> = Vec::new();
+    // What holds a place that day, for the errands (docs/tasks.md, "Errands and places"): the events
+    // that hold time, a journey aside (its appointment keeps the way), and each step laid. Beside
+    // each, whose it is and its span as kept in `busy`, its pauses with it.
+    let known = settings.places.as_ref();
+    let mut places: Vec<Held> = Vec::new();
+    let mut owners: Vec<(Owner, (i64, i64))> = Vec::new();
+    if let Some(known) = known {
+        let own: Vec<Occurrence> = timed.iter().map(|e| (*e).clone()).collect();
+        for (i, held) in crate::plan::places_held(&own, known) {
+            let span = |pause: u32| crate::plan::event_spans(std::slice::from_ref(&own[i]), pause).first().copied().unwrap_or((held.start, held.end));
+            if !held.spot.key().is_empty() {
+                anchors.push(Anchor { key: held.spot.key().to_string(), uid: "", span: span(0), kept: span(settings.pause), ways: (held.before, held.after), place: Some(places.len()) });
+            }
+            owners.push((Owner::Event(i), span(settings.pause)));
+            places.push(held);
+        }
+    }
+    let point_of = |task: &Task| known.and_then(|known| known.point_of_task(task));
     for step in &pinned {
         let (from, to) = match block_today(&step.task.uid) {
             // Its block, as the calendar has it: under way, it shows from its start.
@@ -543,14 +632,41 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         lay(&mut view, step, from, to, 0, true);
         let kept = (from - if block_today(&step.task.uid).is_some() { pause } else { 0 }, to + pause);
         busy.push(kept);
+        let place = settings.spot(step.task).map(|spot| {
+            let (before, after) = (i64::from(step.task.margins.before) * 60, i64::from(step.task.margins.after) * 60);
+            owners.push((Owner::Step(step.task), kept));
+            places.push(Held { start: from + before, end: (to - after).max(from + before), spot, point: point_of(step.task), before: before > 0, after: after > 0, band: (0, 0) });
+            places.len() - 1
+        });
         if !step.planned.stop.is_empty() {
-            anchors.push(Anchor { key: step.planned.stop.clone(), uid: step.task.uid.as_str(), span: (from, to), kept, ways: (step.task.margins.before > 0, step.task.margins.after > 0) });
+            anchors.push(Anchor { key: step.planned.stop.clone(), uid: step.task.uid.as_str(), span: (from, to), kept, ways: (step.task.margins.before > 0, step.task.margins.after > 0), place });
         }
         if step.level == crate::demands::Level::Heavy {
             heavy_laid.push((from, to));
         }
         laid.insert(step.task.uid.as_str(), to);
     }
+    // The rough way to each and back, where it says none (`itinerary::Known::bands`): kept free as
+    // the plan keeps it, drawn once the errands on that way are laid.
+    let mut ways: Vec<Way> = Vec::new();
+    let keep_ways = |from: usize, places: &mut [Held], ways: &mut Vec<Way>, busy: &mut Vec<(i64, i64)>| {
+        let Some(known) = known.filter(|k| k.pace.is_some()) else { return };
+        let mut order: Vec<usize> = (0..places.len()).collect();
+        order.sort_by_key(|&i| (places[i].start, places[i].end));
+        let sorted: Vec<Held> = order.iter().map(|&i| places[i].clone()).collect();
+        for (&i, band) in order.iter().zip(known.bands(&sorted)).filter(|(i, _)| **i >= from) {
+            places[i].band = band;
+            for way in [(band.0 > 0).then(|| Way::new(i, false, (places[i].start - band.0, places[i].start), pause)), (band.1 > 0).then(|| Way::new(i, true, (places[i].end, places[i].end + band.1), pause))].into_iter().flatten() {
+                busy.push(way.kept);
+                ways.push(way);
+            }
+        }
+    };
+    keep_ways(0, &mut places, &mut ways, &mut busy);
+    // An event's own rough way on a side: its seconds, and its span as kept.
+    let way_of = |ways: &[Way], owners: &[(Owner, (i64, i64))], event: &Occurrence, after: bool| -> (i64, Option<(i64, i64)>) {
+        ways.iter().find(|w| w.after == after && matches!(owners[w.of].0, Owner::Event(i) if timed[i].key == event.key && timed[i].start == event.start)).map_or((0, None), |w| (w.span.1 - w.span.0, Some(w.kept)))
+    };
     // Not negotiable (`Plan::firm`, docs/tasks.md): each queue of that day laid before its edge,
     // its steps in the plan's order, back to back, the last ending at its hour (for a preparation,
     // when leaving begins), in any free time of the day, its hours or not, as an appointment's run
@@ -558,7 +674,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // time from now on (a day alone: from its first hour). Never left out, never cut.
     let mut others = others;
     // Each queue by its edge (a day alone last), with the span kept for the appointment it prepares.
-    let mut queues: BTreeMap<(bool, i64), (Vec<usize>, Option<(i64, i64)>)> = BTreeMap::new();
+    let mut queues: BTreeMap<(bool, i64), (Vec<usize>, Vec<(i64, i64)>)> = BTreeMap::new();
     for (k, step) in others.iter().enumerate() {
         let Some(firm) = plan.firm.get(&step.task.uid).filter(|f| f.date == date) else { continue };
         // Up its chain: the appointment of that day it prepares (its queue ends when leaving
@@ -579,8 +695,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             holder = t.parent().and_then(|p| tasks.iter().find(|x| x.uid == p));
         }
         let (edge, own) = match prepared {
-            Some(event) => (Some(event.start - i64::from(event.margins.before) * 60), crate::plan::event_spans(std::slice::from_ref(event), settings.pause).first().copied()),
-            None => (firm.at.and(hour.flatten()), None),
+            Some(event) => {
+                let (there, kept) = way_of(&ways, &owners, event, false);
+                (Some(event.start - i64::from(event.margins.before) * 60 - there), crate::plan::event_spans(std::slice::from_ref(event), settings.pause).into_iter().chain(kept).collect())
+            }
+            None => (firm.at.and(hour.flatten()), Vec::new()),
         };
         queues.entry((edge.is_none(), edge.unwrap_or(0))).or_insert((Vec::new(), own)).0.push(k);
     }
@@ -590,8 +709,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let lengths: Vec<i64> = members.iter().map(|&k| i64::from(others[k].minutes) * 60).collect();
         // Clear of everything kept but the appointment's own span (as its run is, below).
         let mut kept = busy.clone();
-        if let Some(i) = own.and_then(|own| kept.iter().position(|span| *span == own)) {
-            kept.remove(i);
+        for own in own {
+            if let Some(i) = kept.iter().position(|span| span == own) {
+                kept.remove(i);
+            }
         }
         let from = if alone { start_at.max(opening) } else { start_at };
         let places = queue_places(&lengths, edge, from, &kept, &busy, day_end);
@@ -636,7 +757,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Tied to one time of a repeating event, that time alone.
         let Some(preparation) = tasks.iter().find(|t| t.status.is_open() && crate::pairs::appointment_of(t).as_deref() == Some(event.uid.as_str()) && (t.occurrence.is_empty() || t.occurrence == event.rid)) else { continue };
         // After it: from its end and its coming back, forward, back to back.
-        let back = event.end + i64::from(event.margins.after) * 60;
+        let (way_back, back_kept) = way_of(&ways, &owners, event, true);
+        let back = event.end + i64::from(event.margins.after) * 60 + way_back;
         let after: Vec<&str> = crate::tasks::steps_of(tasks, &preparation.uid).into_iter().filter(|t| t.status.is_open() && t.after).map(|t| t.uid.as_str()).collect();
         let mut run: Vec<usize> = after.iter().filter_map(|uid| others.iter().position(|s| s.task.uid == *uid)).collect();
         if !run.is_empty() && back >= start_at {
@@ -648,8 +770,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 end = to;
             }
             let mut kept = busy.clone();
-            if let Some(i) = crate::plan::event_spans(std::slice::from_ref(*event), settings.pause).first().and_then(|own| kept.iter().position(|span| span == own)) {
-                kept.remove(i);
+            for own in crate::plan::event_spans(std::slice::from_ref(*event), settings.pause).into_iter().chain(back_kept) {
+                if let Some(i) = kept.iter().position(|span| *span == own) {
+                    kept.remove(i);
+                }
             }
             if end <= day_end && placed.iter().all(|&(_, from, to)| kept.iter().all(|&(a, b)| b <= from || a >= to)) {
                 for &(i, from, to) in &placed {
@@ -666,7 +790,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 }
             }
         }
-        let leave = event.start - i64::from(event.margins.before) * 60;
+        let (way_there, there_kept) = way_of(&ways, &owners, event, false);
+        let leave = event.start - i64::from(event.margins.before) * 60 - way_there;
         if leave <= start_at {
             continue;
         }
@@ -686,8 +811,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Clear of everything kept but the appointment's own span, as `plan::event_spans` makes
         // it (another long thing across its start is no part of it: review of part 4, later 6).
         let mut kept = busy.clone();
-        if let Some(i) = crate::plan::event_spans(std::slice::from_ref(*event), settings.pause).first().and_then(|own| kept.iter().position(|span| span == own)) {
-            kept.remove(i);
+        for own in crate::plan::event_spans(std::slice::from_ref(*event), settings.pause).into_iter().chain(there_kept) {
+            if let Some(i) = kept.iter().position(|span| *span == own) {
+                kept.remove(i);
+            }
         }
         let clear = end >= start_at && placed.iter().all(|&(_, from, to)| kept.iter().all(|&(a, b)| b <= from || a >= to));
         if !clear {
@@ -845,27 +972,17 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
         Some(Openings { hours: of_its_kinds, runs, free, waived })
     };
-    // What holds a place that day, for the errands (docs/tasks.md, "Errands and places"): the events
-    // that hold time, a journey aside (its appointment keeps the way), and each step laid so far.
-    let known = settings.places.as_ref();
-    let spot_of_event = |event: &Occurrence| known.and_then(|known| crate::itinerary::key_of(&event.place.clone().unwrap_or_default(), &event.location, known));
-    let mut places: Vec<Held> = Vec::new();
-    if known.is_some() {
-        for event in timed.iter().filter(|e| e.holds_time() && e.leg_of.is_empty()) {
-            let Some(spot) = spot_of_event(event) else { continue };
-            let ways = (event.margins.before > 0, event.margins.after > 0);
-            let own = |pause: u32| crate::plan::event_spans(std::slice::from_ref(*event), pause).first().copied();
-            if let (false, Some(span), Some(kept)) = (spot.key().is_empty(), own(0), own(settings.pause)) {
-                anchors.push(Anchor { key: spot.key().to_string(), uid: "", span, kept, ways });
-            }
-            places.push(Held { start: event.start, end: event.end.max(event.start + 15 * 60), spot, before: ways.0, after: ways.1 });
+    // The steps laid so far that are not pinned hold their places too, and the way to them.
+    let laid_later = places.len();
+    for block in view.blocks.iter().filter(|b| b.kind == "task" && !b.pinned) {
+        let Some(task) = tasks.iter().find(|t| t.uid == block.key) else { continue };
+        if let Some(spot) = settings.spot(task) {
+            owners.push((Owner::Step(task), (block.start, block.end)));
+            places.push(Held { start: block.start, end: block.end, spot, point: point_of(task), before: task.margins.before > 0, after: task.margins.after > 0, band: (0, 0) });
         }
-        for block in view.blocks.iter().filter(|b| b.kind == "task") {
-            let Some(task) = tasks.iter().find(|t| t.uid == block.key) else { continue };
-            if let Some(spot) = settings.spot(task) {
-                places.push(Held { start: block.start, end: block.end, spot, before: task.margins.before > 0, after: task.margins.after > 0 });
-            }
-        }
+    }
+    if places.len() > laid_later {
+        keep_ways(laid_later, &mut places, &mut ways, &mut busy);
     }
     // Where the person is supposed to be: the place of an errand under way, or ticked a moment ago.
     let here = if is_today { crate::itinerary::supposed_at(tasks, real_now, |t| plan.items.get(&t.uid).map_or("", |p| p.stop.as_str())) } else { BTreeSet::new() };
@@ -892,6 +1009,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         if let Some(i) = around.iter().position(|span| *span == anchor.kept) {
             around[i] = anchor.span;
         }
+        // Its own rough ways: the errands beside it stand on them, and the ways around those.
+        let own_ways: Vec<(i64, i64)> = ways.iter().filter(|w| Some(w.of) == anchor.place).map(|w| w.kept).collect();
+        around.retain(|span| !own_ways.contains(span));
         let mut with: Vec<&str> = vec![anchor.uid];
         let mut placed: Vec<(usize, i64, i64)> = Vec::new();
         if !anchor.ways.1 {
@@ -933,7 +1053,22 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             if step.level == crate::demands::Level::Heavy {
                 heavy_laid.push((from, to));
             }
-            places.push(Held { start: from, end: to, spot: Spot::At(anchor.key.clone()), before: step.task.margins.before > 0, after: step.task.margins.after > 0 });
+            places.push(Held { start: from, end: to, spot: Spot::At(anchor.key.clone()), point: point_of(step.task), before: step.task.margins.before > 0, after: step.task.margins.after > 0, band: (0, 0) });
+            owners.push((Owner::Step(step.task), (from, to + pause)));
+        }
+        // Each way moves out, past the errands on its side: it is the last one's, or the first one's.
+        for after in [false, true] {
+            let outer = placed.iter().filter(|p| (p.1 >= anchor.span.1) == after).max_by_key(|p| if after { p.2 } else { -p.1 });
+            let (Some(&(i, from, to)), Some(w)) = (outer, ways.iter().position(|w| Some(w.of) == anchor.place && w.after == after)) else { continue };
+            let length = ways[w].span.1 - ways[w].span.0;
+            let Some(of) = owners.iter().rposition(|(owner, _)| matches!(owner, Owner::Step(t) if t.uid == list[i].task.uid)) else { continue };
+            let was = std::mem::replace(&mut ways[w], Way::new(of, after, if after { (to, to + length) } else { (from - length, from) }, pause));
+            if let Some(at) = busy.iter().position(|span| *span == was.kept) {
+                busy[at] = ways[w].kept;
+            }
+            let side = |band: &mut (i64, i64), seconds: i64| if after { band.1 = seconds } else { band.0 = seconds };
+            side(&mut places[was.of].band, 0);
+            side(&mut places[of].band, length);
         }
         let last = placed.iter().map(|p| p.2).max();
         if gain_on
@@ -949,40 +1084,46 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             list.remove(i);
         }
     }
-    // Where a stop goes, its steps back to back and the way there and back around them: its first
-    // step's start, and the seconds of each way. In its hours, the ways too while they hold them;
-    // before the hour asked while the day holds it there; never between two other places.
-    let stop_at = |members: &[&Step], laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], places: &[Held]| -> Option<(i64, i64, i64)> {
-        let (first, last) = (members.first()?, members.last()?);
+    // When the steps of a trip may start, each with the seconds of way before it (none inside a
+    // stop); None when one may not be laid as things stand.
+    let starts_of = |members: &[(&Step, i64)], laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)]| -> Option<Starts> {
         let mut with: Vec<&str> = Vec::new();
-        let (mut whole, mut latest, mut waived) = (0, None::<i64>, false);
-        let (mut allowed, mut in_hours) = (None::<Vec<(i64, i64)>>, Vec::new());
-        for step in members {
+        let mut out = Starts { allowed: Vec::new(), in_hours: Vec::new(), whole: 0, latest: None, waived: false };
+        for (k, (step, gap)) in members.iter().enumerate() {
             // A wait counted to the minute between two of them: they are not back to back.
             if step.planned.waits_for.iter().any(|w| with.contains(&w.as_str()) && step.planned.wait_minutes.get(w).is_some_and(|m| *m > 0)) {
                 return None;
             }
             let open = openings(step, laid, busy, heavy_laid, None, &with)?;
             let length = i64::from(step.minutes) * 60;
-            // The starts of the stop's first step that put this one in its own free time.
-            let starts: Vec<(i64, i64)> = open.free.iter().map(|&(a, b)| (a - whole, b - whole - length)).filter(|(a, b)| a <= b).collect();
-            if allowed.is_none() {
-                in_hours = open.hours;
+            out.whole += gap;
+            // The starts of the first step that put this one in its own free time.
+            let starts: Vec<(i64, i64)> = open.free.iter().map(|&(a, b)| (a - out.whole, b - out.whole - length)).filter(|(a, b)| a <= b).collect();
+            if k == 0 {
+                out.in_hours = open.hours;
+                out.allowed = starts;
+            } else {
+                out.allowed = crate::itinerary::both(&out.allowed, &starts);
             }
-            allowed = Some(allowed.map_or_else(|| starts.clone(), |before| crate::itinerary::both(&before, &starts)));
             if let Some(at) = hour_of(step.task, step.planned) {
-                latest = Some(latest.unwrap_or(i64::MAX).min(at - whole - length));
+                out.latest = Some(out.latest.unwrap_or(i64::MAX).min(at - out.whole - length));
             }
-            waived |= open.waived;
-            whole += length;
+            out.waived |= open.waived;
+            out.whole += length;
             with.push(step.task.uid.as_str());
         }
-        let allowed = allowed?;
+        Some(out)
+    };
+    // Where a trip of its own goes, its steps in their order and the ways there and back around them
+    // (`legs`, seconds): its first step's start, and each way. In its hours, the ways too while they
+    // hold them; before the hour asked while the day holds it there; never between two other places.
+    let stop_at = |members: &[(&Step, i64)], legs: (i64, i64), laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], places: &[Held]| -> Option<(i64, i64, i64)> {
+        let (first, _) = members.first()?;
+        let Starts { allowed, in_hours, whole, latest, waived } = starts_of(members, laid, busy, heavy_laid)?;
         let spot = settings.spot(first.task).unwrap_or(Spot::Somewhere);
         let in_hours: Vec<(i64, i64)> = crate::plan::less(&in_hours, busy).into_iter().map(|(a, b, _)| (a, b)).collect();
         let wide = [in_hours, anywhere(busy)];
-        let (there, back) = known.map_or((0, 0), |known| crate::itinerary::legs(first.task.margins, last.task.margins, known));
-        let (there, back) = (i64::from(there) * 60, i64::from(back) * 60);
+        let (there, back) = legs;
         let pick = |there: i64, supposed_there: bool| -> Option<i64> {
             for until in [latest, Some(i64::MAX)].into_iter().flatten() {
                 for stretches in &wide {
@@ -1000,72 +1141,250 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             None
         };
         // Supposed there already: from now, with no way there.
-        if members.iter().any(|s| at_hand(s))
+        if members.iter().any(|(s, _)| at_hand(s))
             && let Some(at) = pick(0, true)
         {
             return Some((at, 0, back));
         }
         pick(there, false).map(|at| (at, there, back))
     };
+    // Where a trip hung on a thing of the day goes, against it (a quarter of an hour apart at most):
+    // `busy` without the pauses and the rough ways of what it stands between. The first step's start.
+    let hung_at = |members: &[(&Step, i64)], legs: (i64, i64), hook: (&Held, bool), laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)]| -> Option<i64> {
+        let Starts { allowed, whole, latest, waived, .. } = starts_of(members, laid, busy, heavy_laid)?;
+        let (thing, after) = hook;
+        let free = anywhere(busy);
+        (0..=3).map(|k| k * 300).find_map(|apart| {
+            let at = if after { rounded(thing.end + legs.0) + apart } else { (thing.start - legs.1 - whole).div_euclid(300) * 300 - apart };
+            let (from, to) = if after { (thing.end, at + whole + legs.1) } else { (at - legs.0, thing.start) };
+            let fits = !waived && latest.is_none_or(|latest| at <= latest) && allowed.iter().any(|&(a, b)| a <= at && at <= b) && free.iter().any(|&(a, b)| a <= from && to <= b);
+            fits.then_some(at)
+        })
+    };
+    // What an errand can hang on, and join: a known place, no time typed on its ways, nobody there yet.
+    let measured = known.filter(|known| known.pace.is_some());
+    let movable = |stop: &Stop| measured.is_some() && stop.point.is_some() && stop.steps.iter().all(|s| s.task.margins.is_empty() && !at_hand(s));
+    let mut trips = 0;
     let mut next = 0;
     while next < list.len() {
-        let step = &list[next];
+        let step = list[next].clone();
         if !step.planned.errand.is_empty() {
-            let own = stop_of(step);
+            let own = stop_of(&step);
             let count = if own.is_empty() { 1 } else { list[next..].iter().take_while(|s| stop_of(s) == own).count() };
-            let mut members: Vec<&Step> = Vec::new();
-            for step in &list[next..next + count] {
+            let mut members: Vec<Step> = Vec::new();
+            for step in list.drain(next..next + count) {
                 let with: Vec<&str> = members.iter().map(|s| s.task.uid.as_str()).collect();
-                if openings(step, &laid, &busy, &heavy_laid, None, &with).is_some() {
+                if openings(&step, &laid, &busy, &heavy_laid, None, &with).is_some() {
                     members.push(step);
                 } else {
                     view.more += 1;
                     view.unlaid.push(step.task.uid.clone());
                 }
             }
-            next += count;
             joined = None;
-            // Whole; else one step after the other, each a stop of its own.
-            let whole = members.len() > 1 && stop_at(&members, &laid, &busy, &heavy_laid, &places).is_some();
-            let stops: Vec<Vec<&Step>> = if whole { vec![members] } else { members.into_iter().map(|s| vec![s]).collect() };
-            for stop in stops {
-                let (Some((at, there, back)), Some(first), Some(last)) = (stop_at(&stop, &laid, &busy, &heavy_laid, &places), stop.first(), stop.last()) else {
-                    view.more += stop.len();
-                    view.unlaid.extend(stop.iter().map(|s| s.task.uid.clone()));
-                    continue;
-                };
-                // The way there and back, drawn as the lighter ends of the steps they touch.
-                if there > 0 {
-                    view.blocks.push(block_of(first.task, first.level, at - there, at, "margin", 0, false));
+            let Some(point) = members.first().map(|s| point_of(s.task)) else { continue };
+            let first = Stop { steps: members, point };
+            // The trips to try, the best first: each its stops in order, its legs, and what it hangs on.
+            let mut later: Vec<Stop> = Vec::new();
+            let mut hooks: Vec<Option<Hook>> = vec![None];
+            if let Some(known) = measured.filter(|_| movable(&first)) {
+                // The errands that come after it in the plan, which its trip may take on.
+                let mut k = next;
+                while k < list.len() {
+                    let key = stop_of(&list[k]);
+                    let count = if key.is_empty() { 1 } else { list[k..].iter().take_while(|s| stop_of(s) == key).count() };
+                    let stop = Stop { steps: list[k..k + count].to_vec(), point: point_of(list[k].task) };
+                    let with: Vec<&str> = first.steps.iter().chain(&stop.steps).map(|s| s.task.uid.as_str()).collect();
+                    if !key.is_empty() && movable(&stop) && stop.steps.iter().all(|s| openings(s, &laid, &busy, &heavy_laid, None, &with).is_some()) {
+                        later.push(stop);
+                    }
+                    k += count;
                 }
-                let mut end = at;
-                for step in &stop {
-                    let from = end;
-                    end = from + i64::from(step.minutes) * 60;
-                    lay(&mut view, step, from, end, 0, false);
-                    laid.insert(step.task.uid.as_str(), end);
-                    if step.level == crate::demands::Level::Heavy {
-                        heavy_laid.push((from, end));
+                // What it passes near: each side of each thing elsewhere that says no way there.
+                let mut found: Vec<Hook> = Vec::new();
+                for (of, thing) in places.iter().enumerate() {
+                    let for_you = matches!(owners[of].0, Owner::Event(i) if timed[i].for_you);
+                    if thing.spot == Spot::Base || thing.point.is_none() || for_you {
+                        continue;
+                    }
+                    let other = |i: usize| places[i].clone();
+                    let before = (0..places.len()).filter(|&i| i != of && places[i].end <= thing.start).max_by_key(|&i| places[i].end).filter(|&i| known.straight(&other(i), thing));
+                    let after = (0..places.len()).filter(|&i| i != of && places[i].start >= thing.end).min_by_key(|&i| places[i].start).filter(|&i| known.straight(thing, &other(i)));
+                    for (after, other, open) in [(false, before, !thing.before && thing.start > start_at), (true, after, !thing.after && thing.end >= start_at)] {
+                        let end = other.map_or(known.base, |i| places[i].point);
+                        let (from, to) = if after { (thing.point, end) } else { (end, thing.point) };
+                        if let Some((_, added)) = point.filter(|_| open).and_then(|point| known.joins(from, to, &[], point)) {
+                            found.push(Hook { of, other, after, added });
+                        }
                     }
                 }
-                if back > 0 {
-                    view.blocks.push(block_of(last.task, last.level, end, end + back, "margin", 0, false));
+                found.sort_by(|a, b| a.added.total_cmp(&b.added).then(places[a.of].start.cmp(&places[b.of].start)).then(a.after.cmp(&b.after)));
+                hooks = found.into_iter().map(Some).chain([None]).collect();
+            }
+            // (Its stops in order, the first step's start, its legs, its hook.)
+            let mut best: Option<(Vec<&Stop>, i64, (i64, i64), Option<Hook>)> = None;
+            for hook in hooks {
+                let Some(known) = known else { break };
+                let end = |i: Option<usize>| i.map_or(known.base, |i| places[i].point);
+                let (from, to) = hook.as_ref().map_or((known.base, known.base), |h| if h.after { (places[h.of].point, end(h.other)) } else { (end(h.other), places[h.of].point) });
+                // The free time around it: what it stands between gives its pauses and its rough ways.
+                let mut around = busy.clone();
+                if let Some(hook) = &hook {
+                    for (of, after) in [(Some(hook.of), hook.after), (hook.other, !hook.after)] {
+                        let Some(of) = of else { continue };
+                        if let Some(i) = around.iter().position(|span| *span == owners[of].1) {
+                            around[i] = (places[of].start, places[of].end);
+                        }
+                        if let Some(i) = ways.iter().find(|w| w.of == of && w.after == after).and_then(|w| around.iter().position(|span| *span == w.kept)) {
+                            around.remove(i);
+                        }
+                    }
                 }
-                let spot = settings.spot(first.task).unwrap_or(Spot::Somewhere);
-                places.push(Held { start: at, end, spot, before: there > 0 || first.task.margins.before > 0, after: back > 0 || last.task.margins.after > 0 });
+                let mut trip: Vec<&Stop> = vec![&first];
+                for stop in &later {
+                    let points: Vec<Point> = trip.iter().filter_map(|s| s.point).collect();
+                    if trip.len() < TRIP_STOPS
+                        && let Some((at, _)) = stop.point.and_then(|point| known.joins(from, to, &points, point))
+                    {
+                        trip.insert(at, stop);
+                    }
+                }
+                let alone = trip.len() > 1;
+                for trip in [Some(trip), alone.then(|| vec![&first])].into_iter().flatten() {
+                    let points: Vec<Point> = trip.iter().filter_map(|s| s.point).collect();
+                    let orders = if points.len() == trip.len() { known.orders(from, to, &points) } else { vec![(0..trip.len()).collect()] };
+                    for order in orders.into_iter().take(TRIP_ORDERS) {
+                        let stops: Vec<&Stop> = order.iter().map(|&i| trip[i]).collect();
+                        let way = |a: Option<Point>, b: Option<Point>| i64::from(known.minutes(a, b).unwrap_or(known.leg)) * 60;
+                        let mut steps: Vec<(&Step, i64)> = Vec::new();
+                        for (k, stop) in stops.iter().enumerate() {
+                            let gap = if k == 0 { 0 } else { way(stops[k - 1].point, stop.point) };
+                            steps.extend(stop.steps.iter().enumerate().map(|(i, s)| (s, if i == 0 { gap } else { 0 })));
+                        }
+                        let (Some(one), Some(last)) = (stops.first(), stops.last()) else { continue };
+                        let (Some(one_step), Some(last_step)) = (one.steps.first(), last.steps.last()) else { continue };
+                        let placed = match &hook {
+                            Some(hook) => {
+                                let legs = (way(from, one.point), way(last.point, to));
+                                hung_at(&steps, legs, (&places[hook.of], hook.after), &laid, &around, &heavy_laid).map(|at| (at, legs))
+                            }
+                            None => {
+                                let (there, back) = crate::itinerary::legs(one_step.task.margins, last_step.task.margins, (one.point, last.point), known);
+                                stop_at(&steps, (i64::from(there) * 60, i64::from(back) * 60), &laid, &busy, &heavy_laid, &places).map(|(at, there, back)| (at, (there, back)))
+                            }
+                        };
+                        if let Some((at, legs)) = placed {
+                            best = Some((stops, at, legs, None));
+                            break;
+                        }
+                    }
+                    if best.is_some() {
+                        break;
+                    }
+                }
+                if let Some(best) = &mut best {
+                    best.3 = hook;
+                    break;
+                }
+            }
+            // Whole; else one step after the other, each a stop of its own.
+            let singles: Vec<Stop> = if best.is_none() && first.steps.len() > 1 { first.steps.iter().map(|s| Stop { steps: vec![s.clone()], point }).collect() } else { Vec::new() };
+            let mut found: Vec<Option<(Vec<&Stop>, i64, (i64, i64), Option<Hook>)>> = Vec::new();
+            if best.is_some() || singles.is_empty() {
+                found.push(best);
+            } else {
+                found.extend(singles.iter().map(|stop| Some((vec![stop], 0, (0, 0), None))));
+            }
+            let single = !singles.is_empty();
+            let mut taken: BTreeSet<&str> = BTreeSet::new();
+            for one in found {
+                let placed = one.and_then(|(stops, at, legs, hook)| {
+                    if !single {
+                        return Some((stops, at, legs, hook));
+                    }
+                    let step = stops.first()?.steps.first()?;
+                    let known = known?;
+                    let (there, back) = crate::itinerary::legs(step.task.margins, step.task.margins, (point, point), known);
+                    let Some((at, there, back)) = stop_at(&[(step, 0)], (i64::from(there) * 60, i64::from(back) * 60), &laid, &busy, &heavy_laid, &places) else {
+                        view.more += 1;
+                        view.unlaid.push(step.task.uid.clone());
+                        return None;
+                    };
+                    Some((stops, at, (there, back), None))
+                });
+                let Some((stops, at, (there, back), hook)) = placed else { continue };
+                trips += 1;
+                let known_way = |point: Option<Point>| if measured.is_some_and(|known| hook.is_some() || known.from_home(point).is_some()) { "rough" } else { "flat" };
+                // What it hangs on gives its rough way on that side: the trip's own stands there.
+                if let Some(hook) = &hook {
+                    for (of, after) in [(Some(hook.of), hook.after), (hook.other, !hook.after)] {
+                        let Some(of) = of else { continue };
+                        if let Some(w) = ways.iter().position(|w| w.of == of && w.after == after) {
+                            let way = ways.remove(w);
+                            if let Some(i) = busy.iter().position(|span| *span == way.kept) {
+                                busy.remove(i);
+                            }
+                        }
+                        if after { places[of].after = true } else { places[of].before = true }
+                    }
+                }
+                // Its steps in a row, each stop after the way from the one before, drawn as the lighter
+                // ends of the steps they touch.
+                let mut end = at;
+                let mut before = (there, stops.first().map_or("flat", |s| known_way(s.point)));
+                for (k, stop) in stops.iter().enumerate() {
+                    if k > 0 {
+                        let way = known.and_then(|known| known.minutes(stops[k - 1].point, stop.point).map(|m| (m, "rough")).or(Some((known.leg, "flat")))).unwrap_or((0, "flat"));
+                        before = (i64::from(way.0) * 60, way.1);
+                        end += before.0;
+                    }
+                    let (Some(one), Some(last)) = (stop.steps.first(), stop.steps.last()) else { continue };
+                    if before.0 > 0 {
+                        view.blocks.push(Block { travel: before.1, trip: trips, ..block_of(one.task, one.level, end - before.0, end, "margin", 0, false) });
+                    }
+                    let start = end;
+                    for step in &stop.steps {
+                        let from = end;
+                        end = from + i64::from(step.minutes) * 60;
+                        let drawn = view.blocks.len();
+                        lay(&mut view, step, from, end, 0, false);
+                        view.blocks[drawn..].iter_mut().for_each(|b| b.trip = trips);
+                        laid.insert(step.task.uid.as_str(), end);
+                        taken.insert(step.task.uid.as_str());
+                        if step.level == crate::demands::Level::Heavy {
+                            heavy_laid.push((from, end));
+                        }
+                    }
+                    let (opens, closes) = (k == 0, k + 1 == stops.len());
+                    if closes && back > 0 {
+                        view.blocks.push(Block { travel: known_way(stop.point), trip: trips, ..block_of(last.task, last.level, end, end + back, "margin", 0, false) });
+                    }
+                    let spot = settings.spot(one.task).unwrap_or(Spot::Somewhere);
+                    // Outside, the way home; towards what it hangs on, none.
+                    let (from_home, to_home) = hook.as_ref().map_or((true, true), |h| if h.after { (false, h.other.is_none()) } else { (h.other.is_none(), false) });
+                    owners.push((Owner::Step(one.task), (start, end)));
+                    places.push(Held { start, end, spot, point: stop.point, before: (opens && from_home && there > 0) || one.task.margins.before > 0, after: (closes && to_home && back > 0) || last.task.margins.after > 0, band: (0, 0) });
+                }
                 let end = end + back;
                 busy.push((at - there, end + pause));
                 if gain_on
-                    && stop.iter().any(|s| after_step == Some(s.task.uid.as_str()))
+                    && stops.iter().flat_map(|s| &s.steps).any(|s| after_step == Some(s.task.uid.as_str()))
                     && let Some((from, to)) = first_gap(&anywhere(&busy), end + pause, GAIN_LEAST * 60, gain_length).filter(|gap| gap.0 < end + 2 * 3600)
                 {
                     gains.push((from, to, "gain:after"));
                     busy.push((from, to + pause));
                 }
             }
+            if !single && taken.is_empty() {
+                view.more += first.steps.len();
+                view.unlaid.extend(first.steps.iter().map(|s| s.task.uid.clone()));
+            }
+            // Those of later stops its trip took on.
+            list.retain(|s| !taken.contains(s.task.uid.as_str()));
             continue;
         }
         next += 1;
+        let step = &step;
         let (task, planned) = (step.task, step.planned);
         let Some(Openings { runs, free, waived, .. }) = openings(step, &laid, &busy, &heavy_laid, joined, &[]) else {
             view.more += 1;
@@ -1132,7 +1451,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let end = pieces.last().map_or(0, |p| p.1);
         // At one of the person's places: an errand beside it leaves from there.
         if let (Some(spot), Some(first)) = (settings.spot(task), pieces.first()) {
-            places.push(Held { start: first.0, end, spot, before: false, after: false });
+            places.push(Held { start: first.0, end, spot, point: None, before: false, after: false, band: (0, 0) });
+            owners.push((Owner::Step(task), (first.0, end + pause)));
         }
         laid.insert(task.uid.as_str(), end);
         // Right after the day's costliest step: time for you, within its hours when they hold it.
@@ -1146,6 +1466,17 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         }
     }
+    // The rough ways left, drawn: an event's as bands of their own, a step's as its lighter ends.
+    for way in &ways {
+        let (start, end) = (way.span.0.max(midnight), way.span.1.min(day_end));
+        if end <= start {
+            continue;
+        }
+        view.blocks.push(match owners[way.of].0 {
+            Owner::Event(i) => Block { start, end, kind: "travel", title: timed[i].summary.clone(), key: timed[i].key.clone(), columns: 1, read_only: timed[i].read_only, recurring: timed[i].recurring, with_others: timed[i].with_others, travel: "rough", ..Block::default() },
+            Owner::Step(task) => Block { travel: "rough", ..block_of(task, capacity.rates_of(task).level(), start, end, "margin", 0, view.blocks.iter().any(|b| b.kind == "task" && b.key == task.uid && b.pinned)) },
+        });
+    }
     // Free time kept for steps running long, after the last one laid, within the
     // day's hours: as the plan kept it for the steps it laid that day (TE16).
     let last_step = view.blocks.iter().filter(|b| b.kind == "task" || (b.kind == "margin" && laid.contains_key(b.key.as_str()))).map(|b| b.end).max();
@@ -1153,7 +1484,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let wanted = i64::from(slack) * 60;
         let in_hours: Vec<(i64, i64)> = crate::plan::less(&hours, &busy).into_iter().map(|(a, b, _)| (a, b)).collect();
         if let Some((from, to)) = first_gap(&in_hours, last + pause, SLACK_SHOWN * 60, wanted).filter(|_| wanted >= SLACK_SHOWN * 60) {
-            view.blocks.push(Block { start: from, end: to, kind: "slack", title: String::new(), key: "slack".into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
+            view.blocks.push(Block { start: from, end: to, kind: "slack", title: String::new(), key: "slack".into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0 });
             busy.push((from, to));
         }
     }
@@ -1171,7 +1502,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
     }
     for (from, to, key) in gains {
-        view.blocks.push(Block { start: from, end: to, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
+        view.blocks.push(Block { start: from, end: to, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0 });
     }
     finished(view, opening, closing, midnight, day_end, is_today.then_some(stamp), &zone)
 }

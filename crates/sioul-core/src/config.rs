@@ -1102,12 +1102,48 @@ pub struct DrySettings {
 }
 
 /// The time to get to a place (`itinerary`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 pub struct TravelSettings {
+    /// How the person usually goes (`anchors::Way`'s id: "walk", "bike", "car", "bus", "train",
+    /// "other"). Unsaid, by a bus, a train or another way: no time is worked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub way: Option<String>,
+    /// How much longer the way is than the straight line (1.5 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detour: Option<f64>,
+    /// The share of its own way there and back under which a stop joins a trip (0.5 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join: Option<f64>,
+    /// The minutes a stop that joins a trip adds to it at most (15 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub join_most: Option<u32>,
     /// Minutes kept to go to an errand's place, and as many to come back, where the task says
     /// none itself (20 when unsaid, 0 for none, 120 at most).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub unknown: Option<u32>,
+    /// The speed of each way.
+    #[serde(default, skip_serializing_if = "SpeedSettings::is_unsaid")]
+    pub speed: SpeedSettings,
+}
+
+/// How fast the person goes, km/h (`[travel.speed]`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct SpeedSettings {
+    /// On foot (4 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub walk: Option<u32>,
+    /// By bicycle (15 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub bike: Option<u32>,
+    /// By car, door to door (25 when unsaid).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
+    pub car: Option<u32>,
+}
+
+impl SpeedSettings {
+    fn is_unsaid(&self) -> bool {
+        *self == SpeedSettings::default()
+    }
 }
 
 /// A threshold as written by hand or by a later Sioul (review 20, R20-9.3): a

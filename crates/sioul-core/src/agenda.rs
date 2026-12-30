@@ -133,6 +133,9 @@ pub struct Occurrence {
     /// keeps a card's words from agents when the card is kept from them (review 36 R36-2).
     #[serde(skip)]
     pub place: Option<crate::location::Place>,
+    /// Where it is, its own `GEO`: what the plan counts the way there from (`itinerary`).
+    #[serde(skip)]
+    pub point: Option<crate::itinerary::Point>,
     /// A leg whose appointment was read with it (`anchors::mark`): that appointment's UID.
     #[serde(skip)]
     pub leg_of: String,
@@ -797,6 +800,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
     let anchor = if busy { None } else { crate::anchors::parse(&text) };
     // Its place's pointer, read once for the file (an availability's band says no place).
     let place = if busy { None } else { Some(place_of(&text)).filter(|p| !p.is_empty()) };
+    let point = if busy || !text.contains("GEO") { None } else { geo_of(&text).and_then(|(lat, lon)| crate::itinerary::Point::at(lat, lon, false)) };
     let stands_for = if text.contains("latest-version") { crate::holders::stands_for(&text).unwrap_or_default() } else { String::new() };
     // Its own clock, said beside its time when it is another than the one
     // shown (none for UTC on a device showing UTC); never a task's time
@@ -897,6 +901,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
                 list: String::new(),
                 anchor: anchor.clone(),
                 place: place.clone(),
+                point,
                 leg_of: String::new(),
                 legs_doubt: false,
                 clock: if all_day { String::new() } else { clock.clone() },

@@ -317,6 +317,12 @@ pub struct Place {
     pub state: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub country: String,
+    /// Where it is, in degrees: what the plan counts the way to an errand from (`itinerary`).
+    /// Unsaid at home: the weather's place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latitude: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub longitude: Option<f64>,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub order: u32,
     #[serde(flatten)]

@@ -313,7 +313,8 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         appointments: Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone())),
         // The forecast kept at the weather's place: what « Par temps sec » is laid by (conditions §1.3).
         forecast: sioul_core::weather::read_kept(&crate::backend::weather_cache()),
-        own_places: sioul_core::itinerary::own_names(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), tr()),
+        mine: sioul_core::itinerary::Mine::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), tr()),
+        located: sioul_core::places::Places::load_here(),
     })
 }
 
@@ -1253,6 +1254,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Today laid once, for the day, the agenda and Now: an errand waits there for its hour.
         let today_laid = today_laid_out(&desk, &shared);
         desk.plan.errand_hours = sioul_core::dayview::errand_hours(sioul_core::zone::now().date(), &today_laid, &desk.plan);
+        desk.plan.leaves = sioul_core::dayview::leaves(&today_laid);
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.

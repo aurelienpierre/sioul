@@ -209,6 +209,24 @@ pub fn event_spans(events: &[Occurrence], pause: u32) -> Vec<(i64, i64)> {
         .collect()
 }
 
+/// What of `events` holds a place that day, in the order of their hours, for the ways to and from
+/// them (`itinerary::Known::bands`): those that hold time, a journey aside (its appointment keeps
+/// the way), each with its index in `events`.
+pub fn places_held(events: &[Occurrence], known: &crate::itinerary::Known) -> Vec<(usize, crate::itinerary::Held)> {
+    let mut out: Vec<(usize, crate::itinerary::Held)> = events
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.holds_time() && !e.all_day && e.leg_of.is_empty())
+        .filter_map(|(i, e)| {
+            let place = e.place.clone().unwrap_or_default();
+            let spot = crate::itinerary::key_of(&place, &e.location, known)?;
+            Some((i, crate::itinerary::Held { start: e.start, end: e.end.max(e.start + 15 * 60), spot, point: known.point_of(&place, &e.location), before: e.margins.before > 0, after: e.margins.after > 0, band: (0, 0) }))
+        })
+        .collect();
+    out.sort_by_key(|(_, h)| (h.start, h.end));
+    out
+}
+
 /// How much room the days have for tasks: your hours, each for what it is for.
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -284,6 +302,9 @@ pub struct Settings {
     /// What places are compared by (`itinerary`, docs/tasks.md, "Errands and places"): errands
     /// gathered by place, with the way there and back. None: nothing is an errand.
     pub places: Option<crate::itinerary::Known>,
+    /// The places of the tasks pinned to a block, with their blocks' spans: the way to each is kept
+    /// as an appointment's is (`with_events`).
+    pub pinned_at: Vec<crate::itinerary::Held>,
     /// Today's order as first planned, in a steady plan (`[planning] pace =
     /// "steady"`, `today::Today::kept`): these tasks first, in this order,
     /// after a task that must start today for its date to hold. Empty: an
@@ -374,6 +395,7 @@ impl Settings {
             appointments: None,
             out_of_plan: BTreeSet::new(),
             places: None,
+            pinned_at: Vec::new(),
             kept: Vec::new(),
             later: BTreeSet::new(),
             now: None,
@@ -529,6 +551,14 @@ impl Settings {
         // The blocks tasks are pinned to: their time held as an event's, a pause around it.
         let pause = i64::from(self.pause) * 60;
         busy.extend(self.pins.values().map(|pin| (pin.span().0 - pause, pin.span().1 + pause)));
+        // The rough way to each thing elsewhere that says none, and back (docs/tasks.md, "Trips").
+        if let Some(known) = &self.places {
+            let mut held: Vec<crate::itinerary::Held> = places_held(events, known).into_iter().map(|(_, h)| h).chain(self.pinned_at.iter().cloned()).collect();
+            held.sort_by_key(|h| (h.start, h.end));
+            for (one, (there, back)) in held.iter().zip(known.bands(&held)) {
+                busy.extend([(one.start - there - pause, one.start), (one.end, one.end + back + pause)].into_iter().filter(|_| there + back > 0));
+            }
+        }
         let day_of = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(zone.clone()).date());
         // Every day an event covers (a trip, three days of a conference), and
         // the day before, whose hours may run past midnight; as far as the plan goes.
@@ -830,9 +860,11 @@ pub struct Inputs<'a> {
     /// by each program off the window's thread: what « Par temps sec » is
     /// laid by. None: nothing known, nothing held back.
     pub forecast: Option<crate::weather::Forecast>,
-    /// What words may call the person's own places (`itinerary::own_names`), read by each program
-    /// off the window's thread.
-    pub own_places: BTreeSet<String>,
+    /// The person's own places (`itinerary::Mine`), read by each program off the window's thread.
+    pub mine: crate::itinerary::Mine,
+    /// The addresses located before (`places::Places::load_here`), read there too: points alone,
+    /// nothing asked.
+    pub located: crate::places::Places,
 }
 
 /// The room for tasks: your hours, each kind for its own tasks, less the
@@ -842,7 +874,7 @@ pub struct Inputs<'a> {
 /// days off closed. What the record says of you (`capacity`) is each
 /// program's to add.
 pub fn settings_from(inputs: Inputs) -> Settings {
-    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments, forecast, own_places } = inputs;
+    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments, forecast, mine, located } = inputs;
     // Meals move past the blocks as past any event, as the window moves them.
     let held = event_spans(read, 0);
     // A block is its task's time, never an event of its own (docs/tasks.md, "Pinned to a time").
@@ -854,7 +886,29 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
-    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, BTreeMap::new()).with_chain(chain).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
+    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, BTreeMap::new()).with_chain(chain).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins);
+    // Places compared: the words of the open tasks and of the events that point at none; and, once a
+    // way is said, located from what Sioul holds already.
+    let words = tasks.iter().filter(|t| t.status.is_open() && t.place.is_empty()).map(|t| t.location.as_str());
+    let words = words.chain(events.iter().filter(|e| e.place.as_ref().is_none_or(crate::location::Place::is_empty)).map(|e| e.location.as_str()));
+    let known = crate::itinerary::Known::of(mine.names.clone(), config.travel.unknown, words);
+    let nowhere = crate::location::Place::default();
+    let met: Vec<crate::itinerary::Met> = tasks
+        .iter()
+        .filter(|t| t.status.is_open() && t.kind != "call")
+        .map(|t| crate::itinerary::Met { place: &t.place, words: &t.location, point: None })
+        .chain(events.iter().map(|e| crate::itinerary::Met { place: e.place.as_ref().unwrap_or(&nowhere), words: &e.location, point: e.point }))
+        .collect();
+    let known = known.located(crate::itinerary::Pace::of(&config.travel), &mine, &met, &crate::itinerary::Sources { cards: &situation.offices.cards, located: &located, weather: home_point(config) });
+    settings.pinned_at = tasks
+        .iter()
+        .filter_map(|t| {
+            let (start, end) = settings.pins.get(&t.uid)?.span();
+            Some(crate::itinerary::Held { start, end, spot: crate::itinerary::spot_of(t, &known)?, point: known.point_of_task(t), before: t.margins.before > 0, after: t.margins.after > 0, band: (0, 0) })
+        })
+        .collect();
+    settings.places = Some(known);
+    let mut settings = settings.with_events(now, &events);
     // The plan's own instant: a wait counted to the minute ends against it (TODO 15ad).
     settings.now = Some(now.timestamp().as_second());
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
@@ -869,10 +923,6 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     settings.appointments = appointments;
     // The lists you keep out of your plan (review R7): your word, whatever your hours.
     settings.out_of_plan = crate::agendas::out_of_plan(config);
-    // Places compared, never located: the words of the open tasks and of the events that point at none.
-    let words = tasks.iter().filter(|t| t.status.is_open() && t.place.is_empty()).map(|t| t.location.as_str());
-    let words = words.chain(events.iter().filter(|e| e.place.as_ref().is_none_or(crate::location::Place::is_empty)).map(|e| e.location.as_str()));
-    settings.places = Some(crate::itinerary::Known::of(own_places, config.travel.unknown, words));
     // The sky of « De jour » and « Par temps sec »: the home's point, the weather's place
     // (a task done elsewhere has no forecast of its own).
     settings.sky = crate::conditions::Sky { forecast, point: home_point(config), limits: config.tasks.dry_limits(), now: now.timestamp().as_second() };
@@ -1104,6 +1154,10 @@ pub struct Plan {
     /// is no errand to wait for. Set by who lays the day, after the plan.
     #[serde(skip)]
     pub errand_hours: Option<(Date, BTreeMap<String, i64>)>,
+    /// When to leave for each errand that day, and the rough minutes there (`dayview::leaves`):
+    /// Now says it. Set with `errand_hours`.
+    #[serde(skip)]
+    pub leaves: BTreeMap<String, (i64, u32)>,
 }
 
 /// The time budget until a date asked (Shovel's "cushion"): what must be done
@@ -2206,7 +2260,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let alone = margins && minutes > biggest;
             // The way there and back beside its own minutes (`itinerary::legs`), as far as any day's room goes.
             let way = settings.places.as_ref().filter(|_| errand[i].is_some()).map_or(0, |known| {
-                let (there, back) = crate::itinerary::legs(tasks[i].margins, tasks[i].margins, known);
+                let (there, back) = crate::itinerary::legs(tasks[i].margins, tasks[i].margins, (known.point_of_task(&tasks[i]), known.point_of_task(&tasks[i])), known);
                 (there + back).min(biggest.saturating_sub(minutes))
             });
             // A day whose room, though nothing is laid in it, does not hold that way too: there the way
@@ -2548,6 +2602,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         later_from: settings.later_from.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, at)| (u.clone(), *at)).collect(),
         later_after: settings.later_after.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, w)| (u.clone(), w.clone())).collect(),
         errand_hours: None,
+        leaves: BTreeMap::new(),
     }
 }
 

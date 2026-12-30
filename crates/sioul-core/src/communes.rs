@@ -2,8 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! France's communes, shipped with Sioul (`data/communes-FR.tsv.gz`): each
-//! commune's official code (INSEE's "code officiel géographique"), its name
-//! and its postal codes, one line each, `code<TAB>name<TAB>postcodes`. Made
+//! commune's official code (INSEE's "code officiel géographique"), its name,
+//! its postal codes and, where the table holds it, its centre, one line each,
+//! `code<TAB>name<TAB>postcodes<TAB>latitude,longitude`. Made
 //! on 15 December 2026 from geo.api.gouv.fr's `/communes` (INSEE's code
 //! officiel géographique and La Poste's base officielle des codes postaux,
 //! both under Licence Ouverte 2.0); 34,969 communes, 335 KB compressed.
@@ -25,6 +26,8 @@ pub struct Commune {
     pub code: String,
     pub name: String,
     pub postcodes: Vec<String>,
+    /// Its centre, latitude and longitude: a town, never a street (`itinerary`).
+    pub centre: Option<crate::itinerary::Point>,
 }
 
 impl Commune {
@@ -54,7 +57,8 @@ pub fn read(text: &str) -> Vec<Commune> {
             let code = parts.next()?.trim();
             let name = parts.next()?.trim();
             let postcodes = parts.next().unwrap_or("").split(',').map(str::trim).filter(|p| !p.is_empty()).map(String::from).collect();
-            (!code.is_empty() && !name.is_empty()).then(|| Commune { code: code.to_string(), name: name.to_string(), postcodes })
+            let centre = parts.next().and_then(|c| c.split_once(',')).and_then(|(lat, lon)| crate::itinerary::Point::at(lat.trim().parse().ok()?, lon.trim().parse().ok()?, true));
+            (!code.is_empty() && !name.is_empty()).then(|| Commune { code: code.to_string(), name: name.to_string(), postcodes, centre })
         })
         .collect()
 }
@@ -122,6 +126,30 @@ pub fn postcode_in(place: &str) -> Option<(String, String)> {
     })
 }
 
+/// The commune that free words of a place name (`itinerary`): by its postal code, the town after it
+/// choosing among several; else, in the département `home` alone, the longest run of whole words
+/// that is one commune's name. None when nothing says it, or several could be meant: many communes
+/// bear a common word.
+pub fn town_in<'a>(all: &'a [Commune], words: &str, home: Option<&str>) -> Option<&'a Commune> {
+    let one = |found: Vec<&'a Commune>| if let [one] = found.as_slice() { Some(*one) } else { None };
+    if let Some((code, town)) = postcode_in(words) {
+        return one(of_postcode(all, &code, Some(town.as_str()).filter(|t| !t.trim().is_empty())));
+    }
+    let home = home?;
+    let said = key(words);
+    let said: Vec<&str> = said.split_whitespace().collect();
+    let names: Vec<(String, &Commune)> = all.iter().filter(|c| c.department() == home).map(|c| (key(&c.name), c)).collect();
+    for n in (1..=said.len()).rev() {
+        let runs: Vec<String> = said.windows(n).map(|run| run.join(" ")).collect();
+        let mut found: Vec<&Commune> = names.iter().filter(|(name, _)| runs.contains(name)).map(|(_, c)| *c).collect();
+        found.dedup_by(|a, b| a.code == b.code);
+        if !found.is_empty() {
+            return one(found);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,5 +179,19 @@ mod tests {
         assert_eq!(postcode_in("1 place de l'Exemple\n99999 Exempleville"), Some(("99999".into(), "Exempleville".into())));
         assert_eq!(postcode_in("12 rue de l'Exemple, 99999 Exempleville"), Some(("99999".into(), "Exempleville".into())));
         assert_eq!(postcode_in("Exempleville"), None);
+    }
+
+    /// A town in free words: by its postal code anywhere, by its name in the home's département
+    /// alone, the longest run of words; several of one name give none.
+    #[test]
+    fn a_town_in_free_words() {
+        let all = read("01001\tExempleville\t01400\t45.5,5.25\n01002\tExempleville sur Test\t01410\n02001\tOrange\t02100\n01003\tDoublon\t01420\n01004\tDoublon\t01430\n");
+        let town = |words: &str| town_in(&all, words, Some("01")).map(|c| c.code.as_str());
+        assert_eq!(town("La Boutique, Exempleville"), Some("01001"));
+        assert_eq!(town("La Boutique à Exempleville-sur-Test"), Some("01002"));
+        assert_eq!(town("La Boutique, 02100 Orange"), Some("02001"));
+        assert_eq!((town("La carte orange"), town("Doublon"), town("La Boutique")), (None, None, None));
+        assert_eq!(town_in(&all, "Exempleville", None), None, "no département said");
+        assert_eq!((all[0].centre, all[1].centre), (crate::itinerary::Point::at(45.5, 5.25, true), None));
     }
 }

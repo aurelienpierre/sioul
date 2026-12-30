@@ -48,7 +48,7 @@ fn details(person: &Person, language: &str) -> Value {
     let places: Vec<Value> = person
         .places_in_order()
         .into_iter()
-        .map(|p| json!({ "label": p.label, "name": p.name, "lines": p.lines, "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country, "text": p.text(&home, language) }))
+        .map(|p| json!({ "label": p.label, "name": p.name, "lines": p.lines, "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country, "latitude": p.latitude, "longitude": p.longitude, "text": p.text(&home, language) }))
         .collect();
     json!({
         "uri": persons::uri(&person.id),
@@ -391,9 +391,10 @@ fn reaches_given(value: &Value, name: &str) -> Result<Vec<persons::Reach>, Strin
         .collect()
 }
 
-/// The places given whole: each `{label, name, lines, postcode, city, state, country}`.
+/// The places given whole: each `{label, name, lines, postcode, city, state, country}`, and
+/// `{latitude, longitude}`, both or none (left out: the point the same place had stays).
 fn places_given(value: &Value) -> Result<Vec<persons::Place>, String> {
-    let list = value.as_array().ok_or("“places” is a list of {label, name, lines, postcode, city, state, country}.")?;
+    let list = value.as_array().ok_or("“places” is a list of {label, name, lines, postcode, city, state, country, latitude, longitude}.")?;
     list.iter()
         .map(|item| {
             let text = |key: &str| item[key].as_str().unwrap_or("").trim().to_string();
@@ -404,7 +405,16 @@ fn places_given(value: &Value) -> Result<Vec<persons::Place>, String> {
             };
             let country = text("country");
             let country = sioul_core::clients::country(&country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
-            let place = persons::Place { label: if text("label").is_empty() { "other".into() } else { text("label") }, name: text("name"), lines, postcode: text("postcode"), city: text("city"), state: text("state"), country, ..persons::Place::default() };
+            let place = persons::Place { label: if text("label").is_empty() { "other".into() } else { text("label") }, name: text("name"), lines, postcode: text("postcode"), city: text("city"), state: text("state"), country, latitude: item["latitude"].as_f64(), longitude: item["longitude"].as_f64(), ..persons::Place::default() };
+            let read = [&item["latitude"], &item["longitude"]].iter().all(|v| v.is_null() || v.is_number());
+            let point = match (place.latitude, place.longitude) {
+                (None, None) => true,
+                (Some(lat), Some(lon)) => sioul_core::itinerary::Point::at(lat, lon, false).is_some(),
+                _ => false,
+            };
+            if !read || !point {
+                return Err("A place's “latitude” and “longitude” come together, in degrees: -90 to 90, and -180 to 180.".to_string());
+            }
             if place.is_empty() { Err("Each place has a name, a street, a postcode or a city.".to_string()) } else { Ok(place) }
         })
         .collect()
@@ -540,7 +550,13 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         if let Some(places) = places {
             let before = person.places.clone();
             person.places = keep_ids(places, &person.places, |a, b| a.name == b.name && a.lines == b.lines && a.postcode == b.postcode && a.city == b.city, |p, at| p.order = at);
-            person.places.iter_mut().for_each(|(id, p)| p.other = before.get(id).map(|b| b.other.clone()).unwrap_or_default());
+            for (id, place) in person.places.iter_mut() {
+                let Some(was) = before.get(id) else { continue };
+                place.other = was.other.clone();
+                if place.latitude.is_none() {
+                    (place.latitude, place.longitude) = (was.latitude, was.longitude);
+                }
+            }
         }
         if let Some(signature) = &signature {
             person.signature = signature.clone();

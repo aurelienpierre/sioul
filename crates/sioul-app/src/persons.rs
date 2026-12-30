@@ -612,7 +612,10 @@ fn places_of(given: Vec<PlaceEdit>, before: &BTreeMap<String, persons::Place>) -
             let kept = before.get(p.id.trim()).cloned().unwrap_or_default();
             let country = p.country.trim();
             let country = sioul_core::clients::country(country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
-            let place = persons::Place { label: p.label.trim().to_string(), name: p.name.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), state: p.state.trim().to_string(), country, ..kept };
+            let place = persons::Place { label: p.label.trim().to_string(), name: p.name.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), state: p.state.trim().to_string(), country, ..kept.clone() };
+            // Another address is another point: the one an agent gave it goes with the old address.
+            let moved = place.address() != kept.address();
+            let place = if moved { persons::Place { latitude: None, longitude: None, ..place } } else { place };
             (p.id, place)
         })
         .filter(|(_, p)| !p.is_empty())
