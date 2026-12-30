@@ -171,8 +171,8 @@ impl Refused {
     /// The text that says it (`i18n`).
     pub fn said(&self, tr: &crate::i18n::Translator) -> String {
         match self {
-            Refused::Twice => tr.text("take-meal-twice", None),
-            Refused::Meal => tr.text("take-meal-gone", None),
+            Refused::Twice => tr.text("takes-meal-twice", None),
+            Refused::Meal => tr.text("takes-meal-gone", None),
             Refused::When => tr.text("take-meal-when-unknown", None),
             Refused::Time(time) => {
                 let mut args = crate::i18n::args();
