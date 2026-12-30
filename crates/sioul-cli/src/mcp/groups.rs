@@ -55,6 +55,7 @@ pub(super) const READERS: &[Reader] = &[
     Reader { tool: "get_task", parts: &[("", "task", Own)] },
     Reader { tool: "get_event", parts: &[("", "event", Own)] },
     Reader { tool: "get_contact", parts: &[("", "contact", Record)] },
+    Reader { tool: "movements", parts: &[("movements", "movement", Flat)] },
     Reader { tool: "get_movement", parts: &[("", "movement", Flat)] },
     Reader { tool: "get_project", parts: &[("", "project", Record)] },
     Reader { tool: "list_rules", parts: &[("rules", "rule", Flat)] },

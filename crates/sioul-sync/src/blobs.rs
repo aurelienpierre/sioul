@@ -112,8 +112,12 @@ fn keys(key: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
 /// of the content to whoever lacks it (not even that two folders hold the same file).
 /// Each content's name is made once for a key and kept (`NAMING`).
 pub fn name(key: &[u8; 32], hash: &str) -> String {
+    name_in(&mut NAMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner), key, hash)
+}
+
+/// `name`, with what is kept in hand.
+fn name_in(naming: &mut Option<Naming>, key: &[u8; 32], hash: &str) -> String {
     let fingerprint: [u8; 32] = Sha256::digest(key).into();
-    let mut naming = NAMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if naming.as_ref().is_none_or(|n| n.fingerprint != fingerprint) {
         let mac = <Hmac<Sha256> as Mac>::new_from_slice(&keys(key).1).expect("HMAC takes any key");
         *naming = Some(Naming { fingerprint, mac, names: std::collections::HashMap::new() });
@@ -156,6 +160,16 @@ pub fn forget_names() {
 pub(crate) fn names_kept_for(key: &[u8; 32]) -> bool {
     let fingerprint: [u8; 32] = Sha256::digest(key).into();
     NAMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|n| n.fingerprint == fingerprint)
+}
+
+/// Whether a name made with `key` is kept, for tests: made and looked for
+/// without letting go of what is kept, which other tests fill for their own
+/// keys at the same time.
+#[cfg(test)]
+pub(crate) fn a_name_made_is_kept(key: &[u8; 32], hash: &str) -> bool {
+    let mut naming = NAMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let made = name_in(&mut naming, key, hash);
+    naming.as_ref().is_some_and(|n| n.names.get(hash) == Some(&made))
 }
 
 /// Names kept at most (`Naming`): past them, they are made anew. Some

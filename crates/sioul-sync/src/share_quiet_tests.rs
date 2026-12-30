@@ -2977,7 +2977,7 @@ fn sharing_stopped_lets_go_of_what_the_process_held() {
         (kept, lines, stamped)
     };
     assert_eq!(held(), (true, true, true), "held after the exchanges");
-    assert!(crate::blobs::names_kept_for(&key) || { crate::blobs::name(&key, &"0".repeat(64)); crate::blobs::names_kept_for(&key) });
+    assert!(crate::blobs::a_name_made_is_kept(&key, &"0".repeat(64)));
     forget_held(&desk.memory, &stores);
     assert_eq!(held(), (false, false, false), "let go");
     assert!(!crate::blobs::names_kept_for(&key), "the names made with its key let go");

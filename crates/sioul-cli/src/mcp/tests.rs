@@ -6790,6 +6790,9 @@ fn money_movements_are_written_as_the_window_writes_them() {
     assert!(said_about("Quillwort lessons").line.contains("An AI agent wrote the movement"));
     let listed = call(&mut server, "movements", json!({ "search": "quillwort" }));
     assert!(text(&listed).contains("paid €52 · fees €1.86") && text(&listed).contains(&address), "{}", text(&listed));
+    // Without a group asked for: its essential keys, and the groups that say more.
+    let light = call_as_is(&mut server, "movements", json!({ "search": "quillwort" }))["structuredContent"]["movements"][0].clone();
+    assert!(light["amount"] == 50.14 && light["address"] == address.as_str() && light.get("gross").is_none() && light["holds"].as_array().is_some_and(|h| h.contains(&json!("charges"))), "{light}");
     let one = call(&mut server, "get_movement", json!({ "movement": address }));
     assert_eq!((one["structuredContent"]["gross"].as_f64(), one["structuredContent"]["amount"].as_f64()), (Some(52.0), Some(50.14)), "{one}");
     assert!(text(&one).contains("The processor's fee: €1.86, said by you"), "{}", text(&one));
@@ -8406,7 +8409,8 @@ fn a_task_assigned_to_others_is_found_by_its_words() {
     assert!(!own["structuredContent"].to_string().contains(uid.as_str()), "a list keeps to the person's own: {own}");
     let done = call(&mut server, "complete_task", json!({ "task": "Prune the quince hedge" }));
     assert_eq!(done["isError"], false, "{done}");
-    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["status"], "completed");
+    let read = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(read["structuredContent"]["status"], "completed", "{read}");
     let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }
 
