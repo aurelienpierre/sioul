@@ -27,6 +27,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A call to make**: its task holds what to say first and your references, then opens a message that confirms what was said ([Tasks](tasks.md#a-call-to-make)). Tried with stand-ins only.
 - **A project handed over**: one page for someone who helps you, made from what the project holds, by mail or as a PDF, with the steps you hand over ([Projects](projects.md#handing-a-project-over)). Tried with stand-ins only.
 - **Earlier versions of what is sealed**: listed in the window, read, and put back with one press ([Settings](settings.md#sealing)). Tried with stand-ins only.
+- **What still waits from your other devices**, in Settings ▸ Sharing: how many files, their size, since when ([Several devices](sharing.md)). Tried with stand-ins only.
+- **The overview of Budgets scrolls again**: in 0.7.0 and 0.7.1, what is under the first screen can't be reached. The lists of Budgets and the Porch's calls and texts also stay where you were when a line changes. Tried with stand-ins only.
 - **The space your sharing folder takes**, by kind, with the room left on its server when the server says so ([Several devices](sharing.md)). Tried with stand-ins only.
 - **Alarms set by another program** show in grey beside your reminders, on an event and on a task, and × takes one off; a small bell on the date says there is more than the usual reminder ([Agenda](agenda.md)). Tried with stand-ins only.
 - **What Sioul adds to an event or a task** (its ties, the time kept around it) comes back when Thunderbird, KOrganizer or Outlook's add-in saves it without them ([Good to know](every-app.md#good-to-know)). Tried with stand-ins only.

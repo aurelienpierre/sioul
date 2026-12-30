@@ -5445,6 +5445,11 @@ share-others = { $count ->
 }
 share-alone = No other device yet: on the other one, choose the same folder and type the same passphrase.
 share-last = Last exchange here: { $when }.
+share-waits = { $count ->
+    [one] One file from your other devices waits to come here: { $size }, since { $when }. It comes by itself.
+   *[other] { $count } files from your other devices wait to come here: { $size } in all, the first since { $when }. They come by themselves.
+}
+share-listing-fails = { $host } did not give the list of the files kept there, several times in a row. Your changes still go and come; Sioul asks for the list again at { $again }.
 share-device-older = An older Sioul: last heard { $when }.
 share-device-unread = What it says does not read here yet.
 share-device-holds = Known here by what it shared, last heard { $when }: until it is updated there, or forgotten here, your devices keep sharing in the form an older Sioul reads.

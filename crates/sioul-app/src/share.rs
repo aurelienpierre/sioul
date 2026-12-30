@@ -670,11 +670,13 @@ pub(crate) fn status(folder: &str) -> String {
         }
         if let Some((at, said)) = LAST.lock().ok().and_then(|l| l.clone()) {
             lines.push(say("share-last", &[("when", when(at))]));
+            lines.extend(waiting_line(&sioul_sync::blobs::Wanted::load(&memory_path())));
             problems.extend(said.iter().filter(|p| !kept_a_day(p) && !p.starts_with("share-vanished:") && !p.starts_with("share-never-held:") && !p.starts_with("share-busy") && !p.starts_with("share-newer:") && !p.starts_with("share-medicines-emptied") && !p.starts_with("share-days-unreadable")).map(|p| problem_text(p)));
             medicines.extend(said.iter().filter_map(|p| medicines_of(p)));
             days.extend(said.iter().filter_map(|p| taken_back_of(p)).take(1));
             vanished.extend(said.iter().filter(|p| !p.strip_prefix("share-vanished:").and_then(|rest| rest.rsplit_once(':')).is_some_and(|(folder, _)| held_stores.iter().any(|store| store == folder))).filter_map(|p| vanished_of(p)));
         }
+        problems.extend(mirror.as_ref().and_then(listing_line));
         // The format of what travels (docs/database.md, "The format of what
         // travels"): a part your other devices share in a newer form than
         // this Sioul reads, said as long as it lasts; a device on an older
@@ -1337,6 +1339,24 @@ fn space_of(folder: &Path) -> Vec<String> {
     let memory = memory_path();
     let state = sioul_sync::remote::State::load(&memory);
     space_lines(&share::space(folder, &key, &memory, &here().id), &state, jiff::Timestamp::now().as_second())
+}
+
+/// The files of your other devices that wait to come here (`blobs::Wanted`: their change is known,
+/// their content is not here yet): how many, their size and since when, never a name; None when
+/// none waits. A text's media, asked for by its page, is not one of them.
+fn waiting_line(wanted: &sioul_sync::blobs::Wanted) -> Option<String> {
+    let since = wanted.blobs.values().map(|want| want.since).filter(|at| *at > 0).min()?;
+    let mut args = sioul_core::i18n::args();
+    args.set("count", wanted.blobs.len() as i64);
+    args.set("size", size_words(wanted.blobs.values().map(|want| want.size).fold(0, u64::saturating_add)));
+    args.set("when", when(since));
+    Some(tr().text("share-waits", Some(&args)))
+}
+
+/// Sioul keeping the folder on a server itself: the list of the files kept there read in vain more
+/// than once in a row (`remote::State::blobs_tries`; a single failure passes by itself).
+fn listing_line(state: &sioul_sync::remote::State) -> Option<String> {
+    (state.blobs_tries > 1).then(|| say("share-listing-fails", &[("host", state.host()), ("again", when(state.blobs_again))]))
 }
 
 /// `space_of`'s words.
@@ -5129,6 +5149,28 @@ mod tests {
         std::fs::write(base.join("blobs").join("b"), vec![b'b'; 2_500]).unwrap();
         assert_eq!(weight_of(&base), 3_500, "every file, its folders walked");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// What waits from the other devices is said by its number, size and time, never by name; the
+    /// server's list only once it failed twice in a row.
+    #[test]
+    fn what_waits_from_the_other_devices_is_said() {
+        let want = |size, since| sioul_sync::blobs::Want { size, since, ..Default::default() };
+        let mut wanted = sioul_sync::blobs::Wanted::default();
+        assert_eq!(waiting_line(&wanted), None);
+        wanted.media.insert("a-text-s-picture".into(), want(5_000_000, 1_700_000_000));
+        assert_eq!(waiting_line(&wanted), None, "a text's media is asked for by its page");
+        wanted.blobs.insert("sealed-a".into(), want(3_000_000, 1_700_000_500));
+        wanted.blobs.insert("sealed-b".into(), want(4_000_000, 1_700_000_100));
+        let said = waiting_line(&wanted).unwrap();
+        assert!(said.contains('2') && said.contains(&size_words(7_000_000)) && said.contains(&when(1_700_000_100)), "{said}");
+        assert!(!said.contains('{') && !said.contains("sealed-") && !said.contains("share-waits"), "{said}");
+
+        let mut state = sioul_sync::remote::State { url: "https://cloud.example.org/remote.php/dav/files/someone/Sioul/".into(), blobs_tries: 1, blobs_again: 1_700_000_900, ..Default::default() };
+        assert_eq!(listing_line(&state), None, "once passes by itself");
+        state.blobs_tries = 2;
+        let said = listing_line(&state).unwrap();
+        assert!(said.contains("cloud.example.org") && said.contains(&when(1_700_000_900)), "{said}");
     }
 
     /// The folder's weight with the room its server has left, then its kinds;
