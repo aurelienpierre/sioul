@@ -233,6 +233,8 @@ ColumnLayout {
         spacing: 4
 
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: setup.sioul.text("appnotes-link")
             onClicked: setup.act("link", {})
         }
@@ -306,6 +308,8 @@ ColumnLayout {
                 color: setup.theme.text
             }
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: setup.sioul.text(setup.shown.link.linked ? "appnotes-give-sound" : "appnotes-open-app")
                 onClicked: setup.shown.link.linked
                     ? setup.act("set", { key: "app." + quieted.modelData.package + ".sound", value: "keep" })
@@ -318,6 +322,8 @@ ColumnLayout {
         spacing: 4
 
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             flat: true
             text: setup.sioul.text("appnotes-unlink")
             onClicked: setup.act("unlink", {})
@@ -421,6 +427,8 @@ ColumnLayout {
                 onSave: (key, value) => setup.act("set", { key: key, value: value })
             }
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: setup.sioul.text("appnotes-open-app")
                 onClicked: setup.act("open-app", { package: app.modelData.package })
             }
@@ -466,6 +474,8 @@ ColumnLayout {
                 color: talk.always ? setup.theme.muted : setup.theme.warm
             }
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: talk.always && talk.modelData.important !== true
                 flat: true
                 text: setup.sioul.text("appnotes-priority-open")

@@ -233,6 +233,7 @@ Item {
 
             Button {
                 objectName: "extensionsTrustSource"
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 visible: (tab.view.trust || "") !== ""
                 enabled: !tab.view.reading
                 text: tab.sioul.text("extensions-trust")
@@ -241,6 +242,7 @@ Item {
             // Back to Sioul's list: the address taken out of this device's settings, with Undo.
             Button {
                 objectName: "extensionsBack"
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 visible: tab.view.own === false
                 text: tab.sioul.text("extensions-back")
                 onClicked: tab.sioul.setSetting("extensions.manifest", JSON.stringify(""))
@@ -1052,6 +1054,8 @@ Item {
         }
         Button {
             objectName: "extensionsPrivateAdd"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: !tab.pasting && !tab.privateLists.preview
             text: tab.sioul.text("extensions-private-add")
             onClicked: tab.pasting = true
@@ -1116,6 +1120,7 @@ Item {
                 }
                 Button {
                     objectName: "extensionsPrivateTrust"
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                     visible: !!tab.privateLists.preview && tab.privateLists.preview.trustable
                     highlighted: true
                     text: tab.sioul.text("extensions-private-trust")

@@ -339,10 +339,11 @@ ColumnLayout {
                             onActivated: ask.replan()
                         }
                         // Which group: typed, or one in use.
-                        CheckBox {
+                        WrapCheckBox {
                             id: alsoGroup
 
                             objectName: "batchAlsoGroup"
+                            Layout.fillWidth: true
                             visible: ask.action === "title"
                             text: bar.sioul.text("batch-also-group")
                             onToggled: ask.replan()

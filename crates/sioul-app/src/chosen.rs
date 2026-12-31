@@ -24,7 +24,9 @@
 //! - **`save`**, a file written where a "Save" dialog said: a path as before;
 //!   a `content://` document (Android made it, empty, where you chose) is
 //!   written through the attachments' own writer (`Attachments.write`),
-//!   which removes it again when the copy fails.
+//!   which removes it again when the copy fails. **`save_read_back`**, for
+//!   what is shown once and lost if it was not written (a recovery code):
+//!   what is there is read again and compared before it is said written.
 //! - **`at_start`**: what a stopped Sioul left in the cache's folder goes,
 //!   once this is known to be the profile's Sioul.
 
@@ -290,6 +292,58 @@ fn save_in(root: &Path, url: &str, name: &str, bytes: &[u8], local: impl FnOnce(
     said
 }
 
+/// Android's part of a file saved and read back: its writer (`save_in`'s), its reader
+/// (`take_in`'s), and a document taken away.
+struct Android<'a> {
+    write: &'a dyn Fn(&Path, &str) -> Value,
+    copy: &'a dyn Fn(&str, &Path) -> Value,
+    remove: &'a dyn Fn(&str),
+}
+
+/// `save`, then what is there read again: said written only when it holds `bytes`, whole. What
+/// could not be written or read back is taken away where that can be, so that no empty or cut
+/// file is left under the name of what it does not hold; a file of this device that was there
+/// before stays as it was when the writing fails.
+pub(crate) fn save_read_back(url: &str, name: &str, bytes: &[u8]) -> Result<String, String> {
+    let android = Android {
+        write: &|path, uri| crate::steps::java("chosen-save", &json!({ "path": path.display().to_string(), "uri": uri, "name": name }).to_string()),
+        // Small, and gone at once: no room is asked beyond its own.
+        copy: &|uri, hold| crate::steps::java("chosen-copy", &json!({ "uri": uri, "folder": hold.display().to_string(), "most": MOST, "margin": 0 }).to_string()),
+        remove: &|uri| {
+            let _ = crate::steps::java("chosen-remove", &json!({ "uri": uri }).to_string());
+        },
+    };
+    save_read_back_in(&root(), url, name, bytes, &android)
+}
+
+/// `save_read_back`, the bytes held in `root` meanwhile, on `android`.
+fn save_read_back_in(root: &Path, url: &str, name: &str, bytes: &[u8], android: &Android) -> Result<String, String> {
+    let not_saved = |detail: String| say("chosen-not-saved", &[("name", name.to_string()), ("detail", detail)]);
+    let address = address(url);
+    if matches!(&address, Address::Path(path) if path.file_name().is_none()) {
+        return Err(not_saved("no file chosen".to_string()));
+    }
+    let new = matches!(&address, Address::Path(path) if !crate::files::exists(path));
+    let done = save_in(root, url, name, bytes, |path| sioul_core::filelock::replace(path, bytes).map_err(|e| not_saved(e.to_string())), android.write).and_then(|shown| {
+        let there = take_in(root, url, android.copy)?;
+        match crate::files::read(there.path()) {
+            Ok(read) if read == bytes => Ok(shown),
+            Ok(_) => Err(not_saved("what is there is not what was written".to_string())),
+            Err(e) => Err(not_saved(e.to_string())),
+        }
+    });
+    if done.is_err() {
+        match &address {
+            Address::Path(path) if new => {
+                let _ = crate::files::remove_file(path);
+            }
+            Address::Path(_) => {}
+            Address::Storage { uri, .. } | Address::Content(uri) => (android.remove)(uri),
+        }
+    }
+    done
+}
+
 // ---------------------------------------------------------------- at the start
 
 /// What an earlier run left in the cache's folder (a Sioul stopped while it
@@ -446,6 +500,53 @@ mod tests {
         assert!(!climbing.is_empty());
         // The words differ by what happened.
         assert!(large != room && room != failed && failed != silent);
+    }
+
+    /// What is shown once is said written only when what is there was read again and is whole; else
+    /// the document Android made is taken away.
+    #[test]
+    fn what_is_read_back_alone_is_said_written() {
+        let own = Own::new("read-back");
+        let root = own.0.join("chosen");
+        let uri = "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fcode.txt";
+        // Android's document, stood in for by a file: `kept` is what its place keeps of what is written.
+        let there = own.0.join("there");
+        let run = |kept: usize, answer: Value| {
+            std::fs::write(&there, b"").unwrap();
+            let write = |path: &Path, given: &str| {
+                assert_eq!(given, uri);
+                let bytes = std::fs::read(path).unwrap();
+                std::fs::write(&there, &bytes[..kept.min(bytes.len())]).unwrap();
+                answer.clone()
+            };
+            let copy = |_: &str, hold: &Path| {
+                std::fs::copy(&there, hold.join("code.txt")).unwrap();
+                json!({ "path": hold.join("code.txt").display().to_string(), "name": "code.txt" })
+            };
+            let remove = |given: &str| {
+                assert_eq!(given, uri);
+                std::fs::remove_file(&there).unwrap();
+            };
+            let done = save_read_back_in(&root, uri, "sioul.txt", b"ABCD-EFGH", &Android { write: &write, copy: &copy, remove: &remove });
+            assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0, "nothing held after");
+            done
+        };
+        assert_eq!(run(99, json!({ "saved": true, "shown": "code (1).txt" })).unwrap(), "code (1).txt");
+        assert_eq!(std::fs::read(&there).unwrap(), b"ABCD-EFGH");
+        for (kept, answer) in [(0, json!({ "saved": true })), (8, json!({ "saved": true })), (0, json!({ "saved": false, "problem": "IOException" })), (0, Value::Null)] {
+            assert!(run(kept, answer.clone()).is_err(), "{kept} bytes kept, {answer}");
+            assert!(!there.exists(), "no empty nor cut file left: {answer}");
+        }
+        // A file of this device; none chosen; one that cannot be written, what was there before kept.
+        let never = Android { write: &|_, _| panic!("a file of this device"), copy: &|_, _| panic!("a file of this device"), remove: &|_| panic!("a file of this device") };
+        let mine = own.0.join("mine.txt");
+        assert!(save_read_back_in(&root, &crate::backend::file_url(&mine), "sioul.txt", b"ABCD", &never).is_ok());
+        assert_eq!(std::fs::read(&mine).unwrap(), b"ABCD");
+        assert!(save_read_back_in(&root, "", "sioul.txt", b"ABCD", &never).is_err(), "no file chosen");
+        let folder = own.0.join("a-folder");
+        std::fs::create_dir(&folder).unwrap();
+        assert!(save_read_back_in(&root, &crate::backend::file_url(&folder), "sioul.txt", b"ABCD", &never).is_err());
+        assert!(folder.is_dir());
     }
 
     #[test]

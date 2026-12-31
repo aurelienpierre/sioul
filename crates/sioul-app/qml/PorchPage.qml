@@ -898,10 +898,12 @@ Item {
                                 onClicked: page.window.joinDevices("murena")
                             }
                             Button {
+                                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                 text: page.sioul.text("join-other")
                                 onClicked: page.window.joinDevices("nextcloud")
                             }
                             Button {
+                                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                 text: page.sioul.text("join-folder")
                                 onClicked: page.window.joinDevices("folder")
                             }
@@ -1060,6 +1062,8 @@ Item {
 
                             Button {
                                 objectName: "porchStorageOpen"
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: implicitWidth
                                 visible: storageCard.unfinished
                                 text: page.sioul.text("storage-move-open")
                                 icon.name: "go-next"
@@ -1693,6 +1697,8 @@ Item {
                         color: page.theme.muted
                     }
                     Button {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         text: page.sioul.text("ui-show-all-mail")
                         onClicked: page.sioul.openAnyway()
                     }

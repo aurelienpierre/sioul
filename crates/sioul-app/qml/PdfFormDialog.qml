@@ -507,10 +507,11 @@ SafeDialog {
                         font.weight: Font.DemiBold
                         color: card.theme.accent
                     }
-                    CheckBox {
+                    WrapCheckBox {
                         id: flattenBox
 
                         objectName: "pdfFlatten"
+                        Layout.fillWidth: true
                         visible: card.form.fillable !== false
                         text: card.sioul.text("pdf-form-flatten")
                     }
@@ -553,33 +554,26 @@ SafeDialog {
                     onClicked: card.window.openFile(card.savedUrl)
                 }
             }
-            RowLayout {
+            DialogFoot {
+                objectName: "pdfFormFoot"
                 Layout.fillWidth: true
-                spacing: 8
+                padding: 0
+                sioul: card.sioul
+                theme: card.theme
+                cancelText: card.sioul.text(card.saved !== "" ? "ui-close" : "ui-cancel")
+                mainName: "pdfSave"
+                mainText: card.form.fillable !== false && card.form.beside === true ? card.sioul.text("pdf-form-save") : ""
+                mainEnabled: !card.saving
+                finishes: false
+                onAccepted: card.save("")
+                onRejected: card.close()
 
-                Item {
-                    Layout.fillWidth: true
-                }
-                Button {
-                    text: card.sioul.text(card.saved !== "" ? "ui-close" : "ui-cancel")
-                    onClicked: card.close()
-                }
                 Button {
                     objectName: "pdfSaveAs"
                     visible: card.form.fillable !== false
                     enabled: !card.saving
                     text: card.sioul.text("pdf-form-save-as")
                     onClicked: saver.open()
-                }
-                Button {
-                    objectName: "pdfSave"
-                    visible: card.form.fillable !== false && card.form.beside === true
-                    enabled: !card.saving
-                    highlighted: true
-                    icon.name: "document-save"
-                    icon.color: card.theme.text
-                    text: card.sioul.text("pdf-form-save")
-                    onClicked: card.save("")
                 }
             }
         }

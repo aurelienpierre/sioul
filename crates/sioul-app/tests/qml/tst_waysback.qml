@@ -34,6 +34,14 @@ Item {
         function text(key) {
             return key
         }
+        function textCounted(key, n) {
+            return key
+        }
+        // As storekey::code_group_is reads a group typed back, loosely.
+        function codeGroupIs(code, group, typed) {
+            const plain = s => String(s || "").replace(/[^a-z0-9]/gi, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1")
+            return plain(typed) !== "" && plain(code.split("-")[group]) === plain(typed)
+        }
         function storeWays() {
             return JSON.stringify({ sealed: true, ways: mock.ways, stale: mock.stale, passphrase: mock.passphrase, sharing: mock.sharing, versions: 2 })
         }
@@ -62,6 +70,10 @@ Item {
         width: parent.width
         sioul: mock
         theme: testTheme
+    }
+
+    TextEdit {
+        id: pasted
     }
 
     TestCase {
@@ -103,20 +115,33 @@ Item {
 
         function test_a_passphrase_kept_and_one_too_short() {
             const field = find(ways, "storeWayPassphrase")
+            const again = find(ways, "storeWayPassphraseAgain")
+            const keep = find(ways, "storeWayPassphraseKeep")
             field.text = "short"
+            verify(!keep.enabled, "typed twice first")
+            again.text = "shorl"
+            verify(!keep.enabled && find(ways, "storeWayPassphraseMismatch").visible)
+            again.text = "short"
+            verify(keep.enabled)
             find(ways, "storeWayPassphraseKeep").clicked()
             compare(ways.said, "store-way-passphrase-short")
-            field.text = "four long words of mine"
+            field.text = again.text = "four long words of mine"
             find(ways, "storeWayPassphraseKeep").clicked()
             compare(ways.said, "")
-            compare(field.text, "", "never left in its field")
+            compare(field.text + again.text, "", "never left in its field")
             verify(!find(ways, "storeWaysNone").visible)
         }
 
         function test_a_code_is_shown_once_and_a_way_taken_out() {
             find(ways, "storeWayCodeMake").clicked()
-            compare(find(ways, "storeWayCode").text, "ABCD-EFGH-JKMN")
-            verify(find(ways, "storeWayCode").visible)
+            compare(find(ways, "storeCodeText").text, "ABCD- EFGH- JKMN")
+            verify(find(ways, "storeCodeText").visible)
+            verify(!find(ways, "storeCodeProve").visible, "it opens already: nothing waits for it")
+            // Copied alone, without the spaces that part its lines.
+            find(ways, "storeCodeCopy").clicked()
+            pasted.text = ""
+            pasted.paste()
+            compare(pasted.text, "ABCD-EFGH-JKMN")
             compare(mock.forgetWay("code"), "")
             ways.reread()
             verify(find(ways, "storeWaysNone").visible)
@@ -131,10 +156,10 @@ Item {
             ways.addOnly = true
             verify(!find(ways, "storeWaysForget").visible, "no way taken out there")
             verify(!find(ways, "storeWayCodeMake").visible, "no code made over the one kept")
-            verify(!find(ways, "storeWayPassphraseKeep").parent.visible, "no passphrase over the one kept")
+            verify(!find(ways, "storeWayPassphraseFields").visible, "no passphrase over the one kept")
             mock.ways = []
             ways.reread()
-            verify(find(ways, "storeWayCodeMake").visible && find(ways, "storeWayPassphraseKeep").parent.visible, "what is not kept is offered")
+            verify(find(ways, "storeWayCodeMake").visible && find(ways, "storeWayPassphraseFields").visible, "what is not kept is offered")
             ways.addOnly = false
         }
 

@@ -79,6 +79,8 @@ SafeDialog {
             color: browser.theme.text
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: !browser.access
             highlighted: true
             text: browser.sioul.text("share-files-allow")

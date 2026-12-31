@@ -143,7 +143,13 @@ Item {
         function addCardWays() {
             mock.note("cards")
         }
-        function saveRecoveryCode(url, code) {
+        function textCounted(key, n) {
+            return key
+        }
+        function codeGroupIs(code, group, typed) {
+            return code.split("-")[group] === typed
+        }
+        function saveRecoveryCode(url, code, pdf) {
             return ""
         }
         function exportStoreCopy(url, clients) {
@@ -238,7 +244,7 @@ Item {
             const card = named(page, "storeCodeCard")
             tryVerify(() => card.opened, 2000)
             inCard(card, "dialogMain").clicked()
-            compare(inCard(card, "storeCodeText").text, "WXYZ-0123-4567-89AB", "the new code shown")
+            compare(inCard(card, "storeCodeText").text, "WXYZ- 0123- 4567- 89AB", "the new code shown")
             const kept = walk(card.contentItem, i => showing(i) && i.checked !== undefined && String(i.text).indexOf("kept") >= 0, [])
             verify(kept.length > 0, "a box to say the new code is kept, before the old one stops")
             verify(!inCard(card, "dialogMain").enabled, "Close waits until the new code is said kept")

@@ -1387,10 +1387,13 @@ Item {
                         wrapMode: Text.Wrap
                         color: page.theme.text
                     }
-                    RowLayout {
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: 4
 
                         Button {
+                            objectName: "textsUseDraft"
+                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                             flat: true
                             text: page.sioul.text(page.onPhone ? "texts-use-in-app" : "texts-agent-draft-use")
                             enabled: page.onPhone || (page.sendingTo === "" && !page.taking)
@@ -1499,7 +1502,7 @@ Item {
             }
 
             // On a phone, texts are written in its messages app (Sioul is not the SMS app): Reply opens it there.
-            RowLayout {
+            ColumnLayout {
                 visible: page.onPhone && !page.talk.group
                 Layout.fillWidth: true
                 Layout.topMargin: 4
@@ -1515,6 +1518,8 @@ Item {
                 }
                 Button {
                     objectName: "textsReplyInApp"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     text: page.sioul.text("texts-reply-in-app")
                     icon.name: "document-send"
                     icon.color: page.theme.text

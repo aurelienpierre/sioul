@@ -205,6 +205,8 @@ ColumnLayout {
     }
 
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: tab.openNote !== null
         Layout.topMargin: 14
         Layout.bottomMargin: 24

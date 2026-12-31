@@ -73,6 +73,7 @@ public final class ChosenCheck
             expect("nothing made", folder.list().length, 0);
             JSONObject save = new JSONObject().put("path", new File(folder, "x.csv").getPath()).put("uri", "file:///storage/emulated/0/Download/x.csv").put("name", "x.csv");
             expect("never saved to a file's address", new JSONObject(Chosen.call(null, "chosen-save", save)).optString("problem"), "refused");
+            expect("a file's address never taken away", new JSONObject(Chosen.call(null, "chosen-remove", new JSONObject().put("uri", "file:///storage/emulated/0/Download/x.csv"))).optBoolean("removed", true), false);
             expect("no name asked of a file's address", new JSONObject(Chosen.call(null, "chosen-name", new JSONObject().put("uri", "/etc/hosts"))).optString("name"), "");
             expect("another verb", Chosen.call(null, "chosen-other", new JSONObject()), null);
         } finally {

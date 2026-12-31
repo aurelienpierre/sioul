@@ -124,6 +124,8 @@ ColumnLayout {
     }
     Button {
         objectName: "holidaysSubscribe"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         text: block.sioul.text("vacations-subscribe")
         onClicked: subscribeDialog.now().ask()
     }

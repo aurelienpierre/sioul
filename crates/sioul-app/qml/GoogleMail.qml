@@ -86,13 +86,15 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: form.theme.gap
 
-        RadioButton {
+        WrapRadioButton {
             id: appWay
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
 
             text: form.sioul.text("ui-gmail-choice-app-password")
         }
-        RadioButton {
+        WrapRadioButton {
             id: signInWay
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
 
             text: form.sioul.text("ui-gmail-choice-sign-in")
         }
@@ -129,6 +131,8 @@ ColumnLayout {
             color: form.theme.muted
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: form.sioul.text("ui-app-passwords")
             icon.name: "internet-web-browser"
             icon.color: form.theme.text
@@ -307,6 +311,8 @@ ColumnLayout {
             spacing: 8
 
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: form.sioul.text("ui-google-sign-in")
                 enabled: !form.sioul.formBusy && form.found !== null && (form.keyKept || (clientId.text.trim().length > 0 && clientSecret.text.trim().length > 0))
                 onClicked: {

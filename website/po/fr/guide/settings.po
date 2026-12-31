@@ -427,8 +427,8 @@ msgstr "Chaque changement ouvre sa propre carte, dit d’abord ce qu’il fait, 
 
 #. item
 #: docs/guide/settings.md:130
-msgid "**Seal what Sioul keeps here…**: as at the first sealing ([Privacy and security](privacy-security.md#what-stays-on-your-computer)), a recovery code first, required, with **Copy**, **Save as file…** and **Print…**, and ticked as kept; then a passphrase, if you like. Nothing is written before **Seal now**; **Cancel** leaves everything as it was."
-msgstr "**Sceller ce que Sioul garde ici…** : comme au premier scellement ([Confidentialité et sécurité](privacy-security.md#what-stays-on-your-computer)), d’abord un code de récupération, obligatoire, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**, coché comme gardé ; puis une phrase de passe, si vous voulez. Rien n’est écrit avant **Sceller maintenant** ; **Annuler** laisse tout comme avant."
+msgid "**Seal what Sioul keeps here…**: as at the first sealing ([Privacy and security](privacy-security.md#what-stays-on-your-computer)), a recovery code first, required, with **Copy**, **Save as file…** and **Print…**, two of its groups typed back from your copy, and ticked as kept; then a passphrase, if you like, typed twice. Nothing is written before **Seal now**; **Cancel** leaves everything as it was."
+msgstr "**Sceller ce que Sioul garde ici…** : comme au premier scellement ([Confidentialité et sécurité](privacy-security.md#what-stays-on-your-computer)), d’abord un code de récupération, obligatoire, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**, deux de ses groupes retapés depuis votre copie, et coché comme gardé ; puis une phrase de passe, si vous voulez, tapée deux fois. Rien n’est écrit avant **Sceller maintenant** ; **Annuler** laisse tout comme avant."
 
 #. item
 #: docs/guide/settings.md:131
@@ -447,8 +447,8 @@ msgstr "**Changer la phrase de passe…**, **Ajouter une phrase de passe…**, *
 
 #. item
 #: docs/guide/settings.md:134
-msgid "**Make a new recovery code…**: the new code is shown once, with **Copy**, **Save as file…** and **Print…**. It replaces the one before only once you tick that you kept it and press **Keep this code**; closed any other way (Cancel, Escape, Back), nothing changes and the code you kept before still opens."
-msgstr "**Faire un nouveau code de récupération…** : le nouveau code est montré une seule fois, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**. Il ne remplace l’ancien qu’une fois que vous avez coché l’avoir gardé et appuyé sur **Garder ce code** ; fermée autrement (Annuler, Échap, Retour), la carte ne change rien et le code gardé jusque-là ouvre toujours."
+msgid "**Make a new recovery code…**: the new code is shown once, with **Copy**, **Save as file…** and **Print…**. It replaces the one before only once you typed two of its groups back (or its file was written and read back), tick that you kept it and press **Keep this code**; closed any other way (Cancel, Escape, Back), nothing changes and the code you kept before still opens."
+msgstr "**Faire un nouveau code de récupération…** : le nouveau code est montré une seule fois, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**. Il ne remplace l’ancien qu’une fois que vous avez retapé deux de ses groupes (ou que son fichier a été écrit et relu), coché l’avoir gardé et appuyé sur **Garder ce code** ; fermée autrement (Annuler, Échap, Retour), la carte ne change rien et le code gardé jusque-là ouvre toujours."
 
 #. item
 #: docs/guide/settings.md:135

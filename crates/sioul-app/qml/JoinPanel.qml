@@ -145,6 +145,7 @@ ColumnLayout {
             onClicked: join.sioul.joinSignIn("murena")
         }
         Button {
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             flat: true
             text: join.sioul.text("join-other")
             onClicked: {
@@ -326,6 +327,7 @@ ColumnLayout {
             onClicked: join.joinNow()
         }
         Button {
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: join.step === "none"
             highlighted: true
             enabled: passphrase.text.length > 0

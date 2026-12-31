@@ -23,7 +23,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import com.aurelienpierre.sioul
 
 ColumnLayout {
     id: store
@@ -44,6 +43,11 @@ ColumnLayout {
 
     function look() {
         store.page = typeof store.sioul.storePage === "function" ? JSON.parse(store.sioul.storePage() || "{}") : ({})
+    }
+    // A phone whose store did not open: a way back typed here (phonestore.rs, `open_again`).
+    function openAgain(way, typed) {
+        store.sioul.openAgainHere(way, typed)
+        store.look()
     }
     // A way back's name, its words written out so that the messages' check finds each one.
     function wayName(kind) {
@@ -264,8 +268,86 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: store.theme.text
         }
+        // A way back typed here, a phone having no screen before the window: what opens the store
+        // again, or the reason why it does not. What was typed stays until it opens.
+        ColumnLayout {
+            objectName: "storeWayBack"
+            visible: store.page.way_back === true
+            Layout.fillWidth: true
+            spacing: 6
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-phone-way-back")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-gate-code")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                font.bold: true
+                color: store.theme.text
+            }
+            // The whole code in view, on as many lines as it takes.
+            TextArea {
+                id: backCode
+
+                objectName: "storeBackCode"
+                Layout.fillWidth: true
+                font.family: "monospace"
+                font.pixelSize: 18
+                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                Accessible.name: store.sioul.text("store-gate-code")
+            }
+            Button {
+                objectName: "storeBackCodeOpen"
+                enabled: backCode.text.trim() !== "" && !store.busy
+                text: store.sioul.text("store-gate-use")
+                onClicked: store.openAgain("code", backCode.text)
+            }
+            Label {
+                visible: store.hasPassphrase
+                Layout.fillWidth: true
+                text: store.sioul.text("store-gate-passphrase")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                font.bold: true
+                color: store.theme.text
+            }
+            PasswordField {
+                id: backPassphrase
+
+                objectName: "storeBackPassphrase"
+                visible: store.hasPassphrase
+                sioul: store.sioul
+                Layout.fillWidth: true
+                Accessible.name: store.sioul.text("store-gate-passphrase")
+            }
+            Button {
+                objectName: "storeBackPassphraseOpen"
+                visible: store.hasPassphrase
+                enabled: backPassphrase.text !== "" && !store.busy
+                text: store.sioul.text("store-gate-use")
+                onClicked: store.openAgain("passphrase", backPassphrase.text)
+            }
+            Label {
+                objectName: "storeBackSaid"
+                visible: store.result !== null
+                Layout.fillWidth: true
+                text: store.result ? store.result.said : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
+        }
         Button {
             objectName: "storeStartAgain"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: store.page.lost === true
             text: store.sioul.text("store-phone-start-again")
             onClicked: {
@@ -292,12 +374,16 @@ ColumnLayout {
         }
         Button {
             objectName: "storeSealOpen"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: store.page.seal === true
             text: store.sioul.text("store-seal-open")
             onClicked: sealCard.begin()
         }
         Button {
             objectName: "storeUnsealOpen"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: store.page.unseal === true
             text: store.sioul.text("store-unseal-open")
             onClicked: unsealCard.open()
@@ -558,6 +644,8 @@ ColumnLayout {
         }
         Button {
             objectName: "storeVersionsShow"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: store.sioul.text("store-versions-show")
             onClicked: versionsCard.begin()
         }
@@ -628,104 +716,6 @@ ColumnLayout {
         }
     }
 
-    // A recovery code, shown once, with Copy, Save as file… and Print… (a PDF where you choose,
-    // opened in your PDF reader, to print from there).
-    component CodeShown: ColumnLayout {
-        id: shown
-
-        required property var sioul
-        required property var theme
-        property string code: ""
-        property string said: ""
-
-        spacing: 6
-        visible: shown.code !== ""
-
-        Label {
-            Layout.fillWidth: true
-            text: shown.sioul.text("store-way-code-shown")
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: shown.theme.warm
-        }
-        TextArea {
-            id: codeText
-
-            objectName: "storeCodeText"
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            text: shown.code
-            font.family: "monospace"
-            font.pixelSize: 18
-            wrapMode: TextEdit.WrapAnywhere
-            color: shown.theme.text
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
-
-            Button {
-                objectName: "storeCodeCopy"
-                text: shown.sioul.text("store-way-code-copy")
-                onClicked: {
-                    codeText.selectAll()
-                    codeText.copy()
-                    codeText.deselect()
-                    shown.said = shown.sioul.text("ui-copied")
-                }
-            }
-            Button {
-                objectName: "storeCodeSave"
-                text: shown.sioul.text("store-way-code-save")
-                onClicked: saveDialog.open()
-            }
-            Button {
-                objectName: "storeCodePrint"
-                text: shown.sioul.text("store-way-code-print")
-                onClicked: printDialog.open()
-            }
-        }
-        Label {
-            visible: shown.said !== ""
-            Layout.fillWidth: true
-            text: shown.said
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            color: shown.theme.text
-        }
-        FileDialog {
-            id: saveDialog
-
-            fileMode: FileDialog.SaveFile
-            defaultSuffix: "txt"
-            nameFilters: ["*.txt"]
-            onAccepted: shown.said = shown.sioul.saveRecoveryCode(saveDialog.selectedFile.toString(), shown.code)
-        }
-        FileDialog {
-            id: printDialog
-
-            fileMode: FileDialog.SaveFile
-            defaultSuffix: "pdf"
-            nameFilters: ["*.pdf"]
-            onAccepted: {
-                const path = shown.theme.localPath(printDialog.selectedFile.toString())
-                const escaped = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-                const html = "<h2>Sioul</h2><p>" + escaped(shown.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(shown.code) + "</p>"
-                const failed = pdf.write(html, path)
-                if (failed !== "") {
-                    shown.said = failed
-                    return
-                }
-                shown.said = shown.sioul.text("store-way-code-printed")
-                Qt.openUrlExternally(shown.theme.fileUrl(path))
-            }
-        }
-        PdfWriter {
-            id: pdf
-        }
-    }
-
     // A card's frame: headed, over the window, its sections one under the other, scrolled when long.
     component StoreCardFrame: SafeDialog {
         id: frame
@@ -780,6 +770,7 @@ ColumnLayout {
             sealCard.kept = false
             sealCard.said = ""
             sealPassphrase.text = ""
+            sealAgain.text = ""
             if (store.sioul.sealPrepare())
                 sealCard.open()
         }
@@ -790,6 +781,7 @@ ColumnLayout {
         onClosed: {
             sealCard.code = ""
             sealPassphrase.text = ""
+            sealAgain.text = ""
         }
 
         Section {
@@ -826,15 +818,29 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: store.theme.text
             }
+            // A phone: where the code is typed the day Android loses the key.
+            Label {
+                objectName: "storeSealPhoneCode"
+                visible: store.page.phone === true
+                Layout.fillWidth: true
+                text: store.sioul.text("store-phone-code-note")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
             Button {
                 objectName: "storeSealCodeMake"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: store.sioul.text(sealCard.code === "" ? "store-code-make" : "store-code-again")
                 onClicked: {
                     sealCard.code = store.sioul.sealCode()
                     sealCard.kept = false
                 }
             }
-            CodeShown {
+            RecoveryCode {
+                id: sealShown
+
                 Layout.fillWidth: true
                 sioul: store.sioul
                 theme: store.theme
@@ -843,10 +849,11 @@ ColumnLayout {
             WrapCheckBox {
                 objectName: "storeSealCodeKept"
                 visible: sealCard.code !== ""
+                enabled: sealShown.proven
                 checked: sealCard.kept
                 Layout.fillWidth: true
                 text: store.sioul.text("store-first-code-kept")
-                onToggled: sealCard.kept = checked && store.sioul.sealConfirmCode()
+                onToggled: sealCard.kept = checked && sealShown.proven && store.sioul.sealConfirmCode()
             }
         }
         Section {
@@ -871,6 +878,25 @@ ColumnLayout {
                 Layout.fillWidth: true
                 placeholderText: store.sioul.text("store-way-passphrase-optional")
             }
+            // Twice: a slip in one typed once would be found out only the day it is needed.
+            PasswordField {
+                id: sealAgain
+
+                objectName: "storeSealPassphraseAgain"
+                visible: sealPassphrase.text !== "" || sealAgain.text !== ""
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-way-passphrase-again")
+            }
+            Label {
+                objectName: "storeSealPassphraseMismatch"
+                visible: sealAgain.text !== "" && sealAgain.text !== sealPassphrase.text
+                Layout.fillWidth: true
+                text: store.sioul.text("store-passphrase-mismatch")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
         }
         Label {
             visible: sealCard.said !== ""
@@ -887,13 +913,14 @@ ColumnLayout {
             // What it does cannot be undone: pressed, never by Ctrl+Enter.
             finishes: false
             mainText: store.sioul.text("store-seal-now")
-            mainEnabled: sealCard.kept
+            mainEnabled: sealCard.kept && sealShown.proven && sealPassphrase.text === sealAgain.text
             onRejected: sealCard.reject()
             onAccepted: {
                 sealCard.said = store.sioul.sealPassphrase(sealPassphrase.text, false)
                 if (sealCard.said !== "")
                     return
                 sealPassphrase.text = ""
+                sealAgain.text = ""
                 if (store.sioul.sealNow()) {
                     sealCard.code = ""
                     sealCard.close()
@@ -1240,7 +1267,9 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: store.theme.text
             }
-            CodeShown {
+            RecoveryCode {
+                id: newShown
+
                 Layout.fillWidth: true
                 sioul: store.sioul
                 theme: store.theme
@@ -1251,6 +1280,7 @@ ColumnLayout {
 
                 objectName: "storeCodeKept"
                 visible: codeCard.code !== ""
+                enabled: newShown.proven
                 Layout.fillWidth: true
                 text: store.sioul.text("store-code-new-kept")
             }
@@ -1268,7 +1298,7 @@ ColumnLayout {
             sioul: store.sioul
             theme: store.theme
             mainText: store.sioul.text(codeCard.code === "" ? "store-code-make" : "store-code-keep")
-            mainEnabled: codeCard.code === "" || codeKept.checked
+            mainEnabled: codeCard.code === "" || codeKept.checked && newShown.proven
             onRejected: codeCard.reject()
             onAccepted: {
                 if (codeCard.code === "") {

@@ -125,6 +125,8 @@ ColumnLayout {
             text: setup.sioul.text("calls-setup-no-table")
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: !setup.held && setup.available
             text: setup.sioul.text("calls-setup-ask")
             icon.name: "call-start"
@@ -137,6 +139,8 @@ ColumnLayout {
             text: setup.sioul.text("calls-setup-contacts-off")
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: setup.held && setup.phone.contacts !== true
             text: setup.sioul.text("calls-setup-contacts-allow")
             onClicked: setup.act("allow-contacts", {})
@@ -148,11 +152,15 @@ ColumnLayout {
             text: setup.sioul.text("calls-setup-history-off")
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: setup.shown.android === true && setup.phone.history !== true
             text: setup.sioul.text("calls-setup-history-allow")
             onClicked: setup.act("ask-history", {})
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: setup.held || (!setup.available && !setup.tooOld)
             flat: true
             text: setup.sioul.text("calls-setup-change")
@@ -318,6 +326,8 @@ ColumnLayout {
     }
     // Where the operator is named: Settings ▸ Words ▸ Voicemail by mail (docs/words.md).
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         text: setup.sioul.text("calls-setup-voicemail-words")
         onClicked: setup.sioul.reminderOpened("settings:words.voicemail.operators", "", "")
@@ -332,6 +342,8 @@ ColumnLayout {
         ]
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         text: setup.sioul.text("calls-open-blocked")
         onClicked: setup.act("open-blocked", {})

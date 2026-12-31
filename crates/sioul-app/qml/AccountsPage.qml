@@ -576,7 +576,7 @@ Item {
                             spacing: page.theme.gap
 
                         Label {
-                            width: Math.min(implicitWidth, parent.width)
+                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                             height: Math.max(implicitHeight, history.height)
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.Wrap
@@ -664,6 +664,8 @@ Item {
                                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                             }
                             Button {
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: implicitWidth
                                 Layout.columnSpan: parent.narrow ? 2 : 1
                                 visible: card.modelData.identity.indexOf("@") > 0
                                 flat: true
@@ -717,6 +719,7 @@ Item {
                                 spacing: 8
 
                                 Button {
+                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                     visible: card.scout !== null && card.scout.dav_password
                                     enabled: !page.sioul.formBusy
                                     highlighted: true
@@ -727,6 +730,7 @@ Item {
                                     }
                                 }
                                 Button {
+                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                     flat: true
                                     text: page.sioul.text("scout-mail-add-other")
                                     onClicked: page.addMailFor(card.modelData.identity)
@@ -982,6 +986,8 @@ Item {
                                             color: page.theme.warm
                                         }
                                         Button {
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: implicitWidth
                                             visible: page.found !== null && !!page.found.help_url && !page.oauthFound
                                             text: page.sioul.text("ui-app-passwords")
                                             onClicked: Qt.openUrlExternally(page.found.help_url)
@@ -1115,6 +1121,8 @@ Item {
                                             spacing: 4
 
                                             BareButton {
+                                                Layout.fillWidth: true
+                                                Layout.maximumWidth: implicitWidth
                                                 flat: true
                                                 text: (page.smtpServerShown ? "▾  " : "▸  ") + page.sioul.text("ui-smtp-server")
                                                 onClicked: page.smtpServerShown = !page.smtpServerShown
@@ -1368,7 +1376,8 @@ Item {
                                         color: page.theme.muted
                                     }
                                     // Sioul's own key in this build: your own only if you want it.
-                                    CheckBox {
+                                    WrapCheckBox {
+                                        Layout.fillWidth: true
                                         visible: page.googleBuiltIn
                                         text: page.sioul.text("ui-google-own-key")
                                         checked: page.ownGoogleKey
@@ -1479,6 +1488,8 @@ Item {
                                         spacing: 8
 
                                         Button {
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: implicitWidth
                                             text: page.sioul.text("ui-google-sign-in")
                                             enabled: !page.sioul.formBusy && googleAddress.text.indexOf("@") > 0 && ((page.googleBuiltIn && !page.ownGoogleKey) || (googleId.text.trim().length > 0 && googleSecret.text.trim().length > 0))
                                             onClicked: {
@@ -1618,12 +1629,14 @@ Item {
 
                                                 // Expired or expiring, GnuPG here able to: its own pinentry asks the PIN.
                                                 Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                     visible: knownKey.modelData.renewable === true
                                                     highlighted: true
                                                     text: page.sioul.text("seckey-renew")
                                                     onClicked: page.sioul.renewSecurityKey(knownKey.modelData.ident)
                                                 }
                                                 Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                     text: page.sioul.text("seckey-newer")
                                                     onClicked: page.lookFor(knownKey.modelData.ident)
                                                 }
@@ -1641,17 +1654,20 @@ Item {
                                                     }
                                                 }
                                                 Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                     flat: true
                                                     text: page.sioul.text("seckey-send")
                                                     onClicked: page.askToSend(knownKey.modelData.ident)
                                                 }
                                                 Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                     visible: knownKey.modelData.pin_held
                                                     flat: true
                                                     text: page.sioul.text("seckey-forget-pin")
                                                     onClicked: page.sioul.forgetSecurityKeyPin()
                                                 }
                                                 Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                     visible: knownKey.modelData.stoppable !== false
                                                     flat: true
                                                     text: page.sioul.text("seckey-stop")
@@ -1734,6 +1750,7 @@ Item {
                                         }
                                         // A part of the key expired: renewed from here, each subkey named.
                                         Button {
+                                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                             visible: page.keySetup.action === "renew-offer"
                                             highlighted: true
                                             text: page.sioul.text("seckey-renew")
@@ -1741,6 +1758,7 @@ Item {
                                         }
                                         // Renewed: others have the new date once it is sent.
                                         Button {
+                                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                             visible: page.keySetup.action === "publish"
                                             text: page.sioul.text("seckey-send")
                                             onClicked: page.askToSend(page.keySetup.ident)
@@ -1797,6 +1815,8 @@ Item {
                                         pixelSize: 13
                                     }
                                     Button {
+                                        Layout.fillWidth: true
+                                        Layout.maximumWidth: implicitWidth
                                         visible: page.keySetup.state === "" || page.keySetup.state === "done"
                                         text: page.sioul.text("seckey-use")
                                         onClicked: {
@@ -1859,9 +1879,10 @@ Item {
                                                     Layout.fillWidth: true
                                                     text: ownKey.modelData.fingerprint.match(/.{1,4}/g).join(" ") + (ownKey.modelData.expires ? "  ·  " + page.sioul.textWith("pgp-expires", "date", ownKey.modelData.expires) : "")
                                                     textFormat: Text.PlainText
+                                                    objectName: "ownKeyFingerprint"
                                                     font.family: page.theme.mono
                                                     font.pixelSize: 12
-                                                    elide: Text.ElideRight
+                                                    wrapMode: Text.Wrap
                                                     color: page.theme.muted
                                                 }
                                             }
@@ -1934,6 +1955,8 @@ Item {
                                                 font.pixelSize: 13
                                             }
                                             Button {
+                                                Layout.fillWidth: true
+                                                Layout.maximumWidth: implicitWidth
                                                 text: page.sioul.text("seckey-use")
                                                 onClicked: {
                                                     page.lookingFor = ""
@@ -2126,6 +2149,7 @@ Item {
                                         }
                                         Button {
                                             objectName: "smimeRecognise"
+                                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                             enabled: !page.smimeReading
                                             text: page.sioul.text("smime-authority-recognise")
                                             onClicked: page.importCertificate(page.smimeAuthorities.url, "", true)
@@ -2333,6 +2357,7 @@ Item {
             }
             Button {
                 objectName: "passwordButton"
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 highlighted: signIn.wanted
                 flat: !signIn.wanted
                 enabled: !page.sioul.formBusy
@@ -2351,6 +2376,7 @@ Item {
             // Where the provider makes the app password, in the system's browser.
             Button {
                 objectName: "appPasswordPage"
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 visible: signIn.wanted && !!signIn.appWords.url
                 flat: true
                 text: page.sioul.text("ui-app-passwords")
@@ -2369,6 +2395,7 @@ Item {
             spacing: 8
 
             Button {
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 enabled: !page.sioul.formBusy
                 text: page.sioul.text(service.modelData.microsoft ? "ui-microsoft-again" : "ui-microsoft-sign-in")
                 onClicked: page.mailAgain(service.modelData)
@@ -2389,6 +2416,7 @@ Item {
                 onClicked: page.mailAgain(service.modelData)
             }
             Button {
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 enabled: !page.sioul.formBusy
                 text: page.sioul.text("ui-gmail-again-app-password")
                 onClicked: page.askPassword(service.modelData)
@@ -2397,6 +2425,8 @@ Item {
         // Mail: what it is for, its shield, how far back, how often: folded, made
         // when unfolded (a card with them all took half a second on a phone).
         BareButton {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: service.hasSettings
             Layout.leftMargin: 20
             flat: true

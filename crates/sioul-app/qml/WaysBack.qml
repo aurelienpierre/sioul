@@ -9,18 +9,14 @@
 // its own cards for the ways back); `sioul` is the screen's object, which
 // answers `storeWays`, `keepPassphraseWay`, `makeRecoveryCode`,
 // `saveRecoveryCode`, `keepCardWay`, `forgetWay` and `text`. A recovery
-// code made is shown once, with Copy, Save as file… and Print… (a PDF
-// written where you choose and opened in your PDF reader, to print from
-// there): the field report of 8 December 2026 found no way to copy it but
-// the keyboard.
+// code made is shown once, and two of its groups asked back at the first
+// sealing (RecoveryCode.qml).
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Dialogs
 import QtQuick.Layouts
-import com.aurelienpierre.sioul
 
 ColumnLayout {
     id: ways
@@ -41,28 +37,28 @@ ColumnLayout {
     // is changed or taken out in Settings ▸ Sealing, with a proof (review of store-settings).
     property bool addOnly: false
 
-    // The code on the clipboard, by its own field.
-    function copyCode() {
-        codeText.selectAll()
-        codeText.copy()
-        codeText.deselect()
-        ways.said = ways.sioul.text("ui-copied")
-    }
+    // The code shown is known to be kept whole (RecoveryCode.qml).
+    readonly property bool proven: codeShown.proven
+    // Nothing half typed: no passphrase, or the same one twice.
+    readonly property bool settled: passphrase.text === again.text
 
-    // The code as a page to print: a PDF where you chose, opened in your PDF reader.
-    function printCode(url) {
-        const path = ways.theme.localPath(url)
-        const escaped = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        const html = "<h2>Sioul</h2><p>" + escaped(ways.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(ways.code) + "</p>"
-        const failed = pdf.write(html, path)
-        if (failed !== "") {
-            ways.said = failed
-            return
+    // The passphrase typed, if any, kept as a way back: false, with the reason said, when it is not.
+    function keepTyped() {
+        if (passphrase.text === "" && again.text === "")
+            return true
+        if (!ways.settled) {
+            ways.said = ways.sioul.text("store-passphrase-mismatch")
+            return false
         }
-        ways.said = ways.sioul.text("store-way-code-printed")
-        Qt.openUrlExternally(ways.theme.fileUrl(path))
+        ways.said = ways.sioul.keepPassphraseWay(passphrase.text, sharing.checked)
+        const kept = ways.said === ""
+        if (kept) {
+            passphrase.text = ""
+            again.text = ""
+        }
+        ways.reread()
+        return kept
     }
-
     function reread() {
         ways.kept = JSON.parse(ways.sioul.storeWays() || "{}")
     }
@@ -116,7 +112,8 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         color: ways.theme.text
     }
-    RowLayout {
+    ColumnLayout {
+        objectName: "storeWayPassphraseFields"
         visible: !ways.codeOnly && !(ways.addOnly && ways.has("passphrase"))
         Layout.fillWidth: true
         spacing: 6
@@ -129,16 +126,31 @@ ColumnLayout {
             echoMode: TextInput.Password
             placeholderText: ways.sioul.text("store-way-passphrase")
         }
+        // Twice: a slip in one typed once would be found out only the day it is needed.
+        TextField {
+            id: again
+
+            objectName: "storeWayPassphraseAgain"
+            Layout.fillWidth: true
+            echoMode: TextInput.Password
+            placeholderText: ways.sioul.text("store-way-passphrase-again")
+        }
+        Label {
+            objectName: "storeWayPassphraseMismatch"
+            visible: again.text !== "" && !ways.settled
+            Layout.fillWidth: true
+            text: ways.sioul.text("store-passphrase-mismatch")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: ways.theme.warm
+        }
         Button {
             objectName: "storeWayPassphraseKeep"
-            enabled: passphrase.text !== ""
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
+            enabled: passphrase.text !== "" && ways.settled
             text: ways.sioul.text("store-way-keep")
-            onClicked: {
-                ways.said = ways.sioul.keepPassphraseWay(passphrase.text, sharing.checked)
-                if (ways.said === "")
-                    passphrase.text = ""
-                ways.reread()
-            }
+            onClicked: ways.keepTyped()
         }
     }
     WrapCheckBox {
@@ -169,6 +181,8 @@ ColumnLayout {
     }
     Button {
         objectName: "storeWayCodeMake"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: !ways.passphraseOnly && !(ways.addOnly && ways.has("code") && ways.code === "")
         text: ways.sioul.text("store-way-code-make")
         onClicked: {
@@ -176,67 +190,15 @@ ColumnLayout {
             ways.reread()
         }
     }
-    Label {
-        visible: ways.code !== ""
+    RecoveryCode {
+        id: codeShown
+
         Layout.fillWidth: true
-        text: ways.sioul.text("store-way-code-shown")
-        wrapMode: Text.WordWrap
-        color: ways.theme.warm
-    }
-    // Selectable, with the fields' menu (Copy, Select all) on a right click or a long press.
-    TextArea {
-        id: codeText
-
-        objectName: "storeWayCode"
-        visible: ways.code !== ""
-        Layout.fillWidth: true
-        readOnly: true
-        selectByMouse: true
-        text: ways.code
-        font.family: "monospace"
-        font.pixelSize: 18
-        wrapMode: TextEdit.WrapAnywhere
-        color: ways.theme.text
-    }
-    Flow {
-        visible: ways.code !== ""
-        Layout.fillWidth: true
-        spacing: 6
-
-        Button {
-            objectName: "storeWayCodeCopy"
-            text: ways.sioul.text("store-way-code-copy")
-            onClicked: ways.copyCode()
-        }
-        Button {
-            objectName: "storeWayCodeSave"
-            text: ways.sioul.text("store-way-code-save")
-            onClicked: saveDialog.open()
-        }
-        Button {
-            objectName: "storeWayCodePrint"
-            text: ways.sioul.text("store-way-code-print")
-            onClicked: printDialog.open()
-        }
-    }
-    FileDialog {
-        id: saveDialog
-
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "txt"
-        nameFilters: ["*.txt"]
-        onAccepted: ways.said = ways.sioul.saveRecoveryCode(saveDialog.selectedFile.toString(), ways.code)
-    }
-    FileDialog {
-        id: printDialog
-
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "pdf"
-        nameFilters: ["*.pdf"]
-        onAccepted: ways.printCode(printDialog.selectedFile.toString())
-    }
-    PdfWriter {
-        id: pdf
+        sioul: ways.sioul
+        theme: ways.theme
+        code: ways.code
+        // Asked back at the first sealing, which waits for it; made after, it opens already.
+        asks: ways.codeOnly
     }
 
     // A security key.
@@ -261,6 +223,8 @@ ColumnLayout {
     }
     Button {
         objectName: "storeWayCardKeep"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: !ways.codeOnly && !ways.passphraseOnly
         text: ways.sioul.text("store-way-keep")
         onClicked: {

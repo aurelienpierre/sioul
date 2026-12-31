@@ -185,6 +185,8 @@ fn key_said(s: &Session, e: &KeyError) -> String {
         KeyError::Missing => s.say("store-key-missing", &[]),
         KeyError::WrongPassphrase => s.say("store-wrong-passphrase", &[]),
         KeyError::WrongCode => s.say("store-wrong-code", &[]),
+        KeyError::CodeLength(n) => s.say("store-code-length", &[("count", n.to_string())]),
+        KeyError::CodeCharacter(c) => s.say("store-code-character", &[("character", c.to_string())]),
         KeyError::NoCard(_) => s.say("store-no-card", &[]),
         KeyError::LastWay => s.say("store-last-way", &[]),
         KeyError::Other(why) => s.say("store-refused", &[("why", why.clone())]),

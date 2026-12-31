@@ -93,6 +93,8 @@ ColumnLayout {
     // the card of its three steps, which shows by itself after such an install, opened here always (M13).
     Button {
         objectName: "allowGreyed"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         text: list.sioul.text("phone-allow-greyed")
         onClicked: list.ask("restricted")

@@ -100,14 +100,20 @@ fn has_store() -> bool {
 
 /// A store here whose key the keyring no longer holds (the app's data moved
 /// to another phone, Android's KeyStore lost it): never while it merely
-/// waits. A phone has no screen before the window to type a way back yet,
-/// so the card says it and offers to start again (the review of 4 December
-/// 2026, S1).
+/// waits. A phone has no screen before the window, so the page says it,
+/// takes a way back (`open_again`) and offers to start again (the review of
+/// 4 December 2026, S1).
 fn key_lost() -> bool {
-    asked_here() && !sealed() && has_store() && matches!(sioul_sync::storekey::root_key(&sioul_core::sealed::Folders::of_profile()), Err(sioul_sync::storekey::KeyError::Missing))
+    not_open() && matches!(sioul_sync::storekey::root_key(&sioul_core::sealed::Folders::of_profile()), Err(sioul_sync::storekey::KeyError::Missing))
 }
 
-/// What the card needs: {line, offer, why, lost, unseal, busy, done, of, said, closing, stoppable, go_on}.
+/// A store here that did not open in this window, whatever its keyring says of the key: a way
+/// back opens it (a KeyStore that lost its own key may answer with an error, not that it holds none).
+fn not_open() -> bool {
+    asked_here() && !sealed() && has_store()
+}
+
+/// What the card needs: {line, offer, why, lost, way_back, unseal, busy, done, of, said, closing, stoppable, go_on}.
 /// `why` says why the sealing is not offered when nothing else on the card
 /// says it (the person's word of 6 December 2026: never an empty card): a store
 /// already here that did not open in this window, or a start again under way.
@@ -121,7 +127,7 @@ pub(crate) fn state_json() -> serde_json::Value {
         "unsealing" => crate::backend::say("store-phone-unsealing", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
         "exporting" => crate::backend::say("store-copy-going", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
         "checking" => crate::backend::tr().text("store-check-going", None),
-        "passphrase" | "way" => crate::backend::tr().text("store-way-going", None),
+        "passphrase" | "way" | "opening" => crate::backend::tr().text("store-way-going", None),
         _ => String::new(),
     };
     serde_json::json!({
@@ -129,6 +135,7 @@ pub(crate) fn state_json() -> serde_json::Value {
         "offer": asked_here() && !sealed() && !has_store() && state.busy.is_empty() && !state.closing,
         "why": why,
         "lost": lost,
+        "way_back": state.busy.is_empty() && !state.closing && not_open(),
         "unseal": asked_here() && sealed() && state.busy.is_empty() && !state.closing,
         "busy": state.busy,
         "done": state.done,
@@ -325,6 +332,48 @@ pub(crate) fn resume() {
     });
 }
 
+/// A way back typed on a phone whose store did not open: the store opened with it, its key kept
+/// by Android's KeyStore again and read back (`storekey::open_again`); then Sioul closes and opens
+/// again sealed, by itself, no process keeping what it read without the store. One that opens
+/// nothing changes nothing, and is said on the page (`result`). Whether it began.
+pub(crate) fn open_again(passphrase: bool, typed: String) -> bool {
+    let typed = zeroize::Zeroizing::new(typed);
+    if typed.trim().is_empty() || !not_open() || !begin("opening") {
+        return false;
+    }
+    crate::spawn_named("phonestore", move || {
+        use sioul_sync::storekey::{Given, KeyError};
+        let given = if passphrase { Given::Passphrase(&typed) } else { Given::Code(&typed) };
+        match sioul_sync::storekey::open_again(&sioul_core::sealed::Folders::of_profile(), given) {
+            Ok(()) => closing(crate::backend::tr().text("store-phone-opened", None)),
+            Err(e) => {
+                let said = match &e {
+                    KeyError::Missing => crate::backend::tr().text("store-phone-no-such-way", None),
+                    KeyError::Locked | KeyError::NoService | KeyError::NoStore | KeyError::Other(_) => crate::backend::say("store-phone-not-opened", &[("why", crate::storegate::said_of(&e))]),
+                    _ => crate::storegate::said_of(&e),
+                };
+                set_result(false, said);
+                end(String::new());
+            }
+        }
+    });
+    true
+}
+
+/// Said on the page a moment, then Sioul closes: no process keeps the store it had, or lacked.
+fn closing(said: String) {
+    {
+        let mut state = state();
+        state.closing = true;
+        state.result = None;
+    }
+    end(said);
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    if cfg!(target_os = "android") {
+        let _ = crate::steps::java("end-all", "{}");
+    }
+}
+
 /// Starting again on a phone whose store's key is gone (`key_lost`), the
 /// person's choice: what is sealed here set aside whole, never removed
 /// (`storekey::set_aside_sealed`, as a computer's "Start again"), under the
@@ -348,14 +397,7 @@ pub(crate) fn start_again() -> bool {
                 }
             });
         match result {
-            Ok(_) => {
-                end(crate::backend::tr().text("store-phone-started-again", None));
-                state().closing = true;
-                std::thread::sleep(std::time::Duration::from_secs(4));
-                if cfg!(target_os = "android") {
-                    let _ = crate::steps::java("end-all", "{}");
-                }
-            }
+            Ok(_) => closing(crate::backend::tr().text("store-phone-started-again", None)),
             Err(e) => end(crate::backend::say("store-phone-not-started-again", &[("why", e)])),
         }
     });

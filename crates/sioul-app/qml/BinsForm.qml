@@ -98,8 +98,9 @@ SafeDialog {
                 text: form.sioul.text("bins-door-hand")
                 onClicked: form.byHand = true
             }
-            RadioButton {
+            WrapRadioButton {
                 objectName: "binsByFeed"
+                Layout.fillWidth: true
                 checked: !form.byHand
                 text: form.sioul.text("bins-door-feed")
                 onClicked: form.byHand = false

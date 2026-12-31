@@ -369,8 +369,9 @@ ColumnLayout {
 
                         text: setup.sioul.text("books-share-group")
                     }
-                    CheckBox {
+                    WrapCheckBox {
                         id: mayWrite
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
 
                         text: setup.sioul.text("books-share-write")
                     }
@@ -544,6 +545,7 @@ ColumnLayout {
                         }
                         Button {
                             objectName: "addressBookRemoveMove"
+                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                             text: setup.sioul.text("books-remove-move-go")
                             onClicked: setup.ask(line.modelData.place, setup.choice(line.modelData.place, removeInto.places))
                         }
@@ -593,6 +595,8 @@ ColumnLayout {
     // A new address book: on an account whose server makes them, or on this device alone.
     Button {
         objectName: "addressBookNew"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: !setup.making && (setup.view.homes || []).length > 0
         text: setup.sioul.text("books-new")
         onClicked: setup.making = true

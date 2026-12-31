@@ -298,6 +298,8 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "shareNeverTravel"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     flat: true
                     // Its act waiting (an exchange runs): pressed once (review 97 R97-3).
@@ -353,6 +355,8 @@ ColumnLayout {
     }
     Button {
         objectName: "shareStorageOpen"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         flat: true
         icon.name: "go-next"
@@ -468,6 +472,7 @@ ColumnLayout {
             }
         }
         Button {
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             flat: true
             text: panel.sioul.text("join-replace-no")
             onClicked: {
@@ -497,6 +502,8 @@ ColumnLayout {
         color: panel.theme.text
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: panel.android && !panel.filesAccess && !panel.joining
         text: panel.sioul.text("share-files-allow")
         onClicked: panel.sioul.askFilesAccess()
@@ -662,7 +669,7 @@ ColumnLayout {
         spacing: 8
 
         Button {
-            width: Math.min(implicitWidth, parent.width)
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: panel.setting
             enabled: !panel.starting && (!panel.byServer || (panel.status.servers || []).length > 0)
             highlighted: true
@@ -684,7 +691,7 @@ ColumnLayout {
             }
         }
         Button {
-            width: Math.min(implicitWidth, parent.width)
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: panel.status.on
             text: panel.sioul.text("share-now")
             onClicked: {
@@ -693,7 +700,7 @@ ColumnLayout {
             }
         }
         Button {
-            width: Math.min(implicitWidth, parent.width)
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: panel.status.on && !panel.stopping
             enabled: !panel.shareActs.busy("stop")
             flat: true
@@ -727,6 +734,7 @@ ColumnLayout {
         spacing: 8
 
         Button {
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             enabled: !panel.shareActs.busy("stop")
             text: panel.sioul.text("share-stop-confirm")
             onClicked: {
@@ -1116,6 +1124,8 @@ ColumnLayout {
                 }
                 // On a phone the refusal is a guess (Sioul cannot read the sync app's settings there): you say.
                 Button {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: part.modelData.guessed === true
                     enabled: !panel.shareActs.busy("carried")
                     flat: true
@@ -1148,6 +1158,7 @@ ColumnLayout {
                     spacing: 8
 
                     Button {
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         highlighted: true
                         enabled: !panel.shareActs.busy("carried") && !panel.shareActs.busy("part", part.modelData.id)
                         text: panel.sioul.text((panel.status.carried_ask || "") !== "" ? "share-carried-not" : "share-switch-on")
@@ -1378,6 +1389,8 @@ ColumnLayout {
                 color: panel.theme.muted
             }
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: leaving.modelData.device !== "" && panel.removing !== leaving.modelData.device
                 enabled: !panel.shareActs.busy("device-files", leaving.modelData.device)
                 flat: true
@@ -1400,6 +1413,8 @@ ColumnLayout {
         spacing: 4
 
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             flat: true
             text: panel.sioul.text(panel.showHistory ? "share-history-hide" : "share-history-show")
             onClicked: {

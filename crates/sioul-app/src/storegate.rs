@@ -105,10 +105,13 @@ pub mod qobject {
         /// confirmed kept; false, and nothing sealed, before.
         #[qinvokable]
         fn seal(self: Pin<&mut StoreGate>) -> bool;
-        /// The recovery code written into the file `url` (a file:// address
-        /// a dialog gave), with a line on what it is; "" or what went wrong.
+        /// The recovery code written into the file `url` a dialog gave, with a line on what it
+        /// is, or as the page `pdf` (base64; "" for the text): JSON {ok, said} (`save_code`).
         #[qinvokable]
-        fn save_recovery_code(self: &StoreGate, url: &QString, code: &QString) -> QString;
+        fn save_recovery_code(self: &StoreGate, url: &QString, code: &QString, pdf: &QString) -> QString;
+        /// Whether `typed` is group `group` (from 0) of the code shown: asked of the person's own copy.
+        #[qinvokable]
+        fn code_group_is(self: &StoreGate, code: &QString, group: i32, typed: &QString) -> bool;
     }
 
     impl cxx_qt::Threading for StoreGate {}
@@ -305,6 +308,8 @@ pub(crate) fn said_of(e: &KeyError) -> String {
         KeyError::NoService => say("store-key-no-service"),
         KeyError::WrongPassphrase => say("store-wrong-passphrase"),
         KeyError::WrongCode => say("store-wrong-code"),
+        KeyError::CodeLength(n) => crate::backend::say("store-code-length", &[("count", n.to_string())]),
+        KeyError::CodeCharacter(c) => crate::backend::say("store-code-character", &[("character", c.to_string())]),
         KeyError::NoCard(_) => say("store-no-card"),
         KeyError::LastWay => say("store-last-way"),
         KeyError::NoStore => say("store-not-created"),
@@ -556,8 +561,12 @@ impl qobject::StoreGate {
         true
     }
 
-    fn save_recovery_code(&self, url: &QString, code: &QString) -> QString {
-        QString::from(&save_code(&url.to_string(), &code.to_string()))
+    fn save_recovery_code(&self, url: &QString, code: &QString, pdf: &QString) -> QString {
+        QString::from(&save_code(&url.to_string(), &code.to_string(), &pdf.to_string()).to_string())
+    }
+
+    fn code_group_is(&self, code: &QString, group: i32, typed: &QString) -> bool {
+        code_group_is(&code.to_string(), group, &typed.to_string())
     }
 
     fn keep_card_way(&self) -> QString {
@@ -694,19 +703,40 @@ pub(crate) fn new_code() -> String {
     })
 }
 
-/// A recovery code written into the file a dialog chose (`url`, a file://
-/// address), with a line on what it opens; "" or what went wrong. Written
-/// where the person chose, in clear: that is what saving it means.
-pub(crate) fn save_code(url: &str, code: &str) -> String {
-    let path = crate::backend::local_path(url);
-    if code.trim().is_empty() || path.as_os_str().is_empty() {
-        return say("store-way-code-not-saved");
+/// A recovery code written into the file a dialog chose (`url`), with a line
+/// on what it opens, or as the page to print the window made of it (`pdf`,
+/// its bytes in base64; "" for the text). Written where the person chose, in
+/// clear: that is what saving it means. `{ok, said}`: `ok` only once what is
+/// there was read back whole (`chosen::save_read_back`).
+pub(crate) fn save_code(url: &str, code: &str, pdf: &str) -> serde_json::Value {
+    let answer = |ok: bool, said: String| serde_json::json!({ "ok": ok, "said": said });
+    if code.trim().is_empty() || url.trim().is_empty() {
+        return answer(false, say("store-way-code-not-saved"));
     }
-    let text = format!("{}\n\n{code}\n", say("store-way-code-file"));
-    match crate::files::write(&path, text) {
-        Ok(()) => crate::backend::say("store-way-code-saved", &[("path", path.display().to_string())]),
-        Err(e) => crate::backend::say("store-way-code-not-saved-why", &[("why", e.to_string())]),
+    let not_saved = |why: String| answer(false, crate::backend::say("store-way-code-not-saved-why", &[("why", why)]));
+    // Sealed with the rest there, it would open nothing the day it is needed.
+    if let crate::chosen::Address::Path(path) = crate::chosen::address(url)
+        && sioul_core::sealed::files::inside_sioul(&path)
+    {
+        return not_saved(say("store-copy-inside"));
     }
+    let (name, bytes) = if pdf.is_empty() {
+        ("sioul.txt", format!("{}\n\n{code}\n", say("store-way-code-file")).into_bytes())
+    } else {
+        match sioul_core::lines::base64_decode(pdf) {
+            Some(bytes) if bytes.starts_with(b"%PDF-") => ("sioul.pdf", bytes),
+            _ => return not_saved("no page made".to_string()),
+        }
+    };
+    match crate::chosen::save_read_back(url, name, &bytes) {
+        Ok(place) => answer(true, crate::backend::say(if pdf.is_empty() { "store-way-code-saved" } else { "store-way-code-printed" }, &[("path", place)])),
+        Err(why) => not_saved(why),
+    }
+}
+
+/// Whether `typed` is group `group` of `code` (`storekey::code_group_is`).
+pub(crate) fn code_group_is(code: &str, group: i32, typed: &str) -> bool {
+    usize::try_from(group).is_ok_and(|group| storekey::code_group_is(code, group, typed))
 }
 
 /// The security keys' ways kept: what was done, in a sentence.
@@ -738,6 +768,30 @@ pub(crate) fn forget(kind: &str) -> String {
 mod tests {
     use super::*;
     use sioul_core::sealed::{Folders, Options, RootKey, Store};
+
+    /// A recovery code is said written only once it is: as a text or as a page, where the person
+    /// chose; an empty page, or no file chosen, is never said written.
+    #[test]
+    fn a_recovery_code_is_said_written_only_once_it_is() {
+        let folder = std::env::temp_dir().join(format!("sioul-code-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let place = |name: &str| crate::backend::file_url(&folder.join(name));
+        let code = "ABCD-EFGH-JKMN";
+        let text = save_code(&place("code.txt"), code, "");
+        assert!(text["ok"] == true && text["said"].as_str().unwrap().contains("code.txt"), "{text}");
+        assert!(std::fs::read_to_string(folder.join("code.txt")).unwrap().contains(code));
+        let page = sioul_core::lines::base64_encode(b"%PDF-1.4 a page");
+        assert_eq!(save_code(&place("code.pdf"), code, &page)["ok"], true);
+        assert_eq!(std::fs::read(folder.join("code.pdf")).unwrap(), b"%PDF-1.4 a page");
+        for (url, code, pdf) in [("", code, ""), (place("x.txt").as_str(), "", ""), (place("x.pdf").as_str(), code, "bm90aGluZw=="), (place("x.pdf").as_str(), code, "?"), (place("none/there/../\u{0}").as_str(), code, "")] {
+            assert_eq!(save_code(url, code, pdf)["ok"], false, "{url} {pdf}");
+        }
+        let own = sioul_core::config::data_dir().join("code.txt");
+        assert_eq!(save_code(&crate::backend::file_url(&own), code, "")["ok"], false, "never among what it opens");
+        assert!(!own.exists());
+        assert!(!folder.join("x.txt").exists() && !folder.join("x.pdf").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     /// A first sealing seals nothing before the recovery code made on its
     /// screen is confirmed kept (the field report of 8 December 2026); any

@@ -87,6 +87,9 @@ sioul-app/src/chosen.rs	gone	1	sioul_core::filelock::remove_wiping(&entry.path()
 sioul-app/src/chosen.rs	gone	1	crate::files::remove_dir_all(hold)
 sioul-app/src/chosen.rs	keep_in	1	sioul_core::filelock::place_new(&self.path, folder, &names, true)
 sioul-app/src/chosen.rs	save_in	1	crate::files::write(&file, bytes)
+# sioul-app/src/chosen.rs: a recovery code written into the file the person chose in a dialog, read back, and taken away when it was not written whole: no item.
+sioul-app/src/chosen.rs	save_read_back_in	1	sioul_core::filelock::replace(path, bytes)
+sioul-app/src/chosen.rs	save_read_back_in	1	crate::files::remove_file(path)
 sioul-app/src/chosen.rs	set_aside	1	crate::files::rename(root, &aside)
 sioul-app/src/chosen.rs	sweep	1	crate::files::remove_dir_all(&folder)
 
@@ -240,8 +243,6 @@ sioul-app/src/lib.rs	windows_log	1	crate::files::rename(&path, folder.join("siou
 # sioul-app/src/lib.rs: a new log file begun with UTF-8's mark (state/log, in clear by rule): no item.
 sioul-app/src/lib.rs	begin_log	1	crate::files::write(path, "\u{feff}")
 
-# sioul-app/src/storegate.rs: a recovery code written into the file the person chose in a dialog: no item.
-sioul-app/src/storegate.rs	save_code	1	crate::files::write(&path, text)
 
 # sioul-app/src/taskwrites.rs: the tasks' changes not written yet, kept to send at the next start (state, this device's own): no item.
 sioul-app/src/taskwrites.rs	write_kept	1	crate::files::remove_file(&path)

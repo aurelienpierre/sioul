@@ -294,8 +294,9 @@ SafeDialog {
                             }
                         }
                     }
-                    CheckBox {
+                    WrapCheckBox {
                         objectName: "signatureInReplies"
+                        Layout.fillWidth: true
                         visible: form.pictured
                         text: form.sioul.text("ui-signature-in-replies")
                         checked: form.inReplies

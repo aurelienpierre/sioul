@@ -578,6 +578,8 @@ ColumnLayout {
             }
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             implicitWidth: implicitContentWidth + leftPadding + rightPadding
             text: filters.sioul.text("filter-ui-run")
             enabled: !filters.looking
@@ -1007,6 +1009,8 @@ ColumnLayout {
 
                     property bool unfolded: filters.draft.stop || filters.draft.accounts.length > 0
 
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     flat: true
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     text: (more.unfolded ? "▾  " : "▸  ") + filters.sioul.text("filter-ui-more")
@@ -1078,6 +1082,7 @@ ColumnLayout {
                     spacing: 6
 
                     Button {
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         text: filters.sioul.text("filter-ui-try")
                         enabled: !filters.looking && filters.draftProblem === ""
                         onClicked: filters.tryIt()

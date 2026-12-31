@@ -719,6 +719,8 @@ Item {
                     // Billed in another currency: what it came to in the books', said or corrected.
                     Button {
                         objectName: "invoiceReached"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         visible: tab.invoice !== null && (tab.invoice.books_currency || "") !== ""
                         flat: true
                         text: visible ? tab.theme.plain(tab.sioul.textWith("invoices-reached-ask", "currency", tab.invoice.books_currency)) : ""

@@ -63,6 +63,8 @@ Fold {
                 }
                 Button {
                     objectName: "certificateForget"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: certificate.modelData.kept
                     text: details.sioul.text(certificate.modelData.yours ? "smime-remove-yours" : "smime-forget")
                     onClicked: details.acts.act("smime-forget", { fingerprint: certificate.modelData.fingerprint }, () => "{}", answer => {

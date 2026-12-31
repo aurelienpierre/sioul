@@ -426,6 +426,8 @@ ColumnLayout {
         color: setup.theme.text
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: setup.phoneShown && setup.shown.stars !== undefined && setup.shown.stars.permission !== true
         text: setup.sioul.text("dnd-stars-allow")
         onClicked: setup.act("allow-contacts", {})

@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
 
@@ -49,7 +50,8 @@ final class Chosen
      * "chosen-copy" {uri, folder, most, margin}, answered {path, name} or
      * {problem: "refused" | "large" | "room" | "failed", name, detail};
      * "chosen-name" {uri}, answered {name};
-     * "chosen-save" {path, uri, name}, answered as Attachments.write says.
+     * "chosen-save" {path, uri, name}, answered as Attachments.write says;
+     * "chosen-remove" {uri}, the document taken away, answered {removed}.
      */
     static String call(Context context, String verb, JSONObject asked)
     {
@@ -63,8 +65,21 @@ final class Chosen
             if (!content(uri))
                 return Attachments.said("saved", false, "problem", "refused").toString();
             return Attachments.write(context, asked.optString("path", ""), Uri.parse(uri), asked.optString("name", "")).toString();
+        case "chosen-remove":
+            return Attachments.said("removed", content(uri) && remove(context, Uri.parse(uri))).toString();
         default:
             return null;
+        }
+    }
+
+    /** A document Android made for a file that was not written whole, taken away: whether it went. */
+    private static boolean remove(Context context, Uri uri)
+    {
+        try {
+            return DocumentsContract.deleteDocument(context.getContentResolver(), uri);
+        } catch (Exception e) {
+            // Gone already, or its place keeps it: Rust says that nothing was saved.
+            return false;
         }
     }
 

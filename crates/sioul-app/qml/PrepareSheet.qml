@@ -142,8 +142,9 @@ Dialog {
                 checked: true
                 enabled: false
             }
-            CheckBox {
+            WrapCheckBox {
                 objectName: "prepareGuests"
+                Layout.fillWidth: true
                 visible: sheet.offered !== null && sheet.offered.guests.length > 0
                 text: sheet.sioul.text("prepare-guests")
                 checked: sheet.guests

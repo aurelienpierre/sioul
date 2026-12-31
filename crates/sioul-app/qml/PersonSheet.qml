@@ -319,6 +319,8 @@ SafeDialog {
             }
             Button {
                 objectName: "sheetCallsMore"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: (sheet.shown.calls || []).length > sheet.callsFirst && !sheet.allCalls
                 flat: true
                 text: sheet.sioul.text("calls-sheet-more")
@@ -331,6 +333,8 @@ SafeDialog {
             }
             // texts: their conversation, read and written on the Texts page.
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: (sheet.shown.texts_id || "") !== ""
                 flat: true
                 text: sheet.sioul.text("texts-sheet-open")

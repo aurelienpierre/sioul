@@ -122,6 +122,8 @@ ColumnLayout {
         wrapMode: TextEdit.WrapAnywhere
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: block.web
         flat: true
         text: block.sioul.text("bookmarks-open-browser")

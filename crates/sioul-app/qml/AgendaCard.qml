@@ -378,8 +378,9 @@ SafeDialog {
                         }
                     }
                 }
-                CheckBox {
+                WrapCheckBox {
                     objectName: "agendaLink"
+                    Layout.fillWidth: true
                     visible: card.canShare && card.share.links === true
                     text: card.setup.sioul.text("agenda-link-on")
                     checked: card.share !== null && !!card.share.link
@@ -638,6 +639,8 @@ SafeDialog {
 
                 Button {
                     objectName: "agendaKeepHidden"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     text: card.setup.sioul.text(card.agenda.kept_hidden === true ? "agenda-show-again" : "agenda-keep-hidden")
                     onClicked: {
                         card.setup.problem = card.setup.sioul.keepAgendaHidden(card.agendaId, card.agenda.kept_hidden !== true)

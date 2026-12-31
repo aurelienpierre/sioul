@@ -673,6 +673,8 @@ Item {
                 Loader {
                     active: page.section === "ai"
                     visible: active
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
 
                     sourceComponent: Component {
                         Button {

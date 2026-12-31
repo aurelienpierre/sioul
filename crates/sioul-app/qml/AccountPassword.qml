@@ -151,6 +151,8 @@ SafeDialog {
             }
             // The page where the provider makes app passwords, in the system's browser.
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: dialog.appPassword
                 text: dialog.sioul.text("ui-app-passwords")
                 icon.name: "internet-web-browser"

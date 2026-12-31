@@ -164,6 +164,8 @@ ColumnLayout {
         color: block.theme.text
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: block.there && block.shown.handover_age === 18
         flat: true
         text: block.there ? block.theme.plain(block.sioul.textWith("person-keeps", "name", block.shown.name)) : ""
@@ -210,6 +212,8 @@ ColumnLayout {
     }
     Button {
         objectName: "personAddPaper"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: block.there && block.shown.holds_papers
         flat: true
         icon.name: "list-add"
@@ -394,6 +398,8 @@ ColumnLayout {
             // the card's name keeps its width at 412 points (review L10).
             Button {
                 objectName: "personCardSheet"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: block.there && block.shown.reaches !== null && block.shown.reaches !== undefined
                 flat: true
                 text: block.sioul.text("person-card-sheet")
@@ -450,6 +456,7 @@ ColumnLayout {
 
         Button {
             objectName: "personKeeps"
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             flat: true
             text: block.there ? block.theme.plain(block.sioul.textWith("person-keeps", "name", block.shown.name)) : ""
             onClicked: block.keepsAsked(block.shown)
@@ -470,6 +477,7 @@ ColumnLayout {
         }
         Button {
             objectName: "personNotAPerson"
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             flat: true
             text: block.sioul.text("person-not-a-person")
             onClicked: block.act("not-a-person", { id: block.personId })

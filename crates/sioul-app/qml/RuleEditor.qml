@@ -846,6 +846,8 @@ SafeDialog {
                 // On or off: at once for a rule of the table (as its row's switch), at saving for a new one.
                 Switch {
                     objectName: "ruleOn"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: form.row === null || form.row.switchable === true
                     enabled: !form.viewOnly || (form.row !== null && form.row.unknown === true && form.row.kind === "own")
                     checked: form.draft !== null && (form.row !== null ? form.row.on !== false : form.draft.on !== false)
@@ -1105,6 +1107,7 @@ SafeDialog {
                             }
                             Button {
                                 objectName: "ruleParamFrom"
+                                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                 checkable: true
                                 autoExclusive: true
                                 checked: param.fromIt

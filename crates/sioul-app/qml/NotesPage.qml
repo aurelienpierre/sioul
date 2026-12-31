@@ -1169,6 +1169,7 @@ Item {
 
                         Button {
                             objectName: "notesDocumentsYes"
+                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                             text: page.sioul.text("notes-documents-yes")
                             onClicked: page.keepInDocuments()
                         }

@@ -345,8 +345,8 @@ msgstr "**Une phrase de passe**, d’au moins 12 caractères, celle de votre par
 
 #. item
 #: docs/guide/security-plan.md:88
-msgid "**A recovery code**, 52 letters and digits in groups of four, shown once. It goes into the kit. A new code replaces the one before: write the new one in the kit, and strike out the old one."
-msgstr "**Un code de récupération**, 52 lettres et chiffres en groupes de quatre, montré une seule fois. Il va dans le kit. Un nouveau code remplace le précédent : écrivez le nouveau dans le kit, et barrez l’ancien."
+msgid "**A recovery code**, 52 letters and digits in groups of four, shown once. Sioul asks two groups back from your copy before it counts on it, or reads back the file it wrote. It goes into the kit. A new code replaces the one before: write the new one in the kit, and strike out the old one."
+msgstr "**Un code de récupération**, 52 lettres et chiffres en groupes de quatre, montré une seule fois. Sioul en redemande deux groupes, lus sur votre copie, avant de compter dessus, ou relit le fichier qu’il a écrit. Il va dans le kit. Un nouveau code remplace le précédent : écrivez le nouveau dans le kit, et barrez l’ancien."
 
 #. item
 #: docs/guide/security-plan.md:89
@@ -365,8 +365,8 @@ msgstr "Sans aucun moyen de retour, Sioul peut encore **Repartir de vos serveurs
 
 #. paragraph
 #: docs/guide/security-plan.md:95
-msgid "On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept in a sealed phone's Settings ▸ Sealing, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed. Settings ▸ Sealing then says so and offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase."
-msgstr "Sur les téléphones et les tablettes, Sioul ne scelle ses fichiers que si vous le choisissez ([Sur un téléphone](privacy-security.md#on-a-phone)). Un moyen de retour peut être gardé dans Paramètres ▸ Scellement d’un téléphone scellé, mais un téléphone ne le demande pas encore à son démarrage : si Android perdait un jour la clé (les données de l’application déplacées sur un autre téléphone, qui n’emporte jamais les clés d’Android), ce qui y était scellé resterait fermé. Paramètres ▸ Scellement le dit alors et propose **Repartir de vos serveurs et de vos autres appareils** : ce qui était scellé est mis de côté, jamais effacé, Sioul s’ouvre de nouveau à vide, et vos courriels, agendas, contacts et ce que porte votre partage reviennent une fois que le téléphone rejoint de nouveau votre partage avec sa phrase de passe."
+msgid "On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept in a sealed phone's Settings ▸ Sealing, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed until you type your recovery code, or the passphrase you kept, in Settings ▸ Sealing. Without either, the same page offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase."
+msgstr "Sur les téléphones et les tablettes, Sioul ne scelle ses fichiers que si vous le choisissez ([Sur un téléphone](privacy-security.md#on-a-phone)). Un moyen de retour peut être gardé dans Paramètres ▸ Scellement d’un téléphone scellé, mais un téléphone ne le demande pas encore à son démarrage : si Android perdait un jour la clé (les données de l’application déplacées sur un autre téléphone, qui n’emporte jamais les clés d’Android), ce qui y était scellé resterait fermé jusqu’à ce que vous tapiez votre code de récupération, ou la phrase de passe que vous avez gardée, dans Paramètres ▸ Scellement. Sans l’un ni l’autre, la même page propose **Repartir de vos serveurs et de vos autres appareils** : ce qui était scellé est mis de côté, jamais effacé, Sioul s’ouvre de nouveau à vide, et vos courriels, agendas, contacts et ce que porte votre partage reviennent une fois que le téléphone rejoint de nouveau votre partage avec sa phrase de passe."
 
 #. heading
 #: docs/guide/security-plan.md:97
@@ -1256,8 +1256,8 @@ msgstr "**Révoquer une clé OpenPGP** depuis Sioul : GnuPG le fait."
 
 #. item
 #: docs/guide/security-plan.md:392
-msgid "**A way back used at a phone's or a tablet's start**: one can be kept there, but the screen that asks for it runs on computers only."
-msgstr "**Un moyen de retour utilisé au démarrage d’un téléphone ou d’une tablette** : on peut l’y garder, mais l’écran qui le demande ne tourne que sur les ordinateurs."
+msgid "**A way back asked at a phone's or a tablet's start**: the screen that asks for it runs on computers only; there, you type it in Settings ▸ Sealing."
+msgstr "**Un moyen de retour demandé au démarrage d’un téléphone ou d’une tablette** : l’écran qui le demande ne tourne que sur les ordinateurs ; là, vous le tapez dans Paramètres ▸ Scellement."
 
 #. item
 #: docs/guide/security-plan.md:393

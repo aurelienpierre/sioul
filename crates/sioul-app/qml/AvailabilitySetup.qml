@@ -250,6 +250,8 @@ ColumnLayout {
             }
             BareButton {
                 objectName: "availabilityCounts"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 flat: true
                 text: (card.editing ? "▾  " : "▸  ") + avail.sioul.text("availability-counts")
                 onClicked: avail.counting = card.editing ? "" : card.modelData.id

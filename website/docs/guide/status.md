@@ -136,6 +136,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A folder of bookmarks deleted, then its parent renamed** or the same name made again within ten seconds: the deletion is finished first, so nothing comes back and the new folder stays. Tried with stand-ins only.
 - **A new agenda, a subscription and a saved choice of agendas** can be for your household too ([Agenda](agenda.md)); **When it repeats**, chosen on a movement that does not repeat, is asked about instead of dropped ([Budgets](budgets.md)). Tried with stand-ins only.
 - **The wind and the air in words**, in the status line, in the weather's pop-up and on the phone's card: the wind's speed and where it comes from, with an arrow, hour by hour; "Air: good" to "Air: extremely poor" instead of an icon ([The weather and the air](weather.md#the-wind)). Tried with stand-ins only.
+- **The recovery code is read whole on a phone**: 0.7.1 cut its end there, so a code copied by hand from a phone may be incomplete: make a new one. **Save as file…** and **Print…** say done only once the file is written and read back; Sioul asks two of its groups back before it counts on a code; and a phone that lost its key takes the code in Settings ▸ Sealing ([Privacy and security](privacy-security.md#on-a-phone)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

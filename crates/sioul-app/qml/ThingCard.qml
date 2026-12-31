@@ -1895,6 +1895,7 @@ CardFrame {
                         }
                         Button {
                             objectName: "thingSignatureScan"
+                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                             enabled: card.forms !== null
                             flat: true
                             icon.name: "document-open"

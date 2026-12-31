@@ -63,10 +63,12 @@ Item {
             // The code made: shown with Copy, Save as file…, Print….
             named(gate.contentItem, "storeWayCodeMake").clicked()
             compare(object.codeMade, true)
-            verify(named(gate.contentItem, "storeWayCodeCopy").visible && named(gate.contentItem, "storeWayCodeSave").visible && named(gate.contentItem, "storeWayCodePrint").visible)
+            verify(named(gate.contentItem, "storeCodeCopy").visible && named(gate.contentItem, "storeCodeSave").visible && named(gate.contentItem, "storeCodePrint").visible)
             verify(!next.enabled, "not said kept yet")
             const kept = named(gate.contentItem, "storeFirstCodeKept")
-            verify(kept.visible)
+            verify(kept.visible && !kept.enabled, "not before two of its groups are read from the person's copy")
+            named(gate.contentItem, "storeCodeMidst").text = "EFGH"
+            named(gate.contentItem, "storeCodeLast").text = "jkmn"
             kept.toggle()
             kept.toggled()
             verify(next.enabled)
@@ -75,7 +77,22 @@ Item {
             compare(object.calls.indexOf("seal"), -1, "nothing sealed before Seal now")
             verify(object.calls.indexOf("confirm") > object.calls.indexOf("code"), "the code confirmed after it was made")
             verify(seal.visible)
+            // A passphrase typed and not kept: Seal now keeps it first, and seals nothing when it
+            // is typed two ways or refused.
+            const typed = all(gate.contentItem, i => i.objectName === "storeWayPassphrase" && i.visible)[0]
+            const again = all(gate.contentItem, i => i.objectName === "storeWayPassphraseAgain" && i.visible)[0]
+            typed.text = "four long words of mine"
+            verify(!seal.enabled, "typed once")
+            again.text = "four long words of mine"
+            verify(seal.enabled)
+            object.refuses = "too short"
             seal.clicked()
+            compare(object.sealed, 0, "refused: nothing sealed")
+            compare(typed.text, "four long words of mine", "still there")
+            object.refuses = ""
+            seal.clicked()
+            compare(object.calls.filter(c => c === "passphrase").length, 2, "kept before the sealing")
+            compare(typed.text, "")
             compare(object.sealed, 1)
             compare(object.sealedTooSoon, 0, "never asked to seal before the code was confirmed")
             verify(object.calls.indexOf("confirm") < object.calls.indexOf("seal"))

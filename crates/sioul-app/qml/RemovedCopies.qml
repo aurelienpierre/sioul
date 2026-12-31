@@ -146,6 +146,7 @@ ColumnLayout {
 
                 Button {
                     objectName: "removedCopySave"
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                     text: copies.sioul.text("agenda-copy-save")
                     onClicked: {
                         saveFile.file = one.modelData.file
@@ -161,6 +162,7 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "removedCopyForgetConfirm"
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                     visible: copies.forgetting === one.modelData.file
                     text: copies.sioul.text("agenda-copy-forget-confirm")
                     onClicked: {

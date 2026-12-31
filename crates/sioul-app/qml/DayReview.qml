@@ -267,6 +267,8 @@ SafeDialog {
 
             // The notes of the last days, as they were said: folded, read only.
             BareButton {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: sheet.view !== null && sheet.view.back.length > 0
                 Layout.topMargin: 4
                 flat: true

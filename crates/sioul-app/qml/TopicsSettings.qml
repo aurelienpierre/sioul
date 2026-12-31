@@ -306,6 +306,8 @@ ColumnLayout {
     }
     Button {
         objectName: "topicGroupsLook"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: page.computer
         enabled: page.groups === null || page.groups.state !== "looking"
         text: page.groups !== null && page.groups.state === "looking" ? page.sioul.text("topics-groups-looking") : page.sioul.text("topics-groups-look")

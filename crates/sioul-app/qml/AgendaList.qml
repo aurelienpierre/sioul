@@ -546,7 +546,7 @@ Item {
                 spacing: 8
 
                 Label {
-                    width: Math.min(implicitWidth, parent.width)
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                     text: list.everyAgenda ? list.sioul.text("things-every-agenda") : list.sioul.textCounted("things-left-out", list.leftOut)
                     wrapMode: Text.Wrap
                     color: list.theme.muted
@@ -554,6 +554,7 @@ Item {
                 // A link: no frame, its words alone.
                 Button {
                     id: showEvery
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
 
                     objectName: "agendaListShowEvery"
                     text: list.everyAgenda ? list.sioul.text("things-agendas-shown") : list.sioul.text("things-show-all")

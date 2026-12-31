@@ -316,6 +316,7 @@ ApplicationWindow {
                 WrapCheckBox {
                     objectName: "storeFirstCodeKept"
                     visible: window.firstStep === "code" && firstCode.code !== ""
+                    enabled: firstCode.proven
                     checked: window.codeKept
                     Layout.fillWidth: true
                     text: sioul.text("store-first-code-kept")
@@ -323,6 +324,8 @@ ApplicationWindow {
                 }
                 // Step 2: a passphrase, if wanted.
                 WaysBack {
+                    id: firstPassphrase
+
                     objectName: "storeFirstPassphrase"
                     visible: window.firstStep === "passphrase"
                     passphraseOnly: true
@@ -353,7 +356,7 @@ ApplicationWindow {
                         visible: window.firstStep !== "passphrase"
                         highlighted: true
                         // The code's step goes on only once the code is made and said kept.
-                        enabled: window.firstStep === "what" || (firstCode.code !== "" && window.codeKept)
+                        enabled: window.firstStep === "what" || (firstCode.code !== "" && firstCode.proven && window.codeKept)
                         text: sioul.text("store-first-next")
                         onClicked: {
                             if (window.firstStep === "what") {
@@ -367,9 +370,13 @@ ApplicationWindow {
                         objectName: "storeFirstSeal"
                         visible: window.firstStep === "passphrase"
                         highlighted: true
-                        enabled: !sioul.busy
+                        enabled: !sioul.busy && firstPassphrase.settled
                         text: sioul.text("store-first-seal")
-                        onClicked: sioul.seal()
+                        // A passphrase typed and not kept yet is kept first; refused, nothing is sealed.
+                        onClicked: {
+                            if (firstPassphrase.keepTyped())
+                                sioul.seal()
+                        }
                     }
                 }
             }

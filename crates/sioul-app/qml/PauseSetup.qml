@@ -117,6 +117,8 @@ ColumnLayout {
 
     // The screen, tried on a calm day.
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         Layout.topMargin: 12
         text: setup.sioul.text("pause-setup-try")
         onClicked: setup.tried()
@@ -131,6 +133,8 @@ ColumnLayout {
 
     // What Sioul keeps of the last pause, and forgets.
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: setup.report.forgettable
         Layout.topMargin: 12
         flat: true

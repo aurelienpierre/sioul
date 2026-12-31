@@ -389,6 +389,7 @@ Section {
 
         Button {
             objectName: "openingHoursLookUp"
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             // Only on a card that says it is an organisation's or holds hours, and that can be written.
             visible: hours.writable && hours.shown.asked !== null
             // From the map with its reference, or old: asked again (places §4).
@@ -399,6 +400,7 @@ Section {
         }
         Button {
             objectName: "openingHoursChange"
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: hours.writable
             text: hours.sioul.text(hours.has ? "hours-change" : "hours-add")
             icon.name: "document-edit"

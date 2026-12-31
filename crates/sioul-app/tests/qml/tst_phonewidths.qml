@@ -144,9 +144,15 @@ Item {
             return JSON.stringify({ on: true, why: "", stays: "", rows: [row] })
         }
         // Settings ▸ Sealing as the core gives it (`store_page`): sealed, a code and two security keys.
+        // `store` changes some: a phone in clear, a store whose key is lost.
+        property var store: ({})
+        function sealPrepare() { return true }
+        function sealCode() { return "ABCD-EFGH-JKMN-PQRS-TVWX-0123-4567-89YZ-ABCD-EFGH-JKMN-PQRS-TVWX" }
+        function sealCancel() {}
+        function codeGroupIs(code, group, typed) { return false }
         function storePage() {
-            return JSON.stringify({ sealed: true, busy: "", closing: false, cards_known: 1, versions: 3, opens: "keyring",
-                ways: [{ kind: "passphrase", made: "12 décembre 2026" }, { kind: "code", made: "12 décembre 2026" }, { kind: "card", card: "1234 5678", stale: false }, { kind: "card", card: "8765 4321", stale: true }] })
+            return JSON.stringify(Object.assign({ sealed: true, busy: "", closing: false, cards_known: 1, versions: 3, opens: "keyring",
+                ways: [{ kind: "passphrase", made: "12 décembre 2026" }, { kind: "code", made: "12 décembre 2026" }, { kind: "card", card: "1234 5678", stale: false }, { kind: "card", card: "8765 4321", stale: true }] }, mock.store))
         }
         // A budget's detail as the core gives it (`budgets::detail`), its longest French labels.
         function budgetDetail(id, anchor, step) {
@@ -364,6 +370,55 @@ Item {
         }
     }
 
+    // A PDF form's card (PdfFormDialog.qml), a form that can be filled beside its file.
+    QtObject {
+        id: formWindow
+
+        property var pdfForms: QtObject {
+            id: forms
+
+            signal answered(int ticket, string answer)
+            function form(file) {
+                Qt.callLater(() => forms.answered(1, JSON.stringify({ name: "Demande.pdf", pages: [{ number: 1, width: 210, height: 297 }], xfa: "", fillable: true, beside: true, copy_name: "Demande – remplie.pdf", signers: [], fields: [
+                    { name: "name", label: "Nom de naissance", kind: "text", kind_said: "", value: "", values: [], options: [], multiline: false, comb: false, max_len: 0, read_only: false, required: true, multiple: false, editable: false, date_format: "", places: [] }] })))
+                return 1
+            }
+            function signatureOf(person) { return 2 }
+        }
+        function openFile(url) {}
+    }
+    Component {
+        id: pdfForm
+
+        PdfFormDialog {
+            sioul: mock
+            theme: phoneTheme
+            window: formWindow
+        }
+    }
+
+    // A sentence too long for the line, in a switch, a radio button and a check box.
+    Component {
+        id: longChoices
+
+        ColumnLayout {
+            width: page.width
+
+            WrapSwitch {
+                Layout.fillWidth: true
+                text: mock.text("event-for-you").repeat(4)
+            }
+            WrapRadioButton {
+                Layout.fillWidth: true
+                text: mock.text("letter-attach-fewest").repeat(4)
+            }
+            WrapCheckBox {
+                Layout.fillWidth: true
+                text: mock.text("pdf-form-flatten").repeat(4)
+            }
+        }
+    }
+
     // A budget's page (BudgetDetail.qml): its totals beside their labels.
     Component {
         id: budgetBlock
@@ -552,6 +607,86 @@ Item {
             const made = laid(storeBlock, data.lang, data.spaced, data.family, data.narrow)
             wait(50)
             compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        // A text laid out whole: neither cut short nor wider than its own item.
+        function cutShort(box) {
+            return walk(box, []).filter(i => i.truncated === true && i.height > 0).map(i => String(i.text).slice(0, 40)).join("; ")
+        }
+
+        function test_a_lost_key_s_way_back_fits_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }]
+        }
+        // A phone whose key is lost: the code's field, its button and « Repartir… » within 360 points.
+        function test_a_lost_key_s_way_back_fits_a_phone(data) {
+            mock.store = { phone: true, lost: true, way_back: true, seal: false, unseal: false }
+            try {
+                const made = laid(storeBlock, data.lang, 0, data.family, true)
+                verify(findChild(made, "storeBackCode").visible, "the code's field")
+                verify(findChild(made, "storeStartAgain").visible, "starting again, beside it")
+                compare(past(made).join("; "), "", "nothing past the phone's column")
+            } finally {
+                mock.store = ({})
+            }
+        }
+
+        function test_the_sealing_s_code_is_whole_on_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, OpenDyslexic", lang: "fr", family: "OpenDyslexic" }]
+        }
+        // The sealing's card at 360 points, its code of thirteen groups shown: every part within
+        // the card, the code's last group too.
+        function test_the_sealing_s_code_is_whole_on_a_phone(data) {
+            mock.store = { sealed: false, phone: true, seal: true, unseal: false, ways: [] }
+            root.width = 360
+            try {
+                const made = laid(storeBlock, data.lang, 0, data.family, true)
+                findChild(made, "storeSealOpen").clicked()
+                const card = findChild(made, "storeSealCard")
+                tryVerify(() => card.opened, 2000)
+                findChild(card.contentItem, "storeSealCodeMake").clicked()
+                waitForRendering(card.contentItem)
+                wait(50)
+                const code = findChild(card.contentItem, "storeCodeText")
+                verify(code.visible && code.text.endsWith("TVWX"), code.text)
+                verify(code.contentWidth <= code.width + 0.5 && code.contentHeight <= code.height + 0.5, "the code within its item")
+                compare(past(card.contentItem).join("; "), "", "nothing past the card")
+                card.close()
+            } finally {
+                root.width = 412
+                mock.store = ({})
+            }
+        }
+
+        function test_a_pdf_form_fits_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
+        }
+        // A PDF form's card at 360 points: its box of a frozen copy, and its three buttons.
+        function test_a_pdf_form_fits_a_phone(data) {
+            root.width = 360
+            try {
+                mock.words = data.lang === "fr" ? root.french : root.english
+                const made = createTemporaryObject(pdfForm, page)
+                made.font.letterSpacing = data.spaced || 0
+                made.begin("/stand-in/Demande.pdf")
+                tryVerify(() => made.opened && !made.reading, 2000)
+                waitForRendering(made.contentItem)
+                wait(50)
+                verify(findChild(made.contentItem, "pdfFlatten").visible)
+                verify(findChild(made.contentItem, "pdfSave").visible && findChild(made.contentItem, "pdfSaveAs").visible)
+                compare(past(made.contentItem).join("; "), "", "nothing past the card")
+                made.close()
+            } finally {
+                root.width = 412
+            }
+        }
+
+        // A long sentence beside its switch, its radio button or its box: on more lines, read whole.
+        function test_a_long_choice_wraps() {
+            const made = laid(longChoices, "fr", 0, "OpenDyslexic", true)
+            compare(past(made).join("; "), "")
+            compare(cutShort(made), "")
+            for (const choice of made.children)
+                verify(choice.height > 60, "on more than one line")
         }
 
         function test_the_real_settings_page_keeps_within_a_phone_data() {

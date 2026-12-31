@@ -315,6 +315,7 @@ ColumnLayout {
                     // after words, a blank line first.
                     Button {
                         objectName: "taskAddChecklist"
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         visible: field.enabled
                         flat: true
                         text: "+  " + block.sioul.text("checklist-add")

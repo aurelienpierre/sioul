@@ -2230,7 +2230,7 @@ CardFrame {
             theme: panel.theme
             activeFocusOnTab: false
             copyButton: false
-            width: Math.min(implicitWidth, parent.width)
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             height: panelRetry.visible ? panelRetry.height : implicitHeight
             verticalAlignment: Text.AlignVCenter
             text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : panel.save.failed === "check" ? "task-save-failed-check" : "task-save-failed", "problem", panel.save.problem)
@@ -2400,6 +2400,8 @@ CardFrame {
         property bool shown: false
 
         objectName: "taskRatioAsk"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: !panel.form && panel.detail !== null && (panel.detail.ratio_line || "") !== ""
         flat: true
         text: (ratioAsk.shown ? "▾  " : "▸  ") + panel.sioul.text("task-ratio-ask")
@@ -3383,6 +3385,8 @@ CardFrame {
                     id: anotherPlace
 
                     objectName: "taskAnotherPlace"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: panel.edit !== null && !!panel.edit.place && (panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3
                     flat: true
                     enabled: panel.canEdit
@@ -3418,8 +3422,9 @@ CardFrame {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    CheckBox {
+                    WrapCheckBox {
                         objectName: "taskOpenOnly"
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         opacity: panel.keeps("office") ? 1 : 0.45
                         enabled: panel.canEdit && panel.keeps("office")
                         text: panel.sioul.text("task-office-hours")
@@ -3806,6 +3811,8 @@ CardFrame {
                     id: busySwitch
 
                     objectName: "taskBusy"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     Layout.topMargin: 6
                     enabled: panel.canEdit && panel.keeps("busy")
                     opacity: panel.keeps("busy") ? 1 : 0.45

@@ -1404,6 +1404,7 @@ Item {
                                                 onClicked: page.open(page.shown.now.now.uid)
                                             }
                                             Button {
+                                                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                                 flat: true
                                                 text: page.sioul.text("task-hard")
                                                 onClicked: hardMenu.now().popup()
@@ -1596,6 +1597,8 @@ Item {
                                 // Out of energy before the list is done: today's tasks
                                 // move to their next day, and work rests until it is back.
                                 Button {
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: implicitWidth
                                     visible: page.shown !== null && !page.shown.quiet
                                     Layout.topMargin: 12
                                     Layout.alignment: Qt.AlignHCenter

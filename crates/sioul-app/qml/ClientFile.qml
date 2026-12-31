@@ -314,6 +314,8 @@ ColumnLayout {
     // Nothing kept yet: one inviting line, which starts their description.
     Button {
         objectName: "clientInvite"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: view.holds && view.file.used !== true && !view.writing
         flat: true
         text: view.sioul.text("clients-file-invite")

@@ -375,6 +375,8 @@ ColumnLayout {
                     // The other three, folded while empty.
                     BareButton {
                         objectName: "projectMailMore"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         visible: !blockItem.moreFilled && !blockItem.moreOpen
                         flat: true
                         text: "▸  " + card.sioul.text("project-mail-more")

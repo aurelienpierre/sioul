@@ -907,7 +907,8 @@ Item {
                             font.pixelSize: 12
                             color: editor.theme.muted
                         }
-                        CheckBox {
+                        WrapCheckBox {
+                            Layout.fillWidth: true
                             text: editor.sioul.text("invoices-line-own-tax")
                             checked: lineItem.line.own_tax === true
                             onToggled: editor.chooseLine(lineItem.index, { own_tax: checked })
@@ -1035,6 +1036,8 @@ Item {
 
             // Terms, notes, language and currency: folded.
             BareButton {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 Layout.topMargin: 4
                 flat: true
                 text: (editor.moreOpen ? "▾  " : "▸  ") + editor.sioul.text("invoices-terms-notes")
@@ -1248,6 +1251,8 @@ Item {
                 color: editor.theme.warm
             }
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: editor.elsewhere
                 text: editor.sioul.text("invoice-take")
                 onClicked: {

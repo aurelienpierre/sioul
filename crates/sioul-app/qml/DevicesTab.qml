@@ -608,7 +608,7 @@ ColumnLayout {
 
                     Label {
                         objectName: "deviceMissingSaid"
-                        width: Math.min(implicitWidth, parent.width)
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         height: Math.max(implicitHeight, missingDoor.height)
                         verticalAlignment: Text.AlignVCenter
                         text: device.missing > 0 ? tab.sioul.textCounted("devices-missing", device.missing) : ""
@@ -618,6 +618,7 @@ ColumnLayout {
                     }
                     Button {
                         id: missingDoor
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
 
                         objectName: "deviceMissingOpen"
                         flat: true
@@ -1091,6 +1092,7 @@ ColumnLayout {
                                     }
                                     // Its files taken out of the folder, forgotten first (docs/database.md, "Removing a device's files").
                                     Button {
+                                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                         visible: tab.removing !== device.deviceId
                                         // Its removal waiting (an exchange runs): offered again once answered (review 97 R97-3).
                                         enabled: !tab.shareActs.busy("device-files", device.deviceId)

@@ -535,6 +535,7 @@ SafeDialog {
                 }
                 Button {
                     objectName: "letterMarkSent"
+                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                     visible: !editor.frozen
                     text: editor.sioul.text("letter-editor-mark-sent")
                     onClicked: {
@@ -867,15 +868,17 @@ SafeDialog {
                             label: editor.sioul.text("letter-editor-signature")
                             several: true
                         }
-                        CheckBox {
+                        WrapCheckBox {
                             objectName: "letterSignaturePicture"
+                            Layout.fillWidth: true
                             enabled: !editor.frozen
                             text: editor.sioul.text("letter-editor-signature-picture")
                             checked: editor.fields.signature_picture === true
                             onToggled: editor.setField("signature_picture", checked)
                         }
-                        CheckBox {
+                        WrapCheckBox {
                             objectName: "letterRegistered"
+                            Layout.fillWidth: true
                             enabled: !editor.frozen
                             text: editor.sioul.text("letter-editor-registered")
                             checked: editor.fields.registered === true
@@ -1394,8 +1397,9 @@ SafeDialog {
                             checked: asked.fit === "paper"
                             onClicked: askedFiles.setProperty(asked.index, "fit", "paper")
                         }
-                        RadioButton {
+                        WrapRadioButton {
                             objectName: "letterAttachKeep"
+                            Layout.fillWidth: true
                             visible: asked.differs
                             ButtonGroup.group: fitGroup
                             text: editor.sioul.text("letter-attach-keep")
@@ -1437,8 +1441,9 @@ SafeDialog {
                             attachDialog.packed = false
                         }
                     }
-                    RadioButton {
+                    WrapRadioButton {
                         objectName: "letterAttachFewest"
+                        Layout.fillWidth: true
                         ButtonGroup.group: layoutGroup
                         text: editor.sioul.text("letter-attach-fewest")
                         checked: attachDialog.packed

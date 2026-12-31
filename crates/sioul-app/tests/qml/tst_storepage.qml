@@ -48,6 +48,10 @@ Item {
         property var calls: []
         property bool prepared: false
         property bool kept: false
+        // A phone whose store did not open, its key lost.
+        property bool lost: false
+        // What the writing of a code answers.
+        property var saved: ({ ok: true, said: "store-way-code-saved" })
         // A sealing the person stopped for now (phonestore.rs).
         property bool stopped: false
 
@@ -59,6 +63,14 @@ Item {
         }
         function textWith(key, name, value) {
             return key + ":" + value
+        }
+        function textCounted(key, n) {
+            return key + ":" + n
+        }
+        // As storekey::code_group_is reads a group typed back, loosely.
+        function codeGroupIs(code, group, typed) {
+            const plain = s => String(s || "").replace(/[^a-z0-9]/gi, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1")
+            return plain(typed) !== "" && plain(code.split("-")[group]) === plain(typed)
         }
         function viewFlag(name) {
             return false
@@ -86,7 +98,8 @@ Item {
                 line: mock.busy === "" ? "" : mock.busy + " 3 of 8",
                 said: "",
                 closing: false,
-                lost: false,
+                lost: mock.lost,
+                way_back: mock.lost && mock.busy === "",
                 why: "",
                 stoppable: mock.busy === "sealing",
                 go_on: mock.stopped && mock.busy === "",
@@ -105,7 +118,8 @@ Item {
         function sealCode() {
             mock.note("code")
             mock.kept = false
-            return "ABCD-EFGH-JKMN-PQRS"
+            // Another each time, as made.
+            return mock.calls.filter(c => c === "code").length % 2 === 1 ? "ABCD-EFGH-JKMN-PQRS" : "TVWX-0123-4567-89YZ"
         }
         function sealConfirmCode() {
             mock.note("confirm")
@@ -129,6 +143,11 @@ Item {
         }
         function startAgainHere() {
             return false
+        }
+        function openAgainHere(way, typed) {
+            mock.note("open:" + way + ":" + typed)
+            mock.result = { ok: false, said: "store-wrong-code" }
+            return true
         }
         function sealStop() {
             mock.note("stop")
@@ -169,8 +188,9 @@ Item {
         function addCardWays() {
             mock.note("cards")
         }
-        function saveRecoveryCode(url, code) {
-            return ""
+        function saveRecoveryCode(url, code, pdf) {
+            mock.note("save:" + url + ":" + code + ":" + pdf)
+            return JSON.stringify(mock.saved)
         }
         function exportStoreCopy(url, clients) {
             mock.note("export:" + url + ":" + clients)
@@ -256,6 +276,13 @@ Item {
         function inCard(card, name) {
             return walk(card.contentItem, i => i.objectName === name, [])[0] || walk(card.footer, i => i.objectName === name, [])[0] || null
         }
+        // The code's two groups typed back, as whoever holds a true copy does.
+        function typeBack(card) {
+            const shown = inCard(card, "storeCodeText").parent
+            const groups = shown.code.split("-")
+            inCard(card, "storeCodeMidst").text = groups[shown.asked].toLowerCase()
+            inCard(card, "storeCodeLast").text = groups[groups.length - 1]
+        }
         function shownText(item, text) {
             return walk(item, i => showing(i) && i.text !== undefined && String(i.text).indexOf(text) >= 0, []).length > 0
         }
@@ -272,6 +299,8 @@ Item {
             mock.kept = false
             mock.stopped = false
             mock.mend = false
+            mock.lost = false
+            mock.saved = { ok: true, said: "store-way-code-saved" }
         }
 
         // A phone's sealing under way: Stop for now while it runs; stopped, Go on, which
@@ -318,15 +347,28 @@ Item {
             const main = inCard(card, "dialogMain")
             verify(!main.enabled, "no code yet: Seal now waits")
             inCard(card, "storeSealCodeMake").clicked()
-            compare(inCard(card, "storeCodeText").text, "ABCD-EFGH-JKMN-PQRS", "the code shown once, in the card")
+            compare(inCard(card, "storeCodeText").text, "ABCD- EFGH- JKMN- PQRS", "the code shown once, in the card")
             verify(showing(inCard(card, "storeCodeCopy")) && showing(inCard(card, "storeCodeSave")) && showing(inCard(card, "storeCodePrint")))
             verify(!main.enabled, "shown, not said kept")
             const kept = inCard(card, "storeSealCodeKept")
+            verify(!kept.enabled, "not said kept before it is read from the person's copy")
+            // One group wrong, or the end that a cut code lacks: not kept.
+            typeBack(card)
+            inCard(card, "storeCodeLast").text = "PQRT"
+            verify(!kept.enabled && showing(inCard(card, "storeCodeProveNot")), "the last group wrong, said")
+            inCard(card, "storeCodeLast").text = ""
+            verify(!kept.enabled, "the last group missing")
+            typeBack(card)
+            verify(kept.enabled && !showing(inCard(card, "storeCodeProveNot")))
             kept.toggle()
             kept.toggled()
             verify(main.enabled, "said kept: Seal now")
+            inCard(card, "storeCodeLast").text = "PQRT"
+            verify(!main.enabled, "changed since: not kept")
             inCard(card, "storeSealCodeMake").clicked()
-            verify(!main.enabled, "a new code: to be said kept again")
+            verify(!main.enabled && !kept.enabled, "a new code: to be read back and said kept again")
+            compare(inCard(card, "storeCodeLast").text, "")
+            typeBack(card)
             kept.toggle()
             kept.toggled()
             main.clicked()
@@ -354,6 +396,103 @@ Item {
                 verify(end <= room + 0.5, name + " ends at " + Math.round(end) + " in " + Math.round(room))
             }
             card.close()
+        }
+
+        // A code said written only once it was read back: then nothing is typed; a writing that
+        // failed says why, never « it is in the file », and the groups are still asked.
+        function test_a_code_not_written_is_never_said_written_data() {
+            return [{ tag: "text", pdf: false }, { tag: "page", pdf: true }]
+        }
+        function test_a_code_not_written_is_never_said_written(data) {
+            mock.phone = true
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            inCard(card, "storeSealCodeMake").clicked()
+            verify(showing(inCard(card, "storeSealPhoneCode")), "where a phone takes the code, said")
+            const shown = inCard(card, "storeCodeText").parent
+            const kept = inCard(card, "storeSealCodeKept")
+            const url = "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fx.pdf"
+            mock.saved = { ok: false, said: "store-way-code-not-saved-why" }
+            data.pdf ? shown.printed(url) : shown.save(url)
+            compare(mock.calls[mock.calls.length - 1], "save:" + url + ":ABCD-EFGH-JKMN-PQRS:" + (data.pdf ? "JVBERi0=" : ""), "handed whole, by its own address")
+            compare(inCard(card, "storeCodeSaid").text, "store-way-code-not-saved-why")
+            verify(!kept.enabled && showing(inCard(card, "storeCodeMidst")), "still to be read back")
+            mock.saved = { ok: true, said: "store-way-code-saved" }
+            data.pdf ? shown.printed(url) : shown.save(url)
+            verify(kept.enabled, "written and read back")
+            verify(!showing(inCard(card, "storeCodeMidst")), "nothing to type")
+            compare(inCard(card, "storeCodeProve").text, "store-code-proven-file")
+            inCard(card, "storeSealCodeMake").clicked()
+            verify(!kept.enabled, "another code: that file holds the one before")
+            card.close()
+        }
+
+        // No line of the code ends inside a group, whatever the phone's width.
+        function test_the_code_s_lines_end_between_groups() {
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            card.code = "ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789-ABCD-EFGH-JKMN-PQRS-TVWX"
+            const text = inCard(card, "storeCodeText")
+            for (let width = 200; width <= 420; width += 7) {
+                text.width = width
+                verify(text.contentWidth <= width, "nothing hidden at " + width)
+                for (let group = 0; group < 13; ++group)
+                    compare(text.positionToRectangle(group * 6).y, text.positionToRectangle(group * 6 + 4).y, "group " + group + " on one line at " + width)
+            }
+            card.close()
+        }
+
+        // Android lost the key: the code is typed on the page, whole in view, and a wrong one
+        // stays there to be corrected; a passphrase only where one was kept.
+        function test_a_way_back_is_typed_on_a_phone() {
+            mock.phone = true
+            const page = createTemporaryObject(phonePage, root)
+            verify(!showing(named(page, "storeWayBack")), "nothing sealed: nothing asked")
+            mock.lost = true
+            page.look()
+            const open = named(page, "storeBackCodeOpen")
+            verify(showing(open) && !open.enabled)
+            verify(!showing(named(page, "storeBackPassphrase")), "no passphrase kept")
+            named(page, "storeBackCode").text = "ABCD EFGH"
+            verify(open.enabled)
+            open.clicked()
+            compare(mock.calls, ["open:code:ABCD EFGH"])
+            verify(showing(named(page, "storeBackSaid")))
+            compare(named(page, "storeBackSaid").text, "store-wrong-code")
+            compare(named(page, "storeBackCode").text, "ABCD EFGH", "still there, to correct")
+            mock.ways = [{ kind: "passphrase", made: "", sharing: false, card: "", stale: false }]
+            page.look()
+            named(page, "storeBackPassphrase").text = "four long words of mine"
+            named(page, "storeBackPassphraseOpen").clicked()
+            compare(mock.calls[1], "open:passphrase:four long words of mine")
+        }
+
+        // The sealing's passphrase, typed twice: a slip keeps Seal now off.
+        function test_the_sealing_s_passphrase_is_typed_twice() {
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            inCard(card, "storeSealCodeMake").clicked()
+            typeBack(card)
+            const kept = inCard(card, "storeSealCodeKept")
+            kept.toggle()
+            kept.toggled()
+            const main = inCard(card, "dialogMain")
+            verify(main.enabled, "no passphrase: optional")
+            inCard(card, "storeSealPassphrase").text = "four long words of mine"
+            verify(!main.enabled && showing(inCard(card, "storeSealPassphraseAgain")), "asked again")
+            inCard(card, "storeSealPassphraseAgain").text = "four long words of nine"
+            verify(!main.enabled && showing(inCard(card, "storeSealPassphraseMismatch")))
+            inCard(card, "storeSealPassphraseAgain").text = "four long words of mine"
+            verify(main.enabled)
+            main.clicked()
+            compare(mock.calls.slice(-2), ["seal-passphrase:given", "seal-now"])
+            compare(inCard(card, "storeSealPassphraseAgain").text, "")
         }
 
         function test_letting_the_sealing_go_writes_nothing() {
@@ -457,7 +596,7 @@ Item {
             verify(shownText(card.contentItem, "store-code-old-stops"))
             inCard(card, "dialogMain").clicked()
             compare(mock.calls, ["new-code"])
-            compare(inCard(card, "storeCodeText").text, "WXYZ-0123-4567-89AB")
+            compare(inCard(card, "storeCodeText").text, "WXYZ- 0123- 4567- 89AB")
             // Closed before it is said kept: let go, the old one still opens.
             card.close()
             tryVerify(() => !card.opened, 2000)
@@ -470,6 +609,8 @@ Item {
             const main = inCard(card, "dialogMain")
             verify(!main.enabled, "kept only once said kept")
             const kept = inCard(card, "storeCodeKept")
+            verify(!kept.enabled, "the old one stops only for a new one read from the person's copy")
+            typeBack(card)
             kept.toggle()
             verify(main.enabled)
             main.clicked()

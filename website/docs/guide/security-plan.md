@@ -85,14 +85,14 @@ What goes into the kit:
 On a computer, what Sioul keeps is sealed on the disk under a key that your system's keyring holds, and your session opens it ([Your data stays yours](privacy-security.md#what-stays-on-your-computer)). The keyring belongs to layer 1: your session's password opens it. If the keyring ever loses that key (a reinstalled system, a keyring reset), a **way back** opens what Sioul keeps again. **Settings ▸ Sealing** lets you keep any of three, each optional, and change or take them out later:
 
 - **A passphrase**, at least 12 characters, your sharing's if you like. It stays the passphrase of the day you kept it, even if your sharing's changes later.
-- **A recovery code**, 52 letters and digits in groups of four, shown once. It goes into the kit. A new code replaces the one before: write the new one in the kit, and strike out the old one.
+- **A recovery code**, 52 letters and digits in groups of four, shown once. Sioul asks two groups back from your copy before it counts on it, or reads back the file it wrote. It goes into the kit. A new code replaces the one before: write the new one in the kit, and strike out the old one.
 - **Your security key**, with its PIN: each security key Sioul knows on that computer that can decrypt. A key that was reset or given a new encryption key no longer opens it, and the page says so.
 
 Whoever holds the computer's disk and one of these ways back can open what Sioul keeps there, which is why the kit stays away from the computer.
 
 With no way back at all, Sioul can still **Start again from your servers and your other devices**: your mail, agendas and contacts come back from their servers, and what your sharing carries comes back from your other devices. What was sealed is set aside whole, never removed, so that a way back found later still opens it.
 
-On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept in a sealed phone's Settings ▸ Sealing, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed. Settings ▸ Sealing then says so and offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase.
+On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept in a sealed phone's Settings ▸ Sealing, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed until you type your recovery code, or the passphrase you kept, in Settings ▸ Sealing. Without either, the same page offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase.
 
 ### The sharing's passphrase {#the-sharing-s-passphrase}
 
@@ -389,7 +389,7 @@ A reinstalled system or a reset keyring loses the key that opens what Sioul keep
 
 - **A copy of an OpenPGP key made in Sioul**, for the kit. Until then, make the key that matters with GnuPG and import it.
 - **Revoking an OpenPGP key** from Sioul: GnuPG does it.
-- **A way back used at a phone's or a tablet's start**: one can be kept there, but the screen that asks for it runs on computers only.
+- **A way back asked at a phone's or a tablet's start**: the screen that asks for it runs on computers only; there, you type it in Settings ▸ Sealing.
 - **The root key kept in the sharing folder itself**, as one more way back.
 - **Your security key for your vault on Android**: the vault opens there with the master password and a code.
 - **A kit gathered by Sioul**: you write it yourself, from this page.

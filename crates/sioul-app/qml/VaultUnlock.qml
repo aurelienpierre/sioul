@@ -274,6 +274,8 @@ SafeDialog {
             Button {
                 id: passkeyButton
 
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: unlock.keyCapable && unlock.provider === -1 && unlock.keyAsk === null
                 enabled: !unlock.busy
                 highlighted: unlock.passkeyFirst
@@ -392,6 +394,8 @@ SafeDialog {
             }
             // The security key, asked again (it is asked at once when its step comes).
             Button {
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: unlock.provider === 7 && unlock.keyAsk === null
                 highlighted: true
                 text: unlock.sioul.text("bitwarden-key-use")

@@ -123,6 +123,8 @@ ColumnLayout {
         color: setup.theme.muted
     }
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: !setup.all && (setup.shown.guard || "") !== ""
         text: setup.sioul.text("appnotes-open-info")
         onClicked: {

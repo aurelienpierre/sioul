@@ -279,6 +279,8 @@ Button {
                         // Saves what shows now under a name; the sets saved come back above, one press each.
                         Button {
                             objectName: "agendasKeepSet"
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
                             visible: !filter.naming
                             flat: true
                             text: filter.sioul.text("agendas-set-save")

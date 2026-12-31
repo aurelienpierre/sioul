@@ -223,6 +223,8 @@ Section {
         id: addButton
 
         objectName: "vaultCardAdd"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: card.vault === "missing"
         enabled: address.text.indexOf("@") > 0
         implicitWidth: implicitContentWidth + leftPadding + rightPadding

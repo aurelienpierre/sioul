@@ -2913,6 +2913,10 @@ pub mod qobject {
         /// A phone whose store's key is gone: what is sealed set aside, Sioul started again in clear.
         #[qinvokable]
         fn start_again_here(self: &Sioul) -> bool;
+        /// A phone whose store did not open: a way back typed (`way` "code" or "passphrase") opens
+        /// it again, what it said on the page: whether it began.
+        #[qinvokable]
+        fn open_again_here(self: &Sioul, way: &QString, typed: &QString) -> bool;
         /// Back in clear, begun on a thread of its own: whether it began.
         #[qinvokable]
         fn unseal_store_here(self: &Sioul) -> bool;
@@ -2942,9 +2946,10 @@ pub mod qobject {
         /// The security keys known here kept as ways back: what was done, on the page.
         #[qinvokable]
         fn add_card_ways(self: &Sioul);
-        /// The recovery code written into the file `url` a dialog chose: "" or what was done, said.
+        /// Whether `typed` is group `group` (from 0) of the recovery code shown (`storekey::code_group_is`).
+        /// The code is written where a dialog chose by the act "store-code-save" (`act_off`).
         #[qinvokable]
-        fn save_recovery_code(self: &Sioul, url: &QString, code: &QString) -> QString;
+        fn code_group_is(self: &Sioul, code: &QString, group: i32, typed: &QString) -> bool;
         /// A copy in clear into the folder `url` chose (clients' files with `clients`): begun on a thread.
         #[qinvokable]
         fn export_store_copy(self: &Sioul, url: &QString, clients: bool) -> bool;
@@ -7013,8 +7018,8 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
     }
 }
 
-/// The acts of `Sioul::act_off` that read a file chosen in a dialog (`chosen_act_made`).
-const CHOSEN_ACTS: [&str; 7] = ["pgp-import", "smime-import", "letters-add", "letters-link", "letter-look", "letter-attach", "bank-import"];
+/// The acts of `Sioul::act_off` on a file chosen in a dialog, read or written (`chosen_act_made`).
+const CHOSEN_ACTS: [&str; 8] = ["store-code-save", "pgp-import", "smime-import", "letters-add", "letters-link", "letter-look", "letter-attach", "bank-import"];
 
 /// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
 /// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
@@ -7023,6 +7028,8 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
     let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
     match act {
+        // A recovery code written where a dialog said, then read back ({ok, said}).
+        "store-code-save" => crate::storegate::save_code(&text("url"), &text("code"), &text("pdf")).to_string(),
         // Keys imported from a file; the passphrase is used here and dropped with the act.
         "pgp-import" => match crypto::import(&text("url"), &text("passphrase")) {
             Ok(line) => {
@@ -14171,6 +14178,10 @@ impl qobject::Sioul {
         crate::phonestore::start_again()
     }
 
+    fn open_again_here(&self, way: &QString, typed: &QString) -> bool {
+        crate::phonestore::open_again(way.to_string() == "passphrase", typed.to_string())
+    }
+
     fn unseal_store_here(&self) -> bool {
         crate::phonestore::unseal()
     }
@@ -14207,8 +14218,8 @@ impl qobject::Sioul {
         crate::storesettings::add_cards();
     }
 
-    fn save_recovery_code(&self, url: &QString, code: &QString) -> QString {
-        QString::from(&crate::storegate::save_code(&url.to_string(), &code.to_string()))
+    fn code_group_is(&self, code: &QString, group: i32, typed: &QString) -> bool {
+        crate::storegate::code_group_is(&code.to_string(), group, &typed.to_string())
     }
 
     fn export_store_copy(&self, url: &QString, clients: bool) -> bool {

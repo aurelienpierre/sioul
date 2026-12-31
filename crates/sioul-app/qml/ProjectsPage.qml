@@ -537,6 +537,8 @@ Item {
             // Words that find nothing in the states shown: one flat line to look in every state.
             Button {
                 objectName: "projectsSearchAll"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: page.rows.length > 0 && page.listed.length === 0 && page.query.trim() !== "" && page.views.length < 3
                 flat: true
                 text: page.sioul.text("projects-search-all")
@@ -899,6 +901,8 @@ Item {
                         // Its other notes and files: the files its record names, the notes tied to it.
                         BareButton {
                             objectName: "projectOthersFold"
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
                             visible: page.standing !== null && page.standing.others.length > 0
                             flat: true
                             text: (page.othersShown ? "▾  " : "▸  ") + page.sioul.text("project-others") + " (" + (page.standing ? page.standing.others.length : 0) + ")"
@@ -1027,6 +1031,8 @@ Item {
                     // project, edited here or on the Rules page alike (ProjectMail.qml); replies follow.
                     BareButton {
                         objectName: "projectMailFold"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         visible: page.shown !== null && !page.archived
                         flat: true
                         text: (page.routesShown ? "▾  " : "▸  ") + page.sioul.text("project-routes")

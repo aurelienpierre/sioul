@@ -1336,6 +1336,8 @@ Item {
             // The words found nothing in the period shown: « Liste » with the same words, every date.
             Button {
                 objectName: "agendaSearchEveryDate"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 visible: page.gridFoundNothing
                 flat: true
                 text: page.sioul.text("agenda-search-every-date")

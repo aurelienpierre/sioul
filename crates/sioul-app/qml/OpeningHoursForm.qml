@@ -479,6 +479,8 @@ SafeDialog {
                 }
                 Button {
                     objectName: "openingHoursFormClosedAdd"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     flat: true
                     text: form.sioul.text("hours-form-away-add")
                     icon.name: "list-add"

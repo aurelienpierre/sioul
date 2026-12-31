@@ -295,6 +295,7 @@ ColumnLayout {
                     }
                     Button {
                         objectName: "letterTask"
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         visible: card.modelData.deadline !== "" && card.modelData.task === ""
                         highlighted: true
                         text: section.sioul.text("letters-task")

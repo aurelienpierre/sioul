@@ -689,6 +689,8 @@ Item {
             }
             Button {
                 objectName: "receiptsSave"
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: tab.sioul.text("receipts-save")
                 icon.name: "document-save"
                 icon.color: tab.theme.text

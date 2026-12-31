@@ -1135,6 +1135,7 @@ ColumnLayout {
 
         Button {
             objectName: "agendaNew"
+            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
             visible: (setup.view.accounts || []).length > 0
             text: setup.sioul.text(setup.lists ? "task-list-new" : "agenda-new")
             onClicked: {

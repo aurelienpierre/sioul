@@ -2173,7 +2173,7 @@ CardFrame {
         Layout.fillWidth: true
 
         sourceComponent: Component {
-            Switch {
+            WrapSwitch {
                 id: forYouSwitch
 
                 objectName: "eventCardForYouSwitch"
@@ -2223,6 +2223,8 @@ CardFrame {
                 }
                 Button {
                     objectName: "eventCardInviteAct"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     // Each act's button: Open Accounts, Send the invitation now, Send it by mail, Send it again.
                     readonly property var words: ({ "accounts": "invite-waiting-open", "send-now": "invite-send-now", "send-by-mail": "invite-send-by-mail", "send-again": "invite-send-again" })
 

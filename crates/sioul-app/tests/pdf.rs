@@ -7,7 +7,8 @@
 //! PDF, and its text names the person and each of their papers, agendas and
 //! letters; a word that looks like markup stays a word. The text is read back
 //! by Poppler's `pdftotext`, as Sioul reads scans; without it, the file's
-//! being there and a PDF is all that is checked, and the test says so.
+//! being there and a PDF is all that is checked, and the test says so. What
+//! could not be written is never said written.
 //!
 //! Its own `main` (harness = false): Qt wants its application on the
 //! program's first thread. Run it alone, with stand-in folders (the
@@ -48,5 +49,14 @@ fn main() {
         }
         _ => println!("pdf: written and a PDF ({} bytes); its text not read: no pdftotext here", bytes.len()),
     }
+    // Nothing written is never said written: no path; a place that is a folder; a place
+    // under a file, which stays as it was.
+    let nowhere = sioul_app::keeps_pdf(&shown.to_string(), std::path::Path::new(""));
+    assert_ne!(nowhere, "", "no path: not written");
+    std::fs::create_dir_all(folder.join("a-folder.pdf")).unwrap();
+    assert_ne!(sioul_app::keeps_pdf(&shown.to_string(), &folder.join("a-folder.pdf")), "", "a folder: not written");
+    std::fs::write(folder.join("file"), b"earlier").unwrap();
+    assert_ne!(sioul_app::keeps_pdf(&shown.to_string(), &folder.join("file/x.pdf")), "", "under a file: not written");
+    assert_eq!(std::fs::read(folder.join("file")).unwrap(), b"earlier");
     let _ = std::fs::remove_dir_all(&folder);
 }

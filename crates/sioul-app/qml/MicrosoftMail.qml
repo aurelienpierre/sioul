@@ -132,6 +132,8 @@ ColumnLayout {
             }
         }
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: form.sioul.text("ui-microsoft-imap-how")
             icon.name: "internet-web-browser"
             icon.color: form.theme.text
@@ -326,6 +328,8 @@ ColumnLayout {
         spacing: 8
 
         Button {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: form.sioul.text("ui-microsoft-sign-in")
             enabled: !form.sioul.formBusy && form.found !== null && (form.appKept || !form.asksApp || clientId.text.trim().length > 0)
             onClicked: {

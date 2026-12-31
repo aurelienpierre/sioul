@@ -923,6 +923,7 @@ CardFrame {
             spacing: 8
 
             Button {
+                width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                 text: reader.sioul.text("hostile-forward")
                 icon.name: "mail-forward"
                 icon.color: reader.theme.text
@@ -1415,6 +1416,8 @@ CardFrame {
                     }
                     // Encrypted to your security key: opened only when you ask, never because it is shown.
                     Button {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         visible: reader.reading !== null && !!reader.reading.protection && reader.reading.protection.security_key && !keyBand.active
                         text: reader.sioul.text("seckey-open-with")
                         onClicked: keyBand.start()
@@ -1756,6 +1759,7 @@ CardFrame {
                         onClicked: reader.sioul.answerInvitation(reader.key, "add")
                     }
                     Button {
+                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         visible: reader.invite !== null && reader.invite.method === "CANCEL" && reader.invite.known
                         text: reader.sioul.text("invite-remove")
                         onClicked: reader.sioul.answerInvitation(reader.key, "remove")
@@ -1882,6 +1886,8 @@ CardFrame {
             onLinkHovered: link => reader.hoveredLink = link
         }
         BareButton {
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             visible: reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
             flat: true
             text: (reader.historyShown ? "▾  " : "▸  ") + (reader.historyShown ? reader.sioul.text("ui-quote-hide") : reader.sioul.text("ui-quote-history"))
@@ -2010,6 +2016,8 @@ CardFrame {
                             onLinkHovered: link => reader.hoveredLink = link
                         }
                         BareButton {
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
                             visible: part.lines > 8
                             flat: true
                             text: reader.theme.plain(part.unfolded ? reader.sioul.text("ui-quote-hide") : reader.sioul.textWith("ui-quote-show", "n", String(part.lines)))

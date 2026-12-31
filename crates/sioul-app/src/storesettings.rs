@@ -114,6 +114,7 @@ pub(crate) fn page_json(held: &Held) -> String {
         "said": here["said"],
         "closing": here["closing"],
         "lost": here["lost"],
+        "way_back": here["way_back"],
         "why": here["why"],
         // A sealing under way may stop for now; one stopped may go on (phonestore.rs).
         "stoppable": here["stoppable"],

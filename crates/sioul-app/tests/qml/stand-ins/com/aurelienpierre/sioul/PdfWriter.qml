@@ -13,4 +13,9 @@ QtObject {
         written = written.concat([path])
         return ""
     }
+    // A page's bytes, in base64 ("%PDF-").
+    function page(html, title) {
+        written = written.concat([html])
+        return "JVBERi0="
+    }
 }

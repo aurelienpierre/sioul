@@ -331,6 +331,8 @@ ColumnLayout {
     }
     // Android's own blocked numbers: calls and texts, for every app; the phone's page.
     Button {
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         visible: section.onPhone
         flat: true
         Layout.alignment: Qt.AlignLeft

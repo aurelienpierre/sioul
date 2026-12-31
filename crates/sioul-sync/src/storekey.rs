@@ -48,6 +48,10 @@ pub enum KeyError {
     WrongPassphrase,
     /// A recovery code that opens nothing kept here.
     WrongCode,
+    /// What was typed is no whole recovery code: how many letters and digits it holds (`CODE_LETTERS` in a whole one).
+    CodeLength(usize),
+    /// What was typed holds a character no recovery code has.
+    CodeCharacter(char),
     /// No security key there, or not one a way back was sealed to, or its PIN refused.
     NoCard(String),
     /// The last way back would go, and the person has not said they accept
@@ -65,6 +69,8 @@ impl std::fmt::Display for KeyError {
             KeyError::Missing => f.write_str("Your keyring holds no key for what Sioul keeps here: a way back is needed."),
             KeyError::WrongPassphrase => f.write_str("This is not the passphrase Sioul's key was kept with."),
             KeyError::WrongCode => f.write_str("This code opens nothing Sioul keeps here."),
+            KeyError::CodeLength(n) => write!(f, "Letters and digits typed: {n}. A recovery code has {CODE_LETTERS}."),
+            KeyError::CodeCharacter(c) => write!(f, "\"{c}\" is in no recovery code."),
             KeyError::NoCard(why) => write!(f, "No security key opened Sioul's key: {why}"),
             KeyError::LastWay => f.write_str("This is the last way back: without it, a keyring that loses Sioul's key loses what only this device holds."),
             KeyError::Other(why) => f.write_str(why),
@@ -718,6 +724,9 @@ fn passphrase_key(file: &StoreFile, passphrase: &str, opens: &dyn Fn(&RootKey) -
     Err(if any { KeyError::WrongPassphrase } else { KeyError::Missing })
 }
 
+/// The letters and digits of a whole recovery code: 32 bytes, 5 bits each.
+pub const CODE_LETTERS: usize = 52;
+
 /// Crockford's base32: no I, L, O or U, so that a code read aloud or copied by hand stays one.
 const CODE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -779,18 +788,32 @@ fn code_text(bytes: &[u8]) -> String {
     out.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).to_string()).collect::<Vec<_>>().join("-")
 }
 
-/// A code as typed back into 32 bytes: spaces, dashes and case ignored, O read 0, I and L read 1.
-fn code_bytes(text: &str) -> Option<Zeroizing<Vec<u8>>> {
+/// A code's letters and digits as typed: what stands between them (spaces, any dash) and their
+/// case ignored, O read 0, I and L read 1.
+fn code_letters(text: &str) -> impl Iterator<Item = char> + '_ {
+    text.chars().filter(|c| c.is_alphanumeric()).map(|c| match c.to_ascii_uppercase() {
+        'O' => '0',
+        'I' | 'L' => '1',
+        other => other,
+    })
+}
+
+/// Whether `typed` is group `group` (from 0) of `code`, read as a code typed back is: asked of the
+/// person's own copy before anything depends on it.
+pub fn code_group_is(code: &str, group: usize, typed: &str) -> bool {
+    code.split('-').nth(group).is_some_and(|asked| !asked.trim().is_empty() && code_letters(asked).eq(code_letters(typed)))
+}
+
+/// A code as typed back into 32 bytes (`code_letters`); else what is not a code's in it: a
+/// character none has (`CodeCharacter`), or too few or too many of them (`CodeLength`).
+fn code_bytes(text: &str) -> Result<Zeroizing<Vec<u8>>, KeyError> {
     let mut bits = 0u32;
     let mut held = 0u32;
+    let mut count = 0;
     let mut out = Zeroizing::new(Vec::with_capacity(32));
-    for c in text.chars().filter(|c| !c.is_whitespace() && *c != '-') {
-        let c = match c.to_ascii_uppercase() {
-            'O' => '0',
-            'I' | 'L' => '1',
-            other => other,
-        };
-        let value = CODE_ALPHABET.iter().position(|&a| a as char == c)? as u32;
+    for c in code_letters(text) {
+        let value = CODE_ALPHABET.iter().position(|&a| a as char == c).ok_or(KeyError::CodeCharacter(c))? as u32;
+        count += 1;
         held = (held << 5) | value;
         bits += 5;
         if bits >= 8 {
@@ -798,13 +821,26 @@ fn code_bytes(text: &str) -> Option<Zeroizing<Vec<u8>>> {
             out.push(((held >> bits) & 0xff) as u8);
         }
     }
-    (out.len() == 32).then_some(out)
+    if count == CODE_LETTERS { Ok(out) } else { Err(KeyError::CodeLength(count)) }
 }
 
-/// The root key from the recovery code: `WrongCode` when it opens nothing, `Missing` when no code was made.
+/// The root key from the recovery code: `WrongCode` when it opens nothing, `CodeLength` or
+/// `CodeCharacter` when it is no code, `Missing` when none was made. Both copies of `store.toml`
+/// are tried, as for a passphrase: a new code kept half way opens, and so does the one before.
 pub fn recover_with_code(folders: &Folders, code: &str) -> Result<RootKey, KeyError> {
     let file = StoreFile::load(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
-    code_key_of(&file, code, &|key| sioul_core::sealed::key_opens(folders, key))
+    let opens = |key: &RootKey| sioul_core::sealed::key_opens(folders, key);
+    let mut answer = code_key_of(&file, code, &opens);
+    if matches!(answer, Err(KeyError::WrongCode | KeyError::Missing)) {
+        for other in StoreFile::load_both(folders).into_iter().filter(|other| *other != file) {
+            match code_key_of(&other, code, &opens) {
+                Ok(key) => return Ok(key),
+                Err(KeyError::Missing) => {}
+                Err(e) => answer = Err(e),
+            }
+        }
+    }
+    answer
 }
 
 fn code_key_of(file: &StoreFile, code: &str, opens: &dyn Fn(&RootKey) -> bool) -> Result<RootKey, KeyError> {
@@ -812,7 +848,7 @@ fn code_key_of(file: &StoreFile, code: &str, opens: &dyn Fn(&RootKey) -> bool) -
     if ways.is_empty() {
         return Err(KeyError::Missing);
     }
-    let secret = code_bytes(code).ok_or(KeyError::WrongCode)?;
+    let secret = code_bytes(code)?;
     let wrapping = code_key(&secret, &file.id);
     ways.iter().find_map(|way| open_with(&wrapping, "code", &file.id, &way.key)).filter(|key| opens(key)).ok_or(KeyError::WrongCode)
 }
@@ -885,6 +921,23 @@ pub fn keep_in_keyring(folders: &Folders, key: &RootKey) -> Result<(), KeyError>
     }
     let id = Store::id(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
     secret::save_named_bytes(&entry_name(&id), key.bytes()).map_err(|e| KeyError::Other(e.to_string()))
+}
+
+/// The store here opened again by a way back where no screen stands before the window (a phone):
+/// the key it gives kept in the keyring again and read back, so that the next start opens by
+/// itself. An error leaves everything as it was: nothing sealed is read, written or set aside.
+pub fn open_again(folders: &Folders, given: Given) -> Result<(), KeyError> {
+    let key = match given {
+        Given::Passphrase(passphrase) => recover_with_passphrase(folders, passphrase)?,
+        Given::Code(code) => recover_with_code(folders, code)?,
+        Given::Card { pin, readers } => recover_with_card(folders, pin, readers)?,
+    };
+    keep_in_keyring(folders, &key)?;
+    match root_key(folders) {
+        Ok(kept) if kept.bytes() == key.bytes() => Ok(()),
+        Ok(_) | Err(KeyError::Missing) => Err(KeyError::Other("the keyring did not keep the store's key".to_string())),
+        Err(e) => Err(e),
+    }
 }
 
 /// Starting again without the key: a new key kept in the keyring first (and
@@ -1146,7 +1199,13 @@ mod tests {
         let mut wrong: Vec<char> = code.chars().collect();
         wrong[0] = if wrong[0] == 'A' { 'B' } else { 'A' };
         assert_eq!(recover_with_code(&folders, &wrong.into_iter().collect::<String>()).unwrap_err(), KeyError::WrongCode);
-        assert_eq!(recover_with_code(&folders, "too short").unwrap_err(), KeyError::WrongCode);
+        // What is no whole code is told from a whole one that opens nothing.
+        assert_eq!(recover_with_code(&folders, "too short").unwrap_err(), KeyError::CodeLength(8));
+        assert_eq!(recover_with_code(&folders, &code[..code.len() - 1]).unwrap_err(), KeyError::CodeLength(51), "its last letter missing");
+        assert_eq!(recover_with_code(&folders, &format!("{code}7")).unwrap_err(), KeyError::CodeLength(53));
+        assert_eq!(recover_with_code(&folders, &format!("U{}", &code[1..])).unwrap_err(), KeyError::CodeCharacter('U'));
+        // Pasted from a page that changed its dashes, or as the window shows it, a space after each.
+        assert!(recover_with_code(&folders, &code.replace('-', "\u{2011}\u{200b}")).is_ok() && recover_with_code(&folders, &code.replace('-', "- ")).is_ok());
         // A new code replaces the one before; a way taken out opens nothing.
         let second = make_recovery_code(&folders, &key).unwrap();
         assert_eq!(recover_with_code(&folders, &code).unwrap_err(), KeyError::WrongCode);
@@ -1287,6 +1346,71 @@ mod tests {
 
     /// A new recovery code is kept only once said kept: until then the one before still opens and
     /// the new one opens nothing; dropped, nothing changed (review of store-settings, blocking).
+    /// A group typed back is read as a whole code is: loosely, and never empty.
+    #[test]
+    fn a_group_of_the_code_is_read_back_from_the_person_s_copy() {
+        let code = "AB0D-EF1H-JKMN";
+        assert!(code_group_is(code, 0, "ab o-d") && code_group_is(code, 1, "EFLH") && code_group_is(code, 2, "jkmn"));
+        for wrong in ["", " ", "AB0", "AB0DE", "EF1H", "AB0U"] {
+            assert!(!code_group_is(code, 0, wrong), "{wrong:?}");
+        }
+        assert!(!code_group_is(code, 3, "") && !code_group_is("", 0, ""), "no such group");
+    }
+
+    /// A new code kept in one copy of `store.toml` alone (stopped between the two): it opens, and
+    /// so does the one before; whichever the person holds, nothing is lost.
+    #[test]
+    fn a_recovery_code_changed_half_way_opens_with_the_old_or_the_new() {
+        let base = scratch("code-half");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([9u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        let old = make_recovery_code(&folders, &key).unwrap();
+        let copies: Vec<_> = walk_store_files(&base);
+        assert_eq!(copies.len(), 2, "{copies:?}");
+        let before: Vec<Vec<u8>> = copies.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        let new = make_recovery_code(&folders, &key).unwrap();
+        for (copy, bytes) in copies.iter().zip(&before) {
+            let now = std::fs::read(copy).unwrap();
+            std::fs::write(copy, bytes).unwrap();
+            assert!(recover_with_code(&folders, &old).is_ok() && recover_with_code(&folders, &new).is_ok(), "{}", copy.display());
+            std::fs::write(copy, now).unwrap();
+        }
+        assert_eq!(recover_with_code(&folders, &old).unwrap_err(), KeyError::WrongCode, "kept in both: the old one stops");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn walk_store_files(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(folder).unwrap().filter_map(Result::ok) {
+            let path = entry.path();
+            if path.is_dir() {
+                found.extend(walk_store_files(&path));
+            } else if path.file_name().is_some_and(|n| n == "store.toml") {
+                found.push(path);
+            }
+        }
+        found
+    }
+
+    /// A way back typed where no screen stands before the window: a wrong one changes nothing,
+    /// and one the keyring does not keep is an error, never said done.
+    #[test]
+    fn a_store_opened_again_is_said_only_once_the_keyring_keeps_its_key() {
+        let base = scratch("again");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([9u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        let code = make_recovery_code(&folders, &key).unwrap();
+        let before = std::fs::read(folders.store_file()).unwrap();
+        assert_eq!(open_again(&folders, Given::Code(&code[1..])).unwrap_err(), KeyError::CodeLength(51));
+        assert_eq!(open_again(&folders, Given::Passphrase("four long words of mine")).unwrap_err(), KeyError::Missing, "none kept");
+        // This build's keyring keeps nothing (`no-keyring`), or gives the tests' own key: not this store's.
+        assert!(matches!(open_again(&folders, Given::Code(&code)), Err(KeyError::Other(_))), "never said done");
+        assert_eq!(std::fs::read(folders.store_file()).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn a_new_recovery_code_waits_to_be_said_kept() {
         let base = scratch("newcodewait");
@@ -1484,7 +1608,7 @@ mod tests {
         let store = Store::create(&folders, &new, Options::default()).unwrap();
         store.write(&sioul_core::sealed::LogicalPath::new("data/records/b.toml").unwrap(), b"new", Default::default()).unwrap();
         drop(store);
-        assert_eq!(set_aside_key(&folders, &when, Given::Code("0000")).unwrap_err(), KeyError::WrongCode);
+        assert_eq!(set_aside_key(&folders, &when, Given::Code("0000")).unwrap_err(), KeyError::CodeLength(4));
         let back = set_aside_key(&folders, &when, Given::Code(&code)).unwrap();
         assert_eq!(back.bytes(), old.bytes());
         assert_eq!(reopen_set_aside(&folders, &when, &new).unwrap_err(), KeyError::Missing, "only its own key puts it back, the keyring never asked");

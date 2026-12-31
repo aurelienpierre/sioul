@@ -132,7 +132,8 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: 6
 
-            RadioButton {
+            WrapRadioButton {
+                Layout.fillWidth: true
                 visible: dialog.of !== ""
                 text: dialog.sioul.text("invoices-deposit-share")
                 checked: dialog.byShare
@@ -148,7 +149,8 @@ SafeDialog {
                 placeholderText: "30 %"
                 onTextEdited: dialog.read()
             }
-            RadioButton {
+            WrapRadioButton {
+                Layout.fillWidth: true
                 visible: dialog.of !== ""
                 text: dialog.sioul.text("invoices-deposit-amount")
                 checked: !dialog.byShare
