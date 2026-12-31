@@ -20,6 +20,7 @@ What each part needs from a server or another program, feature by feature: [Work
 
 These changes are on `main` and come with the next version; whether each was tried for real is not on record.
 
+- **A list on the phone's home screen**: the card "Sioul — List" shows a note or a task's checklist, its boxes ticked from the home screen ([Notes](notes.md#reading-and-writing)). Not tried on a phone yet.
 - **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
 - **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
 - **Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so; **A letter to the sender** in an e-mail's **Add ▾** ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only.
@@ -27,6 +28,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Your own envelopes** for written letters, measured once with a printed test sheet, and **one letter for several recipients**, a copy each in the same PDF, and the United States' other arrangement, the date and the closing from the centre ([Papers and letters](papers.md#your-own-envelopes)). Tried with stand-ins only, not yet on paper.
 - **A call from an office that is closed now** says when it opens, on the Porch, and **Call back when it is open** makes the call wait for its hours ([Calls](calls.md#calls-missed)).
 - **A signature taken from a phone's photo** stands upright, however the phone was held.
+- **Your bookmarks on your other computers**, their folders, files and captures with them, sealed on the way: a part of its own in **Settings ▸ Sharing** ([Sharing](sharing.md#what-travels-from-this-device)). Tried between stand-in devices only.
 - **Bookmarks from your browser**: bring in the file Firefox, Chrome or Safari exports, folders kept, and write yours out to a file any browser imports ([Bookmarks](bookmarks.md)). Tried on sample files only.
 - **Your own S/MIME certificate**, from a `.p12` file, signs and encrypts your mail and opens what is encrypted for you: **Import a certificate…** in Accounts, then the same **Sign** and **Encrypt** boxes ([Mail](mail.md#s-mime)). Tried with OpenSSL only, not yet with Outlook nor Apple Mail.
 - **Mail signed with a certificate** (S/MIME) is checked when you open it: the shield says **Author confirmed** when the certificate is the sender's, and the full head shows the certificate. A signed message whose text was inside its signature now shows its text ([Mail](mail.md#s-mime)). Tried on messages signed by OpenSSL only, not yet on real ones.
@@ -90,6 +92,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Receiving mail asks less of your server**: where it numbers its changes, a round asks only what changed, not every message's flags ([Works with](compatibility.md)). Tried with Dovecot, a test server.
 - **A subscribed calendar** whose server asks for a wait is left alone until then. Tried with stand-ins only.
 - **Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)). Tried with stand-ins only.
+- **A refused payment** makes one task per sender, however many notices come, and the message that says the payment went through marks it done ([Rules](rules.md#presets)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

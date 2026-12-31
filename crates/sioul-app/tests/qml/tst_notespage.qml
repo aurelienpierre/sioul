@@ -109,6 +109,14 @@ Item {
         function copyText(text) {
             return true
         }
+        // Whether this phone's launcher takes a card (`listcard::pin`, an empty key), and what was put there.
+        property bool pins: false
+        property var pinned: []
+        function pinList(key) {
+            if (key !== "" && mock.pins)
+                mock.pinned = mock.pinned.concat([key])
+            return mock.pins
+        }
 
         // The outline of a text being written, as `notesview::outline_json`: its "#" lines.
         function noteOutline(path, text) {
@@ -474,6 +482,16 @@ Item {
             editor.insert(editor.length, "\n## Added at the end\n")
             compare(headings(named(page, "outlineSide")).length, 7, "not at each key")
             tryVerify(() => headings(named(page, "outlineSide")).length === 8, 3000, "the heading added, after a pause")
+        }
+
+        // Two quick taps on a row of a list card (`homecard::tap`): the note open to be written, at that line of its file.
+        function test_a_list_card_opens_the_note_at_its_line() {
+            openAt(1600)
+            page.openAt("Projects/Fernhill Library.md", ":" + mock.boxLine)
+            const editor = named(page, "noteEditor")
+            tryVerify(() => editor.visible && editor.text === mock.noteText)
+            tryCompare(editor, "cursorPosition", mock.noteText.split("\n").slice(0, mock.boxLine).join("\n").length + 1)
+            compare(mock.savedNotes.length, 0, "nothing written by opening it")
         }
 
         // A note with no-break spaces, opened to be written and left as it was, is not written; a

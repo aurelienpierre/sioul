@@ -150,6 +150,12 @@ pub struct Act {
     /// reads the line without it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub was: String,
+    /// A task made from a message by a rule that makes one per sender, or a
+    /// message joined to it: who sent it, as a digest (`fetch::sender_key` of
+    /// `vouched::sender_key`), never the address. An older Sioul reads the
+    /// line without it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sender: String,
     /// An automatic reply owed while your devices settle which one sends it
     /// (`OWED`, written when it was planned: an older Sioul reads it as a
     /// reply sent, and neither answers that sender again nor takes that

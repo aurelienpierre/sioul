@@ -574,6 +574,8 @@ const STORES: &[StoreRow] = &[
     store(TEXTS_SEND, sioul_core::texts::PART, Check::Test("a_text_written_on_the_desk_is_sent_once_by_the_phone_and_its_outcome_comes_back")),
     store(TEXTS_OUTCOME, sioul_core::texts::PART, Check::Test("a_text_written_on_the_desk_is_sent_once_by_the_phone_and_its_outcome_comes_back")),
     store(TEXTS_MARKS, sioul_core::texts::PART, Check::Test("the_texts_archive_only_grows_and_a_deletion_is_marked_everywhere")),
+    store(BOOKMARK_FOLDERS, BOOKMARKS_PART, Check::Test("bookmarks_travel_sealed_once_every_device_reads_them")),
+    store(BOOKMARKS_STORE, BOOKMARKS_PART, Check::Test("bookmarks_travel_sealed_once_every_device_reads_them")),
     store(CLIENT_FILES_STORE, CLIENT_FILES_PART, Check::Test("a_client_s_file_travels_sealed_and_an_erase_reaches_every_device")),
     // The lists of the notes folder, then of the data folder's records once they moved.
     store("notes/sioul-cases.toml", "projects", Check::Key),

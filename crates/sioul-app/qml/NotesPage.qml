@@ -295,6 +295,16 @@ Item {
         page.open(path)
         if (anchor === "")
             return
+        // At a line of its file (":12", from 0), to write there: a list card's double tap
+        // on the phone's home screen (homecard.rs). No heading is named so.
+        const line = /^:(\d+)$/.exec(anchor)
+        if (line !== null) {
+            if (page.note !== null && page.kind === "text") {
+                page.editing = true
+                page.wanted = { heading: { line: Number(line[1]) + 1 } }
+            }
+            return
+        }
         // Its text drawn already, else once the window has laid it out.
         if (same)
             page.goToAnchor(anchor)
@@ -2038,9 +2048,11 @@ Item {
 
                 property var target: null
                 property var source: null
+                property bool canPin: false
 
                 function show(note) {
                     noteMenuForm.target = note
+                    noteMenuForm.canPin = (note.kind || "text") === "text" && page.sioul.pinList("")
                     noteMenuForm.source = { uri: page.sioul.uriOf("note", note.path), kind: "note", key: note.path, title: note.title }
                     noteMenuForm.popup()
                 }
@@ -2068,6 +2080,17 @@ Item {
                     objectName: "noteMove"
                     text: page.sioul.text("tree-move")
                     onTriggered: page.askMove(noteMenuForm.target)
+                }
+                // A phone whose launcher takes it: a card that shows this note, its boxes ticked there.
+                MenuItem {
+                    objectName: "notePin"
+                    text: page.sioul.text("list-card-put")
+                    visible: noteMenuForm.canPin
+                    height: visible ? implicitHeight : 0
+                    onTriggered: {
+                        if (page.sioul.pinList("note/" + noteMenuForm.target.path))
+                            page.sioul.status = page.sioul.text("list-card-asked")
+                    }
                 }
                 // To the vault's trash, out of sight, "Undo" offered.
                 MenuItem {

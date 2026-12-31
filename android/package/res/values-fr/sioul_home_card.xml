@@ -8,4 +8,6 @@
     <string name="sioul_home_card_mail_description">Les derniers courriels du Porche.</string>
     <string name="sioul_home_card_agenda_label">Sioul — Agenda</string>
     <string name="sioul_home_card_agenda_description">Vos prochains événements, jour après jour.</string>
+    <string name="sioul_home_card_list_label">Sioul — Liste</string>
+    <string name="sioul_home_card_list_description">Une note ou la liste d\'une tâche, cochée depuis l\'écran d\'accueil.</string>
 </resources>

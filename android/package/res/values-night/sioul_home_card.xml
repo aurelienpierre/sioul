@@ -7,4 +7,5 @@
     <color name="sioul_home_card_muted">#a8a297</color>
     <color name="sioul_home_card_accent">#93b5a2</color>
     <color name="sioul_home_card_line">#3b3b36</color>
+    <style name="sioul_home_card_chooser" parent="@android:style/Theme.DeviceDefault.NoActionBar" />
 </resources>

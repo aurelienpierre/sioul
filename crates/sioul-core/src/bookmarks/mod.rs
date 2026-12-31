@@ -25,8 +25,8 @@
 //! (its paths are made of ids): the tree is written in clear only by an
 //! export, on demand (`export`).
 //!
-//! Not shared between devices yet (no part carries `data/bookmarks/`): the
-//! sharing comes later, gated on every device knowing bookmarks.
+//! Shared between devices by the part « bookmarks » (sioul-sync's
+//! `share::BOOKMARKS_STORE`), once every device's Sioul reads them.
 
 pub mod browser;
 pub mod capture;
@@ -129,7 +129,7 @@ pub fn uninstall() {
 /// profile's sealed store as this program reaches it now (mounted by the
 /// window, opened at the first need by the command line and the agents'
 /// server, `files::profile_store`). Written twice in the store, since
-/// nothing carries bookmarks to another device yet (`How::only_here`).
+/// another device may not hold them (`How::only_here`).
 pub fn opened() -> Result<Arc<dyn Door>, Error> {
     if let Some(door) = INSTALLED.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
         return Ok(door);

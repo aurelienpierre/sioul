@@ -1425,6 +1425,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
         crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        // Its list cards, from the notes and tasks as they are now (listcard.rs).
+        crate::listcard::soon();
         let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
@@ -2179,6 +2181,8 @@ pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name:
 /// What names a note by its address follows it to its new path: the tasks'
 /// links (changed, then sent), and the ties Sioul keeps itself.
 fn retarget_note(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, path: &str, new_path: &str) {
+    // The phone's list cards that show it follow it.
+    crate::listcard::moved(path, new_path);
     let (old_uri, new_uri) = (notes::uri_of(path), notes::uri_of(new_path));
     // Tasks hold their links: each one naming the note is changed, then sent.
     for task in loaded.tasks.iter().filter(|t| !t.read_only && t.links.iter().any(|l| l.uri == old_uri)) {
@@ -2873,8 +2877,6 @@ pub(crate) struct Ticked {
 /// every store and a whole plan, `write` → `show_work`). None when the item
 /// says that mark already.
 pub(crate) fn check_written(shared: &Shared, uid: &str, line: usize, state: &str, words: &str) -> Result<Option<Ticked>, String> {
-    use sioul_core::checklist::{self, Mark};
-    let stale = || tr().text("checklist-stale", None);
     // Where it is and whether it can be written, from what is known: never a read of every store for one tick.
     let known = loaded_known(shared).and_then(|l| l.tasks.iter().find(|t| t.uid == uid).cloned());
     let task = match known {
@@ -2885,10 +2887,31 @@ pub(crate) fn check_written(shared: &Shared, uid: &str, line: usize, state: &str
         return Err(tr().text("task-read-only", None));
     }
     let path = Path::new(&task.key);
+    let before = sioul_core::timeline::Stamp::now();
+    let ticked = check_file(path, uid, line, state, |_, item| words.is_empty() || item.text == words)?;
+    if ticked.is_some() {
+        if let Ok(mut ticked) = shared.ticked.lock() {
+            ticked.insert(uid.to_string(), sioul_core::timeline::written());
+        }
+        restamp(before);
+        if let Some(account) = account_of(path) {
+            pim::nudge(shared, &account);
+        }
+    }
+    Ok(ticked)
+}
+
+/// `check_written`'s tick in the task's file itself, the window running or
+/// not (a list card of the home screen too: `listcard`): only while `shown`,
+/// given its notes as they are now and the item on `line`, says they are what
+/// was shown; else said, nothing written. None when the item says that mark already.
+pub(crate) fn check_file(path: &Path, uid: &str, line: usize, state: &str, shown: impl FnOnce(&str, &sioul_core::checklist::Item) -> bool) -> Result<Option<Ticked>, String> {
+    use sioul_core::checklist::{self, Mark};
+    let stale = || tr().text("checklist-stale", None);
     let zone = sioul_core::zone::current();
     let current = crate::files::read_to_string(path).map_err(|e| e.to_string())?;
-    let now_task = tasks::task_of_text(&current, &zone).ok_or_else(|| tr().text("task-gone", None))?;
-    let item = checklist::items(&now_task.notes).into_iter().find(|i| i.line == line).filter(|i| words.is_empty() || i.text == words).ok_or_else(stale)?;
+    let now_task = tasks::task_of_text(&current, &zone).filter(|t| t.uid == uid).ok_or_else(|| tr().text("task-gone", None))?;
+    let item = checklist::items(&now_task.notes).into_iter().find(|i| i.line == line).filter(|i| shown(&now_task.notes, i)).ok_or_else(stale)?;
     let to = if state == "toggle" { checklist::toggled(item.mark) } else { Mark::parse(state).ok_or_else(stale)? };
     if to == item.mark {
         return Ok(None);
@@ -2897,15 +2920,7 @@ pub(crate) fn check_written(shared: &Shared, uid: &str, line: usize, state: &str
     edit.notes = checklist::ticked(&now_task.notes, line, to).map_err(|_| stale())?;
     let text = tasks::apply(&current, &edit, &zone, &sioul_core::zone::now())?;
     if text != current {
-        let before = sioul_core::timeline::Stamp::now();
         sioul_core::changes::for_its_cards(sioul_core::changes::Kind::Calendars, uid, || vdir::write_item(path, &text))?;
-        if let Ok(mut ticked) = shared.ticked.lock() {
-            ticked.insert(uid.to_string(), sioul_core::timeline::written());
-        }
-        restamp(before);
-        if let Some(account) = account_of(path) {
-            pim::nudge(shared, &account);
-        }
     }
     Ok(Some(Ticked { words: item.text, was: item.mark, now: to }))
 }

@@ -413,6 +413,9 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         | share::MEDICINE_EXTRAS
         | "data/health-days.toml"
         | share::GESTURES
+        // The Bookmarks page reads its list again (`BookmarksPage.qml`).
+        | share::BOOKMARKS_STORE
+        | share::BOOKMARK_FOLDERS
         | share::SLEEP
         // A watch's readings: the Health page's line of them reads them again (`HealthPage.qml`).
         | share::READINGS

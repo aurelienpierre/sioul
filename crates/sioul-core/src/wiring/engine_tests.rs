@@ -15,11 +15,12 @@
 //! shop.example.org.
 
 use super::acts::{Act, Acts};
+use super::declare;
 use super::engine::*;
 use super::store::{Condition, Join, Model, Param, Rule, Rules, Then, When};
 use crate::config::{Config, Priority, Source};
 use crate::i18n::Translator;
-use crate::links::LocalLinks;
+use crate::links::{self, LocalLinks};
 use crate::porch::{SenderList, Senders};
 use crate::projects::{Project, ProjectStore, Route};
 use crate::vdir::{Collection, Kind};
@@ -1718,4 +1719,90 @@ fn a_block_saved_ties_the_mail_already_here() {
     let engine = desk.engine(std::slice::from_ref(&off), Scanned::Clean);
     assert!(engine.for_already_here("r-tie", &engine.judge(std::slice::from_ref(&mail)), &tr).done.is_empty(), "off: nothing");
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A payment refused is one task per sender (preset F.8, phase 37): the next
+/// notice while it is open is tied to it. The payment that goes through
+/// marks it done (F.14), once: put back to do, a later receipt leaves it to
+/// you. Another sender's receipt, and one that came before, close nothing;
+/// a notice after the task is done makes a new one.
+#[test]
+fn a_payment_that_goes_through_closes_the_task_its_refusal_made() {
+    crate::config::stand_ins_only();
+    let base = scratch("paid-after");
+    let desk = Device::new(&base, "desk");
+    let says = |n: u32, at: &str, subject: &str| raw_in(&desk, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n"));
+    let acts = |out: &Outcome| out.done.iter().filter(|d| ["preset:payment-refused-task", "preset:payment-through-closes-task"].contains(&d.act.rule.as_str())).map(|d| d.act.clone()).collect::<Vec<Act>>();
+    let names = |out: &Outcome| acts(out).iter().map(|a| a.act.clone()).collect::<Vec<String>>();
+    let status = |uid: &str| crate::tasks::task_of_text(&std::fs::read_to_string(desk.list.dir.join(format!("{uid}.ics"))).unwrap(), &jiff::tz::TimeZone::UTC).unwrap().status;
+    let (refused, paid) = ("Your payment was declined", "Your receipt for your payment");
+    // A receipt with nothing refused before: nothing.
+    assert!(names(&desk.arrive(&[], &[says(1, "08:00", paid)], false)).is_empty());
+    // Refused, refused again in the same fetch, read in any order: one task, both messages tied to it.
+    let out = desk.arrive(&[], &[says(3, "09:30", refused), says(2, "09:00", refused)], false);
+    assert_eq!(names(&out), ["task", "task-joined"], "{:?} {:?}", out.done, out.problems);
+    assert_eq!(desk.tasks().len(), 1);
+    let first = links::id_of(&acts(&out)[0].result);
+    assert_eq!(acts(&out)[1].result, links::task_uri(&first));
+    assert_eq!(desk.ties().links.iter().filter(|e| e.from == links::task_uri(&first) && e.how == "made").count(), 2, "{:?}", desk.ties().links);
+    assert!(!acts(&out)[0].sender.is_empty() && !acts(&out)[0].sender.contains("shop"), "a digest, never the address");
+    // The receipt that came before the notice, fetched late, closes nothing; another sender's neither.
+    assert!(names(&desk.arrive(&[], &[says(4, "08:30", paid)], false)).is_empty());
+    let other = desk.store(5, "Other <hello@other.example>", STRANGER, paid, "2026-11-22", &[]);
+    assert!(names(&desk.arrive(&[], &[other], false)).is_empty());
+    assert_eq!(status(&first), crate::tasks::Status::NeedsAction);
+    // The payment goes through: the task is done.
+    let out = desk.arrive(&[], &[says(6, "10:00", paid)], false);
+    assert_eq!(names(&out), ["paid-closed"], "{:?}", out.problems);
+    assert_eq!(status(&first), crate::tasks::Status::Completed);
+    // Undone: to do again, and a later receipt leaves it to you.
+    let list = desk.list.clone();
+    assert!(undo(&acts(&out)[0], &desk.place(), Some(&desk.places()), &move |_| Some(list.clone()), 1_796_000_000_000).unwrap().put_back);
+    assert_eq!(status(&first), crate::tasks::Status::NeedsAction);
+    assert!(names(&desk.arrive(&[], &[says(7, "10:30", paid)], false)).is_empty());
+    assert_eq!(status(&first), crate::tasks::Status::NeedsAction);
+    // Done by you: the next notice is another task, which the next receipt of the same fetch closes.
+    let file = desk.list.dir.join(format!("{first}.ics"));
+    let done = crate::tasks::set_status(&std::fs::read_to_string(&file).unwrap(), crate::tasks::Status::Completed, &jiff::tz::TimeZone::UTC, &noon()).unwrap();
+    std::fs::write(&file, done).unwrap();
+    let out = desk.arrive(&[], &[says(9, "11:30", paid), says(8, "11:00", refused)], false);
+    assert_eq!(names(&out), ["task", "paid-closed"], "{:?}", out.problems);
+    assert_eq!(desk.tasks().len(), 2);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Two devices that fetched a sender's two notices in opposite orders made a
+/// task each: the receipt closes both, once their lists and records met.
+#[test]
+fn a_receipt_closes_the_task_of_each_device() {
+    crate::config::stand_ins_only();
+    let base = scratch("paid-after-two");
+    let (desk, phone) = (Device::new(&base, "desk"), Device::new(&base, "phone"));
+    let says = |device: &Device, n: u32, at: &str, subject: &str| raw_in(device, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n"));
+    let (refused, paid) = ("Your payment was declined", "Your receipt for your payment");
+    desk.arrive(&[], &[says(&desk, 1, "09:00", refused)], false);
+    desk.arrive(&[], &[says(&desk, 2, "09:30", refused)], false);
+    phone.arrive(&[], &[says(&phone, 2, "09:30", refused)], false);
+    phone.arrive(&[], &[says(&phone, 1, "09:00", refused)], false);
+    assert_eq!((desk.tasks().len(), phone.tasks().len()), (1, 1));
+    // The lists travel; the phone's record has not come yet.
+    for file in phone.tasks() {
+        std::fs::copy(&file, desk.list.dir.join(file.file_name().unwrap())).unwrap();
+    }
+    assert_eq!(desk.tasks().len(), 2, "a task each");
+    let out = desk.arrive(&[], &[says(&desk, 3, "10:00", paid)], false);
+    assert_eq!(out.done.iter().filter(|d| d.act.act == "paid-closed").count(), 2, "{:?} {:?}", out.done, out.problems);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Only the arrival pass knows the task of a refused payment: a rule of the
+/// fetch (the trash, a flag) or on another object that asks for it is said
+/// not to fit; an older Sioul keeps these rules and never runs them.
+#[test]
+fn the_task_of_a_refused_payment_is_a_message_s_as_it_arrives() {
+    let asks = || Condition { field: "refused-payment".into(), test: "missing".into(), value: Vec::new(), until: String::new() };
+    assert_eq!(rule("r1", vec![asks()], "message", "trash", &[]).problem(), Some("rules-problem-pair"));
+    let closes = rule("r2", vec![asks()], "task", "mark-done", &[("refused-payment", Param::Flag(true))]);
+    assert_eq!(closes.problem(), None);
+    assert_eq!(closes.needed(), declare::PAID_AFTER);
 }

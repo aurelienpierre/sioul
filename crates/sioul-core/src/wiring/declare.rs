@@ -79,8 +79,9 @@ use serde::Serialize;
 /// Phase 34 (`PAY_FOLLOWED`): a line of a budget follows it. Phase 35
 /// (`CONFIRMED`): a call done makes a task to confirm it in writing.
 /// Phase 36 (`HANDED_OVER`): a letter that left by mail is marked sent, and a
-/// project whose page left waits for its answer.
-pub const PHASE: u8 = HANDED_OVER;
+/// project whose page left waits for its answer. Phase 37 (`PAID_AFTER`): a
+/// payment refused is one task, closed by the payment that goes through.
+pub const PHASE: u8 = PAID_AFTER;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -536,7 +537,7 @@ pub fn at_fetch_act(act: &str) -> bool {
 /// itself would no longer follow its appointment: review of bindings-1, M5);
 /// what came back with its appointment (cancelling it cancels them again);
 /// a mark gone with its tie (tying it again sets it again).
-pub const NO_UNDO: &[&str] = &["joined", "followed", "prepared-again", "unfirm"];
+pub const NO_UNDO: &[&str] = &["joined", "task-joined", "followed", "prepared-again", "unfirm"];
 
 /// The acts a device on an older phase does again by itself after their
 /// Undo, its module reading the state they changed (a time block of a task
@@ -595,6 +596,8 @@ const MESSAGE: TypeDecl = TypeDecl {
         later("for-task", &[test("exists", Value::None), test("missing", Value::None)], 2),
         // It carried a letter you wrote (Send tied it): what "A letter that left by mail is marked sent" reads (phase 36).
         later("for-letter", &[test("exists", Value::None), test("missing", Value::None)], HANDED_OVER),
+        // A rule made a task for a payment its sender refused, still open (`engine::Engine::sender_tasks`, phase 37).
+        later("refused-payment", &[test("exists", Value::None), test("missing", Value::None)], PAID_AFTER),
         // The amount a message about money states (`payments::detect`): what a planned movement takes (money, batch 3).
         later("amount", &[test("above", Value::Number), test("below", Value::Number)], 5),
         // Your spam filter's verdict, which the Porch reads (with the mail filters' fold: the filter itself stays a learner, never a rule).
@@ -872,6 +875,8 @@ const TASK: TypeDecl = TypeDecl {
                 param("days", Value::Number, false),
                 // The task list it goes to, when not its model's (a preset's model is Sioul's own).
                 ParamDecl { id: "list", value: Value::List, required: false, fixed: true, from: &[] },
+                // From a message whose sender has a task of this rule still open: tied to that one (phase 37).
+                param("one-per-sender", Value::Flag, false),
             ],
             writes: Writes::Task,
             undo: true,
@@ -880,7 +885,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 1,
             run: Some(super::dispatch::run_make_task),
             back: Some(super::dispatch::back_made_task),
-            records: &["task"],
+            records: &["task", "task-joined"],
         },
         // Its target found from what triggered the rule: after a call, the task to call back whom it
         // was with (`call-back`'s); after a message sent, the task whose draft it was; after a task's
@@ -888,7 +893,10 @@ const TASK: TypeDecl = TypeDecl {
         ActionDecl {
             id: "mark-done",
             group: "self",
-            params: &[],
+            params: &[
+                // The task a rule made for a payment this message's sender had refused (phase 37, preset F.14).
+                param("refused-payment", Value::Flag, false),
+            ],
             writes: Writes::Task,
             undo: true,
             once: "rules-once-record",
@@ -896,7 +904,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 1,
             run: Some(super::dispatch::run_mark_done),
             back: Some(super::dispatch::back_closed),
-            records: &["closed", "done", "whole-done", "cooked"],
+            records: &["closed", "done", "whole-done", "cooked", "paid-closed"],
         },
         // A missed call's task (`callback`): one open task per person, the call's time added to it (`wiring::call`).
         ActionDecl {
@@ -2534,6 +2542,18 @@ pub const CONFIRMED: u8 = 35;
 /// phase 35 keeps such rules and never runs them.
 pub const HANDED_OVER: u8 = 36;
 
+/// Phase 37 (31 December 2026, a refused payment followed): a task made from
+/// a message joins the one still open for its sender (`task/make` ·
+/// `one-per-sender`, on the preset F.8); a message's sender has such a task
+/// for a refused payment (`refused-payment`), which the next payment that
+/// goes through marks done (`task/mark-done` · `refused-payment`, preset F.14
+/// `PAYMENT_THROUGH`). A Sioul of phase 36 keeps such rules and never runs them.
+pub const PAID_AFTER: u8 = 37;
+
+/// The preset that makes a task from a refused payment, and the one of phase 37 that closes it.
+pub const PAYMENT_REFUSED: &str = "payment-refused-task";
+pub const PAYMENT_THROUGH: &str = "payment-through-closes-task";
+
 /// The presets of phase 36.
 pub const LETTER_LEFT: &str = "mailed-letter-sent";
 pub const PAGE_LEFT: &str = "page-sent-project-waits";
@@ -3046,7 +3066,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("card", "exists", &[]), ("way", "is", &["in", "out"])], ..preset("missed-call-task", "E.2", ("call", "is-missed"), ("task", "call-back"), 1) },
     PresetDecl { conditions: &[("card", "exists", &[])], ..preset("call-closes-task", "E.2", ("call", "is-answered"), ("task", "mark-done"), 1) },
     // Phase 2, run by the engine and on unless you turn them off (design, decision 7, and what it gives).
-    PresetDecl { conditions: &[("kind", "is", &["payment-refused"]), ("dealt-with", "exists", &[])], with: &[("model", PAYMENT_REFUSED_MODEL), ("title", "from:subject")], ..preset("payment-refused-task", "F.8", ("message", "arrives"), ("task", "make"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["payment-refused"]), ("dealt-with", "exists", &[])], with: &[("model", PAYMENT_REFUSED_MODEL), ("title", "from:subject"), ("one-per-sender", "flag:yes")], ..preset(PAYMENT_REFUSED, "F.8", ("message", "arrives"), ("task", "make"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["payment-made"]), ("refused-payment", "exists", &[])], with: &[("refused-payment", "flag:yes")], ..preset(PAYMENT_THROUGH, "F.14", ("message", "arrives"), ("task", "mark-done"), PAID_AFTER) },
     PresetDecl { conditions: &[("for-task", "exists", &[])], ..preset("send-closes-task", "B.10", ("message", "is-sent"), ("task", "mark-done"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["sign-in-notice"])], ..preset("sign-in-joins-code", "A.18", ("message", "arrives"), ("message", "join-code"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["site-waits"])], ..preset("site-notice-folds", "I.6", ("message", "arrives"), ("message", "tie-to-site"), 2) },
@@ -3152,7 +3173,8 @@ pub const PUBLIC_HOURS_SWITCH: &str = "contacts.public_hours";
 pub const BY_ENGINE: &[&str] = &[
     "missed-call-task",
     "call-closes-task",
-    "payment-refused-task",
+    PAYMENT_REFUSED,
+    PAYMENT_THROUGH,
     "send-closes-task",
     "sign-in-joins-code",
     "site-notice-folds",
@@ -3325,7 +3347,7 @@ pub const CONFIRM_MODEL: &str = "sioul:confirm-in-writing";
 fn preset_rule(p: &PresetDecl) -> super::store::Rule {
     use super::store::{Condition, Param, Rule, Then, When};
     let conditions = p.conditions.iter().map(|(field, test, values)| Condition { field: (*field).into(), test: (*test).into(), value: values.iter().map(|v| (*v).to_string()).collect(), until: String::new() }).collect();
-    let with = p.with.iter().map(|(key, value)| ((*key).to_string(), value.strip_prefix("from:").map_or_else(|| Param::Text((*value).to_string()), |field| Param::From { from: field.to_string() }))).collect();
+    let with = p.with.iter().map(|(key, value)| ((*key).to_string(), if *value == "flag:yes" { Param::Flag(true) } else { value.strip_prefix("from:").map_or_else(|| Param::Text((*value).to_string()), |field| Param::From { from: field.to_string() }) })).collect();
     Rule {
         id: format!("preset:{}", p.id),
         on: true,

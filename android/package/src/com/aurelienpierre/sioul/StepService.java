@@ -238,6 +238,9 @@ public final class StepService extends Service
             case "kept":
                 // Java's own sealed files (Kept.java; crates/sioul-app/src/kept.rs).
                 return Kept.call(Kept.folder(context), asked);
+            case "pin-list":
+                // "Put on the home screen" (HomeCardList.java; listcard.rs).
+                return HomeCardList.pin(context, asked.optString("key", "")) ? "{\"ok\":true}" : "{}";
             case "seal-note":
                 // The phone's sealing in the foreground (SealService.java; phonestore.rs): its note, "" once it ended.
                 SealService.show(context, asked.length() == 0 ? "" : json);

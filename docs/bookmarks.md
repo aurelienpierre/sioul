@@ -12,7 +12,7 @@ The line the person drew: **bookmarks hold knowledge about the world; papers and
 
 ## Where it lives: the sealed store
 
-Everything lives in the sealed store ([store.md](store.md)), as clients' files do, under the logical folder `data/bookmarks/`, through the same door (`clients::door::Door`, `Sealed::here_only`: written twice in the store, since nothing carries bookmarks to another device yet):
+Everything lives in the sealed store ([store.md](store.md)), as clients' files do, under the logical folder `data/bookmarks/`, through the same door (`clients::door::Door`, `Sealed::here_only`: written twice in the store, since another device may not hold them):
 
 | Path | What |
 |---|---|
@@ -23,11 +23,21 @@ Everything lives in the sealed store ([store.md](store.md)), as clients' files d
 
 The person's folder and file names never become a path of the store (its paths are made of ids): the tree is a list inside it. **An export writes it in clear, on demand** (`bookmarks::export`, the page's "Write them out…", `sioul bookmarks export DIR`): one real folder per folder, each bookmark a folder by its title holding `bookmark.toml`, its file under its own name and its text, and a folder per capture; a name taken gets " (2)", nothing is written over. At its top, `bookmarks.html` holds the web's as every browser imports them (`browser::page`).
 
-A file that does not read is passed over and counted, never the end of the list. On a profile with no store (a phone today) there are no bookmarks (`Error::NoStore`). A phone has no Bookmarks page and its bookmarks are not shared yet, so neither « Nouveau… » nor Add… offers a bookmark there (`work::kinds_without_a_page`, added to the features' hidden kinds); while the store cannot be opened (the keyring locked) every call says so (`Error::NotOpen`), never "none".
+A file that does not read is passed over and counted, never the end of the list. On a profile with no store (a phone today) there are no bookmarks (`Error::NoStore`). A phone has no Bookmarks page, so neither « Nouveau… » nor Add… offers a bookmark there (`work::kinds_without_a_page`, added to the features' hidden kinds); while the store cannot be opened (the keyring locked) every call says so (`Error::NotOpen`), never "none".
 
 **From a browser** (`bookmarks/browser.rs`; the page's ⋮ ▸ « Depuis un navigateur… », `sioul bookmarks import FILE`): the HTML file every browser exports (the "Netscape bookmark file": an `<H3>` before its `<DL>` is a folder, an `<A>` a bookmark), read with the captures' own parser, 64 MB at most. Kept: the folders, the empty ones too (a "/" in a name becomes "-"), the title, the address, the day it was made (`ADD_DATE`, seconds, milliseconds or microseconds), the note (`<DD>`), Firefox's tags as categories. Left out and counted: what is not the web's (a browser's own pages, scripts), and an address already in the same folder, so that the same file twice adds nothing. Said with Undo (`browser::take_back`: what it made and nobody changed since, and the folders it made that hold nothing). Stopped half-way (the disk full), what was added stays and is said.
 
-**Not shared yet.** No part of the sharing names `data/bookmarks/`, so nothing of it travels (phase 2 adds the part, gated on every device knowing bookmarks). An older Sioul never sees a bookmark; a tie `sioul:bookmark/<id>` that a task or a note carries reaches it as an address of kind `Other` (`links::kind_of`), shown as an unknown address, nothing lost.
+## Between devices {#between-devices}
+
+The sharing's part **"Bookmarks"** (`share::BOOKMARKS_PART`, `bookmarks`; Settings ▸ Sharing ▸ What travels from this device), on by default on a computer once sharing is set up, off by default on a phone, which has no page for them yet and would fill with captures.
+
+- **Two stores**: `data/bookmarks/folders.toml`, each folder an entry by its path (`BOOKMARK_FOLDERS_RULES`: a folder made on each of two devices keeps both), and `files/bookmarks/`, every other file whole and sealed apart (`Shape::Files`, as the clients' files): a bookmark changed on two devices keeps the later, the other among the earlier versions where it was replaced; a captured page is written once and travels once; a file over 64 MB stays on its device.
+- **Sealed throughout**: read and written through the store's door, so sealed on each disk, and sealed in the sharing folder; a device whose files are not sealed takes nothing in (`bookmarks_in_clear`).
+- **Older devices**: nothing is written until every other device's sealed entry says its Sioul reads them (`devices::Entry::reads["bookmarks"]` = 1, `share::all_read`), then the gate stays open for good (`Memory::bookmarks_open`). An older Sioul never meets a record it would keep waiting.
+- **What the sharing folder keeps**: a sealed content that no record names any more goes only from a device that reads every part made of files, the bookmarks included (`every_file_part`).
+- **Seen at once**: the Bookmarks page reads its list again when an exchange brought any (`sharedIn`).
+
+On an older Sioul, a tie `sioul:bookmark/<id>` that a task or a note carries reaches it as an address of kind `Other` (`links::kind_of`), shown as an unknown address, nothing lost.
 
 ## Capture
 
@@ -95,7 +105,7 @@ Three tools that read ([mcp.md](mcp.md#bookmarks)), each with its command, throu
 
 ## Not built yet
 
-Phase 2: the sharing's part "bookmarks"; "Capture as I browse"; refresh and "unchanged" records; Continue after a stop; same-site frames in the text. Phase 3: Android (`saveWebArchive`, the same Rust path from the MHTML on). Phase 4: refresh on a schedule in a hidden view. Phase 5: captured text as training data.
+Phase 2: "Capture as I browse"; refresh and "unchanged" records; Continue after a stop; same-site frames in the text. Phase 3: Android (`saveWebArchive`, the same Rust path from the MHTML on). Phase 4: refresh on a schedule in a hidden view. Phase 5: captured text as training data.
 
 ## Tested
 

@@ -1382,7 +1382,7 @@ fn content(snapshot: &Snapshot) -> String {
 // ---------------------------------------------------------------- written, and drawn
 
 /// Written on Android; on a computer only when SIOUL_HOME_CARD is set.
-fn on() -> bool {
+pub(crate) fn on() -> bool {
     cfg!(target_os = "android") || std::env::var_os("SIOUL_HOME_CARD").is_some()
 }
 
@@ -1418,7 +1418,7 @@ fn write(text: &str) -> bool {
 
 /// Android asked to draw the card again: an explicit broadcast to Sioul's
 /// own receiver (android/main.cpp, the call the sync apps are asked with).
-fn draw() {
+pub(crate) fn draw() {
     #[cfg(target_os = "android")]
     // SAFETY: three zero-terminated texts, valid for the call.
     unsafe {
@@ -1576,6 +1576,7 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
     if !on() {
         return;
     }
+    crate::listcard::tick();
     let now = Timestamp::now().as_second();
     let due = WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_none_or(|w| now >= w.first_ends || now - w.made >= REWRITE_EVERY);
     if due {
@@ -1831,7 +1832,7 @@ pub(crate) fn opened() -> Option<(&'static str, String, String)> {
 }
 
 /// A tap as Java writes it: {"open": "porch" | "now" | "mail" | "agenda" |
-/// "event" | "reminder", "uid", "key", "at" (Unix ms)}. A message by its
+/// "event" | "reminder" | "list", "uid", "key", "line" (a list card's), "at" (Unix ms)}. A message by its
 /// address (this version's card: "card-mail" with the address), or by its
 /// file (an older card's: "card-mail" with the file); an event without its
 /// file opens its page; a reminder, what it is about ("key": its address,
@@ -1853,6 +1854,8 @@ fn tap(text: &str, now: i64) -> Option<(&'static str, String, String)> {
         "event" if !key.is_empty() => Some(("event", String::new(), key)),
         "event" | "agenda" => Some(("agenda", String::new(), String::new())),
         "reminder" => Some(reminder_opens(&key)),
+        // A list card's title, or a row of it without a box: its note there, or its task.
+        "list" => crate::listcard::opens(&key, tap["line"].as_i64().unwrap_or(-1)),
         _ => None,
     }
 }

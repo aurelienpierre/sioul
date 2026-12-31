@@ -957,6 +957,8 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // The medicines' stock follows the doses as this exchange left them: the lines they ask
     // for, in this device's own file of movements (`healthsupplies::settle`).
     crate::health::settle_stock();
+    // The home screen's list cards: what another device ticked or wrote, brought by this exchange.
+    crate::listcard::here();
     // Reachable, or someone on Always through, brought by this exchange: a round now, if it turned
     // due (review of phase 2, L4); its exchange is the one just done.
     if mail.is_none() {

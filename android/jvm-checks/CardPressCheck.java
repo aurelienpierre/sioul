@@ -168,8 +168,9 @@ public final class CardPressCheck
             }
         }
         expect("Sioul's intents read (" + intents + ")", intents > 20);
-        // The four of before, the needs' card's buttons and the boot's wakings kept (H5).
-        expect("the six intents to CardPress (" + toPress + ")", toPress == 6);
+        // The four of before, the needs' card's buttons and the boot's wakings kept (H5), a list
+        // card's rows and one placed from Sioul (HomeCardList).
+        expect("the eight intents to CardPress (" + toPress + ")", toPress == 8);
 
         // The manifest's service: in Sioul's own process, where the ringer and do-not-disturb are; not exported; read before the first unlock.
         String manifest = read(root.resolve(Paths.get("android", "package", "AndroidManifest.xml")));

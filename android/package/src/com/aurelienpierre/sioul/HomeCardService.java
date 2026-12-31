@@ -3,6 +3,7 @@
 
 package com.aurelienpierre.sioul;
 
+import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.widget.RemoteViewsService;
 
@@ -15,13 +16,15 @@ import android.widget.RemoteViewsService;
  */
 public final class HomeCardService extends RemoteViewsService
 {
-    /** The card's kind (HomeCard.ALL, MAIL, AGENDA). */
+    /** The card's kind (HomeCard.ALL, MAIL, AGENDA, LIST). */
     static final String KIND = "com.aurelienpierre.sioul.extra.CARD_KIND";
 
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent)
     {
         String kind = intent == null ? null : intent.getStringExtra(KIND);
+        if (HomeCard.LIST.equals(kind))
+            return new HomeCardListRows(getApplicationContext(), intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID));
         return new HomeCardRows(getApplicationContext(), kind == null ? HomeCard.ALL : kind);
     }
 }

@@ -55,6 +55,10 @@ pub struct Seen<'a> {
     /// Its sender is one you deal with (`dealt_with`); filled by whoever
     /// reads a rule that asks (`dealt-with`), false until then.
     pub dealt: bool,
+    /// The open tasks a rule made for a payment its sender had refused, by
+    /// UID (`engine::Engine::sender_tasks`); filled by whoever reads a rule
+    /// that asks (`refused-payment`), empty until then.
+    pub refused: Vec<String>,
 }
 
 impl Seen<'_> {
@@ -87,7 +91,7 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
     };
     let money = kinds.iter().any(|k| matches!(*k, "payment-received" | "payment-made" | "order" | "bill" | "refund"));
     let amount = money.then(|| crate::payments::detect(words, &judged.card)).flatten().and_then(|p| p.amount).map(|a| format!("{:.2}", a.money.cents() as f64 / 100.0));
-    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), letters: Vec::new(), amount, moments: Vec::new(), dealt: false }
+    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), letters: Vec::new(), amount, moments: Vec::new(), dealt: false, refused: Vec::new() }
 }
 
 /// Whether the sender of a message the Porch judged is one you deal with
@@ -296,6 +300,8 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
         ("for-letter", "missing") => seen.letters.is_empty(),
         ("dealt-with", "exists") => seen.dealt,
         ("dealt-with", "missing") => !seen.dealt,
+        ("refused-payment", "exists") => !seen.refused.is_empty(),
+        ("refused-payment", "missing") => seen.refused.is_empty(),
         ("amount", test) => {
             let (Some(amount), Some(limit)) = (seen.amount.as_deref().and_then(|a| a.parse::<f64>().ok()), values.first().and_then(|v| v.replace(',', ".").parse::<f64>().ok())) else { return false };
             if test == "above" { amount > limit } else { amount < limit }

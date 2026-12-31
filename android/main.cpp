@@ -64,6 +64,9 @@ extern "C" char *sioul_time_action(const void *hours, const char *action);
 // A button of the needs' card, or the alarm's « Je me lève » (crates/sioul-app/src/neednote.rs):
 // the card shown next, as JSON, also given back to sioul_string_free.
 extern "C" char *sioul_need_action(const void *hours, const char *action);
+// A list card of the home screen (crates/sioul-app/src/listcard.rs): JSON asked and
+// answered, also given back to sioul_string_free.
+extern "C" char *sioul_list_card(const void *hours, const char *question);
 // The alarm at waking's coming rings (crates/sioul-app/src/wake.rs), in the
 // phone's zone, as JSON; also given back to sioul_string_free.
 extern "C" char *sioul_wake_next(const void *hours, const char *zone, bool fetch);
@@ -1130,6 +1133,14 @@ extern "C" bool sioul_android_need_note(const char *json)
 extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_NeedNote_nativeAction(JNIEnv *env, jclass, jlong hours, jstring action)
 {
     return answered(env, sioul_need_action(handle(hours), utf8(env, action).constData()));
+}
+
+// HomeCardList.java's side: a box ticked on a list card, what one shows, once
+// DoseAlarms loaded and started Sioul's library; on a thread of Java's (files,
+// and the sharing after a tick: never Android's main thread).
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_HomeCardList_nativeAsk(JNIEnv *env, jclass, jlong hours, jstring question)
+{
+    return answered(env, sioul_list_card(handle(hours), utf8(env, question).constData()));
 }
 
 // TimeReceiver.java's side: a button of the time running, after DoseAlarms

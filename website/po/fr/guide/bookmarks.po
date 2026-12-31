@@ -45,8 +45,8 @@ msgstr "Protégé par défaut"
 
 #. item
 #: docs/guide/bookmarks.md:17
-msgid "Everything lives in Sioul's sealed store on your computer, as clients' files do: the bookmarks, their folders, their files and every capture are sealed with the store's key ([Sharing](sharing.md), [Privacy and security](privacy-security.md)). There is no server of Sioul's, and bookmarks do not travel to your other devices yet."
-msgstr "Tout vit dans le coffre scellé de Sioul sur votre ordinateur, comme les dossiers des clients : les signets, leurs dossiers, leurs fichiers et chaque capture sont scellés avec la clé du coffre ([Partage](sharing.md), [Vie privée et sécurité](privacy-security.md)). Il n’y a pas de serveur de Sioul, et les signets ne voyagent pas encore vers vos autres appareils."
+msgid "Everything lives in Sioul's sealed store on your computer, as clients' files do: the bookmarks, their folders, their files and every capture are sealed with the store's key ([Sharing](sharing.md), [Privacy and security](privacy-security.md)). There is no server of Sioul's. They reach your other computers through [the sharing](sharing.md#what-travels-from-this-device), sealed there too, once Sioul is up to date on every device."
+msgstr "Tout vit dans le coffre scellé de Sioul sur votre ordinateur, comme les dossiers des clients : les signets, leurs dossiers, leurs fichiers et chaque capture sont scellés avec la clé du coffre ([Partage](sharing.md), [Vie privée et sécurité](privacy-security.md)). Il n’y a aucun serveur de Sioul. Ils rejoignent vos autres ordinateurs par [le partage](sharing.md#what-travels-from-this-device), scellés là aussi, une fois Sioul à jour sur tous vos appareils."
 
 #. item
 #: docs/guide/bookmarks.md:18
@@ -297,6 +297,12 @@ msgid "On your other devices"
 msgstr "Sur vos autres appareils"
 
 #. cell
+#: docs/guide/bookmarks.md:88
+msgctxt "column: Sioul"
+msgid "partly⁴"
+msgstr "en partie⁴"
+
+#. cell
 #: docs/guide/bookmarks.md:89
 msgid "Browser extensions"
 msgstr "Des extensions de navigateur"
@@ -318,8 +324,8 @@ msgstr "Le HTML de l’article peut garder un tableau ; son texte brut, non."
 
 #. item
 #: docs/guide/bookmarks.md:94
-msgid "Not yet: the sharing of bookmarks between your devices comes next."
-msgstr "Pas encore : le partage des signets entre vos appareils vient ensuite."
+msgid "On your other computers, sealed; a phone has no Bookmarks page yet."
+msgstr "Sur vos autres ordinateurs, scellés ; un téléphone n’a pas encore de page Signets."
 
 #. item
 #: docs/guide/bookmarks.md:95
@@ -487,6 +493,9 @@ msgstr "**Trouver la page suivante.** Dans le HTML capturé : un lien `rel=\"n
 #: docs/guide/bookmarks.md:125
 msgid "**The command line.** `sioul bookmarks list [--folder F] [--category C] [--words W]`, `sioul bookmarks show <id> [--capture last] [--pages 1-10] [--cursor N]`, `sioul bookmarks find <words>`, `sioul bookmarks import <file>`, `sioul bookmarks export <folder>`; `--json` for data."
 msgstr "**La ligne de commande.** `sioul bookmarks list [--folder F] [--category C] [--words W]`, `sioul bookmarks show <id> [--capture last] [--pages 1-10] [--cursor N]`, `sioul bookmarks find <mots>`, `sioul bookmarks import <fichier>`, `sioul bookmarks export <dossier>` ; `--json` pour les données."
+
+#~ msgid "Not yet: the sharing of bookmarks between your devices comes next."
+#~ msgstr "Pas encore : le partage des signets entre vos appareils vient ensuite."
 
 #~ msgid "**Add a bookmark**: **A web address** or **A file** (a PDF stays a PDF, and its text is read on your computer), its title (the page's or the file's name when left empty), its folder (\"Health/Hosts\"), categories separated by commas. **Capture it now**, ticked for an address, opens the page and captures it once it has loaded."
 #~ msgstr "**Ajouter un signet** : **Une adresse web** ou **Un fichier** (un PDF reste un PDF, et son texte est lu sur votre ordinateur), son titre (celui de la page ou le nom du fichier s’il reste vide), son dossier (« Santé/Hébergeurs »), des catégories séparées par des virgules. **La capturer maintenant**, coché pour une adresse, ouvre la page et la capture une fois chargée."

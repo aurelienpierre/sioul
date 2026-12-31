@@ -5632,6 +5632,8 @@ share-part-projects = Projets et argent
 share-part-projects-carries = Les propres listes de Sioul : les projets et leurs routes de courriels, les budgets, les comptes et mouvements bancaires, les contrats, les fiches des clients et, une fois sorties du dossier de notes, les listes des papiers et des courriers.
 share-part-clients = Dossiers des clients
 share-part-clients-carries = Vos clients, leurs dossiers et leurs fiches, et ce qui les lie à vos autres affaires : scellés. Qui transporte votre dossier de partage (votre Nextcloud, un hébergeur, un NAS, Syncthing entre vos appareils) voit combien de fichiers, leurs tailles et quand ils changent, jamais un nom ni un mot. Là où vous exercez, la loi peut demander que qui héberge des données de santé soit certifié, même scellées : en France, c’est le cas (CSP art. L. 1111-8 ; l’Agence du numérique en santé, 21 avril 2026 : « le chiffrement n’a pas d’impact sur l’obligation de certification »). Un serveur que vous possédez et faites tourner vous-même n’est pas un hébergement par un tiers, et n’en demande aucune. C’est à vous d’en juger. Vos clients ne voyagent qu’entre les appareils dont les fichiers sont scellés : un téléphone n’en garde aucun tant que ses propres fichiers ne le sont pas. Désactivé sur un appareil : ses clients y restent, et une facture pour eux ne peut être faite que là. Une pièce jointe de plus de 64 Mo reste sur son appareil.
+share-part-bookmarks = Signets
+share-part-bookmarks-carries = Vos signets, leurs dossiers, les fichiers gardés et les pages capturées : scellés. Ils commencent à voyager quand Sioul est à jour sur tous vos appareils. Un site capturé peut peser des centaines de mégaoctets, dans votre dossier de partage aussi. Un téléphone n’a pas encore de page pour eux : rien n’y arrive tant que vous n’activez pas ceci.
 share-part-lists = Listes gardées ici
 share-part-lists-carries = Les agendas et contacts gardés sur cet appareil seulement.
 share-part-notes = Notes
@@ -13207,6 +13209,8 @@ rules-param-budget = Le budget
 rules-param-direction = Entrée ou sortie
 rules-param-amount = Le montant
 rules-param-label = Son libellé
+rules-param-one-per-sender = Une tâche par expéditeur, tant qu’elle est ouverte
+rules-param-refused-payment = La tâche du paiement que son expéditeur avait refusé
 rules-param-propose = Le proposer parmi les courriels d’argent, pour que vous l’ajoutiez
 rules-param-preset = Le prévisionnel qu’il représente
 rules-param-level = Comment
@@ -13550,6 +13554,7 @@ rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
 rule-preset-name-call-closes-task = Un appel clôt sa tâche
 rule-preset-name-payment-refused-task = Un paiement refusé à refaire
+rule-preset-name-payment-through-closes-task = Un paiement passé clôt sa tâche
 rule-preset-name-send-closes-task = L’envoi clôt sa tâche
 rule-preset-name-sign-in-joins-code = Un avis de connexion rejoint son code
 rule-preset-name-site-notice-folds = Les avis d’un site, regroupés
@@ -14272,7 +14277,8 @@ rules-call-said-is-missed = Appel manqué de { $who }
 rules-call-said-is-answered = Appel avec { $who }
 rules-call-said-voicemail = Message vocal de { $who }
 rules-call-said-ends = Appel avec { $who }
-rule-preset-payment-refused-task = Quand un courriel dit qu’un paiement a été refusé, une tâche pour payer de nouveau en est faite, pour le jour ouvré suivant.
+rule-preset-payment-refused-task = Quand un courriel dit qu’un paiement a été refusé, une tâche pour payer de nouveau en est faite, pour le jour ouvré suivant. Tant que cette tâche est ouverte, les avis suivants du même expéditeur y sont liés et n’en font pas d’autre.
+rule-preset-payment-through-closes-task = Quand un courriel dit qu’un paiement est passé, la tâche faite pour un paiement que son expéditeur avait refusé est faite.
 rule-preset-send-closes-task = Quand vous envoyez un courriel écrit depuis une tâche, cette tâche est faite.
 rule-preset-sign-in-joins-code = Quand un courriel dit que quelqu’un s’est connecté à votre compte, il est rangé avec le code que son expéditeur a envoyé juste avant, qui seul s’affiche sur le Porche.
 rule-preset-site-notice-folds = Quand un courriel dit que quelque chose vous attend sur l’un de vos sites, il est replié sur le Porche, une ligne par site.
@@ -14293,6 +14299,11 @@ rules-field-message-for-task = s’il a été écrit depuis une tâche
 rule-if-message-for-task = { $test ->
         [missing] qui n’a pas été écrit depuis une tâche
        *[exists] écrit depuis une tâche
+    }
+rules-field-message-refused-payment = si son expéditeur avait refusé un paiement
+rule-if-message-refused-payment = { $test ->
+        [missing] d’un expéditeur sans paiement refusé à refaire
+       *[exists] d’un expéditeur dont un paiement refusé est encore une tâche
     }
 rules-field-message-dealt-with = si vous traitez avec son expéditeur
 rule-if-message-dealt-with = { $test ->
@@ -15328,6 +15339,8 @@ rule-act-step = { $wrote ->
         [no] { $Subject } : son étape était déjà là.
        *[yes] { $Subject } : une étape ajoutée.
     }
+rule-act-task-joined = { $Subject } : lié à la tâche déjà faite pour son expéditeur.
+rule-act-paid-closed = { $Subject } : la tâche du paiement refusé avant est faite.
 rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
 rule-act-followed = { $wrote ->
         [no] { $Subject } est déplacé : ce qui le suit y était déjà.
@@ -17770,3 +17783,17 @@ smime-imported = Gardé : { $names }
 smime-import-nothing = Aucun certificat pour le courriel dans ce fichier.
 smime-is-authority = Une autorité que vous avez choisi de reconnaître
 trust-origin-author-smime = Auteur confirmé (certificat S/MIME)
+
+# La carte liste sur l'écran d'accueil d'un téléphone : une note ou la liste d'une tâche, cochée là (listcard.rs, HomeCardList.java).
+list-card-choose = Touchez pour choisir une note ou une tâche.
+list-card-choose-title = Ce que montre cette carte
+list-card-search = Rechercher
+list-card-none = Rien à ce nom.
+list-card-a-task = Tâche
+list-card-empty = Rien n’y est encore écrit.
+list-card-more = La suite est dans Sioul.
+list-card-gone = Cette note n’est plus là. Touchez pour en choisir une autre.
+list-card-gone-task = Cette tâche n’est plus là. Touchez pour en choisir une autre.
+list-card-changed = Cette liste a changé ailleurs : la voici telle qu’elle est.
+list-card-put = Mettre sur l’écran d’accueil
+list-card-asked = Votre écran d’accueil vous demande où la mettre.

@@ -648,12 +648,53 @@ pub const HEALTH_SUPPLIES_READS: &str = "health-supplies";
 /// What a device's entry says once its Sioul reads them (`devices::Entry::reads["health-supplies"]`).
 pub const HEALTH_SUPPLIES_SHARED: u32 = 1;
 
+/// The folders of the bookmarks (`sioul_core::bookmarks`, `folders.toml`):
+/// each folder an entry by its path, so that one made on each of two devices
+/// keeps both, and one taken out is taken out everywhere.
+static BOOKMARK_FOLDERS_RULES: Rules = Rules { keyed: &[keyed("folder", &["path"])], whole: &[], local: &[], next: None };
+
+/// The part "Bookmarks" (docs/bookmarks.md, "Between devices"): its id, one
+/// switch in Settings ▸ Sharing, on by default on a computer and off on a
+/// phone, which has no page for them yet (`shared_by_default`).
+pub const BOOKMARKS_PART: &str = "bookmarks";
+
+/// The bookmarks' folders, in the sealed store.
+pub const BOOKMARK_FOLDERS: &str = "data/bookmarks/folders.toml";
+
+/// The bookmarks, their files and their captures, each file whole and
+/// sealed apart (`Shape::Files`, as the clients' files), read and written
+/// through the store's door on each device: a bookmark changed on two
+/// devices keeps the later, the other among the earlier versions; a page
+/// captured is written once and travels once.
+pub const BOOKMARKS_STORE: &str = "files/bookmarks/";
+
+/// Left out of `BOOKMARKS_STORE`, at its top: the folders, a store of their own.
+const NOT_BOOKMARKS: &[&str] = &["folders.toml"];
+
+/// Their name in a device's entry (`devices::Entry::reads`): the folders and the bookmarks, one gate.
+pub const BOOKMARKS_READS: &str = "bookmarks";
+
+/// What a device's entry says once its Sioul reads them (`devices::Entry::reads["bookmarks"]`).
+pub const BOOKMARKS_SHARED: u32 = 1;
+
+/// Whether this store is the bookmarks' and may not travel from here: their
+/// folder is not sealed here (a phone in clear keeps none), as
+/// `client_files_here` says of the clients' files.
+fn bookmarks_in_clear(store: &Store) -> bool {
+    matches!(store.name.as_str(), BOOKMARK_FOLDERS | BOOKMARKS_STORE) && !crate::files::is_sealed(&store.path)
+}
+
 /// What this build reads of the stores behind the one gate (`all_read`) that
 /// the medicines brought: said in this device's own entry (`devices::Entry::reads`)
 /// by whoever writes it, beside the others it says there.
 pub fn medicines_read(reads: &mut BTreeMap<String, u32>) {
     reads.insert(MEDICINE_EXTRAS_READS.to_string(), MEDICINE_EXTRAS_SHARED);
     reads.insert(HEALTH_SUPPLIES_READS.to_string(), HEALTH_SUPPLIES_SHARED);
+}
+
+/// This build reads the bookmarks and their folders: said in this device's own entry.
+pub fn bookmarks_read(reads: &mut BTreeMap<String, u32>) {
+    reads.insert(BOOKMARKS_READS.to_string(), BOOKMARKS_SHARED);
 }
 
 /// Whether store `store` travels at `level`: at least one other device
@@ -1411,9 +1452,9 @@ fn old_scans_taken_out(stores: &[Store], memory: &Memory) -> Vec<(String, String
 /// (docs/database.md, "Parts"): settings and accounts, senders, the calls
 /// your phones screened, the messages from your phones' notifications, the
 /// spam filter's table and label logs, health, time, drafts and invoices,
-/// projects and money, clients' files, lists kept here, notes, papers.
+/// projects and money, clients' files, bookmarks, lists kept here, notes, papers.
 /// (texts: the part "texts", SMS phase b, after the phone's messages.)
-pub const PARTS: [&str; 14] = ["settings", "senders", "calls", sioul_core::phonemsgs::PART, sioul_core::texts::PART, "spam", "health", "time", "drafts", "projects", CLIENT_FILES_PART, "lists", "notes", "papers"];
+pub const PARTS: [&str; 15] = ["settings", "senders", "calls", sioul_core::phonemsgs::PART, sioul_core::texts::PART, "spam", "health", "time", "drafts", "projects", CLIENT_FILES_PART, BOOKMARKS_PART, "lists", "notes", "papers"];
 
 /// Stores an older Sioul shared and this one no longer has: a Garmin
 /// watch's days and the memory of its offers, taken out on 8 October 2026
@@ -1539,6 +1580,8 @@ pub fn shared_by_default(part: &str, config: &Config) -> bool {
         sioul_core::phonemsgs::PART => false,
         // texts: read and sent through your phone, once you say so on each device.
         sioul_core::texts::PART => false,
+        // Bookmarks: their captures are heavy, and a phone has no page to show them on yet.
+        BOOKMARKS_PART => !cfg!(target_os = "android"),
         // Clients' files: on like every part, since an invoice needs its client on every device.
         _ => true,
     }
@@ -1961,6 +2004,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // through the store's door on a device whose files are sealed; once every device knows
         // them (`client_files_shared`), and only where they are sealed (`client_files_here`).
         folder(CLIENT_FILES_PART, CLIENT_FILES_STORE, d.join(sioul_core::clients::record::FOLDER_NAME), Shape::Files, &[]),
+        // The bookmarks, their folders apart (docs/bookmarks.md, "Between devices"): as the clients'
+        // files, once every device reads them (`BOOKMARKS_READS`), and only where they are sealed.
+        file(BOOKMARKS_PART, BOOKMARK_FOLDERS, d.join("bookmarks").join("folders.toml"), Shape::Toml(&BOOKMARK_FOLDERS_RULES)),
+        folder(BOOKMARKS_PART, BOOKMARKS_STORE, d.join("bookmarks"), Shape::Files, NOT_BOOKMARKS),
     ];
     // Once this device's lists left the notes folder (docs/notes-folder.md,
     // "What lives where"): the same records, each where this device keeps
@@ -4757,6 +4804,11 @@ struct Memory {
     /// reads them (`all_read`), as `gestures_open`. Missing: not yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     health_supplies_open: bool,
+    /// The bookmarks and their folders (`BOOKMARKS_STORE`, `BOOKMARK_FOLDERS`)
+    /// travelled from here once every device said it reads them (`all_read`),
+    /// as `gestures_open`. Missing: not yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    bookmarks_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -5758,14 +5810,20 @@ pub fn space(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str) -> Sp
 /// The parts whose files are sealed apart (`Shape::Files`): what one of their
 /// records names is a sealed file of the folder, the same bytes the same
 /// file whatever the part (`blobs::name`): a note and a paper alike.
-const FILE_PARTS: [&str; 4] = ["spam", "papers", "notes", CLIENT_FILES_PART];
+const FILE_PARTS: [&str; 5] = ["spam", "papers", "notes", CLIENT_FILES_PART, BOOKMARKS_PART];
 
 /// Whether every part whose files are sealed apart is read here
 /// (`FILE_PARTS`), so that a sealed content none of their records names is
-/// known to be unused: the clients' files only once they travel
-/// (`Memory::client_files_open`), since before it no record names one.
+/// known to be unused: the clients' files and the bookmarks only once they
+/// travel (`Memory::client_files_open`, `Memory::bookmarks_open`), since
+/// before it no record names one.
 fn every_file_part(stores: &[Store], memory: &Memory) -> bool {
-    FILE_PARTS.iter().filter(|part| **part != CLIENT_FILES_PART || memory.client_files_open).all(|part| stores.iter().any(|s| s.part == *part && matches!(s.shape, Shape::Files)))
+    let travels = |part: &str| match part {
+        CLIENT_FILES_PART => memory.client_files_open,
+        BOOKMARKS_PART => memory.bookmarks_open,
+        _ => true,
+    };
+    FILE_PARTS.iter().filter(|part| travels(part)).all(|part| stores.iter().any(|s| s.part == *part && matches!(s.shape, Shape::Files)))
 }
 
 /// The others' contents of notes and papers that stopped being current in
@@ -9128,6 +9186,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if health_supplies && !memory.health_supplies_open && all_read(sharing, &memory, now_ms, HEALTH_SUPPLIES_READS, HEALTH_SUPPLIES_SHARED) {
         memory.health_supplies_open = true;
     }
+    // On whether this device shares them or not, as the clients' files: a part off here (a
+    // phone's) still says that a sealed content may be one of theirs (`every_file_part`).
+    if !memory.bookmarks_open && all_read(sharing, &memory, now_ms, BOOKMARKS_READS, BOOKMARKS_SHARED) {
+        memory.bookmarks_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -9159,6 +9222,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == GESTURES && !memory.gestures_open)
             || (s.name == MEDICINE_EXTRAS && !memory.medicine_extras_open)
             || ((s.name == HEALTH_SUPPLIES || s.name == HEALTH_SUPPLY_MOVES) && !memory.health_supplies_open)
+            || (s.part == BOOKMARKS_PART && (!memory.bookmarks_open || bookmarks_in_clear(s)))
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
@@ -17611,7 +17675,7 @@ mod tests {
         let parts = |stores: &[Store]| stores.iter().map(|s| s.part).collect::<BTreeSet<_>>();
         // A device that never chose: what was shared before parts had switches, and
         // clients' files, on like every part since an invoice needs its client everywhere.
-        assert_eq!(parts(&stores(&config, &roots)), ["calls", "clients", "drafts", "health", "lists", "senders", "settings", "spam", "time"].into());
+        assert_eq!(parts(&stores(&config, &roots)), ["bookmarks", "calls", "clients", "drafts", "health", "lists", "senders", "settings", "spam", "time"].into());
         let old = Config { share_projects: true, ..config.clone() };
         assert!(parts(&stores(&old, &roots)).contains("projects"), "projects as the old setting said");
         // Its own choices, kept in its own file, never in a shared one.

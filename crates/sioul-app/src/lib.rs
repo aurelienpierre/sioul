@@ -204,6 +204,7 @@ mod health;
 mod sleepnoted;
 mod foryou;
 mod homecard;
+mod listcard;
 mod invoices;
 mod issues;
 mod hours;

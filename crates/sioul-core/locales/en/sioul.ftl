@@ -5606,6 +5606,8 @@ share-part-projects = Projects and money
 share-part-projects-carries = Sioul's own lists: projects and their mail routes, budgets, bank accounts and movements, contracts, client profiles, and, once they left the notes folder, the lists of papers and letters.
 share-part-clients = Clients' files
 share-part-clients-carries = Your clients, their files and records, and what ties them to your other things: sealed. Whoever carries your sharing folder (your Nextcloud, a provider, a NAS, Syncthing between your devices) sees how many files, their sizes and when they change, never a name or a word. Where you work, the law may ask that whoever hosts health data be certified, even sealed: in France it does (CSP art. L. 1111-8; the health ministry's digital agency, 21 April 2026: encryption does not lift the duty of certification). A server you own and run yourself is not hosting by someone else, and needs none. It is yours to judge. Your clients travel only between devices whose files are sealed: a phone keeps none until its own files are sealed. Off on a device: its clients stay there, and an invoice for them can be made only there. An attachment over 64 MB stays on its device.
+share-part-bookmarks = Bookmarks
+share-part-bookmarks-carries = Your bookmarks, their folders, the files you kept and the pages you captured: sealed. They start travelling once Sioul is up to date on every device. A captured website can weigh hundreds of megabytes, in your sharing folder too. A phone has no page for them yet: nothing of them comes there unless you switch this on.
 share-part-lists = Lists kept here
 share-part-lists-carries = Calendars and contacts kept on this device only.
 share-part-notes = Notes
@@ -12713,6 +12715,8 @@ rules-param-budget = The budget
 rules-param-direction = In or out
 rules-param-amount = The amount
 rules-param-label = Its label
+rules-param-one-per-sender = One task per sender, while it is open
+rules-param-refused-payment = The task of the payment its sender had refused
 rules-param-propose = Propose it among the money mail, for you to add
 rules-param-preset = The preset it stands for
 rules-param-level = How
@@ -13056,6 +13060,7 @@ rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
 rule-preset-name-call-closes-task = A call closes its task
 rule-preset-name-payment-refused-task = A refused payment to make again
+rule-preset-name-payment-through-closes-task = A payment that goes through closes its task
 rule-preset-name-send-closes-task = Sending closes its task
 rule-preset-name-sign-in-joins-code = A sign-in notice joins its code
 rule-preset-name-site-notice-folds = A site's notices, folded
@@ -13778,7 +13783,8 @@ rules-call-said-is-missed = Missed call from { $who }
 rules-call-said-is-answered = Call with { $who }
 rules-call-said-voicemail = Voicemail from { $who }
 rules-call-said-ends = Call with { $who }
-rule-preset-payment-refused-task = When a message says a payment was refused, a task to pay again is made from it, due the next business day.
+rule-preset-payment-refused-task = When a message says a payment was refused, a task to pay again is made from it, due the next business day. While that task is open, the same sender's next notices are tied to it and make no other.
+rule-preset-payment-through-closes-task = When a message says a payment went through, the task made for a payment its sender had refused is done.
 rule-preset-send-closes-task = When you send a message written from a task, that task is done.
 rule-preset-sign-in-joins-code = When a message says someone signed in to your account, it is filed with the code its sender sent just before, which shows alone on the Porch.
 rule-preset-site-notice-folds = When a message says something waits for you on one of your sites, it is folded into one row per site on the Porch.
@@ -13799,6 +13805,11 @@ rules-field-message-for-task = whether it was written from a task
 rule-if-message-for-task = { $test ->
         [missing] not written from a task
        *[exists] written from a task
+    }
+rules-field-message-refused-payment = whether its sender had refused a payment
+rule-if-message-refused-payment = { $test ->
+        [missing] from a sender with no refused payment to pay again
+       *[exists] from a sender whose refused payment is still a task
     }
 rules-field-message-dealt-with = whether you deal with its sender
 rule-if-message-dealt-with = { $test ->
@@ -14838,6 +14849,8 @@ rule-act-step = { $wrote ->
         [no] { $Subject }: its step was there already.
        *[yes] { $Subject }: a step added.
     }
+rule-act-task-joined = { $Subject }: tied to the task made for its sender already.
+rule-act-paid-closed = { $Subject }: the task for the payment refused before is done.
 rule-act-whole-done = { $Subject } is done too: its last step is done.
 rule-act-followed = { $wrote ->
         [no] { $Subject } moved: what follows it was there already.
@@ -17273,3 +17286,17 @@ smime-imported = Kept: { $names }
 smime-import-nothing = No certificate for e-mail in this file.
 smime-is-authority = An authority you chose to recognise
 trust-origin-author-smime = Author confirmed (S/MIME certificate)
+
+# The list card on a phone's home screen: a note or a task's checklist, ticked there (listcard.rs, HomeCardList.java).
+list-card-choose = Tap to choose a note or a task.
+list-card-choose-title = What this card shows
+list-card-search = Search
+list-card-none = Nothing by that name.
+list-card-a-task = Task
+list-card-empty = Nothing written in it yet.
+list-card-more = The rest is in Sioul.
+list-card-gone = This note isn’t there any more. Tap to choose another.
+list-card-gone-task = This task isn’t there any more. Tap to choose another.
+list-card-changed = This list changed elsewhere: here it is as it is now.
+list-card-put = Put on the home screen
+list-card-asked = Your home screen is asking where to put it.

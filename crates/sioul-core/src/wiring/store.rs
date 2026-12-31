@@ -1006,6 +1006,12 @@ impl Rule {
         if !declare::by_engine(&self.then.kind, &self.then.action) {
             return Some("rules-problem-screening");
         }
+        // The task of a refused payment is the arrival pass's to find: neither what the fetch does with a message,
+        // nor another object, has one (phase 37).
+        let refused = self.when.conditions.iter().any(|c| c.field == "refused-payment") || self.then.with.contains_key("refused-payment");
+        if refused && ((self.when.kind.as_str(), self.when.event.as_str()) != ("message", "arrives") || declare::at_fetch(&self.then.kind, &self.then.action)) {
+            return Some("rules-problem-pair");
+        }
         // A call's task after a message, a task from a model after a call: nothing to act on.
         if !declare::follows(&self.when.kind, &self.when.event, &self.then.kind, &self.then.action) {
             return Some("rules-problem-pair");
@@ -1067,6 +1073,10 @@ impl Rule {
         // A movement proposed rather than planned: a Sioul of phase 9 would write its line.
         if declare::proposes(&self.then.kind, &self.then.action, &self.then.with) {
             needs = needs.max(declare::PROPOSES);
+        }
+        // One task per sender, or the task of its refused payment: a Sioul of phase 36 would make a second, or close another.
+        if self.then.kind == "task" && ["one-per-sender", "refused-payment"].iter().any(|key| self.then.with.contains_key(*key)) {
+            needs = needs.max(declare::PAID_AFTER);
         }
         // A task's date following its appointment's day: a Sioul of phase 10 knows no such parameter.
         if (self.then.kind.as_str(), self.then.action.as_str()) == ("task", "set-date") && self.then.with.contains_key("day") {

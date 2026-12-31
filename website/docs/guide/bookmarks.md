@@ -14,7 +14,7 @@ On computers only.
 
 ## Protected by default {#what-is-protected}
 
-- Everything lives in Sioul's sealed store on your computer, as clients' files do: the bookmarks, their folders, their files and every capture are sealed with the store's key ([Sharing](sharing.md), [Privacy and security](privacy-security.md)). There is no server of Sioul's, and bookmarks do not travel to your other devices yet.
+- Everything lives in Sioul's sealed store on your computer, as clients' files do: the bookmarks, their folders, their files and every capture are sealed with the store's key ([Sharing](sharing.md), [Privacy and security](privacy-security.md)). There is no server of Sioul's. They reach your other computers through [the sharing](sharing.md#what-travels-from-this-device), sealed there too, once Sioul is up to date on every device.
 - **Write them out…** writes every bookmark in clear into a folder you choose, when you ask: the folders as real folders, each file, each capture, and `bookmarks.html`, which any browser can import. Nothing else is ever written in clear.
 - A capture is made in the view you see, with the same web profile as your [sites](sites.md): a page you signed in to is signed in here. A capture made in the sign-in of one of your pinned sites is kept from AI agents until you open it (below).
 
@@ -85,13 +85,13 @@ As of December 2026, from Nextcloud Bookmarks' own repository and documentation.
 | Tables kept as tables in the text | ✓ | partly³ |
 | Read by your AI agent | ✓ | ✗ |
 | Sharing bookmarks with other people, public links | ✗ | ✓ |
-| On your other devices | ✗⁴ | ✓⁵ |
+| On your other devices | partly⁴ | ✓⁵ |
 | Browser extensions | ✗ | ✓⁵ |
 
 1. The article's text, as Mozilla's Readability (PHP port) finds it, kept by the server.
 2. The server fetches each page itself, with a plain request and no script run; nobody is there to pass a check.
 3. The article's HTML may keep a table; its plain text does not.
-4. Not yet: the sharing of bookmarks between your devices comes next.
+4. On your other computers, sealed; a phone has no Bookmarks page yet.
 5. Through clients made by others: browser extensions such as Floccus, apps for Android and iOS.
 
 **For technical readers**

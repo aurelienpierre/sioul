@@ -355,6 +355,7 @@ fn part_words(part: &str) -> (String, String) {
         "drafts" => (text("share-part-drafts"), text("share-part-drafts-carries")),
         "projects" => (text("share-part-projects"), text("share-part-projects-carries")),
         sioul_sync::share::CLIENT_FILES_PART => (text("share-part-clients"), text("share-part-clients-carries")),
+        sioul_sync::share::BOOKMARKS_PART => (text("share-part-bookmarks"), text("share-part-bookmarks-carries")),
         "lists" => (text("share-part-lists"), text("share-part-lists-carries")),
         "notes" => (text("share-part-notes"), text("share-part-notes-carries")),
         "papers" => (text("share-part-papers"), text("share-part-papers-carries")),

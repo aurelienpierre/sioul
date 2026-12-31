@@ -235,6 +235,9 @@
 #   those the process holds open (CardPress.kind, CardPress.Working); read
 #   from the sources, no press's action sent to a receiver, the manifest's
 #   service, and the calls' press said on the card before its step.
+# - ListCardCheck: the list card on the home screen (HomeCardList): its rows
+#   and their boxes, one flipped while Rust writes it, where a tap opens
+#   Sioul, what its chooser finds;
 # - TimeCardCheck: the time running's card (TimeNote.Card.of): running, its
 #   task, a chronometer, Pause then Stop; paused, Go on then Stop, no
 #   chronometer; gone on "", left on a note that does not read; each button a
@@ -270,7 +273,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 src="$root/android/package/src"
-checks=(HoursCheck DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck MainThreadCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck)
+checks=(HoursCheck DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck MainThreadCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck ListCardCheck)
 json_url=https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
 json_sha256=3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 

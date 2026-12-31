@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Sioul's list card (HomeCardList.java): one note or one task's checklist,
+     about three cells by three, resizable down to its title; what it shows is
+     chosen as it is placed, and again from the launcher. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.aurelienpierre.sioul.HomeCardListChooser"
+    android:description="@string/sioul_home_card_list_description"
+    android:initialLayout="@layout/sioul_home_card_list"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

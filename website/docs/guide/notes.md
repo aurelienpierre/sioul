@@ -68,6 +68,8 @@ A note changed on another device, come through the sharing, shows at once, as th
 
 A note's checklist (`- [ ] Bring the green folder`, `- [x] Call the office`) shows as boxes while you read it: a tap on a box, or anywhere on its item's words, ticks it or takes the tick away, without switching to Edit; a link inside the item still opens. Only that box's character changes in the file; the status line says so, with **Undo**. If the note changed in another app or on another device since it was shown, the tick is not written: the status line says so, and the note shows as it is now. A box written inside a block of code stays as it was written.
 
+**A list on the phone's home screen.** On Android, the card **Sioul — List** shows one note, or one task's checklist, and ticks it: your errands, without opening Sioul. Place it from the home screen (a long press, **Widgets**, **Sioul**) and choose what it shows, or press **Put on the home screen** in a note's menu on the Notes page (a long press on the note). A tap anywhere on an item ticks it or takes the tick away, in the note itself; two quick taps leave it as it was and open the note at that line, and so does one tap on the title or on a line without a box. If the list changed elsewhere meanwhile, nothing is ticked: the card shows the list as it is now, and says so. You can place several cards, each with its own list.
+
 A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the note (under it on a narrow screen), under **Lines not ticked**, one click from becoming a task: **Make it a task**. The task stays tied to its note.
 
 ## New notes

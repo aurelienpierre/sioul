@@ -1863,6 +1863,11 @@ pub mod qobject {
         #[qinvokable]
         fn tick_note(self: Pin<&mut Sioul>, path: &QString, line: i32, state: &QString, stamp: &QString) -> QString;
 
+        /// "Put on the home screen" on a phone (`listcard::pin`): the launcher asked to place a
+        /// card showing `key` ("note/<path>", "task/<uid>"); "" asks only whether it can.
+        #[qinvokable]
+        fn pin_list(self: &Sioul, key: &QString) -> bool;
+
         /// A new note in the notes folder, linking `links` (a JSON list); returns its path.
         #[qinvokable]
         fn create_note(self: Pin<&mut Sioul>, title: &QString, links: &QString) -> QString;
@@ -11026,6 +11031,10 @@ impl qobject::Sioul {
     fn tick_note(self: Pin<&mut Self>, path: &QString, line: i32, state: &QString, stamp: &QString) -> QString {
         let Ok(line) = usize::try_from(line) else { return QString::from(&serde_json::json!({ "problem": tr().text("note-tick-changed", None), "stamp": "" }).to_string()) };
         QString::from(&work::tick_note(&self.qt_thread(), &self.shared(), &path.to_string(), line, &state.to_string(), &stamp.to_string()))
+    }
+
+    fn pin_list(&self, key: &QString) -> bool {
+        crate::listcard::pin(&key.to_string())
     }
 
     fn create_note(self: Pin<&mut Self>, title: &QString, links: &QString) -> QString {

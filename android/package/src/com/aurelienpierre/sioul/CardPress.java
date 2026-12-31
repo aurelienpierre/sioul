@@ -4,6 +4,7 @@
 package com.aurelienpierre.sioul;
 
 import android.app.Service;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.IBinder;
@@ -15,7 +16,8 @@ import android.util.Log;
  * the alarm at waking (WakeRinger), "Let everything through" of the
  * background service's card (StepService), Pause, Go on and Stop of the time
  * running (TimeNote), Copy of a code (Notices), the needs' card's statements
- * (NeedNote) and the waking's « Je me lève », which stops the ring first.
+ * (NeedNote) and the waking's « Je me lève », which stops the ring first; and
+ * a row tapped on a list card of the home screen (HomeCardList).
  *
  * Started by the press itself (PendingIntent.getService), never sent as a
  * broadcast. Android hands one process its broadcasts one at a time, each
@@ -45,13 +47,15 @@ public final class CardPress extends Service
     static final String TIME = "time";
     static final String COPY = "copy";
     static final String NEED = "need";
+    static final String LIST = "list";
 
     private final Working working = new Working();
 
     /**
      * What a press asks, by its intent's action: the ringer's Stop or 10 min
      * later ({@link #WAKE}), "Let everything through" ({@link #THROUGH}), the
-     * time running's buttons ({@link #TIME}), Copy ({@link #COPY}); "" for
+     * time running's buttons ({@link #TIME}), Copy ({@link #COPY}), a list
+     * card's row ({@link #LIST}); "" for
      * any other, which does nothing. Pure: android/jvm-checks/CardPressCheck.java.
      */
     static String kind(String action)
@@ -70,6 +74,9 @@ public final class CardPress extends Service
         // The needs' card's statements (NeedNote), and the alarm screen's « Je me lève » after its ring stopped.
         if (!NeedNote.word(action).isEmpty() || NeedNote.KEPT.equals(action))
             return NEED;
+        // A list card's rows on the home screen, and one placed from Sioul (HomeCardList).
+        if (HomeCardList.TAP.equals(action) || HomeCardList.PINNED.equals(action))
+            return LIST;
         return "";
     }
 
@@ -121,6 +128,20 @@ public final class CardPress extends Service
             final String key = intent.getStringExtra(NeedNote.KEY);
             final long at = intent.getLongExtra(NeedNote.AT, 0);
             later("need", () -> NeedReceiver.act(app, word, key == null ? "" : key, at));
+            break;
+        }
+        case LIST: {
+            if (HomeCardList.TAP.equals(action)) {
+                HomeCardList.tapped(app, intent, this::done);
+                break;
+            }
+            // Placed from Sioul: the card's number, filled in by Android, given what it shows.
+            final int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            final String shows = intent.getStringExtra(HomeCardList.KEY);
+            later("list card", () -> {
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID && shows != null)
+                    HomeCardList.show(app, id, shows);
+            });
             break;
         }
         default:

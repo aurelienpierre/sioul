@@ -258,19 +258,107 @@ fn an_older_device_holds_the_part_shut_and_a_device_in_clear_never_takes_it() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// Bookmarks are not shared yet (docs/bookmarks.md): no part of the
-/// sharing, every part on, carries `data/bookmarks/` by accident, neither a
-/// store under it nor a folder store above it; a store's own files
-/// (`data/sealed`) are never a store of the sharing either.
+/// A device's sealed entry saying whether its Sioul reads the bookmarks.
+fn says_bookmarks(c: &Computer, folder: &Path, key: &[u8; 32], reads: bool) {
+    crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder, key)), |e| {
+        if reads {
+            bookmarks_read(&mut e.reads);
+        } else {
+            e.reads.remove(BOOKMARKS_READS);
+        }
+    })
+    .unwrap();
+}
+
+/// The bookmarks travel once every device reads them (docs/bookmarks.md,
+/// "Between devices"): the bookmarks, their folders, a file kept and its
+/// text reach the other computer, sealed on both disks and in the folder; a
+/// folder made on each at once keeps both; a change comes back and a removal
+/// takes out everywhere; an older Sioul meets none of it, and a device in
+/// clear takes nothing in.
 #[test]
-fn no_part_carries_bookmarks_yet() {
+fn bookmarks_travel_sealed_once_every_device_reads_them() {
+    use sioul_core::bookmarks::{self, Edit, New};
+    let base = scratch("bookmarks-travel");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, laptop, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "laptop"), Computer::new(&base, "phone"));
+    let (_desk_mount, desk_door) = sealed(&base, "desk", 9);
+    let (_laptop_mount, laptop_door) = sealed(&base, "laptop", 10);
+    let notes = base.join("notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    for c in [&desk, &laptop, &phone] {
+        says_every_store(c, &folder, &key);
+        says_bookmarks(c, &folder, &key, true);
+    }
+    says_bookmarks(&laptop, &folder, &key, false);
+    let rounds = |mut now: i64, n: usize| {
+        for _ in 0..n {
+            for c in [&desk, &laptop, &phone] {
+                let outcome = exchange_in(c, &folder, &key, now, &notes);
+                assert_eq!((outcome.pending, outcome.problems.len()), (0, 0), "{outcome:?}");
+                now += MINUTE;
+            }
+        }
+        now
+    };
+    let mark = bookmarks::add(&desk_door, New { title: "Zoning handbook".into(), address: Some("https://example.org/zoning".into()), folder: "Town/Rules".into(), ..New::default() }).unwrap();
+    let capture = |name: &str| format!("{}/captures/{}/20261231T080000/{name}", bookmarks::FOLDER, mark.id);
+    let page = "A captured page of rules.".repeat(400);
+    desk_door.write(&capture("001.md"), page.as_bytes(), sioul_core::clients::door::Expect::Absent).unwrap();
+    bookmarks::add_folder(&desk_door, "Empty here").unwrap();
+
+    // The laptop's Sioul does not read them: nothing leaves the desk.
+    let now = rounds(NOW, 3);
+    assert!(bookmarks::list(&laptop_door).unwrap().bookmarks.is_empty());
+    assert!(!Memory::load(&laptop.memory, &laptop.id).entries.keys().any(|k| k.contains("bookmarks/")), "nothing of a bookmark reached it");
+
+    // Updated: the bookmark, its capture and the folders come.
+    says_bookmarks(&laptop, &folder, &key, true);
+    let now = rounds(now, 3);
+    let there = bookmarks::list(&laptop_door).unwrap();
+    assert_eq!((there.bookmarks.clone(), there.unread), (vec![mark.clone()], 0));
+    assert_eq!(there.folders, ["Empty here", "Town", "Town/Rules"]);
+    assert_eq!(laptop_door.read(&capture("001.md")).unwrap().unwrap().bytes, page.as_bytes());
+    // Sealed everywhere, and nothing on the device in clear.
+    let words = ["Zoning handbook", "captured page of rules", "Empty here", mark.id.as_str()];
+    for dir in [base.join("desk"), base.join("laptop"), base.join("phone"), folder.clone()] {
+        assert_eq!(says_any(&dir, &words), None, "a bookmark's words in clear under {}", dir.display());
+    }
+    assert!(!phone.path("data/bookmarks").exists(), "a device in clear keeps none");
+
+    // A folder made on each before either exchanges: both stay on both.
+    bookmarks::add_folder(&desk_door, "Made on the desk").unwrap();
+    bookmarks::add_folder(&laptop_door, "Made on the laptop").unwrap();
+    bookmarks::change(&laptop_door, &mark.id, Edit { note: Some("Chapter 3".into()), ..Edit::default() }).unwrap();
+    let now = rounds(now, 3);
+    for door in [&desk_door, &laptop_door] {
+        let listed = bookmarks::list(door).unwrap();
+        assert_eq!(listed.folders, ["Empty here", "Made on the desk", "Made on the laptop", "Town", "Town/Rules"]);
+        assert_eq!(listed.bookmarks[0].note, "Chapter 3");
+    }
+
+    // Taken out on one, gone on the other, its capture with it; the folder too.
+    bookmarks::remove(&laptop_door, &mark.id).unwrap();
+    bookmarks::remove_folder(&laptop_door, "Empty here", false).unwrap();
+    rounds(now, 3);
+    let listed = bookmarks::list(&desk_door).unwrap();
+    assert!(listed.bookmarks.is_empty() && !listed.folders.contains(&"Empty here".to_string()), "{listed:?}");
+    assert!(desk_door.read(&capture("001.md")).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The part « bookmarks » alone carries `data/bookmarks/`: off, no store of
+/// the sharing lies there nor above it.
+#[test]
+fn only_their_part_carries_the_bookmarks() {
     let base = std::env::temp_dir().join(format!("sioul-share-bookmarks-{}", std::process::id()));
     let roots = Roots { config: base.join("config"), data: base.join("data"), state: base.join("state") };
     let bookmarks = roots.data.join("bookmarks");
     let config = sioul_core::config::Config::default();
-    for store in stores_of(&config, &roots, &|_| true) {
+    for store in stores_of(&config, &roots, &|part| part != BOOKMARKS_PART) {
         assert!(!store.path.starts_with(&bookmarks), "{} carries {}", store.name, store.path.display());
         assert!(!(store.folder && bookmarks.starts_with(&store.path)), "{} carries the folder above bookmarks", store.name);
-        assert!(!store.name.contains("bookmark"), "{}", store.name);
     }
+    assert_eq!(stores_of(&config, &roots, &|part| part == BOOKMARKS_PART).iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), [BOOKMARK_FOLDERS, BOOKMARKS_STORE]);
 }

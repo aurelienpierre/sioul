@@ -202,6 +202,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.reads.insert(sioul_sync::share::GESTURES_READS.to_string(), sioul_sync::share::GESTURES_SHARED);
         // It reads the medicines' settings and the health supplies: they travel once every device says so.
         sioul_sync::share::medicines_read(&mut entry.reads);
+        // It reads the bookmarks: they travel once every device says so.
+        sioul_sync::share::bookmarks_read(&mut entry.reads);
         // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
         entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

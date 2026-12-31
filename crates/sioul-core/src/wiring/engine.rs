@@ -1108,8 +1108,15 @@ impl<'a> Engine<'a> {
         let moments = if rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "moment")) { crate::wiring::fetch::moments_now(&self.config, &self.now) } else { Vec::new() };
         // Whom you deal with, gathered only when a rule asks.
         let needs_dealings = rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "dealt-with"));
+        // The task of a payment its sender had refused, looked for only when a rule asks.
+        let needs_refused = rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "refused-payment") || r.then.with.contains_key("refused-payment"));
         let rules: Vec<(&Rule, String)> = rules.iter().map(|r| (*r, same(r))).collect();
         let now = self.now.timestamp().as_second();
+        // In the order they came, so that what one follows (a payment through, after the refused one) is there first.
+        let mut judged: Vec<&Triaged> = judged.iter().collect();
+        if mode != Mode::Preview {
+            judged.sort_by_cached_key(|t| arrived_at(&t.card));
+        }
         for t in judged {
             let Some((_, address)) = routetasks::message_of(&t.card) else { continue };
             let yours = t.card.from_address.as_deref().is_some_and(|from| self.own.iter().any(|own| own.eq_ignore_ascii_case(from.trim())));
@@ -1134,6 +1141,9 @@ impl<'a> Engine<'a> {
             let mut seen = message::seen(t, &self.senders, self.store.as_ref(), &self.words, topic);
             seen.moments = moments.clone();
             seen.dealt = needs_dealings && message::dealt_with(t, &self.senders, self.dealings());
+            if needs_refused && !sent {
+                seen.refused = self.refused_payment(&pass.work, &seen, arrived);
+            }
             let sent_for = |kind: links::Kind| pass.work.ties.links.iter().filter(|e| e.how == SENT_FOR && e.from == address && links::kind_of(&e.to) == kind).map(|e| e.to.clone()).collect::<Vec<_>>();
             seen.tasks = sent_for(links::Kind::Task);
             seen.letters = if sent { sent_for(links::Kind::Letter) } else { Vec::new() };
@@ -1204,6 +1214,46 @@ impl<'a> Engine<'a> {
         Ok(vec![Doing { act: Act { act: "topic".into(), result: topic, wrote: true, ..base }, topic: Some(line), ..Doing::default() }])
     }
 
+    /// Who sent a message, as the record of acts names them (`Act::sender`):
+    /// a digest of their organisation's domain, or of their address at a
+    /// domain millions share; none for a sender nothing proves.
+    fn sender_named(&self, seen: &Seen) -> Option<String> {
+        seen.sender().and_then(|from| crate::spam::vouched::sender_key(&self.words, &from)).map(|who| crate::wiring::fetch::sender_key(&who))
+    }
+
+    /// The open tasks `rule` made, one per sender, for `sender` (as
+    /// `sender_named`), the first made first: those the record of acts names,
+    /// and those another device made from a message this one joined (the same
+    /// UID, `task_uid`). A task done, set aside or gone is none of them.
+    fn sender_tasks(&self, work: &Work, rule: &str, sender: &str) -> Vec<(String, crate::tasks::Task)> {
+        let mut uids: Vec<String> = Vec::new();
+        for act in self.acts.all.iter().chain(&work.records).filter(|a| a.rule == rule && a.sender == sender && matches!(a.act.as_str(), "task" | "task-joined")) {
+            for uid in [links::id_of(&act.result), task_uid(rule, &act.object)] {
+                if !uids.contains(&uid) {
+                    uids.push(uid);
+                }
+            }
+        }
+        let open = |uid: &String| {
+            let (_, path) = self.task_path(uid)?;
+            crate::files::read_to_string(&path).ok().and_then(|text| crate::tasks::task_of_text(&text, &self.zone)).filter(|t| matches!(t.status, crate::tasks::Status::NeedsAction | crate::tasks::Status::InProcess))
+        };
+        uids.into_iter().filter_map(|uid| open(&uid).map(|task| (uid, task))).collect()
+    }
+
+    /// The tasks made for a payment the sender of a message had refused, that
+    /// this message may close (`message/refused-payment`): still open, made
+    /// for a message that came before it, and never closed by a rule already
+    /// (one you opened again is yours to close).
+    fn refused_payment(&self, work: &Work, seen: &Seen, arrived: Option<i64>) -> Vec<String> {
+        let Some((sender, arrived)) = self.sender_named(seen).zip(arrived) else { return Vec::new() };
+        let closed = |uid: &str| {
+            let task = links::task_uri(uid);
+            self.acts.all.iter().chain(&work.records).any(|a| a.act == "paid-closed" && a.result == task)
+        };
+        self.sender_tasks(work, &format!("preset:{}", declare::PAYMENT_REFUSED), &sender).into_iter().filter(|(uid, task)| task.created <= arrived && !closed(uid)).map(|(uid, _)| uid).collect()
+    }
+
     /// Make a task from a model: in the model's list (else the usual one),
     /// in the project the rule names, else its object's; its UID from the
     /// rule and the object, its stamps from the moment it happened, so that
@@ -1243,6 +1293,16 @@ impl<'a> Engine<'a> {
             return Err("rules-refused-read-only");
         }
         let object = crate::wiring::objects::base_of(&c.base.object).to_string();
+        // One per sender: while a task of this rule is open for who sent this, the message is tied to it, and makes none.
+        let sender = matches!(rule.then.with.get("one-per-sender"), Some(Param::Flag(true))).then(|| c.subject.seen().and_then(|seen| self.sender_named(seen))).flatten().unwrap_or_default();
+        if !sender.is_empty()
+            && let Some((uid, _)) = self.sender_tasks(c.work, &rule.id, &sender).into_iter().find(|(uid, _)| *uid != task_uid(&rule.id, &c.base.object))
+        {
+            let edge = Edge { from: links::task_uri(&uid), to: object, how: MADE.into() };
+            let there = c.work.ties.links.contains(&edge) || c.work.new_ties.contains(&edge);
+            let act = Act { act: "task-joined".into(), result: edge.from.clone(), wrote: !there, sender, ..c.base.clone() };
+            return Ok(vec![Doing { act, ties: if there { Vec::new() } else { vec![edge] }, ..Doing::default() }]);
+        }
         // A route's task converted into a rule keeps the route's identifier: the route on an older
         // device and the rule here write the same task, once.
         let uid = match (rule.origin.split('/').collect::<Vec<_>>().as_slice(), c.subject.seen()) {
@@ -1257,7 +1317,7 @@ impl<'a> Engine<'a> {
         let stamp = self.stamp(c.at);
         let due = asked.unwrap_or_else(|| self.workdays.date_asked(stamp.date(), days));
         let ties = if tied { Vec::new() } else { vec![Edge { from: task.clone(), to: object.clone(), how: MADE.into() }] };
-        let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), ..c.base.clone() }, ties, ..Doing::default() };
+        let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), sender, ..c.base.clone() }, ties, ..Doing::default() };
         if !found {
             // Its supplies, the person's own in a list someone shares with them (review-2 S6).
             let supplies = crate::supplies::for_list(&model.supplies, &list, &self.own);
@@ -1479,14 +1539,18 @@ impl<'a> Engine<'a> {
     /// its draft was tied to, as Send wrote it (`SENT_FOR`: the sent message
     /// `source` of the task); after a task's last step done, that task itself
     /// (`declare::on_itself`, phase 12: a bigger task closes with its last
-    /// step); after anything else, the tasks tied to it (`links.toml`). Each
+    /// step); with `refused-payment`, those made for a payment the message's
+    /// sender had refused (`refused_payment`); after anything else, the tasks tied to it (`links.toml`). Each
     /// open and in a list you can write, closed once, stamped by the moment
     /// (the last step's own completion for a bigger task, the same on every
     /// device), its Undo opens it again while it is as the rule left it. None
     /// tied: nothing to do (refused, never waiting).
     pub(crate) fn mark_done(&self, c: &mut Call) -> Result<Vec<Doing>, &'static str> {
         let object = crate::wiring::objects::base_of(&c.base.object).to_string();
+        // The tasks of a payment its sender had refused (phase 37), rather than those tied to the message.
+        let paid = matches!(c.rule.then.with.get("refused-payment"), Some(Param::Flag(true)));
         let tied: Vec<String> = match c.subject.seen() {
+            Some(seen) if paid => seen.refused.iter().map(|uid| links::task_uri(uid)).collect(),
             Some(seen) if c.event == "is-sent" => seen.tasks.clone(),
             _ if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") => vec![object.clone()],
             _ => c.work.tied_of(&object, links::Kind::Task).into_iter().filter(|t| *t != object).collect(),
@@ -1529,6 +1593,7 @@ impl<'a> Engine<'a> {
             let name = match (declare::on_itself(c.subject.kind(), c.event, "task", "mark-done"), c.event) {
                 (true, "meal-starts") => "cooked",
                 (true, _) => "whole-done",
+                _ if paid => "paid-closed",
                 _ => "closed",
             };
             let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
@@ -2078,7 +2143,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "waiting", "closed", "whole-done", "prepared", "unprepared", "prepared-again", "way-kept", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "letter-sent", "project-waits", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set", "cooked", "firm", "unfirm", "pay-planned", "pay-followed", "pay-unplanned"];
+pub const TRAVELS: &[&str] = &["done", "waiting", "closed", "whole-done", "prepared", "unprepared", "prepared-again", "way-kept", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "letter-sent", "project-waits", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied", "office-placed", "hours-followed", "place-renewed", "bring-listed", "status-set", "cooked", "firm", "unfirm", "pay-planned", "pay-followed", "pay-unplanned", "paid-closed"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

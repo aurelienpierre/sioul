@@ -639,5 +639,10 @@ Item {
             if (page.visible && JSON.parse(answer || "{}").kind === "bookmark")
                 page.reload()
         }
+        // Your other devices' bookmarks came in.
+        function onSharedIn(stores) {
+            if (page.visible && stores.indexOf("bookmarks/") >= 0)
+                page.reload()
+        }
     }
 }

@@ -43,6 +43,7 @@ public final class HoursCheck
         { "DoseAlarms", "nativeZone", "sioul_dose_zone" },
         { "TimeNote", "nativeAction", "sioul_time_action" },
         { "NeedNote", "nativeAction", "sioul_need_action" },
+        { "HomeCardList", "nativeAsk", "sioul_list_card" },
         { "WakeAlarms", "nativeNext", "sioul_wake_next" },
         { "EventAlarms", "nativeDecide", "sioul_event_decide" },
         { "EventAlarms", "nativeComing", "sioul_event_coming" },

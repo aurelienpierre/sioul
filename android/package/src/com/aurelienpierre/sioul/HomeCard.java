@@ -48,22 +48,23 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * tap opens Sioul: as by its icon on the card itself and on the weather; on
  * a code, a dose, a call, the Porch; on a reminder, what it is about; on the
  * step, Now; in a list, the Porch, a message on it, the Agenda or an event in
- * it (HomeCardOpener). No button does anything else. This class draws all three.
+ * it (HomeCardOpener). No button does anything else. This class draws all three,
+ * and has the list card (HomeCardList) draw itself.
  */
 public class HomeCard extends AppWidgetProvider
 {
     static final String DRAW = "com.aurelienpierre.sioul.action.HOME_CARD";
-    /** What a card shows: everything, its messages alone, its events alone. */
-    static final String ALL = "all", MAIL = "mail", AGENDA = "agenda";
+    /** What a card shows: everything, its messages alone, its events alone, a note or a task's list (HomeCardList). */
+    static final String ALL = "all", MAIL = "mail", AGENDA = "agenda", LIST = "list";
     /** The card as Rust wrote it last, among Java's sealed files (Kept; homecard.rs hands it at each change). */
     static final String FILE = "home-card.json";
     /** A tap on the card, kept sealed for the window (homecard.rs's `opened` takes it through Kept). */
     static final String OPENED = "home-card-opened";
     /** A tap's address: {@code "sioul-card:porch"}, {@code "sioul-card:mail/<its file>"}… */
     static final String SCHEME = "sioul-card";
-    /** The three kinds of cards, by their providers. */
-    private static final Class<?>[] PROVIDERS = { HomeCard.class, HomeCardMail.class, HomeCardAgenda.class };
-    private static final String[] KINDS = { ALL, MAIL, AGENDA };
+    /** The kinds of cards, by their providers. */
+    private static final Class<?>[] PROVIDERS = { HomeCard.class, HomeCardMail.class, HomeCardAgenda.class, HomeCardList.class };
+    private static final String[] KINDS = { ALL, MAIL, AGENDA, LIST };
 
     /** What this card shows; the mail and agenda cards say theirs. */
     String kind()
@@ -178,6 +179,11 @@ public class HomeCard extends AppWidgetProvider
     @SuppressWarnings("deprecation") // notifyAppWidgetViewDataChanged: a list's factory, the only way before Android 12.
     private static void draw(Context context, AppWidgetManager manager, int[] ids, String kind)
     {
+        // A list card: from its own file, changed by what it shows alone, never by the time.
+        if (LIST.equals(kind)) {
+            HomeCardList.draw(context, manager, ids);
+            return;
+        }
         long now = System.currentTimeMillis();
         JSONObject card = read(context);
         HomeCardToday.Lines lines = HomeCardToday.Lines.of(card, now);
@@ -295,8 +301,9 @@ public class HomeCard extends AppWidgetProvider
     /**
      * A tap kept for Rust (homecard.rs, `opened`), which takes it when the
      * window comes up: {"open": "porch" | "now" | "mail" | "agenda" | "event"
-     * | "reminder", "uid" (a step's), "key" (a message's or an event's file, a
-     * reminder's address: "sioul:task/…"), "at"}. Nothing read nor written
+     * | "reminder" | "list", "uid" (a step's), "key" (a message's or an event's
+     * file, a reminder's address: "sioul:task/…", what a list card shows:
+     * "note/…", "task/…"), "line" (a list card's), "at"}. Nothing read nor written
      * on the caller's thread (Android's main thread): the tap is handed to
      * Kept, which writes it on a thread of its own ({@link Kept#writeTextSoon}).
      */
@@ -308,7 +315,19 @@ public class HomeCard extends AppWidgetProvider
         String where = address.getSchemeSpecificPart();
         if (where == null)
             where = "";
+        JSONObject tap = tap(where, System.currentTimeMillis());
+        if (tap == null)
+            return;
+        // Written on a thread of its own: Rust's reading in this process has it at once (Kept's « soon »).
+        if (!Kept.writeTextSoon(context, OPENED, tap.toString()))
+            Log.w(DoseAlarms.TAG, "Home card: the tap could not be kept.");
+    }
+
+    /** A tap's address as Rust reads it, tapped at `at` (Unix ms). Pure: ListCardCheck. */
+    static JSONObject tap(String where, long at)
+    {
         String open = "porch", uid = "", key = "";
+        int line = -1;
         if (where.startsWith("now")) {
             open = "now";
             uid = where.startsWith("now/") ? where.substring(4) : "";
@@ -323,19 +342,29 @@ public class HomeCard extends AppWidgetProvider
             key = where.substring(9);
         } else if (where.equals("agenda")) {
             open = "agenda";
+        } else if (where.startsWith("list/") && where.indexOf('/', 5) > 0) {
+            // HomeCardList.address: its line, then what the card shows.
+            open = "list";
+            int end = where.indexOf('/', 5);
+            key = where.substring(end + 1);
+            try {
+                line = Integer.parseInt(where.substring(5, end));
+            } catch (NumberFormatException e) {
+                line = -1;
+            }
         }
         JSONObject tap = new JSONObject();
         try {
             tap.put("open", open);
             tap.put("uid", uid);
             tap.put("key", key);
-            tap.put("at", System.currentTimeMillis());
+            if (open.equals("list"))
+                tap.put("line", line);
+            tap.put("at", at);
         } catch (JSONException e) {
-            return;
+            return null;
         }
-        // Written on a thread of its own: Rust's reading in this process has it at once (Kept's « soon »).
-        if (!Kept.writeTextSoon(context, OPENED, tap.toString()))
-            Log.w(DoseAlarms.TAG, "Home card: the tap could not be kept.");
+        return tap;
     }
 
     // ---------------------------------------------------------------- drawn again

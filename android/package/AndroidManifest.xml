@@ -294,6 +294,31 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/sioul_home_card_agenda_info" />
         </receiver>
+        <!-- The list card: a note or a task's checklist, ticked there
+             (HomeCardList.java), and what it shows, chosen as it is placed
+             (HomeCardListChooser.java), started by the system for the launcher. -->
+        <receiver
+            android:name="com.aurelienpierre.sioul.HomeCardList"
+            android:label="@string/sioul_home_card_list_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sioul_home_card_list_info" />
+        </receiver>
+        <activity
+            android:name="com.aurelienpierre.sioul.HomeCardListChooser"
+            android:label="@string/sioul_home_card_list_label"
+            android:theme="@style/sioul_home_card_chooser"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- The rows of the cards' lists, the Porch's latest messages and the
              coming events (HomeCardService.java, HomeCardRows.java): bound by
              the system's widget service alone (its permission). -->
