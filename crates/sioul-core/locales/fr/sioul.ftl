@@ -12722,6 +12722,8 @@ supplies-counted = Compté
 supplies-not-counted = Pas encore comptés
 supplies-row-written = { $name } : c’est écrit.
 supplies-row-taken-back = { $name } : remis comme avant.
+supplies-row-partly-back = { $name } : remis comme avant, sauf ce qui a encore changé depuis.
+supplies-row-take-back = Remettre comme avant
 supplies-none-now = Aucun article pour ce à quoi sert ce moment.
 supplies-elsewhere = { $n ->
     [one] Un autre pour d’autres moments, dans Tous les articles.

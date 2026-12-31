@@ -1511,20 +1511,21 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
 /// `count` the number typed in « Compté » ("" for none: a supply not counted stays as it
 /// was); `id` "" for the last row, which makes a supply with its first count. One order of
 /// the forms' thread, one change with one « Annuler », which takes the row back. The window
-/// told by `thing_written` with `token`: {kind, id, row, problem}.
+/// told by `thing_written` with `token`: {kind, id, row, problem, done}, `done` what
+/// `take_row_back` takes to put the row back as it was.
 pub(crate) fn change_row(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String, fields: String, count: String) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
         "formwrites",
         Box::new(move || {
-            let (written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| row(&qt, &shared, &id, &fields, &count))).unwrap_or_else(|_| Err(broke())) {
-                Ok(written) => (written, String::new()),
-                Err(problem) => (id.clone(), problem),
+            let (written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| row(&qt, &shared, &token, &id, &fields, &count))).unwrap_or_else(|_| Err(broke())) {
+                Ok(done) => (done, String::new()),
+                Err(problem) => (Value::Null, problem),
             };
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = json!({ "kind": "supply", "id": written, "row": true, "problem": problem }).to_string();
+            let answer = json!({ "kind": "supply", "id": written["id"].as_str().unwrap_or(&id), "row": true, "problem": problem, "done": written }).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
         }),
     );
@@ -1545,35 +1546,56 @@ pub(crate) fn row_values(id: &str, sent: &Value) -> Result<Map<String, Value>, S
     Ok(values)
 }
 
-/// `change_row`'s work: the row written, its Undo offered; the supply's id.
-fn row(qt: &QtThread, shared: &Arc<Shared>, id: &str, fields: &str, count: &str) -> Result<String, String> {
+/// `change_row`'s work: the row written, its Undo offered; what it did (`row_written`), its
+/// order's `token` in it.
+fn row(qt: &QtThread, shared: &Arc<Shared>, token: &str, id: &str, fields: &str, count: &str) -> Result<Value, String> {
     let sent: Value = serde_json::from_str(fields).unwrap_or_default();
     let values = row_values(id, &sent)?;
-    let done = crate::supplies::row_written(id, &values, count)?;
+    let mut done = crate::supplies::row_written(id, &values, count)?;
+    done["token"] = json!(token);
     // A count may make a supply low, or no longer: its task to resupply follows the plan.
     if !count.trim().is_empty() {
         crate::work::show_work(qt, shared);
     }
-    let written = done["id"].as_str().unwrap_or_default().to_string();
-    let name = done["name"].as_str().unwrap_or_default().to_string();
-    let line = say("supplies-row-written", &[("name", name.clone())]);
+    let line = say("supplies-row-written", &[("name", done["name"].as_str().unwrap_or_default().to_string())]);
+    let what = done.clone();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Taken back by the forms' thread, in order with its other writes (the Undo's own worker hands it there).
-        let (done, name) = (done.clone(), name.clone());
-        let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
-        queue.put(
-            "formwrites",
-            Box::new(move || {
-                let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::supplies::row_taken_back(&done))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
-                set_status(&qt2, if problem.is_empty() { say("supplies-row-taken-back", &[("name", name)]) } else { problem.clone() });
-                crate::work::show_work(&qt2, &shared2);
-                let answer = json!({ "kind": "supply", "id": done["id"], "row": true, "problem": problem }).to_string();
-                let _ = qt2.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
-            }),
-        );
+        row_back(qt, shared, what.clone());
         String::new()
     });
-    Ok(written)
+    Ok(done)
+}
+
+/// ↶ at the end of a row of the inventory: what its order did (`done`, its answer's) put back,
+/// as « Annuler » does, for as long as the inventory is shown.
+pub(crate) fn take_row_back(qt: &QtThread, shared: &Arc<Shared>, done: &str) {
+    match serde_json::from_str::<Value>(done) {
+        Ok(done) if done["id"].as_str().is_some_and(|id| !id.is_empty()) => row_back(qt, shared, done),
+        _ => set_status(qt, tr().text("thing-gone", None)),
+    }
+}
+
+/// A row put back by the forms' thread; told by `thing_written` without a token: {kind, id,
+/// row, taken: its order's token, problem}.
+fn row_back(qt: &QtThread, shared: &Arc<Shared>, done: Value) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let name = done["name"].as_str().unwrap_or_default().to_string();
+            let back = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::supplies::row_taken_back(&done))).unwrap_or_else(|_| Err(broke()));
+            let (line, problem) = match back {
+                Ok(true) => (say("supplies-row-taken-back", &[("name", name)]), String::new()),
+                Ok(false) => (say("supplies-row-partly-back", &[("name", name)]), String::new()),
+                Err(problem) => (problem.clone(), problem),
+            };
+            set_status(&qt, line);
+            crate::work::show_work(&qt, &shared);
+            let answer = json!({ "kind": "supply", "id": done["id"], "row": true, "taken": done["token"], "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+        }),
+    );
 }
 
 // ---------------------------------------------------------------- removing

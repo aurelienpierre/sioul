@@ -1930,9 +1930,15 @@ pub mod qobject {
         /// One row of the supplies' inventory written (`things::change_row`): the cells changed
         /// (`fields`, JSON {field: value}) and the count typed (`count`, "" for none); `id` ""
         /// makes a supply. By the forms' thread, one change with one « Annuler »; told by
-        /// `thing_written` with `token`: {kind, id, row, problem}.
+        /// `thing_written` with `token`: {kind, id, row, problem, done}.
         #[qinvokable]
         fn change_row(self: &Sioul, token: &QString, id: &QString, fields: &QString, count: &QString);
+
+        /// A row of the inventory put back as it was (`things::take_row_back`): `done`, what the
+        /// answer to its `change_row` said it did, JSON. By the forms' thread; told by
+        /// `thing_written` without a token: {kind, id, row, taken, problem}.
+        #[qinvokable]
+        fn take_row_back(self: &Sioul, done: &QString);
 
         /// A new thing's line read as it is typed, for the types whose line gives fields
         /// (`things::line_read`, a movement's amount and day): {title, fields, shown}, "{}" for
@@ -11117,6 +11123,10 @@ impl qobject::Sioul {
 
     fn change_row(&self, token: &QString, id: &QString, fields: &QString, count: &QString) {
         crate::things::change_row(&self.qt_thread(), &self.shared(), token.to_string(), id.to_string(), fields.to_string(), count.to_string());
+    }
+
+    fn take_row_back(&self, done: &QString) {
+        crate::things::take_row_back(&self.qt_thread(), &self.shared(), &done.to_string());
     }
 
     fn thing_line(&self, kind: &QString, line: &QString) -> QString {

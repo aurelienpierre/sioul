@@ -28,6 +28,10 @@ Item {
         id: mock
 
         property var rows: []
+        property var backs: []
+        function takeRowBack(done) {
+            mock.backs = mock.backs.concat([JSON.parse(done)])
+        }
         // The forms' thread's answer to a row's order (`thing_written`), sent by the tests.
         signal thingWritten(string token, string answer)
         function text(key) { return key }
@@ -69,6 +73,7 @@ Item {
 
         function init() {
             mock.rows = []
+            mock.backs = []
             shell.opened = []
         }
 
@@ -284,6 +289,39 @@ Item {
             compare(find(table, "inventoryCell-new-name").text, "t", "another row's answer changes nothing here")
             mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "t", row: true, problem: "" }))
             compare(find(table, "inventoryCell-new-name").text, "", "made: the last row empty again")
+        }
+
+        // ↶ at a row's end: offered once the row is written, for the latest it wrote first; gone
+        // once put back, by it or by « Annuler »; still there when putting back was refused.
+        function test_a_row_written_is_put_back_from_its_end() {
+            const table = made()
+            const back = () => find(table, "inventoryBack-stamps")
+            verify(!back().enabled, "nothing written, nothing to put back")
+            const written = (n, problem) => {
+                find(table, "inventoryCell-stamps-counted").forceActiveFocus()
+                keyClick(Qt.Key_5)
+                keyClick(Qt.Key_Return)
+                const token = mock.rows[n].token
+                mock.thingWritten(token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: problem, done: problem ? null : { id: "stamps", token: token } }))
+                return token
+            }
+            written(0, "Not taken.")
+            verify(!back().enabled, "refused: nothing written")
+            find(table, "inventoryCell-stamps-counted").clear()
+            const first = written(1, "")
+            const second = written(2, "")
+            verify(back().enabled)
+            verify(!find(table, "inventoryBack-envelopes").enabled, "the other row wrote nothing")
+            mouseClick(back())
+            compare(mock.backs.length, 1)
+            compare(mock.backs[0].token, second, "the latest first")
+            mock.thingWritten("", JSON.stringify({ kind: "supply", id: "stamps", row: true, taken: second, problem: "Not now." }))
+            compare(table.written.stamps.length, 2, "refused: still offered")
+            mock.thingWritten("", JSON.stringify({ kind: "supply", id: "stamps", row: true, taken: second, problem: "" }))
+            mouseClick(back())
+            compare(mock.backs[1].token, first)
+            mock.thingWritten("", JSON.stringify({ kind: "supply", id: "stamps", row: true, taken: first, problem: "" }))
+            verify(!back().enabled, "all put back")
         }
 
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.

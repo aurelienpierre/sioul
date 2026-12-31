@@ -1433,7 +1433,8 @@ fn bring_back_in(root: &std::path::Path, kept: &serde_json::Value) -> Result<Str
 /// One row of the inventory written (« Inventaire »): its fields changed (`fields`, as
 /// their records keep them), and a count typed (`count`, "" for none), written as «
 /// Recompter… » writes it; a new row (`id` "") made with its first count. What it did, for
-/// its Undo (`row_taken_back`): {id, name, made, before: {field: value}, count_line}.
+/// its Undo (`row_taken_back`): {id, name, made, before: {field: value}, after: the same fields
+/// once written, count_line}.
 /// I/O: off the window's thread.
 pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
@@ -1480,41 +1481,78 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         }
         (id.to_string(), false, before, supply.name_shown().to_string())
     };
+    let mut after = serde_json::Map::new();
+    if !before.is_empty() {
+        let now_is = List::load(root)?.get(&id).map(record_of).unwrap_or_default();
+        after = before.keys().map(|f| (f.clone(), now_is[f.as_str()].clone())).collect();
+    }
     let mut count_line = String::new();
     if let Some(quantity) = counted {
         let line = supplies::by_hand(&id, Kind::Count, quantity, now);
         count_line = line.id.clone();
         supplies::record(root, device, &[line], &[])?;
     }
-    Ok(serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "count_line": count_line }))
+    Ok(serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "after": after, "count_line": count_line }))
 }
 
-/// A row of the inventory taken back (its Undo, Ctrl+Z): its count's line out of this
-/// device's file, its fields as they were; a supply the row made, removed (it has no other
-/// history). I/O: off the window's thread.
-pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<(), String> {
+/// A row of the inventory taken back (its Undo, Ctrl+Z, or ↶ at its end, long after): its
+/// count's line out of this device's file, its fields as they were, but those changed again
+/// since; a supply the row made, removed, or archived once it has another history
+/// (`put_away_in`). Whether all of it was put back. I/O: off the window's thread.
+pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<bool, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
     row_taken_back_in(&root, &device(), done)
 }
 
 /// `row_taken_back` in `root`, this device being `device`.
-fn row_taken_back_in(root: &std::path::Path, device: &str, done: &serde_json::Value) -> Result<(), String> {
+fn row_taken_back_in(root: &std::path::Path, device: &str, done: &serde_json::Value) -> Result<bool, String> {
     let id = done["id"].as_str().unwrap_or_default();
     if let Some(line) = done["count_line"].as_str().filter(|l| !l.is_empty()) {
         supplies::unrecord(root, device, line)?;
     }
     if done["made"].as_bool() == Some(true) {
-        return supplies::take_supply(root, id).map(|_| ()).map_err(|refused| refused.sentence(tr()));
+        if List::load(root)?.get(id).is_none() {
+            return Err(say("supplies-gone", &[("what", done["name"].as_str().unwrap_or(id).to_string())]));
+        }
+        return put_away_in(root, device, id).map(|_| true);
     }
-    let mut change = Change::default();
     let before = done["before"].as_object().cloned().unwrap_or_default();
     if before.is_empty() {
-        return Ok(());
+        return Ok(true);
     }
-    for (field, value) in &before {
+    let list = List::load(root)?;
+    let now_is = list.get(id).map(record_of).ok_or_else(|| say("supplies-gone", &[("what", done["name"].as_str().unwrap_or(id).to_string())]))?;
+    let (back, whole) = still_written(&before, &done["after"], &now_is);
+    if back.is_empty() {
+        return Ok(whole);
+    }
+    let mut change = Change::default();
+    for (field, value) in &back {
         set_field(&mut change, field, value)?;
     }
-    supplies::change(root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
+    supplies::change(root, id, &change).map(|_| whole).map_err(|refused| refused.sentence(tr()))
+}
+
+/// What of `before` goes back: each field that still holds what the row wrote (`after`), the
+/// person's own fields one by one; one changed again since stays as it is now. And whether
+/// nothing had changed since.
+fn still_written(before: &serde_json::Map<String, serde_json::Value>, after: &serde_json::Value, now_is: &serde_json::Value) -> (serde_json::Map<String, serde_json::Value>, bool) {
+    let (mut back, mut whole) = (serde_json::Map::new(), true);
+    for (field, was) in before {
+        if let (true, Some(own)) = (field == "fields", was.as_object()) {
+            let same = |key: &String| after[field.as_str()][key.as_str()] == now_is[field.as_str()][key.as_str()];
+            whole &= own.keys().all(same);
+            let kept: serde_json::Map<String, serde_json::Value> = own.iter().filter(|(key, _)| same(key)).map(|(key, value)| (key.clone(), value.clone())).collect();
+            if !kept.is_empty() {
+                back.insert(field.clone(), serde_json::Value::Object(kept));
+            }
+        } else if after[field.as_str()] == now_is[field.as_str()] {
+            back.insert(field.clone(), was.clone());
+        } else {
+            whole = false;
+        }
+    }
+    (back, whole)
 }
 
 /// One line of a task's supplies, as the panel and the status line show it.
@@ -1847,6 +1885,14 @@ mod tests {
         assert_eq!(typed["before"]["fields"], serde_json::json!({ "colour": "" }), "what had no value, as an empty text");
         row_taken_back_in(&root, "dev-a", &typed).unwrap();
         assert!(stamps().fields.is_empty(), "taken back: no value again");
+        // Taken back long after (↶ at the row's end): what changed again since stays.
+        let both: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "unit": "roll", "note": "Dry", "fields": { "colour": "blue", "size": "A4" } })).unwrap();
+        let late = row_written_in(&root, "dev-a", 1_260, "stamps", &both, "7").unwrap();
+        let since: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "note": "Very dry", "fields": { "size": "A3" } })).unwrap();
+        row_written_in(&root, "dev-a", 1_270, "stamps", &since, "").unwrap();
+        assert!(!row_taken_back_in(&root, "dev-a", &late).unwrap(), "said: not all of it");
+        assert_eq!((stamps().unit, stamps().note, stock("stamps")), ("sheet".to_string(), "Very dry".to_string(), Qty::ZERO));
+        assert_eq!((stamps().fields.get("colour"), stamps().fields.get("size").and_then(toml::Value::as_str)), (None, Some("A3")));
         assert_eq!(fields_before(&serde_json::json!({ "size": "A5" }), &serde_json::json!({ "size": "A4", "colour": "red" })), serde_json::json!({ "size": "A5", "colour": "" }));
         let card = made_in(&root, "dev-a", 1_300, &serde_json::json!({ "name": "Tape", "category": ["Post"], "stock": 3.0 })).unwrap();
         assert_eq!((List::load(&root).unwrap().get(&card).map(|s| s.category.clone()), stock(&card)), (Some("Post".to_string()), Qty::parse("3").unwrap()), "its first count is a count");

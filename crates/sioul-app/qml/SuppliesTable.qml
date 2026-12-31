@@ -11,7 +11,8 @@
 // « Compté » its first count, its category and unit those of the row above
 // until others are typed. One row is one change, written by the cards' own
 // thread (`changeRow`), said in the status line with « Annuler » (Ctrl+Z),
-// which takes the row back. On a phone the cells are stacked, two by two.
+// which takes the row back; past its seconds, ↶ at the row's end does, for as
+// long as the table is shown. On a phone the cells are stacked, two by two.
 //
 // Keys, no letter among them: Tab and Shift+Tab the next cell and the one
 // before; ↑ ↓ the row above or under in the same column; Enter writes the
@@ -97,6 +98,9 @@ ColumnLayout {
     // written, it is the row's own (typed again since, `edited`, it waits for Enter). A reload
     // drops nothing (R36-4).
     property var pending: ({})
+    // What each row written since the table is shown did, by its supply's id, the latest last:
+    // {id: [done]} (`thingWritten`'s `done`). ↶ at its end puts the latest back.
+    property var written: ({})
     // The cell with the caret, {key, field, at}: given back to it when the rows are made anew,
     // forgotten once the caret leaves the table.
     property var caret: ({})
@@ -162,17 +166,22 @@ ColumnLayout {
     // A row's own answer (`thingWritten`, by its token): refused, its typing stays to send again;
     // written, it is the row's now, unless typed again since, which waits for Enter.
     function answered(token, answer) {
-        if (!token)
-            return
-        const key = Object.keys(table.pending).find(k => table.pending[k].token === token)
-        if (key === undefined)
-            return
         let said = {}
         try {
             said = JSON.parse(answer || "{}")
         } catch (e) {
             said = {}
         }
+        // A row put back, by ↶ or by « Annuler »: no longer offered.
+        if (!token && said.taken)
+            table.keepWritten(said.id, (table.written[said.id] || []).filter(d => d.token !== said.taken || (said.problem || "") !== ""))
+        if (!token)
+            return
+        const key = Object.keys(table.pending).find(k => table.pending[k].token === token)
+        if (key === undefined)
+            return
+        if ((said.problem || "") === "" && said.done && said.done.id)
+            table.keepWritten(said.done.id, (table.written[said.done.id] || []).concat([said.done]))
         const pending = Object.assign({}, table.pending)
         const was = pending[key]
         if ((said.problem || "") !== "" || was.edited)
@@ -188,6 +197,22 @@ ColumnLayout {
         function onThingWritten(token, answer) {
             table.answered(token, answer)
         }
+    }
+
+    function keepWritten(id, list) {
+        const written = Object.assign({}, table.written)
+        if (list.length > 0)
+            written[id] = list
+        else
+            delete written[id]
+        table.written = written
+    }
+
+    // ↶ at a row's end: the latest it wrote put back as it was.
+    function takeBack(row) {
+        const list = table.written[row.id] || []
+        if (list.length > 0)
+            table.sioul.takeRowBack(JSON.stringify(list[list.length - 1]))
     }
 
     // The caret left the table (another control, another page): no cell takes it back.
@@ -323,7 +348,7 @@ ColumnLayout {
             }
         }
         Item {
-            Layout.preferredWidth: 36
+            Layout.preferredWidth: 76
         }
     }
 
@@ -479,17 +504,41 @@ ColumnLayout {
                     }
                 }
             }
-            // Its card beside the page, every field ready: a round action.
-            Button {
-                objectName: "inventoryOpen-" + (line.row.id || "new")
+            // Its two round actions, their room kept when one has nothing to do: ↶ what the row
+            // wrote put back, then its card beside the page, every field ready.
+            RowLayout {
                 visible: !line.row.fresh
-                Layout.preferredWidth: 36
+                Layout.fillWidth: false
+                Layout.preferredWidth: 76
                 Layout.alignment: Qt.AlignBottom
-                icon.name: "go-next"
-                icon.color: table.theme.text
-                display: AbstractButton.IconOnly
-                Accessible.name: table.sioul.text("thing-all-details") + (line.row.name ? ", " + line.row.name : "")
-                onClicked: table.openCard(line.row)
+                spacing: 4
+
+                Button {
+                    id: back
+
+                    objectName: "inventoryBack-" + (line.row.id || "new")
+                    readonly property bool offered: (table.written[line.row.id] || []).length > 0
+
+                    opacity: back.offered ? 1 : 0
+                    enabled: back.offered
+                    Layout.preferredWidth: 36
+                    icon.name: "edit-undo"
+                    icon.color: table.theme.text
+                    display: AbstractButton.IconOnly
+                    Accessible.name: table.sioul.text("supplies-row-take-back") + (line.row.name ? ", " + line.row.name : "")
+                    ToolTip.visible: back.hovered
+                    ToolTip.text: table.theme.plain(table.sioul.text("supplies-row-take-back"))
+                    onClicked: table.takeBack(line.row)
+                }
+                Button {
+                    objectName: "inventoryOpen-" + (line.row.id || "new")
+                    Layout.preferredWidth: 36
+                    icon.name: "go-next"
+                    icon.color: table.theme.text
+                    display: AbstractButton.IconOnly
+                    Accessible.name: table.sioul.text("thing-all-details") + (line.row.name ? ", " + line.row.name : "")
+                    onClicked: table.openCard(line.row)
+                }
             }
         }
     }
