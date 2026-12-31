@@ -171,8 +171,14 @@ pub fn run_follow_hours(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doin
 
 /// « Non négociable » set on a task tied « Avant » an appointment (phase 29,
 /// preset `preparation-firm`), by `pairs::made_firm`: nothing written on one
-/// marked already, nor on one whose mark the rule set was taken off.
+/// marked already, nor on one whose mark the rule set was taken off. Never on
+/// a task a rule made from a message (the owner's yes of 31 December 2026):
+/// whoever writes to you decides nothing of what cannot wait.
 pub fn run_mark_firm(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let me = objects::base_of(&c.base.object).to_string();
+    if c.work.ties.links.iter().chain(&c.work.new_ties).any(|tie| tie.how == engine::MADE && tie.from == me && links::kind_of(&tie.to) == links::Kind::Mail) {
+        return Ok(Vec::new());
+    }
     edit_tasks(e, c, "firm", &|text, task, now| {
         if !task.status.is_open() || task.after || crate::pairs::appointment_of(task).is_none() {
             return Ok(None);

@@ -1942,8 +1942,8 @@ msgstr "Changé sur deux appareils"
 #. cell
 #: docs/guide/compatibility.md:162
 msgctxt "column: Limits"
-msgid "both versions are kept, one named \"(conflict …)\"; the sync apps' own conflicted copies are never read"
-msgstr "les deux versions sont gardées, l’une nommée « (conflit …) » ; les copies en conflit des applications de synchronisation ne sont jamais lues"
+msgid "a note changed in different places is put together; otherwise both versions are kept, one named \"(conflict …)\"; the sync apps' own conflicted copies are never read"
+msgstr "une note changée à des endroits différents est réunie ; sinon les deux versions sont gardées, l’une nommée « (conflit …) » ; les copies en conflit des applications de synchronisation ne sont jamais lues"
 
 #. heading
 #: docs/guide/compatibility.md:164

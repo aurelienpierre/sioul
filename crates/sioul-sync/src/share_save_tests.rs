@@ -279,7 +279,7 @@ fn a_memory_saved_twice_keeps_what_its_files_part_holds() {
     let desk = Computer::new(&base, "desk");
     let mut memory = Memory::read_all(&desk.memory, &desk.id);
     let key = format!("{FILES}notes/lease.md{SEP}");
-    memory.entries.insert(key.clone(), Known { c: 1, w: desk.id.clone(), h: "a".repeat(64), b: String::new() });
+    memory.entries.insert(key.clone(), Known { c: 1, w: desk.id.clone(), h: "a".repeat(64), b: String::new(), r: Vec::new() });
     memory.save(&desk.memory).unwrap();
     memory.sealed.mine.insert("sealed-a".into(), (NOW, 120));
     memory.save(&desk.memory).unwrap();

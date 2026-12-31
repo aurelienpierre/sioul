@@ -39,6 +39,7 @@ pub mod pager;
 
 use crate::clients::door::{self, Door, Expect};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The logical folder of the store that holds every bookmark.
@@ -509,6 +510,7 @@ pub fn change(door: &dyn Door, id: &str, edit: Edit) -> Result<Bookmark, Error> 
 /// their earlier versions for a while, as every removal).
 pub fn remove(door: &dyn Door, id: &str) -> Result<(), Error> {
     get(door, id)?;
+    say_taken_out(door, &[format!("marks/{id}.toml"), format!("files/{id}/"), format!("captures/{id}/")]);
     for folder in std::iter::once(format!("{FOLDER}/files/{id}")).chain(door.folders(&format!("{FOLDER}/captures/{id}"))?).chain(std::iter::once(format!("{FOLDER}/captures/{id}"))) {
         for path in door.list(&folder)? {
             door.remove(&path)?;
@@ -516,6 +518,43 @@ pub fn remove(door: &dyn Door, id: &str) -> Result<(), Error> {
     }
     door.remove(&mark_path(id))?;
     Ok(())
+}
+
+/// What was taken out on purpose lately, beside the bookmarks and never
+/// shared: the sharing between devices asks before it takes out everywhere a
+/// folder found empty (a disk not mounted), and a bookmark removed, its last
+/// capture or the last bookmark of all, is no such folder.
+pub const TAKEN_OUT: &str = "taken-out.toml";
+/// How long it is kept (seconds), and how many at most: an exchange follows within minutes.
+const TAKEN_OUT_KEPT: i64 = 90 * 86_400;
+const TAKEN_OUT_MOST: usize = 4_000;
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct TakenOut {
+    #[serde(default)]
+    paths: BTreeMap<String, i64>,
+}
+
+/// `paths` ("marks/<id>.toml", "captures/<id>/") noted as taken out on
+/// purpose. A failure stops nothing: the sharing then asks.
+fn say_taken_out(door: &dyn Door, paths: &[String]) {
+    let file = format!("{FOLDER}/{TAKEN_OUT}");
+    let now = jiff::Timestamp::now().as_second();
+    let mut kept: TakenOut = door.read_text(&file).ok().flatten().and_then(|(text, _)| toml::from_str(&text).ok()).unwrap_or_default();
+    kept.paths.retain(|_, at| now - *at < TAKEN_OUT_KEPT);
+    kept.paths.extend(paths.iter().map(|path| (path.clone(), now)));
+    while kept.paths.len() > TAKEN_OUT_MOST {
+        let Some(oldest) = kept.paths.iter().min_by_key(|(_, at)| **at).map(|(path, _)| path.clone()) else { break };
+        kept.paths.remove(&oldest);
+    }
+    if let Ok(text) = toml::to_string(&kept) {
+        let _ = door.write(&file, text.as_bytes(), Expect::Any);
+    }
+}
+
+/// The paths a `TAKEN_OUT` file's text names, from the bookmarks' folder.
+pub fn taken_out(text: &str) -> Vec<String> {
+    toml::from_str::<TakenOut>(text).unwrap_or_default().paths.into_keys().filter(|p| !p.is_empty() && !p.contains("..")).collect()
 }
 
 // ---------------------------------------------------------------- folders

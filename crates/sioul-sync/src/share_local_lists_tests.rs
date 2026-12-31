@@ -98,3 +98,39 @@ fn a_task_added_while_away_is_not_lost_to_a_removal() {
         assert!(!held || shown, "{who}: no item left in a removed list's hidden folder");
     }
 }
+
+/// A calendar or an address book kept on this device only
+/// (`vdir::ALONE`) never enters the sharing: not its items, not its name,
+/// not its state, while one of `LOCAL` beside it travels; each device's own
+/// of the same name stays as it is, and what an older Sioul would still
+/// send of one is never written.
+#[test]
+fn what_is_kept_on_one_device_only_never_travels() {
+    let base = scratch("alone-list");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let alone = format!("data/calendars/local/{}practice", sioul_core::vdir::STAYS_HERE);
+    let state = format!("state/dav/local/calendars/{}practice.toml", sioul_core::vdir::STAYS_HERE);
+    let book = format!("data/contacts/local/{}patients/a.vcf", sioul_core::vdir::STAYS_HERE);
+    desk.write(&state, "components = [\"VTODO\"]\n");
+    desk.write(&format!("{alone}/displayname"), "Practice");
+    desk.write(&format!("{alone}/a.ics"), &task("alone-a", "Someone at two"));
+    desk.write(&book, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:p\r\nFN:Someone\r\nEND:VCARD\r\n");
+    desk.write(STATE, &toml::to_string(&State { components: vec!["VTODO".into()], ..State::default() }).unwrap());
+    desk.write(&format!("{DIR}/a.ics"), &task("chores-a", "Water the plants"));
+    phone.write(&format!("{alone}/b.ics"), &task("alone-b", "Another one"));
+    for round in 0..3 {
+        desk.exchange(&folder, &key, NOW + 2 * round * MINUTE);
+        phone.exchange(&folder, &key, NOW + (2 * round + 1) * MINUTE);
+    }
+    assert!(phone.read(&format!("{DIR}/a.ics")).contains("chores-a"), "the one beside it travels");
+    assert!(!phone.path(&format!("{alone}/a.ics")).exists() && !phone.path(&format!("{alone}/displayname")).exists() && !phone.path(&state).exists() && !phone.path(&book).exists());
+    assert!(!desk.path(&format!("{alone}/b.ics")).exists());
+    assert!(desk.read(&format!("{alone}/a.ics")).contains("alone-a") && phone.read(&format!("{alone}/b.ics")).contains("alone-b"), "each device's own stays");
+    // Taken away here, nothing says so there.
+    std::fs::remove_dir_all(desk.path(&alone)).unwrap();
+    assert_eq!(desk.exchange(&folder, &key, NOW + 8 * MINUTE).sent, 0);
+    phone.exchange(&folder, &key, NOW + 9 * MINUTE);
+    assert!(phone.read(&format!("{alone}/b.ics")).contains("alone-b"));
+}

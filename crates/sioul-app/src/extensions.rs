@@ -1562,7 +1562,7 @@ impl Calendars {
         let id_of = |account: &Value| account["id"].as_str().unwrap_or_default().to_string();
         let mut choices: Vec<Value> = accounts
             .iter()
-            .filter(|account| id_of(account) != sioul_core::vdir::LOCAL)
+            .filter(|account| ![sioul_core::vdir::LOCAL, sioul_core::vdir::ALONE].contains(&id_of(account).as_str()))
             .map(|account| json!({ "choice": format!("new:{}", id_of(account)), "label": say("extension-calendar-new", &[("account", account["name"].as_str().unwrap_or_default().to_string())]), "whose": "", "closed": false, "why": "", "kept": sioul_core::vdir::kept_on_account(&config, &id_of(account), tr()) }))
             .collect();
         let mut closed: Vec<Value> = Vec::new();
@@ -1585,9 +1585,10 @@ impl Calendars {
             }
             labels.insert(place, label);
         }
-        // A new calendar on this device alone, by hand (decided 27 November 2026: a collection on this
+        // A new calendar in Sioul alone, carried to the other devices by the sharing or never, by hand (decided 27 November 2026: a collection on this
         // device is added by hand only): one choice among the others, never made unasked.
         choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::LOCAL), "label": say("extension-calendar-new-here", &[]), "whose": "", "closed": false, "why": "", "kept": sioul_core::vdir::kept_on_account(&config, sioul_core::vdir::LOCAL, tr()) }));
+        choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::ALONE), "label": say("extension-calendar-new-alone", &[]), "whose": "", "closed": false, "why": "", "kept": sioul_core::vdir::kept_on_account(&config, sioul_core::vdir::ALONE, tr()) }));
         let settings = crate::backend::config_read().map(|c| c.extensions);
         // A calendar chosen on another device that this one does not hold: shown, never chosen from here.
         for place in settings.iter().flat_map(|e| e.calendars.values()).collect::<BTreeSet<_>>() {
@@ -1678,10 +1679,10 @@ impl Books {
     fn now() -> Self {
         let config = load_config();
         // A new book on each account whose server makes them (to share from it), the person's own,
-        // then a new one on this device alone (for someone with no server).
+        // then a new one in Sioul alone (for someone with no server), carried by the sharing or never.
         let mut choices: Vec<Value> = sioul_core::addressbooks::homes(&config, tr())
             .into_iter()
-            .filter(|home| home.id != sioul_core::vdir::LOCAL)
+            .filter(|home| ![sioul_core::vdir::LOCAL, sioul_core::vdir::ALONE].contains(&home.id.as_str()))
             .map(|home| json!({ "choice": format!("new:{}", home.id), "label": say("extension-book-new", &[("account", home.name)]), "kept": sioul_core::vdir::kept_on_account(&config, &home.id, tr()) }))
             .collect();
         let mut labels = BTreeMap::new();
@@ -1692,6 +1693,7 @@ impl Books {
             labels.insert(place, label);
         }
         choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::LOCAL), "label": say("extension-book-new-here", &[]), "kept": sioul_core::vdir::kept_on_account(&config, sioul_core::vdir::LOCAL, tr()) }));
+        choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::ALONE), "label": say("extension-book-new-alone", &[]), "kept": sioul_core::vdir::kept_on_account(&config, sioul_core::vdir::ALONE, tr()) }));
         Self { choices, labels, chosen: crate::backend::config_read().map(|c| c.extensions.addressbooks) }
     }
 }
@@ -1755,6 +1757,7 @@ impl Lists {
             choices.push(json!({ "choice": format!("new:{}", account.id), "label": say("extension-list-new", &[("account", account.address.clone().unwrap_or_else(|| account.id.clone()))]) }));
         }
         choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::LOCAL), "label": say("extension-list-new-here", &[]) }));
+        choices.push(json!({ "choice": format!("new:{}", sioul_core::vdir::ALONE), "label": say("extension-list-new-alone", &[]) }));
         Self { choices, labels, chosen: crate::backend::config_read().map(|c| c.extensions.lists) }
     }
 }
@@ -2810,7 +2813,8 @@ fn typed_new(choice: &str) -> Option<(&str, &str)> {
 /// made, as the menu says.
 fn same_named(found: impl IntoIterator<Item = sioul_core::vdir::Collection>, account: &str, name: &str) -> Option<sioul_core::vdir::Collection> {
     let name = name.trim();
-    found.into_iter().find(|c| c.account == account && !name.is_empty() && c.name.trim().to_lowercase() == name.to_lowercase() && made_for_a_set(c))
+    let there = |c: &sioul_core::vdir::Collection| if account == sioul_core::vdir::ALONE { c.alone() } else { c.account == account && !c.alone() };
+    found.into_iter().find(|c| there(c) && !name.is_empty() && c.name.trim().to_lowercase() == name.to_lowercase() && made_for_a_set(c))
 }
 
 /// Whether a collection is one a "new" choice made for an extension's set:

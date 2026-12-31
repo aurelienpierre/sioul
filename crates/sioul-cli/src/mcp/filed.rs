@@ -333,7 +333,7 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
         ("reference", json!(r.reference)),
         ("addressee", json!(r.addressee)),
         ("id", json!(letter.id)),
-        ("file", json!(letter.file)),
+        ("file", json!(letter_file(&letter.file))),
         ("received", day(letter.received)),
         ("project", json!(letter.project)),
         ("status", json!(letter.status)),
@@ -343,7 +343,7 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
         ("tags", json!(letter.tags)),
         ("state", json!(letter.state.id())),
         ("extra", json!(letter.extra)),
-        ("markdown", json!(letter.markdown)),
+        ("markdown", json!(letter_file(&letter.markdown))),
         ("folder", json!(all.folder_of(letter))),
         ("sent_on", json!(sent_on)),
         ("sent_how", json!(sent_how)),
@@ -355,9 +355,24 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
 }
 
 /// Where an attachment was copied from, as an agent reads it: "" for a paper or a letter kept
-/// from agents since, which is never named.
+/// from agents since, which is never named; a file's name alone, never where it lies on the disk
+/// (the owner's yes of 31 December 2026).
 pub(super) fn attached_from(from: &str, consent: &Consent) -> String {
-    if from.starts_with("sioul:") && !consent.allows(from) { String::new() } else { from.to_string() }
+    if from.starts_with("sioul:") {
+        return if consent.allows(from) { from.to_string() } else { String::new() };
+    }
+    name_alone(from)
+}
+
+fn name_alone(path: &str) -> String {
+    path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
+}
+
+/// A letter's file as an agent reads it: its place among the letters Sioul files, or, for a scan
+/// left elsewhere on the disk, its name alone.
+pub(super) fn letter_file(file: &str) -> String {
+    let elsewhere = std::path::Path::new(file).is_absolute() || file.starts_with(['/', '~', '\\']) || file.get(1..3).is_some_and(|c| c == ":\\" || c == ":/");
+    if elsewhere { name_alone(file) } else { file.to_string() }
 }
 
 /// A written letter's attachments as its header lists them, in the order

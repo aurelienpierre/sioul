@@ -1306,6 +1306,15 @@ fn what_prepares_an_appointment_is_not_negotiable_while_tied() {
     assert_eq!((mark("form"), mark("photos"), mark("call"), mark("before")), ((true, true), (true, false), (false, false), (false, false)));
     assert!(look(&both, "phone", &mut phone).is_empty() && look(&both, "desk", &mut desk).is_empty(), "once, on every device");
     assert!(both.iter().all(|id| declare::said_quietly(&format!("preset:{id}"))));
+    // One a rule made from a message is never marked by itself.
+    write(&list, "asked", TaskEdit::default(), &old);
+    let made = crate::links::Edge { from: crate::links::task_uri("asked"), to: "mid:ask@example.org".into(), how: crate::wiring::engine::MADE.into() };
+    look(&both, "desk", &mut desk);
+    crate::links::LocalLinks::add_all(&dir.join("desk-links.toml"), &[made]).unwrap();
+    tie("asked", &[&to("dentist")], "2026-11-23T08:30");
+    look(&both, "desk", &mut desk);
+    assert!(crate::pairs::appointment_of(&named("asked")).is_some());
+    assert_eq!(mark("asked"), (false, false), "a message decides nothing of what cannot wait");
     // Untied: the rule's own mark goes, the person's stays.
     for uid in ["form", "photos"] {
         tie(uid, &[], "2026-11-23T09:00");

@@ -121,10 +121,10 @@ pub(crate) fn collection_of(path: &Path) -> Option<Collection> {
 
 /// Whether a calendar stays on this device alone (21 October 2026): this
 /// device's own (`vdir::LOCAL`) while the sharing does not carry them (no
-/// sharing set up, or its part "lists" off here). A server's calendar is on
-/// every device that has its account.
+/// sharing set up, or its part "lists" off here), or never does (`vdir::ALONE`).
+/// A server's calendar is on every device that has its account.
 pub(crate) fn here_only(calendar: &Collection) -> bool {
-    calendar.account == vdir::LOCAL && !(crate::share::configured() && crate::share::shares("lists"))
+    calendar.account == vdir::LOCAL && (calendar.alone() || !(crate::share::configured() && crate::share::shares("lists")))
 }
 
 /// A file inside Sioul's address books and calendars, never elsewhere: no

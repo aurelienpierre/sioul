@@ -568,13 +568,15 @@ mod tests {
         changing(false, |cards| made_again(cards, now_ms() + SAID_MS + 1));
         assert_eq!(card("7")["line"], "", "said once");
 
-        // Renamed in Sioul: followed; gone: said, and no box is left to tap.
+        // Renamed in Sioul: followed; gone: said, and no box is left to tap. (`moved` and
+        // `here` do nothing where no card can be placed, as on this computer: what they call.)
+        let look_again = || changing(false, |cards| made_again(cards, now_ms()));
         crate::files::rename(&file, root.join("Shopping.md")).unwrap();
-        moved("Errands.md", "Shopping.md");
-        here();
+        changing(false, |cards| followed(cards, "Errands.md", "Shopping.md"));
+        look_again();
         assert_eq!((card("7")["key"].as_str(), marks("7").len()), (Some("note/Shopping.md"), 3));
         crate::files::remove_file(root.join("Shopping.md")).unwrap();
-        here();
+        look_again();
         assert_eq!((card("7")["gone"].as_bool(), card("7")["title"].as_str(), marks("7").len()), (Some(true), Some("Errands"), 0));
 
         // The card taken off the home screen: forgotten.

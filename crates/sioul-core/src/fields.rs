@@ -1023,6 +1023,15 @@ const MOVEMENT_FACTS: &[Fact] = &[
 /// own access.
 pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai", crate::agents::OWN_HEALTH_KEY];
 
+/// Where scans arrive: every PDF and picture there is read as a letter, whose
+/// text agents get. Set by the person alone, in Settings (the owner's yes of
+/// 31 December 2026): an agent that pointed it at the papers or the notes
+/// would read there what is kept from agents.
+pub const SCANS_FOLDER: &str = "letters.inbox";
+
+/// Why an agent never sets `SCANS_FOLDER`.
+pub const SCANS_FOLDER_KEPT: &str = "Where scans arrive is the person's own to choose (the Letters page's ⚙): every PDF and picture there is read as a letter, whose text agents get. Agents read it, never change it.";
+
 /// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below one.
 pub fn is_access_switch(key: &str) -> bool {
     let key = key.trim().trim_matches('.');
@@ -1060,6 +1069,7 @@ fn setting_table() -> Vec<Field> {
         let (access, reason, written) = match internal {
             Some((_, why)) => (Internal, (*why).to_string(), String::new()),
             None if is_access_switch(&name) => (ReadOnly, ACCESS_SWITCH.to_string(), String::new()),
+            None if name == SCANS_FOLDER => (ReadOnly, SCANS_FOLDER_KEPT.to_string(), String::new()),
             None if name.starts_with("device.") => (ReadWrite, String::new(), "Through devices, as Settings ▸ Devices writes a device's line (device_said).".to_string()),
             None => (ReadWrite, String::new(), String::new()),
         };
@@ -1738,10 +1748,10 @@ mod tests {
         let settings = table("setting").unwrap();
         assert!(settings.len() > 100, "every key of config.toml: {}", settings.len());
         for field in &settings {
-            let switch = is_access_switch(&field.name);
-            assert_eq!(field.access == ReadOnly, switch, "{}: read only exactly when it is one of the person's switches for agents", field.name);
+            let theirs = is_access_switch(&field.name) || field.name == SCANS_FOLDER;
+            assert_eq!(field.access == ReadOnly, theirs, "{}: read only exactly when it is one of the person's switches for agents, or where scans arrive", field.name);
         }
-        for switch in ["mcp.texts", "mcp.outside_projects", "mcp.spam", "mcp.work_accounts"] {
+        for switch in ["mcp.texts", "mcp.outside_projects", "mcp.spam", "mcp.work_accounts", SCANS_FOLDER] {
             assert!(settings.iter().any(|f| f.name == switch && f.access == ReadOnly), "{switch}");
         }
         for key in ["reading.size", "language", "invoice.terms_days", "dnd.code_fetch"] {

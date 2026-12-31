@@ -140,9 +140,9 @@ They are saved in the card itself, so Nextcloud, your phone and other programs s
 
 ## Address books {#address-books}
 
-An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one on this device alone. Contacts ⚙ ▸ **Address books** lists each with where it is kept, how many contacts it holds, whose it is ("Yours", "Shared with you by Sam") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:
+An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one in Sioul on no server, which only the sealed sharing takes to your other devices, or one on this device only, which nothing takes anywhere. Contacts ⚙ ▸ **Address books** lists each with where it is kept, how many contacts it holds, whose it is ("Yours", "Shared with you by Sam") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:
 
-- **New address book…**: on an account whose server makes them, or on this device alone. It is made on the server at the next sync.
+- **New address book…**: on an account whose server makes them, in Sioul on no server, or on this device only ([what that means](agenda.md#agendas-on-their-servers)). It is made on the server at the next sync.
 - **Rename**: here, and on the server at the next sync, with **Undo**.
 - **Merge into…**: first it asks, saying how many contacts go into which book, what that book would not keep, and who sees it ("“Professional” is shared with office"). Then every contact moves into the other book, and the emptied book is removed, here and on its server once a whole answer of its server shows it empty. A book someone added contacts to on its server meanwhile is kept, and shows again here with them, saying why. **Undo** moves them all back, the book made again when it was on this device alone.
 - **Export…**, on a computer: its contacts as one vCard file, where you choose: the copy to keep before a large change, or for another program. **With them… ▸ Export…** does the same for a selection. A phone does not offer it yet.

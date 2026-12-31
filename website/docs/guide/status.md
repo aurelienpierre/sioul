@@ -93,6 +93,10 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A subscribed calendar** whose server asks for a wait is left alone until then. Tried with stand-ins only.
 - **Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)). Tried with stand-ins only.
 - **A refused payment** makes one task per sender, however many notices come, and the message that says the payment went through marks it done ([Rules](rules.md#presets)). Tried with stand-ins only.
+- **A note changed on two devices**, boxes ticked on each for example, is put together in one note when the changes are in different places; the same line changed on both still keeps both versions ([Sharing](sharing.md)). Tried between stand-in devices only.
+- **A code by mail at night** makes a sound only when its sender is proven and you already deal with them; the others wait on the Porch ([The Porch](porch.md#codes-and-links-come-at-once)). Tried with stand-ins only.
+- **An agenda, a task list or an address book on this device only**: chosen when it is made, it stays on that device, and the sharing never takes it to the others ([Agenda](agenda.md#agendas-on-their-servers)). Tried with stand-ins only.
+- **AI agents** can no longer change the folder where scans arrive, and read of a file attached to a letter its name, never where it is on the disk ([Using an AI agent](ai-agent.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 
 ## Systems {#systems}

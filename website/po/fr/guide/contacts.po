@@ -454,13 +454,13 @@ msgstr "Les carnets d’adresses"
 
 #. paragraph
 #: docs/guide/contacts.md:143
-msgid "An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one on this device alone. Contacts ⚙ ▸ **Address books** lists each with where it is kept, how many contacts it holds, whose it is (\"Yours\", \"Shared with you by Sam\") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:"
-msgstr "Un carnet d’adresses est l’endroit où des fiches sont gardées, et avec qui elles sont partagées : un sur votre Nextcloud, celui de Google, un sur cet appareil seulement. Contacts ⚙ ▸ **Carnets d’adresses** les montre chacun avec l’endroit où il est gardé, combien de contacts il contient, à qui il est (« À vous », « Partagé avec vous par Sam ») et s’il est modifiable. Une ligne s’ouvre sur ce qu’on peut en faire ; ce que vous choisissez ou tapez dans une ligne reste quand une synchronisation redessine la liste :"
+msgid "An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one in Sioul on no server, which only the sealed sharing takes to your other devices, or one on this device only, which nothing takes anywhere. Contacts ⚙ ▸ **Address books** lists each with where it is kept, how many contacts it holds, whose it is (\"Yours\", \"Shared with you by Sam\") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:"
+msgstr "Un carnet d’adresses est l’endroit où des fiches sont gardées, et avec qui elles sont partagées : un sur votre Nextcloud, celui de Google, un dans Sioul, sur aucun serveur, que seul le partage scellé emporte vers vos autres appareils, ou un sur cet appareil seulement, que rien n’emporte nulle part. Contacts ⚙ ▸ **Carnets d’adresses** les montre chacun avec l’endroit où il est gardé, combien de contacts il contient, à qui il est (« À vous », « Partagé avec vous par Sam ») et s’il est modifiable. Une ligne s’ouvre sur ce qu’on peut en faire ; ce que vous choisissez ou tapez dans une ligne reste quand une synchronisation redessine la liste :"
 
 #. item
 #: docs/guide/contacts.md:145
-msgid "**New address book…**: on an account whose server makes them, or on this device alone. It is made on the server at the next sync."
-msgstr "**Nouveau carnet d’adresses…** : sur un compte dont le serveur en crée, ou sur cet appareil seulement. Il est créé sur le serveur à la prochaine synchronisation."
+msgid "**New address book…**: on an account whose server makes them, in Sioul on no server, or on this device only ([what that means](agenda.md#agendas-on-their-servers)). It is made on the server at the next sync."
+msgstr "**Nouveau carnet d’adresses…** : sur un compte dont le serveur en crée, dans Sioul sur aucun serveur, ou sur cet appareil seulement ([ce que cela veut dire](agenda.md#agendas-on-their-servers)). Il est créé sur le serveur à la prochaine synchronisation."
 
 #. item
 #: docs/guide/contacts.md:146

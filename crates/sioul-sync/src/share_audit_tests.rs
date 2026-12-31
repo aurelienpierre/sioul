@@ -1309,7 +1309,7 @@ fn a_device_of_format_3_never_takes_the_whole_topics_list_out() {
     let mut memory = Memory::load_all(&a.memory, &a.id);
     assert!(memory.entries.keys().any(|k| k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}"))) && !memory.entries.contains_key(WHOLE_TOPICS), "the switch said the memory by elements");
     // As if a whole list of format 2 had been read and kept.
-    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: b.id.clone(), h: hash("[whole]"), b: String::new() });
+    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: b.id.clone(), h: hash("[whole]"), b: String::new(), r: Vec::new() });
     memory.save(&a.memory).unwrap();
     g.round();
     g.round();
@@ -1321,7 +1321,7 @@ fn a_device_of_format_3_never_takes_the_whole_topics_list_out() {
     }
     // Nor restated by a full round, as a take-out it once said.
     let mut memory = Memory::load_all(&g.c(0).memory, &g.c(0).id);
-    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: g.c(0).id.clone(), h: String::new(), b: String::new() });
+    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: g.c(0).id.clone(), h: String::new(), b: String::new(), r: Vec::new() });
     memory.owed = true;
     memory.save(&g.c(0).memory).unwrap();
     g.round();

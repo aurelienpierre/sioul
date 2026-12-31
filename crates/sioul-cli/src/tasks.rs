@@ -887,7 +887,7 @@ fn lists(s: &Session) -> Result<(), String> {
 
 fn new_list(s: &Session, account: &str, name: &str, color: Option<&str>, events: bool) -> Result<(), String> {
     let known: Option<&Account> = s.config.account(account);
-    if known.is_none_or(|a| !a.is_dav()) && account != "local" {
+    if known.is_none_or(|a| !a.is_dav()) && ![vdir::LOCAL, vdir::ALONE].contains(&account) {
         return Err(s.say("account-unknown", &[("id", account.to_string())]));
     }
     let components: &[&str] = if events { &["VEVENT", "VTODO"] } else { &["VTODO"] };

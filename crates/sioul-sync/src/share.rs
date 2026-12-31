@@ -668,8 +668,18 @@ pub const BOOKMARK_FOLDERS: &str = "data/bookmarks/folders.toml";
 /// captured is written once and travels once.
 pub const BOOKMARKS_STORE: &str = "files/bookmarks/";
 
-/// Left out of `BOOKMARKS_STORE`, at its top: the folders, a store of their own.
-const NOT_BOOKMARKS: &[&str] = &["folders.toml"];
+/// Left out of `BOOKMARKS_STORE`, at its top: the folders, a store of their
+/// own, and what was taken out on purpose here (`said_taken_out`).
+const NOT_BOOKMARKS: &[&str] = &["folders.toml", sioul_core::bookmarks::TAKEN_OUT];
+
+/// What the bookmarks' own code took out on purpose, by its place in the
+/// records: nothing asks before it leaves the other devices, even when it
+/// leaves a folder empty (`Listing::list`).
+fn said_taken_out(stores: &[Store]) -> BTreeSet<String> {
+    let Some(store) = stores.iter().find(|s| s.name == BOOKMARKS_STORE) else { return BTreeSet::new() };
+    let text = crate::files::read_to_string(store.path.join(sioul_core::bookmarks::TAKEN_OUT)).unwrap_or_default();
+    sioul_core::bookmarks::taken_out(&text).into_iter().map(|path| format!("{BOOKMARKS_STORE}{path}")).collect()
+}
 
 /// Their name in a device's entry (`devices::Entry::reads`): the folders and the bookmarks, one gate.
 pub const BOOKMARKS_READS: &str = "bookmarks";
@@ -1639,9 +1649,17 @@ pub fn never_folders(said: &[String]) -> Vec<String> {
     out
 }
 
+/// The stores of this device's own calendars, lists and address books, and their states.
+const OWN_LISTS: &[&str] = &["data/calendars/local/", "data/contacts/local/", "state/dav/local/"];
+
 /// Whether a file, by its name in the records, is in a folder of its store
-/// that never travels (`Store::never`).
+/// that never travels (`Store::never`), or of a collection that never leaves
+/// the device it is on.
 fn never_travels(store: &Store, file: &str) -> bool {
+    // A calendar, a list or an address book kept on this device only (`vdir::ALONE`).
+    if OWN_LISTS.contains(&store.name.as_str()) && file.strip_prefix(store.name.as_str()).is_some_and(|within| within.split('/').any(sioul_core::vdir::stays_here)) {
+        return true;
+    }
     !store.never.is_empty() && file.strip_prefix(store.name.as_str()).is_some_and(|within| store.never.iter().any(|never| within_never(within, never)))
 }
 
@@ -2498,7 +2516,8 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
     found
 }
 
-/// Every file below a folder, by its path from it with `/`; temporary and hidden files left out.
+/// Every file below a folder, by its path from it with `/`; temporary and hidden files left out, and
+/// whatever is of a collection that never leaves this device (`vdir::stays_here`).
 fn list_files(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, PathBuf)>) {
     list_files_in(root, dir, skip, out, &crate::files::Pass::new());
 }
@@ -2509,7 +2528,7 @@ fn list_files_in(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, 
     let Ok(entries) = pass.read_dir(dir) else { return };
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") || name.ends_with('~') || skip.contains(&name.as_str()) {
+        if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") || name.ends_with('~') || skip.contains(&name.as_str()) || sioul_core::vdir::stays_here(&name) {
             continue;
         }
         let path = entry.path();
@@ -2609,7 +2628,7 @@ impl Listing<'_> {
             for name in &seen.dirs {
                 count += self.list(&dir.join(name));
             }
-            let held = self.known.range(prefix.clone()..).take_while(|(file, _)| file.starts_with(&prefix)).count();
+            let held = if count == 0 { held_below(self.known, &prefix, self.confirmed) } else { 0 };
             if count == 0 && held > 0 && !self.confirmed.iter().any(|said| confirms(said, &prefix)) {
                 self.found.emptied.push((prefix.clone(), held));
                 self.found.unknown.insert(prefix);
@@ -2678,7 +2697,7 @@ impl Listing<'_> {
                 }
             }
         }
-        let held = self.known.range(prefix.clone()..).take_while(|(file, _)| file.starts_with(&prefix)).count();
+        let held = if count == 0 { held_below(self.known, &prefix, self.confirmed) } else { 0 };
         let confirmed = self.confirmed.iter().any(|said| confirms(said, &prefix));
         if !whole || (count == 0 && held > 0 && !confirmed) {
             if whole {
@@ -2767,6 +2786,11 @@ impl Listing<'_> {
 /// place): what is below that folder, or that note; never a name beside it.
 fn confirms(said: &str, file: &str) -> bool {
     if said.ends_with('/') { file.starts_with(said) } else { file == said || file.strip_prefix(said).is_some_and(|rest| rest.starts_with('/')) }
+}
+
+/// How many files known below `prefix` were not said to go (`confirms`).
+fn held_below(known: &BTreeMap<String, Stat>, prefix: &str, confirmed: &BTreeSet<String>) -> usize {
+    known.range(prefix.to_string()..).take_while(|(file, _)| file.starts_with(prefix)).filter(|(file, _)| !confirmed.iter().any(|said| confirms(said, file))).count()
 }
 
 /// What a crash left half written by Sioul: its hidden names ending so, and
@@ -6120,6 +6144,71 @@ struct Known {
     /// For a file sealed apart changed here: the content it replaced, said again in a new round.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     b: String,
+    /// For a note changed here (`merges`): the contents it held here since
+    /// the version received last, that one first, the oldest of them
+    /// (`RUN_KEPT` at most): one of them is what another device's own change
+    /// started from, and the two merge from it (`agreed`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    r: Vec<String>,
+}
+
+/// How many contents of a note's own run of changes are remembered (`Known::r`).
+const RUN_KEPT: usize = 64;
+
+/// Whether two devices' changes to a file merge (`merged_note`): a note's own text, in the notes' part.
+fn merges(key: &str) -> bool {
+    key.starts_with("files/notes/") && file_of(key).to_lowercase().ends_with(".md")
+}
+
+/// The run of contents of a note before a change made here (`Known::r`): what
+/// it held, after the run before when that was this device's own change too.
+fn run_before(memory: &Memory, key: &str, computer: &str) -> Vec<String> {
+    let Some(before) = memory.entries.get(key).filter(|k| merges(key) && !k.h.is_empty()) else { return Vec::new() };
+    let mut run = if before.w == computer { before.r.clone() } else { Vec::new() };
+    // The version received last stays, whatever the changes since.
+    if run.len() >= RUN_KEPT {
+        run.remove(1);
+    }
+    run.push(before.h.clone());
+    run
+}
+
+/// The last content both devices held of a note changed on each: from the
+/// other's version (`wanted`), back through what each change replaced
+/// (`replaced`, as the records read say), the first that is among what this
+/// device held since the version received last (`run`). None when the records
+/// read do not lead there: the two are kept apart, as any file is.
+fn agreed(run: &[String], wanted: &str, replaced: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let mut at = wanted.to_string();
+    for _ in 0..RUN_KEPT {
+        at = replaced(&at).filter(|before| !before.is_empty())?;
+        if run.contains(&at) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+/// The largest note merged, and its most lines: past them the two versions are kept, as a file's are.
+const MERGED_SIZE: u64 = 1 << 20;
+const MERGED_LINES: usize = 2000;
+
+/// A note changed on two devices, both changes in one text, from the last
+/// content both held (`base`, opened from the folder): `None`, the two kept
+/// apart, when they changed the same words otherwise, when a side is no text
+/// or too long, or when that content is no longer there. A box ticked here
+/// and another there are both ticked (`checklist::merge_notes`).
+fn merged_note(sharing: &Sharing, base: &str, mine: &Path, theirs: &Path) -> Option<String> {
+    let read = |path: &Path| -> Option<String> {
+        let small = crate::files::metadata(path).ok()?.len() <= MERGED_SIZE;
+        small.then(|| crate::files::read_to_string(path).ok()).flatten().filter(|text| text.split('\n').count() <= MERGED_LINES)
+    };
+    let opened = temporary(mine);
+    crate::blobs::get(sharing.folder, sharing.key, base, &opened).ok()?;
+    let agreed = read(&opened);
+    let _ = crate::files::remove_file(&opened);
+    let (merged, lost) = sioul_core::checklist::merge_notes(&agreed?, &read(mine)?, &read(theirs)?, true);
+    (lost == sioul_core::checklist::Lost::Nothing).then_some(merged)
 }
 
 impl Memory {
@@ -8482,7 +8571,7 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
                 if memory.entries.contains_key(&key) {
                     continue;
                 }
-                memory.entries.insert(key.clone(), Known { c: at, w: sharing.computer.to_string(), h: String::new(), b: String::new() });
+                memory.entries.insert(key.clone(), Known { c: at, w: sharing.computer.to_string(), h: String::new(), b: String::new(), r: Vec::new() });
                 out.push((key, None, at, String::new()));
             }
             if !out.is_empty() {
@@ -8534,13 +8623,13 @@ fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], stepping: &BT
         }
         let Some(value) = found.values.get(key).cloned().or_else(|| value_of(&subset, key)) else { continue };
         let clock = memory.tick(found.changed.get(file_of(key)).copied().unwrap_or(now_ms).min(now_ms));
-        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: String::new() });
+        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: String::new(), r: Vec::new() });
         out.push((key.clone(), Some(value), clock, String::new()));
     }
     let gone: Vec<String> = memory.entries.iter().filter(|(key, known)| !known.h.is_empty() && !found.hashes.contains_key(*key) && !found.is_unknown(key) && locate(&subset, file_of(key)).is_some()).map(|(key, _)| key.clone()).collect();
     for key in gone {
         let clock = memory.tick(now_ms);
-        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: String::new() });
+        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: String::new(), r: Vec::new() });
         out.push((key, None, clock, String::new()));
     }
     if memory.round == 0 {
@@ -8790,7 +8879,7 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
                 Some((clocks, _)) => [Some(known.c), since, clocks.get(&before).copied()].into_iter().flatten().min().unwrap_or(known.c),
                 None => known.c,
             };
-            grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c, w: known.w.clone(), h, b: String::new() });
+            grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c, w: known.w.clone(), h, b: String::new(), r: Vec::new() });
         }
     }
     let keys: Vec<String> = memory.entries.keys().filter(|key| file_of(key) == file).cloned().collect();
@@ -8822,7 +8911,7 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
     for (key, versions) in grouped {
         let Some(last) = versions.iter().max_by(|a, b| (a.c, &a.w).cmp(&(b.c, &b.w))).cloned() else { continue };
         let held = versions.iter().filter(|v| !v.h.is_empty()).max_by(|a, b| (a.c, &a.w).cmp(&(b.c, &b.w))).map(|v| v.h.clone()).unwrap_or_default();
-        memory.entries.insert(key, Known { c: last.c, w: last.w, h: held, b: String::new() });
+        memory.entries.insert(key, Known { c: last.c, w: last.w, h: held, b: String::new(), r: Vec::new() });
     }
 }
 
@@ -9394,7 +9483,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let held: BTreeSet<&'static str> = memory.newer.keys().filter_map(|part| PARTS.iter().find(|p| **p == part.as_str()).copied()).collect();
     let holds = |key: &str| known_part(file_of(key)).is_some_and(|part| held.contains(part));
     let clock = clock_ms();
-    let confirmed = memory.sealed.confirmed.clone();
+    let confirmed: BTreeSet<String> = memory.sealed.confirmed.iter().cloned().chain(said_taken_out(stores)).collect();
     _stage = sioul_core::stages::enter("share: files looked at");
     let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true, notes });
     // Large notes and papers settling: those of the stores read now as this
@@ -9544,7 +9633,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             // You said to take them out: the folder they went from (its own
             // line, `confirm_gone`), or these files ("Take them out now",
             // `confirm_withheld`).
-            let confirmed = |file: &String| memory.sealed.confirmed.iter().any(|said| confirms(said, file)) || memory.sealed.confirmed_files.contains(file);
+            let confirmed = |file: &String| confirmed.iter().any(|said| confirms(said, file)) || memory.sealed.confirmed_files.contains(file);
             let mass = gone.len() > MASS || (gone.len() >= 3 && gone.len() * 5 > held);
             let since_of = |file: &String| memory.sealed.gone.get(file).copied().unwrap_or(now_ms);
             // Held as gone many at once: now, or before and until its own grace ends (`Sealed::bulk`).
@@ -9711,6 +9800,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             }
             fresh_again(sharing, key, &value, &mut memory.sealed, now_ms);
             let base = base_of(&memory, key);
+            let run = run_before(&memory, key, sharing.computer);
             let clock = match memory.held.remove(key) {
                 Some((at, held)) if held == *h => at,
                 // This device's own change, appended already by an exchange
@@ -9725,7 +9815,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     None => memory.tick(found.changed.get(file_of(key)).copied().unwrap_or(now_ms).min(now_ms)),
                 },
             };
-            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: base.clone() });
+            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: base.clone(), r: run });
             met_draft(&mut memory, key, [&base, h]);
             out.push((key.clone(), Some(value), clock, base));
         }
@@ -9788,7 +9878,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     None => memory.tick(now_ms),
                 },
             };
-            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone() });
+            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone(), r: Vec::new() });
             met_draft(&mut memory, &key, [&base, ""]);
             // "Take them out everywhere" for a folder that never travels: the take-out says so itself.
             if locate(stores, file_of(&key)).is_some_and(|(store, _)| never_travels(store, file_of(&key))) {
@@ -9807,7 +9897,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             for key in shared.into_iter().filter(|key| !holds(key)) {
                 let base = base_of(&memory, &key);
                 let clock = memory.tick(now_ms);
-                memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone() });
+                memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone(), r: Vec::new() });
                 out.push((key, None, clock, base));
             }
         }
@@ -9893,6 +9983,13 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // an older version, not a change of its own (`receive`).
     let mut bases: BTreeMap<String, String> = std::mem::take(&mut memory.sealed.bases).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
     let mut named: BTreeMap<String, BTreeSet<String>> = std::mem::take(&mut memory.sealed.named).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
+    // What each version of a note replaced, as the records read here say (`agreed`).
+    let mut replaced: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for (key, (value, _, _)) in winners.iter().filter(|(key, _)| merges(key)) {
+        if let Some((version, base)) = value.as_deref().map(|v| value_hash(key, v)).zip(bases.get(key).cloned()) {
+            replaced.entry(key.clone()).or_default().insert(version, base);
+        }
+    }
     for (key, (value, _, _)) in winners.iter().filter(|(key, _)| key.starts_with(FILES)) {
         named.entry(key.clone()).or_default().extend(value.as_deref().map(|v| value_hash(key, v)).into_iter().chain(bases.get(key).cloned()).filter(|h| !h.is_empty()));
     }
@@ -10215,6 +10312,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     continue;
                 }
                 if change.k.starts_with(FILES) {
+                    if merges(&change.k)
+                        && let Some(version) = change.v.as_deref().map(|v| value_hash(&change.k, v))
+                    {
+                        replaced.entry(change.k.clone()).or_default().insert(version, change.b.clone());
+                    }
                     named.entry(change.k.clone()).or_default().extend(change.v.as_deref().map(|v| value_hash(&change.k, v)).into_iter().chain([change.b.clone()]).filter(|h| !h.is_empty()));
                     // Replaced by a new version, not taken out: a take-out is kept as a copy (`history::keep_moved`).
                     if change.v.is_some() && !change.b.is_empty() {
@@ -10467,8 +10569,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 let wait = [MINUTE, 10 * MINUTE, HOUR, 6 * HOUR][(tried as usize).min(3)];
                 failing.insert(key.clone(), (blob.clone(), now_ms + wait, tried + 1));
             };
+            // A note changed here too: the last content both devices held, when what was read says it.
+            let agreed = memory.entries.get(key).filter(|k| merges(key) && k.w == sharing.computer).zip(reference.as_ref()).and_then(|(k, r)| agreed(&k.r, &r.h, &|h| replaced.get(key).and_then(|all| all.get(h)).cloned()));
             let writing = sioul_core::stages::enter("share: a note or paper written");
-            let came = receive(&receiving, store, file, &path, value.as_deref(), found.hashes.get(key).map(String::as_str), &seen, memory.entries.get(key), found.files.get(file), &mut memory.sealed.damaged);
+            let came = receive(&receiving, store, file, &path, value.as_deref(), found.hashes.get(key).map(String::as_str), &seen, memory.entries.get(key), found.files.get(file), agreed.as_deref(), &mut memory.sealed.damaged);
             drop(writing);
             wrote_one |= matches!(came, Ok(Received::AlreadySo | Received::Written { .. }));
             // Its sealed file neither in the folder nor fetched beside it: waited for (`note_wanted`); else no longer.
@@ -10726,7 +10830,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 removed_now.push(take);
             }
             let h = written_hashes.get(&key).cloned().unwrap_or_else(|| value.as_deref().map(|v| value_hash(&key, v)).unwrap_or_default());
-            memory.entries.insert(key, Known { c: clock, w: computer, h, b: String::new() });
+            memory.entries.insert(key, Known { c: clock, w: computer, h, b: String::new(), r: Vec::new() });
         } else {
             if let Some(base) = bases.remove(&key).filter(|b| !b.is_empty()) {
                 memory.sealed.bases.insert(key.clone(), base);
@@ -10753,11 +10857,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     for (name, fallback) in again.into_iter().filter(|(name, _)| written_keys.contains(name)) {
         let value = value_of(stores, &name);
         let clock = memory.tick(now_ms);
-        memory.entries.insert(name.clone(), Known { c: clock, w: sharing.computer.to_string(), h: value.as_deref().map(hash).unwrap_or_default(), b: String::new() });
+        memory.entries.insert(name.clone(), Known { c: clock, w: sharing.computer.to_string(), h: value.as_deref().map(hash).unwrap_or_default(), b: String::new(), r: Vec::new() });
         out.push((name.clone(), value, clock, String::new()));
         if fallback != name {
             let clock = memory.tick(now_ms);
-            memory.entries.insert(fallback.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: String::new() });
+            memory.entries.insert(fallback.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: String::new(), r: Vec::new() });
             out.push((fallback, None, clock, String::new()));
         }
     }
@@ -10769,7 +10873,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // layout writes it back from that record, then sends it again once moved.
     for (key, base) in old_scans_taken_out(stores, &memory) {
         let clock = memory.tick(now_ms);
-        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone() });
+        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone(), r: Vec::new() });
         out.push((key, None, clock, base));
     }
     // What the next look compares with: the files as found, those written
@@ -10818,7 +10922,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 continue;
             }
             let clock = memory.tick(found.changed.get(file_of(key)).copied().unwrap_or(now_ms).min(now_ms));
-            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: String::new() });
+            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: String::new(), r: Vec::new() });
             out.push((key.clone(), Some(value), clock, String::new()));
         }
         memory.rejoin.extend(rejoin_later);
@@ -10833,7 +10937,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         let file = file_of(&key).to_string();
         let (Some((store, path)), Some(known), Some(before)) = (locate(stores, &file), memory.entries.get(&key), memory.files.get(&file).cloned()) else { continue };
         let back = serde_json::to_string(&Reference { h: known.h.clone(), s: before.size, t: (before.modified / 1_000_000) as i64 }).unwrap_or_default();
-        let came = if hurried() || !writable(store, &path, sharing) { Ok(Received::Later) } else { receive(&receiving, store, &file, &path, Some(&back), found.hashes.get(&key).map(String::as_str), &|_| false, Some(known), found.files.get(&file), &mut memory.sealed.damaged) };
+        let came = if hurried() || !writable(store, &path, sharing) { Ok(Received::Later) } else { receive(&receiving, store, &file, &path, Some(&back), found.hashes.get(&key).map(String::as_str), &|_| false, Some(known), found.files.get(&file), None, &mut memory.sealed.damaged) };
         match came {
             Ok(Received::Written { stat, copy, kept: into_history }) => {
                 kept |= into_history;
@@ -11978,10 +12082,13 @@ thread_local! {
 /// replaced nor a content the others' records name (`seen`) changed here too:
 /// it is kept beside, under a name that says so (its path in the folder
 /// returned), never lost. A file changed here since it was looked at
-/// (`gathered`) is not written over. Nothing is written without room for it,
+/// (`gathered`) is not written over. A note both changed, whose last content
+/// held on both is known (`agreed`), holds both changes when they are apart
+/// (`merged_note`): written over the other's version, it is this device's
+/// next change; both versions stay among the earlier ones. Nothing is written without room for it,
 /// for the copy kept, and some left (`disk::kept_free`).
 #[allow(clippy::too_many_arguments)]
-fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Option<&str>, current: Option<&str>, seen: &dyn Fn(&str) -> bool, known: Option<&Known>, gathered: Option<&Stat>, damaged: &mut BTreeMap<String, (u64, u64, u64)>) -> Result<Received, crate::blobs::Fault> {
+fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Option<&str>, current: Option<&str>, seen: &dyn Fn(&str) -> bool, known: Option<&Known>, gathered: Option<&Stat>, agreed: Option<&str>, damaged: &mut BTreeMap<String, (u64, u64, u64)>) -> Result<Received, crate::blobs::Fault> {
     use crate::blobs::Fault;
     let sharing = how.sharing;
     let wanted = value.map(serde_json::from_str::<Reference>).transpose().map_err(|_| Fault::Broken)?;
@@ -12054,6 +12161,19 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
             }
         }
     }
+    // Both changes in one note, written beside it; else its version here is kept under a name that says so.
+    let merged = agreed.filter(|_| diverged && wanted.is_some()).and_then(|base| merged_note(sharing, base, path, &temporary)).and_then(|text| {
+        let beside = self::temporary(path);
+        let written = new_private(&beside).and_then(|mut file| {
+            use std::io::Write;
+            file.write_all(text.as_bytes())?;
+            file.sync_all()
+        });
+        if written.is_err() {
+            let _ = crate::files::remove_file(&beside);
+        }
+        written.ok().map(|()| beside)
+    });
     let placed = (|| {
         #[cfg(test)]
         BEFORE_WRITING.with(|hook| {
@@ -12072,7 +12192,7 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
             return Ok(None);
         }
         let copy = match &current {
-            Some(here) if diverged => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
+            Some(here) if diverged && merged.is_none() => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
             _ => None,
         };
         let mut kept = false;
@@ -12095,10 +12215,22 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
                 if store.name == SPAM_TABLE {
                     sioul_core::spam::table::keep_previous(path);
                 }
-                crate::files::rename(&temporary, path).map_err(local)?;
                 // Its time as where it was made, never after this computer's clock (another's may be ahead).
-                let _ = set_time(path, std::time::UNIX_EPOCH + std::time::Duration::from_millis(wanted.t.min(how.clock).max(0) as u64));
-                let now = crate::files::metadata(path).map_err(local)?;
+                let made = std::time::UNIX_EPOCH + std::time::Duration::from_millis(wanted.t.min(how.clock).max(0) as u64);
+                let now = if let Some(beside) = &merged {
+                    // What is remembered is the other's version: the merged text, later than it, is
+                    // found changed at the next look, and goes to every device as a change made here.
+                    let _ = set_time(&temporary, made);
+                    let now = crate::files::metadata(&temporary).map_err(local)?;
+                    let _ = set_time(beside, std::time::SystemTime::now().max(made + std::time::Duration::from_secs(1)));
+                    crate::files::rename(beside, path).map_err(local)?;
+                    let _ = crate::files::remove_file(&temporary);
+                    now
+                } else {
+                    crate::files::rename(&temporary, path).map_err(local)?;
+                    let _ = set_time(path, made);
+                    crate::files::metadata(path).map_err(local)?
+                };
                 Some(Stat { size: now.len(), modified: modified_ns(&now), entries: vec![(String::new(), wanted.h.clone())], seen: how.clock })
             }
             None => {
@@ -12121,6 +12253,9 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
     })();
     if !matches!(placed, Ok(Some(_))) {
         let _ = crate::files::remove_file(&temporary);
+        if let Some(beside) = &merged {
+            let _ = crate::files::remove_file(beside);
+        }
     }
     let in_store = |copy: PathBuf| copy.strip_prefix(&store.path).map_or_else(|_| copy.display().to_string(), |r| r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
     Ok(match placed? {
@@ -16713,6 +16848,68 @@ mod tests {
         }
     }
 
+    /// A list ticked on two devices at once, each several times before the
+    /// other's changes came: one note holds every tick and every line added,
+    /// whatever carries the folder, and no copy is left beside it. Both
+    /// versions stay among the earlier ones, and nothing more travels.
+    #[test]
+    fn a_list_ticked_on_two_devices_holds_every_tick() {
+        for how in [Carrying::Exact, Carrying::SizeOnly, Carrying::Late, Carrying::StaleCopies, Carrying::Placeholders] {
+            let base = scratch(&format!("notes-ticks-{how:?}").to_lowercase());
+            let (server, phone_folder) = (base.join("server").join("Sioul"), base.join("phone").join("Sioul"));
+            let key = quick_key(&server, "four words make a passphrase").unwrap();
+            let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+            let (desk_notes, phone_notes) = (base.join("desk-notes"), base.join("phone-notes"));
+            put(&desk_notes, "Errands.md", b"# Errands\n\n- [ ] Bread\n- [x] Milk\n- [ ] Soap\n- [ ] Rice\n");
+            let mut carrier = Carrier::new(how);
+            let run = |carrier: &mut Carrier, minutes: std::ops::Range<i64>| {
+                for minute in minutes {
+                    let now = NOW + minute * MINUTE;
+                    desk.exchange_with(&server, &key, now, &desk_notes, &["notes"]);
+                    carrier.carry(&server, &phone_folder);
+                    phone.exchange_with(&phone_folder, &key, now + 30_000, &phone_notes, &["notes"]);
+                }
+            };
+            run(&mut carrier, 0..10);
+            assert_eq!(files_in(&phone_notes).len(), 1, "{how:?}");
+            // Apart for a while: each device's exchanges, nothing carried between them.
+            for (minute, (here, there)) in [
+                (&b"# Errands\n\n- [x] Bread\n- [x] Milk\n- [ ] Soap\n- [ ] Rice\n"[..], &b"# Errands\n\n- [ ] Bread\n- [x] Milk\n- [ ] Soap\n- [x] Rice\n"[..]),
+                (&b"# Errands\n\n- [x] Bread\n- [ ] Milk\n- [ ] Soap\n- [ ] Rice\n"[..], &b"# Errands\n\n- [ ] Bread\n- [x] Milk\n- [ ] Soap\n- [x] Rice\n- [ ] Stamps\n"[..]),
+            ].into_iter().enumerate() {
+                let now = NOW + (10 + minute as i64) * MINUTE;
+                put(&desk_notes, "Errands.md", here);
+                put(&phone_notes, "Errands.md", there);
+                desk.exchange_with(&server, &key, now, &desk_notes, &["notes"]);
+                phone.exchange_with(&phone_folder, &key, now + 30_000, &phone_notes, &["notes"]);
+            }
+            run(&mut carrier, 12..45);
+            for notes in [&desk_notes, &phone_notes] {
+                let files = files_in(notes);
+                assert_eq!(files.keys().map(String::as_str).collect::<Vec<_>>(), ["Errands.md"], "{how:?}: {}: no copy beside", notes.display());
+                assert_eq!(String::from_utf8_lossy(&files["Errands.md"]), "# Errands\n\n- [x] Bread\n- [ ] Milk\n- [ ] Soap\n- [x] Rice\n- [ ] Stamps\n", "{how:?}: {}", notes.display());
+            }
+            let settled = NOW + 46 * MINUTE;
+            assert_eq!(desk.exchange_with(&server, &key, settled, &desk_notes, &["notes"]).sent, 0, "{how:?}");
+            assert_eq!(phone.exchange_with(&phone_folder, &key, settled + 30_000, &phone_notes, &["notes"]).sent, 0, "{how:?}");
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+
+    /// Where two devices' changes to a note start from: found through what
+    /// each change replaced, only among what this device held.
+    #[test]
+    fn what_two_devices_last_agreed_on_is_found_through_what_each_change_replaced() {
+        let replaced = |h: &str| [("t3", "t2"), ("t2", "t1"), ("t1", "a"), ("x", "")].iter().find(|(v, _)| *v == h).map(|(_, b)| (*b).to_string());
+        let run = |list: &[&str]| list.iter().map(|h| (*h).to_string()).collect::<Vec<_>>();
+        assert_eq!(agreed(&run(&["a", "m1", "m2"]), "t3", &replaced).as_deref(), Some("a"));
+        assert_eq!(agreed(&run(&["a", "t2", "m2"]), "t3", &replaced).as_deref(), Some("t2"), "the last one both held");
+        assert_eq!(agreed(&run(&["b", "m1"]), "t3", &replaced), None, "records that lead elsewhere");
+        assert_eq!(agreed(&run(&["a"]), "x", &replaced), None);
+        assert_eq!(agreed(&[], "t3", &replaced), None);
+        assert!(merges("files/notes/admin/Errands.MD#") && !merges("files/notes/scan.pdf#") && !merges("files/papers/a.md#"));
+    }
+
     #[test]
     fn a_part_switched_off_takes_nothing_out_and_sends_nothing() {
         let base = scratch("part-off");
@@ -17482,7 +17679,7 @@ mod tests {
     fn names_one_storage_takes_for_one_are_never_both_written() {
         // The decision, whatever the disk running this: a name another file
         // here or known has by its case, or by how an accent is written, is not its own.
-        let known = |file: &str| (format!("{file}#"), Known { c: 1, w: "desk".into(), h: "h".into(), b: String::new() });
+        let known = |file: &str| (format!("{file}#"), Known { c: 1, w: "desk".into(), h: "h".into(), b: String::new(), r: Vec::new() });
         let names = Names::new(&[known("files/notes/Lease.md"), known("files/notes/\u{e9}t\u{e9}.md")].into(), &Found::default());
         assert!(names.clash("files/notes/lease.md") && names.clash("files/notes/LEASE.md") && names.clash("files/notes/e\u{301}te\u{301}.md"));
         assert!(!names.clash("files/notes/Lease.md") && !names.clash("files/notes/\u{e9}t\u{e9}.md") && !names.clash("files/notes/other.md"));

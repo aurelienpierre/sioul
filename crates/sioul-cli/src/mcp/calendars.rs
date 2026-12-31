@@ -549,8 +549,8 @@ pub fn add_calendar(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("A calendar or a task list is made only under the name the person typed (`name`): Sioul never makes one by itself, on a server above all, nor names one for the person. Nothing was made.".into());
     }
     let account = args.needed("account")?;
-    if account != vdir::LOCAL && !s.config.accounts.iter().any(|a| a.id == account && a.is_dav()) {
-        return Err(format!("{} (\"local\", or a calendars account's id.) Nothing was made.", s.tr.text("agenda-new-no-account", None)));
+    if ![vdir::LOCAL, vdir::ALONE].contains(&account.as_str()) && !s.config.accounts.iter().any(|a| a.id == account && a.is_dav()) {
+        return Err(format!("{} (\"local\", \"local:alone\", or a calendars account's id.) Nothing was made.", s.tr.text("agenda-new-no-account", None)));
     }
     let events = if args.has("events") { args.flag("events")? } else { true };
     let tasks = args.flag("tasks")?;
@@ -574,7 +574,7 @@ pub fn add_calendar(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say("agent-calendar-made", &[("name", one_line(&name))]);
     // Said, with no Undo: a calendar made is taken out in Agenda ⚙, as one the person made.
     super::items::say_in_window(line.clone(), Vec::new());
-    let where_kept = if account == vdir::LOCAL { "It is kept on this computer only.".to_string() } else { "Its account's next sync makes it on its server.".to_string() };
+    let where_kept = if account == vdir::ALONE { "It is kept on this computer only: the sharing between the person's devices never carries it.".to_string() } else if account == vdir::LOCAL { "It is kept in Sioul alone, on no server; the sharing between the person's devices carries it when it is on.".to_string() } else { "Its account's next sync makes it on its server.".to_string() };
     let fields = calendar_fields(s, &agendas::agenda_of(&made, &s.config), &owners(s));
     Ok(Answer { text: format!("{line} {where_kept}"), data: json!({ "calendar": place, "changed": true, "fields": fields }) })
 }

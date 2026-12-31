@@ -480,6 +480,19 @@ pub fn set_aside_codes(items: &[Triaged], tr: &Translator) -> Vec<CodeView> {
         .collect()
 }
 
+/// The codes among `items` a notification says now: every verified one, and
+/// each set aside, said without it. While you sleep (`asleep`, whom you deal
+/// with), only a proven sender's you deal with already
+/// (`message::dealt_with`; the owner's yes of 31 December 2026): anyone can
+/// have a site send a code, and a forged one must wake nobody. The others
+/// wait on the Porch, a new site's first code among them.
+pub fn codes_told(items: &[Triaged], asleep: Option<(&crate::porch::Senders, &crate::spam::vouched::Dealings)>, tr: &Translator) -> Vec<CodeView> {
+    match asleep {
+        None => codes(items, tr).into_iter().chain(set_aside_codes(items, tr)).collect(),
+        Some((senders, dealings)) => items.iter().filter(|t| t.lane == Lane::RightNow && crate::wiring::message::dealt_with(t, senders, dealings)).map(|t| code_view(t, tr)).collect(),
+    }
+}
+
 impl CodeView {
     /// Its notice (docs/notifications.md): about its message, to do, until
     /// it expires; Copy (`copy`, its words) when the message prints the code,

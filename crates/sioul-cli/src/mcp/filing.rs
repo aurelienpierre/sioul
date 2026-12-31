@@ -519,7 +519,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
 
 fn letter_said(letter: &Letter, uri: &str, how: &str) -> String {
     let r = &letter.reading;
-    let mut said = vec![format!("Letter from {} ({}, {}) filed: <{uri}>. Its scan: {}, {how}.", if r.sender.is_empty() { "a sender not read" } else { r.sender.as_str() }, r.kind.id(), letter.state.id(), letter.file)];
+    let mut said = vec![format!("Letter from {} ({}, {}) filed: <{uri}>. Its scan: {}, {how}.", if r.sender.is_empty() { "a sender not read" } else { r.sender.as_str() }, r.kind.id(), letter.state.id(), super::filed::letter_file(&letter.file))];
     if let Some(dated) = r.dated {
         said.push(format!("Dated {dated}."));
     }
@@ -538,7 +538,7 @@ fn letter_said(letter: &Letter, uri: &str, how: &str) -> String {
 fn letter_json(letter: &Letter, uri: &str, tied: &[String]) -> Value {
     let r = &letter.reading;
     json!({
-        "letter": uri, "file": letter.file, "state": letter.state.id(), "status": letter.status, "sender": r.sender, "kind": r.kind.id(),
+        "letter": uri, "file": super::filed::letter_file(&letter.file), "state": letter.state.id(), "status": letter.status, "sender": r.sender, "kind": r.kind.id(),
         "date": r.dated.map(|d| d.to_string()), "deadline": r.deadline.map(|d| d.to_string()), "received": letter.received.map(|d| d.to_string()),
         "amount": r.amount.map(|a| a.cents() as f64 / 100.0), "project": letter.project, "task": if letter.task.is_empty() { Value::Null } else { json!(links::task_uri(&letter.task)) }, "tied": tied,
     })

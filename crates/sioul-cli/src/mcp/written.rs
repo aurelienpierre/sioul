@@ -366,9 +366,10 @@ fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<Vec<PathBuf>, St
 }
 
 /// The attachments as rendered, as data: each with its line in the person's words.
-/// A paper or a letter kept from agents since is not named (`filed::attached_from`).
+/// A paper or a letter kept from agents since is not named, a file is said by its name alone
+/// (`filed::attached_from`).
 fn attachments_of(s: &Session, rendered: &letter::Rendered) -> Value {
-    let named = rendered.attachments.iter().any(|l| l.from.starts_with("sioul:"));
+    let named = rendered.attachments.iter().any(|l| !l.from.is_empty());
     let consent = named.then(|| access::of(s, &Loaded::read(&s.config)));
     json!(
         rendered
@@ -502,12 +503,12 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     undo.extend(made.iter().map(|p| FileChange::of(p, None)));
     say_in_window(s.say("agent-letter-drafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
-    let mut text = format!("Draft letter to {} written: <{uri}>. Its source: {}; its PDF: {} ({} page{}). Nothing was sent: the person prints or sends it.", crate::one_line(&to), letter.markdown, letter.file, rendered.pages, if rendered.pages == 1 { "" } else { "s" });
+    let mut text = format!("Draft letter to {} written: <{uri}>. Its source: {}; its PDF: {} ({} page{}). Nothing was sent: the person prints or sends it.", crate::one_line(&to), super::filed::letter_file(&letter.markdown), super::filed::letter_file(&letter.file), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
     text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    let mut data = json!({ "letter": uri, "state": letter.state.id(), "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
+    let mut data = json!({ "letter": uri, "state": letter.state.id(), "source": super::filed::letter_file(&letter.markdown), "pdf": super::filed::letter_file(&letter.file), "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
     super::kit::say(s, &missing, &mut text, &mut data);
     Ok(Answer { text, data })
 }
@@ -577,7 +578,7 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    Ok(Answer { text, data: json!({ "letter": uri, "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) }) })
+    Ok(Answer { text, data: json!({ "letter": uri, "source": super::filed::letter_file(&letter.markdown), "pdf": super::filed::letter_file(&letter.file), "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) }) })
 }
 
 pub fn render_letter(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -591,17 +592,17 @@ pub fn render_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let frozen = letter.state != State::Draft;
     let (letter, rendered) = Letters::try_change_at(&places, |all| written::rerender(all, &id, &ctx))?;
     let (said, remarks) = remarks_of(s, &rendered.remarks);
-    let pdf = places.letters.path_of(&letter.file);
+    let pdf = super::filed::letter_file(&letter.file);
     let mut text = if frozen {
-        format!("This letter was sent: its PDF stays as it left, nothing was rendered. {}", pdf.display())
+        format!("This letter was sent: its PDF stays as it left, nothing was rendered. {pdf}")
     } else {
-        format!("Rendered: {} ({} page{}).", pdf.display(), rendered.pages, if rendered.pages == 1 { "" } else { "s" })
+        format!("Rendered: {pdf} ({} page{}).", rendered.pages, if rendered.pages == 1 { "" } else { "s" })
     };
     text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    let mut data = json!({ "letter": uri, "pdf": pdf.display().to_string(), "pages": rendered.pages, "frozen": frozen, "remarks": remarks, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
+    let mut data = json!({ "letter": uri, "pdf": pdf, "pages": rendered.pages, "frozen": frozen, "remarks": remarks, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
     if args.flag("placed")? {
         data["placed"] = placed_of(&rendered);
     }

@@ -304,6 +304,10 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
     if table::holds_access_switch(key) && !value.is_object() {
         return Some(format!("“{key}” holds the person's own switches for agents: give its other keys one by one (as {key}.<key>), never the table whole."));
     }
+    // The table written whole would set it, or put it back to Sioul's default.
+    if key == table::SCANS_FOLDER || (key == "letters" && !value.as_object().is_some_and(|map| !map.contains_key("inbox"))) {
+        return Some(format!("“{}”: {} Nothing was changed.", table::SCANS_FOLDER, table::SCANS_FOLDER_KEPT));
+    }
     if key == "device" || key.starts_with("device.") {
         return Some("A device's line (its name, what it is for, its cells, a phone's calls and its faster code fetch) is written through devices, as Settings ▸ Devices writes it.".to_string());
     }
@@ -554,7 +558,7 @@ fn listed(entries: &[Entry], section: Option<&str>) -> Answer {
         }
         Some(section) => {
             let keys: Vec<&Entry> = entries.iter().filter(|e| e.path == section || e.path.starts_with(&format!("{section}.")) || e.path.starts_with(&format!("{section}[]"))).collect();
-            let access = |path: &str| if table::is_access_switch(path) { "read only: the person's own switch for agents" } else if path.starts_with("device.") { "read; written through devices" } else if path == "format" { "internal" } else { "read and written" };
+            let access = |path: &str| if table::is_access_switch(path) { "read only: the person's own switch for agents" } else if path == table::SCANS_FOLDER { "read only: the person's own to choose" } else if path.starts_with("device.") { "read; written through devices" } else if path == "format" { "internal" } else { "read and written" };
             // What a key held to a range takes, in its line: a client may pass on the text alone (issue #3).
             let takes = |path: &str| RANGES.iter().find(|(p, _)| *p == path).map(|(_, t)| t.said());
             let lines: Vec<String> = keys.iter().map(|e| format!("- {} ({}; {}{}): {}", e.path, e.shape, access(&e.path), takes(&e.path).map(|t| format!("; {t}")).unwrap_or_default(), e.about.chars().take(160).collect::<String>())).collect();

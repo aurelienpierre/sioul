@@ -161,6 +161,36 @@ fn mail_said_not_spam_leaves_set_aside() {
     assert_eq!(stored(format!("S{}{}", maildir::JUNK, maildir::NOT_JUNK)).lane, Lane::SetAside);
 }
 
+/// While you sleep, a code is told only from a proven sender you deal with
+/// already: a new site's first code, and one set aside as forged, wait on
+/// the Porch; awake, each is told as before.
+#[test]
+fn at_night_only_the_codes_of_whom_you_deal_with_are_told() {
+    sioul_core::config::stand_ins_only();
+    let known = KnownSenders::default();
+    let ids = vec!["mx.example.net".to_string()];
+    let senders = porch::Senders::default();
+    let ctx = Context { projects: None, known: &known, senders: &senders, trusted_ids: &ids, now: None, priority: Default::default(), own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+    let message = |domain: &str| {
+        let raw = format!(
+            "From: Service <codes@{domain}>\r\nTo: you@example.org\r\nSubject: Votre code\r\nMessage-ID: <code@{domain}>\r\n\
+             Authentication-Results: mx.example.net; spf=pass smtp.mailfrom={domain}; dkim=pass header.d={domain}; dmarc=pass (p=reject) header.from={domain}\r\n\
+             Content-Type: text/plain; charset=UTF-8\r\n\r\nVotre code de vérification : 551204. Il expire dans 10 minutes.\r\n"
+        );
+        porch::triage(sioul_core::card::Card::from_bytes(raw.as_bytes()).unwrap(), &ctx)
+    };
+    let tr = Translator::new("en");
+    let both = [message("bank.example"), message("new-site.example")];
+    assert!(both.iter().all(|t| t.lane == Lane::RightNow), "{:?}", both.iter().map(|t| t.lane.clone()).collect::<Vec<_>>());
+    let mut dealings = sioul_core::spam::vouched::Dealings::default();
+    dealings.with("bank.example", sioul_core::spam::vouched::Dealing::Site);
+    assert_eq!(sioul_core::view::codes_told(&both, None, &tr).len(), 2, "awake: each");
+    let asleep = sioul_core::view::codes_told(&both, Some((&senders, &dealings)), &tr);
+    assert_eq!(asleep.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), [sioul_core::view::codes(&both[..1], &tr)[0].title.as_str()]);
+    let forged = porch::Triaged { lane: Lane::Forged, ..message("bank.example") };
+    assert!(sioul_core::view::codes_told(&[forged], Some((&senders, &dealings)), &tr).is_empty(), "set aside: never at night");
+}
+
 /// A code always goes through (24 November 2026): a message carrying one
 /// that the Porch set aside as forged (DMARC failing) is said by a notice,
 /// from its address, never with its code nor its words; a forged message

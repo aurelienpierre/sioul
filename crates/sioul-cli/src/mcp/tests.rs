@@ -1944,11 +1944,18 @@ fn an_agent_never_moves_a_folder_of_the_person_s_inside_sioul_s_own() {
     for key in sioul_core::settings::OWN_FOLDER_KEYS {
         for inside in &own {
             let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": inside.display().to_string() }));
-            assert!(refused["isError"] == true && text(&refused).contains("Sioul's own folders") && text(&refused).contains("Nothing was changed"), "{key} at {}: {refused}", inside.display());
+            let why = if key == sioul_core::fields::SCANS_FOLDER { "is the person's own to choose" } else { "Sioul's own folders" };
+            assert!(refused["isError"] == true && text(&refused).contains(why) && text(&refused).contains("Nothing was changed"), "{key} at {}: {refused}", inside.display());
         }
     }
     let as_table = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "fields": { "letters": { "folder": own[2].display().to_string() } } }));
     assert!(as_table["isError"] == true && text(&as_table).contains("“letters.folder”"), "{as_table}");
+    // Where scans arrive is the person's alone to choose, wherever it points, Sioul's default included.
+    let elsewhere = home.root.join("scans").display().to_string();
+    for (key, value) in [("letters.inbox", json!(elsewhere)), ("letters.inbox", Value::Null), ("letters", json!({ "inbox": elsewhere })), ("letters", Value::Null)] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": value }));
+        assert!(refused["isError"] == true && text(&refused).contains("is the person's own to choose"), "{key}: {refused}");
+    }
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
 }
 
@@ -7250,6 +7257,8 @@ fn meal_now_over_a_days_file_that_does_not_read_goes_through() {
 /// never outside the sealed store.
 #[test]
 fn an_agent_sets_an_agendas_own_settings() {
+    // The profile compared before and after: no other test writes it meanwhile.
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
@@ -7693,6 +7702,12 @@ fn an_agent_drafts_renders_and_checks_letters() {
     // Rendered on demand, with the blocks' places.
     let rendered = call(&mut server, "render_letter", json!({ "letter": address, "placed": true }));
     assert_ne!(rendered["isError"], true, "{rendered}");
+    // Its place in the person's documents, never on the disk.
+    assert_eq!(rendered["structuredContent"]["pdf"], pdf.as_str(), "{rendered}");
+    assert!(!rendered.to_string().contains(&home.root.display().to_string()), "{rendered}");
+    for (kept, said) in [("letters/received/2026/a.pdf", "letters/received/2026/a.pdf"), ("/somewhere/scans/a.pdf", "a.pdf"), ("~/scans/a.pdf", "a.pdf"), ("C:\\scans\\a.pdf", "a.pdf"), ("", "")] {
+        assert_eq!(super::filed::letter_file(kept), said, "{kept}");
+    }
     let placed = rendered["structuredContent"]["placed"].as_array().unwrap();
     let recipient = placed.iter().find(|p| p["part"] == "recipient").unwrap();
     assert!(recipient["left_mm"].as_f64().unwrap() >= 102.0 && recipient["bottom_mm"].as_f64().unwrap() <= 77.0, "{recipient}");
@@ -7822,7 +7837,8 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     assert_eq!((attached[0]["file"].as_str(), attached[0]["kind"].as_str(), attached[0]["fit"].as_str()), (Some("form.pdf"), Some("pdf"), Some("resize")), "{drafted}");
     assert_eq!(attached[0]["sizes"], json!(["a4", "letter"]));
     assert_eq!((attached[0]["kept"].clone(), attached[0]["differ"].clone()), (json!([2]), json!([2])));
-    assert_eq!(attached[0]["from"].as_str(), Some(form.as_str()));
+    // Its name alone, even of a file the agent named: never where it is on the disk.
+    assert_eq!(attached[0]["from"].as_str(), Some("form.pdf"));
     assert_eq!(attached[0]["said"], "PDF, pages 2 of 2, resized to A4");
     assert_eq!((attached[1]["kind"].as_str(), attached[1]["layout"].as_str(), attached[1]["turn"].as_u64()), (Some("picture"), Some("packed"), Some(90)), "{drafted}");
     assert_eq!(attached[1]["pixels"], json!([40, 60]), "turned a quarter: {drafted}");
@@ -7841,7 +7857,7 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     // And by get_letter, from the header alone, each with its options (a scan's [] is in fields_filed.rs).
     let got = call(&mut server, "get_letter", json!({ "letter": address }));
     let listed = &got["structuredContent"]["fields"]["attachments"];
-    assert_eq!(listed, &json!([{ "file": "form.pdf", "from": form, "pages": "2", "fit": "resize", "layout": "", "turn": 0 }, { "file": "card.png", "from": card, "pages": "", "fit": "", "layout": "packed", "turn": 90 }]), "{got}");
+    assert_eq!(listed, &json!([{ "file": "form.pdf", "from": "form.pdf", "pages": "2", "fit": "resize", "layout": "", "turn": 0 }, { "file": "card.png", "from": "card.png", "pages": "", "fit": "", "layout": "packed", "turn": 90 }]), "{got}");
     assert!(beside(listed[0]["file"].as_str().unwrap()).is_file(), "named as beside the letter");
     let refused = call(&mut server, "update_letter", json!({ "letter": address, "fields": { "attachments": [] } }));
     assert_eq!(refused["isError"], true, "read only through update_letter: {refused}");
@@ -7854,6 +7870,10 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     assert!(!beside("form.pdf").exists() && beside("card.png").is_file());
     let written = std::fs::read_to_string(&source).unwrap();
     assert!(!written.contains("  - form\n") && written.contains("  - card\n"), "{written}");
+    // Where a file was copied from is said by its name alone, never its place on the disk.
+    let read = call(&mut server, "get_letter", json!({ "letter": address }));
+    let shown = [&read["structuredContent"]["fields"]["attachments"][0]["from"], &changed["structuredContent"]["attachments"][0]["from"]];
+    assert!(shown.iter().all(|from| from.as_str().is_some_and(|f| f.ends_with(".png") && !f.contains('/'))), "{shown:?}");
     // A paper attached by its address.
     std::fs::write(inbox.join("certificate.pdf"), hand_pdf(&[(595.28, 841.89)])).unwrap();
     let paper = call(&mut server, "add_paper", json!({ "title": "Certificate", "file": inbox.join("certificate.pdf").display().to_string() }));

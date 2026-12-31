@@ -2527,7 +2527,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "render_letter",
         title: "Render a letter's PDF",
-        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's path on this computer, its pages, its paper, its attachments (each: its file beside the letter, where it came from, pdf or picture, its pages and their sizes, the pages kept, those of another size, filled fields that will not print, pages, fit, layout, turn, and a line saying it) and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF is the record of what left: it is never rendered again, and its path comes back as it is. It changes the draft's PDF alone, nothing else, and sends nothing.",
+        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's place in the person's documents, its pages, its paper, its attachments (each: its file beside the letter, where it came from, pdf or picture, its pages and their sizes, the pages kept, those of another size, filled fields that will not print, pages, fit, layout, turn, and a line saying it) and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF, the record of what left, is never rendered again: its place comes back. It changes the draft's PDF alone and sends nothing.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -3102,7 +3102,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_calendar",
         title: "Make a calendar or a task list",
-        description: "Only when the person asked, with the name the person gave: changes the agendas by making a calendar or a task list, as Agenda ⚙'s “New agenda” does: on this computer only (account \"local\"), or on an account's server, which the next sync makes it on. Sioul never makes one on a server without a name the person typed: `name` is that name, never one an agent chose. Said in Sioul's window.",
+        description: "Only when the person asked, with the name the person gave: changes the agendas by making a calendar or a task list, as Agenda ⚙'s “New agenda” does: in Sioul, on no server, on this computer only, or on an account's server at the next sync. `name` is the one the person typed, never one an agent chose. Said in Sioul's window.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -3110,7 +3110,7 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "name": { "type": "string", "description": "Its name, as the person gave it." },
-                    "account": { "type": "string", "description": "\"local\" to keep it on this computer only, or a calendars account's id (agenda_settings gives each agenda's account)." },
+                    "account": { "type": "string", "description": "\"local\": in Sioul, on no server, carried to the person's other devices by the sharing; \"local:alone\": on this computer only; or a calendars account's id (agenda_settings gives each agenda's account)." },
                     "colour": { "type": "string", "description": "#rrggbb; none unsaid." },
                     "events": { "type": "boolean", "description": "It takes events (true unsaid)." },
                     "tasks": { "type": "boolean", "description": "It takes tasks: a task list (false unsaid)." },

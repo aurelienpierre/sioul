@@ -1279,14 +1279,14 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
         .iter()
         .map(|a| {
             let collection = collections.iter().find(|c| sioul_core::agendas::place(c) == a.id);
-            let place = collection.map(|c| c.place(&config)).unwrap_or_default();
+            let place = collection.map(|c| c.place_said(&config, tr())).unwrap_or_else(|| tr().text("collection-here", None));
             let subscription = crate::subscriptions::row(&config, &a.id);
             let synced = collection.map(|c| crate::busytime::synced(c, said, &subscription)).unwrap_or_default();
             serde_json::json!({
                 "id": a.id,
                 "name": a.name,
                 "colour": a.colour,
-                "place": if place.is_empty() { tr().text("collection-here", None) } else { place },
+                "place": place,
                 // Its icon: this device only, or a server (PlaceMark.qml, 28 November 2026).
                 "kept": collection.map(|c| c.kept(&config, tr())),
                 // Where it comes from, in sentences: its account and server, Sioul's own, an account

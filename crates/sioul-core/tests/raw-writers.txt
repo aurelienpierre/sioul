@@ -1245,10 +1245,13 @@ sioul-sync/src/share.rs	write_set_asides	1	write_synced(&path, text.as_bytes())
 sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(sharing.folder.join("blobs").join(name))
 sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(path)
 #   receive: another device's version of a shared file, written as it came (a local calendar's event among them: that device's word, as a server's is for its sync, `dav::store`).
+sioul-sync/src/share.rs	receive	1	crate::files::rename(beside, path)
+sioul-sync/src/share.rs	receive	1	crate::files::remove_file(beside)
+sioul-sync/src/share.rs	receive	1	crate::files::remove_file(&beside)
 sioul-sync/src/share.rs	receive	1	crate::files::rename(&temporary, path)
 sioul-sync/src/share.rs	receive	1	crate::files::remove_file(path)
 sioul-sync/src/share.rs	receive	1	crate::files::remove_dir(folder)
-sioul-sync/src/share.rs	receive	1	crate::files::remove_file(&temporary)
+sioul-sync/src/share.rs	receive	2	crate::files::remove_file(&temporary)
 #   conflict_copy: a file changed here and on another device: yours kept beside it, as it was.
 sioul-sync/src/share.rs	conflict_copy	1	crate::files::rename(&temporary, &copy)
 sioul-sync/src/share.rs	conflict_copy	1	crate::files::remove_file(&temporary)
@@ -1258,6 +1261,8 @@ sioul-sync/src/share.rs	put_back	1	crate::files::rename(&opened, &beside)
 sioul-sync/src/share.rs	put_back	2	crate::files::remove_file(&beside)
 sioul-sync/src/share.rs	put_back	1	crate::files::rename(&beside, &path)
 sioul-sync/src/share.rs	put_back	1	crate::files::remove_file(version)
+# A note changed on two devices, merged: the version both held, opened aside, taken away once read; never an event.
+sioul-sync/src/share.rs	merged_note	1	crate::files::remove_file(&opened)
 #   on_the_disk: a put back's bytes written to the disk before the lock.
 sioul-sync/src/share.rs	on_the_disk	1	crate::files::OpenOptions::new()
 #   write_piece: the sharing's records, a piece of an append at a time.

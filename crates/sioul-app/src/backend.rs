@@ -8065,7 +8065,8 @@ fn learn(qt: &QtThread, shared: &Shared, id: &str) {
 /// (taking it away), Open the message, and a click on it opening its
 /// message; taken away too once its message is read or dismissed on any
 /// device. As the matrix of what reaches you says: at once at every time,
-/// sleep included, fixed since 24 November 2026.
+/// fixed since 24 November 2026; while you sleep, only a proven sender's you
+/// deal with already (`view::codes_told`).
 /// On a phone, Android's (`code_notices`), from the window's fetches and the
 /// background service's alike.
 pub(crate) fn notify_codes(hours: &crate::hours::Hours, files: &[PathBuf]) {
@@ -8073,8 +8074,9 @@ pub(crate) fn notify_codes(hours: &crate::hours::Hours, files: &[PathBuf]) {
     if !out.told {
         return;
     }
+    let asleep = crate::hours::attention_now(hours).times.contains(&sioul_core::attention::Column::Sleep);
     if cfg!(target_os = "android") {
-        code_notices(files, out.pierce);
+        code_notices(files, out.pierce, asleep);
         return;
     }
     let config = load_config();
@@ -8082,8 +8084,9 @@ pub(crate) fn notify_codes(hours: &crate::hours::Hours, files: &[PathBuf]) {
     let senders = porch::Senders::load(&config);
     // Codes are decided before projects and screening: neither is needed here.
     let judged = porch::judge(files, &config.mail_sources(), None, &KnownSenders::default(), &senders, now);
-    // A code set aside as forged is said too, never shown (`view::set_aside_codes`).
-    for code in view::codes(&judged, tr()).into_iter().chain(view::set_aside_codes(&judged, tr())) {
+    let dealings = asleep.then(sioul_core::spam::vouched::current);
+    // A code set aside as forged is said too, never shown; asleep, only a sender's you deal with (`view::codes_told`).
+    for code in view::codes_told(&judged, dealings.as_deref().map(|dealings| (&senders, dealings)), tr()) {
         let notice = code.notice(&tr().text("notify-copy", None), &tr().text("notify-open-message", None));
         // Read or dismissed on any device, or read here: settled.
         let told = sioul_core::notices::Told { at: 0, ids: vec![code.notice.id.clone()], items: vec![code.key.clone()] };
@@ -8104,12 +8107,13 @@ pub(crate) fn retell_codes(hours: &crate::hours::Hours, files: &[PathBuf]) {
 /// its title alone. Kept here (`notices::posted_code`) until its message is
 /// read or dismissed on any device, then taken away
 /// (`notices::withdraw_if_settled`); gone by itself once copied or expired.
-fn code_notices(files: &[PathBuf], pierce: bool) {
+fn code_notices(files: &[PathBuf], pierce: bool, asleep: bool) {
     let config = load_config();
     let now = sioul_core::zone::now().timestamp().as_second();
     let senders = porch::Senders::load(&config);
     let judged = porch::judge(files, &config.mail_sources(), None, &KnownSenders::default(), &senders, now);
-    for code in view::codes(&judged, tr()).into_iter().chain(view::set_aside_codes(&judged, tr())) {
+    let dealings = asleep.then(sioul_core::spam::vouched::current);
+    for code in view::codes_told(&judged, dealings.as_deref().map(|dealings| (&senders, dealings)), tr()) {
         let notice = code.notice(&tr().text("notify-copy", None), &tr().text("notify-open-message", None));
         if notice.about.is_empty() || !crate::eventalarms::code_note(&notice, pierce) {
             continue;

@@ -72,8 +72,14 @@ pub struct Collection {
 }
 
 impl Collection {
+    /// Whether it stays on this device alone: the sharing between your devices
+    /// never carries it (`ALONE`).
+    pub fn alone(&self) -> bool {
+        self.account == LOCAL && stays_here(&self.id)
+    }
+
     /// Where it lives, in a word: "Google", its server's domain ("example.org");
-    /// "" for one kept on this computer only.
+    /// "" for one kept in Sioul alone, on no server.
     pub fn place(&self, config: &crate::config::Config) -> String {
         if self.account == LOCAL {
             return String::new();
@@ -90,12 +96,18 @@ impl Collection {
         account_domain(account, &self.account)
     }
 
+    /// `place`, in words where it is on no server: "in Sioul, on no server", "on this device only".
+    pub fn place_said(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> String {
+        let place = self.place(config);
+        if place.is_empty() { tr.text(if self.alone() { "collection-here-alone" } else { "collection-here" }, None) } else { place }
+    }
+
     /// Where it is kept, for the icon beside it wherever a calendar, a list or
     /// an address book is listed (28 November 2026): on this device only, or
     /// on a server, with the words a screen reader says and a tip shows
     /// ("On this device only", "On example.org").
     pub fn kept(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> Kept {
-        Kept::of(&self.place(config), tr)
+        if self.alone() { Kept::alone(tr) } else { Kept::of(&self.place(config), tr) }
     }
 
     /// Its name and where it lives: "Agenda · example.org", "Maison · on this computer only";
@@ -103,8 +115,7 @@ impl Collection {
     /// one someone else shares with you, its owner after its name: "Club · Sam · example.org"
     /// (`shared_by`; "shared with you" when its owner is not named).
     pub fn label(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> String {
-        let place = self.place(config);
-        let place = if place.is_empty() { tr.text("collection-here", None) } else { place };
+        let place = self.place_said(config, tr);
         let name = match self.shared_by() {
             Some(owner) if !owner.is_empty() => format!("{} · {owner}", self.name),
             Some(_) => format!("{} · {}", self.name, tr.text("collection-shared-with-you", None)),
@@ -213,6 +224,9 @@ fn account_domain(account: Option<&crate::config::Account>, id: &str) -> String 
 /// device), for the icon beside a choice that makes one (an extension's "A
 /// new calendar on …", 28 November 2026).
 pub fn kept_on_account(config: &crate::config::Config, id: &str, tr: &crate::i18n::Translator) -> Kept {
+    if id == ALONE {
+        return Kept::alone(tr);
+    }
     if id == LOCAL {
         return Kept::of("", tr);
     }
@@ -226,13 +240,18 @@ pub fn kept_on_account(config: &crate::config::Config, id: &str, tr: &crate::i18
 /// in its tip (PlaceMark.qml, PlainComboBox.qml's `whereKept`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Kept {
-    /// On this device only; otherwise on a server.
+    /// In Sioul alone; otherwise on a server.
     pub here: bool,
-    /// "On this device only", "On example.org".
+    /// "In Sioul, on no server", "On this device only", "On example.org".
     pub words: String,
 }
 
 impl Kept {
+    /// On this device only, never on your other devices (`ALONE`).
+    fn alone(tr: &crate::i18n::Translator) -> Kept {
+        Kept { here: true, words: tr.text("collection-kept-alone", None) }
+    }
+
     /// Where something is kept by its place in a word (`Collection::place`:
     /// "" for this device, else its server's domain or "Google").
     pub fn of(place: &str, tr: &crate::i18n::Translator) -> Kept {
@@ -310,8 +329,7 @@ pub fn short_names(among: &[Collection], config: &crate::config::Config, tr: &cr
             if !same(&bare, name) {
                 return name.clone();
             }
-            let place = c.place(config);
-            let apart = c.shared_by().filter(|owner| !owner.is_empty()).unwrap_or(if place.is_empty() { tr.text("collection-here", None) } else { place });
+            let apart = c.shared_by().filter(|owner| !owner.is_empty()).unwrap_or_else(|| c.place_said(config, tr));
             format!("{name} · {apart}")
         })
         .collect();
@@ -1260,6 +1278,23 @@ pub fn prepare(kind: Kind, account: &str, id: &str, name: &str, color: Option<&s
 /// The account of collections kept on this computer only.
 pub const LOCAL: &str = "local";
 
+/// Where a new collection is asked for that never leaves this device (31
+/// December 2026; accepted 24 November: a practice's appointments on no host
+/// at all): one of `LOCAL`'s, its folder's name beginning with `STAYS_HERE`.
+/// Never an account's id (`one_folder`), nor written anywhere.
+pub const ALONE: &str = "local:alone";
+
+/// How the folder, and the state, of a collection that never leaves this
+/// device begin: the sharing between your devices neither sends nor writes
+/// one (sioul-sync `share`). No name typed gives it (`config::slug` keeps
+/// letters, digits and "-").
+pub const STAYS_HERE: &str = "__here__";
+
+/// Whether a folder of `LOCAL`'s, or a state's file, by its name, never leaves this device.
+pub fn stays_here(name: &str) -> bool {
+    name.starts_with(STAYS_HERE)
+}
+
 /// The account of the calendars subscribed by their web address
 /// (`subscribed`): each device fetches its own copy, which the sharing never
 /// carries (it carries `local` alone), read only for every door but
@@ -1457,7 +1492,12 @@ pub fn remove_subscribed(id: &str) -> Result<(), String> {
 /// that asks the next sync to create it on the server (MKCALENDAR or an
 /// extended MKCOL). `components` says what a calendar holds ("VTODO" for a
 /// task list). Returns it; an id already taken gets a number.
+///
+/// On `ALONE`, one of `LOCAL`'s that never leaves this device.
 pub fn create(kind: Kind, account: &str, name: &str, color: Option<&str>, components: &[&str]) -> Result<Collection, String> {
+    if account == ALONE {
+        return create_as(kind, LOCAL, &format!("{STAYS_HERE}{}", crate::config::slug(name)), name, color, components);
+    }
     create_as(kind, account, &crate::config::slug(name), name, color, components)
 }
 
@@ -2392,6 +2432,31 @@ mod tests {
         assert_eq!(text.matches("UID:late-a").count(), 1, "{text}");
         assert!(text.contains("UID:late-b") && text.contains("X-WR-CALNAME:Late"), "{text}");
         let _ = std::fs::remove_file(&copy);
+    }
+
+    /// Asked for on this device only: one of this device's own, that the
+    /// sharing never carries, said so wherever it is listed; no name typed
+    /// makes one by itself.
+    #[test]
+    fn a_calendar_on_this_device_only_says_so_and_a_typed_name_never_makes_one() {
+        let (config, tr) = (crate::config::Config::default(), crate::i18n::Translator::new("en"));
+        let folder = |id: &str| Kind::Calendars.root().join(LOCAL).join(id);
+        for id in ["__here__alone-practice", "here-alone-practice"] {
+            let _ = std::fs::remove_dir_all(folder(id));
+            let _ = std::fs::remove_file(state_path(LOCAL, Kind::Calendars, id));
+        }
+        let made = create(Kind::Calendars, ALONE, "Alone: practice", None, &["VEVENT"]).unwrap();
+        assert_eq!((made.account.as_str(), made.id.as_str(), made.alone()), (LOCAL, "__here__alone-practice", true));
+        let read = collections(Kind::Calendars).into_iter().find(|c| c.id == made.id).unwrap();
+        assert_eq!((read.kept(&config, &tr).words.as_str(), read.kept(&config, &tr).here), ("On this device only", true));
+        assert!(read.label(&config, &tr).contains("on this device only"), "{}", read.label(&config, &tr));
+        let typed = create(Kind::Calendars, LOCAL, "__here__ alone practice", None, &["VEVENT"]).unwrap();
+        assert!(!typed.alone(), "{}", typed.id);
+        assert_eq!(typed.kept(&config, &tr).words, "In Sioul, on no server");
+        for c in [made, typed] {
+            let _ = std::fs::remove_dir_all(&c.dir);
+            let _ = std::fs::remove_file(c.state_path());
+        }
     }
 
     #[test]

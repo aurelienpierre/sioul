@@ -23,6 +23,8 @@ sioul-core/src/bins.rs	make	vdir::create(crate::vdir::Kind::Calendars, crate::vd
 
 # The queue itself: a collection's state written `pending`, what the sync's makers below read. `create_as` writes it for each place above (a collection kept on this device alone is never queued).
 sioul-core/src/vdir.rs	create_as	pending: account != LOCAL
+# On this device only (`vdir::ALONE`), under the name typed in the same forms: a folder in `vdir::LOCAL`, never queued for a server, and never carried by the sharing.
+sioul-core/src/vdir.rs	create	create_as(kind, LOCAL,
 # The Undo of a removal or a merge of a book kept on this device, or made here and never sent: queued again under the name it had, the one the person typed when making it.
 sioul-core/src/vdir.rs	restore_collection	pending: true
 sioul-core/src/contactbatch.rs	restore	vdir::restore_collection(

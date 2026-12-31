@@ -40,9 +40,15 @@ pub fn mark_keep(door: &dyn Door, bookmark: &str, capture: &str, keep: bool) -> 
     Ok((found.record, format!("{}/capture.toml", found.folder)))
 }
 
+/// A capture's folder, from the bookmarks' (`say_taken_out`).
+fn below(folder: &str) -> String {
+    format!("{}/", folder.strip_prefix(super::FOLDER).unwrap_or(folder).trim_matches('/'))
+}
+
 /// A capture removed, its files with it.
 pub fn remove(door: &dyn Door, bookmark: &str, capture: &str) -> Result<(), Error> {
     let found = find(door, bookmark, capture)?;
+    super::say_taken_out(door, &[below(&found.folder)]);
     for path in door.list(&found.folder)? {
         door.remove(&path)?;
     }
@@ -61,6 +67,7 @@ pub fn prune(door: &dyn Door, bookmark: &str) -> Result<usize, Error> {
             with_content += 1;
             continue;
         }
+        super::say_taken_out(door, &[below(&found.folder)]);
         for path in door.list(&found.folder)? {
             door.remove(&path)?;
         }

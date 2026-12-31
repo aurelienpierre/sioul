@@ -114,7 +114,7 @@ pub fn line(collection: &Collection, config: &Config, tr: &Translator) -> BookLi
         place: format!("{}/{}", collection.account, collection.id),
         account: collection.account.clone(),
         name: collection.name.clone(),
-        kept: if local { tr.text("book-kept-here", None) } else { place },
+        kept: if local { collection.place_said(config, tr) } else { place },
         mark: collection.kept(config, tr),
         count,
         counted: tr.text("book-count", Some(&args)),
@@ -448,6 +448,7 @@ pub fn homes(config: &Config, tr: &Translator) -> Vec<Home> {
         .map(|a| Home { id: a.id.clone(), name: a.address.clone().unwrap_or_else(|| a.id.clone()) })
         .collect();
     out.push(Home { id: vdir::LOCAL.into(), name: tr.text("book-kept-here", None) });
+    out.push(Home { id: vdir::ALONE.into(), name: tr.text("collection-alone", None) });
     out
 }
 
@@ -631,7 +632,7 @@ mod tests {
         assert!(asked.into.iter().any(|(p, _)| p == "lines-cloud/unknown") && !asked.into.iter().any(|(p, _)| p.starts_with("lines-cloud/") && p.contains("shared_by")), "{:?}", asked.into);
         assert_eq!(removal(&find("lines-cloud/contacts_shared_by_sam").unwrap(), &config, &tr).act, "leave");
         // Made here: a home among the accounts, never Google's; a name needed.
-        assert_eq!(homes(&config, &tr).iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), ["lines-cloud", "local"]);
+        assert_eq!(homes(&config, &tr).iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), ["lines-cloud", "local", "local:alone"]);
         assert!(make(&config, "lines-cloud", "  ", &tr).is_err() && make(&config, "elsewhere", "Pro", &tr).is_err());
         let new = make(&config, "lines-cloud", "Professional", &tr).unwrap();
         let line = line(&new, &config, &tr);

@@ -39,7 +39,7 @@ fn server_of(config: &Config, collection: &Collection) -> &'static str {
 /// The server's name as a person reads it: "Google", "this computer", its host.
 fn server_name(config: &Config, collection: &Collection) -> String {
     match server_of(config, collection) {
-        "local" => tr().text("agenda-server-here", None),
+        "local" => tr().text(if collection.alone() { "collection-alone" } else { "agenda-server-here" }, None),
         "google" => "Google".into(),
         _ => {
             let url = State::load(&collection.state_path()).url;
@@ -138,8 +138,10 @@ pub(crate) fn accounts(config: &Config) -> Vec<serde_json::Value> {
         .filter(|a| a.is_dav())
         .map(|a| serde_json::json!({ "id": a.id, "name": a.address.clone().unwrap_or_else(|| a.id.clone()), "google": a.auth.as_deref() == Some("google"), "kept": vdir::kept_on_account(config, &a.id, tr()) }))
         .collect();
-    // This device, last: a new agenda kept here alone is made by hand only (decided 27 November 2026).
+    // In Sioul alone, on no server, last: made by hand only (decided 27 November 2026); then on this
+    // device only, which the sharing between devices never carries (`vdir::ALONE`).
     out.push(serde_json::json!({ "id": vdir::LOCAL, "name": tr().text("agenda-server-here", None), "google": false, "kept": vdir::kept_on_account(config, vdir::LOCAL, tr()) }));
+    out.push(serde_json::json!({ "id": vdir::ALONE, "name": tr().text("collection-alone", None), "google": false, "kept": vdir::kept_on_account(config, vdir::ALONE, tr()) }));
     out
 }
 
@@ -180,7 +182,7 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, text: &str) -> Result<St
         return Err(tr().text("agenda-new-needs-name", None));
     }
     let google = config.every_account().find(|a| a.id == asked.account).is_some_and(|a| a.auth.as_deref() == Some("google"));
-    if asked.account != vdir::LOCAL && !config.accounts.iter().any(|a| a.id == asked.account && a.is_dav()) {
+    if ![vdir::LOCAL, vdir::ALONE].contains(&asked.account.as_str()) && !config.accounts.iter().any(|a| a.id == asked.account && a.is_dav()) {
         return Err(tr().text("agenda-new-no-account", None));
     }
     // Google's calendars hold events; its task lists are Google Tasks'.
@@ -333,7 +335,7 @@ pub(crate) fn removal(id: &str) -> String {
     let on_server = !orphan && server != "local";
     let blocked = if on_server && held.meetings > 0 { say("agenda-remove-meetings", &[("count", held.meetings.to_string())]) } else { String::new() };
     let into: Vec<serde_json::Value> = if held.any() { agendamoves::targets(&collection, &held, &config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()) })).collect() } else { Vec::new() };
-    let devices = if server == "local" { tr().text("agenda-remove-devices", None) } else { String::new() };
+    let devices = if server == "local" && !collection.alone() { tr().text("agenda-remove-devices", None) } else { String::new() };
     let copy = if held.any() { tr().text("agenda-remove-copy", None) } else { String::new() };
     // An extension's sets go into it: said, with what becomes of them (10 December 2026).
     let filled = crate::extensions::filling_here(&config, &agendas::place(&collection));

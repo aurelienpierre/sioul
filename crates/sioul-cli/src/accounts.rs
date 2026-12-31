@@ -812,9 +812,12 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
                     continue;
                 }
                 // To do, until it expires (docs/notifications.md), without its buttons: nothing here opens a thing.
-                // A code set aside as forged is said too, without it, as the window says it (`view::set_aside_codes`).
+                // A code set aside as forged is said too, without it; asleep, only a sender's you deal with: as the
+                // window says them (`view::codes_told`).
+                let senders = sioul_core::porch::Senders::load(&config);
+                let dealings = moment.times.contains(&attention::Column::Sleep).then(sioul_core::spam::vouched::current);
                 let told = sioul_core::notice::told(Some(Kind::Codes));
-                for code in view::codes(&arrived, &s.tr).into_iter().chain(view::set_aside_codes(&arrived, &s.tr)) {
+                for code in view::codes_told(&arrived, dealings.as_deref().map(|dealings| (&senders, dealings)), &s.tr) {
                     let notice = code.notice("", "");
                     if let sioul_core::notice::Decision::Post(shape) = sioul_core::notice::decide(&notice, &told, sioul_core::notice::moment_from_files(&config, &now, crate::remind::present()), config.notices.minutes(), stamp) {
                         notify::teller().post(notice, shape, "", None);
