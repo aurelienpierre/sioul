@@ -374,10 +374,12 @@ sioul-core/src/sealed/check.rs	set_aside_copy	1	std::fs::File::options()
 sioul-core/src/sealed/store.rs	sweep_old	1	std::fs::remove_file(entry.path())
 
 # sioul-core/src/supplies.rs: the supplies' list and this device's file of their movements (docs/supplies.md), beside the projects: no item.
-sioul-core/src/supplies.rs	change_among	1	write_whole(&file, &written)
+sioul-core/src/supplies.rs	change_as	1	write_whole(&file, &written)
 sioul-core/src/supplies.rs	edit_list	1	write_whole(file, &written)
 sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &temporary, text)
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
+# sioul-core/src/supplies.rs: what this device last saw of a medicine's plan, in its own file of movements of the health list (docs/supplies.md, "When the plan last changed"): no item.
+sioul-core/src/supplies.rs	note_plan	1	write_whole(&file, &doc.to_string())
 # sioul-core/src/supplies.rs: whether every other device runs a phase of the rules, as the sharing's job found it (state, this device's own; supplies' gate and phase 12's): no item.
 sioul-core/src/supplies.rs	say_engine_only_in	1	crate::files::write(path, format!("{word}\n"))
 
@@ -1606,7 +1608,8 @@ sioul-core/src/gestures.rs	change_in	1	crate::files::write(&temporary, toml::to_
 sioul-core/src/gestures.rs	change_in	1	crate::files::rename(&temporary, path)
 
 # sioul-core/src/medicine_extras.rs: the medicines' settings beside the health file (data/health-medicines.toml): no item.
-sioul-core/src/medicine_extras.rs	change_in	1	crate::filelock::replace(path, text.as_bytes())
+sioul-core/src/medicine_extras.rs	change_in	1	crate::health::write_synced(path, text.as_bytes())
+sioul-core/src/medicine_extras.rs	keep_last_read	1	crate::filelock::replace(&copy, bytes)
 # sioul-core/src/dose_repeats.rs: this device's last repeat of each dose's reminder (state, its own, never shared): no item.
 sioul-core/src/dose_repeats.rs	note	1	crate::filelock::replace(path, text.as_bytes())
 # sioul-core/src/healthsupplies.rs: the health list of supplies, made empty at its first use (data/health-supplies/sioul-supplies.toml): no item.

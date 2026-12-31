@@ -567,8 +567,10 @@ impl Health {
     /// A take tied to a meal (`extras`, with the days' meals in `laid`)
     /// falls due by its meal (`dosemeals::MealsLaid::due_at`): its key keeps
     /// the take's clock time (`Dose::set`), and it is listed when the moment
-    /// it falls due is in the span, which a day more on each side is read
-    /// for. With nothing attached, every dose is at its clock time.
+    /// it falls due is in the span, which two days more on each side are
+    /// read for: its meal is the nearest to its clock time among three days'
+    /// (half a day away at most as usual), and a day may move that meal
+    /// anywhere in itself. With nothing attached, every dose is at its clock time.
     pub fn doses(&self, start: &Zoned, end: &Zoned) -> Vec<Dose> {
         let follows = self.laid.known() && self.extras.any_tie();
         let mut out: Vec<Dose> = self
@@ -577,8 +579,8 @@ impl Health {
             .filter(|m| !m.paused)
             .flat_map(|m| {
                 let tied = follows && self.extras.medicine.get(&m.id).is_some_and(|e| e.take.values().any(crate::medicine_extras::TakeTie::known));
-                let day = Span::new().hours(24);
-                let (from, to) = match (tied, start.checked_sub(day), end.checked_add(day)) {
+                let wider = Span::new().hours(48);
+                let (from, to) = match (tied, start.checked_sub(wider), end.checked_add(wider)) {
                     (true, Ok(from), Ok(to)) => (from, to),
                     _ => (start.clone(), end.clone()),
                 };

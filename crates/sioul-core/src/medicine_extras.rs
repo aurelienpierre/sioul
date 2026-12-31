@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::health::{Health, Medicine, Schedule};
+use crate::health::{Health, Medicine, Schedule, Unsound};
 
 /// The file, in the data folder.
 pub const FILE: &str = "health-medicines.toml";
@@ -196,16 +196,74 @@ pub fn take_times(medicine: &Medicine) -> Vec<String> {
     }
 }
 
+/// The bytes of a read that went well kept beside the file
+/// (`Extras::last_read_path`), when they are not the ones kept already;
+/// never a copy of no bytes. A copy that cannot be written is let go: the
+/// read went well all the same.
+fn keep_last_read(path: &Path, bytes: &[u8]) {
+    if bytes.iter().all(u8::is_ascii_whitespace) {
+        return;
+    }
+    let copy = Extras::last_read_path(path);
+    if crate::files::read(&copy).is_ok_and(|kept| kept == bytes) {
+        return;
+    }
+    let _ = crate::filelock::replace(&copy, bytes);
+}
+
 impl Extras {
     /// `$XDG_DATA_HOME/sioul/health-medicines.toml`.
     pub fn default_path() -> PathBuf {
         crate::config::data_dir().join(FILE)
     }
 
-    /// The file as it reads; none there, or one that does not read: no
-    /// setting, every dose at its clock time, reminded as `REPEAT` says.
+    /// The file as it reads; none there: no setting, every dose at its
+    /// clock time, reminded as `REPEAT` says.
+    ///
+    /// One that does not read (a value of another type, a hand edit cut
+    /// short, a newer Sioul's shape) or holds no bytes (a crash before its
+    /// bytes reached the disk: Sioul never writes it empty, its first line
+    /// is always written) is never taken for no setting (review 04, 10):
+    /// its last good read is given instead (`last_read_path`), so that the
+    /// takes keep following their meals; no setting only where no read ever
+    /// went well here. Each read that goes well keeps its very bytes beside
+    /// the file, written when they changed.
     pub fn load(path: &Path) -> Extras {
-        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        match Extras::read_bytes(path) {
+            Ok((all, bytes)) => {
+                keep_last_read(path, &bytes);
+                all
+            }
+            Err(_) => Extras::last_read(path).unwrap_or_default(),
+        }
+    }
+
+    /// The file as it reads, or why it cannot be trusted: no setting when
+    /// there is none; `Unsound::Lost` when it holds no bytes,
+    /// `Unsound::Unreadable` when it is there and does not read. What a
+    /// window asks to say so, where `load` stays quiet.
+    pub fn read(path: &Path) -> Result<Extras, Unsound> {
+        Extras::read_bytes(path).map(|(all, _)| all)
+    }
+
+    fn read_bytes(path: &Path) -> Result<(Extras, Vec<u8>), Unsound> {
+        match crate::files::read(path) {
+            Ok(bytes) if bytes.iter().all(u8::is_ascii_whitespace) => Err(Unsound::Lost),
+            Ok(bytes) => std::str::from_utf8(&bytes).ok().and_then(|text| toml::from_str::<Extras>(text).ok()).map(|all| (all, bytes)).ok_or(Unsound::Unreadable),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Extras::default(), Vec::new())),
+            Err(_) => Err(Unsound::Unreadable),
+        }
+    }
+
+    /// Where the file's last good read is kept, beside it
+    /// (`health-medicines.toml.last-read`): this device's own, never shared.
+    pub fn last_read_path(path: &Path) -> PathBuf {
+        path.with_extension("toml.last-read")
+    }
+
+    /// The last good read of the file at `path`, when one is kept and reads.
+    pub fn last_read(path: &Path) -> Option<Extras> {
+        Extras::read_bytes(&Extras::last_read_path(path)).ok().filter(|(_, bytes)| !bytes.is_empty()).map(|(all, _)| all)
     }
 
     /// This device's.
@@ -217,10 +275,25 @@ impl Extras {
     /// lock, which the sharing takes too; nothing changed, nothing written.
     /// With the health file as it reads now (`health`), the entries of
     /// medicines no longer there leave with the write (`sweep`).
+    ///
+    /// **A file that does not read is never written over** (review 04, 10):
+    /// refused (`Refused::File`, in `filelock::read_to_write`'s words, which
+    /// `filelock::is_not_written` knows), the file left byte for byte.
+    /// Written with this one change alone, it would read again, and the
+    /// sharing would take every other medicine's settings out on every
+    /// device. A file of no bytes is lost, not empty: the change is made to
+    /// its last good read (`last_read`), which the write brings back; with
+    /// none kept, refused the same. Written as the health file is, its
+    /// bytes on the disk before it takes its name (`health::write_synced`).
     pub fn change_in(path: &Path, health: Option<&Health>, change: impl FnOnce(&mut Extras) -> Result<(), Refused>) -> Result<Extras, Refused> {
         let mut refused = None;
         let written = crate::filelock::with_lock(path, || {
-            let mut all = Extras::load(path);
+            let mut all = match Extras::read(path) {
+                Ok(all) => all,
+                Err(Unsound::Lost) => Extras::last_read(path).ok_or_else(|| crate::filelock::not_written(path, "it holds no bytes"))?,
+                // In the reader's own words, with what does not read in it.
+                Err(Unsound::Unreadable) => crate::filelock::read_to_write::<Extras>(path, crate::filelock::Form::Toml)?.ok_or_else(|| crate::filelock::not_written(path, "it cannot be read"))?,
+            };
             let before = all.clone();
             if let Err(why) = change(&mut all) {
                 refused = Some(why);
@@ -232,13 +305,9 @@ impl Extras {
             if let Some(health) = health {
                 all.sweep(health);
             }
-            crate::filelock::set_aside_if_unreadable::<Extras>(path, crate::filelock::Form::Toml)?;
-            let fail = |e: std::io::Error| format!("{}: {e}", path.display());
-            if let Some(parent) = path.parent() {
-                crate::files::create_dir_all(parent).map_err(fail)?;
-            }
             let text = format!("# What each medicine says besides its times (docs/health.md, \"Medicines\").\n{}", toml::to_string(&all).map_err(|e| e.to_string())?);
-            crate::filelock::replace(path, text.as_bytes()).map_err(fail)?;
+            crate::health::write_synced(path, text.as_bytes())?;
+            keep_last_read(path, text.as_bytes());
             Ok(all)
         });
         match refused {
@@ -484,6 +553,59 @@ mod tests {
         assert!(all.medicine.is_empty());
         all.put_back("gone", was);
         assert_eq!(all.medicine["gone"].repeat, Some(30));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings that do not read are neither taken for none nor written
+    /// over, and a file of no bytes is lost, not empty (review 04, 10).
+    #[test]
+    fn settings_that_do_not_read_are_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("sioul-extras-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE);
+        let good = "[medicine.lumiel]\nrepeat = 0\n\n[medicine.lumiel.take.\"07:30\"]\nmeal = \"1\"\nwhen = \"before\"\nminutes = 30\n\n[medicine.corvan]\nneeds_prescription = true\n";
+        std::fs::write(&path, good).unwrap();
+        let read = Extras::load(&path);
+        assert_eq!((read.medicine.len(), read.repeat_of("lumiel")), (2, 0));
+        assert_eq!(std::fs::read_to_string(Extras::last_read_path(&path)).unwrap(), good, "its last good read is kept");
+        let repeat = |all: &mut Extras| {
+            all.set_repeat(30);
+            Ok(())
+        };
+
+        // One value of another type: the whole file does not read.
+        let bad = good.replace("minutes = 30", "minutes = -30");
+        std::fs::write(&path, &bad).unwrap();
+        assert_eq!(Extras::read(&path), Err(Unsound::Unreadable));
+        assert_eq!(Extras::load(&path), read, "the last good read, not no setting");
+        let refused = Extras::change_in(&path, None, repeat).unwrap_err();
+        assert!(matches!(&refused, Refused::File(why) if crate::filelock::is_not_written(why)), "{refused:?}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), bad, "left byte for byte");
+        assert!(std::fs::read_dir(&dir).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().contains("broken")), "nothing moved aside");
+        assert_eq!(std::fs::read_to_string(Extras::last_read_path(&path)).unwrap(), good);
+
+        // No bytes: lost. Read as its last good read, which the next change brings back.
+        std::fs::write(&path, "").unwrap();
+        assert_eq!(Extras::read(&path), Err(Unsound::Lost));
+        assert_eq!(Extras::load(&path), read);
+        assert_eq!(std::fs::read_to_string(Extras::last_read_path(&path)).unwrap(), good, "never a copy of no bytes");
+        let written = Extras::change_in(&path, None, repeat).unwrap();
+        assert_eq!((written.medicine.len(), written.repeat, written.repeat_of("lumiel")), (2, Some(30), 0));
+        assert_eq!(Extras::read(&path), Ok(written.clone()));
+        assert_eq!(Extras::last_read(&path), Some(written));
+
+        // No bytes and no read ever kept: refused, nothing written.
+        let _ = std::fs::remove_file(Extras::last_read_path(&path));
+        std::fs::write(&path, "\n").unwrap();
+        assert_eq!(Extras::load(&path), Extras::default());
+        assert!(matches!(Extras::change_in(&path, None, repeat), Err(Refused::File(why)) if crate::filelock::is_not_written(&why)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "\n");
+
+        // None there: no setting, and the first change makes it.
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(Extras::read(&path), Ok(Extras::default()));
+        assert_eq!(Extras::change_in(&path, None, repeat).unwrap().repeat, Some(30));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -184,7 +184,7 @@ pub fn set_aside_if_unreadable<T: serde::de::DeserializeOwned>(path: &Path, form
 }
 
 /// The error a writer gives for a file that does not read: nothing written.
-fn not_written(path: &Path, why: &str) -> String {
+pub(crate) fn not_written(path: &Path, why: &str) -> String {
     format!("{} does not read ({}){NOT_WRITTEN}", path.display(), why.trim())
 }
 

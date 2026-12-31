@@ -2054,7 +2054,7 @@ mod tests {
         let zone = jiff::tz::TimeZone::UTC;
         let today = jiff::civil::date(2026, 12, 23);
         let at = |d: jiff::civil::Date| d.at(10, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let line = |kind: Kind, when: i64| supplies::Move { id: "m".into(), at: when, on: None, supply: "stamps".into(), kind, quantity: Qty::parse("3").unwrap(), task: String::new(), for_row: String::new(), item: String::new(), device: String::new() };
+        let line = |kind: Kind, when: i64| supplies::Move { id: "m".into(), at: when, on: None, supply: "stamps".into(), kind, quantity: Qty::parse("3").unwrap(), task: String::new(), for_row: String::new(), item: String::new(), device: String::new(), ..Default::default() };
         let counted = line(Kind::Count, at(today));
         let yesterday = line(Kind::Count, at(jiff::civil::date(2026, 12, 22)));
         let used = line(Kind::Used, at(today));

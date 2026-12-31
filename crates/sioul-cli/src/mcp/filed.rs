@@ -659,11 +659,42 @@ pub(super) fn project_stock(root: &std::path::Path) -> sioul_core::projectview::
     sioul_core::projectview::Stock::read(root, &device(), supplies::Stocks::here())
 }
 
+/// `one` run for each of `count` boxes that come in, each holding `each`
+/// units, until one fails: how many are in, their units, and the failure.
+/// `one` fails with whether its box is in all the same (written, then
+/// something more of it refused) and why.
+pub(super) fn each_box(count: i64, mut one: impl FnMut() -> Result<(), (bool, String)>, each: Qty) -> (i64, Qty, Option<String>) {
+    let (mut done, mut units) = (0, Qty::ZERO);
+    for _ in 0..count {
+        match one() {
+            Ok(()) => {}
+            Err((true, why)) => return (done + 1, units + each, Some(why)),
+            Err((false, why)) => return (done, units, Some(why)),
+        }
+        done += 1;
+        units = units + each;
+    }
+    (done, units, None)
+}
+
+/// What `supply_stock` answers when only some of the boxes could be recorded.
+pub(super) fn boxes_partly(done: i64, count: i64, amount: &str, why: &str) -> String {
+    format!("{done} of {count} boxes were recorded ({amount}) and are in the window's line, with Undo; the next could not be: {why} Do not send all {count} again: {} left to record, or check with get_supply first.", count - done)
+}
+
 /// A supply's whole record, as agents read it (`get_supply`'s `fields`):
 /// every field of its entry in the list (`supplies::Supply`), then where it
 /// stands, its lots and its movements (a movement's task "" when kept from
 /// agents).
-fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply) -> Map<String, Value> {
+///
+/// `health`: a supply of the health list, a medicine's boxes. Its doses'
+/// lines are left out of `moves` (review 05, 11): each says when a dose
+/// fell due or was marked taken, 0 a dose said not taken, which `health`
+/// never gives (for a medicine every few hours, the last one and the
+/// interval say the next dose). What came in and what was counted stay,
+/// and the stock, which holds the doses, says what is left. A medicine's
+/// stock is reckoned as its card reckons it (`supplies::standing`).
+fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply, health: bool) -> Map<String, Value> {
     let mut record = match serde_json::to_value(supply) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
@@ -687,6 +718,8 @@ fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply) -> Map<Strin
         .collect();
     let moves: Vec<Value> = lines
         .iter()
+        // A dose's line: one that holds its dose's key, or, in the health list, a use no task made.
+        .filter(|m| m.dose.is_empty() && !(health && m.kind == supplies::Kind::Used && m.task.is_empty()))
         .map(|m| {
             let mut line = serde_json::to_value(m).unwrap_or(Value::Null);
             if !m.task.is_empty() && !consent.allows(&links::task_uri(&m.task)) {
@@ -728,7 +761,8 @@ struct Lists {
 impl Lists {
     /// The plain list, and the health one while Health is on (`features`):
     /// read even while the person's own health is closed, so that its
-    /// supplies are counted among what is left out and their ids stay taken.
+    /// supplies' ids stay taken; closed, they are answered as not there
+    /// (`supply_named`, `supplies`, `codes_given`).
     fn read(s: &Session) -> Result<Lists, String> {
         let root = records_root(s)?;
         let health_on = sioul_core::features::on(&s.config, sioul_core::features::Feature::Health);
@@ -771,9 +805,12 @@ fn codes_given(s: &Session, value: &Value, lists: &Lists, id: &str) -> Result<Ve
             return Err(s.say("supplies-ean-unreadable", &[("what", one_line(code))]));
         }
         let holds = |other: &&Supply| other.id != id && (sioul_core::barcodes::same_gtin(&other.ean, code) || other.ean_also.iter().any(|also| sioul_core::barcodes::same_gtin(also, code)));
-        if let Some(other) = lists.shelves.all().find(holds) {
-            // A supply the agent may not see is not named.
-            return Err(s.say("supplies-code-taken", &[("what", if lists.shelves.is_health(&other.id) && !lists.health_open { "…".to_string() } else { one_line(other.name_shown()) })]));
+        // While the person's own health is closed, a medicine's supply is as one not there: its code
+        // is not said to be taken, which would say that the medicine is kept (review 05, 12). A box read
+        // under a code both lists hold goes to the medicine's supply (`Shelves::of_code`).
+        let seen = |other: &&Supply| lists.health_open || !lists.shelves.is_health(&other.id);
+        if let Some(other) = lists.shelves.all().filter(seen).find(holds) {
+            return Err(s.say("supplies-code-taken", &[("what", one_line(other.name_shown()))]));
         }
     }
     Ok(typed)
@@ -1003,6 +1040,11 @@ fn supply_named(s: &Session, args: &Args) -> Result<Named, String> {
     let uri = links::supply_uri(&id);
     let gone = || format!("No supply is at <{uri}>: supplies gives their addresses.");
     let supply = lists.shelves.get(&id).cloned().ok_or_else(gone)?;
+    // A medicine's supply while the person's own health is closed: answered as one that is not there,
+    // so that no answer says which medicines are kept (review 05, 12).
+    if lists.shelves.is_health(&id) && !lists.health_open {
+        return Err(gone());
+    }
     let root = lists.shelves.root_of(&id).map(std::path::Path::to_path_buf).ok_or_else(gone)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
@@ -1124,6 +1166,12 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut lines = Vec::new();
     let mut out = Vec::new();
     for supply in lists.shelves.all() {
+        let health = lists.shelves.is_health(&supply.id);
+        // A medicine's supply while the person's own health is closed: as one not there, not even
+        // counted among what is left out, which would say how many medicines are kept (review 05, 12).
+        if health && !lists.health_open {
+            continue;
+        }
         if !lists.open(&consent, supply) {
             closed += 1;
             continue;
@@ -1131,7 +1179,6 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
         if supply.archived && !archived {
             continue;
         }
-        let health = lists.shelves.is_health(&supply.id);
         let stock = medicines.as_ref().filter(|_| health).unwrap_or(&plain);
         let standing = supplies::standing(supply, &stock.latest, &stock.planned);
         let lots = supplies::lots(supply, &supplies::lines_of(&stock.latest, &supply.id), false);
@@ -1160,7 +1207,7 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn get_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let Named { root, supply, health, loaded, consent, .. } = supply_named(s, args)?;
     let uri = links::supply_uri(&supply.id);
-    let record = supply_record(&stock_of(&root, &loaded), &consent, &supply);
+    let record = supply_record(&stock_of(&root, &loaded), &consent, &supply, health);
     let text = format!("{} · {}  <{uri}>", one_line(supply.name_shown()), amount_said(s, serde_json::from_value(record["stock"].clone()).unwrap_or_default(), &supply.unit));
     Ok(Answer { text, data: json!({ "supply": uri, "health": health, "fields": record }) })
 }
@@ -1225,7 +1272,7 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     say_in_window(s.say("agent-supply-made", &[("name", one_line(&name))]), was.into_iter().flat_map(undo_of).collect());
     let uri = links::supply_uri(&id);
     let list = supplies::List::load(&root)?;
-    let record = list.get(&id).map(|added| supply_record(&stock_of(&root, &loaded), &consent, added));
+    let record = list.get(&id).map(|added| supply_record(&stock_of(&root, &loaded), &consent, added, health));
     Ok(Answer { text: format!("Supply “{}” added: <{uri}>. What there is comes through supply_stock.", one_line(&name)), data: json!({ "supply": uri, "health": health, "fields": record }) })
 }
 
@@ -1234,7 +1281,7 @@ pub fn update_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let uri = links::supply_uri(&supply.id);
     let given = given(args)?.ok_or("“fields” is needed: the fields to change, as get_supply gives them.")?;
     let stock = stock_of(&root, &loaded);
-    let record = supply_record(&stock, &consent, &supply);
+    let record = supply_record(&stock, &consent, &supply, health);
     let lots: Vec<String> = supplies::lots(&supply, &supplies::lines_of(&stock.latest, &supply.id), true).into_iter().map(|l| l.item.id).collect();
     let asked = supply_fields(s, &consent, &record, &given, &lots, &lists, health)?;
     if asked.nothing() {
@@ -1254,7 +1301,7 @@ pub fn update_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let list = supplies::List::load(&root)?;
     let after = list.get(&supply.id).cloned().unwrap_or(supply);
     say_in_window(s.say("agent-supply-changed", &[("name", one_line(after.name_shown()))]), was.into_iter().flat_map(undo_of).collect());
-    let record = supply_record(&stock_of(&root, &loaded), &consent, &after);
+    let record = supply_record(&stock_of(&root, &loaded), &consent, &after, health);
     Ok(Answer { text: format!("Supply “{}” changed: <{uri}>.", one_line(after.name_shown())), data: json!({ "supply": uri, "health": health, "changed": true, "fields": record }) })
 }
 
@@ -1340,21 +1387,32 @@ pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
                     }
                 }
                 let came = healthsupplies::BoxIn { expiry: lot.expiry.clone().unwrap_or_default(), batch: lot.batch.clone().unwrap_or_default(), serial: lot.serial.clone().unwrap_or_default(), left, missing };
-                let mut units = Qty::ZERO;
-                for _ in 0..count {
+                let (done, units, failed) = each_box(count, || {
                     // Each box read again: the one before is in the list by now.
-                    let as_now = supplies::List::load(&root)?.get(&supply.id).cloned().unwrap_or_else(|| supply.clone());
-                    let item = healthsupplies::receive(&root, &device, &as_now, &came, now).map_err(|r| r.sentence(&s.tr))?;
+                    let as_now = supplies::List::load(&root).map_err(|e| (false, e))?.get(&supply.id).cloned().unwrap_or_else(|| supply.clone());
+                    let item = healthsupplies::receive(&root, &device, &as_now, &came, now).map_err(|r| (false, r.sentence(&s.tr)))?;
                     // What the receipt does not write, as `lot` says it: the day it came in, its order.
                     let rest = supplies::ItemChange { came_in: lot.came_in.clone(), order: lot.order.clone(), order_mail: lot.order_mail.clone(), ..supplies::ItemChange::default() };
                     if rest != supplies::ItemChange::default() {
-                        supplies::change_item(&root, &supply.id, &item, &rest).map_err(|r| r.sentence(&s.tr))?;
+                        // The box is in by now: what could not be said of it is told, the box counted.
+                        supplies::change_item(&root, &supply.id, &item, &rest).map_err(|r| (true, r.sentence(&s.tr)))?;
                     }
-                    units = units + match (left, missing, supply.per_pack) {
-                        (Some(left), _, _) => left,
-                        (None, Some(missing), Some(full)) => full - missing,
-                        (_, _, full) => full.unwrap_or(Qty::ZERO),
-                    };
+                    Ok(())
+                }, match (left, missing, supply.per_pack) {
+                    (Some(left), _, _) => left,
+                    (None, Some(missing), Some(full)) => full - missing,
+                    (_, _, full) => full.unwrap_or(Qty::ZERO),
+                });
+                // A box that could not be written after others were (a full disk, a lock, a list unreadable for
+                // a moment): those written are said in the window with their Undo, and the answer says how many
+                // are in, so that asking again does not record them twice (review 07, 5).
+                if let Some(why) = failed {
+                    if done > 0 {
+                        let amount = amount_said(s, units, &supply.unit);
+                        say_in_window(s.say("agent-supply-received", &[("quantity", amount.clone()), ("name", one_line(supply.name_shown()))]), was.into_iter().flat_map(undo_of).collect());
+                        return Err(boxes_partly(done, count, &amount, &why));
+                    }
+                    return Err(why);
                 }
                 ("agent-supply-received", units)
             } else {
@@ -1405,7 +1463,7 @@ pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
     let amount = amount_said(s, moved, &supply.unit);
     say_in_window(s.say(said, &[("quantity", amount.clone()), ("name", one_line(supply.name_shown()))]), was.into_iter().flat_map(undo_of).collect());
     let after = supplies::List::load(&root)?.get(&supply.id).cloned().unwrap_or(supply);
-    let record = supply_record(&stock_of(&root, &loaded), &consent, &after);
+    let record = supply_record(&stock_of(&root, &loaded), &consent, &after, health);
     let text = format!("{}: {} now  <{uri}>", one_line(after.name_shown()), amount_said(s, serde_json::from_value(record["stock"].clone()).unwrap_or_default(), &after.unit));
     Ok(Answer { text, data: json!({ "supply": uri, "health": health, "fields": record }) })
 }

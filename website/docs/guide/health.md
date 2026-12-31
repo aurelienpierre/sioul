@@ -64,10 +64,11 @@ The dose then comes when the meal does, as that day has it:
 
 - a meal moved, later or earlier, moves its dose with it;
 - **I'm eating** brings a dose before or with the meal at once; a dose after the meal comes when the meal ends, or when you say **I've finished**;
+- a meal started much earlier than usual, nearer to the meal before it than to its own time, keeps its dose at the meal's usual time: **I'm eating** pressed a second time for the same lunch starts dinner, and dinner's medicine still comes in the evening;
 - a meal skipped that day (**Not today**, or a day it is not kept) leaves the dose at the meal's usual time: a medicine is taken whether or not you eat, and the line says "Lunch not today";
 - a meal removed from your settings leaves the dose at the time written in the row, and the form says the take is tied to a meal that is no longer there.
 
-The row keeps a clock time, "else at 12:30": it is when the dose comes on a device that does not have this version yet. Two takes of one medicine cannot follow the same meal the same way. A medicine taken every few hours follows its last take, never a meal.
+The row keeps a clock time, "else at 12:30": it is when the dose comes on a device that does not have this version yet. A take whose time falls after midnight (00:45, two hours after dinner) follows the dinner of the evening before. Two takes of one medicine cannot follow the same meal the same way. A medicine taken every few hours follows its last take, never a meal.
 
 With two devices, a meal moved on your computer reaches your phone at their next exchange. If Sioul was stopped on the phone meanwhile and the meal moved earlier, the phone reminds you at the old time.
 
@@ -81,7 +82,7 @@ From then on:
 - the medicine's line and its boxes' card say what is left, the doses that covers and until which day; a dose's card says "41 left.";
 - the pharmacy errand follows the stock ([Prescriptions](#prescriptions)).
 
-No colour and no countdown: when the count reaches nothing while doses go on, the line says "to count again", nothing more. What is counted is what was planned, not what you swallowed: when it drifts, **Count again…** puts it right. If you fill a pill organiser for the week and keep that as a task that uses the same supply, the tablets are counted twice: use one or the other.
+No colour and no countdown: when the count reaches nothing while doses go on, the line says "to count again", nothing more. What is counted is what was planned, not what you swallowed: when it drifts, **Count again…** puts it right. A box past its date is no longer taken from while another holds something, and a new box entered after the count ran out starts from what it holds, less the takes you marked **Taken** in the meantime: those came out of it. When Sioul cannot tell what one take uses (an amount written "2 cp" for a supply counted in tablets), the line asks you to say it in **Per take** instead of guessing the doses left. Changing a medicine's amount or its times, pausing it, or travelling to another time zone never counts the days past again: the new amount counts from the next dose, and the days of a pause take nothing out. If you fill a pill organiser for the week and keep that as a task that uses the same supply, the tablets are counted twice: use one or the other.
 
 ### Show to a doctor or pharmacist {#show-to-a-doctor-or-pharmacist}
 

@@ -120,7 +120,15 @@ impl MealsLaid {
     /// |---|---|
     /// | there, as usual or moved | before: `minutes` before eating starts; with: when it starts; after: `minutes` after its end |
     /// | started by hand | before and with: at that moment; after: at its end |
+    /// | started by hand far before its usual time (`far_early`) | at the meal's usual time, counted the same way |
     /// | not that day | at the meal's usual time in the settings, counted the same way |
+    ///
+    /// **Which day's meal**: the one, among the day before the take's, its
+    /// own and the day after, whose usual moment for this take is the
+    /// nearest to the take's clock time (its own day's at equal distance). A
+    /// take at 00:45 tied to « two hours after dinner » follows the dinner of
+    /// the evening before, so that its key names the same night as on a
+    /// device that does not know the tie, and as before it was tied.
     ///
     /// None, the take then falls due at its clock time: nothing known here,
     /// meals switched off, the meal gone from the settings, or a tie this
@@ -133,37 +141,100 @@ impl MealsLaid {
         let index = self.needs.meal_ids().iter().position(|id| *id == tie.meal)?;
         let block = self.needs.meals.get(index)?;
         let key = format!("meal:{index}");
-        let date = clock.date();
         let minutes = tie.counted() * 60;
+        // The take's moment on a usual day, its meal that of `date`.
+        let usually = |date: Date| -> Option<i64> {
+            let usual = time_of(&block.at).and_then(|time| at(date, time, zone))?;
+            Some(match tie.when.as_str() {
+                BEFORE => usual - minutes,
+                AFTER => usual + i64::from(block.minutes + block.after) * 60 + minutes,
+                _ => usual,
+            })
+        };
+        // Which day's meal, by the clock's wall time alone, so that a day of 23 or 25 hours chooses as any other.
+        let own = clock.date();
+        let wall = i64::from(clock.hour()) * 60 + i64::from(clock.minute());
+        let usual_wall = time_of(&block.at).map(|time| {
+            let meal = i64::from(time.hour()) * 60 + i64::from(time.minute());
+            match tie.when.as_str() {
+                BEFORE => meal - minutes / 60,
+                AFTER => meal + i64::from(block.minutes + block.after) + minutes / 60,
+                _ => meal,
+            }
+        })?;
+        let date = [(0, Some(own)), (-1440, own.yesterday().ok()), (1440, own.tomorrow().ok())].into_iter().filter_map(|(shift, date)| Some((date?, (usual_wall + shift - wall).abs()))).min_by_key(|(_, away)| *away).map_or(own, |(date, _)| date);
         // « Not today » is a quiet meal; one started by hand is quiet too (its notices are moot), and is there.
         let said_off = self.days.get(date, &key).is_some_and(|c| c.off || (c.quiet && !c.taken));
-        let lazily;
-        let blocks = match self.laid.get(&date) {
-            Some(blocks) => blocks,
-            None => {
-                lazily = self.needs.blocks_of(date, zone, &self.days, &|_| 0);
-                &lazily
-            }
-        };
+        let blocks = self.blocks_on(date, zone);
         let there = blocks.iter().find(|k| k.kind == "meal" && k.key == key).filter(|_| !said_off);
         let due = match there {
-            Some(meal) => match tie.when.as_str() {
+            Some(meal) if !self.far_early(meal, index, date, zone) => match tie.when.as_str() {
                 BEFORE if meal.taken => meal.at,
                 BEFORE => meal.at - minutes,
                 AFTER => meal.end + minutes,
                 _ => meal.at,
             },
-            None => {
-                // Its usual time, whatever that day changed: a medicine is taken whether or not the meal is.
-                let usual = time_of(&block.at).and_then(|time| at(date, time, zone))?;
-                match tie.when.as_str() {
-                    BEFORE => usual - minutes,
-                    AFTER => usual + i64::from(block.minutes + block.after) * 60 + minutes,
-                    _ => usual,
-                }
-            }
+            // Its usual time, whatever that day changed: a medicine is taken whether or not the meal is.
+            _ => usually(date)?,
         };
         Some(Due { at: due, meal: DoseMeal { id: tie.meal.clone(), key, name: block.name.clone(), when: tie.when.clone(), minutes: u32::try_from(tie.counted()).unwrap_or(0), off: there.is_none() } })
+    }
+
+    /// A day's blocks: as its chain laid them when it is one of the days laid, else from its own changes.
+    fn blocks_on(&self, date: Date, zone: &TimeZone) -> std::borrow::Cow<'_, [Kept]> {
+        match self.laid.get(&date) {
+            Some(blocks) => std::borrow::Cow::Borrowed(blocks),
+            None => std::borrow::Cow::Owned(self.needs.blocks_of(date, zone, &self.days, &|_| 0)),
+        }
+    }
+
+    /// Whether `meal` (the settings' meal `index`, as `date` has it) was
+    /// started by hand far before its usual time: nearer to the meal before
+    /// it than to its own usual time. The meal before is the settings' meal
+    /// of that weekday whose usual time comes last before this one's (for
+    /// the first of the day, the last one of the evening before; a day
+    /// earlier, where one meal is set), counted from its usual time, or from
+    /// when it was itself started by hand that day when that is later: after
+    /// a late lunch at 15:30, dinner's dose is not brought forward by a
+    /// press at 16:10.
+    ///
+    /// « I'm eating now » starts the nearest meal not started yet
+    /// (`Needs::nearest_meal`): pressed a second time for one lunch, or
+    /// after midnight for a late dinner, it starts the next meal hours
+    /// early. That press moves the meal, as the person asked; it does not
+    /// bring that meal's medicine forward by hours, which would come soon
+    /// after the dose of the meal before: the dose stays at the meal's usual time.
+    ///
+    /// Limits: a press by the meal's own name is bounded the same way (the
+    /// day's file does not say how a meal was started); every meal of the
+    /// settings counts as a meal before, a small one set between two others
+    /// too (nothing tells it from them), while a meal added to one day alone
+    /// never does.
+    fn far_early(&self, meal: &Kept, index: usize, date: Date, zone: &TimeZone) -> bool {
+        if !meal.taken {
+            return false;
+        }
+        let usual_on = |block: &crate::needs::Block, date: Date| time_of(&block.at).and_then(|time| at(date, time, zone));
+        let Some(usual) = self.needs.meals.get(index).and_then(|block| usual_on(block, date)) else { return false };
+        // Each other meal kept that weekday: its usual time, or when it was started by hand that day if that is later.
+        let others = |date: Date, itself: bool| -> Vec<i64> {
+            let weekday = date.weekday().to_monday_zero_offset() as usize;
+            let blocks = self.blocks_on(date, zone);
+            self.needs
+                .meals
+                .iter()
+                .enumerate()
+                .filter(|(other, block)| (itself || *other != index) && block.on && block.days[weekday])
+                .filter_map(|(other, block)| {
+                    let key = format!("meal:{other}");
+                    let started = blocks.iter().find(|k| k.kind == "meal" && k.key == key && k.taken).map(|k| k.at);
+                    usual_on(block, date).map(|usual| started.map_or(usual, |started| started.max(usual)))
+                })
+                .collect()
+        };
+        let before = others(date, false).into_iter().filter(|other| *other < usual).max();
+        let before = before.or_else(|| date.yesterday().ok().and_then(|eve| others(eve, true).into_iter().max()));
+        before.is_some_and(|before| meal.at < usual - (usual - before) / 2)
     }
 }
 
