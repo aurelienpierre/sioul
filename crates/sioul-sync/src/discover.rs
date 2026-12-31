@@ -704,6 +704,41 @@ fn srv_records(name: &str, limit: Duration) -> Vec<Service> {
     found.unwrap_or_default()
 }
 
+/// Where a domain's own records say its calendars (`service`, "caldav") or its
+/// contacts ("carddav") are: `_caldavs._tcp`, `_carddavs._tcp` (RFC 6764
+/// §3), over TLS alone, at the path its TXT record gives, else at the
+/// well-known one. Nothing signs these records: `dav::discover` sends a login
+/// there only within the address's own domain, or its mail server's.
+pub(crate) fn dav_start(service: &str, domain: &str) -> Option<String> {
+    let name = format!("_{service}s._tcp.{domain}.");
+    let found = preferred(srv_records(&name, DNS))?;
+    Some(dav_address(service, &found, texts_of(&name, DNS).as_deref().unwrap_or_default()))
+}
+
+/// The address a service's records give: its server, its port, its path (`texts`, "path=/dav").
+fn dav_address(service: &str, found: &Service, texts: &[String]) -> String {
+    let path = texts.iter().find_map(|text| text.trim().strip_prefix("path=")).map(str::trim).filter(|p| p.starts_with('/') && !p.starts_with("//") && p.chars().all(|c| c.is_ascii_graphic() && !matches!(c, '?' | '#' | '\\')));
+    let port = if found.port == 443 { String::new() } else { format!(":{}", found.port) };
+    format!("https://{}{port}{}", found.target, path.map_or_else(|| format!("/.well-known/{service}"), str::to_string))
+}
+
+/// The TXT records of a name, asked of the system's DNS as `srv_records` asks it.
+fn texts_of(name: &str, limit: Duration) -> Option<Vec<String>> {
+    use mail_auth::hickory_resolver::proto::rr::{Name, RData, RecordType};
+    let (line, started) = (asked_of_dns("TXT", name), Instant::now());
+    let found = bounded(limit, async {
+        let resolver = mail_auth::MessageAuthenticator::new_system_conf().ok()?;
+        let found = resolver.resolver().lookup(Name::from_str_relaxed(name).ok()?, RecordType::TXT).await.ok()?;
+        let text = |record: &RData| match record {
+            RData::TXT(text) => Some(String::from_utf8_lossy(&text.txt_data.concat()).to_string()),
+            _ => None,
+        };
+        Some(found.answers().iter().filter_map(|record| text(&record.data)).collect())
+    });
+    Log::here().write(if found.is_some() { line.since(started) } else { line.since(started).failed("timeout", "", &[]) });
+    found.flatten()
+}
+
 /// The name another one is an alias of (its CNAME record), asked of the
 /// system's DNS as `srv_records` asks it; None when there is none, or no
 /// answer within `limit`.
@@ -1311,6 +1346,18 @@ mod tests {
 </clientConfig>"#;
 
     const OWN_SETTINGS: &str = "https://autoconfig.example.org/mail/config-v1.1.xml?emailaddress=jane%40example.org";
+    /// RFC 6764 §3 and §4: the server, its port, the path its TXT record gives; one that is no path is not taken.
+    #[test]
+    fn a_domain_s_records_give_its_calendars_address() {
+        let service = |port: u16| Service { priority: 0, weight: 0, port, target: "dav.example.org".into() };
+        let texts = |text: &str| vec!["v=other".to_string(), text.to_string()];
+        assert_eq!(dav_address("caldav", &service(443), &[]), "https://dav.example.org/.well-known/caldav");
+        assert_eq!(dav_address("caldav", &service(8443), &texts("path=/remote.php/dav/")), "https://dav.example.org:8443/remote.php/dav/");
+        for odd in ["path=", "path=dav", "path=//other.example/", "path=/a b", "path=/a?b", "path=/a#b", "path=/a\\b"] {
+            assert_eq!(dav_address("carddav", &service(443), &texts(odd)), "https://dav.example.org/.well-known/carddav", "{odd}");
+        }
+    }
+
     const WELL_KNOWN: &str = "https://example.org/.well-known/autoconfig/mail/config-v1.1.xml";
     const LIST_BY_DOMAIN: &str = "https://autoconfig.thunderbird.net/v1.1/example.org";
     const LIST_OVH: &str = "https://autoconfig.thunderbird.net/v1.1/ovh.net";

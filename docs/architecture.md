@@ -42,8 +42,8 @@ The timing lines say each step on the device itself ([building.md](building.md#t
 ## Protocols
 - **Mail**: IMAP (RFC 9051, IDLE, CONDSTORE/QRESYNC), JMAP (RFC 8620/8621), SMTP submission.
 - **Calendars and contacts**: CalDAV (RFC 4791) and CardDAV (RFC 6352), through a small client of Sioul's own (`sioul_sync::dav`). Tasks are VTODO with RFC 9253 relationships.
-- **Discovery**: Mozilla ISPDB and providers' autoconfig, SRV records (RFC 6186), DAV well-known URLs (RFC 6764).
-- **What is built of these**, what each feature needs from a server or another program, and how far each was tried: [compatibility.md](compatibility.md). Not built yet: QRESYNC (CONDSTORE keeps folders in step), JMAP, SRV records for calendars and contacts (mail's are read: [client.md](client.md), "Accounts: finding the servers").
+- **Discovery**: Mozilla ISPDB and providers' autoconfig, SRV records (RFC 6186, RFC 6764), DAV well-known URLs (RFC 6764).
+- **What is built of these**, what each feature needs from a server or another program, and how far each was tried: [compatibility.md](compatibility.md). Not built yet: QRESYNC (CONDSTORE keeps folders in step), JMAP.
 
 ## Crates, and their licences
 | Use | Crate | Licence |

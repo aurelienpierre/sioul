@@ -7,7 +7,8 @@
 //!
 //! - **Finding them**: the address you give, else `/.well-known/caldav` and
 //!   `/.well-known/carddav` on the domain (RFC 6764), else the known places of
-//!   some providers; then your principal (RFC 5397) and its home sets, and
+//!   some providers, else the domain's own records (`_caldavs._tcp`,
+//!   `_carddavs._tcp`, within your domain or your mail server's); then your principal (RFC 5397) and its home sets, and
 //!   the address books and calendars in them.
 //! - **What you changed here goes first**: a changed file is sent with
 //!   `If-Match` and its ETag, so nobody's change is overwritten silently; a new
@@ -569,10 +570,37 @@ pub fn discover(client: &Client, address: &str, given: Option<&str>, mail_host: 
         let homes = Homes { calendars: home(client, Kind::Calendars, &crate::google::caldav_start(address))?, contacts: home(client, Kind::Contacts, crate::google::CARDDAV_START)? };
         return if homes.is_empty() { Err(SyncError::NotFound("google.com".into())) } else { Ok(homes) };
     }
+    let records = |kind: Kind| {
+        let service = match kind {
+            Kind::Calendars => "caldav",
+            Kind::Contacts => "carddav",
+        };
+        crate::discover::dav_start(service, &address.rsplit_once('@')?.1.to_ascii_lowercase())
+    };
+    homes_from(client, address, mail_host, &|kind| candidates(kind, given, address, mail_host), &records)
+}
+
+/// `discover`, the addresses tried in order (`starts`), then, where none
+/// answered, the one the domain's own records give (`records`). Nothing signs
+/// a domain's records: a login goes there only within the address's own
+/// domain or its mail server's; elsewhere, the address is said, and nothing is sent.
+fn homes_from(client: &Client, address: &str, mail_host: Option<&str>, starts: &dyn Fn(Kind) -> Vec<String>, records: &dyn Fn(Kind) -> Option<String>) -> Result<Homes, SyncError> {
     let mut homes = Homes::default();
     let mut last_error = None;
+    let own: Vec<String> = address.rsplit_once('@').map(|(_, d)| d).into_iter().chain(mail_host).map(|host| domain(&format!("https://{host}/"))).filter(|d| !d.is_empty()).collect();
     for kind in [Kind::Calendars, Kind::Contacts] {
-        for start in candidates(kind, given, address, mail_host) {
+        let recorded = || {
+            let start = records(kind)?;
+            Some(if own.contains(&domain(&start)) { Ok(start) } else { Err(SyncError::Elsewhere(start)) })
+        };
+        for start in starts(kind).into_iter().map(Ok).chain(std::iter::once_with(recorded).flatten()) {
+            let start = match start {
+                Ok(start) => start,
+                Err(e) => {
+                    last_error = Some(e);
+                    continue;
+                }
+            };
             match home(client, kind, &start) {
                 Ok(Some(found)) => {
                     match kind {
@@ -6570,6 +6598,46 @@ mod tests {
                 ),
             )
         }
+    }
+
+    /// A server that holds a calendar home, wherever it is asked, and notes who asks.
+    #[derive(Default)]
+    struct Homed {
+        seen: Mutex<Vec<String>>,
+    }
+
+    impl stand_in::Server for Homed {
+        fn misbehaves(&self, _: &stand_in::Request) -> Option<Fault> {
+            None
+        }
+
+        fn answer(&self, request: &stand_in::Request) -> stand_in::Reply {
+            self.seen.lock().unwrap().push(request.path.clone());
+            stand_in::Reply::new(
+                207,
+                r#"<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:href>/me/</d:href><d:propstat><d:prop><d:current-user-principal><d:href>/me/</d:href></d:current-user-principal><c:calendar-home-set><d:href>/cal/</d:href></c:calendar-home-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#,
+            )
+        }
+    }
+
+    /// The domain's own records are asked once nothing else answered (RFC 6764 §3), and, since
+    /// nothing signs them, a login goes only within the address's domain or its mail server's:
+    /// any other server they name is said, and is sent nothing.
+    #[test]
+    fn a_domain_s_records_are_followed_within_it_alone() {
+        let homed = Arc::new(Homed::default());
+        let there = stand_in::serve(homed.clone());
+        let named = |kind: Kind| (kind == Kind::Calendars).then(|| format!("{there}/dav"));
+        let none = |_: Kind| Vec::new();
+        let ours = Homes { calendars: Some(format!("{there}/cal/")), contacts: None };
+        assert!(matches!(homes_from(&client(), "jane@example.org", Some("imap.example.net"), &none, &named), Err(SyncError::Elsewhere(url)) if url.starts_with(&there)));
+        assert!(homed.seen.lock().unwrap().is_empty(), "no login sent to a server only the records name");
+        assert_eq!(homes_from(&client(), "jane@127.0.0.1", None, &none, &named).unwrap(), ours);
+        assert_eq!(homes_from(&client(), "jane@example.org", Some("127.0.0.1"), &none, &named).unwrap(), ours, "the mail server's own");
+        assert_eq!(homed.seen.lock().unwrap()[0], "/dav", "at the path they give");
+        let unasked = |kind: Kind| if kind == Kind::Calendars { panic!("asked after an answer") } else { None };
+        assert_eq!(homes_from(&client(), "jane@example.org", None, &|kind| if kind == Kind::Calendars { vec![format!("{there}/")] } else { Vec::new() }, &unasked).unwrap(), ours);
+        assert!(matches!(homes_from(&client(), "jane@example.org", None, &none, &|_| None), Err(SyncError::NotFound(domain)) if domain == "example.org"));
     }
 
     #[test]
