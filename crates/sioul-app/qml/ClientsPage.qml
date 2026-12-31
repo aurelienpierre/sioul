@@ -39,6 +39,9 @@ Item {
     // What this place is called: your own word, else « Clients ».
     readonly property string called: (page.shown.word || "") !== "" ? page.shown.word : page.sioul.text("ui-clients")
     readonly property bool searching: page.tab === "all" && page.query.trim() !== ""
+    // Why the lists are not whole, or an act refused; and whether an empty list says that there is none.
+    readonly property string problemSaid: page.problem !== "" ? page.problem : page.shown.problem || ""
+    readonly property bool listsWhole: page.shown.state !== "wait" && (page.shown.problem || "") === "" && (page.shown.unread || "") === ""
     readonly property var visitsNow: (page.shown.visits || []).filter(v => !v.tomorrow)
     readonly property var visitsThen: (page.shown.visits || []).filter(v => v.tomorrow)
 
@@ -62,7 +65,7 @@ Item {
     property int asks: 0
     // Let go after a while unseen (PageKeeper.qml): never while an act waits for its answer or a
     // form is open; made again as it was, held in the keeper's memory (never written).
-    readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || joinDialog.visible || templates.visible || fileView.writing
+    readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || joinDialog.visible || templates.visible || fileView.unsaved
     function keptState() {
         return { tab: page.tab, query: page.query, question: countView.question, archived: page.archivedShown, open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
     }
@@ -541,7 +544,17 @@ Item {
                 objectName: "clientsProblem"
                 visible: text !== ""
                 Layout.fillWidth: true
-                text: page.problem !== "" ? page.problem : page.shown.problem || ""
+                text: page.problemSaid
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
+            // Clients whose record does not open: said, never left out in silence.
+            Label {
+                objectName: "clientsUnread"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: page.shown.unread || ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: page.theme.warm
@@ -568,7 +581,7 @@ Item {
 
                         Label {
                             objectName: "clientsNoVisit"
-                            visible: (page.shown.visits || []).length === 0
+                            visible: (page.shown.visits || []).length === 0 && (page.listsWhole || page.shown.state === "none")
                             Layout.fillWidth: true
                             text: page.shown.state === "none" ? page.sioul.text("clients-no-store") : page.sioul.text("clients-today-none")
                             wrapMode: Text.Wrap
@@ -617,7 +630,7 @@ Item {
 
                         Label {
                             objectName: "clientsNone"
-                            visible: page.viewAsk.known && (page.shown.clients || []).length === 0
+                            visible: page.viewAsk.known && page.listsWhole && (page.shown.clients || []).length === 0
                             Layout.fillWidth: true
                             text: page.sioul.text("clients-none")
                             wrapMode: Text.Wrap
@@ -723,6 +736,16 @@ Item {
             Layout.fillHeight: true
             spacing: 8
 
+            // On a phone the lists, and what they say, are not shown beside it.
+            Label {
+                objectName: "clientProblem"
+                visible: page.window.compact && text !== ""
+                Layout.fillWidth: true
+                text: page.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
             RowLayout {
                 visible: page.file !== null
                 Layout.fillWidth: true

@@ -182,8 +182,20 @@ fn said(base: &Base, id: &str, part: &Part, ours: Option<&str>, theirs: &str, pr
             let read = |text: &str| record::parse("", id, text, 0).ok();
             let lines = |c: &record::Client| {
                 let cards = super::view::card_lines(base, c).into_iter().map(|l| l.name).collect::<Vec<_>>().join(", ");
-                let archived = c.archived.map(|d| base.day_words(d)).unwrap_or_default();
-                vec![(word("clients-other-name"), c.name.clone()), (word("clients-place-card"), cards), (word("clients-other-billing"), super::view::billing_lines(c, profiles).join(", ")), (word("clients-is-archived"), archived)]
+                let day = |d: Option<jiff::civil::Date>| d.map(|d| base.day_words(d)).unwrap_or_default();
+                let joined = base.clients.iter().find(|o| o.id == c.joined).map_or_else(|| c.joined.clone(), |o| o.shown_name(base.contacts));
+                let folders = c.own_folders.values().map(|f| f.name.clone()).collect::<Vec<_>>().join(", ");
+                vec![
+                    (word("clients-other-name"), c.name.clone()),
+                    (word("clients-place-card"), cards),
+                    (word("clients-other-billing"), super::view::billing_lines(c, profiles).join(", ")),
+                    (word("clients-is-archived"), day(c.archived)),
+                    (word("clients-not-a-client"), day(c.declined)),
+                    (word("clients-other-kept"), if c.kept_from_agents { word("clients-yes") } else { String::new() }),
+                    (word("clients-other-joined"), joined),
+                    (word("clients-other-agreed"), day(c.agreed)),
+                    (word("clients-folders"), folders),
+                ]
             };
             let now = ours.and_then(read).map(|c| lines(&c)).unwrap_or_default();
             ("record", word("clients-other-record"), differing(&now, read(theirs).map(|c| lines(&c)).unwrap_or_default()))
@@ -254,6 +266,10 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
             };
             reads?;
             let now = door.read_text(&main)?;
+            let text = match (&part, &now) {
+                (Part::Record, Some((now, _))) => super::merging::standing(now, &text),
+                _ => text,
+            };
             door.write(&main, text.as_bytes(), now.as_ref().map_or(Expect::Absent, |(_, g)| Expect::Generation(*g)))?;
             Some((main, now.map(|(t, _)| t), text))
         }
@@ -362,7 +378,7 @@ mod tests {
         let describe = |uri: &str| crate::links::Related { uri: uri.into(), kind: crate::links::kind_of(uri), title: String::new(), detail: String::new(), when: None, key: String::new(), how: String::new(), found: false, program: false, rid: String::new() };
         let clients = record::list(&door).unwrap().items;
         let index = Index::build(&door, &clients, &Sources::default());
-        let base = Base { door: &door, settings: &settings, clients: &clients, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+        let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
         let shown = || every(&base, &c.id, &super::super::Clients::default()).unwrap();
         let seen: Vec<(String, String, String)> = shown().into_iter().map(|o| (o.part, o.what, o.text)).collect();
         let one = |a: &str, b: &str, c: &str| (a.to_string(), b.to_string(), c.to_string());

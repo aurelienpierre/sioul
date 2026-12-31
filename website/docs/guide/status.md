@@ -64,7 +64,11 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Refresh** leaves alone a subscribed calendar whose server asked to come back later. Tried with stand-ins only.
 - **A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. Tried with made-up certificates only.
 - **A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself. Tried on messages signed by OpenSSL only.
-- **Two records joined for one client**: what each said stays, nothing typed is removed, and taking the joining back gives each its own. Tried with stand-ins only.
+- **A client seen through a repeating appointment** has a record for each time: the second week no longer opens the first week's. Tried with stand-ins only.
+- **A client's record** keeps its own day when another one's was changed before, and a note opened from the search keeps its folder. Tried with stand-ins only.
+- **A client changed on two devices at once** holds both changes; where both changed the same thing, the page shows the other version ([Your clients' files](client-files.md)). Tried with stand-ins only.
+- **A client whose record can't be opened** is said on the page, never left out in silence; on a phone, what Sioul refuses on a client's page is said there. Tried with stand-ins only.
+- **Two records joined for one client**: what each said stays, and nothing typed is removed. Tried with stand-ins only.
 - **An accented letter** in a contact's name, a client's contact or a delivery report no longer stops Sioul, as it could when it stood at one precise place of the text.
 - **10 more minutes** on the phone's notification of a task in the background, beside **Go back to it**; the task's card says until when it waits ([Tasks](tasks.md#in-the-background)).
 - **A gesture of the day**, such as brushing your teeth: one quiet notice after a meal, at waking or in the evening, and nothing kept of it ([Health](health.md#a-gesture-of-the-day)).

@@ -7670,6 +7670,16 @@ fn an_agent_drafts_a_projects_page_for_a_helper() {
     // The project remembers whom.
     let again = call(&mut server, "draft_dossier", json!({ "project": project, "ask": "Où en est-on ?" }));
     assert!(again["isError"] != true && again["structuredContent"]["to"] == json!(to) && again["structuredContent"]["draft"].is_null(), "{again}");
+    // The project's client is on the page while Clients is open to agents, and nowhere once it is off.
+    let named = call(&mut server, "update_project", json!({ "project": project, "fields": { "client": "Atelier Exemple" } }));
+    assert_ne!(named["isError"], true, "{named}");
+    for (reach, there) in [("read", true), ("off", false)] {
+        let path = home.root.join(format!("config/sioul/dossier-clients-{reach}.toml"));
+        write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.clients", &format!("\"{reach}\""));
+        let page = call(&mut Server::new(&path, "en"), "draft_dossier", json!({ "project": project, "ask": "Où en est-on ?", "parts": ["people"] }));
+        assert_ne!(page["isError"], true, "{page}");
+        assert_eq!(page.to_string().contains("Atelier Exemple"), there, "{reach}: {page}");
+    }
 }
 
 /// `draft_letter`, `update_letter_draft`, `render_letter`, `check_address`

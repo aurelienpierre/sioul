@@ -5,8 +5,9 @@
 // day and its hour, then its kind's fields in their order, each by its type.
 // A session begins here with its appointment's day and hour, the cursor in
 // the first field; one saved with nothing filled is not kept. Only the fields
-// changed are written, so that what another device wrote meanwhile stays; one
-// written with a newer template shows, and nothing of it changes here.
+// changed are written, its day and hour like them, so that what another device
+// wrote meanwhile stays; one written with a newer template shows, and nothing
+// of it changes here.
 
 pragma ComponentBehavior: Bound
 
@@ -41,12 +42,16 @@ SafeDialog {
                 dialog.problem = got.problem || ""
                 return
             }
+            // The one form serves every record: its day and hour are set by hand, whatever was typed for the last one.
             dialog.day = got.day
             dialog.time = got.time
+            dayField.date = got.day
+            timeField.text = got.time
             dialog.row = got
             Qt.callLater(dialog.focusFirst)
         }
     }
+    // Its day and hour as they are kept.
     property string day: ""
     property string time: ""
 
@@ -80,12 +85,26 @@ SafeDialog {
             return
         dialog.saving = true
         dialog.problem = ""
-        dialog.page.act("row", { client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id, day: dayField.date, time: timeField.text.trim(), fields: dialog.changed, event: dialog.asked.visit ? dialog.asked.visit.uri : "" }, answer => {
+        const visit = dialog.asked.visit
+        const day = dayField.date
+        const time = timeField.text.trim()
+        const asked = { client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id, fields: dialog.changed, event: visit ? visit.uri : "", start: visit ? visit.start : 0 }
+        // Sent together, and only when one changed: written again, an hour of another time zone would move its day.
+        if (dialog.asked.id === "" || day !== dialog.day || time !== dialog.time)
+            Object.assign(asked, { day: day, time: time })
+        dialog.page.act("row", asked, answer => {
             dialog.saving = false
-            if (answer.problem !== "")
-                dialog.problem = answer.problem
-            else
+            if (answer.problem === "") {
                 dialog.close()
+                return
+            }
+            dialog.problem = answer.problem
+            // Written, and something after it failed: Save again goes to that record, never to a second one.
+            if (dialog.asked.id === "" && (answer.id || "") !== "") {
+                dialog.asked = Object.assign({}, dialog.asked, { id: answer.id })
+                dialog.day = day
+                dialog.time = time
+            }
         })
     }
 
@@ -134,14 +153,12 @@ SafeDialog {
                     theme: dialog.theme
                     sioul: dialog.sioul
                     pickLabel: dialog.sioul.text("clients-day")
-                    date: dialog.day
                 }
                 TextField {
                     id: timeField
 
                     objectName: "clientRowTime"
                     Layout.preferredWidth: 90
-                    text: dialog.time
                     placeholderText: "14:00"
                     inputMethodHints: Qt.ImhTime
                     Accessible.name: dialog.sioul.text("clients-hour")

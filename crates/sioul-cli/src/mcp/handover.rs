@@ -57,7 +57,12 @@ pub fn draft_dossier(s: &Session, args: &Args) -> Result<Answer, String> {
     let letters = Letters::load_at(&places)?.list;
     let contracts = s.config.records_root().filter(|_| access.reach("contracts").reads()).and_then(|root| sioul_core::contracts::Contracts::load(&root).ok()).map(|c| c.list).unwrap_or_default();
     let letters: Vec<_> = letters.into_iter().filter(|l| consent.allows_letter(&l.id, &l.project)).collect();
-    let made = dossier::gather(project, &uri, &Sources { loaded, world: &world, letters: &letters, contracts: &contracts, plan: Some(&desk.plan), now: sioul_core::zone::now().timestamp().as_second(), allowed: &allowed }, &s.tr);
+    // Its client belongs to the row « Clients », left out while that row is off (as `list_projects` does).
+    let mut told = project.clone();
+    if !access.reach("clients").reads() {
+        told.client = None;
+    }
+    let made = dossier::gather(&told, &uri, &Sources { loaded, world: &world, letters: &letters, contracts: &contracts, plan: Some(&desk.plan), now: sioul_core::zone::now().timestamp().as_second(), allowed: &allowed }, &s.tr);
     let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
     let file = projects::file_in(&root);
     let (letters_before, projects_before) = (crate::files::read_to_string(&manifest).ok(), crate::files::read_to_string(&file).ok());

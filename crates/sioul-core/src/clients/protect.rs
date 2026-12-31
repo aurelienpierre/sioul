@@ -239,13 +239,15 @@ pub fn kept_for_agents_in(opening: &super::door::Opening, config: &crate::config
             return kept;
         }
     };
-    let clients = match super::record::list(door.as_ref()) {
+    // The joined ones too: what still names one is tied to the client it joined.
+    let every = match super::record::every(door.as_ref()) {
         Ok(read) => read.items,
         Err(_) => return every_card(health),
     };
     let profiles = profiles.unwrap_or_default();
     let sources = super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Default::default() };
-    let index = Index::build(door.as_ref(), &clients, &sources);
+    let index = Index::build(door.as_ref(), &every, &sources);
+    let clients: Vec<Client> = every.into_iter().filter(Client::listed).collect();
     let mail = loaded.mail.iter().map(|(id, m)| (crate::links::mail_uri(id), m.address.as_str()));
     let mut kept = kept_from_agents(protect, &clients, &index, &loaded.contacts, mail, &health);
     kept.extend(kept_by_consent(protect, &clients, &index, &loaded.projects, consent));

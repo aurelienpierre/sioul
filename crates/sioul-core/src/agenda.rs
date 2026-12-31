@@ -4178,6 +4178,10 @@ pub struct EventRef {
     pub cancelled: bool,
     /// It comes back (RRULE, RDATE): its first start is not its next.
     pub recurring: bool,
+    /// When a repeating event is over (its rule's UNTIL or COUNT, its RDATE
+    /// alone): the start of its last time, or the end of the last day it may
+    /// have one, Unix seconds; 0 while it goes on, or when that is not known.
+    pub over: i64,
     /// It lasts the whole day.
     pub all_day: bool,
     /// The task it is the time block of (`X-SIOUL-TASK`, `blocks`), by UID; "" for an event of its own.
@@ -4240,6 +4244,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
     let mut found = EventRef { key: key.to_string(), recurring: times_alone, ..EventRef::default() };
     let (mut last_modified, mut stamped): (Option<i64>, Option<i64>) = (None, None);
     let mut nested = 0usize;
+    let (mut rule, mut dates) = (String::new(), false);
     for line in &source[master.start + 1..master.end - 1] {
         let name = lines::name(line);
         match name.as_str() {
@@ -4267,7 +4272,11 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
                 found.cancelled = lines::value(line).trim().eq_ignore_ascii_case("CANCELLED");
                 found.tentative = lines::value(line).trim().eq_ignore_ascii_case("TENTATIVE");
             }
-            "RRULE" | "RDATE" => found.recurring = true,
+            "RRULE" => {
+                found.recurring = true;
+                rule = lines::value(line).trim().to_string();
+            }
+            "RDATE" => (found.recurring, dates) = (true, true),
             "CREATED" => found.created = crate::tasks::zoned_line(line, zone).map_or(found.created, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => last_modified = crate::tasks::zoned_line(line, zone).map(|z| z.timestamp().as_second()),
             "DTSTAMP" => stamped = crate::tasks::zoned_line(line, zone).map(|z| z.timestamp().as_second()),
@@ -4279,10 +4288,15 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
     found.way = crate::anchors::way_of(text).map_or("", crate::anchors::Way::id).to_string();
     found.modified = last_modified.or(stamped).unwrap_or(0);
     if times_alone {
-        if let Some(first) = turns(text, i64::MIN, i64::MAX, zone).into_iter().next() {
+        let times = turns(text, i64::MIN, i64::MAX, zone);
+        if let Some(first) = times.first() {
             (found.start, found.end, found.all_day) = (first.start, first.end, first.all_day);
+            found.over = times.last().map_or(0, |last| last.start);
         }
         return Some(found);
+    }
+    if found.recurring {
+        found.over = over(text, &rule, dates || event_ranges(&source).len() > 1, zone);
     }
     let edit = edit_of_text(text, zone);
     found.all_day = edit.as_ref().is_some_and(|e| e.all_day);
@@ -4293,6 +4307,31 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
     }).unwrap_or(0);
     found.end = edit.is_some().then(|| first_times(text, zone).map(|(_, end)| end)).flatten().unwrap_or(0);
     Some(found)
+}
+
+/// When a repeating event is over (`EventRef::over`), from its `rule` ("" for
+/// dates alone). `beside`: times its rule does not say (RDATE, a time moved),
+/// looked for one by one as a number of times is.
+fn over(text: &str, rule: &str, beside: bool, zone: &TimeZone) -> i64 {
+    let (ends, until, _) = end_of_value(rule, zone);
+    if ends.is_empty() && !rule.is_empty() {
+        return 0;
+    }
+    if ends == "until" && !beside {
+        return until.parse::<Date>().ok().and_then(|d| d.tomorrow().ok()).and_then(|d| d.to_zoned(zone.clone()).ok()).map_or(0, |z| z.timestamp().as_second() - 1);
+    }
+    let times = turns(text, i64::MIN, i64::MAX, zone);
+    // As many as are looked at: there may be more.
+    if times.len() >= TURNS_LOOKED_AT { 0 } else { times.last().map_or(0, |t| t.start) }
+}
+
+/// The start of the latest time of a repeating event's file begun by `now`,
+/// never one cancelled; None when none is found in the 400 days before its
+/// end or before now.
+pub fn last_turn(event: &EventRef, now: i64, zone: &TimeZone) -> Option<i64> {
+    let text = crate::files::read_to_string(std::path::Path::new(&event.key)).ok()?;
+    let to = if event.over > 0 { now.min(event.over) } else { now };
+    turns(&text, to - 400 * 86_400, to + 1, zone).into_iter().filter(|t| t.start <= now && !t.cancelled).map(|t| t.start).max()
 }
 
 /// The ties of every event, in every calendar.
@@ -6085,6 +6124,28 @@ mod tests {
         assert_eq!(rid_named_or_moved(text, "", &paris()), "", "none: its next");
         assert_eq!(next_turns(text, at("2026-11-20T00:00"), 3, &paris()).iter().map(|t| t.start).collect::<Vec<_>>(), [at("2026-11-24T11:00")]);
         assert_eq!(event_ref("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:t\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", "/t.ics", &paris()), None);
+    }
+
+    /// When a repeating event is over, as its rule says it; and the latest of its times by a day.
+    #[test]
+    fn a_repeating_event_says_when_it_is_over_and_when_it_last_came() {
+        let series = |rule: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:w\r\nDTSTART:20260105T090000Z\r\nDTEND:20260105T100000Z\r\n{rule}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let day = |at: i64| Timestamp::from_second(at).unwrap().to_zoned(TimeZone::UTC).date().to_string();
+        let over = |rule: &str| Some(event_ref(&series(rule), "/w.ics", &TimeZone::UTC).unwrap().over).filter(|at| *at > 0).map(day);
+        assert_eq!(over("RRULE:FREQ=WEEKLY"), None, "it goes on");
+        assert_eq!(over("RRULE:FREQ=WEEKLY;COUNT=3").as_deref(), Some("2026-01-19"));
+        assert_eq!(over("RRULE:FREQ=WEEKLY;UNTIL=20260131T235959Z").as_deref(), Some("2026-01-31"));
+        assert_eq!(over("RRULE:FREQ=WEEKLY;COUNT=2\r\nRDATE:20260301T090000Z").as_deref(), Some("2026-03-01"));
+        assert_eq!(over("RDATE:20260201T090000Z").as_deref(), Some("2026-02-01"));
+        let path = std::env::temp_dir().join(format!("sioul-last-turn-{}.ics", std::process::id()));
+        std::fs::write(&path, series("RRULE:FREQ=WEEKLY;UNTIL=20260131T235959Z\r\nEXDATE:20260126T090000Z")).unwrap();
+        let event = event_ref(&std::fs::read_to_string(&path).unwrap(), &path.display().to_string(), &TimeZone::UTC).unwrap();
+        let last = |now: &str| last_turn(&event, now.parse::<Timestamp>().unwrap().as_second(), &TimeZone::UTC).map(day);
+        assert_eq!(last("2026-01-13T12:00:00Z").as_deref(), Some("2026-01-12"));
+        assert_eq!(last("2030-01-13T12:00:00Z").as_deref(), Some("2026-01-19"), "the last of them left out");
+        assert_eq!(last("2025-12-01T12:00:00Z"), None);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(last_turn(&event, 1_800_000_000, &TimeZone::UTC), None, "a file gone says nothing");
     }
 
     #[test]

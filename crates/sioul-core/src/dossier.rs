@@ -231,7 +231,12 @@ fn people(project: &Project, tasks: &[&Task], helper: &str, loaded: &Loaded, all
     let mut seen: BTreeSet<String> = contacts::card_key(helper).into_iter().map(|k| k.to_string()).collect();
     let named = tasks.iter().filter(|t| t.status.is_open()).flat_map(|t| &t.contacts).map(|c| (c.name.as_str(), c.uri.as_str())).chain(project.client.iter().map(|c| if c.starts_with("sioul:") { ("", c.as_str()) } else { (c.as_str(), "") }));
     for (name, uri) in named {
-        let card = contacts::card_named(&loaded.contacts, uri).filter(|c| allowed(&links::contact_uri(&c.uid)));
+        let card = contacts::card_named(&loaded.contacts, uri);
+        // One whose card is kept from who asks is left out whole, the name beside its address too.
+        let address = card.map(|c| links::contact_uri(&c.uid)).or_else(|| crate::clients::ties::card_of_address(uri).map(|uid| links::contact_uri(&uid)));
+        if address.is_some_and(|address| !allowed(&address)) {
+            continue;
+        }
         let key = contacts::card_key(uri).map_or_else(|| name.trim().to_lowercase(), |k| k.to_string());
         if key.is_empty() || !seen.insert(key) {
             continue;

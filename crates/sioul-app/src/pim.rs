@@ -459,6 +459,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             }
             // "Counts as busy time" said while its server could not be told: told now (`busytime`).
             crate::busytime::synced_now(&account.id);
+            crate::clientfiles::calendars_came(qt, shared);
             crate::busytime::keep_account(&account.id);
             // Events came or went: your availabilities' mirrors kept from this fresher view (design-availability-sharing §3).
             if report.received + report.removed > 0 {

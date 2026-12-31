@@ -60,6 +60,8 @@ SafeDialog {
                 return
             }
             hand.about = answer
+            // Set by hand: a name typed for the last project no longer follows this one. The helper after it.
+            toField.text = answer.to ? answer.to.label : ""
             hand.helper = answer.to || null
             hand.parts = answer.parts.filter(p => p.on).map(p => p.id)
             hand.hide = answer.hide === true
@@ -216,7 +218,6 @@ SafeDialog {
                 Layout.fillWidth: true
                 sioul: hand.names
                 theme: hand.theme
-                text: hand.about && hand.about.to ? hand.about.to.label : ""
                 Accessible.name: hand.sioul.text("hand-to")
                 Accessible.description: hand.sioul.text("hand-to-help")
                 onPicked: toField.text = toField.text.replace(/[,\s]+$/, "")

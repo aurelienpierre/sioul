@@ -375,11 +375,7 @@ pub(crate) fn move_ties(door: &dyn Door, from: &str, to: &str) -> Result<usize, 
     for path in door.list(&ties_folder(from))? {
         let Ok(Some((text, _))) = door.read_text(&path) else { continue };
         let Ok(file) = toml::from_str::<TieFile>(&text) else { continue };
-        let at = match super::address::Address::parse(&file.at) {
-            Some(super::address::Address::Row { kind, row, .. }) => super::address::Address::Row { client: to.to_string(), kind, row },
-            _ => super::address::Address::Client { id: to.to_string() },
-        }
-        .uri();
+        let at = under(&file.at, to);
         // The same file under `to`, every other key kept; one there already stays.
         let moved_text = in_place(&text, &path, |doc| doc["at"] = toml_edit::value(at.as_str()))?;
         match door.write(&tie_path(to, &at, &file.other), moved_text.as_bytes(), Expect::Absent) {
@@ -390,6 +386,28 @@ pub(crate) fn move_ties(door: &dyn Door, from: &str, to: &str) -> Result<usize, 
         moved += 1;
     }
     Ok(moved)
+}
+
+/// A tie file as it was (`text`) made again for client `to`, at it or at the
+/// same row of it; one there already stays, one that does not read is left.
+pub(crate) fn put_back(door: &dyn Door, to: &str, text: &str) -> Result<(), Error> {
+    let Ok(file) = toml::from_str::<TieFile>(text) else { return Ok(()) };
+    let at = under(&file.at, to);
+    let path = tie_path(to, &at, &file.other);
+    let written = in_place(text, &path, |doc| doc["at"] = toml_edit::value(at.as_str()))?;
+    match door.write(&path, written.as_bytes(), Expect::Absent) {
+        Ok(_) | Err(Error::Changed) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// The address a tie starts at, `at`, as client `to`'s: the same row under it, else the client.
+fn under(at: &str, to: &str) -> String {
+    match super::address::Address::parse(at) {
+        Some(super::address::Address::Row { kind, row, .. }) => super::address::Address::Row { client: to.to_string(), kind, row },
+        _ => super::address::Address::Client { id: to.to_string() },
+    }
+    .uri()
 }
 
 // ---------------------------------------------------------------- the index
@@ -415,8 +433,19 @@ pub struct Index {
     card_client: HashMap<String, String>,
     /// Each client's rows' days, by row address.
     rows: HashMap<String, Option<Date>>,
+    /// The repeating events, not cancelled, tied to a client: when each last came (`Series`).
+    series: HashMap<String, Series>,
     /// Tie files and notes that did not open.
     pub damaged: usize,
+}
+
+/// What is known of a repeating event's times: the latest one begun when the
+/// index was made, and the day after which it can have none.
+#[derive(Debug, Clone, Copy)]
+struct Series {
+    first: Option<Date>,
+    came: Option<Date>,
+    over: Option<Date>,
 }
 
 /// A day from Unix seconds where you are.
@@ -471,7 +500,7 @@ impl Index {
         let joined: HashMap<&str, &str> = clients.iter().filter(|c| !c.joined.is_empty()).map(|c| (c.id.as_str(), c.joined.as_str())).collect();
         let resolve = |id: &str| -> Option<String> {
             let mut id = id;
-            for _ in 0..8 {
+            for _ in 0..super::record::JOINS {
                 if known.contains_key(id) {
                     return Some(id.to_string());
                 }
@@ -607,8 +636,17 @@ impl Index {
                 index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: other.clone(), how: TieHow::Appointment, kept, day, title: event.summary.clone(), shown: None });
             }
         }
-        // An appointment's tie file says the day it holds now, when the event is here.
-        let days: HashMap<String, Option<Date>> = sources.events.iter().map(|e| (crate::links::event_uri(&e.uid), day_of(e.start))).collect();
+        // A repeating one says its first day alone: when it last came is looked for.
+        let (now, zone) = (jiff::Timestamp::now().as_second(), crate::zone::current());
+        for event in sources.events.iter().filter(|e| e.recurring && !e.cancelled) {
+            let uri = crate::links::event_uri(&event.uid);
+            if index.by_other.contains_key(&uri) {
+                index.series.insert(uri, Series { first: day_of(event.start), came: crate::agenda::last_turn(event, now, &zone).and_then(day_of), over: day_of(event.over) });
+            }
+        }
+        // An appointment's tie file says the day it holds now, when the event is here; one tied
+        // to a repeating event keeps the day it was written for.
+        let days: HashMap<String, Option<Date>> = sources.events.iter().filter(|e| !e.recurring).map(|e| (crate::links::event_uri(&e.uid), day_of(e.start))).collect();
         for ties in index.by_client.values_mut() {
             for tie in ties.iter_mut().filter(|t| t.kept == KeptIn::TieFile) {
                 // Never blanked by an event read without its day.
@@ -674,7 +712,27 @@ impl Index {
         self.rows.contains_key(row_uri)
     }
 
-    /// Client since, last seen, next: from its rows', appointments' and invoices' days.
+    /// The day of a row known in a file here.
+    pub fn row_day(&self, row_uri: &str) -> Option<Date> {
+        self.rows.get(row_uri).copied().flatten()
+    }
+
+    /// The latest day a repeating event tied to client `id` came, by `today`:
+    /// its latest time found, else the latest day it can have had one.
+    fn came_by(&self, id: &str, today: Date) -> Option<Date> {
+        let of = |tie: &Tie| {
+            let series = self.series.get(&tie.other)?;
+            // One that begins later has not come yet.
+            if series.first.is_some_and(|first| first > today) {
+                return None;
+            }
+            series.came.filter(|d| *d <= today).or_else(|| Some(series.over.map_or(today, |over| over.min(today))))
+        };
+        self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(of).max()
+    }
+
+    /// Client since, last seen, next: from its rows', appointments' and
+    /// invoices' days, a repeating appointment's latest time among them.
     pub fn facts(&self, id: &str, today: Date) -> Facts {
         let prefix = format!("{}/", super::address::client_uri(id));
         let days = self.of_client(id).iter().filter(|t| matches!(t.how, TieHow::Appointment | TieHow::Invoice | TieHow::Time)).filter_map(|t| t.day).chain(self.rows.iter().filter(|(uri, _)| uri.starts_with(&prefix)).filter_map(|(_, d)| *d));
@@ -687,6 +745,7 @@ impl Index {
                 facts.next = Some(facts.next.map_or(day, |n| n.min(day)));
             }
         }
+        facts.last = facts.last.max(self.came_by(id, today));
         facts
     }
 }
@@ -713,12 +772,13 @@ pub struct ClientTies {
 /// is not open in this program.
 pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::Invoice]) -> Vec<ClientTies> {
     let Ok(door) = super::door::opened() else { return Vec::new() };
-    let Ok(read) = super::record::list(door.as_ref()) else { return Vec::new() };
+    let Ok(read) = super::record::every(door.as_ref()) else { return Vec::new() };
     let profiles = loaded.places.as_ref().and_then(|p| super::Clients::read_file(&p.records).ok()).unwrap_or_default();
     let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Sources::default() };
     let index = Index::build(door.as_ref(), &read.items, &sources);
     read.items
         .iter()
+        .filter(|c| c.listed())
         .map(|c| ClientTies {
             uri: c.uri(),
             name: c.shown_name(&loaded.contacts),

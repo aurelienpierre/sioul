@@ -99,9 +99,9 @@ pub(super) fn say_below(door: &dyn Door, id: &str, text: &str) -> Result<bool, E
     })
 }
 
-/// The description written (`expect`: the generation read, so that a change
-/// made elsewhere meanwhile is `Error::Changed`, never written over); an
-/// empty text takes it out.
+/// The description written (`expect`: the generation read, 0 when there was
+/// none, so that a change made elsewhere meanwhile is `Error::Changed`, never
+/// written over; None over whatever is there); an empty text takes it out.
 pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u64>, settings: &Settings) -> Result<u64, Error> {
     let at = written_on(door, id)?;
     let (joined, id) = (at != id, at.as_str());
@@ -120,11 +120,22 @@ pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u
         return Ok(door.read(&path)?.map_or(0, |o| o.generation));
     }
     if text.trim().is_empty() {
+        // One written or changed since it was read is not this empty text's to take out.
+        if let Some(read) = expect
+            && door.read(&path)?.is_some_and(|there| there.generation != read)
+        {
+            return Err(Error::Changed);
+        }
         door.remove(&path)?;
         crate::changes::said(crate::changes::Kind::Clients);
         return Ok(0);
     }
-    let generation = door.write(&path, text.as_bytes(), expect.map_or(Expect::Any, Expect::Generation))?;
+    let expect = match expect {
+        None => Expect::Any,
+        Some(0) => Expect::Absent,
+        Some(read) => Expect::Generation(read),
+    };
+    let generation = door.write(&path, text.as_bytes(), expect)?;
     file_used(door, id, settings)?;
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(generation)
@@ -323,6 +334,7 @@ pub fn write_note(door: &dyn Door, id: &str, note: &Note, settings: &Settings) -
 pub fn remove_note(door: &dyn Door, id: &str, note: &str) -> Result<bool, Error> {
     client_folder(id)?;
     let removed = door.remove(&note_path(id, checked(note)?))?;
+    taken_out(door, id, &[note_path(id, note)]);
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(removed)
 }
@@ -760,6 +772,7 @@ pub fn remove_row(door: &dyn Door, id: &str, kind: &str, row_id: &str) -> Result
     let removed = door.remove(&row_path(id, checked(kind)?, checked(row_id)?))?;
     list_row(door, id, row_id, None)?;
     super::ties::row_removed(door, id, &super::address::row_uri(id, kind, row_id))?;
+    taken_out(door, id, &[row_path(id, kind, row_id)]);
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(removed)
 }
@@ -926,8 +939,19 @@ pub fn remove_attachment(door: &dyn Door, id: &str, file: &str) -> Result<bool, 
     let removed = door.remove(&at)?;
     door.remove(&meta)?;
     door.remove(&text)?;
+    taken_out(door, id, &[at, meta, text]);
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(removed)
+}
+
+/// Parts of client `id` gone at the person's word: a client joined into it
+/// that brought one is not missing it (`keep::no_longer_brought`).
+fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {
+    let folder = super::record::folder(id);
+    let parts: Vec<String> = paths.iter().filter_map(|p| p.strip_prefix(&folder)).map(str::to_string).collect();
+    if super::keep::no_longer_brought(door, id, &parts).is_err() {
+        eprintln!("sioul: clients: a part taken out stays named in the record of a client joined");
+    }
 }
 
 /// Move its contents…: every note and attachment of a file in folder

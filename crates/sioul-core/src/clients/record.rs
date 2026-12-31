@@ -54,6 +54,8 @@ pub const ROOT: &str = "data/clients";
 pub const FOLDER_NAME: &str = "clients";
 /// The record's format.
 pub const FORMAT: u32 = 1;
+/// How many joins are followed from a client to the one that stands for it.
+pub(super) const JOINS: usize = 64;
 /// The folder of the "Not a client" marks (`extension::decline`): not a client's.
 pub const DECLINED: &str = "declined";
 
@@ -172,8 +174,34 @@ pub struct Client {
     pub folders_version: u32,
     /// Folders of this file alone, by id.
     pub own_folders: BTreeMap<String, FolderDef>,
+    /// It stands by itself again, the client it was joined into being erased
+    /// by a device that did not know of it, and parts it brought there were
+    /// not found (`keep::apply_erased`).
+    pub freed: Option<Freed>,
     /// The record's generation as read: give it back to write over it safely.
     pub generation: u64,
+}
+
+/// What a client freed from one erased still waits for (`Client::freed`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Freed {
+    /// The client erased, by id.
+    pub from: String,
+    /// How many parts are not found yet; None when the join noted none (an older Sioul's).
+    pub missing: Option<usize>,
+    /// The person has read it.
+    pub read: bool,
+}
+
+/// Two texts in one, the second below the first; one that holds the other stands alone.
+pub(super) fn both_texts(first: &str, second: &str) -> String {
+    if first.trim().is_empty() || second.contains(first.trim()) {
+        second.to_string()
+    } else if first.contains(second.trim()) {
+        first.to_string()
+    } else {
+        format!("{}\n\n---\n\n{second}", first.trim_end())
+    }
 }
 
 /// The record as written.
@@ -206,6 +234,14 @@ struct Record {
     folders_version: u32,
     #[serde(deserialize_with = "lenient_folders", skip_serializing_if = "BTreeMap::is_empty")]
     folder: BTreeMap<String, FolderDef>,
+    /// What a client joined brought, and the erased one it was freed from
+    /// (`keep`), as they are: a value of another type never keeps a record from opening.
+    #[serde(skip_serializing)]
+    brought: Option<toml::Value>,
+    #[serde(skip_serializing)]
+    freed: Option<toml::Value>,
+    #[serde(skip_serializing)]
+    freed_read: Option<toml::Value>,
     /// Its cards: UID → place (a list of UIDs, as a first draft wrote it, reads too).
     #[serde(deserialize_with = "lenient_cards", skip_serializing_if = "BTreeMap::is_empty")]
     cards: BTreeMap<String, i64>,
@@ -340,6 +376,11 @@ impl Client {
             joined: record.joined,
             folders_version: record.folders_version,
             own_folders: record.folder,
+            freed: record.freed.as_ref().and_then(toml::Value::as_str).filter(|from| !from.is_empty()).map(|from| Freed {
+                from: from.to_string(),
+                missing: record.brought.as_ref().and_then(toml::Value::as_array).map(Vec::len),
+                read: record.freed_read.as_ref().and_then(toml::Value::as_bool).unwrap_or(false),
+            }),
             generation,
         }
     }
@@ -362,6 +403,7 @@ impl Client {
             folders_version: self.folders_version,
             folder: self.own_folders.clone(),
             billing: self.billing.clone(),
+            ..Record::default()
         }
     }
 }
@@ -390,7 +432,7 @@ pub fn read(door: &dyn Door, id: &str) -> Result<Option<Client>, Error> {
 /// Client `id`, following a join (Same as…) to the client it joined.
 pub fn find(door: &dyn Door, id: &str) -> Result<Option<Client>, Error> {
     let mut id = id.to_string();
-    for _ in 0..8 {
+    for _ in 0..JOINS {
         match read(door, &id)? {
             Some(c) if !c.joined.is_empty() && c.joined != id => id = c.joined.clone(),
             found => return Ok(found),

@@ -266,6 +266,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `task_block` | read only | Written with its task. | tasks |
 | `leg_of` | read only | Made by add_event with `anchor`. | where |
 | `recurring` | read only | Computed. | recurrence |
+| `over` | internal | Sioul's own, for a client's last visit: `repeat` says its end. | recurrence |
 | `repeats` | read only | Whether it repeats as the agenda reads it: a rule or dates of its own, or one changed time of a series alone (a guest's invitation to one time): `meaning` applies while false, `meaning_on` while true (`agenda::repeats_in`). | recurrence |
 | `created` | read only | Stamped by Sioul. | identity |
 | `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. | identity |
@@ -990,6 +991,7 @@ A rule for a bank account's movements (`[[split]]`, [accounting.md](accounting.m
 | `brought_back` | read only | The day it last came back from the archive, noted by Sioul: archiving by itself counts from there. | history |
 | `declined` | read and written | The day it was said to be no client, out of every list; null brings it back. | history |
 | `joined` | read only | Same as…, in the window, joins it into another client: the join moves its files and its ties with it. | history |
+| `freed` | read only | Said by Sioul when it stands again after the erase of the client it was joined into: {from, missing, read}, the parts of its file not here yet; the person reads it on its page. | history |
 | `folders_version` | read only | The folder template's version its file was made with: written when its file is made. | identity |
 | `own_folders` | read only | Folders of its file alone: made in its file's page, with the folders themselves on the disk. | identity |
 | `generation` | internal | The store's version of the record as read: Sioul's own handle to write it safely. | identity |

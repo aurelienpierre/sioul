@@ -159,7 +159,15 @@ fn make(qt: &QtThread, shared: &Arc<Shared>, given: &Value, message: Option<Stri
     {
         eprintln!("sioul: who helps with a project, not kept: {e}");
     }
-    let draft = if by_mail { mail(&config, project, helper, &letter.id, &dossier.title, message.unwrap_or(words), &rendered.pdf, &files)? } else { String::new() };
+    // The page is kept already: a message that could not be made is said with it, and the page is never made twice.
+    let draft = if by_mail {
+        match mail(&config, project, helper, &letter.id, &dossier.title, message.unwrap_or(words), &rendered.pdf, &files) {
+            Ok(draft) => draft,
+            Err(problem) => return Ok(json!({ "letter": letter.id, "draft": "", "said": "", "problem": problem })),
+        }
+    } else {
+        String::new()
+    };
     if !asked.handed.is_empty() {
         let things: Vec<Value> = asked.handed.iter().map(|uid| json!({ "thing": "task", "uid": uid })).collect();
         let who = json!({ "assignee": { "name": label(helper), "address": address, "contact": uri } });

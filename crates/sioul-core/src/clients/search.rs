@@ -11,6 +11,7 @@
 use super::door::Door;
 use super::file;
 use super::record::Client;
+use super::template::Settings;
 use super::{Error, Read};
 use crate::contacts::Contact;
 
@@ -43,7 +44,7 @@ fn folded(text: &str) -> String {
 }
 
 /// Every place of every listed client holding all of `words`; files that do not open counted.
-pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], words: &str) -> Result<Read<Vec<Hit>>, Error> {
+pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], settings: &Settings, words: &str) -> Result<Read<Vec<Hit>>, Error> {
     let words: Vec<String> = folded(words).split_whitespace().map(str::to_string).collect();
     let mut out: Read<Vec<Hit>> = Read::default();
     if words.is_empty() {
@@ -86,9 +87,12 @@ pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], words: 
             match file::row(door, &client.id, &head.kind, &head.id) {
                 Ok(Some(row)) => {
                     for (field, value) in &row.fields {
+                        // A choice by its name, as the row shows it; its id while the list lacks it.
+                        let def = settings.kind.get(&row.kind).and_then(|k| k.field.get(field));
+                        let shown = |s: &str| def.and_then(|d| d.choice.get(s)).map_or_else(|| s.to_string(), |c| c.name.clone());
                         let text = match value {
-                            toml::Value::String(s) => s.clone(),
-                            toml::Value::Array(a) => a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(", "),
+                            toml::Value::String(s) => shown(s),
+                            toml::Value::Array(a) => a.iter().filter_map(|v| v.as_str()).map(shown).collect::<Vec<_>>().join(", "),
                             other => other.to_string(),
                         };
                         hit(Place::Row(row.kind.clone(), row.id.clone(), field.clone()), &text);
@@ -122,7 +126,7 @@ mod tests {
     use super::*;
     use crate::clients::door::Memory;
     use crate::clients::record::{self, Billing};
-    use crate::clients::template::{FieldDef, FieldType, KindDef, Settings};
+    use crate::clients::template::{ChoiceDef, FieldDef, FieldType, KindDef};
 
     #[test]
     fn one_search_over_every_file() {
@@ -130,20 +134,26 @@ mod tests {
         let mut s = Settings { kinds_version: 1, ..Settings::default() };
         let mut kind = KindDef { name: "Treatment".into(), ..KindDef::default() };
         kind.field.insert("skin".into(), FieldDef { name: "Skin".into(), kind: FieldType::Text, ..FieldDef::default() });
+        // A choice renamed: its id stays, its name is what the page shows.
+        let dry = ChoiceDef { name: "Very rough".into(), ..ChoiceDef::default() };
+        kind.field.insert("touch".into(), FieldDef { name: "Touch".into(), kind: FieldType::Choices, choice: [("dry".to_string(), dry)].into(), ..FieldDef::default() });
         s.kind.insert("treatment".into(), kind);
         let a = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
         let b = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap();
         file::write_description(&door, &a.id, "Allergique au latex.\nAime le thé.", None, &s).unwrap();
         file::add_row(&door, &b.id, "treatment", "2026-11-03", [("skin".to_string(), toml::Value::from("Rougeurs, peau sèche"))].into(), &s).unwrap();
         let clients = record::list(&door).unwrap().items;
-        let hits = search(&door, &clients, &[], "LATEX allergique").unwrap().items;
+        let hits = search(&door, &clients, &[], &s, "LATEX allergique").unwrap().items;
         assert_eq!(hits, vec![Hit { client: a.id.clone(), place: Place::Description, line: "Allergique au latex.".into() }]);
-        let hits = search(&door, &clients, &[], "seche").unwrap().items;
+        let hits = search(&door, &clients, &[], &s, "seche").unwrap().items;
         assert_eq!((hits.len(), &hits[0].place), (1, &Place::Row("treatment".into(), hits[0].place.clone().row_id(), "skin".into())));
-        assert_eq!(search(&door, &clients, &[], "exemple").unwrap().items.len(), 2, "both names");
-        assert!(search(&door, &clients, &[], "  ").unwrap().items.is_empty());
+        file::add_row(&door, &b.id, "treatment", "2026-11-04", [("touch".to_string(), toml::Value::Array(vec!["dry".into()]))].into(), &s).unwrap();
+        assert_eq!(search(&door, &clients, &[], &s, "very rough").unwrap().items.len(), 1, "a choice by its name");
+        assert!(search(&door, &clients, &[], &s, "dry").unwrap().items.is_empty(), "not by the id it keeps");
+        assert_eq!(search(&door, &clients, &[], &s, "exemple").unwrap().items.len(), 2, "both names");
+        assert!(search(&door, &clients, &[], &s, "  ").unwrap().items.is_empty());
         door.damage(&file::description_path(&a.id));
-        let read = search(&door, &clients, &[], "exemple").unwrap();
+        let read = search(&door, &clients, &[], &s, "exemple").unwrap();
         assert_eq!((read.items.len(), read.damaged), (2, 1), "a damaged description costs itself");
     }
 

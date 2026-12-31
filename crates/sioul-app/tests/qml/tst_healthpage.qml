@@ -464,7 +464,7 @@ Item {
                 for (const part of [repeat, needs, ahead, waiting])
                     verify(part.mapToItem(form.contentItem, part.width, 0).x <= form.contentItem.width + 0.5, part.objectName + " within the form at " + width)
                 form.save()
-                compare([mock.saved[0].edit.repeat, mock.saved[0].edit.ahead_days, mock.saved[0].edit.needs_prescription], [30, 10, undefined], "whether it needs one: not her word, not saved")
+                compare([mock.saved[0].edit.repeat, mock.saved[0].edit.ahead_days, mock.saved[0].edit.needs_prescription], [30, 10, undefined], "whether it needs one: not the person's word, not saved")
                 // Once only; a prescription chosen: needed, unless said otherwise; then said.
                 page.editMedicine(Object.assign(tiedMedicine(), { repeat: 30, needs_prescription: false, needs_prescription_said: false, ahead_days: 10 }))
                 repeat.currentIndex = 2
@@ -480,7 +480,7 @@ Item {
                 ahead.value = 30
                 form.save()
                 compare([mock.saved[2].edit.repeat, mock.saved[2].edit.needs_prescription, mock.saved[2].edit.ahead_days], [null, false, 30])
-                // Her word read back: shown as it is, whatever the prescription, and saved again.
+                // The person's word read back: shown as it is, whatever the prescription, and saved again.
                 page.editMedicine(Object.assign(tiedMedicine(), { prescription: "rx-1", repeat: 0, needs_prescription: false, needs_prescription_said: true, ahead_days: 30 }))
                 compare([repeat.currentIndex, needs.checked, ahead.visible, ahead.value], [2, false, true, 30])
                 form.save()

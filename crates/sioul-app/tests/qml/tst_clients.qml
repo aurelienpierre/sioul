@@ -35,6 +35,12 @@ Item {
         property var calls: []
         property string word: ""
         property string refuses: ""
+        // What an act that is refused wrote all the same, "" nothing.
+        property string wrote: "c-1"
+        // What the page's answer says otherwise, and the found note's folder.
+        property var pageMore: ({})
+        property string freed: ""
+        property string noteFolder: ""
         property bool counts: true
         property var kept: []
         property bool used: true
@@ -44,17 +50,17 @@ Item {
             return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", tomorrow: false, row: "" }, more)
         }
         function page() {
-            return { state: "open", problem: "", word: mock.word, counts: mock.counts, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }
+            return Object.assign({ state: "open", problem: "", word: mock.word, counts: mock.counts, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }, mock.pageMore)
         }
         function file(id) {
-            const blank = { id: id, uri: "sioul:client/" + id, name: id === "c-1" ? "Marie Exemple" : "Paul Exemple", archived: false, line: "Client since March 2025", cards: [{ uid: "u", name: "Marie Exemple", line: "marie@example.org", key: "card" }], billing: ["Marie Exemple", "1 rue Exemple"], session: null, session_kind: "treatment", session_name: "Treatment", tied: [{ title: "Invoice 12", detail: "", date: "3 November", when: 5, kind: "invoice", uri: "sioul:invoice/12", key: "12" }], used: false, elsewhere: false, description: "", description_generation: "", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [] }], history: [], damaged: 0 }
+            const blank = { id: id, uri: "sioul:client/" + id, name: id === "c-1" ? "Marie Exemple" : "Paul Exemple", archived: false, line: "Client since March 2025", cards: [{ uid: "u", name: "Marie Exemple", line: "marie@example.org", key: "card" }], billing: ["Marie Exemple", "1 rue Exemple"], session: null, session_kind: "treatment", session_name: "Treatment", freed: mock.freed, tied: [{ title: "Invoice 12", detail: "", date: "3 November", when: 5, kind: "invoice", uri: "sioul:invoice/12", key: "12" }], used: false, elsewhere: false, description: "", description_generation: "", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [] }], history: [], damaged: 0 }
             if (id !== "c-1" || !mock.used)
                 return blank
             return Object.assign(blank, { used: true, session: mock.visit({}), description: "Prefers mornings.", description_generation: "18446744073709551612", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [{ id: "r-1", kind: "treatment", day: "3 November", line: "Peeling · 45.00" }] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [{ id: "n-1", title: "First visit", day: "3 November", health: false }], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [{ id: "f-1", name: "consent.pdf", line: "PDF", health: false }] }], history: [{ when: 5, date: "3 November", kind: "row", title: "Treatment", detail: "Peeling", uri: "", key: "treatment/r-1", coming: false }] })
         }
         function row(asked) {
             const there = asked.id !== ""
-            return { client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: there ? "2026-11-03" : "2026-12-30", time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }
+            return { client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: asked.id === "r-2" ? "2026-10-06" : there ? "2026-11-03" : "2026-12-30", time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }
         }
         function answerOf(kind, asked) {
             if (kind === "clients-view")
@@ -64,9 +70,9 @@ Item {
             if (kind === "client-row")
                 return mock.row(asked)
             if (kind === "client-note")
-                return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: "", generation: "7" }
+                return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: mock.noteFolder, generation: "7" }
             if (kind === "clients-search")
-                return { words: asked.words, found: asked.words === "nothing" ? [] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
+                return { words: asked.words, found: asked.words === "nothing" ? [] : asked.words === "agreed" ? [{ client: "c-1", name: "Marie Exemple", place: "A note", line: "Agreed.", opens: "note", kind: "", id: "n-1" }] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
             if (kind === "clients-count-form")
                 return { kinds: [{ id: "treatment", name: "Treatment", fields: [{ id: "price", name: "Price", type: "amount", unit: "€", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", choices: [{ id: "dry", name: "Dry" }, { id: "calm", name: "Calm" }] }, { id: "photo", name: "Photo", type: "attachment", unit: "", choices: [] }] }, { id: "visit", name: "Visit", fields: [] }], kept: mock.kept, problem: "" }
             if (kind === "clients-count")
@@ -86,7 +92,7 @@ Item {
         }
         function clientAct(token, act, json) {
             mock.calls.push({ act: act, args: JSON.parse(json) })
-            const answer = { kind: "client-file", act: act, id: "c-1", problem: mock.refuses }
+            const answer = { kind: "client-file", act: act, id: mock.wrote, problem: mock.refuses }
             if (act === "erase-asks")
                 Object.assign(answer, { name: "Marie Exemple", says: "What goes.\n\nWhat stays." })
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
@@ -151,6 +157,10 @@ Item {
             mock.calls = []
             mock.word = ""
             mock.refuses = ""
+            mock.wrote = "c-1"
+            mock.pageMore = {}
+            mock.freed = ""
+            mock.noteFolder = ""
             mock.used = true
             mock.counts = true
             mock.kept = []
@@ -288,7 +298,18 @@ Item {
             page.tab = "count"
             compare(all(page, "countForget").length, 0)
             tap(one(page, "countKeptOne"))
-            compare(one(page, "clientsCount").question.by, "month")
+            const count = one(page, "clientsCount")
+            compare(count.question.by, "month")
+            // Another range taken after days were typed: the fields show the one asked.
+            count.take({ kind: "treatment", when: "range", from: "2026-01-01", to: "2026-01-31" })
+            const from = one(page, "countFrom")
+            const typed = one(from, "dateText")
+            typed.text = "2026-05-05"
+            typed.textEdited()
+            compare(count.question.from, "2026-05-05")
+            count.take({ kind: "treatment", when: "range", from: "2026-02-01", to: "2026-02-28" })
+            compare([from.date, one(page, "countTo").date], ["2026-02-01", "2026-02-28"])
+            count.take({ kind: "treatment", by: "month" })
             tap(one(page, "countForget"))
             compare(mock.calls[0].act, "question-forget")
             compare(mock.calls[0].args.id, "q-1")
@@ -398,6 +419,83 @@ Item {
             verify(mock.calls[0].args.fields.services === undefined, "what was not changed is not sent")
         }
 
+        // One form for every record: a day and an hour typed in one are never another's.
+        function test_a_record_shows_and_saves_its_own_day() {
+            const page = made()
+            page.open("c-1")
+            one(page, "clientRecord").clicked()
+            fields()
+            const day = () => one(overlay(), "clientRowDay")
+            const text = one(day(), "dateText")
+            text.forceActiveFocus()
+            text.text = "2026-01-15"
+            text.textEdited()
+            compare(day().date, "2026-01-15")
+            one(overlay(), "clientRowTime").text = "09:15"
+            pressed("dialogCancel")
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000)
+            page.openRow("c-1", "treatment", "r-2", null)
+            const line = all(fields()[0], "clientFieldLine")[0]
+            compare(day().date, "2026-10-06")
+            compare(one(overlay(), "clientRowTime").text, "")
+            line.text = "Mask"
+            line.textEdited()
+            pressed("dialogMain")
+            compare(mock.calls[0].args.id, "r-2")
+            compare(JSON.stringify(mock.calls[0].args.fields), JSON.stringify({ services: "Mask" }))
+            verify(mock.calls[0].args.day === undefined && mock.calls[0].args.time === undefined, "not changed, not sent")
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000)
+            // Changed, both go: the hour alone would have no day.
+            page.openRow("c-1", "treatment", "r-2", null)
+            fields()
+            one(overlay(), "clientRowTime").text = "10:00"
+            pressed("dialogMain")
+            compare([mock.calls[1].args.day, mock.calls[1].args.time], ["2026-10-06", "10:00"])
+        }
+
+        // Written, then its tie refused: said, and Save again goes to the record written, tied then.
+        function test_a_record_written_is_never_written_twice() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientSession"))
+            fields()
+            mock.refuses = "Not tied."
+            mock.wrote = "r-9"
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            compare(mock.calls[0].args.id, "")
+            compare(mock.calls[0].args.start, 1000)
+            mock.refuses = ""
+            pressed("dialogMain")
+            compare(mock.calls[1].args.id, "r-9")
+            compare(mock.calls[1].args.event, "sioul:event/e-1")
+            verify(mock.calls[1].args.day === undefined)
+        }
+
+        // A note opened from the search, its client's page not come yet: its folder is shown, and never written unless chosen.
+        function test_a_found_note_keeps_its_folder() {
+            mock.noteFolder = "consents"
+            const page = made()
+            page.search("agreed")
+            tap(one(page, "clientsFound"))
+            const text = one(overlay(), "clientNoteText")
+            tryCompare(text, "text", "Agreed.\n")
+            const box = one(overlay(), "clientNoteFolder")
+            tryCompare(box, "currentText", "Consents")
+            text.text = "Agreed, twice."
+            pressed("dialogMain")
+            verify(mock.calls[0].args.folder === undefined, "not chosen, not sent")
+            tryVerify(() => all(overlay(), "clientNoteText").length === 0, 2000)
+            page.openNote("c-1", "n-1", "")
+            tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+            const again = one(overlay(), "clientNoteFolder")
+            compare(again.currentText, "Consents")
+            again.currentIndex = 0
+            again.activated(0)
+            pressed("dialogMain")
+            compare(mock.calls[1].args.folder, "", "taken out of it by choice")
+        }
+
         function test_a_note_goes_with_the_generation_read() {
             const page = made()
             page.open("c-1")
@@ -409,6 +507,56 @@ Item {
             compare(mock.calls[0].act, "note")
             compare(mock.calls[0].args.generation, "7")
             compare(mock.calls[0].args.text, "Agreed, twice.")
+        }
+
+        // A description half written waits while another client is looked at; Cancel lets go of it.
+        function test_a_description_half_written_waits() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientDescribe"))
+            one(page, "clientWordsField").text = "Half a sentence"
+            page.open("c-2")
+            tryVerify(() => all(page, "clientName").length === 1 && one(page, "clientName").text === "Paul Exemple", 2000)
+            compare(all(page, "clientWordsField").length, 0)
+            verify(page.keepMade, "never let go with words in it")
+            page.open("c-1")
+            compare(one(page, "clientWordsField").text, "Half a sentence")
+            tap(one(page, "clientWordsSave"))
+            compare(mock.calls[0].args.client, "c-1")
+            compare(mock.calls[0].args.text, "Half a sentence")
+            compare(mock.calls[0].args.generation, "18446744073709551612")
+            tryVerify(() => all(page, "clientWordsField").length === 0, 2000)
+            verify(!page.keepMade)
+        }
+
+        // It stands again without a part of its file: said until it is read.
+        function test_what_a_client_freed_misses_is_said() {
+            mock.freed = "2 parts of their file are not here yet."
+            const page = made()
+            page.open("c-1")
+            compare(one(page, "clientFreed").text, mock.freed)
+            tap(one(page, "clientFreedRead"))
+            compare([mock.calls[0].act, mock.calls[0].args.client], ["freed-read", "c-1"])
+        }
+
+        // « No client yet » is never said of lists that could not be read, nor of one that does not open.
+        function test_an_unread_list_is_never_an_empty_one() {
+            const empty = { visits: [], clients: [], archived: [] }
+            const page = made()
+            const shows = more => {
+                mock.pageMore = Object.assign({}, empty, more)
+                page.reload()
+                tryVerify(() => page.shown.clients.length === 0 && page.shown.state === (more.state || "open") && (page.shown.problem || "") === (more.problem || "") && (page.shown.unread || "") === (more.unread || ""), 2000)
+                page.tab = "today"
+                const today = all(page, "clientsNoVisit").length
+                page.tab = "all"
+                return [today, all(page, "clientsNone").length, all(page, "clientsProblem").length, all(page, "clientsUnread").length]
+            }
+            compare(shows({}), [1, 1, 0, 0])
+            compare(shows({ state: "wait", problem: "Not open yet." }), [0, 0, 1, 0])
+            compare(shows({ problem: "It does not read." }), [0, 0, 1, 0])
+            compare(shows({ unread: "1 client does not open." }), [0, 0, 0, 1])
+            compare(shows({ state: "none" }), [1, 1, 0, 0])
         }
 
         // Nothing is erased before it is confirmed, by name, with what stays.
@@ -507,6 +655,11 @@ Item {
                 const right = item.mapToItem(page, item.width, 0).x
                 verify(right <= page.width + 0.5, name + " ends at " + right)
             }
+            // What is refused is said there too: the lists, which say it on a computer, are not shown.
+            mock.refuses = "Kept until 2030."
+            page.askErase()
+            compare(one(page, "clientProblem").text, "Kept until 2030.")
+            compare(all(page, "clientsProblem").length, 0)
             page.back()
             compare(all(page, "clientsHead").length, 1)
         }

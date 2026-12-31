@@ -524,8 +524,8 @@ struct MedicineRow {
     ties_lost: Vec<String>,
     /// Minutes between two reminders of a dose not answered, its own: 15, 30, 0 (once); none: as the others.
     repeat: Option<u32>,
-    /// It needs a prescription to be bought, as read (her word, else whether
-    /// one is tied to it), and whether that is her word.
+    /// It needs a prescription to be bought, as read (the person's word, else whether
+    /// one is tied to it), and whether that is the person's word.
     needs_prescription: bool,
     needs_prescription_said: bool,
     /// Days of stock kept at home beyond the errand's own.

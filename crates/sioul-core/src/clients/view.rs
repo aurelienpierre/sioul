@@ -12,7 +12,7 @@ use super::door::Door;
 use super::record::Client;
 use super::search::Place;
 use super::template::{FieldDef, FieldType, FolderState, KindDef, Settings};
-use super::ties::{Index, Tie, TieHow};
+use super::ties::{Index, KeptIn, Tie, TieHow};
 use super::{Error, appointment, file};
 use crate::agenda::{EventRef, Occurrence};
 use crate::contacts::Contact;
@@ -30,6 +30,8 @@ pub struct Base<'a> {
     pub door: &'a dyn Door,
     pub settings: &'a Settings,
     pub clients: &'a [Client],
+    /// How many clients' records do not open: none of them is among `clients`.
+    pub unread: usize,
     pub contacts: &'a [Contact],
     pub events: &'a [EventRef],
     pub index: &'a Index,
@@ -76,6 +78,8 @@ pub struct Page {
     pub archived: Vec<ListRow>,
     /// How many of the archived have passed the keeping time set, in words ("" none).
     pub over: String,
+    /// How many clients do not open, so are in neither list, in words ("" none).
+    pub unread: String,
 }
 
 /// A place of a file where words were found.
@@ -89,6 +93,7 @@ pub struct FoundRow {
     pub line: String,
     /// What to open in the file: "row", "note", "" the client.
     pub opens: String,
+    /// A row's kind; "file" for an attachment.
     pub kind: String,
     pub id: String,
 }
@@ -188,6 +193,9 @@ pub struct Whole {
     pub history: Vec<Moment>,
     /// Parts of the file that do not open.
     pub damaged: usize,
+    /// It stands by itself again after another device erased the client it
+    /// was joined into, some of its file not found (`Client::freed`), in words; "" none.
+    pub freed: String,
     /// The other versions of what two devices changed at once (`copies::every`).
     pub others: Vec<super::copies::Other>,
 }
@@ -271,14 +279,27 @@ pub(super) fn day_and_time(when: &str, zone: &TimeZone) -> (Option<Date>, String
     (day, time)
 }
 
-/// A row's moment as it is kept: its day, or its day and time where you are.
-pub fn when_of(day: Date, time: &str, zone: &TimeZone) -> String {
-    let at = time.trim().split_once(':').and_then(|(h, m)| Some((h.parse::<i8>().ok()?, m.parse::<i8>().ok()?)));
-    match at.and_then(|(h, m)| jiff::civil::Time::new(h, m, 0, 0).ok()).and_then(|t| day.to_datetime(t).to_zoned(zone.clone()).ok()) {
-        // With its offset, so that its first ten letters are its day where it happened.
-        Some(at) => at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string(),
-        None => day.to_string(),
+/// An hour as it is typed: "14:30", "14h30", "14 h 30", "14h".
+fn hour_of(text: &str) -> Option<jiff::civil::Time> {
+    let bare: String = text.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
+    let (h, m) = bare.split_once([':', 'h'])?;
+    let digits = |t: &str| (1..=2).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit());
+    let m = if m.is_empty() && bare.ends_with('h') { "0" } else { m };
+    if !digits(h) || !digits(m) {
+        return None;
     }
+    jiff::civil::Time::new(h.parse().ok()?, m.parse().ok()?, 0, 0).ok()
+}
+
+/// A row's moment as it is kept: its day, or its day and time where you are.
+/// None for an hour that does not read: never taken for none.
+pub fn when_of(day: Date, time: &str, zone: &TimeZone) -> Option<String> {
+    if time.trim().is_empty() {
+        return Some(day.to_string());
+    }
+    let at = day.to_datetime(hour_of(time)?).to_zoned(zone.clone()).ok()?;
+    // With its offset, so that its first ten letters are its day where it happened.
+    Some(at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
 }
 
 /// "Client since March 2025 · last on 3 November · next on 1 December".
@@ -296,6 +317,18 @@ fn facts_line(base: &Base, id: &str) -> String {
     .join(" · ")
 }
 
+/// The row written on `event`'s time of `day`, among the rows of `client`
+/// tied to it: a repeating event has one for each of its times, found by the
+/// row's own day or by the day it was tied for. "" when that time has none.
+fn row_on(base: &Base, event: &EventRef, client: &str, day: Date) -> String {
+    let at = links::event_uri(&event.uid);
+    let ties = base.index.ties_to(&at);
+    let rows = || ties.iter().filter(|t| t.client == client && t.kept == KeptIn::TieFile && t.at != t.client_uri());
+    let of_day = |t: &&&Tie| base.index.row_day(&t.at) == Some(day) || t.day == Some(day);
+    let found = if event.recurring { rows().find(of_day) } else { rows().find(|t| base.index.row_exists(&t.at)).or_else(|| rows().next()) };
+    found.map(|t| row_part(&t.at)).unwrap_or_default()
+}
+
 /// Today's and tomorrow's appointments with a client, in their order, by the
 /// agenda's `occurrences`; an offered one (its title names one client) said so.
 fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
@@ -307,15 +340,15 @@ fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
             continue;
         }
         let Some(event) = base.events.iter().find(|e| e.uid == o.uid) else { continue };
-        let (client, row, offered) = match appointment::client_of_event(event, base.index, base.clients, base.contacts) {
-            appointment::Found::Tied { client, row } => (client, row.unwrap_or_default(), false),
-            appointment::Found::Card(client) => (client, String::new(), false),
-            appointment::Found::Offer(client) => (client, String::new(), true),
+        let (client, offered) = match appointment::client_of_event(event, base.index, base.clients, base.contacts) {
+            appointment::Found::Tied { client, .. } | appointment::Found::Card(client) => (client, false),
+            appointment::Found::Offer(client) => (client, true),
             appointment::Found::None => continue,
         };
         let Some(who) = base.client(&client).filter(|c| c.listed()) else { continue };
         out.push(Visit {
             name: who.shown_name(base.contacts),
+            row: row_on(base, event, &client, day),
             client,
             offered,
             title: o.summary.clone(),
@@ -324,7 +357,6 @@ fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
             key: o.key.clone(),
             uri: crate::links::event_uri(&o.uid),
             tomorrow,
-            row: row_part(&row),
         });
     }
     out.sort_by(|a, b| a.start.cmp(&b.start).then(a.name.cmp(&b.name)));
@@ -357,6 +389,9 @@ pub fn page(base: &Base, occurrences: &[Occurrence]) -> Page {
         args.set("years", i64::from(years));
         out.over = base.tr.text("clients-kept-over", Some(&args));
     }
+    if base.unread > 0 {
+        out.unread = base.tr.text("clients-unread", Some(&base.tr.counted(base.unread)));
+    }
     for c in base.clients.iter().filter(|c| c.listed()) {
         let past = over.contains(&c.id).then(|| base.tr.text("clients-kept-past", None));
         let last = base.index.facts(&c.id, base.today).last.map(|d| base.say("clients-last-on", "day", base.day_words(d)));
@@ -373,8 +408,8 @@ pub fn page(base: &Base, occurrences: &[Occurrence]) -> Page {
 
 /// Every place holding all the words, the clients by name, each place said in words.
 pub fn search(base: &Base, words: &str) -> Result<Search, Error> {
-    let read = super::search::search(base.door, base.clients, base.contacts, words)?;
-    let mut out = Search { damaged: read.damaged, ..Search::default() };
+    let read = super::search::search(base.door, base.clients, base.contacts, base.settings, words)?;
+    let mut out = Search { damaged: read.damaged + base.unread, ..Search::default() };
     for hit in read.items {
         let Some(client) = base.client(&hit.client) else { continue };
         let word = |id: &str| base.tr.text(id, None);
@@ -407,7 +442,11 @@ pub fn search(base: &Base, words: &str) -> Result<Search, Error> {
                 row.kind = kind.clone();
                 row.id = id.clone();
             }
-            Place::Attachment(_) | Place::PdfText(_) => row.place = word("clients-place-attachment"),
+            Place::Attachment(id) | Place::PdfText(id) => {
+                row.place = word("clients-place-attachment");
+                row.kind = "file".into();
+                row.id = id.clone();
+            }
         }
         out.found.push(row);
     }
@@ -609,6 +648,7 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
         line: facts_line(base, id),
         cards: card_lines(base, client),
         billing: billing_lines(client, profiles),
+        freed: client.freed.as_ref().filter(|f| !f.read).map(|f| f.missing.map_or_else(|| base.tr.text("clients-freed-unknown", None), |n| base.tr.text("clients-freed-missing", Some(&base.tr.counted(n))))).unwrap_or_default(),
         ..Whole::default()
     };
     if let Some((kind, def)) = session_kind(base.settings) {
@@ -771,8 +811,9 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
 }
 
 /// What a field's editor holds, as the row keeps it: none for an emptied
-/// one; a value its type does not read is refused by the field's name.
-pub fn typed(def: &FieldDef, value: &serde_json::Value) -> Result<Option<toml::Value>, String> {
+/// one; a value its type does not read is refused by the field's name, and so
+/// is one that reads two ways ("1,500" in English, `language`).
+pub fn typed(def: &FieldDef, value: &serde_json::Value, language: &str) -> Result<Option<toml::Value>, String> {
     use serde_json::Value as Json;
     let text = match value {
         Json::Null => String::new(),
@@ -780,7 +821,12 @@ pub fn typed(def: &FieldDef, value: &serde_json::Value) -> Result<Option<toml::V
         Json::Number(n) => n.to_string(),
         _ => String::new(),
     };
-    let number = |t: &str| t.replace(['\u{a0}', '\u{202f}', ' '], "").replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite());
+    // In English a comma before three figures parts the thousands.
+    let thousands = |t: &str| language.starts_with("en") && t.split_once(',').is_some_and(|(_, after)| after.len() == 3 && after.bytes().all(|b| b.is_ascii_digit()));
+    let number = |t: &str| {
+        let bare = t.replace(['\u{a0}', '\u{202f}', ' '], "");
+        if thousands(&bare) { None } else { bare.replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite()) }
+    };
     let refused = || def.name.clone();
     if text.is_empty() && !matches!(value, Json::Bool(_) | Json::Array(_) | Json::Object(_)) {
         return Ok(None);
@@ -790,8 +836,11 @@ pub fn typed(def: &FieldDef, value: &serde_json::Value) -> Result<Option<toml::V
         FieldType::Text => Ok(Some(toml::Value::String(value.as_str().unwrap_or(&text).trim_end().to_string()))),
         FieldType::Number => number(&text).map(|n| Some(toml::Value::Float(n))).ok_or_else(refused),
         FieldType::Amount => {
-            let bare = text.replace(['€', '$', '£'], "");
-            number(&bare).map(|n| Some(toml::Value::String(format!("{:.2}", crate::money::Money::from_units(n).cents() as f64 / 100.0)))).ok_or_else(refused)
+            // Its thousands by threes, its cents last: anything else is no amount.
+            let parts: Vec<String> = text.split([',', '.']).map(|p| p.chars().filter(char::is_ascii_digit).collect()).collect();
+            let grouped = parts.len() < 3 || parts[1..parts.len() - 1].iter().all(|p| p.len() == 3);
+            let read = crate::bank::parse_amount(&text).filter(|_| grouped && parts.last().is_some_and(|p| p.len() <= 3 || parts.len() == 1));
+            read.map(|m| Some(toml::Value::String(format!("{:.2}", m.cents() as f64 / 100.0)))).ok_or_else(refused)
         }
         FieldType::Day => text.parse::<Date>().map(|d| Some(toml::Value::String(d.to_string()))).map_err(|_| refused()),
         FieldType::Duration => crate::capture::parse_minutes(&text.replace([' ', '\u{a0}'], "")).or_else(|| text.parse().ok()).map(|m| Some(toml::Value::Integer(i64::from(m)))).ok_or_else(refused),
@@ -899,7 +948,7 @@ mod tests {
         let clients = record::list(&door).unwrap().items;
         let events = vec![event];
         let index = Index::build(&door, &clients, &Sources { contacts: &contacts, events: &events, ..Sources::default() });
-        let base = Base { door: &door, settings: &settings, clients: &clients, contacts: &contacts, events: &events, index: &index, today, zone: &zone, tr: &tr, describe: &describe };
+        let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &contacts, events: &events, index: &index, today, zone: &zone, tr: &tr, describe: &describe };
         let occurrences = vec![Occurrence { uid: "e-1".into(), summary: "Facial".into(), start: at("2026-11-24", 14), end: at("2026-11-24", 15), ..Occurrence::default() }];
 
         let lists = page(&base, &occurrences);
@@ -953,21 +1002,94 @@ mod tests {
         let settings = templates();
         let fields = &settings.kind["treatment"].field;
         let json = |v: &str| serde_json::Value::String(v.into());
-        assert_eq!(typed(&fields["price"], &json("65,5")), Ok(Some(toml::Value::String("65.50".into()))));
-        assert_eq!(typed(&fields["price"], &json("a lot")), Err("Price".into()));
-        assert_eq!(typed(&fields["services"], &json("  ")), Ok(None));
-        assert_eq!(typed(&fields["skin"], &serde_json::json!(["calm"])), Ok(Some(toml::Value::String("calm".into()))));
-        assert_eq!(typed(&fields["skin"], &json("gone")), Err("Skin".into()));
+        assert_eq!(typed(&fields["price"], &json("65,5"), "fr"), Ok(Some(toml::Value::String("65.50".into()))));
+        assert_eq!(typed(&fields["price"], &json("a lot"), "fr"), Err("Price".into()));
+        // The thousands parted as each language writes them; what reads two ways is refused, never guessed.
+        let price = |v: &str, language: &str| typed(&fields["price"], &json(v), language).map(|v| v.and_then(|v| v.as_str().map(str::to_string)));
+        for (text, kept) in [("1,500", "1500.00"), ("1,234.56", "1234.56"), ("1 234,5 €", "1234.50"), ("-12", "-12.00")] {
+            assert_eq!(price(text, "en"), Ok(Some(kept.to_string())), "{text}");
+        }
+        assert!(price("1.2.3", "en").is_err() && price("12,3456", "fr").is_err());
+        let number = FieldDef { name: "N".into(), kind: FieldType::Number, ..FieldDef::default() };
+        assert_eq!(typed(&number, &json("1,500"), "en"), Err("N".into()));
+        assert_eq!(typed(&number, &json("1,500"), "fr"), Ok(Some(toml::Value::Float(1.5))));
+        assert_eq!(typed(&number, &json("36,6"), "en"), Ok(Some(toml::Value::Float(36.6))));
+        assert_eq!(typed(&fields["services"], &json("  "), "fr"), Ok(None));
+        assert_eq!(typed(&fields["skin"], &serde_json::json!(["calm"]), "fr"), Ok(Some(toml::Value::String("calm".into()))));
+        assert_eq!(typed(&fields["skin"], &json("gone"), "fr"), Err("Skin".into()));
         let of = |kind: FieldType| FieldDef { name: "F".into(), kind, ..FieldDef::default() };
-        assert_eq!(typed(&of(FieldType::Duration), &json("1 h 30")), Ok(Some(toml::Value::Integer(90))));
-        assert_eq!(typed(&of(FieldType::Day), &json("2026-11-03")), Ok(Some(toml::Value::String("2026-11-03".into()))));
-        assert_eq!(typed(&of(FieldType::YesNo), &serde_json::json!(false)), Ok(Some(toml::Value::Boolean(false))));
-        assert!(typed(&of(FieldType::Unknown("later".into())), &json("x")).is_err());
+        assert_eq!(typed(&of(FieldType::Duration), &json("1 h 30"), "fr"), Ok(Some(toml::Value::Integer(90))));
+        assert_eq!(typed(&of(FieldType::Day), &json("2026-11-03"), "fr"), Ok(Some(toml::Value::String("2026-11-03".into()))));
+        assert_eq!(typed(&of(FieldType::YesNo), &serde_json::json!(false), "fr"), Ok(Some(toml::Value::Boolean(false))));
+        assert!(typed(&of(FieldType::Unknown("later".into())), &json("x"), "fr").is_err());
         // A row's moment: its day alone, or with its time, its first ten letters its day.
         let zone = TimeZone::get("Europe/Paris").unwrap();
         let day: Date = "2026-11-03".parse().unwrap();
-        assert_eq!(when_of(day, "", &zone), "2026-11-03");
-        assert_eq!(when_of(day, "00:30", &zone), "2026-11-03T00:30:00+01:00");
+        assert_eq!(when_of(day, "", &zone).as_deref(), Some("2026-11-03"));
+        assert_eq!(when_of(day, "00:30", &zone).as_deref(), Some("2026-11-03T00:30:00+01:00"));
+        for typed in ["14h30", "14 h 30", "14:30", "14\u{a0}H\u{a0}30"] {
+            assert_eq!(when_of(day, typed, &zone).as_deref(), Some("2026-11-03T14:30:00+01:00"), "{typed}");
+        }
+        assert_eq!(when_of(day, "9h", &zone).as_deref(), Some("2026-11-03T09:00:00+01:00"));
+        for typed in ["25:00", "14:", "h30", "soon", "14", "14:3x"] {
+            assert_eq!(when_of(day, typed, &zone), None, "{typed}: never taken for no hour");
+        }
         assert_eq!(day_and_time("2026-11-03T00:30:00+01:00", &zone), (Some(day), "00:30".to_string()));
+    }
+
+    /// A repeating appointment: each of its times has its own session, found by its day; one
+    /// written on a time opens on that time alone. And its client was last seen at its last time.
+    #[test]
+    fn each_time_of_a_repeating_appointment_has_its_own_session() {
+        let door = Memory::new();
+        let (settings, tr, zone) = (templates(), Translator::new("en"), TimeZone::UTC);
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let at = |day: &str| day.parse::<Date>().unwrap().at(14, 0, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        let event = EventRef { uid: "e-1".into(), summary: "Facial".into(), start: at("2026-11-17"), recurring: true, ..EventRef::default() };
+        let (first, second): (Date, Date) = ("2026-11-17".parse().unwrap(), "2026-11-24".parse().unwrap());
+        let write = |day: Date| {
+            let row = file::add_row(&door, &marie.id, "treatment", &day.to_string(), BTreeMap::from([("services".to_string(), toml::Value::from("Facial"))]), &settings).unwrap();
+            ties::tie(&door, &Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: row.id.clone() }, "sioul:event/e-1", &Said { day: Some(day), title: "Facial".into() }).unwrap();
+            row.id
+        };
+        ties::tie(&door, &Address::Client { id: marie.id.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
+        let of_first = write(first);
+        let clients = record::list(&door).unwrap().items;
+        let on = |event: &EventRef, today: Date| {
+            let events = vec![event.clone()];
+            let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+            let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today, zone: &zone, tr: &tr, describe: &describe };
+            let found = visits(&base, &[Occurrence { uid: "e-1".into(), start: at(&today.to_string()), end: at(&today.to_string()) + 3_600, ..Occurrence::default() }]);
+            (found[0].row.clone(), index.facts(&marie.id, "2026-12-31".parse().unwrap()).last)
+        };
+        assert_eq!(on(&event, first).0, format!("treatment/{of_first}"), "its own session");
+        assert_eq!(on(&event, second).0, "", "the next time has none yet: never the earlier one's");
+        let of_second = write(second);
+        assert_eq!(on(&event, second).0, format!("treatment/{of_second}"));
+        assert_eq!(on(&event, first).0, format!("treatment/{of_first}"));
+        // An event of one time moved to another day keeps its session.
+        assert_ne!(on(&EventRef { recurring: false, ..event.clone() }, "2026-11-25".parse().unwrap()).0, "");
+        // It goes on: seen as late as today; over, no later than its end.
+        assert_eq!(on(&event, first).1, "2026-12-31".parse().ok());
+        assert_eq!(on(&EventRef { over: at("2026-12-01"), ..event.clone() }, first).1, "2026-12-01".parse().ok());
+        assert_eq!(on(&EventRef { cancelled: true, ..event }, first).1, Some(second));
+    }
+
+    /// A client whose record does not open is said, on the list and in the search: never taken for none.
+    #[test]
+    fn a_client_that_does_not_open_is_said() {
+        let door = Memory::new();
+        let (settings, tr, zone) = (templates(), Translator::new("en"), TimeZone::UTC);
+        record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap();
+        let lost = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        door.damage(&record::record_path(&lost.id));
+        let read = record::list(&door).unwrap();
+        let index = Index::build(&door, &read.items, &Sources::default());
+        let base = Base { door: &door, settings: &settings, clients: &read.items, unread: read.damaged, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+        let lists = page(&base, &[]);
+        assert_eq!(lists.clients.len(), 1);
+        assert!(lists.unread.starts_with("One client does not open"), "{}", lists.unread);
+        assert_eq!(page(&Base { unread: 0, ..base }, &[]).unread, "");
+        assert_eq!(search(&base, "robin").unwrap().damaged, 1);
     }
 }

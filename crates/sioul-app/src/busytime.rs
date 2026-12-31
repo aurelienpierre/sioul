@@ -176,6 +176,13 @@ pub(crate) fn synced_now(account: &str) {
     }
 }
 
+/// Whether every calendar kept on a server that shows here was synced in this
+/// process: until then, what other devices noted lately may not be known here.
+pub(crate) fn calendars_read() -> bool {
+    let accounts: std::collections::BTreeSet<String> = vdir::collections(vdir::Kind::Calendars).into_iter().map(|c| c.account).filter(|a| a != vdir::LOCAL && a != vdir::SUBSCRIBED).collect();
+    SYNCED.lock().is_ok_and(|synced| accounts.iter().all(|a| synced.contains_key(a)))
+}
+
 /// What an account's last sync of its calendars said went wrong, for
 /// Agenda ⚙'s rows (`pim::reported`): the whole account (its password, its
 /// server out of reach), each row of it saying why; or some of its calendars

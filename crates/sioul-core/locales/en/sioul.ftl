@@ -14592,6 +14592,10 @@ clients-tomorrow = Tomorrow
 clients-today-none = No appointment with a client today or tomorrow.
 clients-no-store = The files Sioul keeps on this device are not sealed yet, so no client's file is kept here. Your clients' billing details are under All.
 clients-none = No client yet. A client is made with New, or from a contact's card.
+clients-unread = { $n ->
+    [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
+   *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
+}
 clients-none-found = Nothing in your clients' files holds these words.
 clients-found-damaged = A part of a client's file does not open: it was not searched.
 clients-archived = Archived
@@ -14724,6 +14728,12 @@ clients-kept-over = { $n ->
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.
 }
 clients-kept-past = past the time you keep
+clients-freed-missing = { $n ->
+    [one] This client was joined with one that another device erased. One part of their file was not found: it comes back here if it reaches this device.
+   *[other] This client was joined with one that another device erased. { $count } parts of their file were not found: they come back here if they reach this device.
+}
+clients-freed-unknown = This client was joined with one that another device erased. An older Sioul did not note what was theirs: part of their file may be missing here.
+clients-freed-read = Understood
 clients-others = Changed on two devices at once
 clients-others-about = This page shows the later version. The other one is kept until you say what to do with it.
 clients-others-gone = It was removed on another device while it was being changed. This is what it said.
@@ -14732,6 +14742,9 @@ clients-other-day = Day
 clients-other-name = Name
 clients-other-billing = Billing details
 clients-other-record = Name, cards and billing
+clients-other-kept = Kept from AI agents
+clients-other-joined = Same client as
+clients-other-agreed = Agreed on
 clients-other-attachment = Attachment
 clients-other-small = What this page shows is the same in both.
 clients-other-use = Use this version

@@ -91,6 +91,25 @@ fn a_part_is_put_back_while_nothing_changed_it_since() {
     }
 }
 
+/// A description first written here never replaces one that came meanwhile,
+/// and an emptied one never takes out one changed since it was read.
+#[test]
+fn a_description_is_written_over_what_was_read_alone() {
+    let door = Memory::new();
+    let none = Settings::default();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+    let write = |text: &str, read: Option<u64>| file::write_description(&door, &client.id, text, read, &none);
+    let first = write("From the phone.", Some(0)).unwrap();
+    assert_eq!(write("From here.", Some(0)), Err(super::Error::Changed), "read none, one is there now");
+    assert_eq!(write("", Some(0)), Err(super::Error::Changed));
+    write("From the phone, longer.", Some(first)).unwrap();
+    assert_eq!(write("", Some(first)), Err(super::Error::Changed));
+    let now = file::description(&door, &client.id).unwrap().unwrap();
+    assert_eq!(now.text, "From the phone, longer.");
+    write("", Some(now.generation)).unwrap();
+    assert!(file::description(&door, &client.id).unwrap().is_none());
+}
+
 /// Every evolution of the folder tree: added (everywhere, empty), renamed
 /// (id stays), removed while a file holds something (stays there only),
 /// unknown to an older device.

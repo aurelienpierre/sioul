@@ -317,7 +317,7 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
     let mut world = World::default();
     let addresses: BTreeSet<String> = records.iter().map(Record::address).collect();
     if let Ok(door) = crate::clients::door::opened()
-        && let Ok(read) = crate::clients::record::list(door.as_ref())
+        && let Ok(read) = crate::clients::record::every(door.as_ref())
     {
         let clients: Vec<&crate::clients::record::Client> = read.items.iter().filter(|c| c.listed()).collect();
         world.clients = clients.iter().map(|c| Client { id: c.id.clone(), name: c.shown_name(&loaded.contacts), cards: c.cards.clone(), mark: c.mark.clone() }).collect();

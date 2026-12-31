@@ -80,6 +80,19 @@ fn each_part_is_made_from_the_project() {
     assert_eq!((words(&kept.steps), kept.references.lines.len(), kept.people.lines.len()), (vec!["Write to *the* roofer"], 0, 0));
 }
 
+/// One whose card is kept from who asks is nowhere on the page, the name typed on the task neither.
+#[test]
+fn a_card_kept_from_who_asks_leaves_no_name() {
+    let tr = Translator::new("en");
+    let harbour = links::contact_uri("harbour");
+    let kept = made(&loaded(), &[], &|uri| uri != harbour, &tr);
+    assert!(kept.people.lines.is_empty(), "{:?}", words(&kept.people));
+    let mut gone = loaded();
+    gone.contacts.retain(|c| c.uid != "harbour");
+    assert!(made(&gone, &[], &|uri| uri != harbour, &tr).people.lines.is_empty(), "its card not here: kept all the same");
+    assert_eq!(words(&made(&gone, &[], &|_| true, &tr).people), ["Harbour Mutual"]);
+}
+
 /// The page says no judgement: neither late nor a count, in both languages; a part with nothing in it
 /// is not printed; beyond what a page holds, « and others ».
 #[test]

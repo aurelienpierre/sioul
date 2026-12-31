@@ -3165,6 +3165,7 @@ fn exchange_counting(hours: &crate::hours::Hours, fetch_first: bool, busy_most: 
         // which shows another device's looks, topics and lists at once
         // (`changes::brought`: no rule's signal raised for another device's records).
         crate::changes::brought(&outcome.written);
+        crate::clientfiles::came_beside(&outcome.written);
         // Your words on forged mail, settled by what every device said last (third review, 2).
         if brought_words(outcome) {
             crate::spam::settle_vouches();

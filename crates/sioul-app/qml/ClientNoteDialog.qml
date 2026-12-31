@@ -24,7 +24,12 @@ SafeDialog {
     property var note: null
     property string problem: ""
     property bool saving: false
-    readonly property var folderIds: [""].concat((dialog.asked.folders || []).filter(f => f.id !== "").map(f => f.id))
+    // Its folder, and whether it was chosen here: one that was not is never written.
+    property string folder: ""
+    property bool chosen: false
+    // The file's folders: those of its page, which may come after the note (opened from the search).
+    readonly property var folders: (dialog.page.file && dialog.page.file.id === dialog.asked.client && dialog.page.file.folders || dialog.asked.folders || []).filter(f => f.id !== "")
+    readonly property var folderIds: [""].concat(dialog.folders.map(f => f.id))
 
     readonly property Asked noteAsk: Asked {
         sioul: dialog.sioul
@@ -43,8 +48,14 @@ SafeDialog {
         dialog.note = note
         titleField.text = note.title
         textField.show(note.text)
-        folderBox.currentIndex = Math.max(0, dialog.folderIds.indexOf(note.folder || ""))
+        dialog.folder = note.folder || ""
+        dialog.chosen = note.id === ""
+        dialog.place()
         Qt.callLater(() => (note.title === "" ? titleField : textField).forceActiveFocus())
+    }
+    // The box on the note's folder; on nothing when it is not among those listed.
+    function place() {
+        folderBox.currentIndex = dialog.folderIds.indexOf(dialog.folder)
     }
     function begin(asked) {
         dialog.asked = asked
@@ -69,7 +80,10 @@ SafeDialog {
             return
         dialog.saving = true
         dialog.problem = ""
-        dialog.page.act("note", { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), folder: dialog.folderIds[folderBox.currentIndex] || "", generation: dialog.note.generation }, answer => {
+        const asked = { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), generation: dialog.note.generation }
+        if (dialog.chosen)
+            asked.folder = dialog.folder
+        dialog.page.act("note", asked, answer => {
             dialog.saving = false
             if (answer.problem !== "")
                 dialog.problem = answer.problem
@@ -117,8 +131,13 @@ SafeDialog {
                 objectName: "clientNoteFolder"
                 visible: dialog.folderIds.length > 1
                 Layout.fillWidth: true
-                model: [dialog.sioul.text("clients-no-folder")].concat((dialog.asked.folders || []).filter(f => f.id !== "").map(f => dialog.theme.plain(f.name)))
+                model: [dialog.sioul.text("clients-no-folder")].concat(dialog.folders.map(f => dialog.theme.plain(f.name)))
                 Accessible.name: dialog.sioul.text("clients-folder")
+                onModelChanged: dialog.place()
+                onActivated: index => {
+                    dialog.folder = dialog.folderIds[index] || ""
+                    dialog.chosen = true
+                }
             }
             MarkdownField {
                 id: textField

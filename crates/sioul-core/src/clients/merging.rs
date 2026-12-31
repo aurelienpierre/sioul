@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Two devices' changes to one file of the clients', in one text
+//! (docs/clients.md, "Between devices"): a client's record, key by key, and
+//! the questions of Count kept by a name, question by question. The version
+//! that stands is the later one, what the other device changed written on it.
+//! What both changed otherwise stays as the later one says, and is told by
+//! `apart`, so that the sharing keeps the other version beside it. The last
+//! content both held may not be known: then nothing either says is dropped.
+
+use super::{count, record};
+use std::collections::BTreeSet;
+use toml_edit::{DocumentMut, Item, Table};
+
+/// Two versions in one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Merged {
+    pub text: String,
+    /// Both changed a same key, each its way: the other version is kept beside this one.
+    pub apart: bool,
+}
+
+/// Whether a file of the clients' folder (`<id>/client.toml`, `questions.toml`) merges here.
+pub fn merges(in_the_folder: &str) -> bool {
+    in_the_folder == questions_name() || record_of(in_the_folder).is_some()
+}
+
+fn questions_name() -> &'static str {
+    super::door::name_of(count::QUESTIONS)
+}
+
+fn record_of(in_the_folder: &str) -> Option<&str> {
+    in_the_folder.strip_suffix("/client.toml").filter(|id| super::address::valid_id(id))
+}
+
+/// `mine` and `theirs`, both changed since `base` (None when it is not
+/// known), as one text; None when one does not read, or says a later format:
+/// both are then kept whole.
+pub fn merged(in_the_folder: &str, base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
+    if in_the_folder == questions_name() {
+        return questions(base, mine, theirs);
+    }
+    let id = record_of(in_the_folder)?;
+    for text in [mine, theirs] {
+        record::parse("", id, text, 0).ok()?;
+    }
+    let out = record_keys(base, mine, theirs)?;
+    record::parse("", id, &out.text, 0).ok()?;
+    Some(out)
+}
+
+/// A key of a record, or a key of one of its tables (a card, a billing field, a folder).
+type Key = (String, Option<String>);
+
+/// The tables whose keys travel one by one; a table inside one (an address) is one value.
+fn keys(table: &toml::Table) -> BTreeSet<Key> {
+    let mut out = BTreeSet::new();
+    for (name, value) in table {
+        match value.as_table() {
+            Some(inner) => out.extend(inner.keys().map(|k| (name.clone(), Some(k.clone())))),
+            None => _ = out.insert((name.clone(), None)),
+        }
+    }
+    out
+}
+
+fn value<'a>(table: &'a toml::Table, key: &Key) -> Option<&'a toml::Value> {
+    let found = table.get(&key.0)?;
+    match &key.1 {
+        Some(inner) => found.as_table()?.get(inner),
+        None => Some(found).filter(|v| !v.is_table()),
+    }
+}
+
+/// The item of `from` at `key` put in `into`, or taken out when `from` has none.
+fn put(into: &mut DocumentMut, from: &DocumentMut, key: &Key) -> Option<()> {
+    let Some(inner) = &key.1 else {
+        match from.get(&key.0) {
+            Some(item) => into[&key.0] = item.clone(),
+            None => _ = into.remove(&key.0),
+        }
+        return Some(());
+    };
+    match from.get(&key.0).and_then(Item::as_table_like).and_then(|t| t.get(inner)) {
+        Some(item) => {
+            if !into.contains_key(&key.0) {
+                into[&key.0] = Item::Table(Table::new());
+            }
+            into[&key.0].as_table_like_mut()?.insert(inner, item.clone());
+        }
+        None => {
+            if let Some(table) = into.get_mut(&key.0).and_then(Item::as_table_like_mut) {
+                table.remove(inner);
+            }
+        }
+    }
+    Some(())
+}
+
+fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
+    let read = |text: &str| Some((toml::from_str::<toml::Table>(text).ok()?, text.parse::<DocumentMut>().ok()?));
+    let ((of_mine, mine), (of_theirs, mut out)) = (read(mine)?, read(theirs)?);
+    if record::newer_format(&mine) || record::newer_format(&out) {
+        return None;
+    }
+    let of_base = base.and_then(|text| toml::from_str::<toml::Table>(text).ok());
+    let all: BTreeSet<Key> = keys(&of_mine).into_iter().chain(keys(&of_theirs)).chain(of_base.iter().flat_map(keys)).collect();
+    let mut apart = false;
+    for key in all {
+        let (m, t) = (value(&of_mine, &key), value(&of_theirs, &key));
+        if m == t {
+            continue;
+        }
+        if let Some(base) = &of_base {
+            let was = value(base, &key);
+            if m == was {
+                continue;
+            }
+            if t == was {
+                put(&mut out, &mine, &key)?;
+                continue;
+            }
+        }
+        match (key.0.as_str(), m, t) {
+            // What a joined client brought: every part either names.
+            ("brought", ..) => {
+                let list = |v: Option<&toml::Value>| v.and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect::<BTreeSet<_>>();
+                let both: BTreeSet<String> = list(m).into_iter().chain(list(t)).collect();
+                out["brought"] = toml_edit::value(both.iter().map(String::as_str).collect::<toml_edit::Array>());
+            }
+            ("brought_description", Some(toml::Value::String(m)), Some(toml::Value::String(t))) => out["brought_description"] = toml_edit::value(record::both_texts(t, m)),
+            // Not known which came last: out of the lists is what the other version may say, never this one.
+            ("archived" | "declined", Some(_), None) if of_base.is_none() => apart = true,
+            // Said by one side alone, and not known to have been taken out by the other: it stays.
+            (_, Some(_), None) if of_base.is_none() => put(&mut out, &mine, &key)?,
+            (_, None, Some(_)) if of_base.is_none() => {}
+            ("folders_version" | "brought_back" | "format", ..) => {}
+            // Kept from agents, joined, by one of two that changed it: never let go by the other.
+            ("kept_from_agents", ..) => {
+                out["kept_from_agents"] = toml_edit::value(true);
+                apart = true;
+            }
+            _ => apart = true,
+        }
+    }
+    Some(Merged { text: out.to_string(), apart })
+}
+
+/// Another version of a record (`other`) chosen over the one that stands
+/// (`now`): what protects the client and what a join noted stay, whichever
+/// version said them.
+pub(super) fn standing(now: &str, other: &str) -> String {
+    let (Ok(from), Ok(mut out)) = (now.parse::<DocumentMut>(), other.parse::<DocumentMut>()) else { return other.to_string() };
+    for key in ["kept_from_agents", "joined", "brought", "brought_description", "brought_ties", "freed", "freed_read"] {
+        if let Some(item) = from.get(key) {
+            out[key] = item.clone();
+        }
+    }
+    out.to_string()
+}
+
+fn questions(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
+    let read = |text: &str| Some((toml::from_str::<toml::Table>(text).ok()?, text.parse::<DocumentMut>().ok()?));
+    let ((of_mine, mine), (of_theirs, mut out)) = (read(mine)?, read(theirs)?);
+    let of_base = base.and_then(|text| toml::from_str::<toml::Table>(text).ok());
+    for (id, m) in &of_mine {
+        let (t, was) = (of_theirs.get(id), of_base.as_ref().and_then(|b| b.get(id)));
+        // The same, changed or let go by the other device alone.
+        if Some(m) == t || Some(m) == was {
+            continue;
+        }
+        match t {
+            // Changed here alone, or changed here and let go there: it stays.
+            None => out[id] = mine.get(id)?.clone(),
+            Some(t) if Some(t) == was => out[id] = mine.get(id)?.clone(),
+            // Changed on both: each stays, this one under an id every device makes alike.
+            Some(_) => out[&crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("question\n{id}\n{m}"))] = mine.get(id)?.clone(),
+        }
+    }
+    if let Some(base) = &of_base {
+        for (id, was) in base {
+            if !of_mine.contains_key(id) && of_theirs.get(id) == Some(was) {
+                out.remove(id);
+            }
+        }
+    }
+    Some(Merged { text: out.to_string(), apart: false })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BASE: &str = "format = 1\nid = \"c-1\"\nname = \"Studio\"\n\n[cards]\n\"card-1\" = 1\n\n[billing]\nkind = \"consumer\"\nemail = \"a@example.org\"\naddress = { lines = [\"1 rue de l'Exemple\"], city = \"Paris\" }\n";
+
+    fn both(base: Option<&str>, mine: &str, theirs: &str) -> (toml::Table, bool) {
+        let out = merged("c-1/client.toml", base, mine, theirs).expect("merged");
+        (toml::from_str(&out.text).unwrap(), out.apart)
+    }
+
+    fn with(text: &str) -> String {
+        BASE.replace("id = \"c-1\"\n", &format!("id = \"c-1\"\n{text}\n"))
+    }
+
+    /// Each device changed its own keys: both changes stand, whichever is the later version.
+    #[test]
+    fn a_record_changed_on_two_devices_holds_both_changes() {
+        let kept = with("kept_from_agents = true\nagreed = \"2026-10-01\"").replace("\"card-1\" = 1", "\"card-1\" = 1\n\"card-2\" = 2");
+        let renamed = BASE.replace("Studio", "Studio Exemple").replace("a@example.org", "b@example.org");
+        for (mine, theirs) in [(&kept, &renamed), (&renamed, &kept)] {
+            for base in [Some(BASE), None] {
+                let (out, apart) = both(base, mine, theirs);
+                assert_eq!(out["kept_from_agents"].as_bool(), Some(true));
+                assert_eq!(out["agreed"].as_str(), Some("2026-10-01"));
+                assert_eq!(out["cards"].as_table().unwrap().len(), 2);
+                assert_eq!(apart, base.is_none(), "a name each says otherwise, and no last content both held");
+                if base.is_some() {
+                    assert_eq!((out["name"].as_str(), out["billing"]["email"].as_str()), (Some("Studio Exemple"), Some("b@example.org")));
+                }
+            }
+        }
+        // A join holds over a rename; a key taken out goes, the last content known.
+        assert_eq!(both(Some(BASE), &with("joined = \"c-0\""), &renamed).0["joined"].as_str(), Some("c-0"));
+        assert!(both(Some(&kept), BASE, &kept.replace("Studio", "Other")).0.get("kept_from_agents").is_none());
+        // Archived on one, not known on the other since when: it stays in the lists, the other version kept.
+        let (out, apart) = both(None, &with("archived = \"2026-10-01\""), BASE);
+        assert!(out.get("archived").is_none() && apart);
+    }
+
+    /// The same key changed otherwise on each: the later one stands, and the other version is kept beside.
+    #[test]
+    fn the_same_key_changed_twice_is_kept_apart() {
+        let (out, apart) = both(Some(BASE), &BASE.replace("Studio", "One"), &BASE.replace("Studio", "Two"));
+        assert_eq!((out["name"].as_str(), apart), (Some("Two"), true));
+        let brought = |parts: &str| with(&format!("joined = \"c-0\"\nbrought = [{parts}]"));
+        let (out, apart) = both(Some(BASE), &brought("\"/notes/a.md\""), &brought("\"/notes/b.md\""));
+        assert_eq!((out["brought"].as_array().unwrap().len(), apart), (2, false), "every part either names");
+        // What does not read, or is of a later format, is never merged.
+        assert_eq!(merged("c-1/client.toml", None, "name = ", BASE), None);
+        assert_eq!(merged("c-1/client.toml", None, &BASE.replace("format = 1", "format = 99"), BASE), None);
+        assert_eq!(merged("c-2/client.toml", None, BASE, BASE), None, "another client's");
+        assert!(merges("c-1/client.toml") && merges("questions.toml") && !merges("c-1/description.md") && !merges("moved.toml"));
+    }
+
+    /// Another version chosen: what keeps the client from agents is never let go with it.
+    #[test]
+    fn a_version_chosen_lets_go_of_no_protection() {
+        let out: toml::Table = toml::from_str(&standing(&with("kept_from_agents = true"), &BASE.replace("Studio", "Other"))).unwrap();
+        assert_eq!((out["name"].as_str(), out["kept_from_agents"].as_bool()), (Some("Other"), Some(true)));
+    }
+
+    /// Questions kept on two devices: none is lost.
+    #[test]
+    fn the_questions_of_two_devices_are_all_kept() {
+        let q = |id: &str, name: &str| format!("[{id}]\nname = \"{name}\"\n[{id}.question]\nkind = \"treatment\"\n");
+        let names = |base: Option<&str>, mine: &str, theirs: &str| {
+            let out: toml::Table = toml::from_str(&merged("questions.toml", base, mine, theirs).unwrap().text).unwrap();
+            let mut names: Vec<String> = out.values().map(|v| v["name"].as_str().unwrap().to_string()).collect();
+            names.sort();
+            names
+        };
+        let base = q("a", "A");
+        assert_eq!(names(None, &q("x", "X"), &q("y", "Y")), ["X", "Y"], "no last content both held");
+        assert_eq!(names(Some(&base), &(base.clone() + &q("x", "X")), &(base.clone() + &q("y", "Y"))), ["A", "X", "Y"]);
+        assert_eq!(names(Some(&base), "", &(base.clone() + &q("y", "Y"))), ["Y"], "let go here");
+        assert_eq!(names(Some(&base), &q("a", "A1"), &q("a", "A2")), ["A1", "A2"], "changed on both: each stays");
+        assert_eq!(names(Some(&base), &q("a", "A1"), ""), ["A1"], "changed here, let go there");
+        assert_eq!(names(Some(&base), "", &q("a", "A2")), ["A2"]);
+    }
+}

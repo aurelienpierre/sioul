@@ -21,7 +21,7 @@
 
 use super::door::Door;
 use super::record::{self, Client};
-use super::template::Settings;
+use super::template::{FieldDef, FieldType, KindDef, Settings};
 use super::ties::{Index, TieHow};
 use super::{Error, file};
 use jiff::civil::Date;
@@ -252,13 +252,27 @@ pub fn apply_erased(door: &dyn Door) -> Result<Vec<String>, Error> {
         None => PurgedHere::default(),
     };
     let mut purged = Vec::new();
-    let all: BTreeSet<String> = erased.iter().cloned().collect();
+    // Before the purges, which would take what they brought with them.
+    let (waits, unread) = give_back(door, &erased.iter().cloned().collect())?;
     for id in erased {
-        // Before the purge, which would take what they brought with it.
-        free_of(door, &id, &all)?;
         let folder = record::folder(&id);
         // A copy a sharing kept beside a part is one of its files too, though no list names it.
         let back = !door.list(&folder)?.is_empty() || !door.folders(&folder)?.is_empty() || !door.copies(&folder)?.is_empty();
+        // What is left there may be what a client whose record does not open brought: it waits for it.
+        if unread && files_of(door, &id)?.len() > 1 {
+            continue;
+        }
+        // A part another client brought that does not open is not taken with the rest: everything
+        // else goes, and the folder is looked at again at each pass until that part opens.
+        if waits.iter().any(|w| w.starts_with(&format!("{folder}/"))) {
+            for path in files_of(door, &id)?.into_iter().filter(|p| !waits.contains(p)) {
+                door.purge(&path)?;
+            }
+            for copy in door.copies(&folder)? {
+                door.remove_copy(&copy)?;
+            }
+            continue;
+        }
         if back || !here.purged.contains_key(&id) {
             door.purge_under(&folder)?;
             purged.push(id);
@@ -288,17 +302,18 @@ fn safe(name: &str, fallback: &str) -> String {
     if cleaned.is_empty() { fallback.to_string() } else { cleaned }
 }
 
-/// A file's path made unique among those taken: "Notes (2).md".
+/// A file's path made unique among those taken: "Notes (2).md"; two that
+/// differ by case alone are one file on many systems.
 fn unique(taken: &mut BTreeSet<String>, path: String) -> String {
-    if taken.insert(path.clone()) {
+    if taken.insert(path.to_lowercase()) {
         return path;
     }
     let (stem, ext) = match path.rsplit_once('.') {
         Some((s, e)) if !s.is_empty() && !e.contains('/') => (s.to_string(), format!(".{e}")),
         _ => (path.clone(), String::new()),
     };
-    let found = (2..).map(|n| format!("{stem} ({n}){ext}")).find(|p| !taken.contains(p)).expect("a free name");
-    taken.insert(found.clone());
+    let found = (2..).map(|n| format!("{stem} ({n}){ext}")).find(|p| !taken.contains(&p.to_lowercase())).expect("a free name");
+    taken.insert(found.to_lowercase());
     found
 }
 
@@ -308,17 +323,46 @@ pub struct Export {
     pub files: Vec<(String, Vec<u8>)>,
 }
 
-/// A TOML value as JSON.
-fn json(value: &toml::Value) -> serde_json::Value {
-    serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
+/// A field's value as an export says it: a choice, a supply and an attachment
+/// by their names, everything else as it is kept.
+fn json(def: Option<&FieldDef>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
+    let choice = |id: &str| def.and_then(|d| d.choice.get(id)).map_or_else(|| id.to_string(), |c| c.name.clone());
+    match (def.map(|d| &d.kind), value) {
+        (Some(FieldType::Choice), toml::Value::String(id)) => choice(id).into(),
+        (Some(FieldType::Choices), toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
+        (Some(FieldType::Supply), toml::Value::Table(t)) => {
+            let id = t.get("id").and_then(toml::Value::as_str).unwrap_or_default();
+            serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
+        }
+        (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
+        _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
+    }
+}
+
+/// The name each field of `rows` is exported by, by its id: the template's,
+/// those of the fields still in it first; a name two fields have is given a number.
+fn field_names(def: Option<&KindDef>, rows: &[file::Row]) -> BTreeMap<String, String> {
+    let of = |id: &str| def.and_then(|k| k.field.get(id));
+    let mut ids: Vec<&String> = rows.iter().flat_map(|r| r.fields.keys()).collect::<BTreeSet<_>>().into_iter().collect();
+    ids.sort_by_key(|id| of(id).map_or((2, 0), |d| (u32::from(d.removed > 0), d.place)));
+    let mut taken = BTreeSet::new();
+    let mut out = BTreeMap::new();
+    for id in ids {
+        let base = of(id).map(|d| d.name.trim()).filter(|n| !n.is_empty()).unwrap_or(id);
+        let name = std::iter::once(base.to_string()).chain((2..).map(|n| format!("{base} ({n})"))).find(|n| !taken.contains(&n.to_lowercase())).unwrap_or_else(|| id.clone());
+        taken.insert(name.to_lowercase());
+        out.insert(id.clone(), name);
+    }
+    out
 }
 
 /// Export for them…: `client.json` (its name and billing identity), the
 /// description, the notes in Markdown and the attachments in their folders
 /// (named by the template's words), and each kind's rows as JSON, its
-/// fields by their names. A file that does not open is left out and counted
-/// in `client.json`.
-pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::Clients, contacts: &[crate::contacts::Contact]) -> Result<Export, Error> {
+/// fields and their choices by their names, with what each used (`supply`: a
+/// supply's name by its id). A file that does not open is left out and
+/// counted in `client.json`.
+pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::Clients, contacts: &[crate::contacts::Contact], supply: &dyn Fn(&str) -> String) -> Result<Export, Error> {
     let client = record::find(door, id)?.ok_or(Error::NotFound)?;
     let id = client.id.clone();
     let mut out = Export::default();
@@ -361,6 +405,7 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
     }
     let attachments = file::attachments(door, &id)?;
     damaged += attachments.damaged;
+    let files: BTreeMap<String, String> = attachments.items.iter().map(|a| (a.id.clone(), a.name.clone())).collect();
     for a in attachments.items {
         match file::attachment_bytes(door, &id, &a.id) {
             Ok(bytes) => {
@@ -378,12 +423,17 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
         let rows = file::rows_of_kind(door, &id, &kind)?;
         damaged += rows.damaged;
         let def = settings.kind.get(&kind);
+        let names = field_names(def, &rows.items);
         let list: Vec<serde_json::Value> = rows
             .items
             .iter()
             .map(|r| {
-                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (def.and_then(|k| k.field.get(f)).map_or_else(|| f.clone(), |d| d.name.clone()), json(v))).collect();
-                serde_json::json!({ "id": r.id, "when": r.when, "fields": fields })
+                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), json(def.and_then(|k| k.field.get(f)), v, supply, &files))).collect();
+                let mut one = serde_json::json!({ "id": r.id, "when": r.when, "fields": fields });
+                if !r.supplies.is_empty() {
+                    one["supplies"] = r.supplies.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect();
+                }
+                one
             })
             .collect();
         let name = safe(def.map_or(kind.as_str(), |k| k.name.as_str()), &kind);
@@ -406,8 +456,10 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
 /// description is added below; every key of its record is merged (the mark
 /// kept from agents if either has it, the earlier agreement, its own
 /// folders, its profile, mark and origin where the kept one has none, its
-/// billing where the kept one has none); clients joined into it now redirect
-/// to the kept one; its record only redirects from then on (`joined`).
+/// billing where the kept one has none); its record only redirects from then
+/// on (`joined`). Clients joined into it stay so, and are found through it
+/// (`record::find`): should the kept one be erased by a device that did not
+/// know of this join, the other stands again with them (`give_back`).
 pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     if a == b {
         return Err(Error::Refused("the same client"));
@@ -416,9 +468,6 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     let from = record::read(door, other)?.ok_or(Error::NotFound)?;
     let into = record::read(door, keep)?.ok_or(Error::NotFound)?;
     merge(door, &into, &from)?;
-    for joined in record::every(door)?.items.iter().filter(|c| c.joined == other) {
-        record::change(door, &joined.id, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
-    }
     // The one kept stays put away only when both were: an active client never leaves the lists by a join.
     if into.archived.is_some() && from.archived.is_none() {
         record::archive(door, keep, None)?;
@@ -539,87 +588,236 @@ fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
     Ok(moved)
 }
 
-/// The key of a joined client's record that names the parts it brought to
-/// the client kept, by their paths under its folder, its description whole:
-/// what goes back to it when that client is erased by a device that did not
-/// know of the join (`free_of`).
+/// The keys of a joined client's record that say what it brought to the
+/// client kept: its parts by their paths under its folder, its description
+/// whole, its ties by their files' names, each as it was. What goes back to
+/// it when that client is erased by a device that did not know of the join
+/// (`give_back`). A join made by an older Sioul has no `brought` at all.
 const BROUGHT: &str = "brought";
+const BROUGHT_DESCRIPTION: &str = "brought_description";
+const BROUGHT_TIES: &str = "brought_ties";
+/// The erased client a client was joined into, once it stands by itself
+/// again while parts it brought were not found there: they are given back
+/// when they come. And whether the person was told and has read it.
+const FREED: &str = "freed";
+const FREED_READ: &str = "freed_read";
+
+/// The record of client `id` changed key by key, while it is there and reads.
+fn edit_record(door: &dyn Door, id: &str, how: &dyn Fn(&mut toml_edit::DocumentMut)) -> Result<bool, Error> {
+    let path = record::record_path(id);
+    door.update(&path, &mut |now| {
+        let Some(now) = now else { return Ok(None) };
+        let text = std::str::from_utf8(now).map_err(|_| Error::Damaged(path.clone()))?;
+        let mut doc: toml_edit::DocumentMut = text.parse().map_err(|_| Error::Damaged(path.clone()))?;
+        how(&mut doc);
+        let out = doc.to_string();
+        Ok((out != text).then(|| out.into_bytes()))
+    })
+}
+
+fn list_of(parts: &BTreeSet<String>) -> toml_edit::Item {
+    toml_edit::value(parts.iter().map(String::as_str).collect::<toml_edit::Array>())
+}
 
 /// The parts client `other` is about to bring, noted in its record.
 fn note_brought(door: &dyn Door, other: &str, files: &[String]) -> Result<(), Error> {
     let src = record::folder(other);
     let kept: Vec<&str> = files.iter().map(|p| &p[src.len()..]).filter(|r| !matches!(*r, "/client.toml" | "/rows.toml" | "/description.md") && !r.starts_with("/ties/")).collect();
-    let said = match door.read_text(&file::description_path(other)) {
-        Ok(found) => found.map(|(text, _)| text).filter(|t| !t.trim().is_empty()),
-        Err(Error::Damaged(_)) => None,
-        Err(e) => return Err(e),
+    let text_of = |path: &str| match door.read_text(path) {
+        Ok(found) => Ok(found.map(|(text, _)| text).filter(|t| !t.trim().is_empty())),
+        Err(Error::Damaged(_)) => Ok(None),
+        Err(e) => Err(e),
     };
-    if kept.is_empty() && said.is_none() {
-        return Ok(());
+    let said = text_of(&file::description_path(other))?;
+    let mut ties = Vec::new();
+    for path in files.iter().filter(|p| p[src.len()..].starts_with("/ties/")) {
+        if let Some(text) = text_of(path)? {
+            ties.push((super::door::name_of(path), text));
+        }
     }
-    let path = record::record_path(other);
-    door.update(&path, &mut |now| {
-        let Some(now) = now else { return Ok(None) };
-        let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(path.clone()))?;
-        let before = doc.to_string();
-        let mut all: BTreeSet<String> = brought(&doc).into_iter().collect();
+    edit_record(door, other, &|doc| {
+        let mut all: BTreeSet<String> = brought(doc).unwrap_or_default().into_iter().collect();
         all.extend(kept.iter().map(|r| r.to_string()));
-        if !all.is_empty() {
-            doc[BROUGHT] = toml_edit::value(all.iter().map(String::as_str).collect::<toml_edit::Array>());
-        }
+        doc[BROUGHT] = list_of(&all);
         if let Some(said) = &said {
-            doc["brought_description"] = toml_edit::value(said.as_str());
+            let before = doc.get(BROUGHT_DESCRIPTION).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+            doc[BROUGHT_DESCRIPTION] = toml_edit::value(record::both_texts(&before, said));
         }
-        let out = doc.to_string();
-        Ok((out != before).then(|| out.into_bytes()))
+        for (name, text) in &ties {
+            if !doc.contains_key(BROUGHT_TIES) {
+                doc[BROUGHT_TIES] = toml_edit::Item::Table(toml_edit::Table::new());
+            }
+            doc[BROUGHT_TIES][name] = toml_edit::value(text.as_str());
+        }
     })?;
     Ok(())
 }
 
-fn brought(doc: &toml_edit::DocumentMut) -> Vec<String> {
-    doc.get(BROUGHT).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str()).filter(|r| r.starts_with('/')).map(str::to_string).collect()).unwrap_or_default()
+/// The parts a record says its client brought; None when it says nothing of it.
+fn brought(doc: &toml_edit::DocumentMut) -> Option<Vec<String>> {
+    doc.get(BROUGHT).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str()).filter(|r| r.starts_with('/')).map(str::to_string).collect())
 }
 
-/// The clients joined into `erased` that the erase did not know of (they
-/// have no mark of their own: another device joined them meanwhile) stand
-/// again by themselves, with what they had brought: nobody asked to erase
-/// them, and the client they redirect to is no more.
-fn free_of(door: &dyn Door, erased: &str, all: &BTreeSet<String>) -> Result<(), Error> {
-    let from = record::folder(erased);
-    for client in record::every(door)?.items.into_iter().filter(|c| c.joined == erased && !all.contains(&c.id)) {
-        let (path, to) = (record::record_path(&client.id), record::folder(&client.id));
-        let Some((text, _)) = door.read_text(&path)? else { continue };
-        let doc: toml_edit::DocumentMut = text.parse().map_err(|_| Error::Damaged(path.clone()))?;
-        for rest in brought(&doc) {
-            let opened = match door.read(&format!("{from}{rest}")) {
-                Ok(Some(opened)) => opened,
-                Ok(None) | Err(Error::Damaged(_)) => continue,
-                Err(e) => return Err(e),
-            };
-            match door.write(&format!("{to}{rest}"), &opened.bytes, super::door::Expect::Absent) {
-                Ok(_) | Err(Error::Changed) => {}
-                Err(e) => return Err(e),
+/// Parts of client `id` the person takes out, by their paths under its
+/// folder: no client joined into it brought them any more.
+pub(super) fn no_longer_brought(door: &dyn Door, id: &str, parts: &[String]) -> Result<(), Error> {
+    for c in record::joined_into(door, id)? {
+        edit_record(door, &c.id, &|doc| {
+            if let Some(now) = brought(doc).filter(|now| now.iter().any(|r| parts.contains(r))) {
+                doc[BROUGHT] = list_of(&now.into_iter().filter(|r| !parts.contains(r)).collect());
             }
-        }
-        if let Some(said) = doc.get("brought_description").and_then(|v| v.as_str()) {
-            match door.write(&file::description_path(&client.id), said.as_bytes(), super::door::Expect::Absent) {
-                Ok(_) | Err(Error::Changed) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        file::rebuild_rows(door, &client.id)?;
-        // Last: cut half way, the next pass does it again.
-        door.update(&path, &mut |now| {
-            let Some(now) = now else { return Ok(None) };
-            let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(path.clone()))?;
-            for key in ["joined", BROUGHT, "brought_description"] {
-                doc.remove(key);
-            }
-            Ok(Some(doc.to_string().into_bytes()))
         })?;
-        eprintln!("sioul: clients: a client joined into one erased elsewhere stands by itself again");
     }
     Ok(())
+}
+
+/// What the person read of a client that stands again without some of its
+/// parts (`Client::freed`): not said again; a part that comes is given back all the same.
+pub fn freed_read(door: &dyn Door, id: &str) -> Result<(), Error> {
+    if !edit_record(door, id, &|doc| doc[FREED_READ] = toml_edit::value(true))? && record::read(door, id)?.is_none() {
+        return Err(Error::NotFound);
+    }
+    crate::changes::said(crate::changes::Kind::Clients);
+    Ok(())
+}
+
+/// The clients joined into one `erased` that the erase did not know of (they
+/// have no mark of their own: another device joined them meanwhile) stand
+/// again by themselves, with what they had brought: nobody asked to erase
+/// them, and the client they redirect to is no more. One joined into another
+/// of them stays joined to it. A part not found yet stays named in the
+/// record, and is given back by the pass that finds it. The parts that do
+/// not open are returned: they wait, and no purge takes them. And whether a
+/// client's record does not open: what it brought is not known then.
+fn give_back(door: &dyn Door, erased: &BTreeSet<String>) -> Result<(BTreeSet<String>, bool), Error> {
+    let mut waits = BTreeSet::new();
+    let read = record::every(door)?;
+    let unread = read.damaged > 0;
+    let every: BTreeMap<String, Client> = read.items.into_iter().filter(|c| !erased.contains(&c.id)).map(|c| (c.id.clone(), c)).collect();
+    let mut docs: BTreeMap<String, toml_edit::DocumentMut> = BTreeMap::new();
+    for c in every.values().filter(|c| !c.joined.is_empty() || c.freed.is_some()) {
+        if let Some((text, _)) = door.read_text(&record::record_path(&c.id))? {
+            docs.insert(c.id.clone(), text.parse().map_err(|_| Error::Damaged(record::record_path(&c.id)))?);
+        }
+    }
+    let listed = |id: &str| docs.get(id).and_then(brought);
+    let mut joined: BTreeMap<String, String> = every.values().filter(|c| !c.joined.is_empty()).map(|c| (c.id.clone(), c.joined.clone())).collect();
+    // A chain an older Sioul made points every client at the last one: one whose parts another
+    // of them brought too was joined into that one first, and stays so.
+    let direct: Vec<String> = joined.iter().filter(|(_, to)| erased.contains(*to)).map(|(id, _)| id.clone()).collect();
+    let mut into: Vec<(String, String)> = Vec::new();
+    for id in &direct {
+        let mine: BTreeSet<String> = listed(id).unwrap_or_default().into_iter().collect();
+        let holder = direct.iter().filter(|other| *other != id).find(|other| {
+            let theirs: BTreeSet<String> = listed(other).unwrap_or_default().into_iter().collect();
+            !mine.is_empty() && mine.is_subset(&theirs) && (mine.len() < theirs.len() || *other < id)
+        });
+        into.extend(holder.map(|h| (id.clone(), h.clone())));
+    }
+    for (id, to) in into {
+        edit_record(door, &id, &|doc| doc["joined"] = toml_edit::value(to.as_str()))?;
+        joined.insert(id, to);
+    }
+    let first_of = |id: &str| {
+        let mut at = id.to_string();
+        for _ in 0..record::JOINS {
+            match joined.get(&at) {
+                Some(next) if !erased.contains(next) => at = next.clone(),
+                _ => break,
+            }
+        }
+        at
+    };
+    let free: Vec<&Client> = every.values().filter(|c| joined.get(&c.id).is_some_and(|to| erased.contains(to)) || c.freed.is_some()).collect();
+    for client in free {
+        // Joined since into a client that stands: what comes goes there, and its record stays a join's.
+        let stands = client.joined.is_empty() || erased.contains(&joined[&client.id]);
+        let end = first_of(&client.id);
+        let to = record::folder(&end);
+        let unlisted = listed(&client.id).is_none();
+        // Its own, then those of the clients still joined into it, which may have come straight to the erased one.
+        let mut members: Vec<&String> = docs.keys().filter(|id| **id == client.id || stands && first_of(id) == client.id).collect();
+        members.sort_by_key(|id| **id != client.id);
+        let parts: BTreeSet<String> = members.iter().filter_map(|id| listed(id)).flatten().collect();
+        let mut missing = BTreeSet::new();
+        let mut given = false;
+        for rest in parts {
+            let target = format!("{to}{rest}");
+            let mut found = false;
+            for from in erased {
+                let source = format!("{}{rest}", record::folder(from));
+                let opened = match door.read(&source) {
+                    Ok(Some(opened)) => opened,
+                    Ok(None) => continue,
+                    Err(Error::Damaged(_)) => {
+                        waits.insert(source);
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                };
+                match door.write(&target, &opened.bytes, super::door::Expect::Absent) {
+                    Ok(_) => given = true,
+                    // Written on it since: both stay.
+                    Err(Error::Changed) => {
+                        if !door.read(&target).is_ok_and(|there| there.is_some_and(|o| o.bytes == opened.bytes)) {
+                            super::copies::keep_beside(door, &target, None, &opened.bytes)?;
+                        }
+                    }
+                    Err(e) => return Err(e),
+                }
+                found = true;
+            }
+            let there = || match door.read(&target) {
+                Ok(there) => Ok(there.is_some()),
+                Err(Error::Damaged(_)) => Ok(true),
+                Err(e) => Err(e),
+            };
+            // A text read from an attachment is read again: never missed.
+            if !found && !rest.ends_with(".text") && !there()? {
+                missing.insert(rest);
+            }
+        }
+        if given {
+            file::rebuild_rows(door, &end)?;
+        }
+        if !stands {
+            continue;
+        }
+        for doc in members.iter().filter_map(|id| docs.get(*id)).filter(|_| client.freed.is_none()) {
+            if let Some(said) = doc.get(BROUGHT_DESCRIPTION).and_then(|v| v.as_str()) {
+                match file::say_below(door, &client.id, said) {
+                    Ok(_) | Err(Error::Damaged(_)) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            for (_, tie) in doc.get(BROUGHT_TIES).and_then(|v| v.as_table_like()).into_iter().flat_map(|t| t.iter()) {
+                if let Some(text) = tie.as_str() {
+                    super::ties::put_back(door, &client.id, text)?;
+                }
+            }
+        }
+        // Last: cut half way, the next pass does it again.
+        let from = if client.joined.is_empty() { client.freed.as_ref().map(|f| f.from.clone()).unwrap_or_default() } else { client.joined.clone() };
+        let changed = edit_record(door, &client.id, &|doc| {
+            for key in ["joined", BROUGHT_DESCRIPTION, BROUGHT_TIES] {
+                doc.remove(key);
+            }
+            if missing.is_empty() && !unlisted {
+                for key in [BROUGHT, FREED, FREED_READ] {
+                    doc.remove(key);
+                }
+            } else {
+                doc[FREED] = toml_edit::value(from.as_str());
+                if !unlisted {
+                    doc[BROUGHT] = list_of(&missing);
+                }
+            }
+        })?;
+        if changed && client.freed.is_none() {
+            eprintln!("sioul: clients: a client joined into one erased elsewhere stands by itself again");
+        }
+    }
+    Ok((waits, unread))
 }
 
 /// What another device wrote on a client joined meanwhile (Same as…), moved
@@ -650,6 +848,23 @@ pub fn bring_late(door: &dyn Door) -> Result<usize, Error> {
     stopped.map_or(Ok(moved), Err)
 }
 
+/// Whether an erase another device asked is still to be carried out here
+/// (`apply_erased`): a mark this device has not noted, or a client whose mark
+/// is here and whose record or files are too. Two folders listed, no file of
+/// a client read.
+pub fn erase_waits(door: &dyn Door) -> Result<bool, Error> {
+    let erased = erased(door)?;
+    if erased.is_empty() {
+        return Ok(false);
+    }
+    let here: PurgedHere = match door.read_text(PURGED_HERE)? {
+        Some((text, _)) => toml::from_str(&text).unwrap_or_default(),
+        None => PurgedHere::default(),
+    };
+    let there: BTreeSet<String> = record::ids(door)?.into_iter().collect();
+    Ok(erased.iter().any(|id| !here.purged.contains_key(id) || there.contains(id)))
+}
+
 /// The last day a file says something of client `id`: its last contact, or a
 /// note or an attachment made since. One with a file that no date tells: the
 /// day it was put away, else today. None without a file.
@@ -673,7 +888,7 @@ mod tests {
     use crate::clients::door::Memory;
     use crate::clients::record::Billing;
     use crate::clients::ties::{self, Said, Sources};
-    use crate::clients::template::{FieldDef, FieldType, FolderDef, KindDef};
+    use crate::clients::template::{ChoiceDef, FolderDef};
 
     fn settings() -> Settings {
         let mut s = Settings { kinds_version: 1, folders_version: 1, ..Settings::default() };
@@ -695,11 +910,39 @@ mod tests {
         file::write_note(&door, &c.id, &file::Note { title: "First visit".into(), folder: "consents".into(), text: "Signed.\n".into(), ..Default::default() }, &s).unwrap();
         file::attach(&door, &c.id, "Consent: 2026.pdf", "consents", "", "application/pdf", b"%PDF", &s).unwrap();
         file::add_row(&door, &c.id, "treatment", "2026-11-03", [("skin".to_string(), toml::Value::from("Redness"))].into(), &s).unwrap();
-        let export = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[]).unwrap();
+        let export = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &str::to_string).unwrap();
         let paths: Vec<&str> = export.files.iter().map(|(p, _)| p.as_str()).collect();
         assert_eq!(paths, vec!["client.json", "description.md", "Consents/First visit.md", "Consents/Consent- 2026.pdf", "records/Treatment.json"]);
         let rows: serde_json::Value = serde_json::from_slice(&export.files[4].1).unwrap();
         assert_eq!(rows["rows"][0]["fields"]["Skin"], "Redness");
+    }
+
+    /// Nothing is lost of what an export holds: two fields of one name, two
+    /// notes that differ by case alone, what a record used, a choice's name.
+    #[test]
+    fn an_export_loses_nothing_to_a_name() {
+        let door = Memory::new();
+        let mut s = settings();
+        let kind = s.kind.get_mut("treatment").unwrap();
+        kind.field.insert("note".into(), FieldDef { name: "Note".into(), removed: 1, ..FieldDef::default() });
+        kind.field.insert("note-2".into(), FieldDef { name: "Note".into(), ..FieldDef::default() });
+        let dry = ChoiceDef { name: "Very dry".into(), ..ChoiceDef::default() };
+        kind.field.insert("touch".into(), FieldDef { name: "Touch".into(), kind: FieldType::Choice, choice: [("dry".to_string(), dry)].into(), ..FieldDef::default() });
+        let c = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        for title in ["Skin", "skin"] {
+            file::write_note(&door, &c.id, &file::Note { title: title.into(), text: "x".into(), ..Default::default() }, &s).unwrap();
+        }
+        let fields = [("note", "Before"), ("note-2", "After"), ("touch", "dry")].map(|(f, v)| (f.to_string(), toml::Value::from(v)));
+        let row = file::add_row(&door, &c.id, "treatment", "2026-11-03", fields.into(), &s).unwrap();
+        door.update(&file::row_path(&c.id, "treatment", &row.id), &mut |now| Ok(Some([b"supplies = [{ id = \"cream\", quantity = 2.0 }]\n", now.unwrap()].concat()))).unwrap();
+        let out = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &|id| format!("The {id}")).unwrap();
+        let paths: BTreeSet<String> = out.files.iter().map(|(p, _)| p.to_lowercase()).collect();
+        assert_eq!(paths.len(), out.files.len(), "{paths:?}");
+        assert!(paths.contains("skin.md") && paths.contains("skin (2).md"), "{paths:?}");
+        let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+        let one = &rows["rows"][0];
+        assert_eq!((&one["fields"]["Note"], &one["fields"]["Note (2)"], &one["fields"]["Touch"]), (&"After".into(), &"Before".into(), &"Very dry".into()));
+        assert_eq!(one["supplies"], serde_json::json!([{ "name": "The cream", "quantity": 2.0 }]));
     }
 
     /// Erase goes through the purge and says what stays; refused within the
@@ -945,6 +1188,196 @@ mod tests {
         assert!(file::note(&door, stays, &of_gone).unwrap().is_none());
         assert!(!door.paths().iter().any(|p| p.starts_with(&record::folder(gone))));
         assert!(!door.read_text(&record::record_path(stays)).unwrap().unwrap().0.contains("brought"));
+    }
+
+    fn made(door: &Memory, n: usize) -> Vec<String> {
+        let mut ids: Vec<String> = (0..n).map(|n| record::make(door, &format!("Client {n}"), &[], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        ids
+    }
+
+    fn noted(door: &Memory, on: &str, text: &str) -> String {
+        file::write_note(door, on, &file::Note { text: text.into(), ..Default::default() }, &settings()).unwrap().id
+    }
+
+    /// Another device's erase of `id`, which knew of no join: its mark alone.
+    fn erased_elsewhere(door: &Memory, id: &str) {
+        door.write(&erased_path(id), b"day = \"2026-10-05\"\n", crate::clients::door::Expect::Any).unwrap();
+    }
+
+    /// A client that stands again after the erase of the one it joined has its ties again: its
+    /// own, and its records'.
+    #[test]
+    fn a_client_freed_has_its_ties_again() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        let row = file::add_row(&door, stays, "treatment", "2026-11-03", [("skin".to_string(), toml::Value::from("Dry"))].into(), &settings()).unwrap();
+        let at_row = Address::Row { client: stays.clone(), kind: "treatment".into(), row: row.id };
+        ties::tie(&door, &Address::Client { id: stays.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
+        ties::tie(&door, &at_row, "sioul:event/e-2", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into() }).unwrap();
+        ties::tie(&door, &Address::Client { id: gone.clone() }, "sioul:event/e-3", &Said::default()).unwrap();
+        let of = |id: &str| {
+            let mut all = ties::ties_of(&door, id).unwrap().items;
+            all.sort_by(|a, b| a.other.cmp(&b.other));
+            all
+        };
+        let before = of(stays);
+        same_as(&door, gone, stays).unwrap();
+        assert!(of(stays).is_empty());
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        assert_eq!(of(stays), before, "each as it was, none of the one erased");
+        assert!(!door.read_text(&record::record_path(stays)).unwrap().unwrap().0.contains("brought"));
+    }
+
+    /// A part not there yet when the erase is carried out is given back when it comes, never
+    /// purged as the erased one's; the client says meanwhile that it waits for it.
+    #[test]
+    fn a_part_that_comes_after_the_erase_is_given_back() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        let (here, late) = (noted(&door, stays, "Here."), noted(&door, stays, "Late."));
+        same_as(&door, gone, stays).unwrap();
+        let path = file::note_path(gone, &late);
+        let text = door.read(&path).unwrap().unwrap().bytes;
+        door.purge(&path).unwrap();
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        let freed = |id: &str| record::read(&door, id).unwrap().unwrap().freed;
+        assert_eq!(freed(stays), Some(record::Freed { from: gone.clone(), missing: Some(1), read: false }));
+        assert!(record::read(&door, stays).unwrap().unwrap().listed() && file::note(&door, stays, &here).unwrap().is_some());
+        // Read by the person: nothing more is said, and it is given back all the same.
+        freed_read(&door, stays).unwrap();
+        assert!(freed(stays).unwrap().read);
+        door.write(&path, &text, crate::clients::door::Expect::Any).unwrap();
+        assert!(erase_waits(&door).unwrap());
+        apply_erased(&door).unwrap();
+        assert_eq!(file::note(&door, stays, &late).unwrap().unwrap().text, "Late.");
+        assert!(freed(stays).is_none() && !erase_waits(&door).unwrap());
+        assert!(!door.paths().iter().any(|p| p.starts_with(&record::folder(gone))));
+    }
+
+    /// A part that does not open is not purged with the client erased: it waits, and goes back once it opens.
+    #[test]
+    fn a_part_that_does_not_open_is_never_purged_for_another() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        let (note, own) = (noted(&door, stays, "Kept."), noted(&door, gone, "Erased."));
+        same_as(&door, gone, stays).unwrap();
+        let path = file::note_path(gone, &note);
+        let text = door.read(&path).unwrap().unwrap().bytes;
+        door.damage(&path);
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        assert!(door.paths().contains(&path) && !door.paths().contains(&file::note_path(gone, &own)), "it alone stays: {:?}", door.paths());
+        assert!(record::read(&door, stays).unwrap().unwrap().freed.is_some());
+        door.write(&path, &text, crate::clients::door::Expect::Any).unwrap();
+        apply_erased(&door).unwrap();
+        assert_eq!(file::note(&door, stays, &note).unwrap().unwrap().text, "Kept.");
+        assert!(!door.paths().iter().any(|p| p.starts_with(&record::folder(gone))));
+    }
+
+    /// While a client's record does not open, what an erased client's folder still holds may be
+    /// what that one brought: it waits.
+    #[test]
+    fn an_erase_waits_for_a_record_that_does_not_open() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        let note = noted(&door, stays, "Kept.");
+        same_as(&door, gone, stays).unwrap();
+        let path = record::record_path(stays);
+        let record = door.read(&path).unwrap().unwrap().bytes;
+        door.damage(&path);
+        erased_elsewhere(&door, gone);
+        assert!(apply_erased(&door).unwrap().is_empty());
+        assert!(file::note(&door, gone, &note).unwrap().is_some());
+        door.write(&path, &record, crate::clients::door::Expect::Any).unwrap();
+        apply_erased(&door).unwrap();
+        assert!(file::note(&door, stays, &note).unwrap().is_some());
+    }
+
+    /// Three clients joined in a chain, the last erased elsewhere: each part is found once, and
+    /// the first join stands; so do the chains an older Sioul pointed at the last one.
+    #[test]
+    fn a_chain_of_joins_is_freed_as_it_was_made() {
+        for older in [false, true] {
+            let door = Memory::new();
+            let ids = made(&door, 3);
+            let [x, y, z] = [&ids[0], &ids[1], &ids[2]];
+            let (of_z, of_y) = (noted(&door, z, "Of Z."), noted(&door, y, "Of Y."));
+            file::write_description(&door, z, "About Z.", None, &settings()).unwrap();
+            same_as(&door, y, z).unwrap();
+            same_as(&door, x, y).unwrap();
+            assert_eq!(record::find(&door, z).unwrap().unwrap().id, *x);
+            // Written on Z by a device that knew of no join: it comes straight to X.
+            let late = "n-late".to_string();
+            door.write(&file::note_path(z, &late), file::note_text(&file::Note { text: "Late.".into(), ..Default::default() }).as_bytes(), crate::clients::door::Expect::Any).unwrap();
+            bring_late(&door).unwrap();
+            assert!(file::note(&door, x, &late).unwrap().is_some());
+            if older {
+                record::change(&door, z, &record::Change { joined: Some(x.clone()), ..Default::default() }).unwrap();
+                no_longer_brought(&door, x, &["/notes/n-late.md".to_string()]).unwrap();
+            }
+            erased_elsewhere(&door, x);
+            apply_erased(&door).unwrap();
+            assert_eq!(record::find(&door, z).unwrap().unwrap().id, *y, "Z stays joined to Y");
+            assert_eq!(record::list(&door).unwrap().items.iter().map(|c| &c.id).collect::<Vec<_>>(), [y]);
+            for note in [&of_z, &of_y] {
+                assert!(file::note(&door, y, note).unwrap().is_some() && file::note(&door, z, note).unwrap().is_none());
+            }
+            assert_eq!(file::note(&door, y, &late).unwrap().is_some(), !older);
+            assert_eq!(file::description(&door, y).unwrap().unwrap().text, "About Z.");
+            assert!(!door.paths().iter().any(|p| p.starts_with(&record::folder(x))));
+        }
+    }
+
+    /// A part the person took out of the client kept is not missed by the one that brought it;
+    /// a join an older Sioul made says that something may be missing.
+    #[test]
+    fn what_a_client_freed_misses_is_said_truly() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        let note = noted(&door, stays, "Taken out.");
+        same_as(&door, gone, stays).unwrap();
+        file::remove_note(&door, gone, &note).unwrap();
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        assert_eq!(record::read(&door, stays).unwrap().unwrap().freed, None);
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        record::change(&door, &ids[1], &record::Change { joined: Some(ids[0].clone()), ..Default::default() }).unwrap();
+        erased_elsewhere(&door, &ids[0]);
+        apply_erased(&door).unwrap();
+        let back = record::read(&door, &ids[1]).unwrap().unwrap();
+        assert!(back.listed() && back.freed.is_some_and(|f| f.missing.is_none()));
+    }
+
+    /// A health professional's client who comes through a repeating appointment is inside the
+    /// keeping time, however long ago the appointment began.
+    #[test]
+    fn a_client_who_still_comes_is_never_past_the_keeping_time() {
+        let door = Memory::new();
+        let mut s = settings();
+        s.protect.health_profession = "yes".into();
+        s.protect.kept_years = 10;
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        file::write_note(&door, &c.id, &file::Note { text: "x".into(), made: "2010-03-01T10:00:00Z".into(), ..Default::default() }, &s).unwrap();
+        archive(&door, &c.id, Some(today)).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let weekly = crate::agenda::EventRef { uid: "e-1".into(), start: 1_267_437_600, recurring: true, contacts: vec!["sioul:contact/c-1".into()], ..Default::default() };
+        let index = |e: &crate::agenda::EventRef| ties::Index::build(&door, &clients, &Sources { events: std::slice::from_ref(e), ..Sources::default() });
+        assert!(reached_end(&clients, &index(&weekly), &s, today).is_empty());
+        assert_eq!(erase(&door, &c.id, &s, &index(&weekly), today, None), Err(Error::KeptUntil(years_after(today, 10).unwrap())));
+        // Over for longer than that: the time is past.
+        let over = crate::agenda::EventRef { over: 1_290_000_000, ..weekly };
+        assert_eq!(reached_end(&clients, &index(&over), &s, today), [c.id.clone()]);
+        assert!(erase(&door, &c.id, &s, &index(&over), today, None).is_ok());
     }
 
     /// An active client joined with one put away stays in the lists.

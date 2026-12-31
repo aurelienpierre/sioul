@@ -61,6 +61,7 @@ pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profile
     out.insert("brought_back".into(), day(client.brought_back));
     out.insert("declined".into(), day(client.declined));
     out.insert("joined".into(), json!(client.joined));
+    out.insert("freed".into(), client.freed.as_ref().map_or(Value::Null, |f| json!({ "from": f.from, "missing": f.missing, "read": f.read })));
     out.insert("folders_version".into(), json!(client.folders_version));
     out.insert("own_folders".into(), serde_json::to_value(&client.own_folders).unwrap_or(json!({})));
     out.insert("service".into(), extension::service_of(door, &client.id).ok().flatten().and_then(|s| serde_json::to_value(s).ok()).unwrap_or(Value::Null));

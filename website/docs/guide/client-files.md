@@ -38,6 +38,8 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
 
+If you open another client's page while writing, what you wrote waits on the first one's.
+
 When two devices changed the same note, record or description before they exchanged, the page shows the later version, and the other one at the top, under **Changed on two devices at once**: use it, keep both notes, or discard it. It stays there until you say.
 
 **⋮** beside the name:

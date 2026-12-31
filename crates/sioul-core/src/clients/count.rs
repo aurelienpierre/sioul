@@ -119,9 +119,15 @@ fn time_of(q: &Question, today: Date) -> Result<(Option<Date>, Option<Date>), Er
     })
 }
 
-/// A number typed: "65", "65,5".
-fn number(text: &str) -> Option<f64> {
-    text.trim().replace(',', ".").parse::<f64>().ok().filter(|n| n.is_finite())
+/// A number typed, read by its field's type as a record's form reads it
+/// (`view::typed`: "65,5", "1 234", "1h30"), as `measured` measures it.
+fn number(text: &str, def: &FieldDef, language: &str) -> Option<f64> {
+    match super::view::typed(def, &serde_json::Value::String(text.to_string()), language).ok()?? {
+        toml::Value::String(amount) => amount.parse::<f64>().ok().map(|n| Money::from_units(n).cents() as f64),
+        toml::Value::Integer(minutes) => Some(minutes as f64),
+        toml::Value::Float(n) => Some(n),
+        _ => None,
+    }
 }
 
 /// What a value measures: an amount in cents, a duration in minutes, a number as it is.
@@ -138,7 +144,7 @@ fn folded(text: &str) -> String {
     crate::text::fold(text.trim()).into_iter().collect()
 }
 
-fn holds(condition: &Where, def: &FieldDef, value: &Value) -> Result<bool, Error> {
+fn holds(condition: &Where, def: &FieldDef, value: &Value, language: &str) -> Result<bool, Error> {
     let wanted = condition.value.trim();
     match condition.op.as_str() {
         "is" => Ok(match value {
@@ -154,11 +160,7 @@ fn holds(condition: &Where, def: &FieldDef, value: &Value) -> Result<bool, Error
             _ => false,
         }),
         "at-least" | "at-most" => {
-            let typed = match def.kind {
-                FieldType::Amount => number(wanted).map(|n| Money::from_units(n).cents() as f64),
-                _ => number(wanted),
-            }
-            .ok_or(Error::Refused("number"))?;
+            let typed = number(wanted, def, language).ok_or(Error::Refused("number"))?;
             Ok(measured(value).is_some_and(|n| if condition.op == "at-least" { n >= typed } else { n <= typed }))
         }
         _ => Err(Error::Refused("op")),
@@ -183,7 +185,7 @@ fn held(base: &Base, q: &Question, def: &KindDef) -> Result<Read<Vec<Counted>>, 
             }
             let mut all = true;
             for (condition, field) in &conditions {
-                all = all && holds(condition, field, &row.value(Some(def), &condition.field))?;
+                all = all && holds(condition, field, &row.value(Some(def), &condition.field), base.tr.language())?;
             }
             if all {
                 out.items.push(Counted { client: client.id.clone(), row, day });
@@ -512,7 +514,7 @@ mod tests {
         let index = Index::build(&door, &clients, &Sources::default());
         let (zone, tr) = (TimeZone::UTC, Translator::new("en"));
         let describe = |uri: &str| Related { uri: uri.into(), kind: crate::links::kind_of(uri), title: String::new(), detail: String::new(), when: None, key: String::new(), how: String::new(), found: false, program: false, rid: String::new() };
-        let base = Base { door: &door, settings: &settings, clients: &clients, contacts: &[], events: &[], index: &index, today: "2026-12-20".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+        let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-12-20".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
         f(&base, &marie.id);
     }
 
@@ -583,6 +585,10 @@ mod tests {
             assert_eq!(count(&[("price", "at-least", "50")]), Ok(2));
             assert_eq!(count(&[("price", "at-most", "49,99")]), Ok(1));
             assert_eq!(count(&[("time", "at-least", "45")]), Ok(1));
+            // As a record's own field reads them.
+            assert_eq!(count(&[("time", "at-least", "1h")]), Ok(1));
+            assert_eq!(count(&[("time", "at-most", "0h45")]), Ok(1));
+            assert_eq!(count(&[("price", "at-most", "1 234,50 €")]), Ok(3));
             assert_eq!(count(&[("said", "holds", "TRES")]), Ok(1));
             assert_eq!(count(&[("said", "holds", " ")]), Ok(4));
             assert!(count(&[("price", "at-least", "much")]).is_err() && count(&[("gone", "is", "x")]).is_err());

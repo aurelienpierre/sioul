@@ -144,6 +144,30 @@ Item {
             tryVerify(() => !hand.opened, 2000)
         }
 
+        // Another project after a name was taken: its own helper is shown, and is the one written to; none, none.
+        function test_the_name_shown_is_whom_it_goes_to() {
+            const hand = opened()
+            const to = part(hand, "handTo")
+            to.forceActiveFocus()
+            for (const c of "ale")
+                keyClick(c)
+            keyClick(Qt.Key_Return)
+            compare(hand.helper.uri, "sioul:contact/alex")
+            hand.close()
+            tryVerify(() => !hand.opened, 2000)
+            mock.to = { uri: "sioul:contact/noor", label: "Noor Diallo", mail: "" }
+            hand.begin("cellar")
+            tryVerify(() => hand.opened, 2000)
+            compare([to.text, hand.helper.uri, hand.asked("make").to], ["Noor Diallo", "sioul:contact/noor", "sioul:contact/noor"])
+            hand.close()
+            tryVerify(() => !hand.opened, 2000)
+            mock.to = null
+            hand.begin("attic")
+            tryVerify(() => hand.opened, 2000)
+            compare([to.text, hand.helper], ["", null])
+            hand.close()
+        }
+
         // Typed and taken from the contacts; the ticks go as they stand; the page read as it is.
         function test_the_ticks_go_with_the_page() {
             const hand = opened()

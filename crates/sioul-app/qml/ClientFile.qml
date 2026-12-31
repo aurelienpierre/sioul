@@ -28,28 +28,57 @@ ColumnLayout {
     property bool writing: false
     property string writtenFor: ""
     property string generation: ""
+    // The descriptions left half written for another client's page, by client: `{text, generation}`.
+    property var drafts: ({})
+    readonly property bool unsaved: view.writing || Object.keys(view.drafts).length > 0
     readonly property bool holds: !view.file.elsewhere && view.file.id !== undefined
     readonly property var kinds: (view.file.databases || []).filter(d => d.adds)
     readonly property var records: (view.file.databases || []).filter(d => (d.rows || []).length > 0)
     readonly property var folders: (view.file.folders || []).filter(f => (f.notes || []).length > 0 || (f.files || []).length > 0)
 
     function write() {
-        view.writtenFor = view.file.id
-        view.generation = view.file.description_generation || ""
-        words.show(view.file.description || "")
-        view.writing = true
+        view.edit(view.file.description || "", view.file.description_generation || "")
         words.forceActiveFocus()
+    }
+    function edit(text, generation) {
+        view.writtenFor = view.file.id
+        view.generation = generation
+        words.show(text)
+        view.writing = true
+    }
+    // The draft of client `id`, null none: kept until it is saved or let go.
+    function keepDraft(id, draft) {
+        const drafts = Object.assign({}, view.drafts)
+        delete drafts[id]
+        if (draft !== null)
+            drafts[id] = draft
+        view.drafts = drafts
     }
     // Kept only once Rust says so: refused (changed elsewhere meanwhile), what was typed stays.
     function saveWords() {
-        view.page.act("description", { client: view.writtenFor, text: words.written(), generation: view.generation }, answer => {
-            if (answer.problem === "")
+        const client = view.writtenFor
+        view.page.act("description", { client: client, text: words.written(), generation: view.generation }, answer => {
+            if (answer.problem !== "")
+                return
+            view.keepDraft(client, null)
+            if (view.writtenFor === client)
                 view.writing = false
         })
     }
     onFileChanged: {
-        if (view.writing && view.file.id !== undefined && view.file.id !== view.writtenFor)
+        const id = view.file.id
+        if (id === undefined)
+            return
+        // Another client's page: what was being written of the last one waits for its page to come back.
+        if (view.writing && id !== view.writtenFor) {
+            view.keepDraft(view.writtenFor, { text: words.written(), generation: view.generation })
             view.writing = false
+        }
+        const draft = view.drafts[id]
+        if (!view.writing && draft !== undefined) {
+            view.keepDraft(id, null)
+            view.edit(draft.text, draft.generation)
+        }
     }
 
     spacing: 6
@@ -116,6 +145,28 @@ ColumnLayout {
         text: view.sioul.text("clients-error-damaged")
         wrapMode: Text.Wrap
         color: view.theme.warm
+    }
+
+    // It stands again after an erase of the client it was joined into: what of its file is missing, until it is read.
+    RowLayout {
+        visible: (view.file.freed || "") !== ""
+        Layout.fillWidth: true
+        spacing: 8
+
+        Label {
+            objectName: "clientFreed"
+            Layout.fillWidth: true
+            text: view.file.freed || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: view.theme.warm
+        }
+        Button {
+            objectName: "clientFreedRead"
+            flat: true
+            text: view.sioul.text("clients-freed-read")
+            onClicked: view.page.act("freed-read", { client: view.file.id })
+        }
     }
 
     // What two devices changed at once: the other version, whole, until something is said of it.

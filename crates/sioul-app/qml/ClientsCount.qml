@@ -69,6 +69,9 @@ ColumnLayout {
     }
     function take(q) {
         count.question = count.whole(q)
+        // Set by hand: a day typed in them before no longer follows the question.
+        fromField.date = count.question.from
+        toField.date = count.question.to
         count.close()
         count.countAsk.again()
     }

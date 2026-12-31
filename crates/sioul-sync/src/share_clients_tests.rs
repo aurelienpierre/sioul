@@ -205,6 +205,83 @@ fn a_client_s_file_travels_sealed_and_an_erase_reaches_every_device() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Two devices that change one client's record at once keep both changes
+/// (docs/clients.md, "Between devices"): kept from agents here and renamed
+/// there, joined here and renamed there; one same key changed on both, the
+/// other version is kept beside; a question kept on each, both are listed.
+#[test]
+fn two_changes_to_one_record_are_both_kept() {
+    let base = scratch("client-files-merge");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, laptop) = (Computer::new(&base, "desk"), Computer::new(&base, "laptop"));
+    let (_desk_mount, desk_door) = sealed(&base, "desk", 7);
+    let (_laptop_mount, laptop_door) = sealed(&base, "laptop", 8);
+    let (desk_notes, laptop_notes) = (base.join("desk-notes"), base.join("laptop-notes"));
+    for (c, notes) in [(&desk, &desk_notes), (&laptop, &laptop_notes)] {
+        std::fs::create_dir_all(notes).unwrap();
+        says_every_store(c, &folder, &key);
+        says_client_files(c, &folder, &key, CLIENT_FILES_HELD);
+    }
+    let rounds = |mut now: i64, n: usize| {
+        for _ in 0..n {
+            for (computer, notes) in [(&desk, &desk_notes), (&laptop, &laptop_notes)] {
+                exchange_in(computer, &folder, &key, now, notes);
+                now += MINUTE;
+            }
+        }
+        now
+    };
+    let (id, other) = (a_client_with_a_file(&desk_door), record::make(&desk_door, "Atelier Exemple", &[], record::Billing::default()).unwrap().id);
+    let now = rounds(NOW, 3);
+    let renamed = |door: &Sealed, id: &str, name: &str| {
+        let text = record::record_text(door, id).unwrap().unwrap();
+        let line = text.lines().find(|l| l.starts_with("name = ")).unwrap().to_string();
+        door.write(&record::record_path(id), text.replace(&line, &format!("name = \"{name}\"")).as_bytes(), sioul_core::clients::door::Expect::Any).unwrap();
+    };
+    let of = |door: &Sealed, id: &str| record::read(door, id).unwrap().unwrap();
+    let copies = |door: &Sealed, id: &str| door.copies(&record::folder(id)).unwrap().into_iter().filter(|p| p.contains("client (")).count();
+    // Kept from agents on one device, renamed on the other, both before either hears of it.
+    let kept = record::record_text(&desk_door, &id).unwrap().unwrap().replacen("name = ", "kept_from_agents = true\nname = ", 1);
+    desk_door.write(&record::record_path(&id), kept.as_bytes(), sioul_core::clients::door::Expect::Any).unwrap();
+    renamed(&laptop_door, &id, "Studio Renamed");
+    let now = rounds(now, 3);
+    for door in [&desk_door, &laptop_door] {
+        let c = of(door, &id);
+        assert_eq!((c.name.as_str(), c.kept_from_agents, copies(door, &id)), ("Studio Renamed", true, 0));
+    }
+    // One same key on both: one stands on both devices, the other version beside it on both.
+    renamed(&desk_door, &id, "Studio One");
+    renamed(&laptop_door, &id, "Studio Two");
+    let now = rounds(now, 3);
+    assert_eq!(of(&desk_door, &id).name, of(&laptop_door, &id).name);
+    assert!(["Studio One", "Studio Two"].contains(&of(&desk_door, &id).name.as_str()));
+    assert_eq!((copies(&desk_door, &id), copies(&laptop_door, &id)), (1, 1), "nothing written is lost");
+    // Joined on one, renamed on the other: joined on both, under its new name.
+    renamed(&laptop_door, &other, "Atelier Renamed");
+    let gone = {
+        keep::same_as(&desk_door, &id, &other).unwrap();
+        [&id, &other].into_iter().find(|c| !of(&desk_door, c).joined.is_empty()).unwrap().clone()
+    };
+    if gone == id {
+        renamed(&laptop_door, &id, "Studio Renamed again");
+    }
+    // A question kept of Count on each, no list of them before.
+    let question = |field: &str| sioul_core::clients::count::Question { kind: field.into(), ..Default::default() };
+    for (door, name) in [(&desk_door, "By month"), (&laptop_door, "By choice")] {
+        sioul_core::clients::count::keep(door, name, &question("treatment")).unwrap();
+    }
+    rounds(now, 4);
+    for door in [&desk_door, &laptop_door] {
+        let c = of(door, &gone);
+        assert!(!c.joined.is_empty() && c.name.contains("Renamed"), "{:?} {}", c.joined, c.name);
+        let mut names: Vec<String> = sioul_core::clients::count::kept(door).unwrap().into_iter().map(|k| k.name).collect();
+        names.sort();
+        assert_eq!(names, ["By choice", "By month"]);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A device on a Sioul that does not know clients' files (as main before
 /// them, 608d8521) beside one that holds them: nothing of a client is written
 /// in the sharing folder meanwhile, so the older device keeps nothing waiting

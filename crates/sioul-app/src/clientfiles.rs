@@ -16,7 +16,8 @@
 //!   (`keep::apply_erased`), and what this device's sharing kept of them
 //!   (`share::forget_erased_client`).
 //! - **Archiving by itself** (`keep::archive_by_itself`), once the person set
-//!   the years: once a day, after a pass or an exchange; one line says how many, with Undo.
+//!   the years: once a day, after a pass or an exchange that left nothing waiting, the
+//!   calendars synced once since the start; one line says how many, with Undo.
 //! - **One copy or two**: once another device holds the clients' files (its
 //!   files sealed and its part on: `Outcome::client_files_elsewhere`), a
 //!   client's file is written once; until then twice, as it exists nowhere
@@ -38,6 +39,8 @@ static THROUGH_GATE: AtomicBool = AtomicBool::new(false);
 static ARCHIVED_ON: std::sync::Mutex<Option<jiff::civil::Date>> = std::sync::Mutex::new(None);
 /// Since when parts of joined clients wait for an exchange that brings everything (`bring_due`).
 static BRING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+/// An exchange beside the window's own brought clients' files (`came_beside`).
+static CAME_BESIDE: AtomicBool = AtomicBool::new(false);
 /// One pass at a time.
 static RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -49,7 +52,9 @@ pub(crate) fn said_in_entry() -> u32 {
 }
 
 /// After one of the window's exchanges: the twin's switch, then a pass when
-/// one is due (the first, the gate just open, clients' files or profiles come in).
+/// one is due (the first, the gate just open, clients' files or profiles come
+/// in, by this exchange or by one beside the window's own: a phone's
+/// background step, an alarm's).
 pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &sioul_sync::share::Outcome) {
     let open = matches!(door::opening(), Opening::Open(_));
     // One copy only once another device holds them (its files sealed, its part on): a phone whose files are not sealed holds none.
@@ -60,15 +65,40 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
     // Everything the others sent is here: what they took out too.
     let whole = outcome.pending == 0 && outcome.waits.is_empty();
     let late = whole && BRING_SINCE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some();
-    if open && (first || gate || came || late) {
+    let beside = CAME_BESIDE.swap(false, Ordering::SeqCst);
+    let erase = open && !(first || gate || came || late || beside) && door::opened().is_ok_and(|door| sioul_core::clients::keep::erase_waits(door.as_ref()).unwrap_or(false));
+    if open && (first || gate || came || late || beside || erase) {
         let (qt, shared, held) = (qt.clone(), Arc::clone(shared), outcome.client_files_held);
         crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, whole));
-    } else if open && archives_today(&crate::backend::load_config()) {
+    } else if open && whole {
+        archive_soon(qt, shared);
+    }
+}
+
+/// An account's calendars were synced: with no sharing set up, no exchange
+/// comes after them to archive what is due.
+pub(crate) fn calendars_came(qt: &QtThread, shared: &Arc<Shared>) {
+    if STARTED.load(Ordering::SeqCst) && !crate::share::configured() {
+        archive_soon(qt, shared);
+    }
+}
+
+/// What is due to be archived by itself, on a thread of its own.
+fn archive_soon(qt: &QtThread, shared: &Arc<Shared>) {
+    if matches!(door::opening(), Opening::Open(_)) && archives_today(&crate::backend::load_config()) {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
         crate::spawn_named("clientfiles", move || {
             let _one = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             archive_due(&qt, &shared);
         });
+    }
+}
+
+/// An exchange beside the window's own wrote these stores: clients' files
+/// among them, the window's next exchange makes a pass.
+pub(crate) fn came_beside(written: &std::collections::BTreeSet<String>) {
+    if written.contains(sioul_sync::share::CLIENT_FILES_STORE) || written.contains(sioul_sync::share::CLIENTS) {
+        CAME_BESIDE.store(true, Ordering::SeqCst);
     }
 }
 
@@ -136,7 +166,10 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool, whole: bool) {
             return;
         }
     }
-    archive_due(qt, shared);
+    // Another device's word on a client may still be on its way.
+    if whole {
+        archive_due(qt, shared);
+    }
 }
 
 /// Whether the parts of joined clients are moved now: once an exchange left
@@ -152,10 +185,14 @@ fn bring_due(whole: bool) -> bool {
     false
 }
 
-/// Whether clients are archived by themselves, and were not yet today here.
+/// Whether clients are archived by themselves, and were not yet today here,
+/// the calendars on a server synced once since the start.
 fn archives_today(config: &sioul_core::config::Config) -> bool {
     let protect = &config.clients.protect;
-    protect.archive_by_itself && protect.active_years > 0 && *ARCHIVED_ON.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(sioul_core::zone::now().date())
+    protect.archive_by_itself
+        && protect.active_years > 0
+        && *ARCHIVED_ON.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(sioul_core::zone::now().date())
+        && crate::busytime::calendars_read()
 }
 
 /// The clients whose time is over, archived (`keep::archive_by_itself`): one
@@ -187,4 +224,35 @@ fn archive_due(qt: &QtThread, shared: &Arc<Shared>) {
         };
         ids.iter().find_map(|id| back(id).err()).map(|e| crate::clientsview::words(&e)).unwrap_or_default()
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Nothing is archived while something another device sent still waits: the passes that
+    /// archive are those of an exchange that left nothing waiting, wherever they are asked.
+    #[test]
+    fn archiving_waits_for_the_others_news() {
+        let source = include_str!("clientfiles.rs").replace("\r\n", "\n");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        let calls = |name: &str| code.match_indices(&format!("{name}(qt, shared);")).map(|(at, _)| at).collect::<Vec<_>>();
+        let (due, soon) = (calls("archive_due"), calls("archive_soon"));
+        assert_eq!((due.len(), soon.len()), (1, 2));
+        for at in due.into_iter().chain(soon) {
+            let before = &code[..at];
+            let guard = ["if whole {", "open && whole {", "!crate::share::configured() {"].iter().filter_map(|g| before.rfind(g)).max().unwrap();
+            assert!(!before[guard..].contains("\n}\n"), "guarded in the same function");
+        }
+        let today = &code[code.find("fn archives_today(").unwrap()..];
+        assert!(today[..today.find("\n}\n").unwrap()].contains("busytime::calendars_read()"));
+    }
+
+    /// Clients' files an exchange beside the window's own brought are remembered for its next pass.
+    #[test]
+    fn what_came_beside_is_not_forgotten() {
+        use std::sync::atomic::Ordering;
+        super::came_beside(&["notes".to_string()].into());
+        assert!(!super::CAME_BESIDE.swap(false, Ordering::SeqCst));
+        super::came_beside(&[sioul_sync::share::CLIENT_FILES_STORE.to_string()].into());
+        assert!(super::CAME_BESIDE.swap(false, Ordering::SeqCst));
+    }
 }

@@ -14640,7 +14640,7 @@ store-unsealed = { $count ->
    *[other] { $count } fichiers écrits en clair dans { $folder }.
 }
 store-from-none = { $folder } ne contient pas de profil scellé : donnez un dossier personnel copié (avec .config/sioul et .local/share/sioul), ou un dossier qui contient config, data et state.
-store-from-no-way = Aucun moyen de retour de ce genre n’a été gardé pour cette copie : sur l’ordinateur dont elle vient, Paramètres ▸ Scellement en garde un.
+store-from-no-way = Aucun moyen de retour de ce type n’a été gardé pour cette copie : sur l’ordinateur dont elle vient, Paramètres ▸ Scellement en garde un.
 store-exported = { $count ->
     [one] 1 fichier écrit en clair dans { $folder }, dans son format standard.
    *[other] { $count } fichiers écrits en clair dans { $folder }, chacun dans son format standard (TOML, iCalendar, vCard, Maildir, JSON).
@@ -15082,6 +15082,10 @@ clients-tomorrow = Demain
 clients-today-none = Aucun rendez-vous avec un client aujourd’hui ni demain.
 clients-no-store = Les fichiers que Sioul garde sur cet appareil ne sont pas encore scellés : aucun dossier de client n’y est gardé. Les coordonnées de facturation de vos clients sont sous « Tous ».
 clients-none = Pas encore de client. Un client se crée avec « Nouveau », ou depuis la carte d’un contact.
+clients-unread = { $n ->
+    [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
+   *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
+}
 clients-none-found = Rien dans les dossiers de vos clients ne contient ces mots.
 clients-found-damaged = Une partie du dossier d’un client ne s’ouvre pas : rien n’y a été cherché.
 clients-archived = Archivés
@@ -15214,6 +15218,12 @@ clients-kept-over = { $n ->
    *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.
 }
 clients-kept-past = au-delà du temps où vous gardez
+clients-freed-missing = { $n ->
+    [one] Ce client était réuni avec un autre, effacé sur un autre appareil. Un élément de son dossier n’a pas été retrouvé : il reviendra ici s’il parvient à cet appareil.
+   *[other] Ce client était réuni avec un autre, effacé sur un autre appareil. { $count } éléments de son dossier n’ont pas été retrouvés : ils reviendront ici s’ils parviennent à cet appareil.
+}
+clients-freed-unknown = Ce client était réuni avec un autre, effacé sur un autre appareil. Une ancienne version de Sioul n’avait pas noté ce qui était à lui : une partie de son dossier peut manquer ici.
+clients-freed-read = Compris
 clients-others = Changé sur deux appareils en même temps
 clients-others-about = Cette page montre la version la plus récente. L’autre est gardée tant que vous n’avez pas dit quoi en faire.
 clients-others-gone = Supprimé sur un autre appareil pendant que vous le changiez ici. Voici ce qu’il disait.
@@ -15222,6 +15232,9 @@ clients-other-day = Jour
 clients-other-name = Nom
 clients-other-billing = Coordonnées de facturation
 clients-other-record = Nom, cartes et facturation
+clients-other-kept = Gardé des agents d’IA
+clients-other-joined = Même client que
+clients-other-agreed = Accord donné le
 clients-other-attachment = Pièce jointe
 clients-other-small = Ce que cette page montre est pareil dans les deux.
 clients-other-use = Utiliser cette version

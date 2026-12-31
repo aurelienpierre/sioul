@@ -69,7 +69,7 @@ const GROUPS: &[(&str, &[Group])] = &[
         &[
             group("what", WHAT, &["title", "notes", "status", "categories", "categories_from", "area", "area_own", "meaning", "meaning_on", "projects", "for_you"]),
             group("when", WHEN, &["start", "end", "all_day", "clock", "busy", "margins"]),
-            group("recurrence", "How it comes back.", &["repeat", "every", "ends", "until", "count", "pauses", "recurring", "repeats"]),
+            group("recurrence", "How it comes back.", &["repeat", "every", "ends", "until", "count", "pauses", "recurring", "over", "repeats"]),
             group("reminders", "What reminds the person of it.", &["remind", "remind_rings", "also_remind", "alarms_off"]),
             group("where", "Its place, and how one gets there.", &["location", "place", "geo", "way", "driver", "leg_of"]),
             group("tasks", "The tasks to do before it, and the task whose time block it is.", &["before", "task_block"]),
@@ -295,7 +295,7 @@ const GROUPS: &[(&str, &[Group])] = &[
         "client",
         &[
             group("who", WHO, &["name", "cards", "billing", "service", "service_filled"]),
-            group("history", "The days it agreed, was archived, brought back, declined or joined another.", &["agreed", "archived", "brought_back", "declined", "joined"]),
+            group("history", "The days it agreed, was archived, brought back, declined or joined another.", &["agreed", "archived", "brought_back", "declined", "joined", "freed"]),
             group("identity", IDENTITY, &["id", "profile", "from", "mark", "kept_from_agents", "folders_version", "own_folders", "generation"]),
         ],
     ),

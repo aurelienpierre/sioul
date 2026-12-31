@@ -6144,7 +6144,7 @@ struct Known {
     /// For a file sealed apart changed here: the content it replaced, said again in a new round.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     b: String,
-    /// For a note changed here (`merges`): the contents it held here since
+    /// For a file changed here that merges (`merges`): the contents it held here since
     /// the version received last, that one first, the oldest of them
     /// (`RUN_KEPT` at most): one of them is what another device's own change
     /// started from, and the two merge from it (`agreed`).
@@ -6152,15 +6152,21 @@ struct Known {
     r: Vec<String>,
 }
 
-/// How many contents of a note's own run of changes are remembered (`Known::r`).
+/// How many contents of a file's own run of changes are remembered (`Known::r`).
 const RUN_KEPT: usize = 64;
 
-/// Whether two devices' changes to a file merge (`merged_note`): a note's own text, in the notes' part.
+/// Whether two devices' changes to a file merge (`merged_note`,
+/// `merged_client_file`): a note's own text, in the notes' part; a client's
+/// record and the questions kept of Count, in the clients'.
 fn merges(key: &str) -> bool {
-    key.starts_with("files/notes/") && file_of(key).to_lowercase().ends_with(".md")
+    let file = file_of(key);
+    match file.strip_prefix(CLIENT_FILES_STORE) {
+        Some(inside) => sioul_core::clients::merging::merges(inside),
+        None => file.starts_with("files/notes/") && file.to_lowercase().ends_with(".md"),
+    }
 }
 
-/// The run of contents of a note before a change made here (`Known::r`): what
+/// The run of contents of a file that merges, before a change made here (`Known::r`): what
 /// it held, after the run before when that was this device's own change too.
 fn run_before(memory: &Memory, key: &str, computer: &str) -> Vec<String> {
     let Some(before) = memory.entries.get(key).filter(|k| merges(key) && !k.h.is_empty()) else { return Vec::new() };
@@ -6173,7 +6179,7 @@ fn run_before(memory: &Memory, key: &str, computer: &str) -> Vec<String> {
     run
 }
 
-/// The last content both devices held of a note changed on each: from the
+/// The last content both devices held of a file changed on each: from the
 /// other's version (`wanted`), back through what each change replaced
 /// (`replaced`, as the records read say), the first that is among what this
 /// device held since the version received last (`run`). None when the records
@@ -6199,16 +6205,32 @@ const MERGED_LINES: usize = 2000;
 /// or too long, or when that content is no longer there. A box ticked here
 /// and another there are both ticked (`checklist::merge_notes`).
 fn merged_note(sharing: &Sharing, base: &str, mine: &Path, theirs: &Path) -> Option<String> {
-    let read = |path: &Path| -> Option<String> {
-        let small = crate::files::metadata(path).ok()?.len() <= MERGED_SIZE;
-        small.then(|| crate::files::read_to_string(path).ok()).flatten().filter(|text| text.split('\n').count() <= MERGED_LINES)
-    };
+    let (merged, lost) = sioul_core::checklist::merge_notes(&agreed_text(sharing, base, mine)?, &text_to_merge(mine)?, &text_to_merge(theirs)?, true);
+    (lost == sioul_core::checklist::Lost::Nothing).then_some(merged)
+}
+
+/// A clients' file changed on two devices, both changes in one text
+/// (`clients::merging`), `inside` its path in their folder. The last content
+/// both held may not be known, or be gone from the folder: nothing either says
+/// is dropped then.
+fn merged_client_file(sharing: &Sharing, inside: &str, base: Option<&str>, mine: &Path, theirs: &Path) -> Option<sioul_core::clients::merging::Merged> {
+    let base = base.and_then(|base| agreed_text(sharing, base, mine));
+    sioul_core::clients::merging::merged(inside, base.as_deref(), &text_to_merge(mine)?, &text_to_merge(theirs)?)
+}
+
+/// The text of a file to merge; None when it is no text, or too long.
+fn text_to_merge(path: &Path) -> Option<String> {
+    let small = crate::files::metadata(path).ok()?.len() <= MERGED_SIZE;
+    small.then(|| crate::files::read_to_string(path).ok()).flatten().filter(|text| text.split('\n').count() <= MERGED_LINES)
+}
+
+/// The last content both held (`base`), opened from the folder beside `mine`.
+fn agreed_text(sharing: &Sharing, base: &str, mine: &Path) -> Option<String> {
     let opened = temporary(mine);
     crate::blobs::get(sharing.folder, sharing.key, base, &opened).ok()?;
-    let agreed = read(&opened);
+    let text = text_to_merge(&opened);
     let _ = crate::files::remove_file(&opened);
-    let (merged, lost) = sioul_core::checklist::merge_notes(&agreed?, &read(mine)?, &read(theirs)?, true);
-    (lost == sioul_core::checklist::Lost::Nothing).then_some(merged)
+    text
 }
 
 impl Memory {
@@ -9983,7 +10005,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // an older version, not a change of its own (`receive`).
     let mut bases: BTreeMap<String, String> = std::mem::take(&mut memory.sealed.bases).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
     let mut named: BTreeMap<String, BTreeSet<String>> = std::mem::take(&mut memory.sealed.named).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
-    // What each version of a note replaced, as the records read here say (`agreed`).
+    // What each version of a file that merges replaced, as the records read here say (`agreed`).
     let mut replaced: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for (key, (value, _, _)) in winners.iter().filter(|(key, _)| merges(key)) {
         if let Some((version, base)) = value.as_deref().map(|v| value_hash(key, v)).zip(bases.get(key).cloned()) {
@@ -10569,7 +10591,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 let wait = [MINUTE, 10 * MINUTE, HOUR, 6 * HOUR][(tried as usize).min(3)];
                 failing.insert(key.clone(), (blob.clone(), now_ms + wait, tried + 1));
             };
-            // A note changed here too: the last content both devices held, when what was read says it.
+            // Changed here too, and it merges: the last content both devices held, when what was read says it.
             let agreed = memory.entries.get(key).filter(|k| merges(key) && k.w == sharing.computer).zip(reference.as_ref()).and_then(|(k, r)| agreed(&k.r, &r.h, &|h| replaced.get(key).and_then(|all| all.get(h)).cloned()));
             let writing = sioul_core::stages::enter("share: a note or paper written");
             let came = receive(&receiving, store, file, &path, value.as_deref(), found.hashes.get(key).map(String::as_str), &seen, memory.entries.get(key), found.files.get(file), agreed.as_deref(), &mut memory.sealed.damaged);
@@ -12091,7 +12113,10 @@ thread_local! {
 /// (`gathered`) is not written over. A note both changed, whose last content
 /// held on both is known (`agreed`), holds both changes when they are apart
 /// (`merged_note`): written over the other's version, it is this device's
-/// next change; both versions stay among the earlier ones. Nothing is written without room for it,
+/// next change; both versions stay among the earlier ones. A client's record
+/// and the questions of Count hold both changes too, that content known or not
+/// (`merged_client_file`); a key both changed stays as the other's version
+/// says, and this device's is kept beside all the same. Nothing is written without room for it,
 /// for the copy kept, and some left (`disk::kept_free`).
 #[allow(clippy::too_many_arguments)]
 fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Option<&str>, current: Option<&str>, seen: &dyn Fn(&str) -> bool, known: Option<&Known>, gathered: Option<&Stat>, agreed: Option<&str>, damaged: &mut BTreeMap<String, (u64, u64, u64)>) -> Result<Received, crate::blobs::Fault> {
@@ -12168,7 +12193,15 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
         }
     }
     // Both changes in one note, written beside it; else its version here is kept under a name that says so.
-    let merged = agreed.filter(|_| diverged && wanted.is_some()).and_then(|base| merged_note(sharing, base, path, &temporary)).and_then(|text| {
+    let text = (diverged && wanted.is_some())
+        .then(|| match file.strip_prefix(CLIENT_FILES_STORE) {
+            Some(inside) => merged_client_file(sharing, inside, agreed, path, &temporary).map(|m| (m.text, m.apart)),
+            None => agreed.and_then(|base| merged_note(sharing, base, path, &temporary)).map(|text| (text, false)),
+        })
+        .flatten();
+    // Both changed a same key: the version here is kept beside, as one that does not merge is.
+    let apart = text.as_ref().is_none_or(|(_, apart)| *apart);
+    let merged = text.and_then(|(text, _)| {
         let beside = self::temporary(path);
         let written = new_private(&beside).and_then(|mut file| {
             use std::io::Write;
@@ -12198,7 +12231,7 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
             return Ok(None);
         }
         let copy = match &current {
-            Some(here) if diverged && merged.is_none() => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
+            Some(here) if diverged && (apart || merged.is_none()) => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
             _ => None,
         };
         let mut kept = false;
@@ -16916,6 +16949,7 @@ mod tests {
         assert_eq!(agreed(&run(&["a"]), "x", &replaced), None);
         assert_eq!(agreed(&[], "t3", &replaced), None);
         assert!(merges("files/notes/admin/Errands.MD#") && !merges("files/notes/scan.pdf#") && !merges("files/papers/a.md#"));
+        assert!(merges("files/clients/c-1/client.toml#") && merges("files/clients/questions.toml#") && !merges("files/clients/c-1/notes/n-1.md#"));
     }
 
     #[test]
