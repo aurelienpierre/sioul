@@ -154,13 +154,13 @@ From the Supplies page's **Read a code**, or from Health's **Read a box** (besid
 | A Data Matrix, a QR code or an EAN-13 whose GTIN is a medicine's (`barcodes::is_medicine`), a supply holding it in `ean` or `ean_also` | That supply's card opens with **Add this box**, which fills "Received…" with one box, the code's expiry, batch and serial. Nothing is written before OK. After a box was added, **Read another box**. |
 | The same serial read again (`healthsupplies::box_of_serial`) | The card opens on that box, "Box already recorded on 30 December."; nothing is offered to add, and `receive` refuses a serial already at home. |
 | No serial on the box, the batch and expiry of a box at home | **Add another box of this lot** adds a new item. Two reads of one box are two presses the person sees: Sioul guesses nothing. |
-| A medicine's code no supply holds, read from Health | The page asks once, **This box is:** one of Health's medicines (its supply gets the code in `ean_also`; with no supply yet, one is made, tied to it and named as it: `Shelves::add_for`), or **Another medicine**, its name typed (a supply is made in the health list). Then that supply's card opens; the box itself is added by the card's own press. |
+| A medicine's code no supply holds | The page asks once, **This box is:** one of Health's medicines (its supply gets the code in `ean_also`; with no supply yet, one is made, tied to it and named as it: `Shelves::add_for`), or **Another medicine**, its name typed (a supply is made in the health list). Then that supply's card opens; the box itself is added by the card's own press. |
 | A QR code that is not a GS1 code (a link, a text) | As before: offered as the supply's link or note. It never makes a medicine. |
 | A code that is no medicine's, read from Health | "This code is not a medicine box’s." in the status line. |
 
 - **The serial and the batch are kept** with the box (`item.serial`, `item.batch`), on this device and in the sealed health part: nothing reads them yet but the card and the second read of a box.
 - **What only a list of names will fill, later**: no table of medicines is on the device yet. A supply's name, its unit and how many a box holds are typed by hand; a code fills the expiry, the batch and the serial alone. Everything above works with a name typed.
-- **From the Supplies page**, a medicine's code no supply holds is not asked "This box is:" yet: it opens a new supply's card as any product's code does.
+- **From the Supplies page**, a medicine's code no supply holds asks "This box is:" too, while Health is on (`BoxWhich.qml`, the same dialog; `which` in `supplies::code_read_among`): it is never a new product. With Health off, it opens a new supply's card, as any product's code does.
 
 ### The stock follows the doses
 

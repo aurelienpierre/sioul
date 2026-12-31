@@ -85,7 +85,7 @@ A medicine's boxes are supplies of a list of their own, kept with your health, s
 - a box of a medicine you already keep opens its card with **Add this box**, filled with the expiry, the batch and the serial number its code holds; nothing is added until you confirm, and **Read another box** goes on with the next;
 - the same box read twice is recognised by its serial number: "Box already recorded on 30 December.", and nothing is offered to add;
 - a box without a serial number, of the same batch as one at home: **Add another box of this lot**. Sioul does not guess whether it is the same box: you say;
-- a code Sioul has not seen yet, read from the Health page: **This box is:** one of your medicines, or **Another medicine**, with its name.
+- a medicine's code Sioul has not seen yet: **This box is:** one of your medicines, or **Another medicine**, with its name.
 
 **What a box's code does not give.** It holds the product's number, the expiry, the batch and the serial number: not the medicine's name, nor how many a box holds. Sioul keeps no list of medicines' names on your device yet, so you type the name, the unit and **Per box** once for each medicine. Each box's expiry and batch are kept, and nothing more is done with them for now.
 

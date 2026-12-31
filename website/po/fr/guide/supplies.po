@@ -295,7 +295,7 @@ msgstr "une boîte sans numéro de série, du même lot qu’une boîte que vous
 
 #. item
 #: docs/guide/supplies.md:88
-msgid "a code Sioul has not seen yet, read from the Health page: **This box is:** one of your medicines, or **Another medicine**, with its name."
+msgid "a medicine's code Sioul has not seen yet: **This box is:** one of your medicines, or **Another medicine**, with its name."
 msgstr "un code que Sioul n’a pas encore vu, lu depuis la page Santé : **Cette boîte est :** l’un de vos médicaments, ou **Un autre médicament**, avec son nom."
 
 #. paragraph

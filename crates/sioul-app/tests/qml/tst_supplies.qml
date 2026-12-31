@@ -63,6 +63,9 @@ Item {
             const known = text.indexOf("4006381333931") >= 0
             const gs1 = text.startsWith("(01)")
             const reading = { kind: gs1 ? "gs1" : "product", gtin: known ? "4006381333931" : "9520123456788", expiry: gs1 ? "2027-01-31" : "", best_before: false, batch: gs1 ? "ABC1" : "", count: null, kilograms: null, link: "", text: "" }
+            // A medicine's code no supply has: Health's medicines come with it.
+            if (text.indexOf("03400930000120") >= 0)
+                return { reading: Object.assign(reading, { gtin: "3400930000120" }), line: "use by 31 January 2027", product: null, count: "", can_look_up: false, nothing: false, which: [{ id: "thyro", name: "Thyrolan" }, { id: "ferro", name: "Ferrolin" }] }
             return { reading: reading, line: "EAN " + reading.gtin, product: known ? { id: "envelopes", title: "Envelopes" } : null, count: gs1 ? "12" : "", can_look_up: true, nothing: false }
         }
         // The forms' thread: a code read answered a moment later, by `thingWritten`.
@@ -70,7 +73,7 @@ Item {
         function supplyAct(token, act, json) {
             const args = JSON.parse(json)
             mock.calls.push({ what: "supplyAct", act: act, args: args })
-            const answer = { kind: "supply", act: act, id: "", problem: "", read: act === "code-read" ? mock.codeRead(args.codes) : null }
+            const answer = { kind: "supply", act: act, id: act === "box-new" ? "ferrolin-80" : "", title: act === "box-new" ? "Ferrolin" : "", problem: "", read: act === "code-read" ? mock.codeRead(args.codes) : null }
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
         }
         property string status: ""
@@ -177,6 +180,37 @@ Item {
 
         sioul: mock
         theme: testTheme
+    }
+
+    function found(item, test) {
+        const out = root.all(item, test, [])
+        return out.filter((c, i) => out.indexOf(c) === i)
+    }
+
+    function all(item, test, out) {
+        out = out || []
+        if (!item)
+            return out
+        const kids = (item.children || []).concat(item.data || [])
+        const seen = []
+        for (let i = 0; i < kids.length; ++i) {
+            const kid = kids[i]
+            if (!kid || seen.indexOf(kid) >= 0)
+                continue
+            seen.push(kid)
+            if (test(kid))
+                out.push(kid)
+            if (kid.children !== undefined || kid.data !== undefined)
+                root.all(kid, test, out)
+            if (kid.contentItem !== undefined && kid.contentItem !== null && kid.contentItem !== kid && seen.indexOf(kid.contentItem) < 0)
+                root.all(kid.contentItem, test, out)
+            if (kid.item !== undefined && kid.item !== null && typeof kid.item === "object" && kid.status !== undefined) {
+                if (test(kid.item))
+                    out.push(kid.item)
+                root.all(kid.item, test, out)
+            }
+        }
+        return out
     }
 
     TestCase {
@@ -412,6 +446,25 @@ Item {
             page.fromCode([], false)
             tryCompare(mock, "status", "supplies-code-none")
             compare(shell.opened.length + shell.made.length, 4, "nothing opened")
+        }
+
+        // A medicine's code no supply has is no new product: which medicine it is, asked once,
+        // then its own supply's card, with what the box said.
+        function test_a_medicine_s_code_unknown_asks_which_medicine() {
+            const code = { text: "(01)03400930000120(17)270131(10)ABC1", format: "Data Matrix", gs1: true }
+            page.fromCode([code], true)
+            const boxes = () => root.found(page, c => c.objectName === "healthBoxWhich")
+            tryVerify(() => boxes().length === 1 && boxes()[0].opened, 2000, "« Cette boîte est : »")
+            compare(shell.made.length, 0, "no new product")
+            const which = boxes()[0]
+            root.found(which.contentItem, c => c.objectName === "healthBoxIs:ferro")[0].clicked()
+            root.found(which.footer, c => c.objectName === "dialogMain")[0].clicked()
+            const act = mock.calls.filter(c => c.act === "box-new")[0]
+            compare([act.args.medicine, act.args.name, act.args.codes[0].text].join("|"), "ferro||" + code.text)
+            tryVerify(() => shell.opened.length === 1, 2000)
+            compare([shell.opened[0].itemId, shell.opened[0].title, shell.opened[0].code.read.reading.batch, shell.opened[0].code.lookUp].join("|"), "ferrolin-80|Ferrolin|ABC1|false")
+            compare(shell.made.length, 0)
+            verify(!page.keepMade)
         }
 
         // "Read a code" on a computer: an image with no code says so in one line, the card

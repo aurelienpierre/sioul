@@ -127,6 +127,8 @@ Item {
     // `supplies::code_read`): the product with its EAN, its side card opened with what the code
     // says (its block offers a lot of it); else a new product's card, filled with its EAN, its
     // count, a link or a text (`newFromCode`). `lookUp`: the person asked to look it up too.
+    // A medicine's code no supply has (`which`, while Health is on) is never a new product: asked
+    // once which medicine it is (BoxWhich.qml), then its supply tied or made (`box-new`).
     property var codeAsked: ({})
     // Let go after a while unseen (PageKeeper.qml): never while a code read waits for its answer.
     readonly property bool keepMade: Object.keys(page.codeAsked).length > 0
@@ -135,18 +137,33 @@ Item {
         page.codes += 1
         const token = "supplies-code " + Date.now() + " " + page.codes
         const asked = Object.assign({}, page.codeAsked)
-        asked[token] = lookUp === true
+        asked[token] = { lookUp: lookUp === true, codes: codes }
         page.codeAsked = asked
         page.sioul.supplyAct(token, "code-read", JSON.stringify({ id: "", codes: codes }))
+    }
+    function boxIs(codes, read, medicine, name) {
+        page.codes += 1
+        const token = "supplies-code " + Date.now() + " " + page.codes
+        const asked = Object.assign({}, page.codeAsked)
+        asked[token] = { box: true, read: read }
+        page.codeAsked = asked
+        page.sioul.supplyAct(token, "box-new", JSON.stringify({ id: "", codes: codes, medicine: medicine, name: name }))
     }
     function codeHeard(token, text) {
         if (!Object.prototype.hasOwnProperty.call(page.codeAsked, token))
             return
-        const lookUp = page.codeAsked[token]
+        const was = page.codeAsked[token]
         const asked = Object.assign({}, page.codeAsked)
         delete asked[token]
         page.codeAsked = asked
         const answer = JSON.parse(text || "{}")
+        if (was.box === true) {
+            if ((answer.problem || "") !== "")
+                page.sioul.status = answer.problem
+            else if ((answer.id || "") !== "")
+                page.window.openCard({ kind: "supply", itemId: answer.id, title: answer.title || "", code: { read: was.read, lookUp: false } })
+            return
+        }
         const read = answer.read || null
         if ((answer.problem || "") !== "" || read === null || read.nothing) {
             page.sioul.status = (answer.problem || "") !== "" ? answer.problem : page.sioul.text("supplies-code-none")
@@ -156,8 +173,10 @@ Item {
         // once made, when its code may be (the scan's « Use it » is the press).
         if (read.product !== null && read.product !== undefined)
             page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: false } })
+        else if (Array.isArray(read.which))
+            boxWhich.now().ask(was.codes, read)
         else
-            page.newFromCode(read, lookUp)
+            page.newFromCode(read, was.lookUp)
     }
     // A new product from a code: its EAN, its count as its first count, with that first lot's
     // expiry and batch when the code holds them (written once, as one lot, when it is made:
@@ -504,6 +523,18 @@ Item {
         }
     }
 
+    // Which medicine a box is, made the first time it is asked.
+    Later {
+        id: boxWhich
+
+        sourceComponent: Component {
+            BoxWhich {
+                sioul: page.sioul
+                theme: page.theme
+                onChosenAs: (codes, read, medicine, name) => page.boxIs(codes, read, medicine, name)
+            }
+        }
+    }
     Later {
         id: codeScan
 
