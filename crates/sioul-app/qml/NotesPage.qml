@@ -441,6 +441,8 @@ Item {
     function readingKey(event) {
         if (event.matches(StandardKey.SelectAll)) {
             page.wholeSelected = true
+            // The keys go to the list itself: the block clicked may be scrolled far away, and leave.
+            readList.forceActiveFocus()
             event.accepted = true
         } else if (page.wholeSelected && event.matches(StandardKey.Copy)) {
             if (page.note)
@@ -1795,6 +1797,9 @@ Item {
                                 model: readPlace.rows
                                 reuseItems: true
                                 cacheBuffer: 600
+                                // Reached by Tab too: Ctrl+A then needs no click in the note.
+                                activeFocusOnTab: true
+                                Keys.onPressed: event => page.readingKey(event)
 
                                 // A block: one text item, nothing else at work in it. Its text
                                 // depends on the width only when it holds a picture.

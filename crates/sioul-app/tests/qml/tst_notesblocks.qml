@@ -423,6 +423,14 @@ Item {
             verify(Qt.colorEqual(named(page, "noteReadView").background.color, Qt.alpha(testTheme.selection, 0.3)), "its ground in the selection's colour")
             keyClick(Qt.Key_C, Qt.ControlModifier)
             compare(mock.copied, mock.textOf(1))
+            // The block clicked scrolled far away: still the whole note.
+            mock.copied = ""
+            list().positionViewAtEnd()
+            waitForRendering(page)
+            keyClick(Qt.Key_C, Qt.ControlModifier)
+            compare(mock.copied, mock.textOf(1), "from anywhere in it")
+            list().positionViewAtIndex(3, ListView.Beginning)
+            waitForRendering(page)
             mouseClick(list().itemAtIndex(4), 60, 20)
             verify(!page.wholeSelected, "a click in the text ends it")
             // A selection made with the mouse copies its own words, as before.
