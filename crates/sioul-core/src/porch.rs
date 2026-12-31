@@ -3324,6 +3324,7 @@ mod tests {
             ("sioul-cli/src/mcp/bookmarks.rs", "the bookmarks' categories, listed for agents"),
             ("sioul-cli/src/mcp/shared.rs", "the sites' categories, listed and written for agents; never who reaches"),
             ("sioul-core/src/bookmarks/mod.rs", "the bookmarks' categories"),
+            ("sioul-core/src/bookmarks/browser.rs", "the bookmarks' categories, written as the tags of a browser's file; never who reaches"),
             ("sioul-core/src/bookmarks/tests.rs", "the bookmarks' categories, tested"),
             ("sioul-core/src/contactfilter.rs", "the Contacts page's filter: shows, never decides"),
             ("sioul-core/src/contactimport.rs", "a file's groups, imported, said, kept only when asked"),
