@@ -322,6 +322,7 @@ fn main() {
         "qml/BookmarkBlock.qml",
         "qml/CaptureBar.qml",
         "qml/SupplyBlock.qml",
+        "qml/BoxWhich.qml",
         // "Read a code": a barcode or a QR code from the camera (a phone) or an image (CodeReader, cpp/codereader.h).
         "qml/CodeScan.qml",
         "qml/CodeCamera.qml",

@@ -832,7 +832,8 @@ pub(crate) fn code_read(supply: &str, codes: &str) -> String {
 /// boîte », from Health): the supply that has the code by its first code or
 /// another box's, a box already at home by its serial, one more of a lot at
 /// home, and, for a medicine's code no supply has, Health's medicines to say
-/// which this box is (`which`).
+/// which this box is (`which`): from Health, and from the Stocks page (no
+/// `supply`) while Health is on, so that a medicine is never a new product.
 fn code_read_among(supply: &str, codes: &str, of_health: bool) -> String {
     let Some(reading) = chosen(codes) else { return json(&CodeRead { nothing: true, ..CodeRead::default() }) };
     let shelves = shelves();
@@ -852,7 +853,7 @@ fn code_read_among(supply: &str, codes: &str, of_health: bool) -> String {
     let of_box = found.filter(|s| shelves.is_health(&s.id));
     let box_known = of_box.and_then(|s| healthsupplies::box_of_serial(s, &reading.serial)).map(|item| BoxKnown { item: item.id.clone(), words: box_there(&item.came_in) });
     let same_lot = reading.serial.trim().is_empty() && (!reading.batch.is_empty() || !reading.expiry.is_empty()) && of_box.is_some_and(|s| lot_at_home(&shelves, s, &reading));
-    let which = (of_health && found.is_none() && sioul_core::barcodes::is_medicine(&reading.gtin)).then(|| crate::health::read().medicines.iter().map(|m| Followed { id: m.id.clone(), name: m.short_name() }).collect());
+    let which = (found.is_none() && sioul_core::barcodes::is_medicine(&reading.gtin) && (of_health || supply.is_empty() && crate::health::health_on())).then(|| crate::health::read().medicines.iter().map(|m| Followed { id: m.id.clone(), name: m.short_name() }).collect());
     let list = &shelves;
     let unit = list.get(supply).or_else(|| product.as_ref().and_then(|p| list.get(&p.id))).map(|s| s.unit.trim().to_lowercase()).unwrap_or_default();
     let count = match (reading.count, reading.kilograms) {
