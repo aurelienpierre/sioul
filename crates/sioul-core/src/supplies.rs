@@ -1103,8 +1103,32 @@ pub struct Move {
     /// as a whole (an older Sioul's lines, a task's use).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub item: String,
+    /// A dose's line in the health list (`healthsupplies`): the dose it was
+    /// written for, by its key (`<medicine>@<Unix seconds>`). Once written,
+    /// the line changes only on an answer found under that key. "" for any
+    /// other line. An older reader of the plain list passes the key over.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dose: String,
+    /// A dose's line: the units its take used when the line was written,
+    /// which the line goes back to when its dose is no longer said not taken.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub per: Option<Qty>,
     /// The device whose file it was read from (not written).
     #[serde(skip)]
+    pub device: String,
+}
+
+/// What a device last saw of a medicine's plan, in the health list
+/// (`healthsupplies::settle`): kept in that device's own file of movements,
+/// one for each supply tied to a medicine.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Plan {
+    pub supply: String,
+    /// The plan as this device last read it, as one word (`healthsupplies::plan_print`).
+    pub print: String,
+    /// When this device saw it become so (Unix seconds); 0: as far back as it knows.
+    pub since: i64,
+    /// The device whose file it was read from (not written).
     pub device: String,
 }
 
@@ -1126,6 +1150,8 @@ pub struct Moves {
     pub unreadable: Vec<String>,
     /// This device's own file does not read: nothing is written into it.
     pub own_unreadable: bool,
+    /// What each device last saw of each medicine's plan (the health list alone).
+    pub plans: Vec<Plan>,
 }
 
 /// The movements' folder in `root`.
@@ -1161,6 +1187,13 @@ pub fn read_moves(root: &Path, device: &str) -> Moves {
                 moves.lines.push(line);
             }
         }
+        for item in table.get("plan").and_then(toml::Value::as_array).map(Vec::as_slice).unwrap_or_default() {
+            let Some(plan) = item.as_table() else { continue };
+            let text = |key: &str| plan.get(key).and_then(toml::Value::as_str).map(str::trim).unwrap_or("").to_string();
+            if !text("supply").is_empty() {
+                moves.plans.push(Plan { supply: text("supply"), print: text("print"), since: plan.get("since").and_then(toml::Value::as_integer).unwrap_or(0), device: from.clone() });
+            }
+        }
         for item in table.get("made").and_then(toml::Value::as_array).map(Vec::as_slice).unwrap_or_default() {
             if let Some(task) = item.as_table().and_then(|t| t.get("task")).and_then(toml::Value::as_str).filter(|t| !t.is_empty()) {
                 moves.made.insert(task.to_string());
@@ -1182,7 +1215,8 @@ fn move_of(table: &toml::Table, device: &str) -> Option<Move> {
         return None;
     }
     let on = table.get("on").and_then(toml::Value::as_integer);
-    Some(Move { id, at, on, supply, kind, quantity, task: text("task"), for_row: text("for"), item: text("item"), device: device.to_string() })
+    let per = table.get("per").and_then(Qty::of_toml).filter(|q| *q >= Qty::ZERO);
+    Some(Move { id, at, on, supply, kind, quantity, task: text("task"), for_row: text("for"), item: text("item"), dose: text("dose"), per, device: device.to_string() })
 }
 
 /// A task to resupply made, kept so that it is never made again.
@@ -1238,6 +1272,12 @@ pub fn record(root: &Path, device: &str, lines: &[Move], made: &[Made]) -> Resul
                 if !line.item.is_empty() {
                     table.insert("item", toml_edit::value(line.item.as_str()));
                 }
+                if !line.dose.is_empty() {
+                    table.insert("dose", toml_edit::value(line.dose.as_str()));
+                }
+                if let Some(per) = line.per {
+                    table.insert("per", Node::Value(per.toml()));
+                }
                 list.push(table);
             }
         }
@@ -1254,6 +1294,33 @@ pub fn record(root: &Path, device: &str, lines: &[Move], made: &[Made]) -> Resul
                 list.push(table);
             }
         }
+        write_whole(&file, &doc.to_string())?;
+        crate::changes::said(crate::changes::Kind::Supplies);
+        Ok(())
+    })
+}
+
+/// What this device sees of a medicine's plan (`Plan`), written into its own
+/// file of movements under its lock, in place of what it said of that supply
+/// before; every line and other table kept. Never over a file that does not read.
+pub fn note_plan(root: &Path, device: &str, plan: &Plan) -> Result<(), String> {
+    let file = moves_dir(root).join(device_file(device));
+    crate::files::create_below(root, &moves_dir(root)).map_err(|e| format!("{}: {e}", file.display()))?;
+    crate::filelock::with_lock(&file, || {
+        let text = match crate::files::read_list_in(&file, root) {
+            Ok(Some(text)) => text,
+            Ok(None) => String::new(),
+            Err(e) => return Err(format!("{}: {e}", file.display())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", file.display()))?;
+        toml::from_str::<toml::Table>(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let list = doc.entry("plan").or_insert(Node::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| format!("{}: `plan`", file.display()))?;
+        list.retain(|t| t.get("supply").and_then(Node::as_str) != Some(plan.supply.as_str()));
+        let mut table = toml_edit::Table::new();
+        table.insert("supply", toml_edit::value(plan.supply.as_str()));
+        table.insert("print", toml_edit::value(plan.print.as_str()));
+        table.insert("since", toml_edit::value(plan.since));
+        list.push(table);
         write_whole(&file, &doc.to_string())?;
         crate::changes::said(crate::changes::Kind::Supplies);
         Ok(())
@@ -1713,7 +1780,7 @@ pub fn resupply_uid(supply: &str, line: &str) -> String {
 
 /// A movement said now by hand: a count, or something received; its id by chance.
 pub fn by_hand(supply: &str, kind: Kind, quantity: Qty, now: i64) -> Move {
-    Move { id: crate::ids::new(), at: now, on: None, supply: supply.to_string(), kind, quantity, task: String::new(), for_row: String::new(), item: String::new(), device: String::new() }
+    Move { id: crate::ids::new(), at: now, on: None, supply: supply.to_string(), kind, quantity, task: String::new(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() }
 }
 
 // ---------------------------------------------------------------- tasks
@@ -1901,7 +1968,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
                     // stamped it a moment later (never before it: S3, an earlier turn is not this one).
                     let written = latest.contains_key(&id) || latest.values().any(|m| m.task == task.uid && m.supply == used.id && m.kind == Kind::Used && (0..=TURN_NEAR).contains(&(m.when() - turn.at)));
                     if !written {
-                        out.push(Move { id, at: turn.at, on: Some(turn.at), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
+                        out.push(Move { id, at: turn.at, on: Some(turn.at), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() });
                     }
                 }
             }
@@ -1928,7 +1995,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
                     Some(line) => line.quantity != used.quantity && older(line),
                 };
                 if differs {
-                    out.push(Move { id, at: now, on: Some(stamp), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
+                    out.push(Move { id, at: now, on: Some(stamp), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() });
                 }
             }
             if stocks.restocks(task) {
@@ -1938,7 +2005,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
                 if !latest.contains_key(&id)
                     && let Some(brought) = list.get(&task.resupply).and_then(|s| s.bought_by)
                 {
-                    out.push(Move { id, at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity: brought, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
+                    out.push(Move { id, at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity: brought, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() });
                 }
             }
         }
@@ -2006,7 +2073,7 @@ pub fn said_used(uses: &[Use], list: &List, tr: &crate::i18n::Translator) -> Str
 /// own stock (`stocks`, F6) written as used, at once (the task comes back
 /// open, and no other device can read the turn). Returns the lines written.
 pub fn turn_done(root: &Path, device: &str, task: &Task, stamp: i64, now: i64, stocks: &Stocks) -> Result<Vec<Move>, String> {
-    let lines: Vec<Move> = stocks.mine(task, &task.supplies).iter().filter(|u| !u.quantity.is_zero()).map(|u| Move { id: used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() }).collect();
+    let lines: Vec<Move> = stocks.mine(task, &task.supplies).iter().filter(|u| !u.quantity.is_zero()).map(|u| Move { id: used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() }).collect();
     record(root, device, &lines, &[])?;
     Ok(lines)
 }
@@ -2018,7 +2085,7 @@ pub fn turn_done(root: &Path, device: &str, task: &Task, stamp: i64, now: i64, s
 pub fn turn_used(root: &Path, device: &str, task: &str, stamp: i64, uses: &[Use], now: i64) -> Result<(), String> {
     let moves = read_moves(root, device);
     let latest = latest(&moves.lines);
-    let mut lines: Vec<Move> = merged(uses.to_vec()).into_iter().map(|u| Move { id: used_id(task, &u.id, stamp), at: now, on: Some(stamp), supply: u.id, kind: Kind::Used, quantity: u.quantity, task: task.to_string(), for_row: String::new(), item: String::new(), device: String::new() }).collect();
+    let mut lines: Vec<Move> = merged(uses.to_vec()).into_iter().map(|u| Move { id: used_id(task, &u.id, stamp), at: now, on: Some(stamp), supply: u.id, kind: Kind::Used, quantity: u.quantity, task: task.to_string(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() }).collect();
     for line in latest.values().filter(|m| m.task == task && m.kind == Kind::Used && m.when() == stamp) {
         if !lines.iter().any(|l| l.id == line.id) {
             lines.push(Move { at: now, on: Some(stamp), quantity: Qty::ZERO, device: String::new(), ..line.clone() });
@@ -2040,7 +2107,7 @@ pub fn arrived(root: &Path, device: &str, task: &Task, quantity: Qty, now: i64, 
     if !stocks.restocks(task) {
         return Err("another person's stock".into());
     }
-    let line = Move { id: received_id(&task.uid, &task.resupply, stamp), at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() };
+    let line = Move { id: received_id(&task.uid, &task.resupply, stamp), at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new(), ..Move::default() };
     record(root, device, &[line], &[])
 }
 

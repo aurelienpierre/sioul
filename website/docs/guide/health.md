@@ -82,7 +82,7 @@ From then on:
 - the medicine's line and its boxes' card say what is left, the doses that covers and until which day; a dose's card says "41 left.";
 - the pharmacy errand follows the stock ([Prescriptions](#prescriptions)).
 
-No colour and no countdown: when the count reaches nothing while doses go on, the line says "to count again", nothing more. What is counted is what was planned, not what you swallowed: when it drifts, **Count again…** puts it right. If you fill a pill organiser for the week and keep that as a task that uses the same supply, the tablets are counted twice: use one or the other.
+No colour and no countdown: when the count reaches nothing while doses go on, the line says "to count again", nothing more. What is counted is what was planned, not what you swallowed: when it drifts, **Count again…** puts it right. Changing a medicine's amount or its times, pausing it, or travelling to another time zone never counts the days past again: the new amount counts from the next dose, and the days of a pause take nothing out. If you fill a pill organiser for the week and keep that as a task that uses the same supply, the tablets are counted twice: use one or the other.
 
 ### Show to a doctor or pharmacist {#show-to-a-doctor-or-pharmacist}
 

@@ -343,6 +343,80 @@ fn marked_line_id(key: &str) -> String {
     crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("dose\n{key}"))
 }
 
+/// A medicine's plan as one word: its times and each take's amount, or its
+/// days or hours between two doses, whether it is paused, its last day; and
+/// how its doses leave its stock (`counts`; none: they do not). What
+/// `settle` compares with what this device saw last (`supplies::Plan`): when
+/// it differs, the doses due before that moment never make a new line. The
+/// start of a medicine every few hours is left out, since each take moves it.
+pub fn plan_print(medicine: &Medicine, counts: Option<Counts>) -> String {
+    let schedule = match &medicine.schedule {
+        Schedule::Day { .. } => format!("day\n{}", medicine.takes().iter().map(|t| format!("{}={}", t.time, t.amount.trim())).collect::<Vec<_>>().join("\n")),
+        Schedule::Days { days, time, from } => format!("days\n{days}\n{}\n{from}\n{}", time.trim(), medicine.dose.trim()),
+        Schedule::Hours { hours, .. } => format!("hours\n{hours}\n{}", medicine.dose.trim()),
+    };
+    let counts = match counts {
+        Some(Counts::Due) => "due",
+        Some(Counts::Taken) => "taken",
+        None => "off",
+    };
+    let until = medicine.until.map(|day| day.to_string()).unwrap_or_default();
+    crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("plan\n{}\n{schedule}\npaused={}\nuntil={until}\ncounts={counts}", medicine.id, medicine.paused))
+}
+
+/// From when the doses of `supply`'s medicine may make a new line (Unix
+/// seconds): the latest moment any device read here saw its plan change
+/// (`supplies::Plan::since`); 0 when none did.
+pub fn plan_since(plans: &[supplies::Plan], supply: &str) -> i64 {
+    plans.iter().filter(|p| p.supply == supply).map(|p| p.since).max().unwrap_or(0).max(0)
+}
+
+/// What this device notes of the plan of `supply`'s medicine at `now`, when
+/// it has something new to note (`settle` writes it, `supplies::note_plan`):
+/// the plan is not the one this device saw last. Its moment: the one
+/// another device noted for this same plan after this device last looked
+/// (that device saw the change itself); else now. A device that looks for
+/// the first time notes the plan with no moment of its own (0): nothing
+/// says it changed.
+fn plan_seen(plans: &[supplies::Plan], own: &str, supply: &str, print: &str, now: i64) -> Option<supplies::Plan> {
+    let mine = plans.iter().find(|p| p.device == own && p.supply == supply);
+    if mine.is_some_and(|p| p.print == print) {
+        return None;
+    }
+    let elsewhere = plans.iter().filter(|p| p.device != own && p.supply == supply && p.print == print).map(|p| p.since).max();
+    let since = match (mine, elsewhere) {
+        (None, _) => 0,
+        (Some(mine), Some(seen)) if seen > mine.since => seen,
+        (Some(_), _) => now,
+    };
+    Some(supplies::Plan { supply: supply.to_string(), print: print.to_string(), since, device: own.to_string() })
+}
+
+/// The schedule, the amounts, the pause or the last day of medicines
+/// changed on this device at `now` (`before` and `after`: the health file
+/// around the change): noted at once in this device's own file of movements
+/// for each supply tied to one of them, so that the doses of the new plan
+/// due before `now` never make a line (the days of a pause, the takes added
+/// to past days). `settle` sees such a change by itself at its next run;
+/// this says the exact moment, and catches a pause ended before any run saw
+/// it begin. Nothing to do where there is no health list. Writes this
+/// device's own file of movements alone.
+pub fn plan_changed(root: &Path, device: &str, before: &Health, after: &Health, counts: Option<Counts>, now: i64) -> Result<(), String> {
+    if !root.present_dir() {
+        return Ok(());
+    }
+    let list = List::load(root)?;
+    for supply in list.supplies.iter().filter(|s| !s.medicine.is_empty() && !s.archived) {
+        let print = |health: &Health| health.medicines.iter().find(|m| m.id == supply.medicine).map(|m| plan_print(m, counts));
+        if let (was, Some(is)) = (print(before), print(after))
+            && was.as_deref() != Some(is.as_str())
+        {
+            supplies::note_plan(root, device, &supplies::Plan { supply: supply.id.clone(), print: is, since: now, device: String::new() })?;
+        }
+    }
+    Ok(())
+}
+
 /// A line the doses ask for, and whether an answer read here says it (a
 /// fact, written over any device's line) or only the plan does (written
 /// where there is no line, or over this device's own).
@@ -351,71 +425,147 @@ struct Asked {
     firm: bool,
 }
 
-fn asked(health: &Health, state: &HealthState, records: &DoseRecords, supply: &Supply, counts: Counts, now: &Zoned) -> Vec<Asked> {
+/// The time a dose's key names (`<medicine>@<Unix seconds>`), when it is a dose of `medicine`.
+fn key_time(key: &str, medicine: &str) -> Option<i64> {
+    key.rsplit_once('@').filter(|(id, _)| *id == medicine).and_then(|(_, at)| at.parse::<i64>().ok())
+}
+
+/// What the doses of `supply`'s medicine ask of its lines at `now`, given
+/// the lines as every device has them (`latest`) and the moment its plan
+/// last changed (`since`, `plan_since`). Three rules:
+///
+/// 1. **A line once written follows its own key.** Each dose's line holds
+///    the key it was written for (`Move::dose`) and what its take used then
+///    (`Move::per`). It is read again under that key alone, whatever the
+///    medicine's schedule, amounts, pause or the clock's zone became since:
+///    taken, what its take used, on when it was taken; said not taken, 0;
+///    open, what it used (counted when due) or 0 (counted when taken). So a
+///    dose lowered from two tablets to one, a take moved, a pause ended or a
+///    journey never rewrite the past days.
+/// 2. **Today's line may follow its take.** A take moved during its day
+///    keeps its day and its rank, so its line: the line passes to the new
+///    key when its own is no longer in the schedule, and either nothing
+///    answers the old key or an answer is found under the new one (a mark
+///    carried to the new time).
+/// 3. **A new line** is written only for a dose due after the tie
+///    (`Supply::medicine_since`) and after the plan last changed (`since`),
+///    whose day and rank have no line and whose key no line holds.
+///
+/// A dose whose clock time is nine days old less an hour is final: its
+/// answers are about to be dropped (`doses::KEPT_DAYS`), and reading it then
+/// would take a dose said not taken for one that is open.
+fn asked(health: &Health, state: &HealthState, records: &DoseRecords, supply: &Supply, counts: Counts, latest: &BTreeMap<String, Move>, since: i64, now: &Zoned) -> Vec<Asked> {
     let stamp = now.timestamp().as_second();
-    let oldest = stamp - crate::doses::KEPT_DAYS * 86_400;
-    let (Some(medicine), Some(since)) = (health.medicines.iter().find(|m| m.id == supply.medicine), supply.medicine_since) else { return Vec::new() };
-    let used = |id: String, quantity: Qty, on: i64| Move { id, at: stamp, on: Some(on), supply: supply.id.clone(), kind: Kind::Used, quantity, ..Move::default() };
-    let mut out = Vec::new();
-    if matches!(medicine.schedule, Schedule::Hours { .. }) {
-        // Each take moves the next: only a dose marked taken is a fact.
-        let mine = |key: &str| key.rsplit_once('@').filter(|(id, _)| *id == medicine.id).and_then(|(_, due)| due.parse::<i64>().ok());
-        let keys: BTreeSet<&String> = records.dose.keys().chain(state.taken.keys()).chain(state.not_taken.keys()).collect();
-        for key in keys {
-            let Some(due) = mine(key).filter(|due| *due > since && *due >= oldest && *due <= stamp) else { continue };
-            let line = match crate::doses::answered(key, state, records) {
-                Answered::Taken(given) => used(marked_line_id(key), per_take_of(supply, medicine, None), given.at),
-                _ => used(marked_line_id(key), Qty::ZERO, due),
-            };
-            out.push(Asked { firm: !line.quantity.is_zero(), line });
+    // Final from an hour before its answers may go.
+    let oldest = stamp - crate::doses::KEPT_DAYS * 86_400 + 3600;
+    let Some(tied) = supply.medicine_since else { return Vec::new() };
+    let medicine = health.medicines.iter().find(|m| m.id == supply.medicine);
+    let hourly = medicine.is_some_and(|m| matches!(m.schedule, Schedule::Hours { .. }));
+    let used = |id: &str, quantity: Qty, on: i64, key: &str, per: Qty| Move { id: id.to_string(), at: stamp, on: Some(on), supply: supply.id.clone(), kind: Kind::Used, quantity, dose: key.to_string(), per: Some(per), ..Move::default() };
+    // What a dose's line says, by how its key reads: its quantity, its moment, and whether an answer says so.
+    let read = |key: &str, per: Qty, due: i64, by_marks: bool| -> (Qty, i64, bool) {
+        match (crate::doses::answered(key, state, records), counts) {
+            (Answered::Taken(given), _) => (per, given.at, true),
+            (Answered::Skipped(_), _) => (Qty::ZERO, due, true),
+            (Answered::Open | Answered::Differ(_), Counts::Due) if !by_marks => (per, due, false),
+            (Answered::Open | Answered::Differ(_), _) => (Qty::ZERO, due, false),
         }
-        return out;
+    };
+    let answered_here = |key: &str| matches!(crate::doses::answered(key, state, records), Answered::Taken(_) | Answered::Skipped(_));
+    let lines: Vec<&Move> = latest.values().filter(|m| m.supply == supply.id && m.kind == Kind::Used && key_time(&m.dose, &supply.medicine).is_some()).collect();
+    let held: BTreeSet<&str> = lines.iter().map(|m| m.dose.as_str()).collect();
+    let mut out: Vec<Asked> = Vec::new();
+    let mut passed: BTreeSet<String> = BTreeSet::new();
+
+    // The doses of the schedule as it is now: new lines, and today's line following its take.
+    let mut due_now: BTreeMap<String, i64> = BTreeMap::new();
+    if let Some(medicine) = medicine.filter(|m| !hourly && !m.paused) {
+        let zone = now.time_zone();
+        let today = now.date();
+        let takes = medicine.takes();
+        let (Ok(start), Ok(end), Ok(ahead)) = (now.checked_sub(Span::new().days(crate::doses::KEPT_DAYS + 1)), now.checked_add(Span::new().seconds(1)), now.checked_add(Span::new().days(2))) else { return out };
+        // Every key the schedule holds around today, due or not yet: a line whose key is among them keeps it.
+        let scheduled: BTreeSet<String> = health.doses(&start, &ahead).into_iter().filter(|d| d.medicine == medicine.id).map(|d| d.key).collect();
+        for dose in health.doses(&start, &end).into_iter().filter(|d| d.medicine == medicine.id) {
+            let due = dose.at.timestamp().as_second();
+            due_now.insert(dose.key.clone(), due);
+            if dose.clock() < oldest || held.contains(dose.key.as_str()) {
+                continue;
+            }
+            // Its take, by the clock time its key holds: its day and rank name its line, its amount says what it uses.
+            let Ok(set) = jiff::Timestamp::from_second(dose.clock()).map(|t| t.to_zoned(zone.clone())) else { continue };
+            let clock = format!("{:02}:{:02}", set.hour(), set.minute());
+            let rank = takes.iter().position(|t| t.time == clock).unwrap_or_else(|| takes.iter().filter(|t| t.time < clock).count());
+            let time = matches!(medicine.schedule, Schedule::Day { .. }).then(|| set.time());
+            let id = dose_line_id(&medicine.id, set.date(), rank);
+            let per = per_take_of(supply, medicine, time);
+            let (quantity, on, firm) = read(&dose.key, per, due, false);
+            let line = used(&id, quantity, on, &dose.key, per);
+            match latest.get(&id) {
+                // No line for its day and rank: a new one, for a dose due after the tie and after the plan last changed.
+                None if due > tied && due > since => out.push(Asked { line, firm }),
+                None => {}
+                // A line written before lines held their key: an answer puts it right, and today's follows its dose.
+                Some(there) if there.dose.is_empty() => {
+                    if firm || set.date() == today {
+                        out.push(Asked { line, firm });
+                    }
+                }
+                // Today's take moved in its day: its line follows it.
+                Some(there) if set.date() == today && !scheduled.contains(&there.dose) && (firm || !answered_here(&there.dose)) => {
+                    passed.insert(id);
+                    out.push(Asked { line, firm });
+                }
+                Some(_) => {}
+            }
+        }
     }
-    if medicine.paused {
-        return out;
-    }
-    let zone = now.time_zone();
-    let Ok(start) = now.checked_sub(Span::new().days(crate::doses::KEPT_DAYS + 1)) else { return out };
-    let Ok(end) = now.checked_add(Span::new().seconds(1)) else { return out };
-    let takes = medicine.takes();
-    for dose in health.doses(&start, &end).into_iter().filter(|d| d.medicine == medicine.id) {
-        let due = dose.at.timestamp().as_second();
-        if due <= since || due < oldest {
+
+    // Each line written, under its own key.
+    for line in lines.into_iter().filter(|line| !passed.contains(&line.id)) {
+        if key_time(&line.dose, &supply.medicine).is_none_or(|clock| clock < oldest) {
             continue;
         }
-        // Its take, by the clock time its key holds: its day and rank name its line, its amount says what it uses.
-        let set = dose.key.rsplit_once('@').and_then(|(_, at)| at.parse::<i64>().ok()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map_or_else(|| dose.at.clone(), |t| t.to_zoned(zone.clone()));
-        let clock = format!("{:02}:{:02}", set.hour(), set.minute());
-        let rank = takes.iter().position(|t| t.time == clock).unwrap_or_else(|| takes.iter().filter(|t| t.time < clock).count());
-        let time = matches!(medicine.schedule, Schedule::Day { .. }).then(|| set.time());
-        let id = dose_line_id(&medicine.id, set.date(), rank);
-        let quantity = per_take_of(supply, medicine, time);
-        let (line, firm) = match (crate::doses::answered(&dose.key, state, records), counts) {
-            (Answered::Taken(given), _) => (used(id, quantity, given.at), true),
-            (Answered::Skipped(_), _) => (used(id, Qty::ZERO, due), true),
-            (Answered::Open | Answered::Differ(_), Counts::Due) => (used(id, quantity, due), false),
-            (Answered::Open | Answered::Differ(_), Counts::Taken) => (used(id, Qty::ZERO, due), false),
-        };
-        out.push(Asked { line, firm });
+        let by_marks = line.id == marked_line_id(&line.dose);
+        let per = line.per.or(Some(line.quantity).filter(|q| !q.is_zero())).unwrap_or_else(|| medicine.map_or(Qty::whole(1), |m| per_take_of(supply, m, None)));
+        // Where it fell due: as the schedule has it now when it still does, else as the line says: only an answer moves it.
+        let due = due_now.get(&line.dose).copied().unwrap_or_else(|| line.when());
+        let (quantity, on, firm) = read(&line.dose, per, due, by_marks);
+        out.push(Asked { line: used(&line.id, quantity, on, &line.dose, per), firm });
+    }
+
+    // A medicine every few hours: each take moves the next, so only a dose marked taken is a fact.
+    if let Some(medicine) = medicine.filter(|_| hourly) {
+        let keys: BTreeSet<&String> = records.dose.keys().chain(state.taken.keys()).chain(state.not_taken.keys()).collect();
+        for key in keys {
+            let Some(due) = key_time(key, &medicine.id).filter(|due| *due > tied && *due >= oldest && *due <= stamp) else { continue };
+            if held.contains(key.as_str()) {
+                continue;
+            }
+            let per = per_take_of(supply, medicine, None);
+            let (quantity, on, firm) = read(key, per, due, true);
+            out.push(Asked { firm: firm && !quantity.is_zero(), line: used(&marked_line_id(key), quantity, on, key, per) });
+        }
     }
     out
 }
 
-/// The `used` lines the doses of `supply`'s medicine ask for at `now`, one
-/// per dose of the last nine days (`doses::KEPT_DAYS`) due after the tie was
-/// made (`Supply::medicine_since`), by how each dose reads (`doses::answered`):
+/// The `used` lines the doses of `supply`'s medicine ask for at `now`
+/// (`asked`'s three rules), given the lines every device wrote (`latest`:
+/// `supplies::latest`) and the moment the medicine's plan last changed
+/// (`since`: `plan_since`), by how each dose reads (`doses::answered`):
 ///
 /// - counted when due (`Counts::Due`): open and past its time, what its take
 ///   uses, on its due moment; taken, the same on when it was taken; said not
 ///   taken, 0 (its units come back); answers that differ, as open;
 /// - counted when taken (`Counts::Taken`): taken, what its take uses; else 0;
 /// - a medicine every few hours, by its marks only, either way;
-/// - a medicine paused, past its last day, or tied with no moment: none.
+/// - a medicine paused, past its last day, or tied with no moment: no new line.
 ///
 /// Pure: nothing read but what is given, nothing written. A line at 0 for a
-/// dose that never had one is not written (`settle`).
-pub fn wanted(health: &Health, state: &HealthState, records: &DoseRecords, supply: &Supply, counts: Counts, now: &Zoned) -> Vec<Move> {
-    asked(health, state, records, supply, counts, now).into_iter().map(|a| a.line).collect()
+/// dose that never had one is written only when an answer says so (`settle`).
+pub fn wanted(health: &Health, state: &HealthState, records: &DoseRecords, supply: &Supply, counts: Counts, latest: &BTreeMap<String, Move>, since: i64, now: &Zoned) -> Vec<Move> {
+    asked(health, state, records, supply, counts, latest, since, now).into_iter().map(|a| a.line).collect()
 }
 
 /// The health list at `root` made to say what the doses say (`wanted`), this
@@ -426,11 +576,19 @@ pub fn wanted(health: &Health, state: &HealthState, records: &DoseRecords, suppl
 /// word: that device may hold an answer this one has not read yet, and
 /// writes its own again when it differs; a line an answer asks for is. Run
 /// after each health minute on a computer, at each dose's alarm and
-/// background step on a phone. `counts` none (the preset off): nothing is
-/// written, the stock moves by « Reçu… » and « Recompter… » alone. Returns
-/// the lines written.
+/// background step on a phone.
+///
+/// **A past day is never rewritten** (`asked`): a line follows the key it
+/// was written for, and a medicine's plan that changed (its times, its
+/// amounts, a pause begun or ended, its last day, or whether and how the
+/// doses are counted) is noted here with its moment (`supplies::Plan`, in
+/// this device's own file), before which the new plan's doses make no line.
+///
+/// `counts` none (the preset off): no line is written, the stock moves by
+/// « Reçu… » and « Recompter… » alone; that the doses are not counted is
+/// noted once, so that the days it was off are never taken out when it is
+/// switched on again. Returns the lines written.
 pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, records: &DoseRecords, counts: Option<Counts>, now: &Zoned) -> Result<Vec<Move>, String> {
-    let Some(counts) = counts else { return Ok(Vec::new()) };
     if !health.medicines.iter().any(|m| !m.id.is_empty()) {
         return Ok(Vec::new());
     }
@@ -443,13 +601,14 @@ pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, r
     if tied.is_empty() {
         return Ok(Vec::new());
     }
-    let moves = supplies::read_moves(root, device);
+    let mut moves = supplies::read_moves(root, device);
     if moves.own_unreadable {
         return Err(format!("{}: unreadable", supplies::moves_dir(root).join(supplies::device_file(device)).display()));
     }
     let latest = supplies::latest(&moves.lines);
     let own = supplies::device_file(device);
     let own = own.trim_end_matches(".toml");
+    let stamp = now.timestamp().as_second();
     let mut lines = Vec::new();
     let mut seen = BTreeSet::new();
     for supply in tied {
@@ -457,11 +616,22 @@ pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, r
         if !seen.insert(supply.medicine.as_str()) {
             continue;
         }
-        for Asked { line, firm } in asked(health, state, records, supply, counts, now) {
+        // The plan as it is now, noted when it is not the one this device saw last.
+        if let Some(medicine) = health.medicines.iter().find(|m| m.id == supply.medicine)
+            && let Some(plan) = plan_seen(&moves.plans, own, &supply.id, &plan_print(medicine, counts), stamp)
+        {
+            supplies::note_plan(root, device, &plan)?;
+            moves.plans.retain(|p| !(p.device == own && p.supply == supply.id));
+            moves.plans.push(plan);
+        }
+        let Some(counts) = counts else { continue };
+        for Asked { line, firm } in asked(health, state, records, supply, counts, &latest, plan_since(&moves.plans, &supply.id), now) {
             match latest.get(&line.id) {
-                None if line.quantity.is_zero() => {}
+                // Said not taken before any line: written at 0, so that its day and rank are held under its key.
+                None if line.quantity.is_zero() && !firm => {}
                 None => lines.push(line),
-                Some(there) if there.quantity == line.quantity && (line.quantity.is_zero() || there.when() == line.when()) && there.supply == line.supply => {}
+                // The same word already; a line that would only pass to another key is another device's to pass.
+                Some(there) if there.quantity == line.quantity && (line.quantity.is_zero() || there.when() == line.when()) && there.supply == line.supply && (there.dose == line.dose || there.device != own) => {}
                 Some(there) if firm || there.device == own => lines.push(line),
                 Some(_) => {}
             }

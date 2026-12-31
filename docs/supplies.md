@@ -174,10 +174,23 @@ on = 1798498800         # when the dose fell due; when it was taken, once marked
 supply = "thyrolan-75"
 kind = "used"
 quantity = 1            # 0 once the dose is said not taken
+dose = "thyrolan@1798498800"   # the dose it was written for, by its key: the line is read again under this key alone
+per = 1                 # what its take used when the line was written: what it goes back to
 ```
 
+The same file holds what this device last saw of each tied medicine's plan, one table a supply (`supplies::Plan`, 31 December 2026):
+
+```toml
+[[plan]]
+supply = "thyrolan-75"
+print = "0c2d…"         # the medicine's times and amounts, its pause, its last day and how its doses are counted, as one word
+since = 1798460000      # when this device saw the plan become so; 0: as far back as it knows
+```
+
+`dose`, `per` and `[[plan]]` are written in the health list alone. The plain list's lines never hold them, and a reader that does not know them passes them over (`move_of` reads the keys it knows; `record` keeps every other table of the file).
+
 - **What a take uses** (`healthsupplies::per_take_of`): **Per take** when said; else the number the take's amount starts with, when the word after it is the supply's unit, plural and case aside, or when no word follows ("2 tablets" is 2, "½ tablet" a half, "1/2" and "1,5" read too); else 1 ("75 µg" is a strength). Takes of one medicine may differ: each dose uses its own take's.
-- **By how each dose reads** (`healthsupplies::wanted`, pure; `doses::answered`), for the doses of the last nine days (`doses::KEPT_DAYS`) due after the tie was made (`medicine_since`):
+- **By how each dose reads** (`healthsupplies::wanted`, pure; `doses::answered`), for the doses of the last nine days (`doses::KEPT_DAYS`) due after the tie was made (`medicine_since`), each line under the key it was written for (below, "A past day is never rewritten"):
 
     | The dose | Counted when due (as shipped) | Counted when taken |
     |---|---|---|
@@ -190,9 +203,14 @@ quantity = 1            # 0 once the dose is said not taken
     | a medicine taken every few hours | by its marks only, either way: each take moves the next, so only a dose marked taken is a fact; the card says "goes down at each take marked" | |
 
 - **The id never names the dose's time**: a take moved from 08:00 to 09:00 during its day keeps its day and rank, and counts once (`dose_line_id`). For a medicine every few hours the id is made from the dose's key.
-- **Made to agree, on every device** (`healthsupplies::settle`): after each health minute on a computer, at each dose's alarm and background step on a phone, the device writes in its own file what is missing or differs; two devices write the same id, and the latest `at` wins, so one line counts. A line that only the plan asks for (its dose not answered as far as read here) is never written over another device's line: that device may hold an answer this one has not read yet. A line an answer asks for is. A line at 0 for a dose that never had one is not written.
-- **Lines older than nine days are final**: an answer changed after that moves nothing; **Count again…** does. A schedule changed never rewrites past days. A count made after a dose already holds it (`stock_of` reads by `on`).
-- **Which way it counts** is the parameter `counts` of the preset K.7 (`due` or `taken`: [rules.md](rules.md#the-medicines-stock-and-errands)). The preset off, nothing is written: the stock moves by "Received…" and "Count again…" alone. A list that does not read, or this device's own file of movements unreadable: nothing is written.
+- **A past day is never rewritten** (`healthsupplies::asked`, 31 December 2026). Three rules:
+    1. *A line once written follows its own key.* It is read again under the key it holds (`dose`), with what its take used then (`per`), whatever the medicine's schedule, its amounts, its pause or the clock's zone became since. Two tablets lowered to one, a take moved, a journey to another time zone: the past days' lines stay.
+    2. *Today's line may follow its take.* A take moved during its day passes its line to the new key, when the old key is no longer in the schedule and either nothing answers it or an answer is found under the new key (a mark carried to the new time). A line that would only change its key, the facts the same, is passed by the device that wrote it alone, so that two devices with two schedules never pass it to and fro.
+    3. *A new line* is written only for a dose due after the tie (`medicine_since`) and after the medicine's plan last changed, whose day and rank have no line and whose key no line holds. So a take added does not take the past days' evenings out, and a pause ended does not take the paused days out.
+- **When the plan last changed** (`supplies::Plan`, `healthsupplies::plan_print`, `plan_since`): each device keeps in its own file of movements the plan it last saw for each tied supply and the moment it saw it change. `settle` notes it when the plan it reads is not the one it noted (the times, each take's amount, a pause begun or ended, the last day, whether and how the doses are counted); the form's save says the exact moment (`healthsupplies::plan_changed`, which also catches a pause ended before any run saw it begin). The moment that counts is the latest any device noted. A device that receives the change later takes the moment the other device noted for that same plan. A device whose health file is still the old one notes nothing, so two devices never move the moment to and fro.
+- **Made to agree, on every device** (`healthsupplies::settle`): after each health minute on a computer, at each dose's alarm and background step on a phone, the device writes in its own file what is missing or differs; two devices write the same id, and the latest `at` wins, so one line counts. A line that only the plan asks for (its dose not answered as far as read here) is never written over another device's line: that device may hold an answer this one has not read yet. A line an answer asks for is. A dose said not taken before it had any line gets its line at 0, so that its day and rank are held under its key; an open dose that would be at 0 gets none.
+- **Lines nine days old are final**, from an hour before their dose's clock time is nine days old: its answers are dropped then (`doses::KEPT_DAYS`, by the key's time), and a dose said not taken would read as open (a take its meal had moved later was taken out again that way). An answer changed after that moves nothing; **Count again…** does. A count made after a dose already holds it (`stock_of` reads by `on`).
+- **Which way it counts** is the parameter `counts` of the preset K.7 (`due` or `taken`: [rules.md](rules.md#the-medicines-stock-and-errands)). The preset off, no line is written: the stock moves by "Received…" and "Count again…" alone; this device notes once, as a plan, that the doses are not counted, so that the days it was off are never taken out when it is switched on again. A list that does not read, or this device's own file of movements unreadable: nothing is written.
 - **It writes the health list alone**: `health.toml`, the doses' marks, their records, their reminders and the moves taken back are read, never written, by anything here (`frozen_tests::the_new_parts_never_write_the_dose_files`, bytes compared, and a scan of the sources for their writers' names).
 - **A pill organiser filled for the week**, kept as a task that uses the supply, would count twice with this: once by the task, once by the doses. Use one or the other.
 
