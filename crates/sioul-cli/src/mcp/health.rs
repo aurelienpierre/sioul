@@ -10,21 +10,35 @@
 //! (`reach::GATES`), so that closed, the tool is not listed and a call is
 //! refused before it runs, saying why (`access::own_health_refusal`).
 //!
-//! Read-only: nothing here writes the health file or a day's change, and
-//! nothing is copied aside when a file does not read (the window does that,
-//! and says it). The doses taken are not given: they wait for the dose
-//! sync's redesign (the owner's decision of 13 December 2026). Neither is an
+//! `health` is read-only: it writes neither the health file nor a day's
+//! change, and nothing is copied aside when a file does not read (the window
+//! does that, and says it). The doses taken are not given: they wait for the
+//! dose sync's redesign (the owner's decision of 13 December 2026). Neither is an
 //! every-few-hours medicine's next dose (`Schedule::Hours`'s `from`): each
 //! dose marked off time moves it (`Health::taken_at`), and a move made on
 //! another device reaches this file only once a window here mends it, so it
 //! is dose data that could say a dose comes too early (review B2).
+//!
+//! What a medicine says besides its times (the medicines' redesign of 30
+//! December 2026; docs/health.md, "Medicines"): how often a dose not marked
+//! is reminded again, whether it needs a prescription to be bought, the days
+//! of stock to keep ahead, its takes tied to a meal
+//! (`medicine_extras::Extras`, `health-medicines.toml`); its stock, from its
+//! supply in the health list (`healthsupplies`); and today's doses of the
+//! medicines taken at set times, each with the moment it falls due, the time
+//! on the clock its meal moved it from, and when it was first reminded, never
+//! whether it was taken. `update_medicine` writes the settings of
+//! `health-medicines.toml` alone, only when the person asked, said in the
+//! window with Undo: no tool here writes `health.toml`, `health-state.toml`,
+//! `health-doses.toml`, `health-reminders.toml` nor `health-back.toml`.
 
 use super::access;
 use super::tools::{Answer, Args};
 use crate::{Session, one_line};
 use serde_json::{Value, json};
-use sioul_core::health::{Health, Schedule};
-use sioul_core::needs::{Block, Days};
+use sioul_core::health::{Health, Medicine, Schedule};
+use sioul_core::medicine_extras::{self, Extras, TakeEdit};
+use sioul_core::needs::{Block, Days, Needs};
 
 /// The person's own health is open to agents, or the tool refuses, saying
 /// why: closed in Settings ▸ AI agents, or kept closed because their list of
@@ -63,9 +77,272 @@ fn block_words(block: &Block, usual: &str) -> String {
 /// lines in short; and each day's changes to meals, naps and nights.
 pub fn health(s: &Session, _args: &Args) -> Result<Answer, String> {
     open(s)?;
-    let health = Health::read(&Health::default_path()).map_err(|_| "The person's health file could not be read on this computer: their Health page says why. Nothing was read or changed.".to_string())?;
+    let health = Health::read(&Health::default_path()).map_err(|_| UNREAD.to_string())?;
     let days = crate::files::read_to_string(Days::default_path()).ok().and_then(|text| toml::from_str::<Days>(&text).ok()).unwrap_or_default();
-    Ok(answer_of(&kept_by_features(health, &s.config), &days))
+    let now = sioul_core::zone::now();
+    // The medicines' settings and the days' meals attached, as the window's own reader attaches
+    // them: a take tied to a meal then falls due by its meal (`Health::doses`).
+    let health = kept_by_features(health, &s.config);
+    let needs = health.needs.clone();
+    let health = health.with_meals(Extras::load_here(), || sioul_core::dosemeals::laid_around(&needs, &days, &|date| held_on(date, &now), &sioul_core::needs::ChainRules::of(&s.config), &now));
+    let mut answer = answer_of(&health, &days);
+    stocks_into(s, &health, &now, &mut answer);
+    doses_into(&health, &now, &mut answer);
+    Ok(answer)
+}
+
+/// What every tool here says when the health file does not read.
+const UNREAD: &str = "The person's health file could not be read on this computer: their Health page says why. Nothing was read or changed.";
+
+/// A moment as the person's clock says it: "2026-12-30T08:00".
+fn clock_said(at: &jiff::Zoned) -> String {
+    at.strftime("%Y-%m-%dT%H:%M").to_string()
+}
+
+/// Each medicine's stock, from its supply in the health list of supplies
+/// (`healthsupplies::shown`): `supply` (its address) and `stock`, in the
+/// medicine's data, and a line of words. A medicine without a supply tied
+/// says neither; a list that does not read says nothing, as one not there.
+fn stocks_into(s: &Session, health: &Health, now: &jiff::Zoned, answer: &mut Answer) {
+    use sioul_core::healthsupplies;
+    let root = healthsupplies::default_root();
+    let Ok(shelves) = healthsupplies::Shelves::load(None, Some(&root)) else { return };
+    if health.medicines.iter().all(|m| shelves.of_medicine(&m.id).is_none()) {
+        return;
+    }
+    let device = sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id;
+    let latest = sioul_core::supplies::latest(&sioul_core::supplies::read_moves(&root, &device).lines);
+    let mut lines = Vec::new();
+    for (at, medicine) in health.medicines.iter().enumerate() {
+        let Some(supply) = shelves.of_medicine(&medicine.id) else { continue };
+        let shown = healthsupplies::shown(health, supply, &latest, now, &s.tr);
+        let uri = sioul_core::links::supply_uri(&supply.id);
+        let left = &shown.left;
+        let stock = json!({
+            "units": left.units, "unit": supply.unit, "full_boxes": left.full, "loose": left.loose, "expired_boxes": left.expired,
+            "doses": left.doses, "until": left.until, "about": left.about, "recount": left.recount, "paused": left.paused, "by_marks": left.by_marks,
+            "per_take": left.per_take, "words": shown.words,
+        });
+        lines.push(format!("Stock of {}: {}  <{uri}>", one_line(&medicine.name), one_line(&shown.words)));
+        if let Some(data) = answer.data.get_mut("medicine").and_then(|m| m.get_mut(at)).and_then(Value::as_object_mut) {
+            data.insert("supply".into(), json!(uri));
+            data.insert("stock".into(), stock);
+        }
+    }
+    if !lines.is_empty() {
+        answer.text = format!("{}\n{}", answer.text, lines.join("\n"));
+    }
+}
+
+/// Today's doses of the medicines taken at set times or every few days
+/// (`doses_today`): `at`, the moment each falls due; `set`, its take's time
+/// on the clock when its meal moved it (else null); `meal`, the meal it
+/// follows; `reminded_at`, when its first reminder was shown on a device read
+/// here (`dose_repeats::first_shown`), given whether or not the dose was
+/// answered since, so that it never says whether it was taken. An
+/// every-few-hours medicine's doses are never given (review B2). Read only:
+/// the doses' state is read, never written, and one that does not read gives
+/// no reminder's time.
+fn doses_into(health: &Health, now: &jiff::Zoned, answer: &mut Answer) {
+    let zone = now.time_zone().clone();
+    let (Ok(start), Some(end)) = (now.date().to_zoned(zone.clone()), now.date().tomorrow().ok().and_then(|d| d.to_zoned(zone.clone()).ok())) else { return };
+    let state = sioul_core::health::HealthState::read(&sioul_core::health::HealthState::default_path()).unwrap_or_default();
+    let reminders = sioul_core::dose_reminders::DoseReminders::read(&sioul_core::dose_reminders::DoseReminders::default_path()).ok();
+    let timed = |id: &str| health.medicines.iter().any(|m| m.id == id && !matches!(m.schedule, Schedule::Hours { .. }));
+    let at_clock = |stamp: i64| jiff::Timestamp::from_second(stamp).ok().map(|t| clock_said(&t.to_zoned(zone.clone())));
+    let mut doses = Vec::new();
+    let mut said = Vec::new();
+    for dose in health.doses(&start, &end).into_iter().filter(|d| timed(&d.medicine)) {
+        let meal = dose.meal.as_ref().map(|m| json!({ "meal": m.key, "name": m.name, "when": m.when, "minutes": m.minutes, "off": m.off }));
+        let reminded = sioul_core::dose_repeats::first_shown(&dose.key, &state, reminders.as_ref()).and_then(at_clock);
+        let mut words = format!("{} {}", one_line(&dose.name), dose.at.strftime("%H:%M"));
+        if let (Some(set), Some(m)) = (dose.set.and_then(at_clock), &dose.meal) {
+            words.push_str(&format!(" ({} its meal, set for {})", m.when, &set[set.len().saturating_sub(5)..]));
+        }
+        if let Some(first) = &reminded {
+            words.push_str(&format!(", reminded at {}", &first[first.len().saturating_sub(5)..]));
+        }
+        said.push(words);
+        doses.push(json!({ "medicine": dose.medicine, "amount": dose.dose, "at": clock_said(&dose.at), "set": dose.set.and_then(at_clock), "meal": meal, "reminded_at": reminded }));
+    }
+    if !said.is_empty() {
+        answer.text = format!("{}\nDoses today (when each falls due; whether one was taken is not given): {}", answer.text, said.join("; "));
+    }
+    if let Some(data) = answer.data.as_object_mut() {
+        data.insert("doses_today".into(), json!(doses));
+    }
+}
+
+/// What one medicine says besides its times, as `health` gives it in the
+/// medicine's data and `update_medicine` writes it: `repeat` (the minutes
+/// between two reminders of a dose not marked: 0, 15 or 30) and whether that
+/// is its own (`repeat_said`) or every medicine's; `needs_prescription` and
+/// whether that is the person's word (`needs_prescription_said`) or read from
+/// its prescription; `ahead_days`; and `takes`, each take's time with the
+/// meal it follows (`meal`: the meal's key, meal:1, as `now` gives it, or ""
+/// for a take at its time on the clock), `name`, `when` (before, with,
+/// after) and `minutes`. A tie whose meal is no longer in the settings keeps
+/// the meal's own name in `meal` and says `meal_gone`; `takes_adrift` are the
+/// ties to a time the medicine is no longer taken at.
+fn extras_of(medicine: &Medicine, extras: &Extras, needs: &Needs) -> serde_json::Map<String, Value> {
+    let ids = needs.meal_ids();
+    let own = extras.medicine.get(&medicine.id);
+    let takes: Vec<Value> = medicine_extras::take_times(medicine)
+        .into_iter()
+        .map(|time| match own.and_then(|e| e.take.get(&time)) {
+            Some(tie) => match ids.iter().position(|id| *id == tie.meal) {
+                Some(at) => json!({ "time": time, "meal": format!("meal:{at}"), "name": needs.meals.get(at).map(|b| b.name.clone()).unwrap_or_default(), "when": tie.when, "minutes": tie.minutes }),
+                None => json!({ "time": time, "meal": tie.meal, "name": "", "when": tie.when, "minutes": tie.minutes, "meal_gone": true }),
+            },
+            None => json!({ "time": time, "meal": "", "name": "", "when": "", "minutes": 0 }),
+        })
+        .collect();
+    let mut out = serde_json::Map::new();
+    for (key, value) in [
+        ("repeat", json!(extras.repeat_of(&medicine.id))),
+        ("repeat_said", json!(own.is_some_and(|e| e.repeat.is_some()))),
+        ("needs_prescription", json!(extras.needs_prescription(medicine))),
+        ("needs_prescription_said", json!(extras.needs_prescription_said(&medicine.id))),
+        ("ahead_days", json!(extras.ahead_days(&medicine.id))),
+        ("takes", json!(takes)),
+        ("takes_adrift", json!(extras.ties_adrift(medicine))),
+    ] {
+        out.insert(key.into(), value);
+    }
+    out
+}
+
+/// The minutes between two reminders, given: 0 (never again), 15 or 30.
+fn repeat_given(value: &Value) -> Result<u32, String> {
+    match value.as_u64() {
+        Some(minutes @ (0 | 15 | 30)) => Ok(minutes as u32),
+        _ => Err("“repeat” is the minutes between two reminders of a dose not marked: 15, 30, or 0 for never again. Nothing was changed.".into()),
+    }
+}
+
+/// The ties of `update_medicine`'s `takes`, set over the medicine's own:
+/// each take given by its `time` replaces that take's tie (`meal` "" unties
+/// it), the takes not named keep theirs. `meal` is the meal's key (meal:1),
+/// or, for a tie whose meal is gone from the settings, the name it reads
+/// with. A tie this version cannot follow, given back as it reads, is left
+/// as it is (`Extras::apply` keeps it).
+fn takes_given(s: &Session, value: &Value, medicine: &Medicine, extras: &Extras, needs: &Needs) -> Result<Vec<TakeEdit>, String> {
+    let wrong = || "“takes” is a list of {time, meal, when, minutes}: a take's time (08:00), the meal's key (meal:1; \"\" for none), before, with or after, and the minutes. Nothing was changed.".to_string();
+    let ids = needs.meal_ids();
+    let times = medicine_extras::take_times(medicine);
+    let own = extras.medicine.get(&medicine.id);
+    // What it has now, for the takes still there, in a way this version follows.
+    let mut ties: std::collections::BTreeMap<String, TakeEdit> =
+        own.into_iter().flat_map(|e| e.take.iter()).filter(|(time, tie)| tie.known() && times.contains(time)).map(|(time, tie)| (time.clone(), TakeEdit { time: time.clone(), meal: tie.meal.clone(), when: tie.when.clone(), minutes: Some(tie.minutes) })).collect();
+    for take in value.as_array().ok_or_else(wrong)? {
+        let map = take.as_object().ok_or_else(wrong)?;
+        if let Some(unknown) = map.keys().find(|k| !["time", "meal", "when", "minutes", "name", "meal_gone"].contains(&k.as_str())) {
+            return Err(format!("A take takes no “{}”; it takes: time, meal, when, minutes. Nothing was changed.", one_line(unknown)));
+        }
+        let text = |key: &str| -> Result<String, String> {
+            match map.get(key) {
+                None | Some(Value::Null) => Ok(String::new()),
+                Some(Value::String(t)) => Ok(one_line(t).trim().to_string()),
+                _ => Err(wrong()),
+            }
+        };
+        let typed = text("time")?;
+        let (meal, when) = (text("meal")?, text("when")?);
+        // Every few hours: each dose follows the last one taken, never a meal.
+        if matches!(medicine.schedule, Schedule::Hours { .. }) && !meal.is_empty() {
+            return Err(format!("{} Nothing was changed.", medicine_extras::Refused::Hours.said(&s.tr)));
+        }
+        let time = sioul_core::health::hhmm(&typed).filter(|t| times.contains(t)).ok_or_else(|| format!("“{}” is not a time this medicine is taken at: health gives its takes. Nothing was changed.", one_line(&typed)))?;
+        let was = own.and_then(|e| e.take.get(&time));
+        if meal.is_empty() || was.is_some_and(|was| !was.known() && was.when == when) {
+            ties.remove(&time);
+            continue;
+        }
+        let meal = match meal.strip_prefix("meal:").and_then(|at| at.parse::<usize>().ok()) {
+            Some(at) => ids.get(at).cloned().ok_or("“meal” is a usual meal's key, as `now` and `health` give it: meal:0, meal:1… Nothing was changed.")?,
+            // The name a tie to a meal gone reads with: kept while it is the same tie.
+            None if was.is_some_and(|was| was.meal == meal) => meal,
+            None => return Err("“meal” is a usual meal's key, as `now` and `health` give it: meal:0, meal:1… Nothing was changed.".into()),
+        };
+        let minutes = match map.get("minutes") {
+            None | Some(Value::Null) => None,
+            Some(given) => Some(given.as_u64().filter(|m| *m <= u64::from(medicine_extras::MINUTES_MOST)).ok_or_else(|| format!("“minutes” is 0 to {}. Nothing was changed.", medicine_extras::MINUTES_MOST))? as u32),
+        };
+        ties.insert(time.clone(), TakeEdit { time, meal, when, minutes });
+    }
+    Ok(ties.into_values().collect())
+}
+
+/// `update_medicine`: what a medicine says besides its times, the fields
+/// given alone (`repeat`, `needs_prescription`, `ahead_days`, `takes`); with
+/// no `id`, `repeat` alone, for every medicine that says none of its own.
+/// Written in `health-medicines.toml` and nowhere else (`Extras::change_in`):
+/// never the health file, whose medicines, times and amounts stay closed to
+/// agents' writing, nor the doses' files. Only when the person asked; said in
+/// the window with Undo.
+pub fn update_medicine(s: &Session, args: &Args) -> Result<Answer, String> {
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("A medicine's settings are changed only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    open(s)?;
+    if !sioul_core::features::on(&s.config, sioul_core::features::Feature::Health) {
+        return Err("Health is switched off (Settings ▸ Features): no medicine is kept. Nothing was changed.".into());
+    }
+    let health = Health::read(&Health::default_path()).map_err(|_| UNREAD.to_string())?;
+    let path = Extras::default_path();
+    let refused = |why: medicine_extras::Refused| format!("{} Nothing was changed.", why.said(&s.tr));
+    let id = args.text("id")?.map(|id| id.trim().to_string()).filter(|id| !id.is_empty());
+    let Some(id) = id else {
+        // No medicine named: the minutes for every medicine that says none of its own.
+        if let Some(other) = ["needs_prescription", "ahead_days", "takes"].into_iter().find(|name| args.has(name)) {
+            return Err(format!("“{other}” is one medicine's: name it by “id”, as health gives it. Nothing was changed."));
+        }
+        let minutes = repeat_given(args.raw("repeat").ok_or("Give “id”, the medicine's, or “repeat” alone for every medicine that says none of its own. Nothing was changed.")?)?;
+        let said = super::settings::change_and_say(
+            &path,
+            || {
+                Extras::change_in(&path, None, |all| {
+                    all.set_repeat(minutes);
+                    Ok(())
+                })
+                .map_err(refused)
+            },
+            |_| s.say("agent-dose-repeat-set", &[]),
+        )?;
+        return Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "repeat": Extras::load(&path).repeat_usual(), "changed": said.is_some() }) });
+    };
+    let medicine = health.medicines.iter().find(|m| m.id == id).ok_or_else(|| format!("No medicine has the id “{}”: health gives them. Nothing was changed.", one_line(&id)))?;
+    let mut edit = medicine_extras::Edit::default();
+    // Null: as the other medicines.
+    if args.null_given("repeat") {
+        edit.repeat = Some(None);
+    } else if let Some(value) = args.raw("repeat") {
+        edit.repeat = Some(Some(repeat_given(value)?));
+    }
+    // Null: unsaid again, read from whether a prescription is tied to it.
+    if args.null_given("needs_prescription") {
+        edit.needs_prescription = Some(None);
+    } else if args.has("needs_prescription") {
+        edit.needs_prescription = Some(Some(args.flag("needs_prescription")?));
+    }
+    // Null: none, as 0.
+    if args.null_given("ahead_days") {
+        edit.ahead_days = Some(0);
+    } else if args.has("ahead_days") {
+        edit.ahead_days = Some(args.number("ahead_days", 0, 0, i64::from(medicine_extras::AHEAD_MOST))? as u32);
+    }
+    if let Some(value) = args.raw("takes") {
+        edit.takes = Some(takes_given(s, value, medicine, &Extras::load(&path), &health.needs)?);
+    }
+    if edit == medicine_extras::Edit::default() {
+        return Err("Give at least one of repeat, needs_prescription, ahead_days and takes. Nothing was changed.".into());
+    }
+    let meals = health.needs.meal_ids();
+    let said = super::settings::change_and_say(&path, || Extras::change_in(&path, None, |all| all.apply(medicine, &edit, &meals)).map_err(refused), |_| s.say("agent-medicine-set", &[("name", one_line(&medicine.name))]))?;
+    let mut data = extras_of(medicine, &Extras::load(&path), &health.needs);
+    data.insert("id".into(), json!(id));
+    data.insert("changed".into(), json!(said.is_some()));
+    Ok(Answer { text: super::settings::told(said), data: Value::Object(data) })
 }
 
 /// What `say_now` says of a meal, a nap or the night (health in the plan,
@@ -118,7 +395,12 @@ fn waking_said(s: &Session, at: &jiff::Zoned) -> String {
 
 /// Today's events with their margins, from yesterday to tomorrow night, as the window holds them.
 fn held_today(now: &jiff::Zoned) -> Vec<(i64, i64)> {
-    let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
+    held_on(now.date(), now)
+}
+
+/// The events of `date` with their margins, from the day before to the night after: what that day's meals move past.
+fn held_on(date: jiff::civil::Date, now: &jiff::Zoned) -> Vec<(i64, i64)> {
+    let midnight = date.to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
     sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0)
 }
 
@@ -452,9 +734,17 @@ fn answer_of(health: &Health, days: &Days) -> Answer {
             schedule.remove("from");
         }
     }
+    // What each medicine says besides its times (`health-medicines.toml`, attached to `health`).
+    for (at, medicine) in health.medicines.iter().enumerate() {
+        if let Some(data) = data.get_mut("medicine").and_then(|m| m.get_mut(at)).and_then(Value::as_object_mut) {
+            data.extend(extras_of(medicine, &health.extras, &health.needs));
+        }
+    }
     let changed: serde_json::Map<String, Value> = days.0.iter().map(|(day, blocks)| (day.to_string(), serde_json::to_value(blocks).unwrap_or(Value::Null))).collect();
     if let Some(object) = data.as_object_mut() {
         object.insert("days".into(), Value::Object(changed));
+        // The minutes between two reminders of a dose not marked, for every medicine that says none of its own.
+        object.insert("repeat".into(), json!(health.extras.repeat_usual()));
     }
     Answer { text: lines.join("\n"), data }
 }

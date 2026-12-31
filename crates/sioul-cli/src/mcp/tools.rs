@@ -992,7 +992,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "health",
         title: "Health",
-        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Every field is in the data but two that the dose marks move: the doses taken, and an every-few-hours medicine's next dose (its schedule says how many hours, never from when); both wait for a redesign of how devices share them. Listed only while the person opens their own health to agents (Settings ▸ AI agents, “Your own health”). Read-only: nothing is changed.",
+        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Each medicine also says what update_medicine writes: `repeat` (the minutes between two reminders of a dose not marked: 15, 30, or 0 for never again; `repeat_said`: its own, or every medicine's, which the top `repeat` gives), `needs_prescription` (`needs_prescription_said`: the person's word, or read from its prescription), `ahead_days` (days of stock to keep at home), and `takes`: each take's time with the meal it follows (`meal`, the meal's key, meal:1, \"\" for none; `name`; `when`: before, with, after; `minutes`). A medicine whose boxes are counted says `supply` (its address: get_supply reads its boxes) and `stock`: `units` left, `full_boxes` and `loose` units, `doses` covered and `until` which day, `about` (every few hours: roughly), `recount` (reckoned at nothing while its doses go on: to count again), `paused`, `expired_boxes`, `per_take`, and `words`, as its card says it. `doses_today`: today's doses of the medicines taken at set times, each with `at` (when it falls due: a take tied to a meal follows that meal as the day has it), `set` (its time on the clock, when its meal moved it), `meal`, and `reminded_at` (when it was first reminded). Every field is in the data but two that the dose marks move: the doses taken (a dose reminded says nothing of whether it was taken: never say one was or was not), and an every-few-hours medicine's next dose (its schedule says how many hours, never from when; none of its doses is in `doses_today`); both wait for a redesign of how devices share them. Listed only while the person opens their own health to agents (Settings ▸ AI agents, “Your own health”). Read-only: nothing is changed.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1062,7 +1062,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "supplies",
         title: "Supplies",
-        description: "What the person keeps a stock of (stamps, envelopes, cards printed by hand, cat food), each by its address (sioul:supply/…): its name and unit, how many there are, what open tasks plan to use, what is free, whether it runs low or none is free, its nearest expiry, its project. Archived ones only with archived. get_supply gives one supply's every field, its lots and movements. A supply follows its project; in none, as things outside projects do. Read-only.",
+        description: "What the person keeps a stock of (stamps, envelopes, cards printed by hand, cat food), each by its address (sioul:supply/…): its name and unit, how many there are, what open tasks plan to use, what is free, whether it runs low or none is free, its nearest expiry, its project. Archived ones only with archived. get_supply gives one supply's every field, its lots and movements. A supply follows its project; in none, as things outside projects do. A medicine's boxes are supplies too (`health` true): given only while the person's own health is open to you. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1072,7 +1072,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_supply",
         title: "One supply, every field",
-        description: "One supply by its address (sioul:supply/…) or id: the essential, and in `fields`, by the `groups` asked for, every field, as update_supply takes them back; then its stock, what is planned and free, its lots as they stand and its movements. Read-only.",
+        description: "One supply by its address (sioul:supply/…) or id: the essential, and in `fields`, by the `groups` asked for, every field, as update_supply takes them back; then its stock, what is planned and free, its lots as they stand and its movements. A medicine's supply (`health` true) gives each box as a lot with its `serial` and `full`; health says the doses left. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1529,6 +1529,34 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: gestures::update_gestures,
+    },
+    // What a medicine says besides its times (docs/health.md, "Medicines"): the person's own health.
+    Tool {
+        name: "update_medicine",
+        title: "Change a medicine's settings",
+        description: "Changes what one medicine says besides its times, the fields given alone, as its form on the Health page does: `repeat` (how often a dose not marked is reminded again: 15 or 30 minutes, 0 for never again, null for as the other medicines), `needs_prescription` (whether it takes a prescription to buy it; null: read from whether a prescription is tied to it), `ahead_days` (days of stock to keep at home, for a medicine bought without prescription) and `takes` (a take tied to a meal falls due by that meal as each day has it, and keeps its time on the clock for a day without it: each take named by its `time` gets its `meal`, a usual meal's key as health gives it, `when`: before, with or after, and `minutes` before the meal starts or after it ends; `meal` \"\" unties it; the takes not named keep theirs). With no `id`: `repeat` alone, for every medicine that says none of its own. It changes these settings and nothing else: a medicine's name, amounts, times and prescription, and every dose and its mark, are never changed by agents. Sioul gives no medical advice: write what the person's leaflet or prescription says, as they say it. Said with Undo. ONLY when the person asked you to, never on your own. The person's own health only, while open to you.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "id": { "type": "string", "description": "The medicine's id, as health gives it. Left out: `repeat` alone, for every medicine that says none of its own." },
+                    "repeat": { "type": ["integer", "null"], "enum": [0, 15, 30, null], "description": "Minutes between two reminders of a dose not marked: 15, 30, or 0 for never again; null: as the other medicines." },
+                    "needs_prescription": { "type": ["boolean", "null"], "description": "Whether it takes a prescription to buy it; null: unsaid again." },
+                    "ahead_days": { "type": ["integer", "null"], "description": "Days of stock to keep at home beyond the errand's own, 0 to 365; read for a medicine bought without prescription." },
+                    "takes": { "type": "array", "description": "The takes whose tie changes, each by its time.", "items": { "type": "object", "properties": {
+                        "time": { "type": "string", "description": "The take's time, as health gives it: 08:00." },
+                        "meal": { "type": "string", "description": "The usual meal's key: meal:0, meal:1…; \"\" for a take at its time on the clock." },
+                        "when": { "type": "string", "enum": ["before", "with", "after"], "description": "Before the meal starts, when it starts, or after it ends." },
+                        "minutes": { "type": "integer", "description": "For before and after, 0 to 360: 30 before when left out, 0 after." }
+                    }, "required": ["time"] } },
+                    "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }
+                }),
+                &[],
+            )
+        },
+        run: health::update_medicine,
     },
     // The readings of the body's charge a watch's service gave (docs/health.md, « Your watch's readings »): the person's own health.
     Tool {
@@ -2469,20 +2497,20 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             let mut properties = json!({
                     "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." },
-                    "from": { "type": "string", "description": "The sender: me/home (the default), me/work, or a person's id and place." },
+                    "from": { "type": "string", "description": "As draft_letter takes it." },
                     "subject": { "type": "string" },
-                    "opening": { "type": "string", "description": "The greeting, as \"Madame, Monsieur,\"; never guessed from a name." },
+                    "opening": { "type": "string", "description": "As draft_letter takes it." },
                     "closing": { "type": "string", "description": "The closing formula." },
-                    "body": { "type": "string", "description": "The body in Markdown: paragraphs, emphasis, lists, quotations. Placeholders {to.name}, {to.attention}, {from.name}, {place}, {date}, {subject}, {our_ref}, {your_ref}." },
-                    "date": { "type": "string", "description": "The letter's date, as 2026-12-12; today's at each render otherwise." },
-                    "place": { "type": "string", "description": "The place on the date line; the city of the sender's place otherwise." },
+                    "body": { "type": "string", "description": "As draft_letter takes it." },
+                    "date": { "type": "string", "description": "As draft_letter takes it." },
+                    "place": { "type": "string", "description": "As draft_letter takes it." },
                     "our_ref": { "type": "string" },
                     "your_ref": { "type": "string" },
-                    "signature": { "type": "string", "description": "The printed name under the signature, on one or two lines." },
+                    "signature": { "type": "string", "description": "As draft_letter takes it." },
                     "enclosures": { "type": "array", "items": { "type": "string" } },
                     "cc": { "type": "array", "items": { "type": "string" } },
                     "ps": { "type": "string" },
-                    "registered": { "type": ["boolean", "string"], "description": "true prints the format's registered-mail mention; a text prints that text." },
+                    "registered": { "type": ["boolean", "string"], "description": "As draft_letter takes it." },
                     "format": { "type": "string", "enum": ["fr", "us", "us-modified"] },
                     "language": { "type": "string", "enum": ["fr", "en"] },
                     "envelope": { "type": "string", "description": "As draft_letter takes it." },
@@ -2554,7 +2582,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_supply",
         title: "Add a supply",
-        description: "Adds one supply to keep a stock of, as the Supplies page's New supply does: its fields in `fields`, as get_supply gives them, its name at least; its id is made from its name. Its first count in `quantity`, with what is known of that first lot in `lot` (its expiry, its batch, as a code read says them), written once; what comes later goes through supply_stock. In its project, open to agents; in none, while things outside projects are open. It changes nothing else. Said with Undo. Only when the person asked.",
+        description: "Adds one supply to keep a stock of, as the Supplies page's New supply does: its fields in `fields`, as get_supply gives them, its name at least; its id is made from its name. Its first count in `quantity`, with what is known of that first lot in `lot` (its expiry, its batch, as a code read says them), written once; what comes later goes through supply_stock. In its project, open to agents; in none, while things outside projects are open. With `medicine` in its fields (an id health gives), it is that medicine's stock: only while the person's own health is open to you. It changes nothing else. Said with Undo. Only when the person asked.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2563,7 +2591,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "fields": super::fields::schema("supply"),
                     "quantity": { "type": ["number", "string"], "description": "Its first count, 0 or more: 12, 1.5." },
-                    "lot": { "type": "object", "description": "With quantity: what is known of that first lot, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…).", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" } } },
+                    "lot": { "type": "object", "description": "With quantity: what is known of that first lot, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…), serial.", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" }, "serial": { "type": "string" } } },
                 }),
                 &["fields"],
             )
@@ -2591,7 +2619,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "supply_stock",
         title: "Say what came in, or count again",
-        description: "Says what came in of one supply (kind received: a lot of its own, with what is known of it in `lot`), or how many there are now (kind count: of the whole supply, or of one lot by `item`), as its card's Received… and Count again… do; the stock is worked out from these movements, written in this computer's own file of them. It changes nothing else, and orders nothing. Said with Undo. Only when the person asked.",
+        description: "Says what came in of one supply (kind received: a lot of its own, with what is known of it in `lot`), or how many there are now (kind count: of the whole supply, or of one lot by `item`), as its card's Received… and Count again… do; the stock is worked out from these movements, written in this computer's own file of them. In units (`quantity`) or, where the supply says its `per_pack`, in boxes: received with `boxes` (full ones, each a lot), or `left` or `missing` for one box already started; count with `boxes` and `quantity` (the units besides). It changes nothing else, and orders nothing. Said with Undo. Only when the person asked.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2600,11 +2628,14 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "supply": { "type": "string", "description": "Its address, sioul:supply/…, or its id." },
                     "kind": { "type": "string", "enum": ["received", "count"], "description": "received: so many came in; count: there are so many now." },
-                    "quantity": { "type": ["number", "string"], "description": "How many, 0 or more: 12, 1.5." },
+                    "quantity": { "type": ["number", "string"], "description": "How many units, 0 or more: 12, 1.5; or boxes, left or missing." },
+                    "boxes": { "type": "integer", "description": "Full boxes: come in (received, 1 or more), or there now (count)." },
+                    "left": { "type": ["number", "string"], "description": "With received: units left in one box already started." },
+                    "missing": { "type": ["number", "string"], "description": "With received: units missing from one such box." },
                     "item": { "type": "string", "description": "With count: the lot counted again, by its id (get_supply's lots)." },
-                    "lot": { "type": "object", "description": "With received: what is known of what came in, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…).", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" } } },
+                    "lot": { "type": "object", "description": "With received: what is known of what came in, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…), serial.", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" }, "serial": { "type": "string" } } },
                 }),
-                &["supply", "kind", "quantity"],
+                &["supply", "kind"],
             )
         },
         run: super::filed::supply_stock,

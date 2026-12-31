@@ -294,7 +294,8 @@ pub fn around(all: &Gestures, needs: &Needs, days: &Days, kept: &[Kept], now: &Z
                     .iter()
                     .position(|meal| *meal == one.meal)
                     .map(|index| format!("meal:{index}"))
-                    .filter(|meal| !days.get(date, meal).is_some_and(|c| c.quiet || c.off))
+                    // A meal started by hand is quiet too (its notices are moot), and is there: its gesture follows it.
+                    .filter(|meal| !days.get(date, meal).is_some_and(|c| c.off || (c.quiet && !c.taken)))
                     .and_then(|meal| kept.iter().find(|k| k.key == meal && date_of(k.at, zone) == Some(date)))
                     .map(|k| k.end)
                     .or(before_night),
@@ -385,6 +386,10 @@ mod tests {
             skipped.change(now.date(), &dinner, |c| *c = skip);
             assert_eq!(today(&skipped), Some(("14 21:30".into(), "14 23:00".into())), "before the night");
         }
+        // Started by hand: quiet, and eaten all the same.
+        let mut eaten = Days::default();
+        eaten.change(now.date(), &dinner, |c| *c = DayBlock { quiet: true, taken: true, ..DayBlock::default() });
+        assert_eq!(today(&eaten), Some(("14 20:00".into(), "14 23:00".into())), "after the meal started by hand");
         let mut put = Days::default();
         done(&mut put, now.date(), &key, true);
         assert_eq!(today(&put), None, "put away for the evening");

@@ -217,9 +217,10 @@ pub const LIST: [Entry; 9] = [
         views: &[],
         sections: &[],
         parts: &["medicines"],
-        // None closed: the `health` tool keeps the frame (meals, naps, nights) and leaves the
+        // The `health` tool is not closed: it keeps the frame (meals, naps, nights) and leaves the
         // medicines and prescriptions out while Health is off (review 16 R16-5, decision 2).
-        tools: &[],
+        // `update_medicine` writes medicines' settings alone: closed with them.
+        tools: &["update_medicine"],
         types: &["medicine"],
         words: &[],
         offered: false,

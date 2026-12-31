@@ -297,6 +297,7 @@ pub mod demands;
 pub mod device_kind;
 pub mod device_said;
 pub mod description;
+pub mod dosemeals;
 pub mod doses;
 pub mod downloads;
 pub mod draftcopies;
@@ -304,6 +305,7 @@ pub mod draftcopies;
 pub mod draftserver;
 pub mod dose_backs;
 pub mod dose_reminders;
+pub mod dose_repeats;
 pub mod faces;
 // fields: each data type's fields and how agents reach each one (the standing rule of 12 December 2026).
 pub mod fields;
@@ -339,6 +341,9 @@ pub mod github;
 pub mod handed;
 pub mod headers;
 pub mod health;
+pub mod healthsupplies;
+#[cfg(test)]
+mod frozen_tests;
 pub mod holders;
 pub mod i18n;
 pub mod ids;
@@ -488,6 +493,8 @@ pub mod storage;
 pub mod stopped;
 // Calendars subscribed by their web address (docs/client.md, "Calendars by their address").
 pub mod subscribed;
+// What a medicine needs beside the health file: its reminders' repeat, its stock ahead, its takes' meals (docs/health.md).
+pub mod medicine_extras;
 // Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
 pub mod supplies;
 pub mod supplyneeds;

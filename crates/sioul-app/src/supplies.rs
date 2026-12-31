@@ -10,6 +10,7 @@
 
 use crate::backend::{QtThread, Shared, json, load_config, say, tell, tr};
 use serde::Serialize;
+use sioul_core::healthsupplies::{self, Shelves};
 use sioul_core::supplies::{self, Change, Kind, List, Qty, Supply, Use};
 use sioul_core::tasks::{Status, Task};
 use std::collections::BTreeMap;
@@ -21,8 +22,46 @@ fn root() -> Option<PathBuf> {
     load_config().records_root()
 }
 
+/// The health list's folder (`healthsupplies::default_root`: the medicines'
+/// boxes), while Health is on here: off, that list is not there, and a
+/// medicine's code is said as before.
+fn health_root() -> Option<PathBuf> {
+    crate::health::health_on().then(healthsupplies::default_root)
+}
+
+/// The projects' list and the health one, read as one (`Shelves`). A
+/// projects' list that does not read leaves the health one read alone.
+fn shelves() -> Shelves {
+    let (plain, health) = (root(), health_root());
+    Shelves::load(plain.as_deref(), health.as_deref())
+        .or_else(|_| Shelves::load(None, health.as_deref()))
+        .map(|mut read| {
+            read.plain_root = plain.clone();
+            read
+        })
+        .unwrap_or_else(|_| Shelves { plain_root: plain, health_root: health, ..Shelves::default() })
+}
+
+/// The folder supply `id` is kept in, and whether that is the health list's:
+/// what every function of `supplies` takes. A new one ("") and one neither
+/// list holds are the projects'.
+fn home(id: &str) -> (Option<PathBuf>, bool) {
+    if id.trim().is_empty() {
+        return (root(), false);
+    }
+    let shelves = shelves();
+    if shelves.is_health(id) { (shelves.health_root.clone(), true) } else { (root(), false) }
+}
+
+/// The ids the health list holds: a new supply of the projects' list takes
+/// none of them (`supplies::change_among`), since a task's line and an
+/// address name a supply by its id alone.
+fn health_ids() -> Vec<String> {
+    health_root().filter(|root| crate::files::is_dir(root)).and_then(|root| List::load(&root).ok()).map(|list| list.supplies.iter().map(|s| s.id.clone()).collect()).unwrap_or_default()
+}
+
 /// This device's id in the sharing: its own movements' file.
-fn device() -> String {
+pub(crate) fn device() -> String {
     crate::notices::here_id()
 }
 
@@ -354,6 +393,54 @@ struct Card {
     field_defs: Vec<FieldRow>,
     /// Another supply with the same EAN, by id and name: "Open it".
     same_ean: Option<Choice>,
+    /// It is of the health list (`Shelves::is_health`): a medicine's boxes.
+    health: bool,
+    /// Units in a full box and units a take uses, as typed; "" not said.
+    per_pack: String,
+    per_take: String,
+    /// A health supply's alone: what is left in words (`healthsupplies::card_left`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    left: Option<healthsupplies::CardLeft>,
+    /// What one take is reckoned to use while « Par prise » is not said: its field's hint.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    per_take_reckoned: String,
+    /// The medicine it follows (`Supply::medicine`), by id and name.
+    followed: Option<Followed>,
+    /// Health's medicines it may follow: those with no supply, and its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    medicines: Option<Vec<Followed>>,
+}
+
+/// A medicine of Health, for a supply's card: its id and its name.
+#[derive(Debug, Clone, Default, Serialize)]
+struct Followed {
+    id: String,
+    name: String,
+}
+
+/// What a health supply's card says beside any supply's: what is left in
+/// words, what a take is reckoned to use, the medicine followed and those it
+/// may follow, and each box's own line and serial by its item's id.
+struct HealthCard {
+    left: healthsupplies::CardLeft,
+    per_take_reckoned: String,
+    followed: Option<Followed>,
+    medicines: Vec<Followed>,
+}
+
+fn health_card(shelves: &Shelves, supply: &Supply, latest: &BTreeMap<String, supplies::Move>) -> HealthCard {
+    let health = crate::health::read();
+    let now = sioul_core::zone::now();
+    let shown = healthsupplies::shown(&health, supply, latest, &now, tr());
+    let named = |m: &sioul_core::health::Medicine| Followed { id: m.id.clone(), name: m.short_name() };
+    let own = health.medicines.iter().find(|m| m.id == supply.medicine);
+    let followed = if supply.medicine.is_empty() { None } else { Some(own.map_or_else(|| Followed { id: supply.medicine.clone(), name: supply.medicine.clone() }, named)) };
+    let per_take_reckoned = match own {
+        Some(medicine) if supply.per_take.is_none() => amount(healthsupplies::per_take_of(supply, medicine, None), &supply.unit),
+        _ => String::new(),
+    };
+    let medicines = health.medicines.iter().filter(|m| m.id == supply.medicine || shelves.of_medicine(&m.id).is_none()).map(named).collect();
+    HealthCard { left: healthsupplies::card_left(&shown.left, &supply.unit, tr()), per_take_reckoned, followed, medicines }
 }
 
 /// One item of a product, as its card shows it.
@@ -371,8 +458,12 @@ struct ItemRow {
     order_mail: String,
     /// The order's mail, by its subject, when this device has it.
     order_mail_title: String,
-    /// Its line: "12 · in on 5 December · use by 31 January 2027 · batch L1".
+    /// Its line: "12 · in on 5 December · use by 31 January 2027 · batch L1";
+    /// a medicine's box: "12 of 30 · expires on 31 March 2028 · batch AB12".
     line: String,
+    /// A medicine's box's serial, as its code said it; "" none. Read only.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    serial: String,
 }
 
 /// A field of the supplies' own, for the card.
@@ -410,7 +501,14 @@ fn item_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::W
         order_mail: item.order_mail.clone(),
         order_mail_title,
         line,
+        serial: String::new(),
     }
+}
+
+/// A medicine's box, as its card shows it: `item_row` with the box's own
+/// words (`healthsupplies::box_words`) and its serial.
+fn box_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::World>) -> ItemRow {
+    ItemRow { line: healthsupplies::box_words(lot, unit, tr()), serial: lot.item.serial.clone(), ..item_row(lot, unit, world) }
 }
 
 /// The supplies' own fields, in their order.
@@ -431,7 +529,9 @@ fn field_defs() -> Vec<FieldRow> {
 /// A supply's card as its side card's block shows it (`SupplyBlock.qml`, asked as
 /// "supply-card" off the window's thread), as JSON; "null" when it is gone.
 pub(crate) fn card(shared: &Shared, id: &str) -> String {
-    let Some(root) = root() else { return "null".into() };
+    let shelves = shelves();
+    let health = shelves.is_health(id);
+    let Some(root) = (if health { shelves.health_root.clone() } else { root() }) else { return "null".into() };
     let (list, moves, _) = read_all(&root);
     let Some(supply) = list.get(id) else { return "null".into() };
     let loaded = crate::work::loaded(shared);
@@ -494,11 +594,36 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     let world = loaded.world();
     let lots = supplies::lots(supply, &supplies::lines_of(&latest, &supply.id), true);
     let (held, empty): (Vec<&supplies::Lot>, Vec<&supplies::Lot>) = lots.iter().partition(|l| l.quantity != Qty::ZERO);
-    let items = held.into_iter().map(|l| item_row(l, &supply.unit, Some(&world))).collect();
-    let mut used_up: Vec<ItemRow> = empty.into_iter().map(|l| item_row(l, &supply.unit, Some(&world))).collect();
+    let row_of_lot = |l: &supplies::Lot| if health { box_row(l, &supply.unit, Some(&world)) } else { item_row(l, &supply.unit, Some(&world)) };
+    let items = held.into_iter().map(&row_of_lot).collect();
+    let mut used_up: Vec<ItemRow> = empty.into_iter().map(&row_of_lot).collect();
     used_up.reverse();
     let same_ean = if supply.ean.is_empty() { None } else { list.supplies.iter().find(|s| s.id != supply.id && sioul_core::barcodes::same_gtin(&s.ean, &supply.ean)).map(|s| Choice { id: s.id.clone(), title: s.name_shown().to_string() }) };
-    json(&Card { row: row_of(supply, &standing, &projects, &latest), planned_tasks, history, resupplied, resupply, under_zero: standing.stock < Qty::ZERO, items, used_up, field_defs: field_defs(), same_ean })
+    let said = |q: Option<Qty>| q.map(|q| q.shown(tr())).unwrap_or_default();
+    let of_health = health.then(|| health_card(&shelves, supply, &latest));
+    let (left, per_take_reckoned, followed, medicines) = match of_health {
+        Some(card) => (Some(card.left), card.per_take_reckoned, card.followed, Some(card.medicines)),
+        None => (None, String::new(), None, None),
+    };
+    json(&Card {
+        row: row_of(supply, &standing, &projects, &latest),
+        planned_tasks,
+        history,
+        resupplied,
+        resupply,
+        under_zero: standing.stock < Qty::ZERO,
+        items,
+        used_up,
+        field_defs: field_defs(),
+        same_ean,
+        health,
+        per_pack: said(supply.per_pack),
+        per_take: said(supply.per_take),
+        left,
+        per_take_reckoned,
+        followed,
+        medicines,
+    })
 }
 
 /// The supplies' own fields alone, for a new supply's form.
@@ -509,7 +634,7 @@ pub(crate) fn fields() -> String {
 /// What is known of an item changed from its card (`supplies::ItemChange`,
 /// JSON); returns what went wrong, else "".
 pub(crate) fn item_changed(supply: &str, item: &str, change: &str) -> String {
-    let Some(root) = root() else { return tr().text("error-no-store", None) };
+    let Some(root) = home(supply).0 else { return tr().text("error-no-store", None) };
     let change: supplies::ItemChange = match serde_json::from_str(change) {
         Ok(change) => change,
         Err(e) => return e.to_string(),
@@ -523,7 +648,7 @@ pub(crate) fn item_changed(supply: &str, item: &str, change: &str) -> String {
 /// A new item come in ("Received…", or what a code said): how many, as
 /// typed, and what is known of it (JSON); returns what went wrong, else "".
 pub(crate) fn item_added(qt: &QtThread, shared: &Arc<Shared>, supply: &str, change: &str, quantity: &str) -> String {
-    let Some(root) = root() else { return tr().text("error-no-store", None) };
+    let Some(root) = home(supply).0 else { return tr().text("error-no-store", None) };
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
     let change: supplies::ItemChange = match serde_json::from_str(change) {
         Ok(change) => change,
@@ -541,7 +666,7 @@ pub(crate) fn item_added(qt: &QtThread, shared: &Arc<Shared>, supply: &str, chan
 
 /// An item counted again ("there are so many in it now"); returns what went wrong, else "".
 pub(crate) fn item_counted(qt: &QtThread, shared: &Arc<Shared>, supply: &str, item: &str, quantity: &str) -> String {
-    let Some(root) = root() else { return tr().text("error-no-store", None) };
+    let Some(root) = home(supply).0 else { return tr().text("error-no-store", None) };
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
     let Ok(list) = List::load(&root) else { return say("supplies-unreadable", &[("what", supplies::FILE.to_string())]) };
     let Some(found) = list.get(supply) else { return say("supplies-gone", &[("what", supply.to_string())]) };
@@ -571,6 +696,52 @@ struct CodeRead {
     can_look_up: bool,
     /// Nothing could be read.
     nothing: bool,
+    /// The box read is at home already (its serial is a box's of `product`):
+    /// that item's id, and « Boîte déjà enregistrée le 30 décembre ».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    box_known: Option<BoxKnown>,
+    /// No serial, and the lot and the expiry of a box at home: one more box of that lot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    same_lot: bool,
+    /// A medicine's code no supply has, asked from Health: its medicines, to say which this box is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    which: Option<Vec<Followed>>,
+}
+
+/// A box read a second time: its item, and the words that say so.
+#[derive(Debug, Default, Serialize)]
+struct BoxKnown {
+    item: String,
+    words: String,
+}
+
+/// « Boîte déjà enregistrée le 30 décembre », the day a box came in said in words.
+fn box_there(came_in: &str) -> String {
+    say("supplies-box-there", &[("what", day_words(came_in))])
+}
+
+/// Whether `supply` has the code `gtin`: its first (`ean`) or another box's (`ean_also`).
+fn has_code(supply: &Supply, gtin: &str) -> bool {
+    sioul_core::barcodes::same_gtin(&supply.ean, gtin) || supply.ean_also.iter().any(|also| sioul_core::barcodes::same_gtin(also, gtin))
+}
+
+/// The code chosen among those a reader found (JSON [{text, raw, symbology,
+/// format, gs1}]): a GS1 one first, it says more than its EAN beside it;
+/// then a product's code; then anything. None when nothing reads.
+fn chosen(codes: &str) -> Option<sioul_core::barcodes::Reading> {
+    let codes: Vec<serde_json::Value> = serde_json::from_str(codes).unwrap_or_default();
+    let today = sioul_core::zone::now().date();
+    let readings: Vec<sioul_core::barcodes::Reading> = codes
+        .iter()
+        .map(|c| reading_of(c, today))
+        .filter(|r| !(r.kind == sioul_core::barcodes::Kind::Text && r.text.is_empty()))
+        .collect();
+    let rank = |r: &sioul_core::barcodes::Reading| match r.kind {
+        sioul_core::barcodes::Kind::Gs1 => 0,
+        sioul_core::barcodes::Kind::Product | sioul_core::barcodes::Kind::Shop | sioul_core::barcodes::Kind::Book => 1,
+        _ => 2,
+    };
+    readings.into_iter().min_by_key(rank)
 }
 
 /// One code as the reader gives it (`cpp/codereader.cpp`: {text, raw, symbology, format, gs1}), read.
@@ -652,30 +823,37 @@ pub(crate) fn codes_said(codes: &str) -> String {
 }
 
 /// The codes a reader found (JSON [{text, raw, symbology, format, gs1}]), made into what they fill.
+#[cfg(test)]
 pub(crate) fn code_read(supply: &str, codes: &str) -> String {
-    let codes: Vec<serde_json::Value> = serde_json::from_str(codes).unwrap_or_default();
-    let today = sioul_core::zone::now().date();
-    let readings: Vec<sioul_core::barcodes::Reading> = codes
-        .iter()
-        .map(|c| reading_of(c, today))
-        .filter(|r| !(r.kind == sioul_core::barcodes::Kind::Text && r.text.is_empty()))
-        .collect();
-    // A GS1 code says more than its EAN beside it; then a product's code; then anything.
-    let rank = |r: &sioul_core::barcodes::Reading| match r.kind {
-        sioul_core::barcodes::Kind::Gs1 => 0,
-        sioul_core::barcodes::Kind::Product | sioul_core::barcodes::Kind::Shop | sioul_core::barcodes::Kind::Book => 1,
-        _ => 2,
-    };
-    let Some(reading) = readings.into_iter().min_by_key(rank) else { return json(&CodeRead { nothing: true, ..CodeRead::default() }) };
-    let list = root().and_then(|r| List::load(&r).ok()).unwrap_or_default();
-    let product = if reading.gtin.is_empty() {
+    code_read_among(supply, codes, false)
+}
+
+/// `code_read`, among the health list alone when `of_health` (« Lire une
+/// boîte », from Health): the supply that has the code by its first code or
+/// another box's, a box already at home by its serial, one more of a lot at
+/// home, and, for a medicine's code no supply has, Health's medicines to say
+/// which this box is (`which`).
+fn code_read_among(supply: &str, codes: &str, of_health: bool) -> String {
+    let Some(reading) = chosen(codes) else { return json(&CodeRead { nothing: true, ..CodeRead::default() }) };
+    let shelves = shelves();
+    let found: Option<&Supply> = if reading.gtin.is_empty() {
         None
+    } else if of_health {
+        healthsupplies::supply_of_code(&shelves.health, &reading.gtin)
     } else {
-        // This card's product first, when it has the EAN; then any other.
-        let mut with: Vec<&Supply> = list.supplies.iter().filter(|s| sioul_core::barcodes::same_gtin(&s.ean, &reading.gtin)).collect();
+        // This card's product first, when it has the code; then a medicine's box in the health
+        // list; then any other, by its EAN as before.
+        let mut with: Vec<&Supply> = shelves.plain.supplies.iter().filter(|s| sioul_core::barcodes::same_gtin(&s.ean, &reading.gtin)).collect();
         with.sort_by_key(|s| (s.id != supply, s.archived));
-        with.first().map(|s| Choice { id: s.id.clone(), title: s.name_shown().to_string() })
+        shelves.get(supply).filter(|s| has_code(s, &reading.gtin)).or_else(|| healthsupplies::supply_of_code(&shelves.health, &reading.gtin)).or_else(|| with.first().copied()).or_else(|| shelves.of_code(&reading.gtin))
     };
+    let product = found.map(|s| Choice { id: s.id.clone(), title: s.name_shown().to_string() });
+    // A medicine's box: read before (its serial), or one more of a lot at home.
+    let of_box = found.filter(|s| shelves.is_health(&s.id));
+    let box_known = of_box.and_then(|s| healthsupplies::box_of_serial(s, &reading.serial)).map(|item| BoxKnown { item: item.id.clone(), words: box_there(&item.came_in) });
+    let same_lot = reading.serial.trim().is_empty() && (!reading.batch.is_empty() || !reading.expiry.is_empty()) && of_box.is_some_and(|s| lot_at_home(&shelves, s, &reading));
+    let which = (of_health && found.is_none() && sioul_core::barcodes::is_medicine(&reading.gtin)).then(|| crate::health::read().medicines.iter().map(|m| Followed { id: m.id.clone(), name: m.short_name() }).collect());
+    let list = &shelves;
     let unit = list.get(supply).or_else(|| product.as_ref().and_then(|p| list.get(&p.id))).map(|s| s.unit.trim().to_lowercase()).unwrap_or_default();
     let count = match (reading.count, reading.kilograms) {
         (Some(count), _) => count.text(),
@@ -707,7 +885,14 @@ pub(crate) fn code_read(supply: &str, codes: &str) -> String {
         _ => {}
     }
     let can_look_up = reading.can_look_up();
-    json(&CodeRead { line: words.join(" · "), reading, product, count, can_look_up, nothing: false })
+    json(&CodeRead { line: words.join(" · "), reading, product, count, can_look_up, nothing: false, box_known, same_lot, which })
+}
+
+/// Whether a box of `supply` that holds something has the lot and the expiry `reading` says.
+fn lot_at_home(shelves: &Shelves, supply: &Supply, reading: &sioul_core::barcodes::Reading) -> bool {
+    let Some(root) = shelves.root_of(&supply.id) else { return false };
+    let latest = supplies::latest(&supplies::read_moves(root, &device()).lines);
+    supplies::lots(supply, &supplies::lines_of(&latest, &supply.id), false).iter().any(|lot| lot.quantity > Qty::ZERO && lot.item.batch == reading.batch && lot.item.expiry == reading.expiry)
 }
 
 /// "Look it up" (`sioul_sync::products`), on the person's press: asked on
@@ -765,7 +950,7 @@ pub(crate) fn field_changed(action: &str, id: &str, name: &str, kind: &str) -> S
 /// Returns {id} or {error}.
 pub(crate) fn save(id: &str, change: &str, first: &str, item: &str) -> String {
     let answer = |id: String, error: String| json(&serde_json::json!({ "id": id, "error": error }));
-    let Some(root) = root() else { return answer(String::new(), tr().text("error-no-store", None)) };
+    let Some(root) = home(id).0 else { return answer(String::new(), tr().text("error-no-store", None)) };
     let change: Change = match serde_json::from_str(change) {
         Ok(change) => change,
         Err(e) => return answer(String::new(), e.to_string()),
@@ -776,7 +961,7 @@ pub(crate) fn save(id: &str, change: &str, first: &str, item: &str) -> String {
     if count == Some(None) {
         return answer(String::new(), say("supplies-number-unreadable", &[("what", first.to_string())]));
     }
-    let saved = match supplies::change(&root, id, &change) {
+    let saved = match supplies::change_among(&root, id, &change, &health_ids()) {
         Ok(saved) => saved,
         Err(refused) => return answer(String::new(), refused.sentence(tr())),
     };
@@ -800,7 +985,7 @@ pub(crate) fn save(id: &str, change: &str, first: &str, item: &str) -> String {
 /// there are so many), said by hand on a supply's card; returns what went
 /// wrong, else "".
 pub(crate) fn moved(qt: &QtThread, shared: &Arc<Shared>, id: &str, kind: &str, quantity: &str) -> String {
-    let Some(root) = root() else { return tr().text("error-no-store", None) };
+    let Some(root) = home(id).0 else { return tr().text("error-no-store", None) };
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
     let kind = if kind == "count" { Kind::Count } else { Kind::Received };
     let now = sioul_core::zone::now().timestamp().as_second();
@@ -812,6 +997,161 @@ pub(crate) fn moved(qt: &QtThread, shared: &Arc<Shared>, id: &str, kind: &str, q
         }
         Err(e) => e,
     }
+}
+
+/// The most full boxes one « Reçu… » takes: each is an item of its own, and
+/// a number typed by mistake (a serial, a count of units) makes none.
+const BOXES_MOST: i64 = 60;
+
+/// A number as typed, none under zero; else the sentence that says it does not read.
+fn number(typed: &str) -> Result<Qty, String> {
+    Qty::parse(typed).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", typed.trim().to_string())]))
+}
+
+/// « Reçu… » on a supply's card. A medicine's (the health list): `boxes` full
+/// boxes, each an item of its own, or one box started holding `left`, or
+/// lacking `missing`; with none of them, `quantity` units as one box
+/// (`healthsupplies::receive`). What a code said of the box (`known`: its
+/// expiry, lot and serial) goes with it, the serial with one box alone, and
+/// a serial already at home is said with the day that box came in. Any other
+/// supply: a lot of its own, as before (`item_added`). Returns what went
+/// wrong, else "".
+fn received(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::Value, quantity: &str) -> String {
+    let shelves = shelves();
+    let (Some(root), Some(supply)) = (shelves.health_root.as_deref(), shelves.get(id).filter(|_| shelves.is_health(id))) else {
+        return item_added(qt, shared, id, &asked_object(asked, "known"), quantity);
+    };
+    let said = |name: &str| asked_text(asked, name).trim().to_string();
+    let known = |name: &str| asked["known"][name].as_str().unwrap_or_default().trim().to_string();
+    let mut came = healthsupplies::BoxIn { expiry: known("expiry"), batch: known("batch"), serial: known("serial"), ..healthsupplies::BoxIn::default() };
+    if let Some(there) = healthsupplies::box_of_serial(supply, &came.serial) {
+        return box_there(&there.came_in);
+    }
+    let (boxes, left, missing) = (said("boxes"), said("left"), said("missing"));
+    let mut count = 1;
+    let read = if !left.is_empty() {
+        number(&left).map(|q| came.left = Some(q))
+    } else if !missing.is_empty() {
+        number(&missing).map(|q| came.missing = Some(q))
+    } else if !boxes.is_empty() {
+        boxes.parse::<i64>().ok().filter(|n| (1..=BOXES_MOST).contains(n)).map(|n| count = n).ok_or_else(|| say("supplies-number-unreadable", &[("what", boxes.clone())]))
+    } else {
+        number(quantity).map(|q| came.left = Some(q))
+    };
+    if let Err(problem) = read {
+        return problem;
+    }
+    let now = sioul_core::zone::now().timestamp().as_second();
+    for n in 0..count {
+        // A serial is one box's: the others of the same press carry none.
+        let one = if n == 0 { came.clone() } else { healthsupplies::BoxIn { serial: String::new(), ..came.clone() } };
+        if let Err(refused) = healthsupplies::receive(root, &device(), supply, &one, now) {
+            return refused.sentence(tr());
+        }
+    }
+    crate::work::show_work(qt, shared);
+    crate::health::stock_changed(qt, shared);
+    String::new()
+}
+
+/// « Recompter… » on a supply's card. A medicine's counted in boxes (`boxes`
+/// full ones and `loose` units, either may be ""): written as units, a count
+/// of the whole (`healthsupplies::recount`). Any other: `quantity`, as
+/// before (`moved`). Returns what went wrong, else "".
+fn counted(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::Value, quantity: &str) -> String {
+    let (boxes, loose) = (asked_text(asked, "boxes").trim().to_string(), asked_text(asked, "loose").trim().to_string());
+    let shelves = shelves();
+    let health = shelves.is_health(id);
+    let (Some(root), Some(supply), true) = (shelves.health_root.as_deref(), shelves.get(id).filter(|_| health), !boxes.is_empty() || !loose.is_empty()) else {
+        let problem = moved(qt, shared, id, "count", quantity);
+        if health && problem.is_empty() {
+            crate::health::stock_changed(qt, shared);
+        }
+        return problem;
+    };
+    let full = if boxes.is_empty() { Some(0) } else { boxes.parse::<i64>().ok().filter(|n| *n >= 0) };
+    let Some(full) = full else { return say("supplies-number-unreadable", &[("what", boxes)]) };
+    let loose = if loose.is_empty() { Ok(Qty::ZERO) } else { number(&loose) };
+    let loose = match loose {
+        Ok(loose) => loose,
+        Err(problem) => return problem,
+    };
+    match healthsupplies::recount(root, &device(), supply, full, loose, sioul_core::zone::now().timestamp().as_second()) {
+        Ok(()) => {
+            crate::work::show_work(qt, shared);
+            crate::health::stock_changed(qt, shared);
+            String::new()
+        }
+        Err(e) => e,
+    }
+}
+
+/// A supply's fields saved from its block (`change`, JSON `supplies::Change`).
+/// « Médicament suivi » (`medicine`, "" for none) is the tie's own writing
+/// (`Shelves::tie`: one supply a medicine, the health list alone, counted
+/// from now), never a plain field; the others are written as `save` writes
+/// them. Returns what went wrong, else "".
+fn saved_fields(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: &str) -> String {
+    let mut fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(change).unwrap_or_default();
+    // The tie's moment is its writer's: never taken from the window.
+    fields.remove("medicine_since");
+    if let Some(medicine) = fields.remove("medicine") {
+        let now = sioul_core::zone::now().timestamp().as_second();
+        if let Err(refused) = shelves().tie(id, medicine.as_str().unwrap_or_default(), now) {
+            return refused.sentence(tr());
+        }
+        crate::health::stock_changed(qt, shared);
+    }
+    if fields.is_empty() {
+        return String::new();
+    }
+    let stock = fields.contains_key("per_pack") || fields.contains_key("per_take");
+    let saved: serde_json::Value = serde_json::from_str(&save(id, &serde_json::Value::Object(fields).to_string(), "", "{}")).unwrap_or_default();
+    let problem = saved["error"].as_str().unwrap_or_default().to_string();
+    if stock && problem.is_empty() {
+        crate::health::stock_changed(qt, shared);
+    }
+    problem
+}
+
+/// « Cette boîte est : » answered from Health ("box-new" {codes, medicine,
+/// name}): the box's code joins the supply of the medicine chosen
+/// (`Shelves::join_code`), or a supply is made for a medicine that has none,
+/// tied and named as it (`Shelves::add_for`), or, for another medicine
+/// (`medicine` "", its `name` typed), a supply of the health list is made
+/// with that name. No box is added: the card's own press does. (The
+/// supply's id, what went wrong, and {title, read}: the code read again
+/// for that supply.)
+fn box_new(asked: &serde_json::Value) -> (String, String, serde_json::Value) {
+    let refused = |problem: String| (String::new(), problem, serde_json::json!({}));
+    let codes = if asked["codes"].is_array() { asked["codes"].to_string() } else { "[]".to_string() };
+    let Some(gtin) = chosen(&codes).map(|reading| reading.gtin).filter(|gtin| !gtin.is_empty()) else { return refused(tr().text("supplies-code-none", None)) };
+    let shelves = shelves();
+    if shelves.health_root.is_none() {
+        return refused(tr().text("thing-gone", None));
+    }
+    let (medicine, name) = (asked_text(asked, "medicine").trim().to_string(), asked_text(asked, "name").trim().to_string());
+    let now = sioul_core::zone::now().timestamp().as_second();
+    let made = if medicine.is_empty() {
+        if name.is_empty() {
+            return refused(tr().text("thing-gone", None));
+        }
+        shelves.add(true, &Change { name: Some(name), ean: Some(gtin), ..Change::default() })
+    } else {
+        let health = crate::health::read();
+        let Some(medicine) = health.medicines.iter().find(|m| m.id == medicine) else { return refused(tr().text("thing-gone", None)) };
+        match shelves.of_medicine(&medicine.id) {
+            Some(there) => shelves.join_code(&there.id, &gtin).map(|()| there.id.clone()),
+            None => shelves.add_for(medicine, &gtin, "", now),
+        }
+    };
+    let id = match made {
+        Ok(id) => id,
+        Err(refusal) => return refused(refusal.sentence(tr())),
+    };
+    let title = self::shelves().get(&id).map(|s| s.name_shown().to_string()).unwrap_or_default();
+    let read: serde_json::Value = serde_json::from_str(&code_read_among(&id, &codes, true)).unwrap_or_default();
+    (id, String::new(), serde_json::json!({ "title": title, "read": read }))
 }
 
 /// A supply's acts from its side card's block (`SupplyBlock.qml`) and the Stocks page's code
@@ -832,15 +1172,13 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) ->
     let (id, problem, more) = match act {
         // The acts that write a supply need its id: "" would make a new one no card asked for (review 85 R85-6).
         "received" | "count" | "lot" | "lot-count" | "save" if id.trim().is_empty() => (String::new(), tr().text("thing-gone", None), serde_json::json!({})),
-        "received" => (id.clone(), item_added(qt, shared, &id, &asked_object(&asked, "known"), &quantity), serde_json::json!({})),
-        "count" => (id.clone(), moved(qt, shared, &id, "count", &quantity), serde_json::json!({})),
+        "received" => (id.clone(), received(qt, shared, &id, &asked, &quantity), serde_json::json!({})),
+        "count" => (id.clone(), counted(qt, shared, &id, &asked, &quantity), serde_json::json!({})),
         "arrived" => (id.clone(), arrived(qt, shared, &asked_text(&asked, "task"), &quantity), serde_json::json!({})),
         "lot" => (id.clone(), item_changed(&id, &lot, &asked_object(&asked, "change")), serde_json::json!({})),
         "lot-count" => (id.clone(), item_counted(qt, shared, &id, &lot, &quantity), serde_json::json!({})),
-        "save" => {
-            let saved: serde_json::Value = serde_json::from_str(&save(&id, &asked_object(&asked, "change"), "", "{}")).unwrap_or_default();
-            (id.clone(), saved["error"].as_str().unwrap_or_default().to_string(), serde_json::json!({}))
-        }
+        "save" => (id.clone(), saved_fields(qt, shared, &id, &asked_object(&asked, "change")), serde_json::json!({})),
+        "box-new" => box_new(&asked),
         "field" => (String::new(), field_changed(&asked_text(&asked, "action"), &asked_text(&asked, "field"), &asked_text(&asked, "name"), &asked_text(&asked, "type")), serde_json::json!({})),
         other => read_act(other, &asked),
     };
@@ -859,7 +1197,7 @@ fn read_act(act: &str, asked: &serde_json::Value) -> (String, String, serde_json
     match act {
         "code-read" => {
             let codes = if asked["codes"].is_array() { asked["codes"].to_string() } else { "[]".to_string() };
-            let read: serde_json::Value = serde_json::from_str(&code_read(&asked_text(asked, "id"), &codes)).unwrap_or_default();
+            let read: serde_json::Value = serde_json::from_str(&code_read_among(&asked_text(asked, "id"), &codes, asked["health"].as_bool() == Some(true))).unwrap_or_default();
             (String::new(), String::new(), serde_json::json!({ "read": read }))
         }
         "compare" => (String::new(), String::new(), serde_json::json!({ "address": compare_address(&asked_text(asked, "ean")) })),
@@ -900,7 +1238,7 @@ pub(crate) fn record_of(supply: &Supply) -> serde_json::Value {
     let quantity = |q: Option<Qty>| q.map_or(serde_json::Value::Null, |q| serde_json::json!(q.as_f64()));
     serde_json::json!({
         "name": supply.name, "category": if supply.category.is_empty() { Vec::new() } else { vec![supply.category.clone()] }, "area": supply.area,
-        "low_at": quantity(supply.low_at), "packaging": supply.packaging, "unit": supply.unit, "ean": supply.ean,
+        "low_at": quantity(supply.low_at), "per_pack": quantity(supply.per_pack), "packaging": supply.packaging, "unit": supply.unit, "ean": supply.ean,
         "buy": amount_value(&supply.buy), "buy_vat": amount_value(&supply.buy_vat), "sell": amount_value(&supply.sell),
         "bought_by": quantity(supply.bought_by), "reference": supply.reference, "sku": supply.sku, "link": supply.link,
         "project": supply.project, "note": supply.note, "fields": serde_json::to_value(&supply.fields).unwrap_or_default(),
@@ -909,9 +1247,15 @@ pub(crate) fn record_of(supply: &Supply) -> serde_json::Value {
 
 /// Supply `id` as its side card reads it (`record_of`). I/O: off the window's thread.
 pub(crate) fn record(id: &str) -> Result<serde_json::Value, String> {
-    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let root = home(id).0.ok_or_else(|| tr().text("error-no-store", None))?;
     let list = List::load(&root)?;
     list.get(id).map(record_of).ok_or_else(|| say("supplies-gone", &[("what", id.to_string())]))
+}
+
+/// Whether supply `id` is of the health list (a medicine's boxes): its card
+/// shows neither prices nor a project (`things::card`).
+pub(crate) fn of_health(id: &str) -> bool {
+    home(id).1
 }
 
 /// One field of the side card set in a supply's change (`supplies::Change`), as the list
@@ -935,6 +1279,7 @@ pub(crate) fn set_field(change: &mut Change, field: &str, value: &serde_json::Va
         "buy" => &mut change.buy,
         "sell" => &mut change.sell,
         "low_at" => &mut change.low_at,
+        "per_pack" => &mut change.per_pack,
         "bought_by" => &mut change.bought_by,
         "project" => &mut change.project,
         "ean" => &mut change.ean,
@@ -964,7 +1309,7 @@ pub(crate) fn set_field(change: &mut Change, field: &str, value: &serde_json::Va
 /// One field of supply `id` written from its side card, the others left as the list holds
 /// them (one key of `supplies::Change`, never the whole record). I/O: off the window's thread.
 pub(crate) fn write_field(id: &str, field: &str, value: &serde_json::Value) -> Result<(), String> {
-    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let root = home(id).0.ok_or_else(|| tr().text("error-no-store", None))?;
     let mut change = Change::default();
     set_field(&mut change, field, value)?;
     supplies::change(&root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
@@ -1000,7 +1345,7 @@ fn made_in(root: &std::path::Path, device: &str, now: i64, record: &serde_json::
     {
         return Err(say("supplies-day-unreadable", &[("what", day.clone())]));
     }
-    let id = supplies::change(root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+    let id = supplies::change_among(root, "", &change, &health_ids()).map_err(|refused| refused.sentence(tr()))?;
     match first {
         Some(count) if lot != supplies::ItemChange::default() => {
             supplies::add_item(root, device, &id, &lot, count, now).map_err(|refused| refused.sentence(tr()))?;
@@ -1013,7 +1358,7 @@ fn made_in(root: &std::path::Path, device: &str, now: i64, record: &serde_json::
 
 /// Supply `id` taken back (the Undo of its making): what was done, as Delete says it.
 pub(crate) fn take(id: &str) -> Result<String, String> {
-    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let root = home(id).0.ok_or_else(|| tr().text("error-no-store", None))?;
     take_in(&root, &device(), id)
 }
 
@@ -1045,9 +1390,17 @@ fn take_in(root: &std::path::Path, device: &str, id: &str) -> Result<String, Str
 /// Supply `id` put away by its side card's Delete: archived when it has a history, since a
 /// supply is never deleted then (docs/supplies.md), else taken out of the list (one made a
 /// moment ago). What was done, for its Undo (`bring_back`): {archived: id} or {raw: its table}.
+///
+/// One of the health list says so in what was done (`health`), so that its
+/// Undo puts it back in that list.
 pub(crate) fn put_away(id: &str) -> Result<serde_json::Value, String> {
-    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
-    put_away_in(&root, &device(), id)
+    let (root, health) = home(id);
+    let root = root.ok_or_else(|| tr().text("error-no-store", None))?;
+    let mut done = put_away_in(&root, &device(), id)?;
+    if health {
+        done["health"] = serde_json::Value::Bool(true);
+    }
+    Ok(done)
 }
 
 /// `put_away` in `root`, this device being `device`.
@@ -1066,7 +1419,7 @@ fn put_away_in(root: &std::path::Path, device: &str, id: &str) -> Result<serde_j
 
 /// What `put_away` did undone: archived, brought back; taken out, put back whole. Its id.
 pub(crate) fn bring_back(kept: &serde_json::Value) -> Result<String, String> {
-    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let root = if kept["health"].as_bool() == Some(true) { health_root() } else { root() }.ok_or_else(|| tr().text("error-no-store", None))?;
     bring_back_in(&root, kept)
 }
 
@@ -1108,7 +1461,7 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         set_field(&mut change, field, value)?;
     }
     let (id, made, before, name) = if id.is_empty() {
-        let id = supplies::change(root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+        let id = supplies::change_among(root, "", &change, &health_ids()).map_err(|refused| refused.sentence(tr()))?;
         let name = fields.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
         (id, true, serde_json::Map::new(), name)
     } else {

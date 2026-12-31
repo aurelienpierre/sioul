@@ -2,7 +2,7 @@
 
 What you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each supply is one line of a list of Sioul's own; how many are left is worked out from movements, never stored; a task can say what it will use, and finishing it takes that out of the stock; when what is free runs low, a task to resupply is made, once. The page is **Supplies** in English, **Stocks** in French (« Fournitures » would leave sold goods out). Part 1 of the design of 23 November 2026: the supplies, their page, and tasks that use them; part 2: routes that make a task of each message, each planning the supplies of its model ([notes-folder.md](notes-folder.md#routes-that-make-tasks)).
 
-Code: `sioul_core::supplies` (the list, the movements, the stock, `settle`, the task to resupply), `sioul_core::tasks` (a task's lines), `crates/sioul-app/src/supplies.rs` and `qml/SuppliesPage.qml`, `SupplyBlock.qml`, `SupplyLines.qml`, `SuppliesUsed.qml` (the window), `sioul_sync::share` (`SUPPLIES`, `SUPPLY_MOVES`). Tests: `crates/sioul-core/src/supplies_tests.rs`, `crates/sioul-app/tests/qml/tst_supplies.qml`, `tst_supplyblock.qml`.
+Code: `sioul_core::supplies` (the list, the movements, the stock, `settle`, the task to resupply), `sioul_core::tasks` (a task's lines), `crates/sioul-app/src/supplies.rs` and `qml/SuppliesPage.qml`, `SupplyBlock.qml`, `SupplyLines.qml`, `SuppliesUsed.qml` (the window), `sioul_sync::share` (`SUPPLIES`, `SUPPLY_MOVES`); for a medicine's boxes, `sioul_core::healthsupplies` and `share`'s `HEALTH_SUPPLIES`, `HEALTH_SUPPLY_MOVES` (below, "The health list"). Tests: `crates/sioul-core/src/supplies_tests.rs`, `crates/sioul-app/tests/qml/tst_supplies.qml`, `tst_supplyblock.qml`.
 
 ## Calm first
 
@@ -25,6 +25,7 @@ buy = "1.39"           # a unit's buying price, as typed; may be unsaid
 sell = ""              # a unit's reselling price, optional
 low_at = 10            # of what is free; unsaid: never low
 bought_by = 50         # the usual quantity of an order, optional
+per_pack = 100         # how many a full box or pack holds, optional (since 30 December 2026)
 project = ""           # where its tasks to resupply go, optional
 archived = false       # kept with its history, out of the page's lists
 ```
@@ -86,6 +87,125 @@ order_mail = "mid:…"     # the order's or the invoice's mail
 - **The move to format 2** (`supplies::migrate`, at the window's first upkeep): each supply that has any movement gets the moment of the move in the list's `[opening]` table, by its id. What came in before it, with no item named, is its **opening item**: its count and what was received, as one item, worked out, never written. Its day in is the day of its latest count then, else of its first line; its id is made from the supply's (`opening_id`), the same on every device; what you type on it (an expiry, a batch) is written as any item's. Nothing is written into a supply's own table: the sharing carries each `[[supply]]` whole, and a device that moves its list before it has read another's changes would replace them (the review of 5 December 2026 found it: `share_lists_tests::two_devices_moving_the_list_keep_what_the_first_changed`); each moment is an entry of its own, and two devices moving the same list end with the later moment on both. Keys are added at the top, none changed or removed; `version = 2` is written there too.
 - **An older Sioul** (0.1.0 to 0.1.x) reads the list as before: it passes over `version`, the new fields and `[[supply.item]]`, and writes its own changes key by key, so it keeps them, and the sharing carries each supply whole with them (`share_lists_tests::products_and_their_items_survive_an_older_sioul_s_change`). Until it is updated it shows each product with its total, which is right, and no item, expiry, EAN or new field; its "Received…" makes a line with no item, which a newer device shows as an item of its own; its tasks' uses are taken from the items that expire first.
 
+## The health list
+
+Since 30 December 2026 (`sioul_core::healthsupplies`), a medicine's boxes are a supply too, in a **second list of supplies**, the health list: `$XDG_DATA_HOME/sioul/health-supplies/sioul-supplies.toml`, with its movements beside it (`health-supplies/sioul-supplies-moves/<device>.toml`), in the same formats and read by the same functions, each given its folder. `Shelves` reads both lists as one: every supply, the folder of an id, and ids unique across both (`supplies::change_among`: a task's line and an address name a supply by its id alone).
+
+- **Why a list of its own**: it travels in the health part of the sharing, never with the projects' lists, and only once every device reads it, so an older Sioul never receives it ([How they travel](#how-they-travel)). The folder is made the first time a supply is made there (`healthsupplies::ensure`). With Health switched off on a device, the list is not there: a medicine's code is said as before ("A medicine's code") and nothing is kept.
+- **One supply per medicine, several codes.** A pharmacy may hand out a generic, or another box size, under another code; a second supply would split the stock in two. So the supply keeps its first box's code in `ean` and the others in `ean_also`, and a box read under any of them lands on the same card (`healthsupplies::supply_of_code`, an EAN-13 and its GTIN-14 alike; `Shelves::join_code` refuses a code another supply holds). A medicine's code is looked for in the health list alone. A second supply tied to the same medicine is refused in words (`Shelves::tie`: "… is this medicine's stock already: a medicine has one card, and another box's code joins it.").
+- **The tie is on the supply**, not on the medicine: a medicine has no place for a field a later version adds and travels whole between devices, so one device not yet updated would erase the tie everywhere at its next dose marked; a supply is written key by key and keeps what it does not know.
+
+```toml
+version = 2
+
+[[supply]]
+id = "thyrolan-75"
+name = "Thyrolan 75 µg"            # typed by hand
+ean = "3400930000120"              # the first box's code
+ean_also = ["3400930000137"]       # other boxes of the same medicine: a generic, another size
+unit = "tablet"
+per_pack = 30                      # units in a full box: what "Received…" proposes
+medicine = "thyrolan"              # the medicine's id in health.toml
+medicine_since = 1798460000        # when the tie was made: doses due before it never move the stock
+per_take = 1                       # units a take uses; unsaid: read from the take's amount
+bought_by = 90                     # the usual order, in units (3 boxes)
+
+[[supply.item]]                    # one item per box
+id = "…"
+in = "2026-12-30"
+expiry = "2028-03-31"
+batch = "AB12"
+serial = "71203984512345"          # the box's own number; none for a box that carries none
+full = 30                          # units this box held when full; none: not known
+```
+
+| Key | Read | An older Sioul |
+|---|---|---|
+| `supply.per_pack` | any supply; 0 reads as unsaid | keeps the key (it writes key by key) |
+| `supply.ean_also` | each a code checked as `ean` is | keeps it; finds the supply by `ean` alone |
+| `supply.medicine`, `medicine_since`, `per_take` | in the health list alone | never receives the health list |
+| `item.serial`, `item.full` | a medicine's box | keeps them |
+
+No migration: the list's `version` stays 2.
+
+### On its card
+
+A supply of the health list has the same card (`SupplyBlock.qml`, `health: true` in its view), with these differences:
+
+- **The stock in boxes and units**: "2 boxes and 12 tablets" (full boxes, then what the started ones hold; `healthsupplies::stock_words`), and under it one muted line, "42 doses · until 14 February" (below, "Doses left"). The words, their plurals and the day are made in Rust, never in QML.
+- **Per box**, **Per take** and **Medicine followed** (one of Health's medicines that has no supply yet, its own, or **None**): each saved as it is left. **Per take** shows as its hint what Sioul reckons with when it is unsaid ("1 tablet"), to be put right there.
+- **Each box's row**: "12 of 30 · expires on 31 March 2028 · batch AB12" (`healthsupplies::box_words`; a box that does not say its size, its units alone). Its serial number shows only in the row's details, read-only: it is never typed, never sent, never shown outside this list.
+- **Hidden**: the prices and the project among its fields, **Look it up** and **Compare prices**: nothing of a medicine is looked up nor compared ([Look it up](#look-it-up)).
+
+### Boxes and units
+
+- **Received…** with **Per box** said asks "How many full boxes came in?": one item a box, each holding a full box, its `full` the supply's `per_pack` (`healthsupplies::receive`). Without **Per box**, it asks units as for any supply.
+- **A started box**: "Received…" has one more line, closed at first, **Box already started**. Open, it takes one of two numbers, whichever is at hand: **left in it** (the units left) or **missing** (the units gone from a full box; offered only when **Per box** is said). What is written is what is left, as one `received` line about that box's item; its `full` is `per_pack` when said. Refused, in words: a box neither full nor counted while **Per box** is unsaid ("Say how many are left in this box, or how many a full box holds."), more missing than a box holds.
+- **A started box is taken first** (`Lot::order_key`): a box that holds something and less than its `full`, then the first to expire, one with no expiry last, then the oldest. Read only where `full` is said, so a supply whose items say none is shared out as before (`supplies_tests::a_started_box_empties_first_then_the_first_to_expire`, `a_supply_of_another_kind_shares_out_as_before`).
+- **Count again…** with **Per box** said takes two numbers, "How many full boxes are there now?" and "And in the started boxes?"; both are written as units, one count of the whole (`healthsupplies::recount`). Each box's own row keeps **Count** for that box alone; **a box finished early or lost** is its count at 0.
+
+### A medicine's box read
+
+From the Supplies page's **Read a code**, or from Health's **Read a box** (beside **Add a medicine**; the same scan card, looking in the health list alone):
+
+| The code | What happens |
+|---|---|
+| A Data Matrix, a QR code or an EAN-13 whose GTIN is a medicine's (`barcodes::is_medicine`), a supply holding it in `ean` or `ean_also` | That supply's card opens with **Add this box**, which fills "Received…" with one box, the code's expiry, batch and serial. Nothing is written before OK. After a box was added, **Read another box**. |
+| The same serial read again (`healthsupplies::box_of_serial`) | The card opens on that box, "Box already recorded on 30 December."; nothing is offered to add, and `receive` refuses a serial already at home. |
+| No serial on the box, the batch and expiry of a box at home | **Add another box of this lot** adds a new item. Two reads of one box are two presses the person sees: Sioul guesses nothing. |
+| A medicine's code no supply holds, read from Health | The page asks once, **This box is:** one of Health's medicines (its supply gets the code in `ean_also`; with no supply yet, one is made, tied to it and named as it: `Shelves::add_for`), or **Another medicine**, its name typed (a supply is made in the health list). Then that supply's card opens; the box itself is added by the card's own press. |
+| A QR code that is not a GS1 code (a link, a text) | As before: offered as the supply's link or note. It never makes a medicine. |
+| A code that is no medicine's, read from Health | "This code is not a medicine box’s." in the status line. |
+
+- **The serial and the batch are kept** with the box (`item.serial`, `item.batch`), on this device and in the sealed health part: nothing reads them yet but the card and the second read of a box.
+- **What only a list of names will fill, later**: no table of medicines is on the device yet. A supply's name, its unit and how many a box holds are typed by hand; a code fills the expiry, the batch and the serial alone. Everything above works with a name typed.
+- **From the Supplies page**, a medicine's code no supply holds is not asked "This box is:" yet: it opens a new supply's card as any product's code does.
+
+### The stock follows the doses
+
+One `used` line per dose, in this device's own file of the health list's movements, with no `item`: a dose uses the product as a whole, and the boxes share it out, a started one first.
+
+```toml
+[[move]]
+id = "…"               # a name-based UUID of "dose", the medicine's id, the dose's day and its rank among that day's takes
+at = 1798500000         # when it was said
+on = 1798498800         # when the dose fell due; when it was taken, once marked taken
+supply = "thyrolan-75"
+kind = "used"
+quantity = 1            # 0 once the dose is said not taken
+```
+
+- **What a take uses** (`healthsupplies::per_take_of`): **Per take** when said; else the number the take's amount starts with, when the word after it is the supply's unit, plural and case aside, or when no word follows ("2 tablets" is 2, "½ tablet" a half, "1/2" and "1,5" read too); else 1 ("75 µg" is a strength). Takes of one medicine may differ: each dose uses its own take's.
+- **By how each dose reads** (`healthsupplies::wanted`, pure; `doses::answered`), for the doses of the last nine days (`doses::KEPT_DAYS`) due after the tie was made (`medicine_since`):
+
+    | The dose | Counted when due (as shipped) | Counted when taken |
+    |---|---|---|
+    | open, its time passed | what its take uses, on its due moment | nothing |
+    | taken | what its take uses, on when it was taken | the same |
+    | said not taken | the line at 0: **its units come back** | nothing (a line written before goes to 0) |
+    | answers that differ | as open | nothing |
+    | a mark taken back | as open | the line at 0 |
+    | its medicine paused, or past its last day | nothing new | nothing new |
+    | a medicine taken every few hours | by its marks only, either way: each take moves the next, so only a dose marked taken is a fact; the card says "goes down at each take marked" | |
+
+- **The id never names the dose's time**: a take moved from 08:00 to 09:00 during its day keeps its day and rank, and counts once (`dose_line_id`). For a medicine every few hours the id is made from the dose's key.
+- **Made to agree, on every device** (`healthsupplies::settle`): after each health minute on a computer, at each dose's alarm and background step on a phone, the device writes in its own file what is missing or differs; two devices write the same id, and the latest `at` wins, so one line counts. A line that only the plan asks for (its dose not answered as far as read here) is never written over another device's line: that device may hold an answer this one has not read yet. A line an answer asks for is. A line at 0 for a dose that never had one is not written.
+- **Lines older than nine days are final**: an answer changed after that moves nothing; **Count again…** does. A schedule changed never rewrites past days. A count made after a dose already holds it (`stock_of` reads by `on`).
+- **Which way it counts** is the parameter `counts` of the preset K.7 (`due` or `taken`: [rules.md](rules.md#the-medicines-stock-and-errands)). The preset off, nothing is written: the stock moves by "Received…" and "Count again…" alone. A list that does not read, or this device's own file of movements unreadable: nothing is written.
+- **It writes the health list alone**: `health.toml`, the doses' marks, their records, their reminders and the moves taken back are read, never written, by anything here (`frozen_tests::the_new_parts_never_write_the_dose_files`, bytes compared, and a scan of the sources for their writers' names).
+- **A pill organiser filled for the week**, kept as a task that uses the supply, would count twice with this: once by the task, once by the doses. Use one or the other.
+
+### Doses left
+
+Worked out when shown, never stored (`healthsupplies::left`, pure; the words by `left_words`), on the supply's card and in the medicine's line in Health: "42 tablets · 42 doses · until 14 February". No colour, no count of days.
+
+- **Units**: what the boxes hold, boxes past their expiry left out and said apart ("1 box past its date").
+- **Doses and the day**: the medicine's planned doses walked forward from now, at their clock times, each using its own take's units, a box counting only until its expiry day; how many are covered, and the day of the last one. Covered for more than two years: no day is said, and the doses are the units by the usual take.
+- **A medicine every few hours**: its doses follow each take, so the count and the day are said "about": "about 42 doses · until about 14 February".
+- **Paused**: the units by the usual take, no day: "42 doses · paused".
+- **To count again**: a stock reckoned at nothing while its doses go on says only "to count again", in the same muted colour; its pharmacy errand then goes by date again ([health.md](health.md#prescriptions)).
+- **Tested**: `healthsupplies_tests` (`what_a_take_uses`, `a_dose_due_takes_its_units_once_on_two_devices`, `a_dose_said_not_taken_gives_its_units_back`, `a_take_moved_in_its_day_counts_once`, `every_few_hours_follows_marks_only`, `doses_before_the_tie_move_nothing`, `a_paused_medicine_is_not_lowered`, `mode_taken_writes_only_marked_doses`, `the_preset_off_writes_nothing`, `doses_left_and_the_day_the_stock_ends`, `a_box_read_twice_is_found_by_its_serial`, `a_code_of_ean_also_finds_the_supply`, `a_second_supply_for_one_medicine_is_refused`, `ids_are_unique_across_both_lists`), `supplies_tests::a_started_box_is_received_as_what_is_left`, `barcodes::tests::a_medicine_s_box_keeps_its_serial_and_a_product_s_never`, `tst_supplyblock.qml`, `tst_healthpage.qml`.
+
 ## Fields
 
 - **Shown first** (chosen 5 December 2026 in the person's place): the name, the EAN with its three buttons, the category, the packaging, the unit, "Low at" and what it is for. **Behind "More"**: the buying price before and with VAT, the reselling price, "Usually bought by", the supplier's reference, your own code (SKU), the link, the note, the project its tasks to resupply go to, and your own fields. These are the side card's pills and « + Détail » lines; a new supply's card asks the same, with its first count.
@@ -99,7 +219,7 @@ A barcode or a QR code fills what it holds ([research.md](research.md), finding 
 |---|---|
 | EAN-13, EAN-8, UPC-A, UPC-E | the EAN alone; 02 and 20–29 are a shop's own codes (by weight, a shop's labels), 978 and 979 books: kept, never looked up |
 | GS1-128, GS1 DataMatrix, GS1 DataBar Expanded (`(01)…(17)…(10)…`) | the EAN (01, or 02 for a case's contents), the item's expiry (17 use by, then 7003, then 15 best before; a day of 00 is the month's last; the century the nearest), its batch (10), its count (37, 30), its net weight in kilograms (310n), which becomes the count when the unit is kg or g |
-| the same, as its content (`raw`: the group separator 0x1D between fields, or ZXing's `<GS>`; a symbology prefix such as `]d2`) | the same: ZXing writes a GS1 code's human form only when every field passes GS1's syntax dictionary (`HRIFromGS1`), and a medicine's Data Matrix with a field it refuses (a serial longer than 20 characters, an identifier it does not know) came as its content, escaped, filling no expiry (a trial of 5 December 2026). `barcodes::read` then reads the content by GS1's own rule: an identifier's length from its first two digits, a field of a predefined length (00, 01–04, 11–19, 20, 31nn–36nn, 41n) without a separator, any other up to the next separator. A code that does not say it holds GS1 data is read so only when it is a Data Matrix starting with 01 and a GTIN of 14 plain digits whose check digit is right (a French medicine box printed without its FNC1); a QR code or a Code 128 holding a 16-digit number stays a text. A French medicine's GTIN (its CIP13, prefix 3400) is said as a medicine's code |
+| the same, as its content (`raw`: the group separator 0x1D between fields, or ZXing's `<GS>`; a symbology prefix such as `]d2`) | the same: ZXing writes a GS1 code's human form only when every field passes GS1's syntax dictionary (`HRIFromGS1`), and a medicine's Data Matrix with a field it refuses (a serial longer than 20 characters, an identifier it does not know) came as its content, escaped, filling no expiry (a trial of 5 December 2026). `barcodes::read` then reads the content by GS1's own rule: an identifier's length from its first two digits, a field of a predefined length (00, 01–04, 11–19, 20, 31nn–36nn, 41n) without a separator, any other up to the next separator. A code that does not say it holds GS1 data is read so only when it is a Data Matrix starting with 01 and a GTIN of 14 plain digits whose check digit is right (a French medicine box printed without its FNC1); a QR code or a Code 128 holding a 16-digit number stays a text. A French medicine's GTIN (its CIP13, prefix 3400) is said as a medicine's code, and its box's serial (21) is kept with the reading, for a medicine's box alone (`Reading::serial`; any other product's serial is read and left aside): below, "The health list" |
 | GS1 Digital Link QR (`https://<any domain>/01/<gtin>/10/<batch>?17=<yymmdd>`) | the same, from the address alone; the address offered as the link |
 | any other QR code | a web address offered as the product's link, a text as its note |
 
@@ -216,14 +336,17 @@ After each pass, for each supply kept with a `low_at` whose free stock is at or 
 
 In the part **Projects and money** of the sharing ([database.md](database.md)), both layouts (the notes folder, or `records/` once moved): the list as one of Sioul's own lists, each `[[supply]]` an entry by its id, guarded as the others ([database.md](database.md#siouls-own-lists)); the movements' folder whole file by whole file, each written by its own device alone. A store older Sioul versions do not know: both travel only once every other device's sealed entry says its Sioul has them (`devices::Entry::supplies`, `share::supplies_shared`), then stay in this device's exchanges for good (`Memory::supplies_open`), as the client profiles do. A sync app carrying the notes folder carries them itself before the move. Both are left out of the notes, and the move of Sioul's lists carries them to `records/` (`storage::list_names`, the movements' files one by one).
 
+**The health list** travels apart, in the part **Health** (`share::HEALTH_SUPPLIES`, each `[[supply]]` an entry by its id under the same rules; `HEALTH_SUPPLY_MOVES`, each device's file whole), always from the data folder, never from the notes folder. One gate for both: they travel once every other device's sealed entry says it reads them (`devices::Entry::reads["health-supplies"] = 1`, `share::all_read`), then stay in this device's exchanges (`Memory::health_supplies_open`); until then each device keeps its own (`share_lists_tests::the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_device_reads_them`).
+
 ## For agents and the command line
 
-`get_task` gives `supplies` (what it plans: `supply`, `name`, `quantity`, `unit`) and, done, `supplies_used`; `complete_task` and `update_task` apply them as the window does and say what was used ([mcp.md](mcp.md)); `sioul tasks show` says "Uses: …" and, done, "Used: …"; `sioul tasks done` says what it used. `update_task`'s `fields.supplies_used` puts right what a task done used, as the window's "What it used" does (`with_used`, then `settle`). The supplies have tools of their own too (step 5 of the agents' plan, [mcp.md](mcp.md#papers-letters-contracts-supplies-every-field)): `supplies` lists them, `get_supply` gives every field with the lots and movements, `add_supply` and `update_supply` write the card's fields through `change` and a lot's through `change_item`, and `supply_stock` says what came in (`add_item`) or counts again (`record`, `count_item`), in this computer's own file of movements.
+`get_task` gives `supplies` (what it plans: `supply`, `name`, `quantity`, `unit`) and, done, `supplies_used`; `complete_task` and `update_task` apply them as the window does and say what was used ([mcp.md](mcp.md)); `sioul tasks show` says "Uses: …" and, done, "Used: …"; `sioul tasks done` says what it used. `update_task`'s `fields.supplies_used` puts right what a task done used, as the window's "What it used" does (`with_used`, then `settle`). The supplies have tools of their own too (step 5 of the agents' plan, [mcp.md](mcp.md#papers-letters-contracts-supplies-every-field)): `supplies` lists them, `get_supply` gives every field with the lots and movements, `add_supply` and `update_supply` write the card's fields through `change` and a lot's through `change_item`, and `supply_stock` says what came in (`add_item`) or counts again (`record`, `count_item`), in this computer's own file of movements. A medicine's keys are read and written there too (`per_pack`, `ean_also`, `medicine`, `per_take`; `medicine_since` read only), boxes are received and counted through `supply_stock`, a started box included, and a supply of the health list follows "Your own health" alone ([mcp.md](mcp.md#the-medicines-new-fields)).
 
 ## Not done
 
 - Named sets ("gift card kit"), the buying price as a sale's cost and a resupply as an expense in the books, one task per supplier for several low supplies, fields read from a mail, a card printed from a template, shops' orders: each on its own word.
 - No product was researched for a comparison: the guide's page has no table of other programs.
-- An item's serial number (GS1 21) is not kept: a box of medicine carries one, but a supply's item is a lot, not a box.
+- An item's serial number (GS1 21) is kept for a medicine's box alone, in the health list, where an item is a box; any other supply's item is a lot, and its serial is not kept.
+- For medicines: the list of names kept on the device (a box read then filling its name, its unit and its size), boxes past their date to bring back to the pharmacy, and a batch recalled. A box's batch and serial are kept, and nothing reads them yet.
 - A code in a PDF (an invoice) is not read: Qt PDF would have to draw the page first.
 - The tie of an item to its order's mail is a field of the item, not a tie of `links.toml`: the mail's page does not list the item.

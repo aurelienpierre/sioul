@@ -4,8 +4,11 @@
 // The medicines and the prescriptions, on the Health page: content, as tasks
 // are, not settings. Each medicine: its name and dose, its times ("08:00 ·
 // 20:00"; each take with its amount when they differ, "08:00 · 1 tablet,
-// 20:00 · 2 tablets"; every few days or hours in words), until when; paused or past
-// its last day, quieter. Each prescription: who wrote it, the next visit to
+// 20:00 · 2 tablets"; a take tied to a meal in words, "with lunch", "30 min before
+// breakfast"; every few days or hours in words), until when; paused or past
+// its last day, quieter; its stock when a supply follows it ("42 tablets, 42 doses,
+// until 14 February": a press opens the supply's card). "Read a box" beside "Add a
+// medicine" opens the scan (the page's). Each prescription: who wrote it, the next visit to
 // the pharmacy and the day to renew it by, in words, the medicines it
 // covers, and "Fetched today". Add and Edit open their forms, the page's
 // (HealthPage.qml). Today's doses, and whether they were taken, are in the
@@ -35,13 +38,19 @@ ColumnLayout {
     signal fetched(string id)
     // Shown read-only to a doctor or a pharmacist: a prescription's (its id), or all taken now ("").
     signal showProfessional(string id)
+    // A medicine's supply, its card (its id among the supplies).
+    signal openSupply(string id)
+    // « Lire une boîte »: the scan.
+    signal readBox
 
     spacing: 2
 
     Heading {
         text: section.sioul.text("health-medicines")
         adding: section.sioul.text("health-add-medicine")
+        reading: section.sioul.text("health-read-box")
         onAdd: section.openMedicine(null)
+        onRead: section.readBox()
     }
     Repeater {
         model: section.medicines
@@ -80,6 +89,19 @@ ColumnLayout {
                     font.pixelSize: 13
                     font.features: { "tnum": 1 }
                     color: section.theme.muted
+                }
+                // Its stock, when a supply follows it: what is left, how many doses, until when,
+                // in the supply's own words; a press opens the supply's card. No colour.
+                Link {
+                    objectName: "medicineStock"
+                    visible: !!medicine.modelData.stock && (medicine.modelData.stock.words || "") !== ""
+                    Layout.fillWidth: true
+                    theme: section.theme
+                    text: medicine.modelData.stock ? medicine.modelData.stock.words || "" : ""
+                    name: medicine.modelData.name + ", " + text
+                    font.pixelSize: 13
+                    font.features: { "tnum": 1 }
+                    onActivated: section.openSupply(medicine.modelData.stock.supply)
                 }
             }
             Button {
@@ -221,14 +243,17 @@ ColumnLayout {
         }
     }
 
-    // A group's name, and the button that adds to it.
+    // A group's name, and the button that adds to it; the medicines' also reads a box.
     component Heading: RowLayout {
         id: heading
 
         property alias text: name.text
         property alias adding: add.text
+        // « Lire une boîte »; "" none.
+        property string reading: ""
 
         signal add
+        signal read
 
         Layout.fillWidth: true
         Layout.leftMargin: 6
@@ -241,6 +266,16 @@ ColumnLayout {
             elide: Text.ElideRight
             font.weight: Font.DemiBold
             color: section.theme.text
+        }
+        Button {
+            objectName: "medicinesReadBox"
+            visible: heading.reading !== ""
+            flat: true
+            implicitWidth: implicitContentWidth + leftPadding + rightPadding
+            icon.name: "view-barcode-qr"
+            icon.color: section.theme.text
+            text: section.theme.plain(heading.reading)
+            onClicked: heading.read()
         }
         Button {
             id: add

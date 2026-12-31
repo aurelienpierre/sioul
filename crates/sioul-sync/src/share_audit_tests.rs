@@ -300,6 +300,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
         e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
         e.reads.insert(GESTURES_READS.to_string(), GESTURES_SHARED);
+        medicines_read(&mut e.reads);
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -518,6 +519,9 @@ const STORES: &[StoreRow] = &[
     store("data/health.toml", "health", Check::Key),
     store("data/health-days.toml", "health", Check::Key),
     store(GESTURES, "health", Check::Test("the_gestures_of_the_day_wait_for_a_device_that_reads_them")),
+    store(MEDICINE_EXTRAS, "health", Check::Test("the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_device_reads_them")),
+    store(HEALTH_SUPPLIES, "health", Check::Test("the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_device_reads_them")),
+    store(HEALTH_SUPPLY_MOVES, "health", Check::Test("the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_device_reads_them")),
     store("data/time/running.toml", "time", Check::File),
     store(OWN_TIME, "time", Check::Key),
     store(MEETING_LINES, "time", Check::Key),

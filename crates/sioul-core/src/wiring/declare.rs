@@ -3028,6 +3028,15 @@ const PRESETS: &[PresetDecl] = &[
     // The night a watch measured, only for a night nobody said (the owner's decision of 29 December 2026).
     PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::STARTS_DAY, "J.5", ("clock", "moment-ends"), ("none", "start-day"), MEASURED_NIGHT) },
     PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::readings::SHORT_NIGHT, "J.6", ("clock", "moment-ends"), ("none", "say-short-night"), MEASURED_NIGHT) },
+    // Health's errands and a medicine's stock (the medicines' redesign of 30 December 2026): kept by the health
+    // module (`healthsupplies::errands`, `settle`), each with its own switch and its days (`[presets.<id>]`, `days`;
+    // K.7's `counts`). Their keys are the ones the engine will claim when health becomes a type of the rules.
+    preset(crate::healthsupplies::RENEWAL, "K.1", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::REFILL_BY_RHYTHM, "K.2", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::REFILL_BY_STOCK, "K.3", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::RENEWAL_BY_STOCK, "K.4", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::STOCK_FOLLOWS_DOSES, "K.7", ("clock", "moment-begins"), ("supply", "take-out"), NOT_PLANNED),
+    preset(crate::healthsupplies::REFILL_FREE, "K.8", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
     PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
@@ -3102,6 +3111,12 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "bank-line-joined",
     "budget-presets-counted",
     "letter-read",
+    crate::healthsupplies::RENEWAL,
+    crate::healthsupplies::REFILL_BY_RHYTHM,
+    crate::healthsupplies::REFILL_BY_STOCK,
+    crate::healthsupplies::RENEWAL_BY_STOCK,
+    crate::healthsupplies::STOCK_FOLLOWS_DOSES,
+    crate::healthsupplies::REFILL_FREE,
 ];
 
 /// Presets kept on every device at once (phase 8, `EVERYWHERE`): the rules
@@ -3786,6 +3801,29 @@ mod tests {
         for (preset, key) in named {
             assert!(declared.contains(key), "{preset}: {key} is declared on no page");
         }
+    }
+
+    /// Health's errands and a medicine's stock (K.1 to K.4, K.7, K.8) are
+    /// presets their own module runs: declared, kept beside the engine, never
+    /// offered as a rule, each with a switch of its own that is on until
+    /// turned off on the Rules page, and off means off.
+    #[test]
+    fn the_health_presets_are_run_by_their_module() {
+        use crate::wiring::call;
+        let presets = presets();
+        let fresh = crate::config::Config::default();
+        for id in crate::healthsupplies::PRESETS {
+            let preset = presets.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} is declared"));
+            assert!(preset.entry.starts_with("K."), "{id}: {}", preset.entry);
+            assert!(RUN_ELSEWHERE.contains(&id) && preset.runs == "as-today" && !preset.offered && !BY_ENGINE.contains(&id), "{id}");
+            assert_eq!(call::kept_by_module(&fresh, preset), Some(call::KeptByModule { on: true, switch: None, open: None }), "{id}: on as shipped, its switch its own");
+            let off: crate::config::Config = toml::from_str(&format!("[presets.{id}]\non = false\n")).unwrap();
+            assert_eq!(call::kept_by_module(&off, preset).map(|kept| kept.on), Some(false), "{id}: off means off");
+            assert!(!call::preset_on(&off, id) && call::preset_on(&fresh, id), "{id}");
+        }
+        let all_off: String = crate::healthsupplies::PRESETS.iter().map(|id| format!("[presets.{id}]\non = false\n")).collect();
+        let none = crate::healthsupplies::Presets::of(&toml::from_str(&all_off).unwrap());
+        assert_eq!(none, crate::healthsupplies::Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None });
     }
 
     /// Every name the catalogue gives exists in English and French.

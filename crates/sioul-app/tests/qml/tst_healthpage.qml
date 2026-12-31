@@ -5,8 +5,15 @@
 // "Tonight"): today's list holds the night going on, kept under the evening
 // before, and this evening's own; each row's changes are sent under its own
 // day, never the day shown: its "15 min later", its menu (the alarm's switch)
-// and its form. On a stand-in for Sioul that keeps what it is asked. Made-up
-// days far ahead. Run by tools/qml-test.sh.
+// and its form. The medicines' column: a medicine's stock in its line, a
+// press opening its supply's card; a take tied to a meal in words; « Lire une
+// boîte » opening the scan, the box's card, or « Cette boîte est : »; a
+// medicine's and a prescription's form given the settings' meals, a take's
+// tie saved with it; a medicine's reminders said again, whether it needs a
+// prescription to be bought and the days kept ahead; the ⚙'s default for
+// every medicine. On a
+// stand-in for Sioul that keeps what it is asked. Made-up days far ahead and
+// invented medicines. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -57,6 +64,31 @@ Item {
             return ""
         }
         function dayReviewLine(date) { return "null" }
+        function textCounted(key, n) { return key + " " + n }
+        // A medicine's and a prescription's form saved: what was sent, kept.
+        property var saved: []
+        function saveMedicine(id, json) {
+            mock.saved = mock.saved.concat([{ what: "medicine", id: id, edit: JSON.parse(json) }])
+            return "{}"
+        }
+        function savePrescription(id, json) {
+            mock.saved = mock.saved.concat([{ what: "prescription", id: id, edit: JSON.parse(json) }])
+            return "{}"
+        }
+        function papers() { return JSON.stringify({ families: [] }) }
+        // The ⚙'s settings as read, and each one set, [key, value].
+        property var settings: ({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] })
+        property var set: []
+        function healthSettings() { return JSON.stringify(mock.settings) }
+        function setHealth(key, value) {
+            mock.set = mock.set.concat([[key, value]])
+            return ""
+        }
+        // A box read (`supplyAct("code-read")`), a supply tied or made (`"box-new"`): kept, answered by the test.
+        property var acts: []
+        function supplyAct(token, act, json) {
+            mock.acts = mock.acts.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
         function changeNeed(edit) {
             mock.calls.push(JSON.parse(edit))
             return ""
@@ -211,6 +243,294 @@ Item {
             mock.features = ""
             verify(page.medicinesShown, "on again")
             tryVerify(() => root.found(page, c => c.objectName === "healthMissed" && c.active).length === 1, 3000, "on again: asked")
+        }
+
+        // The page with two medicines: one followed by a supply, its takes tied to meals; one plain.
+        function makeMedicines(width) {
+            const page = makePage()
+            page.width = width
+            const view = JSON.parse(mock.healthView)
+            view.medicines = [
+                { id: "thyro", name: "Thyrolan", precise: "", amount: "1 tablet", paused: false, quiet: false, when: "30 min before breakfast  ·  with dinner", ends: "", stock: { supply: "thyrolan-75", words: "42 tablets, 42 doses, until 14 February" } },
+                { id: "ferro", name: "Ferrolin", precise: "", amount: "", paused: false, quiet: false, when: "08:00", ends: "" }
+            ]
+            mock.healthView = JSON.stringify(view)
+            page.takeView()
+            tryVerify(() => root.found(page, c => c.objectName === "medicineStock").length === 2, 3000, "the medicines listed")
+            return page
+        }
+
+        // A medicine followed by a supply says its stock in its line, in the supply's words; a
+        // press on those words opens the supply's card. A take tied to a meal is said in words.
+        // A medicine with no supply has no such line. On a phone and in a wide window's column,
+        // nothing past the page's edge.
+        function test_a_medicine_s_line_says_its_stock_and_opens_its_card() {
+            for (const width of [412, 1500]) {
+                shell.opened = []
+                const page = makeMedicines(width)
+                compare(root.found(page, c => (c.objectName === "health-medicines-side" || c.objectName === "health-medicines-below") && c.active).map(c => c.objectName).join(" "), width > 1400 ? "health-medicines-side" : "health-medicines-below")
+                const stocks = root.found(page, c => c.objectName === "medicineStock" && c.visible)
+                compare(stocks.map(c => c.text).join(" | "), "42 tablets, 42 doses, until 14 February", "the one that has a supply, at " + width)
+                compare(root.found(page, c => c.visible && c.text === "30 min before breakfast  ·  with dinner").length, 1, "its takes with their meals, in words")
+                verify(stocks[0].mapToItem(page, stocks[0].width, 0).x <= width + 0.5, "within the page at " + width)
+                stocks[0].activated()
+                compare(JSON.stringify(shell.opened), JSON.stringify([{ kind: "supply", itemId: "thyrolan-75" }]))
+                page.destroy()
+            }
+        }
+
+        // « Lire une boîte », beside « Ajouter un médicament »: the scan. A box of a supply Sioul
+        // has: its card opens with what the box said, nothing added by itself. A medicine's code
+        // no supply has: « Cette boîte est : », once; a medicine chosen, or another named, the
+        // supply is tied or made and its card opens. Any other code: one line. The page is kept
+        // while an answer is awaited.
+        function test_read_a_box_opens_the_scan() {
+            for (const width of [412, 1500]) {
+                mock.acts = []
+                mock.status = ""
+                shell.opened = []
+                const page = makeMedicines(width)
+                const button = root.found(page, c => c.objectName === "medicinesReadBox" && c.visible)
+                compare(button.length, 1)
+                compare(button[0].text, "health-read-box")
+                verify(button[0].mapToItem(page, button[0].width, 0).x <= width + 0.5, "within the page at " + width)
+                button[0].clicked()
+                const scan = root.found(page, c => c.chosenCode !== undefined && c.codes !== undefined)[0]
+                verify(scan !== undefined && scan.opened, "the scan's card open")
+                const code = { text: "0103400930000120", raw: "", symbology: "]d2", format: "DataMatrix", gs1: true }
+                const reading = { kind: "gs1", gtin: "3400930000120", expiry: "2028-06-30", best_before: false, batch: "CD34", serial: "99887766554433", count: null, kilograms: null, link: "", text: "" }
+                scan.read([code], false)
+                scan.close()
+                compare([mock.acts[0].act, mock.acts[0].args.id, mock.acts[0].args.health, mock.acts[0].args.codes[0].format], ["code-read", "", true, "DataMatrix"])
+                verify(page.keepMade, "an answer awaited keeps the page")
+                // A supply has this code: its card, with what the box said.
+                mock.thingWritten(mock.acts[0].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { reading: reading, line: "use by 30 June 2028", product: { id: "thyrolan-75", title: "Thyrolan 75" }, count: "", can_look_up: false, nothing: false } }))
+                verify(!page.keepMade)
+                compare([shell.opened.length, shell.opened[0].kind, shell.opened[0].itemId, shell.opened[0].code.read.reading.serial, shell.opened[0].code.lookUp], [1, "supply", "thyrolan-75", "99887766554433", false])
+                compare(mock.acts.length, 1, "nothing added, nothing made")
+                // No supply has it: asked once which medicine it is.
+                page.boxRead([code])
+                const unknown = { reading: reading, line: "use by 30 June 2028", product: null, count: "", can_look_up: false, nothing: false, which: [{ id: "thyro", name: "Thyrolan" }, { id: "ferro", name: "Ferrolin" }] }
+                mock.thingWritten(mock.acts[1].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: unknown }))
+                const which = root.found(page, c => c.objectName === "healthBoxWhich")[0]
+                tryVerify(() => which.opened, 2000, "« Cette boîte est : »")
+                compare(which.title, "supplies-box-which")
+                const choices = root.found(which.contentItem, c => String(c.objectName).indexOf("healthBoxIs:") === 0)
+                compare(choices.map(c => c.text).join(" "), "Thyrolan Ferrolin")
+                const ok = root.found(which.footer, c => c.objectName === "dialogMain")[0]
+                verify(!ok.enabled, "nothing chosen yet")
+                choices[1].clicked()
+                verify(ok.enabled)
+                ok.clicked()
+                verify(!which.opened)
+                compare([mock.acts[2].act, mock.acts[2].args.medicine, mock.acts[2].args.name, mock.acts[2].args.codes[0].format], ["box-new", "ferro", "", "DataMatrix"])
+                mock.thingWritten(mock.acts[2].token, JSON.stringify({ kind: "supply", act: "box-new", id: "ferrolin-80", title: "Ferrolin", problem: "" }))
+                compare([shell.opened.length, shell.opened[1].itemId, shell.opened[1].title, shell.opened[1].code.read.reading.batch], [2, "ferrolin-80", "Ferrolin", "CD34"])
+                // Another medicine, named by hand.
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[3].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: unknown }))
+                tryVerify(() => which.opened, 2000)
+                verify(!ok.enabled, "asked anew: nothing chosen")
+                root.found(which.contentItem, c => c.objectName === "healthBoxOther")[0].clicked()
+                verify(!ok.enabled, "another medicine needs its name")
+                root.found(which.contentItem, c => c.objectName === "healthBoxOtherName")[0].text = " Zincoral "
+                ok.clicked()
+                compare([mock.acts[4].act, mock.acts[4].args.medicine, mock.acts[4].args.name], ["box-new", "", "Zincoral"])
+                mock.thingWritten(mock.acts[4].token, JSON.stringify({ kind: "supply", act: "box-new", id: "", problem: "supplies-refused" }))
+                compare([mock.status, shell.opened.length], ["supplies-refused", 2], "refused: said, no card")
+                // A code that is no medicine's; an image with nothing in it.
+                mock.status = ""
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[5].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { reading: Object.assign({}, reading, { gtin: "4006381333931" }), line: "EAN", product: null, count: "", can_look_up: true, nothing: false } }))
+                compare(mock.status, "health-read-box-other")
+                page.boxRead([code])
+                mock.thingWritten(mock.acts[6].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: { nothing: true } }))
+                compare([mock.status, shell.opened.length, mock.acts.length], ["supplies-code-none", 2, 7])
+                page.destroy()
+            }
+        }
+
+        // A medicine as its form reads it: every day, two takes, the second tied to lunch.
+        function tiedMedicine() {
+            return { id: "thyro", name: "Thyrolan", generic: "", strength: "", since: "", usual: "1 tablet", dose: "1 tablet", schedule: { every: "day", times: ["08:00", "12:30"] }, takes: [{ time: "08:00", amount: "" }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }], ties_lost: ["07:30"], until: "", prescription: "", paused: false, precise: "", amount: "1 tablet", quiet: false, when: "08:00  ·  with lunch", ends: "" }
+        }
+        // The page's view with that medicine, its prescription, and the settings' meals when `meals` is given.
+        function tiedView(page, meals) {
+            const view = JSON.parse(mock.healthView)
+            view.medicines = [tiedMedicine()]
+            view.prescriptions = [{ id: "rx-1", title: "Thyroid", prescriber: "", until: "", note: "", paper: "", next: [], covers: "", lines: [], medicines: [tiedMedicine()] }]
+            if (meals)
+                view.meals = meals
+            mock.healthView = JSON.stringify(view)
+            page.takeView()
+            tryCompare(page, "medicines", view.medicines)
+        }
+
+        // A medicine's form and a prescription's are given the settings' meals as the page's view
+        // has them: each take shows its tie, and the tie is saved with the take. Two takes tied
+        // the same way to one meal: nothing saved, said in the form. A view without the meals:
+        // the forms as they were, the takes saved as {time, amount}.
+        function test_a_form_ties_a_take_to_a_meal_and_saves_it() {
+            const meals = [{ id: "0", name: "Breakfast", at: "07:30", end: "08:00" }, { id: "1", name: "Lunch", at: "12:30", end: "13:15" }]
+            const editorOf = form => root.found(form.contentItem, c => c.takes !== undefined && c.usualTime !== undefined)[0]
+            const whens = form => root.found(form.contentItem, c => c.objectName === "takeWhen")
+            mock.saved = []
+            const page = makePage()
+            page.width = 412
+            tiedView(page, meals)
+            page.editMedicine(page.medicines[0])
+            const form = root.found(page, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+            tryVerify(() => form.opened, 2000)
+            const editor = editorOf(form)
+            compare(editor.meals, meals, "the settings' meals, as the page's view has them")
+            compare(editor.lost, ["07:30"])
+            tryVerify(() => whens(form).length === 2 && whens(form)[1].visible, 2000)
+            compare(whens(form).map(c => c.currentIndex), [0, 2])
+            // The first take, before breakfast: saved with its tie and its time.
+            whens(form)[0].activated(1)
+            form.save()
+            compare(mock.saved.length, 1)
+            compare([mock.saved[0].what, mock.saved[0].id], ["medicine", "thyro"])
+            compare(mock.saved[0].edit.takes, [{ time: "07:00", amount: "", meal: "0", when: "before", minutes: 30 }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }])
+            // Two takes with lunch: refused, nothing saved, the form still open.
+            page.editMedicine(page.medicines[0])
+            whens(form)[0].activated(2)
+            root.found(form.contentItem, c => c.objectName === "takeMeal")[0].activated(1)
+            form.save()
+            compare([mock.saved.length, form.opened, form.problem], [1, true, "take-meal-twice:Lunch"])
+            whens(form)[0].activated(0)
+            compare(form.problem, "", "put right: no longer said")
+            form.close()
+            // The prescription's form: its medicines' takes through the same editor.
+            page.editPrescription(page.prescriptions[0])
+            const rx = root.found(page, c => c.prescriptionId !== undefined && c.addMedicine !== undefined)[0]
+            tryVerify(() => rx.opened && whens(rx).length === 2, 2000)
+            compare(editorOf(rx).meals, meals)
+            compare(whens(rx).map(c => c.currentIndex), [0, 2])
+            whens(rx)[0].activated(2)
+            root.found(rx.contentItem, c => c.objectName === "takeMeal")[0].activated(1)
+            rx.save()
+            compare([mock.saved.length, rx.opened, rx.problem], [1, true, "take-meal-twice:Lunch"], "refused there too")
+            whens(rx)[0].activated(3)
+            rx.save()
+            compare(mock.saved.length, 2)
+            compare(mock.saved[1].edit.medicines[0].takes, [{ time: "13:15", amount: "", meal: "1", when: "after", minutes: 0 }, { time: "12:30", amount: "", meal: "1", when: "with", minutes: 0 }])
+            page.destroy()
+            // A view that does not say the meals: no choice, and takes as they were sent before.
+            const old = makePage()
+            tiedView(old, null)
+            const plain = Object.assign(tiedMedicine(), { takes: [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }] })
+            old.editMedicine(plain)
+            const oldForm = root.found(old, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+            tryVerify(() => oldForm.opened, 2000)
+            compare(editorOf(oldForm).meals, null)
+            compare(whens(oldForm).filter(c => c.visible).length, 0)
+            oldForm.save()
+            compare(mock.saved[2].edit.takes, [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }])
+            compare(Object.keys(mock.saved[2].edit).sort().join(" "), "days dose every from generic hours name paused prescription since strength takes time until", "nothing more sent than before")
+            old.destroy()
+        }
+
+        // A medicine's form, where the page says the medicines' other settings are kept: «
+        // Rappeler encore » (every 15 or 30 minutes, once only, as the others); « Ordonnance
+        // nécessaire pour l’acheter », shown as it is read (unsaid, it follows the prescription
+        // chosen) and saved only as the person's own word; without one, « Garder d’avance », in
+        // days; one line while those settings have not joined the other devices. On a phone's
+        // width and a computer's form, nothing past the form's edge.
+        function test_a_medicine_s_form_sets_its_reminders_and_how_it_is_bought() {
+            const inForm = (form, name) => root.found(form.contentItem, c => c.objectName === name)[0]
+            for (const width of [412, 1500]) {
+                mock.saved = []
+                const page = makePage()
+                page.width = width
+                const view = JSON.parse(mock.healthView)
+                view.medicine_extras = { waiting: true }
+                view.prescriptions = [{ id: "rx-1", title: "Thyroid", prescriber: "", until: "", note: "", paper: "", next: [], covers: "", lines: [], medicines: [] }]
+                mock.healthView = JSON.stringify(view)
+                page.takeView()
+                tryCompare(page, "prescriptions", view.prescriptions)
+                // Without a prescription, nothing said of buying it: none needed, ten days kept ahead.
+                page.editMedicine(Object.assign(tiedMedicine(), { repeat: 30, needs_prescription: false, needs_prescription_said: false, ahead_days: 10 }))
+                const form = root.found(page, c => c.medicineId !== undefined && c.everies !== undefined)[0]
+                tryVerify(() => form.opened, 2000)
+                const repeat = inForm(form, "medicineRepeat")
+                const needs = inForm(form, "medicineNeedsPrescription")
+                const ahead = inForm(form, "medicineAhead")
+                compare([repeat.visible, repeat.count, repeat.currentIndex, repeat.textAt(0), repeat.textAt(1), repeat.textAt(2), repeat.textAt(3)], [true, 4, 1, "dose-repeat-every:15", "dose-repeat-every:30", "dose-repeat-once", "dose-repeat-as-others"])
+                compare([needs.visible, needs.checked, needs.text, ahead.visible, ahead.value], [true, false, "medicine-needs-prescription", true, 10])
+                const waiting = inForm(form, "medicineExtrasWaiting")
+                compare([waiting.visible, waiting.text], [true, "medicine-extras-waiting"])
+                waitForRendering(form.contentItem)
+                for (const part of [repeat, needs, ahead, waiting])
+                    verify(part.mapToItem(form.contentItem, part.width, 0).x <= form.contentItem.width + 0.5, part.objectName + " within the form at " + width)
+                form.save()
+                compare([mock.saved[0].edit.repeat, mock.saved[0].edit.ahead_days, mock.saved[0].edit.needs_prescription], [30, 10, undefined], "whether it needs one: not her word, not saved")
+                // Once only; a prescription chosen: needed, unless said otherwise; then said.
+                page.editMedicine(Object.assign(tiedMedicine(), { repeat: 30, needs_prescription: false, needs_prescription_said: false, ahead_days: 10 }))
+                repeat.currentIndex = 2
+                const link = root.found(form.contentItem, c => c instanceof ComboBox && c.count === 2 && c.textAt(0) === "health-no-prescription")[0]
+                link.currentIndex = 1
+                compare([needs.checked, ahead.visible], [true, false], "with a prescription: needed, nothing kept ahead")
+                form.save()
+                compare([mock.saved[1].edit.repeat, mock.saved[1].edit.prescription, mock.saved[1].edit.needs_prescription], [0, "rx-1", undefined])
+                page.editMedicine(Object.assign(tiedMedicine(), { prescription: "rx-1", needs_prescription: true, needs_prescription_said: false, ahead_days: 0 }))
+                compare([repeat.currentIndex, needs.checked, ahead.visible], [3, true, false], "no repeat of its own: as the others")
+                mouseClick(needs)
+                compare([needs.checked, ahead.visible], [false, true], "prescribed, sold freely")
+                ahead.value = 30
+                form.save()
+                compare([mock.saved[2].edit.repeat, mock.saved[2].edit.needs_prescription, mock.saved[2].edit.ahead_days], [null, false, 30])
+                // Her word read back: shown as it is, whatever the prescription, and saved again.
+                page.editMedicine(Object.assign(tiedMedicine(), { prescription: "rx-1", repeat: 0, needs_prescription: false, needs_prescription_said: true, ahead_days: 30 }))
+                compare([repeat.currentIndex, needs.checked, ahead.visible, ahead.value], [2, false, true, 30])
+                form.save()
+                compare(mock.saved[3].edit.needs_prescription, false)
+                // A new medicine: as the others, none needed until a prescription is chosen.
+                page.editMedicine(null)
+                compare([repeat.currentIndex, needs.checked, ahead.value, form.medicineId], [3, false, 0, ""])
+                form.close()
+                // The page does not say they are kept: none of them shown.
+                delete view.medicine_extras
+                mock.healthView = JSON.stringify(view)
+                page.takeView()
+                page.editMedicine(tiedMedicine())
+                compare([repeat.visible, needs.visible, ahead.visible, waiting.visible], [false, false, false, false])
+                form.close()
+                page.destroy()
+            }
+        }
+
+        // The ⚙: « Rappeler une prise non notée », every medicine's unless it says its own: 15
+        // minutes, 30, or never, set in one choice. Not shown until Sioul says the setting.
+        function test_the_gear_sets_how_often_a_dose_not_marked_is_reminded() {
+            for (const width of [412, 1500]) {
+                mock.set = []
+                mock.settings = { movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [], repeat: 30 }
+                const page = makePage()
+                page.width = width
+                const panel = page.settingsPanel()
+                panel.open()
+                tryCompare(panel, "opened", true)
+                const repeat = root.found(panel.contentItem, c => c.objectName === "healthRepeat")[0]
+                compare([repeat.visible, repeat.count, repeat.currentIndex, repeat.textAt(0), repeat.textAt(1), repeat.textAt(2)], [true, 3, 1, "dose-repeat-minutes:15", "dose-repeat-minutes:30", "dose-repeat-never"])
+                compare(root.found(panel.contentItem, c => c.visible && c.text === "dose-repeat-default").length, 1)
+                waitForRendering(panel.contentItem)
+                verify(repeat.mapToItem(panel.contentItem, repeat.width, 0).x <= panel.contentItem.width + 0.5, "within the panel at " + width)
+                mock.settings = Object.assign({}, mock.settings, { repeat: 0 })
+                repeat.activated(2)
+                compare(mock.set, [["repeat", "0"]])
+                compare(repeat.currentIndex, 2, "read again")
+                repeat.activated(0)
+                compare(mock.set[1], ["repeat", "15"])
+                panel.close()
+                // An older reading, without it: not shown.
+                mock.settings = { movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] }
+                panel.open()
+                tryCompare(panel, "opened", true)
+                verify(!repeat.visible)
+                panel.close()
+                page.destroy()
+            }
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.

@@ -214,6 +214,29 @@ Item {
             tryVerify(() => host.ref !== null && host.ref.title === "Thyrolan", 2000, "named in its reference")
         }
 
+        // Under its amount: the meal it goes with, in Health's words; when it was first reminded,
+        // while it is open (« pas encore noté », never « manqué »), gone once taken; how many its
+        // stock holds. A dose that says none of them shows none, as before.
+        function test_its_meal_its_reminder_and_what_is_left() {
+            mock.doseCards = root.day([root.row("thyro@1", { meal: "30 min before breakfast", reminded_at: "08:00", left: "41 tablets" }), root.row("iron@1", { name: "Iron" })])
+            const host = makeHost()
+            const card = open(host, ["thyro@1"])
+            compare([root.find(card, "doseMeal").visible, root.find(card, "doseMeal").text], [true, "30 min before breakfast"])
+            compare([root.find(card, "doseRemindedAt").visible, root.find(card, "doseRemindedAt").text], [true, "dose-repeat-first:08:00"])
+            compare([root.find(card, "doseLeft").visible, root.find(card, "doseLeft").text], [true, "dose-card-left:41 tablets"])
+            verify(root.find(card, "doseAmount").y < root.find(card, "doseMeal").y && root.find(card, "doseMeal").y < root.find(card, "doseTake").parent.y, "under its amount, above its button")
+            compare(root.all(card, k => typeof k.clicked === "function" && k.visible === true && String(k.objectName).indexOf("dose") === 0).map(k => k.objectName).join(" "), "doseTake", "no new button")
+            // Taken: no reminder said any more; its meal and its stock stay.
+            mock.doseCards = root.day([root.row("thyro@1", { meal: "30 min before breakfast", reminded_at: "08:00", left: "40 tablets", taken: "08:20" })])
+            tryVerify(() => !root.find(card, "doseRemindedAt").visible, 2000)
+            compare([root.find(card, "doseMeal").visible, root.find(card, "doseLeft").text], [true, "dose-card-left:40 tablets"])
+            host.visible = false
+            // None of them said: the card as it was.
+            const plain = open(makeHost(), ["iron@1"])
+            mock.doseCards = root.day([root.row("iron@1", { name: "Iron" })])
+            compare([root.find(plain, "doseMeal").visible, root.find(plain, "doseRemindedAt").visible, root.find(plain, "doseLeft").visible], [false, false, false])
+        }
+
         // "Taken" in one press, by the keyboard: Health's own writer; a second press
         // before the reading after it writes nothing; then it says Undo, the focus
         // still on it, and takes the mark back the same way.
@@ -403,7 +426,7 @@ Item {
         // its bottom, nothing shown past its right edge; long names wrap.
         function test_fits_a_phone_and_a_computer() {
             const long = "Thyrolan prolonged release with a name as long as a box can print"
-            mock.doseCards = root.day([root.row("thyro@1", { name: long, precise: long + " — levothyroxine sodium 75 micrograms", taken: "08:03" }), root.row("iron@1", { name: "Iron", late: true, doubt: "Your phone may have marked it: it was not heard since 07:00, and your laptop since yesterday evening.", doubt_off: [{ id: "phone-1", label: "This device is off" }] })])
+            mock.doseCards = root.day([root.row("thyro@1", { name: long, precise: long + " — levothyroxine sodium 75 micrograms", taken: "08:03", meal: "30 minutes before a breakfast with a name as long as a person may type one", left: "41 prolonged release tablets in their boxes, one of them started" }), root.row("iron@1", { name: "Iron", late: true, reminded_at: "08:00", doubt: "Your phone may have marked it: it was not heard since 07:00, and your laptop since yesterday evening.", doubt_off: [{ id: "phone-1", label: "This device is off" }] })])
             for (const size of [{ width: 412, compact: true }, { width: 900, compact: false }]) {
                 shell.compact = size.compact
                 const host = makeHost(size.width, 800)

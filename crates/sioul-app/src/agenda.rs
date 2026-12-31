@@ -1657,7 +1657,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
         let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
-        let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
+        // Each take tied to a meal at its meal's time (`health::with_meals`).
+        let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).map(crate::health::with_meals);
         match &health {
             Ok(health) if health_on => items.extend(dose_items(health, state.from, state.days, &now)),
             Err(_) if health_on => doses_note = tr().text("agenda-doses-unread", None),
@@ -1667,7 +1668,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     if matches!(mode, Mode::Month | Mode::Comes) {
         // The Month's dates too: a prescription's, by its kind (a pure read of the health file).
-        let month_health = (mode == Mode::Month).then(|| sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).ok()).flatten();
+        let month_health = (mode == Mode::Month).then(|| sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).ok().map(crate::health::with_meals)).flatten();
         let health = health_read.as_ref().and_then(|(h, _, _)| h.as_ref().ok()).or(month_health.as_ref()).filter(|_| health_on);
         items.extend(timeline::days_off(&sioul_core::vacations::DaysOff::of(&load_config())));
         items.extend(crate::dated::items(&tasks, &occurrences, health, state.from, state.days, &now, &errand));
@@ -1698,7 +1699,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         // The times for you, each day's own as it has them (docs/areas.md, "Time for you").
         items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
-        let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
+        // Each take tied to a meal at its meal's time (`health::with_meals`).
+        let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).map(crate::health::with_meals);
         match &health {
             Ok(health) if health_on => items.extend(dose_items(health, state.from, state.days, &now)),
             Err(_) if health_on => doses_note = tr().text("agenda-doses-unread", None),

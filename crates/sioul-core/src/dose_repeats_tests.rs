@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Reminders repeated until answered, under test: the slots counted from
+//! the first reminder, each tried once on a device, what ends them, what
+//! holds them, and the device's own memory. Every medicine is invented.
+
+use super::*;
+use crate::doses::Answer;
+use crate::healthsupplies::tests::{at, medicine, stamp};
+use crate::medicine_extras::{Edit, Extras};
+
+const DUE: i64 = 1_900_000_000;
+const MIN: i64 = 60;
+
+/// A dose due at `DUE`, first reminded then, open, in its schedule, every 15 minutes.
+fn open(last_here: i64, now: i64) -> Decision {
+    decide(Some(DUE), 15, last_here, DUE, None, false, true, now)
+}
+
+#[test]
+fn every_fifteen_minutes_from_the_first_reminder() {
+    assert_eq!(open(0, DUE), Decision::Wait(DUE + 15 * MIN), "just reminded");
+    assert_eq!(open(0, DUE + 14 * MIN + 59), Decision::Wait(DUE + 15 * MIN));
+    assert_eq!(open(0, DUE + 15 * MIN), Decision::Repeat);
+    assert_eq!(open(DUE + 15 * MIN, DUE + 16 * MIN), Decision::Wait(DUE + 30 * MIN));
+    assert_eq!(open(DUE + 15 * MIN, DUE + 30 * MIN), Decision::Repeat);
+    // Counted from the first reminder, not from the dose's time: shown 4 minutes late, every device repeats at 19, 34…
+    let late = |now: i64| decide(Some(DUE + 4 * MIN), 15, 0, DUE, None, false, true, now);
+    assert_eq!(late(DUE + 15 * MIN), Decision::Wait(DUE + 19 * MIN));
+    assert_eq!(late(DUE + 19 * MIN), Decision::Repeat);
+    // A device closed over three slots repeats once when it looks, then at the next slot.
+    assert_eq!(open(DUE + 15 * MIN, DUE + 62 * MIN), Decision::Repeat);
+    assert_eq!(open(DUE + 62 * MIN, DUE + 63 * MIN), Decision::Wait(DUE + 75 * MIN));
+}
+
+#[test]
+fn thirty_when_set_and_never_when_zero() {
+    let every = |minutes: u32, now: i64| decide(Some(DUE), minutes, 0, DUE, None, false, true, now);
+    assert_eq!(every(30, DUE + 15 * MIN), Decision::Wait(DUE + 30 * MIN));
+    assert_eq!(every(30, DUE + 30 * MIN), Decision::Repeat);
+    assert_eq!(every(0, DUE + 30 * MIN), Decision::Over(Stop::Off));
+    // As the settings read: a medicine's own, else the file's, else 15.
+    let lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
+    let mut extras = Extras::default();
+    assert_eq!(extras.repeat_of("lumiel"), 15);
+    extras.set_repeat(30);
+    assert_eq!(extras.repeat_of("lumiel"), 30);
+    extras.apply(&lumiel, &Edit { repeat: Some(Some(0)), ..Edit::default() }, &[]).unwrap();
+    assert_eq!((extras.repeat_of("lumiel"), extras.repeat_of("corvan")), (0, 30));
+}
+
+#[test]
+fn a_slot_is_tried_once() {
+    let dir = crate::healthsupplies::tests::folder("repeats-once");
+    let path = dir.join(FILE);
+    let key = format!("thyrolan@{DUE}");
+    let now = DUE + 15 * MIN + 20;
+    assert_eq!(open(Repeats::load(&path).last(&key), now), Decision::Repeat);
+    // Tried, shown or not: noted, and the same slot asks for nothing more.
+    Repeats::note(&path, &key, now).unwrap();
+    for later in [now, now + 1, DUE + 29 * MIN + 59] {
+        assert_eq!(open(Repeats::load(&path).last(&key), later), Decision::Wait(DUE + 30 * MIN), "{later}");
+    }
+    assert_eq!(open(Repeats::load(&path).last(&key), DUE + 30 * MIN), Decision::Repeat, "the next slot");
+    // The memory lost: the current slot is tried once more, never more than that.
+    assert_eq!(open(Repeats::default().last(&key), now + 1), Decision::Repeat);
+}
+
+#[test]
+fn it_stops_when_answered_when_the_next_dose_is_due_and_at_twelve_hours() {
+    let now = DUE + 30 * MIN;
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, None, true, true, now), Decision::Over(Stop::Answered));
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, None, false, false, now), Decision::Over(Stop::Gone));
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, Some(now + 1), false, true, now), Decision::Repeat, "the next dose not due yet");
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, Some(now), false, true, now), Decision::Over(Stop::NextDose));
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, None, false, true, DUE + CEILING - 1), Decision::Repeat);
+    assert_eq!(decide(Some(DUE), 15, 0, DUE, None, false, true, DUE + CEILING), Decision::Over(Stop::Ceiling));
+    // First reminded hours late: the ceiling still counts from when it fell due.
+    assert_eq!(decide(Some(DUE + 11 * 3600), 15, 0, DUE, None, false, true, DUE + CEILING), Decision::Over(Stop::Ceiling));
+
+    // As the files say it: two doses of one medicine, six hours apart.
+    let magnelia = medicine("magnelia", "1 tablet", &["08:00", "14:00"]);
+    let health = Health { medicines: vec![magnelia], ..Health::default() };
+    let (morning, afternoon) = (format!("magnelia@{}", stamp(12, 8, 0)), format!("magnelia@{}", stamp(12, 14, 0)));
+    let mut state = HealthState::default();
+    state.reminded.insert(morning.clone(), stamp(12, 8, 0));
+    let mut records = DoseRecords::default();
+    let ask = |state: &HealthState, records: &DoseRecords, key: &str, now: &Zoned| of_key(key, &health, state, records, None, &Repeats::default(), now).map(|l| l.decision);
+    assert_eq!(ask(&state, &records, &morning, &at(12, 8, 20)), Some(Decision::Repeat));
+    assert_eq!(ask(&state, &records, &morning, &at(12, 13, 59)), Some(Decision::Repeat));
+    assert_eq!(ask(&state, &records, &morning, &at(12, 14, 0)), Some(Decision::Over(Stop::NextDose)), "the afternoon's dose is reminded instead, as a first");
+    assert_eq!(ask(&state, &records, &afternoon, &at(12, 14, 0)), Some(Decision::Wait(stamp(13, 2, 0))), "not reminded yet: no repeat");
+    // Said not taken on another device: over, here too.
+    records.answer(&morning, "phone", Answer { state: crate::doses::SKIPPED.into(), at: stamp(12, 9, 0), noted: stamp(12, 9, 0), ..Answer::default() });
+    assert_eq!(ask(&state, &records, &morning, &at(12, 9, 1)), Some(Decision::Over(Stop::Answered)));
+    // Marked taken the old way (the state's mark alone): over.
+    let mut marked = state.clone();
+    marked.taken.insert(morning.clone(), stamp(12, 8, 30));
+    assert_eq!(ask(&marked, &DoseRecords::default(), &morning, &at(12, 8, 45)), Some(Decision::Over(Stop::Answered)));
+    // The medicine paused, or the take gone: the schedule no longer has the dose.
+    let mut paused = health.clone();
+    paused.medicines[0].paused = true;
+    assert_eq!(of_key(&morning, &paused, &state, &DoseRecords::default(), None, &Repeats::default(), &at(12, 8, 20)), None);
+    assert_eq!(ask(&state, &DoseRecords::default(), &format!("magnelia@{}", stamp(12, 9, 0)), &at(12, 9, 20)), None);
+}
+
+#[test]
+fn no_repeat_before_a_first_reminder_is_known_shown() {
+    for now in [DUE, DUE + 15 * MIN, DUE + 6 * 3600] {
+        assert_eq!(decide(None, 15, 0, DUE, None, false, true, now), Decision::Wait(DUE + CEILING), "{now}");
+    }
+    assert_eq!(decide(None, 15, 0, DUE, None, false, true, DUE + CEILING), Decision::Over(Stop::Ceiling));
+    // Known shown: by the doses' state while that reminder stands, else by a device's record.
+    let key = format!("thyrolan@{DUE}");
+    let mut state = HealthState::default();
+    let mut reminders = DoseReminders::default();
+    assert_eq!(first_shown(&key, &state, Some(&reminders)), None);
+    reminders.entry(&key, "phone").maybe = DUE + 5;
+    reminders.entry(&key, "desk").unshown = DUE + 2;
+    assert_eq!(first_shown(&key, &state, Some(&reminders)), None, "sent, maybe shown: not known shown");
+    reminders.entry(&key, "phone").shown = DUE + 40;
+    reminders.entry(&key, "tablet").shown = DUE + 9;
+    assert_eq!(first_shown(&key, &state, Some(&reminders)), Some(DUE + 9), "the earliest");
+    state.reminded.insert(key.clone(), DUE + 7);
+    assert_eq!(first_shown(&key, &state, Some(&reminders)), Some(DUE + 7), "the state's, which travels");
+    state.taken_away.insert(key.clone(), DUE + 7);
+    assert_eq!(first_shown(&key, &state, None), None, "a reminder a phone took away as gone no longer stands");
+    // Only doses reminded are gone through each minute.
+    let health = Health { medicines: vec![medicine("thyrolan", "1 tablet", &["08:00"]), medicine("corvan", "1 tablet", &["08:00"])], ..Health::default() };
+    let mut state = HealthState::default();
+    state.reminded.insert(format!("thyrolan@{}", stamp(12, 8, 0)), stamp(12, 8, 1));
+    let looks = reminded_around(&health, &state, &DoseRecords::default(), None, &Repeats::default(), &at(12, 8, 16));
+    assert_eq!(looks.iter().map(|l| (l.dose.medicine.as_str(), l.first, l.decision)).collect::<Vec<_>>(), [("thyrolan", Some(stamp(12, 8, 1)), Decision::Repeat)]);
+}
+
+#[test]
+fn asleep_it_waits_for_waking_whatever_the_doses_setting() {
+    let waking = DUE + 7 * 3600;
+    // `held` is given no setting at all: « Doses during sleep » is about the first reminder.
+    assert_eq!(held(open(0, DUE + 15 * MIN), Some(waking)), Decision::Wait(waking));
+    assert_eq!(held(open(DUE + 15 * MIN, DUE + 16 * MIN), Some(waking)), Decision::Wait(waking), "nor looked at before waking");
+    assert_eq!(held(open(0, DUE + 15 * MIN), None), Decision::Repeat);
+    // At waking: the slot of that moment, once.
+    assert_eq!(held(open(0, waking), None), Decision::Repeat);
+    assert_eq!(open(waking, waking + MIN), Decision::Wait(waking + 15 * MIN));
+    // What ends the repeats ends them asleep too.
+    assert_eq!(held(decide(Some(DUE), 15, 0, DUE, None, true, true, DUE + 15 * MIN), Some(waking)), Decision::Over(Stop::Answered));
+    assert_eq!(held(open(0, DUE + CEILING), Some(DUE + 13 * 3600)), Decision::Over(Stop::Ceiling));
+}
+
+#[test]
+fn the_local_file_forgets_after_two_days() {
+    let dir = crate::healthsupplies::tests::folder("repeats-forget");
+    let path = dir.join(FILE);
+    assert_eq!(Repeats::load(&path), Repeats::default(), "none there");
+    Repeats::note(&path, "thyrolan@1", DUE).unwrap();
+    Repeats::note(&path, "corvan@2", DUE + KEPT - 10).unwrap();
+    assert_eq!(Repeats::load(&path).last.len(), 2);
+    Repeats::note(&path, "lumiel@3", DUE + KEPT).unwrap();
+    let kept = Repeats::load(&path);
+    assert_eq!(kept.last.keys().map(String::as_str).collect::<Vec<_>>(), ["corvan@2", "lumiel@3"], "two days old: gone at the next write");
+    assert_eq!((kept.last("corvan@2"), kept.last("thyrolan@1")), (DUE + KEPT - 10, 0));
+    // One that does not read is nothing remembered, and is written over.
+    std::fs::write(&path, "last = 3\n").unwrap();
+    assert_eq!(Repeats::load(&path), Repeats::default());
+    Repeats::note(&path, "lumiel@3", DUE).unwrap();
+    assert_eq!(Repeats::load(&path).last("lumiel@3"), DUE);
+    assert!(std::fs::read_to_string(&path).unwrap().starts_with("[last]\n"), "as the docs say it");
+}
+
+#[test]
+fn the_phone_looks_again_within_fifteen_minutes_between_two_slots() {
+    const SHOWN_EVERY: i64 = 15 * MIN;
+    // Every 30 minutes, just repeated: the next slot is half an hour on, the alarm looks in 15 minutes
+    // all the same, so that a mark made on the computer takes the notice away by then.
+    let now = DUE + 30 * MIN;
+    let waits = decide(Some(DUE), 30, now, DUE, None, false, true, now + 1);
+    assert_eq!(waits, Decision::Wait(DUE + 60 * MIN));
+    assert_eq!(again_at(waits, Some(DUE), 30, now + 1, SHOWN_EVERY), now + 1 + SHOWN_EVERY);
+    // Near its slot: at the slot.
+    let near = now + 22 * MIN;
+    assert_eq!(again_at(decide(Some(DUE), 30, now, DUE, None, false, true, near), Some(DUE), 30, near, SHOWN_EVERY), DUE + 60 * MIN);
+    // After a repeat: its next slot, or 15 minutes on, whichever comes first.
+    assert_eq!(again_at(Decision::Repeat, Some(DUE), 15, DUE + 15 * MIN + 30, SHOWN_EVERY), DUE + 30 * MIN);
+    assert_eq!(again_at(Decision::Repeat, Some(DUE), 30, now, SHOWN_EVERY), now + SHOWN_EVERY);
+    // Held asleep until waking: looked at then, never further than the phone's own look… which a caller asleep sets to waking itself.
+    assert_eq!(again_at(held(Decision::Repeat, Some(now + 5 * MIN)), Some(DUE), 30, now, SHOWN_EVERY), now + 5 * MIN);
+    // Over: no alarm again.
+    assert_eq!(again_at(Decision::Over(Stop::Answered), Some(DUE), 30, now, SHOWN_EVERY), 0);
+}
+
+#[test]
+fn a_repeat_says_when_it_was_first_reminded() {
+    let tr = crate::i18n::Translator::new("en");
+    assert_eq!(body(&tr, "08:00", "08:01", ""), "08:00 · reminded at 08:01, not marked yet.");
+    assert_eq!(body(&tr, "08:00", "08:01", "Sioul can't tell whether it was taken: the phone was not heard from. Check before taking it."), "08:00. Sioul can't tell whether it was taken: the phone was not heard from. Check before taking it. Reminded at 08:01.");
+    let fr = crate::i18n::Translator::new("fr");
+    assert_eq!(body(&fr, "08:00", "08:01", ""), "08:00 · rappelé à 08:01, pas encore noté.");
+}
+
+#[test]
+fn a_take_its_meal_moved_later_keeps_its_repeats() {
+    use crate::dosemeals::laid_around;
+    use crate::medicine_extras::TakeEdit;
+    use crate::needs::{ChainRules, Days, Needs};
+    // Reminded at 12:30 with lunch; at 12:40 lunch is moved to 13:15: the dose is open, its repeats go on from 12:30.
+    let needs = Needs { meals_on: true, ..Needs::default() };
+    let thyrolan = medicine("thyrolan", "1 tablet", &["12:00"]);
+    let mut extras = Extras::default();
+    extras.apply(&thyrolan, &Edit { takes: Some(vec![TakeEdit { time: "12:00".into(), meal: "1".into(), when: "with".into(), minutes: None }]), ..Edit::default() }, &needs.meal_ids()).unwrap();
+    let now = at(12, 12, 45);
+    let mut days = Days::default();
+    days.change(now.date(), "meal:1", |c| c.at = "13:15".into());
+    let health = Health { medicines: vec![thyrolan], needs: needs.clone(), ..Health::default() }.with_meals(extras, || laid_around(&needs, &days, &|_| Vec::new(), &ChainRules::none(), &now));
+    let key = format!("thyrolan@{}", stamp(12, 12, 0));
+    let mut state = HealthState::default();
+    state.reminded.insert(key.clone(), stamp(12, 12, 30));
+    let look = of_key(&key, &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap();
+    assert_eq!((look.first, look.every, look.decision), (Some(stamp(12, 12, 30)), 15, Decision::Repeat));
+}

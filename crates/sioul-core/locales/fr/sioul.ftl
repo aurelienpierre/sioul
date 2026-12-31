@@ -4458,6 +4458,37 @@ health-take-hour = Heure
 health-take-minute = Minute
 health-take-amount-hint = Sa propre quantité
 health-take-remove = Retirer cette heure
+# La refonte des médicaments : les mots de la fenêtre au-delà de la liste du plan (QML).
+supplies-per-pack = Par boîte
+supplies-per-take = Par prise
+supplies-medicine-followed = Médicament suivi
+supplies-medicine-none = Aucun
+supplies-received-boxes-ask = Combien de boîtes pleines sont arrivées ?
+supplies-count-boxes-ask = Combien de boîtes pleines maintenant ?
+supplies-count-loose-ask = Et dans les boîtes entamées ?
+supplies-box-add = Ajouter cette boîte
+supplies-box-add-same-lot = Ajouter une autre boîte de ce lot
+supplies-box-read-another = Lire une autre boîte
+supplies-item-serial = Numéro de série
+supplies-box-other = Un autre médicament
+supplies-box-other-name = Son nom
+health-read-box-other = Ce code n’est pas celui d’une boîte de médicament.
+dose-card-left = Il en reste { $left }.
+take-meal-else = sinon à
+take-meal-which = Repas
+take-meal-minutes = Minutes
+take-meal-min = min
+take-meal-gone = Lié à un repas qui n’existe plus.
+take-tie-lost = { $time } : lié à un horaire qui n’existe plus.
+take-meal-twice = Deux prises liées de la même façon à « { $meal } ». Gardez-en une.
+dose-repeat-every = Toutes les { $minutes } min
+dose-repeat-once = Une seule fois
+dose-repeat-as-others = Comme les autres
+dose-repeat-default = Rappeler une prise non notée
+dose-repeat-minutes = { $minutes } min
+dose-repeat-never = Jamais
+medicine-ahead-days = jours
+medicine-extras-waiting = Ces réglages n’ont pas encore rejoint vos autres appareils.
 health-row-removed = { $name } est retiré à l’enregistrement : plus de rappels pour lui.
 health-keep-it = Le garder
 health-row-other-schedule = { $when } ; sa propre fiche change quand il se prend.
@@ -4475,6 +4506,26 @@ health-local-short = Vos médicaments restent sur cet appareil. Les courses cré
 health-taken-at = Pris à { $time }
 health-medicines = Médicaments
 health-add-medicine = Ajouter un médicament
+# A take tied to a meal, and what a medicine says of its refills.
+take-meal-before = Avant un repas
+take-meal-with = Pendant un repas
+take-meal-after = Après un repas
+take-meal-none = À heure fixe
+take-meal-off = { $meal } pas aujourd’hui
+# A take tied to a meal, said in a medicine's line and in a dose's row.
+take-tie-before = Avant : { $meal }
+take-tie-before-min = { $minutes } min avant : { $meal }
+take-tie-with = Pendant : { $meal }
+take-tie-after = Après : { $meal }
+take-tie-after-min = { $minutes } min après : { $meal }
+medicine-needs-prescription = Ordonnance nécessaire pour l’acheter
+medicine-ahead = Garder d’avance
+health-read-box = Lire une boîte
+takes-meal-twice = Deux prises de ce médicament suivent le même repas de la même façon : ce serait un seul moment.
+takes-meal-gone = lié à un repas qui n’existe plus
+take-time-gone = lié à un horaire qui n’existe plus ({ $time })
+take-meal-when-unknown = Avant, pendant ou après un repas.
+take-meal-hours = Un médicament pris toutes les quelques heures suit sa dernière prise, pas un repas.
 health-medicine = Le médicament
 health-paused = en pause
 health-prescriptions = Ordonnances
@@ -7468,6 +7519,10 @@ dose-alarm-late = Pris en retard : touchez pour dire à quelle heure.
 dose-notifications-off = Android n’affiche pas les notifications de Sioul, ou son canal « Doses » est coupé : les rappels de médicaments ne peuvent pas s’afficher sur ce téléphone.
 dose-alarms-inexact = Android ne laisse pas Sioul poser d’alarmes exactes : les rappels peuvent arriver en retard, jusqu’à une heure. Paramètres ▸ Applications ▸ Sioul ▸ Alarmes et rappels.
 dose-record-broken = Le registre des médicaments pris ne peut pas être écrit. Sioul a mis l’ancien de côté et le reconstruit depuis vos autres appareils ; notez ailleurs ce que vous prenez en attendant.
+# A dose reminded and not answered, reminded again (docs/health.md).
+dose-repeat-body = Rappelé à { $first }, pas encore noté.
+dose-repeat-first = Rappelé à { $first }.
+dose-repeat-setting = Rappeler encore
 need-meal-0 = Petit déjeuner
 need-meal-1 = Déjeuner
 need-meal-2 = Dîner
@@ -12687,6 +12742,9 @@ supplies-field-sell = Prix de revente, à l’unité
 supplies-field-optional = facultatif
 supplies-field-low-at = Seuil
 supplies-field-low-at-hint = jamais bas
+supplies-field-per-pack = Par boîte
+supplies-field-per-take = Par prise
+supplies-field-medicine = Médicament suivi
 supplies-field-bought-by = Acheté d’habitude par
 supplies-field-project = Ses tâches pour réapprovisionner vont dans le projet
 supplies-first-count = Combien il y en a maintenant
@@ -12697,6 +12755,37 @@ supplies-received = Reçu…
 supplies-count-again = Recompter…
 supplies-received-ask = Combien en sont arrivés ?
 supplies-count-ask = Combien y en a-t-il maintenant ?
+# A medicine's boxes in the health list of supplies.
+supplies-box-started = Boîte entamée
+supplies-box-left = il reste
+supplies-box-missing = il manque
+supplies-doses-left = { $doses } prises · jusqu’au { $day }
+supplies-to-recount = à recompter
+supplies-box-which = Cette boîte est :
+supplies-medicine-tied = « { $what } » est déjà le stock de ce médicament : un médicament a une seule fiche, et le code d’une autre boîte la rejoint.
+supplies-medicine-not-health = Seule une fiche de la liste des médicaments peut suivre un médicament.
+supplies-code-taken = Ce code est déjà celui de « { $what } ».
+supplies-box-there = Boîte déjà enregistrée le { $what }.
+supplies-box-size-needed = Dites combien il reste dans cette boîte, ou combien contient une boîte pleine.
+supplies-boxes = { $boxes ->
+    [one] 1 boîte
+   *[other] { $boxes } boîtes
+}
+supplies-boxes-and-units = { $boxes ->
+    [one] 1 boîte et { $units }
+   *[other] { $boxes } boîtes et { $units }
+}
+supplies-boxes-expired = { $boxes ->
+    [one] 1 boîte périmée
+   *[other] { $boxes } boîtes périmées
+}
+supplies-doses-only = { $doses } prises
+supplies-doses-paused = { $doses } prises · en pause
+supplies-doses-about = environ { $doses } prises · jusque vers le { $day }
+supplies-doses-about-only = environ { $doses } prises
+supplies-lowers-at-marks = baisse à chaque prise notée
+supplies-box-of = { $left } sur { $full }
+supplies-box-expires = périme le { $day }
 supplies-arrived-title = Combien en sont arrivés ?
 supplies-card-planned = Prévu
 supplies-card-planned-none = Aucune tâche ouverte ne prévoit de l’utiliser.
@@ -14244,6 +14333,12 @@ rule-preset-budget-presets-counted = Quand vient le jour d’un paiement réguli
 rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat approche, un rappel vient.
 rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
+rule-preset-prescription-renewal = Quand une ordonnance se termine dans les 14 jours et qu’un de ses médicaments en a besoin, une tâche est créée : « Médecin : renouveler l’ordonnance de … ».
+rule-preset-pharmacy-by-rhythm = Quand les médicaments d’une ordonnance viennent à manquer dans les 2 jours, d’après le nombre de jours que la pharmacie délivre à la fois, une tâche est créée : « Pharmacie : … ». Pas tant que chacun de ses médicaments a un stock compté.
+rule-preset-pharmacy-by-stock = Quand le stock d’un médicament sur ordonnance se termine dans les 7 jours et que l’ordonnance est encore valable à ce moment, une tâche est créée : « Pharmacie : … ». Une fois par comptage ou par arrivée.
+rule-preset-prescription-renewal-by-stock = Quand le stock d’un médicament sur ordonnance se termine dans les 7 jours et que l’ordonnance est terminée, ou se termine avant, la tâche pour renouveler l’ordonnance est créée : une seule tâche avec le renouvellement par date.
+rule-preset-medicine-stock-follows-doses = Quand une prise arrive à son heure, ce qu’elle utilise sort du stock de son médicament ; dite non prise, cela y revient. Une prise peut aussi n’être comptée qu’une fois notée prise.
+rule-preset-pharmacy-without-prescription = Quand le stock d’un médicament acheté sans ordonnance se termine dans les 7 jours, plus les jours que vous gardez d’avance, une tâche est créée : « Pharmacie : … », avec sa commande habituelle en note.
 rule-preset-letter-task-done = Quand la tâche faite pour une lettre est faite, la lettre est traitée : elle quitte le Porche et reste dans le Courrier, parmi les lettres classées.
 rule-preset-mailed-letter-sent = Quand un message que vous envoyez porte une lettre écrite par vous, avec son PDF tel qu’il est, la lettre est marquée envoyée, à ce jour.
 rule-preset-page-sent-project-waits = Quand la page d’un projet dont vous passez la main est envoyée, le projet attend la réponse et vous le regardez de nouveau une semaine après. Ce que le projet dit déjà reste.
@@ -17421,6 +17516,8 @@ gesture-no-moment = Un geste du quotidien vient après un repas, au réveil ou a
 gesture-no-meal = Ce repas n’est pas parmi les vôtres dans Paramètres ▸ Heures.
 agent-gesture-set = Un agent d’IA a changé les gestes du quotidien dans Paramètres ▸ Heures : « { $name } ».
 agent-gesture-removed = Un agent d’IA a retiré « { $name } » des gestes du quotidien.
+agent-medicine-set = Un agent d’IA a modifié les réglages du médicament « { $name } ».
+agent-dose-repeat-set = Un agent d’IA a changé le rythme auquel une prise non notée est rappelée.
 
 ## Ce qu’il y a à payer, prévu dans son budget (phase 34, docs/tasks.md)
 

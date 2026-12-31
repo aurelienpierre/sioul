@@ -368,6 +368,9 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         "data/drafts/" => vec![Kind::Drafts],
         // The supplies' list and every device's movements.
         share::SUPPLIES | share::SUPPLY_MOVES => vec![Kind::Supplies],
+        // The medicines' boxes and their movements: a supply's card; the Health page reads its
+        // lines again on `shared_in`.
+        share::HEALTH_SUPPLIES | share::HEALTH_SUPPLY_MOVES => vec![Kind::Supplies],
         // Your rules and what they did, as your other devices keep them.
         share::RULES | share::RULES_ACTS => vec![Kind::Rules],
         "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | share::MOVEMENTS | "state/money.toml" => vec![Kind::Money],
@@ -406,6 +409,8 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         // the phones' calls, messages and texts.
         "config/dnd-people.toml"
         | "data/health.toml"
+        // A medicine's meals, repeats and prescription or not: the Health page's own.
+        | share::MEDICINE_EXTRAS
         | "data/health-days.toml"
         | share::GESTURES
         | share::SLEEP
@@ -1725,7 +1730,7 @@ mod tests {
             (Kind::Topics, "topics/labels.rs", "pub fn append("),
             (Kind::Invoices, "invoice/mod.rs", "pub fn save_draft("),
             (Kind::Issued, "invoice/series.rs", "pub fn save("),
-            (Kind::Supplies, "supplies.rs", "pub fn change("),
+            (Kind::Supplies, "supplies.rs", "pub fn change_among("),
             (Kind::Rules, "wiring/store.rs", "pub fn change<R>("),
             (Kind::Clients, "clients/record.rs", "pub fn change("),
             (Kind::Mail, "maildir.rs", "pub fn store("),

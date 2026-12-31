@@ -4429,6 +4429,37 @@ health-take-hour = Hour of the take
 health-take-minute = Minute of the take
 health-take-amount-hint = Its own amount
 health-take-remove = Take out this take
+# The medicines redesign: the window's words beyond the design's list (QML).
+supplies-per-pack = Per box
+supplies-per-take = Per take
+supplies-medicine-followed = Medicine followed
+supplies-medicine-none = None
+supplies-received-boxes-ask = How many full boxes came in?
+supplies-count-boxes-ask = How many full boxes are there now?
+supplies-count-loose-ask = And in the started boxes?
+supplies-box-add = Add this box
+supplies-box-add-same-lot = Add another box of this lot
+supplies-box-read-another = Read another box
+supplies-item-serial = Serial number
+supplies-box-other = Another medicine
+supplies-box-other-name = Its name
+health-read-box-other = This code is not a medicine box’s.
+dose-card-left = { $left } left.
+take-meal-else = else at
+take-meal-which = Meal
+take-meal-minutes = Minutes
+take-meal-min = min
+take-meal-gone = Tied to a meal that is no longer there.
+take-tie-lost = { $time }: tied to a time that is no longer there.
+take-meal-twice = Two takes tied the same way to “{ $meal }”. Keep one.
+dose-repeat-every = Every { $minutes } min
+dose-repeat-once = Only once
+dose-repeat-as-others = As the others
+dose-repeat-default = Remind a dose not marked
+dose-repeat-minutes = { $minutes } min
+dose-repeat-never = Never
+medicine-ahead-days = days
+medicine-extras-waiting = These settings have not joined your other devices yet.
 health-row-removed = { $name } is taken out when you save: no more reminders for it.
 health-keep-it = Keep it
 health-row-other-schedule = { $when }; its own form changes when it is taken.
@@ -4446,6 +4477,26 @@ health-local-short = Your medicines stay on this device. The errands made in the
 health-taken-at = Taken at { $time }
 health-medicines = Medicines
 health-add-medicine = Add a medicine
+# A take tied to a meal, and what a medicine says of its refills.
+take-meal-before = Before a meal
+take-meal-with = With a meal
+take-meal-after = After a meal
+take-meal-none = At a set time
+take-meal-off = { $meal } not today
+# A take tied to a meal, said in a medicine's line and in a dose's row.
+take-tie-before = Before: { $meal }
+take-tie-before-min = { $minutes } min before: { $meal }
+take-tie-with = With: { $meal }
+take-tie-after = After: { $meal }
+take-tie-after-min = { $minutes } min after: { $meal }
+medicine-needs-prescription = Needs a prescription to be bought
+medicine-ahead = Keep ahead
+health-read-box = Read a box
+takes-meal-twice = Two takes of this medicine follow the same meal the same way: they would be one moment.
+takes-meal-gone = tied to a meal that is no longer there
+take-time-gone = tied to a time that is no longer there ({ $time })
+take-meal-when-unknown = Before, with or after a meal.
+take-meal-hours = A medicine taken every few hours follows its last take, not a meal.
 health-medicine = The medicine
 health-paused = paused
 health-prescriptions = Prescriptions
@@ -7439,6 +7490,10 @@ dose-alarm-late = Taken late: tap to say when.
 dose-notifications-off = Android does not show Sioul's notifications, or its “Doses” channel is off: dose reminders cannot show on this phone.
 dose-alarms-inexact = Android does not let Sioul set exact alarms: reminders may come late, up to an hour. Settings ▸ Apps ▸ Sioul ▸ Alarms & reminders.
 dose-record-broken = The record of doses can't be written. Sioul kept the broken one aside and rebuilds it from your other devices; note what you take elsewhere meanwhile.
+# A dose reminded and not answered, reminded again (docs/health.md).
+dose-repeat-body = Reminded at { $first }, not marked yet.
+dose-repeat-first = Reminded at { $first }.
+dose-repeat-setting = Remind again
 need-meal-0 = Breakfast
 need-meal-1 = Lunch
 need-meal-2 = Dinner
@@ -12195,6 +12250,9 @@ supplies-field-sell = Reselling price, a unit
 supplies-field-optional = optional
 supplies-field-low-at = Low at
 supplies-field-low-at-hint = never low
+supplies-field-per-pack = Per box
+supplies-field-per-take = Per take
+supplies-field-medicine = Medicine followed
 supplies-field-bought-by = Usually bought by
 supplies-field-project = Its tasks to resupply go to the project
 supplies-first-count = How many there are now
@@ -12205,6 +12263,37 @@ supplies-received = Received…
 supplies-count-again = Count again…
 supplies-received-ask = How many came in?
 supplies-count-ask = How many are there now?
+# A medicine's boxes in the health list of supplies.
+supplies-box-started = Box already started
+supplies-box-left = left in it
+supplies-box-missing = missing
+supplies-doses-left = { $doses } doses · until { $day }
+supplies-to-recount = to count again
+supplies-box-which = This box is:
+supplies-medicine-tied = “{ $what }” is this medicine's stock already: a medicine has one card, and another box's code joins it.
+supplies-medicine-not-health = Only a supply of the medicines' list can follow a medicine.
+supplies-code-taken = This code is “{ $what }”'s already.
+supplies-box-there = Box already recorded on { $what }.
+supplies-box-size-needed = Say how many are left in this box, or how many a full box holds.
+supplies-boxes = { $boxes ->
+    [one] 1 box
+   *[other] { $boxes } boxes
+}
+supplies-boxes-and-units = { $boxes ->
+    [one] 1 box and { $units }
+   *[other] { $boxes } boxes and { $units }
+}
+supplies-boxes-expired = { $boxes ->
+    [one] 1 box past its date
+   *[other] { $boxes } boxes past their date
+}
+supplies-doses-only = { $doses } doses
+supplies-doses-paused = { $doses } doses · paused
+supplies-doses-about = about { $doses } doses · until about { $day }
+supplies-doses-about-only = about { $doses } doses
+supplies-lowers-at-marks = goes down at each take marked
+supplies-box-of = { $left } of { $full }
+supplies-box-expires = expires on { $day }
 supplies-arrived-title = How many came in?
 supplies-card-planned = Planned
 supplies-card-planned-none = No open task plans to use it.
@@ -13752,6 +13841,12 @@ rule-preset-budget-presets-counted = When the day of a regular payment comes, it
 rule-preset-contract-notice-told = When a contract's notice day comes near, you are reminded.
 rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
+rule-preset-prescription-renewal = When a prescription ends within 14 days and one of its medicines needs it, a task is made: « Doctor: renew the prescription for … ».
+rule-preset-pharmacy-by-rhythm = When a prescription's medicines run out within 2 days, by how many days the pharmacy gives at a time, a task is made: « Pharmacy: … ». Not while each of its medicines has a counted stock.
+rule-preset-pharmacy-by-stock = When the stock of a medicine with a prescription ends within 7 days and the prescription is still valid then, a task is made: « Pharmacy: … ». Once for each count or arrival.
+rule-preset-prescription-renewal-by-stock = When the stock of a medicine with a prescription ends within 7 days and the prescription has ended, or ends first, the task to renew the prescription is made: one task with the renewal by date.
+rule-preset-medicine-stock-follows-doses = When a dose falls due, what it uses leaves its medicine's stock; said not taken, it comes back. It can count a dose only once it is marked taken instead.
+rule-preset-pharmacy-without-prescription = When the stock of a medicine bought without a prescription ends within 7 days, plus the days you keep ahead, a task is made: « Pharmacy: … », with its usual order in its note.
 rule-preset-letter-task-done = When the task made for a letter is done, the letter is dealt with: it leaves the Porch and stays on the Letters page, among the letters filed.
 rule-preset-mailed-letter-sent = When a message you send carries a letter you wrote, as its PDF is now, the letter is marked sent, on that day.
 rule-preset-page-sent-project-waits = When the page of a project handed over is sent, the project waits for the answer and is looked at again a week later. What the project says already stays.
@@ -16926,6 +17021,8 @@ gesture-no-moment = A gesture of the day comes after a meal, at waking or before
 gesture-no-meal = This meal is not among yours in Settings ▸ Hours.
 agent-gesture-set = An AI agent changed the gestures of the day in Settings ▸ Hours: “{ $name }”.
 agent-gesture-removed = An AI agent took “{ $name }” out of the gestures of the day.
+agent-medicine-set = An AI agent changed the settings of the medicine “{ $name }”.
+agent-dose-repeat-set = An AI agent changed how often a dose not marked is reminded again.
 
 ## What there is to pay, planned in its budget (phase 34, docs/tasks.md)
 

@@ -135,7 +135,9 @@ pub enum Say {
 /// the BSDs; elsewhere the first try is the only one:
 /// - not gone out: tried again on its own thread, the doubt first, five
 ///   seconds apart, then half a minute (`again_in`), until `end` (its
-///   grace), then `DoseRecord::over`; during `quiet` (a phone's alarm rings
+///   grace), then `DoseRecord::over`; while the bus says there is no
+///   notification server, nothing is tried nor recorded, and the bus is
+///   asked again half a minute on (`server_there`); during `quiet` (a phone's alarm rings
 ///   then), none: promised before it begins (`DoseRecord::pause`), resumed
 ///   after it while still to remind;
 /// - sent and not answered in time: never sent again (it may be on the
@@ -853,8 +855,10 @@ fn shown_late(shown: &mut Shown, notice: &mut Notice, record: &mut dyn DoseRecor
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 fn show_again(mut notice: Notice, mut again: Again, pressed: Pressed, mut late: Late) {
     let mut tries = 0;
+    // No notification server at the last look: the next one half a minute on.
+    let mut absent = false;
     loop {
-        let wait = again_in(tries);
+        let wait = if absent { NO_SERVER } else { again_in(tries) };
         tries += 1;
         let next = Instant::now() + wait;
         if let Some((from, to, until)) = again.quiet
@@ -866,6 +870,7 @@ fn show_again(mut notice: Notice, mut again: Again, pressed: Pressed, mut late: 
             }
             std::thread::sleep(to.saturating_duration_since(Instant::now()));
             tries = 0;
+            absent = false;
             continue;
         }
         if next >= again.end {
@@ -874,6 +879,13 @@ fn show_again(mut notice: Notice, mut again: Again, pressed: Pressed, mut late: 
         }
         std::thread::sleep(wait);
         let Ok(bus) = session_within(crate::bus::SETUP) else { continue };
+        // Asked before anything is recorded: with no server, a try would
+        // write its record twice (going, then taken back) for nothing.
+        // A bus that did not say in time (slow, stalled) is tried as ever: nothing is known of its server.
+        absent = server_there(&bus) == Some(false);
+        if absent {
+            continue;
+        }
         let mut went = false;
         let tried = try_once(&mut notice, Some(bus), &mut |notice: &mut Notice| {
             went = said_now(notice, &mut *again.record, Going::Late(late));
@@ -900,6 +912,36 @@ fn show_again(mut notice: Notice, mut again: Again, pressed: Pressed, mut late: 
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 fn again_in(tries: u32) -> Duration {
     if tries < 24 { Duration::from_secs(5) } else { Duration::from_secs(30) }
+}
+
+/// How long a dose's reminder waits before it looks again for a
+/// notification server, once the bus said there is none.
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+const NO_SERVER: Duration = Duration::from_secs(30);
+
+/// How many times a dose's reminder asked the bus for a notification server
+/// (`server_there`), for the tests: a look costs no write.
+#[cfg(all(test, unix, not(any(target_os = "macos", target_os = "android"))))]
+static LOOKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Whether a notification server can take a notice now, as the bus says: its
+/// name has an owner, or a program can be started for it. None when the bus
+/// did not answer in time (slow or stalled: nothing is known, and each
+/// question waits as a try after the first does, `MATCH_AGAIN`). Asked
+/// before each try after the first (`show_again`), so that a computer with
+/// no notification server writes a dose's record once, not twice every five
+/// seconds for as long as its grace lasts.
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+fn server_there(bus: &LocalConnection) -> Option<bool> {
+    #[cfg(test)]
+    LOOKS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let daemon = bus.with_proxy("org.freedesktop.DBus", "/org/freedesktop/DBus", MATCH_AGAIN);
+    let (owned,): (bool,) = daemon.method_call("org.freedesktop.DBus", "NameHasOwner", (SERVER,)).ok()?;
+    if owned {
+        return Some(true);
+    }
+    let (names,): (Vec<String>,) = daemon.method_call("org.freedesktop.DBus", "ListActivatableNames", ()).ok()?;
+    Some(names.iter().any(|name| name == SERVER))
 }
 
 /// A connection to the session's bus, made by `crate::bus` (`bus::SETUP` at most).
@@ -2345,7 +2387,7 @@ mod tests {
         std::thread::sleep(Duration::from_secs(6));
         let back = Arc::new(AtomicBool::new(false));
         assert!(notice_server(&address, "answers", told.clone(), Arc::clone(&back)));
-        assert_eq!(lates.recv_timeout(Duration::from_secs(15)).as_deref(), Ok("Magnesium · 300 mg"), "shown once the server is there");
+        assert_eq!(lates.recv_timeout(Duration::from_secs(45)).as_deref(), Ok("Magnesium · 300 mg"), "shown once the server is there, at the next look (half a minute)");
         let _ = presses.recv_timeout(Duration::from_secs(5));
         assert_eq!(sent_within(&notices, Duration::from_millis(500)), [("Check first: Magnesium · 300 mg".to_string(), 0)]);
         back.store(true, Ordering::Relaxed);
@@ -2590,7 +2632,8 @@ mod tests {
 
     /// What a dose's reminder records and keeps to, against a stand-in bus
     /// and server (review of battery part C, the fifth review):
-    /// - a try the bus refuses (no server): recorded going, then taken back;
+    /// - a first try the bus refuses (no server): recorded going, then taken
+    ///   back; no try after it while there is no server;
     /// - its tries over at their end: promised never again (`over`);
     /// - a phone's alarm due: none during the quiet, promised before it
     ///   begins (`pause`), the tries resumed after it, the doubt first;
@@ -2640,7 +2683,7 @@ mod tests {
         assert_eq!(seen.get(1).map(String::as_str), Some("refused"), "{seen:?}");
         assert_eq!(seen.get(2).map(String::as_str), Some("unshown"), "{seen:?}");
         assert_eq!(seen.last().map(String::as_str), Some("over"), "{seen:?}");
-        assert!(seen.iter().filter(|s| s.starts_with("going Late(Retry)")).count() >= 1, "tried again, the doubt first: {seen:?}");
+        assert_eq!(seen.len(), 4, "no server: nothing more recorded, the bus asked first: {seen:?}");
 
         // A phone's alarm due from 8 to 16 s: promised, none meanwhile (a server there from 9 s), then shown, the doubt first.
         let start = Instant::now();
@@ -2713,6 +2756,77 @@ mod tests {
         assert_eq!(seen.first().map(|(title, _)| title.as_str()), Some("Write to the bank"), "{seen:?}");
         assert!(seen.iter().any(|(title, id)| title == CLOSED && *id != 0), "closed by its number once answered: {seen:?}");
         late_server.store(true, Ordering::Relaxed);
+    }
+
+    /// No notification server at all (a computer without one): the dose's
+    /// record is written for its first try alone (going, taken back, not
+    /// shown), then nothing for two minutes, the bus asked about every half
+    /// minute, where each try used to write twice every five seconds.
+    /// Sets this process's session bus address: run alone, by name:
+    /// `cargo test --release -p sioul-sync notify::tests::no_server_writes_once_and_looks_again_every_half_minute -- --ignored --exact --nocapture`.
+    #[test]
+    #[ignore = "starts a stand-in dbus-daemon and sets the session bus address: run alone, by name; two minutes"]
+    fn no_server_writes_once_and_looks_again_every_half_minute() {
+        use crate::bus::StandIns;
+        use std::sync::atomic::Ordering;
+        use std::sync::mpsc::channel;
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+        let mut stand_ins = StandIns::new("stand-in-none");
+        let (_pid, address) = stand_ins.start("session");
+        // SAFETY: run alone, by name; nothing else in this process reads it meanwhile.
+        unsafe { std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &address) };
+        let (pressed, _presses) = channel::<String>();
+        let (shown, shows) = channel::<String>();
+        let (log, logged) = channel::<String>();
+        let record = Box::new(StandIn { name: "Iron".into(), late: Arc::new(Mutex::new(Some("Check first: Iron".to_string()))), shown, log: Some(log), recorded: false, settled: Arc::default() });
+        LOOKS.store(0, Ordering::SeqCst);
+        let start = Instant::now();
+        let outcome = dose_as("Iron", Again { end: start + Duration::from_secs(600), quiet: None, record }, &pressed).outcome(FIRST_TRY);
+        assert!(matches!(outcome, Outcome::Unshown(_)), "{outcome:?}");
+        std::thread::sleep(Duration::from_secs(120).saturating_sub(start.elapsed()));
+        let seen: Vec<String> = logged.try_iter().collect();
+        assert_eq!(seen, ["going First", "refused", "unshown"], "written for the first try alone");
+        let looks = LOOKS.load(Ordering::SeqCst);
+        assert!((3..=5).contains(&looks), "asked at 5 s, then every half minute: {looks}");
+        assert!(shows.try_recv().is_err());
+    }
+
+    /// No notification server at a dose's time, then one (the desktop's
+    /// shell started late): the look after it is there finds it, and the
+    /// reminder shows then, the doubt first, recorded as going only then.
+    /// Sets this process's session bus address: run alone, by name:
+    /// `cargo test --release -p sioul-sync notify::tests::a_server_that_appears_is_used_at_the_next_look -- --ignored --exact --nocapture`.
+    #[test]
+    #[ignore = "starts a stand-in dbus-daemon and sets the session bus address: run alone, by name"]
+    fn a_server_that_appears_is_used_at_the_next_look() {
+        use crate::bus::StandIns;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::mpsc::channel;
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+        let mut stand_ins = StandIns::new("stand-in-appears");
+        let (_pid, address) = stand_ins.start("session");
+        // SAFETY: run alone, by name; nothing else in this process reads it meanwhile.
+        unsafe { std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &address) };
+        let (told, notices) = channel::<(Instant, String, u32)>();
+        let (pressed, _presses) = channel::<String>();
+        let (shown, shows) = channel::<String>();
+        let (log, logged) = channel::<String>();
+        let record = Box::new(StandIn { name: "Zinc".into(), late: Arc::new(Mutex::new(Some("Check first: Zinc".to_string()))), shown, log: Some(log), recorded: false, settled: Arc::default() });
+        let start = Instant::now();
+        let outcome = dose_as("Zinc", Again { end: start + Duration::from_secs(600), quiet: None, record }, &pressed).outcome(FIRST_TRY);
+        assert!(matches!(outcome, Outcome::Unshown(_)), "{outcome:?}");
+        // After the first look (5 s), which found none.
+        std::thread::sleep(Duration::from_secs(10).saturating_sub(start.elapsed()));
+        let stop = Arc::new(AtomicBool::new(false));
+        assert!(notice_server(&address, "shows", told, Arc::clone(&stop)));
+        assert_eq!(shows.recv_timeout(Duration::from_secs(40)).as_deref(), Ok("Zinc"), "shown at the next look");
+        assert!(start.elapsed() >= Duration::from_secs(30), "not before its look: {:?}", start.elapsed());
+        assert_eq!(sent_within(&notices, Duration::from_millis(500)), [("Check first: Zinc".to_string(), 0)], "once, the doubt first");
+        let seen: Vec<String> = logged.try_iter().collect();
+        assert_eq!(seen, ["going First", "refused", "unshown", "going Late(Retry)"], "recorded going again only once a server was there");
+        stop.store(true, Ordering::Relaxed);
     }
 
     /// A notice taken by the server, then refused late, or the server gone

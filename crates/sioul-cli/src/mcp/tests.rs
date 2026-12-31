@@ -8548,6 +8548,8 @@ mod groups;
 mod connections;
 mod issues;
 mod travel;
+// The medicines' new fields: their settings, their boxes, the health list's gate (phase E of the medicines' redesign).
+mod medicines;
 mod refresh;
 
 /// list_tasks' `assigned` (decided on 15 December 2026): the person's own by

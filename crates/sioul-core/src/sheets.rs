@@ -369,6 +369,8 @@ const SUPPLY: Sheet = Sheet {
         spot("batch", Place::Detail, Line, "supplies-item-batch-label", "", true),
         pill("low_at", Number, "supplies-field-low-at", ""),
         detail("packaging", Line, "supplies-field-packaging", ""),
+        // How many a full box holds: what « Reçu… » proposes, and a medicine's boxes are counted by.
+        detail("per_pack", Number, "supplies-field-per-pack", ""),
         detail("unit", Line, "supplies-field-unit", ""),
         detail("ean", Line, "supplies-field-ean", ""),
         detail("buy", Amount, "supplies-field-buy-before-vat", ""),
@@ -388,6 +390,9 @@ const SUPPLY: Sheet = Sheet {
         ("items", "Its lots are their own block (« Lots »): each lot's dates and order are changed there."),
         ("archived", "« Archiver » on its bar puts it away; « Désarchiver » brings it back."),
         ("picture", "Its picture comes with « Chercher » on its code, never typed."),
+        ("ean_also", "Its other codes are added by reading a box (« Lire une boîte »), never typed."),
+        ("medicine", "The medicine it follows is chosen on its own line of the card (« Médicament suivi »), for a supply of the health list alone."),
+        ("per_take", "What a take uses has its own line of the card (« Par prise »), for a supply of the health list alone."),
     ],
     reads: &[],
     needs: "",

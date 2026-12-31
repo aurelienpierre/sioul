@@ -1,0 +1,262 @@
+//! A dose reminded again until it is answered (docs/health.md, "Medicines").
+//!
+//! Once a dose's first reminder is known shown on any device, and while the
+//! dose is open, it is reminded again every `repeat` minutes (15, 30, or
+//! never: `medicine_extras`), counted from that first reminder: the same
+//! clock on every device, since the first reminder's moment travels with the
+//! doses' state. A repeat is never a first reminder: it says when the dose
+//! was first reminded and that it is not marked yet; it never wakes anyone,
+//! and it writes nothing that is shared.
+//!
+//! `decide` is the whole rule, pure. Each device remembers its own last
+//! repeat of each dose in a file of its own, never shared
+//! (`$XDG_STATE_HOME/sioul/dose-repeats.toml`), so that a slot is tried once
+//! on it; lost, the device repeats one slot early at most.
+
+use crate::dose_reminders::DoseReminders;
+use crate::doses::{Answered, DoseRecords};
+use crate::health::{Dose, Health, HealthState};
+use jiff::{Span, Zoned};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// How long after it fell due a dose is still reminded again: twelve hours,
+/// the span the Porch keeps a dose in view.
+pub const CEILING: i64 = 12 * 3600;
+
+/// The local file's name, in the state folder.
+pub const FILE: &str = "dose-repeats.toml";
+
+/// How long a dose's last repeat is remembered: two days.
+pub const KEPT: i64 = 2 * 86_400;
+
+/// How far around now a dose is looked for by its key (`of_key`): the
+/// ceiling, and a day and a half more each way for a take its meal moved.
+const AROUND: i64 = CEILING + 36 * 3600;
+
+/// What to do about one dose now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    /// Nothing before this moment (Unix seconds): the next slot, or the
+    /// moment a held repeat may go (`held`).
+    Wait(i64),
+    /// Remind it again now, in a repeat's words; then note it (`Repeats::note`).
+    Repeat,
+    /// No repeat again, and why.
+    Over(Stop),
+}
+
+/// Why a dose is not reminded again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// Marked taken, said not taken, or its answers differ (asked on the
+    /// Porch), on any device read here: a notice of it still shown is taken away.
+    Answered,
+    /// The next dose of the same medicine fell due: that one is reminded, as
+    /// a first; this one's notice is taken away.
+    NextDose,
+    /// Twelve hours after it fell due.
+    Ceiling,
+    /// Its medicine is never reminded again (`repeat` 0).
+    Off,
+    /// Its medicine is paused or taken out, or the dose left the schedule.
+    Gone,
+}
+
+/// Whether the dose is reminded again at `now` (all times Unix seconds):
+///
+/// - `first`: when its first reminder was shown, on any device (`first_shown`);
+///   none, it is never repeated: there is nothing to repeat;
+/// - `every`: its medicine's minutes between two reminders, 0 for never;
+/// - `last_here`: this device's last repeat of it (`Repeats::last`), 0 for none;
+/// - `due`: when it fell due; `next_due`: when the next dose of the same
+///   medicine falls due, if one is known;
+/// - `answered`: it is no longer open; `in_schedule`: its medicine still has it.
+///
+/// The slots are `first + n × every`: the one `now` is in is tried once
+/// (`last_here` before it), late if need be (the device was asleep, or
+/// closed), and the ones passed over meanwhile are not made up for.
+#[allow(clippy::too_many_arguments)]
+pub fn decide(first: Option<i64>, every: u32, last_here: i64, due: i64, next_due: Option<i64>, answered: bool, in_schedule: bool, now: i64) -> Decision {
+    if answered {
+        return Decision::Over(Stop::Answered);
+    }
+    if !in_schedule {
+        return Decision::Over(Stop::Gone);
+    }
+    if every == 0 {
+        return Decision::Over(Stop::Off);
+    }
+    if next_due.is_some_and(|next| next <= now) {
+        return Decision::Over(Stop::NextDose);
+    }
+    let end = due + CEILING;
+    if now >= end {
+        return Decision::Over(Stop::Ceiling);
+    }
+    // Never known shown: no repeat; looked at again when the first reminder may have been.
+    let Some(first) = first else { return Decision::Wait(end) };
+    let step = i64::from(every) * 60;
+    let passed = (now - first).div_euclid(step);
+    if passed < 1 {
+        return Decision::Wait(first + step);
+    }
+    let slot = first + passed * step;
+    if last_here >= slot {
+        return Decision::Wait(slot + step);
+    }
+    Decision::Repeat
+}
+
+/// `decision` while the person sleeps (a night or a nap as lived) or a pause
+/// holds the doses, until `until` (Unix seconds; none: neither): a repeat
+/// waits for it, whatever « Doses during sleep » says, since that setting is
+/// about the first reminder and a repeat never wakes anyone. Whatever ends
+/// the repeats still ends them.
+pub fn held(decision: Decision, until: Option<i64>) -> Decision {
+    match (decision, until) {
+        (Decision::Repeat, Some(until)) => Decision::Wait(until),
+        (Decision::Wait(at), Some(until)) => Decision::Wait(at.max(until)),
+        (other, _) => other,
+    }
+}
+
+/// When a phone's alarm looks at a dose again after `decision` at `now`: a
+/// wait's moment, never further than `most` seconds on, so that a mark made
+/// on another device takes the notice away within that time; after a repeat,
+/// its next slot, the same way; 0 when the repeats are over.
+pub fn again_at(decision: Decision, first: Option<i64>, every: u32, now: i64, most: i64) -> i64 {
+    match decision {
+        Decision::Wait(at) => at.min(now + most),
+        Decision::Repeat => match (first, every) {
+            (Some(first), 1..) => {
+                let step = i64::from(every) * 60;
+                (first + ((now - first).div_euclid(step) + 1) * step).min(now + most)
+            }
+            _ => now + most,
+        },
+        Decision::Over(_) => 0,
+    }
+}
+
+/// When the first reminder of the dose `key` was shown, on any device read
+/// here: as the doses' state says (`HealthState::reminded`, which travels,
+/// while that reminder stands), else the earliest a device recorded shown
+/// (`dose_reminders`). None: not known shown anywhere.
+pub fn first_shown(key: &str, state: &HealthState, reminders: Option<&DoseReminders>) -> Option<i64> {
+    if state.reminded_now(key) {
+        return state.reminded.get(key).copied();
+    }
+    reminders.and_then(|all| all.dose.get(key)).and_then(|devices| devices.values().map(|tried| tried.shown).filter(|shown| *shown > 0).min())
+}
+
+/// One dose and what to do about it now (`of_key`, `reminded_around`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    pub dose: Dose,
+    /// When its first reminder was shown; none: never known shown.
+    pub first: Option<i64>,
+    /// Its medicine's minutes between two reminders.
+    pub every: u32,
+    pub decision: Decision,
+}
+
+fn look(dose: Dose, all: &[Dose], state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, health: &Health, now: i64) -> Look {
+    let due = dose.at.timestamp().as_second();
+    let next_due = all.iter().filter(|d| d.medicine == dose.medicine && d.key != dose.key).map(|d| d.at.timestamp().as_second()).filter(|at| *at > due).min();
+    let answered = !matches!(crate::doses::answered(&dose.key, state, records), Answered::Open);
+    let first = first_shown(&dose.key, state, reminders);
+    let every = health.extras.repeat_of(&dose.medicine);
+    let decision = decide(first, every, memory.last(&dose.key), due, next_due, answered, true, now);
+    Look { dose, first, every, decision }
+}
+
+fn around(health: &Health, now: &Zoned) -> Vec<Dose> {
+    let (Ok(start), Ok(end)) = (now.checked_sub(Span::new().seconds(AROUND)), now.checked_add(Span::new().seconds(AROUND))) else { return Vec::new() };
+    health.doses(&start, &end)
+}
+
+/// What to do now about the dose `key`, as a phone's alarm asks for the one
+/// dose it rings for: the dose as the health file has it (`health`, the
+/// medicines' settings and the days' meals attached), and its decision.
+/// None: the schedule no longer has it (`Stop::Gone`: its medicine paused or
+/// taken out, its take changed).
+pub fn of_key(key: &str, health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, now: &Zoned) -> Option<Look> {
+    let all = around(health, now);
+    let dose = all.iter().find(|d| d.key == key)?.clone();
+    Some(look(dose, &all, state, records, reminders, memory, health, now.timestamp().as_second()))
+}
+
+/// Every dose whose first reminder is known shown and that fell due within
+/// the last twelve hours and a day and a half, each with its decision at
+/// `now`: what a computer's minute goes through after its first reminders.
+/// `Repeat`: remind it again, once, then `Repeats::note`. `Over` for
+/// `Stop::Answered` or `Stop::NextDose`: take away a notice of it still
+/// shown. Those past the ceiling are listed as `Over(Stop::Ceiling)`.
+pub fn reminded_around(health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, now: &Zoned) -> Vec<Look> {
+    let all = around(health, now);
+    let stamp = now.timestamp().as_second();
+    all.iter().filter(|d| d.at.timestamp().as_second() <= stamp).map(|d| look(d.clone(), &all, state, records, reminders, memory, health, stamp)).filter(|l| l.first.is_some()).collect()
+}
+
+/// A repeat's body: « 08:00 · reminded at 08:00, not marked yet. » where
+/// nothing leaves a doubt (`doubt` empty); else the dose's time, the doubt
+/// as a reminder says it (« Sioul can't tell whether it was taken: … »),
+/// then « Reminded at 08:00. ». `time` and `first` are the dose's time and
+/// its first reminder's, as the clock says them.
+pub fn body(tr: &crate::i18n::Translator, time: &str, first: &str, doubt: &str) -> String {
+    let mut args = crate::i18n::args();
+    args.set("first", first.to_string());
+    if doubt.trim().is_empty() {
+        let said = tr.text("dose-repeat-body", Some(&args));
+        let mut letters = said.chars();
+        let lowered: String = letters.next().map(|c| c.to_lowercase().chain(letters).collect()).unwrap_or_default();
+        return format!("{time} · {lowered}");
+    }
+    format!("{time}. {} {}", doubt.trim(), tr.text("dose-repeat-first", Some(&args)))
+}
+
+/// This device's last repeat of each dose, by the dose's key (Unix seconds).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Repeats {
+    #[serde(default)]
+    pub last: BTreeMap<String, i64>,
+}
+
+impl Repeats {
+    /// `$XDG_STATE_HOME/sioul/dose-repeats.toml`: this device's own, never shared.
+    pub fn default_path() -> PathBuf {
+        crate::config::state_dir().join(FILE)
+    }
+
+    /// The file as it reads; none there, or one that does not read: nothing
+    /// remembered, and each dose's current slot is tried once more.
+    pub fn load(path: &Path) -> Repeats {
+        crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
+    }
+
+    /// This device's last repeat of `key`; 0 for none.
+    pub fn last(&self, key: &str) -> i64 {
+        self.last.get(key).copied().unwrap_or(0)
+    }
+
+    /// A repeat of `key` tried at `now`, shown or not, written at `path`
+    /// under its lock: its slot is not tried again. Entries two days old go.
+    pub fn note(path: &Path, key: &str, now: i64) -> Result<(), String> {
+        crate::filelock::with_lock(path, || {
+            let mut all = Repeats::load(path);
+            all.last.insert(key.to_string(), now);
+            all.last.retain(|_, at| *at > now - KEPT);
+            let text = toml::to_string(&all).map_err(|e| e.to_string())?;
+            if let Some(parent) = path.parent() {
+                crate::files::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            crate::filelock::replace(path, text.as_bytes()).map_err(|e| e.to_string())
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "dose_repeats_tests.rs"]
+mod tests;
