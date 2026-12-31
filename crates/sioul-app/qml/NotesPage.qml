@@ -1799,6 +1799,8 @@ Item {
                                 cacheBuffer: 600
                                 // Reached by Tab too: Ctrl+A then needs no click in the note.
                                 activeFocusOnTab: true
+                                Accessible.role: Accessible.List
+                                Accessible.name: page.note && page.note.title ? page.note.title : page.sioul.text("note-title")
                                 Keys.onPressed: event => page.readingKey(event)
 
                                 // A block: one text item, nothing else at work in it. Its text
