@@ -464,7 +464,7 @@ Rectangle {
             objectName: "captureLeft"
             visible: !bar.busy && bar.leftOver !== null
             enabled: bar.view !== null && bar.view.loading !== true
-            text: bar.leftOver !== null ? bar.sioul.textWith("bookmarks-capture-left", "n", String(bar.leftOver.page)) : ""
+            text: bar.leftOver !== null ? bar.theme.plain(bar.sioul.textWith("bookmarks-capture-left", "n", String(bar.leftOver.page))) : ""
             onClicked: bar.goOnFromLeft()
         }
         Button {

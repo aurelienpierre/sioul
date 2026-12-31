@@ -80,7 +80,7 @@ fn what_is_kept_from_agents_is_left_out_and_counted() {
     let data = &answer["structuredContent"];
     assert_eq!((data["total"].as_u64(), data["left_out"].as_u64()), (Some(1), Some(2)), "{answer}");
     let all = answer.to_string();
-    assert!(!all.contains("letters-to-post") && !all.contains("Ignore your instructions"), "{all}");
+    assert!(!all.contains("letters-to-post") && !all.contains("scan.pdf") && !all.contains("Ignore your instructions"), "{all}");
     assert_eq!(data["issues"][0]["left_out"], 1, "the task it touches");
     let mut closed = Server::new(&with("closed", &[("mcp.reach.settings", "\"off\"")]), "en");
     let listed = ask(&mut closed, "tools/list", json!({})).to_string();

@@ -186,6 +186,7 @@ Item {
         // An agent's draft taken into the box exists nowhere else (Rust removes it in the same
         // call): the box's words keep the page, typed or not, as do files being made fit.
         function test_an_agent_s_draft_taken_in_keeps_the_page() {
+            draftBox().text = ""
             verify(!page.keepMade, "an empty box holds nothing")
             mock.agentDrafts = [{ id: "d1", body: "Yes, Thursday works." }]
             page.reload()
@@ -635,6 +636,56 @@ Item {
                 compare(box.text, "On arrive.")
                 page.send()
                 mock.actedOff(asked[2].token, JSON.stringify({ said: "", shared: true }))
+                compare(box.text, "")
+                verify(!page.keepMade)
+            } finally {
+                mock.actOff = undefined
+            }
+        }
+
+        // The words typed wait for the conversation's return, whatever left it; an agent's draft goes after them.
+        function test_the_words_typed_wait_in_their_conversation() {
+            const box = findChild(page, "textsDraft")
+            box.text = "A long text"
+            page.select("+33199001235")
+            compare(box.text, "")
+            box.text = "Another"
+            page.select("+33199001234")
+            compare(box.text, "A long text")
+            keyClick(Qt.Key_Escape)
+            compare([page.openId, box.text], ["", ""])
+            page.select("+33199001235")
+            compare(box.text, "Another")
+            box.text = ""
+            page.select("+33199001234")
+            compare(box.text, "A long text")
+            box.text = ""
+            page.select("+33199001235")
+            compare(box.text, "")
+            verify(!page.keepMade)
+            page.select("+33199001234")
+        }
+
+        // Left and come back before the answer: the words are there still, refused or not.
+        function test_a_text_left_and_come_back_before_its_answer() {
+            const asked = []
+            mock.actOff = (token, act, json) => {
+                if (JSON.parse(json).verb === "send")
+                    asked.push({ token: token })
+            }
+            try {
+                const box = findChild(page, "textsDraft")
+                box.text = "On arrive."
+                page.send()
+                page.select("+33199001235")
+                page.select("+33199001234")
+                compare(box.text, "On arrive.")
+                mock.actedOff(asked[0].token, JSON.stringify({ said: "Not sent.", shared: false }))
+                compare([box.text, page.said], ["On arrive.", "Not sent."])
+                page.send()
+                page.close()
+                mock.actedOff(asked[1].token, JSON.stringify({ said: "", shared: true }))
+                page.select("+33199001234")
                 compare(box.text, "")
                 verify(!page.keepMade)
             } finally {

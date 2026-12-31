@@ -55,6 +55,8 @@ SafeDialog {
     property bool textMode: false
     // What went wrong last (a header that does not read, a save refused), said in one line.
     property string problem: ""
+    // Closing it could not write it.
+    property bool unwritten: false
     property var remarks: []
     // Its attachments as the last render read them, each with its line (writing.rs, `preview`).
     property var attached: []
@@ -100,6 +102,7 @@ SafeDialog {
         editor.letterId = id
         editor.letterState = shown.state || "draft"
         editor.pdf = shown.pdf || ""
+        editor.unwritten = false
         editor.problem = shown.error || ""
         editor.load(shown.source || "")
         editor.dirty = false
@@ -112,6 +115,7 @@ SafeDialog {
         editor.letterState = "draft"
         editor.pdf = ""
         editor.folder = folder || ""
+        editor.unwritten = false
         editor.problem = ""
         editor.load(editor.sioul.letterCompose("", JSON.stringify(given || {}), body || ""))
         editor.dirty = true
@@ -213,13 +217,15 @@ SafeDialog {
             editor.problem = ""
     }
 
-    // The draft written: its source and its PDF in the letters' folder.
-    function save() {
+    // The draft written: its source and its PDF in the letters' folder. By itself (`quiet`), a
+    // refusal is not said: a header being typed as text often does not read yet.
+    function save(quiet) {
         if (editor.frozen || !editor.dirty)
             return true
         const done = JSON.parse(editor.sioul.letterSave(editor.letterId, editor.source, editor.folder))
         if (done.error !== "") {
-            editor.problem = done.error
+            if (quiet !== true)
+                editor.problem = done.error
             return false
         }
         editor.letterId = done.id
@@ -372,7 +378,34 @@ SafeDialog {
         attachDialog.lookAgain(0, a.pages || "")
     }
 
-    onClosed: editor.save()
+    // Closed by its button, Escape or the phone's Back: a letter that could not be written comes back
+    // with why, and may then be closed without being saved.
+    onClosed: {
+        const written = editor.save()
+        editor.unwritten = !written
+        if (!written)
+            Qt.callLater(editor.open)
+    }
+    onDirtyChanged: {
+        if (!editor.dirty)
+            editor.unwritten = false
+    }
+
+    // Written every half minute, and as the app is put away: a phone may stop Sioul at any time then.
+    Timer {
+        interval: 30000
+        repeat: true
+        running: editor.opened && editor.dirty && !editor.frozen
+        onTriggered: editor.save(true)
+    }
+    Connections {
+        target: Application
+
+        function onStateChanged() {
+            if (editor.opened && (Application.state === Qt.ApplicationSuspended || Application.state === Qt.ApplicationHidden))
+                editor.save(true)
+        }
+    }
 
     Timer {
         id: renderTimer
@@ -504,6 +537,16 @@ SafeDialog {
                             text: editor.sioul.text("letter-editor-copy")
                             onTriggered: editor.copyLetter()
                         }
+                    }
+                }
+                Button {
+                    objectName: "letterCloseUnsaved"
+                    visible: editor.unwritten
+                    flat: true
+                    text: editor.sioul.text("letter-editor-close-unsaved")
+                    onClicked: {
+                        editor.dirty = false
+                        editor.close()
                     }
                 }
                 Button {

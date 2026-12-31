@@ -15540,6 +15540,7 @@ letter-editor-open-folder = Open the folder
 letter-editor-open-pdf = Open the PDF
 letter-editor-copy = Write again from this one
 letter-editor-close = Close
+letter-editor-close-unsaved = Close without saving
 letter-editor-write = Write
 letter-editor-page = Page
 letter-editor-as-text = Header as text

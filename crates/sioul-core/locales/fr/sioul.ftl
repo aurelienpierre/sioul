@@ -16030,6 +16030,7 @@ letter-editor-open-folder = Ouvrir le dossier
 letter-editor-open-pdf = Ouvrir le PDF
 letter-editor-copy = Réécrire à partir de celle-ci
 letter-editor-close = Fermer
+letter-editor-close-unsaved = Fermer sans enregistrer
 letter-editor-write = Écrire
 letter-editor-page = Page
 letter-editor-as-text = En-tête en texte

@@ -153,7 +153,7 @@ fn keep(s: &Session, lists: &mut [Listed]) -> Kept {
         listed.issues.retain(|i| type_of(i.part).is_none_or(|t| access.reach(t).reads()));
         kept.issues += before - listed.issues.len();
     }
-    let things = |issue: &Issue| issue.touches.iter().any(|t| t.starts_with("sioul:"));
+    let things = |issue: &Issue| issue.touches.iter().any(|t| named(t)) || issue.touches_count > issue.touches.len() as u64;
     if !lists.iter().flat_map(|l| &l.issues).any(things) {
         return kept;
     }
@@ -161,15 +161,55 @@ fn keep(s: &Session, lists: &mut [Listed]) -> Kept {
     let consent = access::of(s, &loaded);
     let world = loaded.world();
     for issue in lists.iter_mut().flat_map(|l| &mut l.issues) {
-        let before = issue.touches.len();
-        issue.touches.retain(|t| !t.starts_with("sioul:") || access::allows(&consent, &world, t));
-        let left = before - issue.touches.len();
+        let left = leave_out(issue, |t| access::allows(&consent, &world, t));
         if left > 0 {
             let count = kept.touches.entry(issue.id.clone()).or_default();
             *count = (*count).max(left);
-            // The request names the file of what is kept.
-            issue.request = issue.request.split(' ').next().unwrap_or_default().to_string();
         }
     }
     kept
+}
+
+/// Whether what an issue touches is a thing of the person's, or a file named by its place: an
+/// extension's id and a crash's report are neither.
+fn named(touched: &str) -> bool {
+    touched.starts_with("sioul:") || (touched.contains(['/', '\\']) && !touched.starts_with("log/"))
+}
+
+/// What the person keeps from agents (`allows`) out of `issue`; how many things.
+fn leave_out(issue: &mut Issue, allows: impl Fn(&str) -> bool) -> usize {
+    let before = issue.touches.len();
+    // A device says the first of the things alone, and the request of the last one: it may name
+    // one that is not in the list, so one kept from agents.
+    let cut = issue.touches_count > before as u64;
+    // A file named by its place (a paper, a letter, a client's, a bookmark's) says its name and
+    // no address the person's consent could be asked for: never given.
+    issue.touches.retain(|t| !named(t) || (t.starts_with("sioul:") && allows(t)));
+    let left = before - issue.touches.len();
+    if left > 0 || cut {
+        // The request names the file of what is kept.
+        issue.request = issue.request.split(' ').next().unwrap_or_default().to_string();
+    }
+    left
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// On a sealed device, whose list keeps the names: what is not opened to agents, and every
+    /// file named by its place, is out of the list and of the request.
+    #[test]
+    fn a_file_named_by_its_place_is_never_given() {
+        let request = "PUT https://dav.example.org/kept.ics";
+        let issue = |touches: &[&str], count: u64| Issue { touches: touches.iter().map(|t| (*t).to_string()).collect(), touches_count: count, request: request.into(), ..Issue::default() };
+        let mut of_all = issue(&["sioul:task/open", "sioul:task/kept", "files/papers/Divorce/convention.pdf", "C:\\Papers\\x.pdf", "/home/a/Notes/b.md", "fr.example.site", "log/crash-1.txt"], 7);
+        assert_eq!(leave_out(&mut of_all, |t| t == "sioul:task/open"), 4);
+        assert_eq!((of_all.touches.join(" ").as_str(), of_all.request.as_str()), ("sioul:task/open fr.example.site log/crash-1.txt", "PUT"));
+        // More things than the list says: the request may name the one left out.
+        let mut cut = issue(&["sioul:task/open"], 6);
+        assert_eq!((leave_out(&mut cut, |_| true), cut.request.as_str(), cut.touches.len()), (0, "PUT", 1));
+        let mut whole = issue(&["sioul:task/open"], 1);
+        assert_eq!((leave_out(&mut whole, |_| true), whole.request.as_str()), (0, request));
+    }
 }

@@ -132,6 +132,7 @@ Item {
 
         property int saved: 0
         property int read: 0
+        property var took: []
 
         parent: root
         anchors.centerIn: parent
@@ -153,6 +154,20 @@ Item {
                 width: 300
                 height: 80
             }
+            // Two that say their value only at the end of their typing.
+            SpinBox {
+                id: writingNumber
+
+                editable: true
+                value: 1
+            }
+            TextField {
+                id: writingLine
+
+                property string ended: "old"
+
+                onEditingFinished: ended = text
+            }
         }
 
         footer: DialogFoot {
@@ -161,7 +176,10 @@ Item {
             sioul: mock
             theme: testTheme
             mainText: "ui-save"
-            onAccepted: writing.saved += 1
+            onAccepted: {
+                writing.saved += 1
+                writing.took = [writingNumber.value, writingLine.ended]
+            }
         }
     }
 
@@ -230,6 +248,31 @@ Item {
             tryVerify(() => !writing.visible)
             keyClick(Qt.Key_Return, Qt.ControlModifier)
             compare(root.under, 1, "closed: the page's own again")
+        }
+
+        // The value just typed is saved with the rest; one that stops the action stops the key too.
+        function test_ctrl_enter_saves_the_value_just_typed() {
+            writing.open()
+            tryVerify(() => writing.opened)
+            const saved = writing.saved
+            writingNumber.contentItem.forceActiveFocus()
+            writingNumber.contentItem.selectAll()
+            keyClick(Qt.Key_3)
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(writing.took[0], 3)
+            writingLine.forceActiveFocus()
+            keyClick(Qt.Key_N)
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare([writing.took[1], writing.saved], ["n", saved + 2])
+            const stops = () => writingFoot.mainEnabled = false
+            writingLine.editingFinished.connect(stops)
+            writingLine.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            writingLine.editingFinished.disconnect(stops)
+            writingFoot.mainEnabled = true
+            compare(writing.saved, saved + 2)
+            writing.close()
+            tryVerify(() => !writing.visible)
         }
 
         // A question asked before what cannot be undone takes no such key.
