@@ -64,10 +64,11 @@ The dose then comes when the meal does, as that day has it:
 
 - a meal moved, later or earlier, moves its dose with it;
 - **I'm eating** brings a dose before or with the meal at once; a dose after the meal comes when the meal ends, or when you say **I've finished**;
+- a meal started much earlier than usual, nearer to the meal before it than to its own time, keeps its dose at the meal's usual time: **I'm eating** pressed a second time for the same lunch starts dinner, and dinner's medicine still comes in the evening;
 - a meal skipped that day (**Not today**, or a day it is not kept) leaves the dose at the meal's usual time: a medicine is taken whether or not you eat, and the line says "Lunch not today";
 - a meal removed from your settings leaves the dose at the time written in the row, and the form says the take is tied to a meal that is no longer there.
 
-The row keeps a clock time, "else at 12:30": it is when the dose comes on a device that does not have this version yet. Two takes of one medicine cannot follow the same meal the same way. A medicine taken every few hours follows its last take, never a meal.
+The row keeps a clock time, "else at 12:30": it is when the dose comes on a device that does not have this version yet. A take whose time falls after midnight (00:45, two hours after dinner) follows the dinner of the evening before. Two takes of one medicine cannot follow the same meal the same way. A medicine taken every few hours follows its last take, never a meal.
 
 With two devices, a meal moved on your computer reaches your phone at their next exchange. If Sioul was stopped on the phone meanwhile and the meal moved earlier, the phone reminds you at the old time.
 
