@@ -106,6 +106,7 @@ pub(crate) fn view(shared: &Shared) -> String {
                 out["visits"] = json!(page.visits);
                 out["clients"] = json!(page.clients);
                 out["archived"] = json!(page.archived);
+                out["over"] = json!(page.over);
                 if let Some(list) = out["clients"].as_array_mut() {
                     list.extend(rows);
                 }

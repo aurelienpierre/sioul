@@ -14679,6 +14679,20 @@ set-clients-archive-years = { $count ->
     [one] After a year
    *[other] After { $count } years
 }
+set-clients-kept = How long you keep a client's file
+set-clients-kept-help = Once an archived client is past it, All says so. Sioul never erases a file by itself.
+set-clients-kept-none = Not set
+set-clients-kept-years = { $count ->
+    [one] A year after the last contact
+   *[other] { $count } years after the last contact
+}
+set-clients-health = Yours is a health profession bound by secrecy
+set-clients-health-help = On, Sioul refuses to erase a client's file before that time is over.
+clients-kept-over = { $n ->
+    [one] An archived client is past the { $years } years you keep a file. Erasing it is up to you.
+   *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.
+}
+clients-kept-past = past the time you keep
 clients-said-archived-itself = { $count ->
     [one] A client you had not seen for long was archived.
    *[other] { $count } clients you had not seen for long were archived.

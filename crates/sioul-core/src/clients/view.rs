@@ -74,6 +74,8 @@ pub struct Page {
     pub visits: Vec<Visit>,
     pub clients: Vec<ListRow>,
     pub archived: Vec<ListRow>,
+    /// How many of the archived have passed the keeping time set, in words ("" none).
+    pub over: String,
 }
 
 /// A place of a file where words were found.
@@ -345,10 +347,19 @@ fn organisation(base: &Base, client: &Client, name: &str) -> Option<String> {
 /// The view's lists: who comes today and tomorrow, every client by name, the archived apart.
 pub fn page(base: &Base, occurrences: &[Occurrence]) -> Page {
     let mut out = Page { visits: visits(base, occurrences), ..Page::default() };
+    let over = super::keep::reached_end(base.clients, base.index, base.settings, base.today);
+    let years = base.settings.protect.kept_years;
+    if !over.is_empty() {
+        let mut args = crate::i18n::args();
+        args.set("n", over.len());
+        args.set("years", i64::from(years));
+        out.over = base.tr.text("clients-kept-over", Some(&args));
+    }
     for c in base.clients.iter().filter(|c| c.listed()) {
+        let past = over.contains(&c.id).then(|| base.tr.text("clients-kept-past", None));
         let last = base.index.facts(&c.id, base.today).last.map(|d| base.say("clients-last-on", "day", base.day_words(d)));
         let name = c.shown_name(base.contacts);
-        let line = organisation(base, c, &name).into_iter().chain(last).collect::<Vec<_>>().join(" · ");
+        let line = organisation(base, c, &name).into_iter().chain(last).chain(past).collect::<Vec<_>>().join(" · ");
         let row = ListRow { id: c.id.clone(), name, line };
         if c.archived.is_some() { out.archived.push(row) } else { out.clients.push(row) }
     }
@@ -892,6 +903,15 @@ mod tests {
         assert!(lists.clients[0].line.starts_with("Atelier Exemple · "), "under a person's name, whose business: {}", lists.clients[0].line);
         assert_eq!(lists.visits.iter().map(|v| (v.name.as_str(), v.time.as_str(), v.offered, v.tomorrow)).collect::<Vec<_>>(), [("Marie Exemple", "14:00", false, false)]);
         assert_eq!((lists.clients.len(), lists.archived.len()), (1, 1), "the archived apart");
+        assert_eq!(lists.over, "", "no keeping time set");
+        // The keeping time set: only those put away, once it is over.
+        let gone = Client { archived: Some("2010-01-01".parse().unwrap()), ..marie.clone() };
+        let mut keeps = settings.clone();
+        keeps.protect.kept_years = 20;
+        let away = |today: &str| page(&Base { settings: &keeps, clients: std::slice::from_ref(&gone), today: today.parse().unwrap(), ..base }, &[]);
+        assert_eq!(away("2046-11-02").over, "");
+        let past = away("2046-11-30");
+        assert!(past.over.starts_with("An archived client") && past.archived[0].line.ends_with("past the time you keep"), "{} / {}", past.over, past.archived[0].line);
 
         let whole = super::whole(&base, &marie.id, &crate::clients::Clients::default(), &occurrences).unwrap();
         assert_eq!((whole.name.as_str(), whole.used, whole.damaged), ("Marie Exemple", true, 1), "the damaged note counted, the rest read");

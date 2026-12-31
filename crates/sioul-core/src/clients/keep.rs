@@ -75,6 +75,9 @@ pub fn due_to_archive(clients: &[Client], index: &Index, settings: &Settings, to
 /// The years offered for "Archive by itself" (Clients ▸ ⚙); a file may say another.
 pub const YEARS: [u32; 5] = [1, 2, 3, 5, 10];
 
+/// The keeping times Clients ▸ ⚙ offers, in years after the last contact (`reached_end`).
+pub const KEPT_YEARS: [u32; 5] = [3, 5, 10, 20, 30];
+
 /// Archives today the clients whose time is over (`due_to_archive`), and
 /// gives their ids. In doubt, a client stays in the lists: one tied to an
 /// appointment that repeats (its next times are not dated here) or to a
@@ -107,8 +110,8 @@ pub fn archive_by_itself(door: &dyn Door, clients: &[Client], index: &Index, set
     Ok(archived)
 }
 
-/// The clients whose keeping time set is over: said once a year with
-/// **Erase them**; never erased by Sioul.
+/// The clients put away whose keeping time set is over: the page says how
+/// many and which (`view::page`); never erased by Sioul.
 pub fn reached_end(clients: &[Client], index: &Index, settings: &Settings, today: Date) -> Vec<String> {
     let years = settings.protect.kept_years;
     if years == 0 {

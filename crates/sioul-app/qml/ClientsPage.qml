@@ -636,6 +636,17 @@ Item {
                                 onClicked: page.open(modelData.id)
                             }
                         }
+                        // The keeping time set in ⚙, once over for some of them: said, never acted on.
+                        Label {
+                            objectName: "clientsOver"
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            text: page.shown.over || ""
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
                         Fold {
                             objectName: "clientsArchived"
                             visible: (page.shown.archived || []).length > 0

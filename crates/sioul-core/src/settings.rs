@@ -496,6 +496,12 @@ pub const MORE_PAGES: &[&str] = &["mail", "contacts", "letters", "papers", "supp
 /// "Archive a client by itself" (Clients ▸ ⚙): `[clients.protect]`'s switch, whose years are beside it.
 pub const ARCHIVE_CLIENTS: &str = "clients.protect.archive_by_itself";
 
+/// For how long the person keeps a client's file after the last contact, in years (0: not set).
+pub const KEEP_CLIENTS: &str = "clients.protect.kept_years";
+
+/// Whether theirs is a health profession bound by secrecy: asked once a keeping time is set, the only thing it changes.
+pub const HEALTH_PROFESSION: &str = "clients.protect.health_profession";
+
 /// The tabs of Settings, in the order the page shows them (ParametersPage.qml's
 /// `sections`): some hold no setting of `for_view` (the devices, the extensions).
 pub const SECTIONS: &[&str] = &["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "keys", "issues", "features"];
@@ -664,6 +670,21 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                 args.set("count", i64::from(n));
                 args
             })) } }).collect();
+            // How long a file is kept: said on the page once over, never acted on. A health
+            // professional's file cannot be erased before (`clients::keep::erase`).
+            let kept = protect.kept_years;
+            let mut times: Vec<u32> = [0].into_iter().chain(crate::clients::keep::KEPT_YEARS).chain([kept]).collect();
+            times.sort_unstable();
+            times.dedup();
+            let s = b.push(KEEP_CLIENTS, "clients-kept", Kind::Choice, SettingValue::Int(i64::from(kept)));
+            s.choices = times.into_iter().map(|n| Choice { value: SettingValue::Int(i64::from(n)), label: if n == 0 { tr.text("set-clients-kept-none", None) } else { tr.text("set-clients-kept-years", Some(&{
+                let mut args = crate::i18n::args();
+                args.set("count", i64::from(n));
+                args
+            })) } }).collect();
+            if kept > 0 {
+                b.push(HEALTH_PROFESSION, "clients-health", Kind::Bool, SettingValue::Bool(protect.health_profession()));
+            }
         }
         // The Bookmarks page's own: its categories' looks.
         "bookmarks" => {
@@ -2272,6 +2293,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             }
             Ok(())
         }
+        KEEP_CLIENTS => match value {
+            SettingValue::Int(n) if (0..=100).contains(n) => crate::config::set_toml_literal(config_path, KEEP_CLIENTS, &n.to_string()),
+            _ => Err(format!("{key}: a number of years expected")),
+        },
+        HEALTH_PROFESSION => match value {
+            SettingValue::Bool(on) => crate::config::set_toml_literal(config_path, HEALTH_PROFESSION, if *on { "\"yes\"" } else { "\"no\"" }),
+            _ => Err(format!("{key}: true or false expected")),
+        },
         _ if key.starts_with("project.") && key.ends_with(".routes") => {
             let id = key.trim_start_matches("project.").trim_end_matches(".routes");
             let routes: &[crate::projects::RouteValue] = match value {
@@ -2589,7 +2618,7 @@ mod tests {
         assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.envelopes", "letters.from_shows", "looks.letter"]);
         assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
         assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
-        assert_eq!(keys("clients"), vec!["clients.word", ARCHIVE_CLIENTS]);
+        assert_eq!(keys("clients"), vec!["clients.word", ARCHIVE_CLIENTS, KEEP_CLIENTS]);
         // Each type's tags with their looks, last in its own page's ⚙ (docs/looks.md).
         assert_eq!(keys("bookmarks"), vec!["looks.bookmark"]);
         // No line says where another page's setting is: the lanes' help says it, by their mail.
@@ -2716,6 +2745,26 @@ mod tests {
         assert!(apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(-1)).is_err() && read().clients.protect.active_years == 7);
         apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(0)).unwrap();
         assert!(!read().clients.protect.archive_by_itself);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The keeping time of a client's file: none until it is chosen; the question
+    /// of the health profession comes with it, the one thing it changes.
+    #[test]
+    fn a_client_file_keeping_time_is_chosen_and_then_asks_for_health() {
+        let folder = std::env::temp_dir().join(format!("sioul-settings-kept-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("sioul.toml");
+        std::fs::write(&path, "").unwrap();
+        let row = |key: &str| for_view("clients", &Config::load(&path).unwrap(), &Translator::new("en"), &[], None).into_iter().find(|s| s.key == key);
+        let set = |key: &str, value: SettingValue| apply(&path, &Config::load(&path).unwrap(), key, &value);
+        assert_eq!((row(KEEP_CLIENTS).unwrap().value, row(HEALTH_PROFESSION).is_none()), (SettingValue::Int(0), true));
+        set(KEEP_CLIENTS, SettingValue::Int(20)).unwrap();
+        assert_eq!((row(KEEP_CLIENTS).unwrap().value, row(HEALTH_PROFESSION).unwrap().value), (SettingValue::Int(20), SettingValue::Bool(false)));
+        set(HEALTH_PROFESSION, SettingValue::Bool(true)).unwrap();
+        let protect = Config::load(&path).unwrap().clients.protect;
+        assert!(protect.health_profession() && protect.kept_years == 20);
+        assert!(set(KEEP_CLIENTS, SettingValue::Int(-1)).is_err() && set(HEALTH_PROFESSION, SettingValue::Int(1)).is_err());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

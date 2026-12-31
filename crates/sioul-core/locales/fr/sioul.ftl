@@ -15169,6 +15169,20 @@ set-clients-archive-years = { $count ->
     [one] Après un an
    *[other] Après { $count } ans
 }
+set-clients-kept = Combien de temps vous gardez le dossier d’un client
+set-clients-kept-help = Une fois ce temps passé pour un client archivé, « Tous » le dit. Sioul n’efface jamais un dossier de lui-même.
+set-clients-kept-none = Non fixé
+set-clients-kept-years = { $count ->
+    [one] Un an après le dernier contact
+   *[other] { $count } ans après le dernier contact
+}
+set-clients-health = Vous exercez une profession de santé tenue au secret
+set-clients-health-help = Activé, Sioul refuse d’effacer le dossier d’un client avant la fin de ce temps.
+clients-kept-over = { $n ->
+    [one] Un client archivé a dépassé les { $years } ans pendant lesquels vous gardez un dossier. L’effacer dépend de vous.
+   *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.
+}
+clients-kept-past = au-delà du temps où vous gardez
 clients-said-archived-itself = { $count ->
     [one] Un client que vous n’aviez pas vu depuis longtemps est archivé.
    *[other] { $count } clients que vous n’aviez pas vus depuis longtemps sont archivés.
