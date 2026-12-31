@@ -62,9 +62,10 @@ ColumnLayout {
             if (shown.code !== code)
                 return
             shown.said = answer.said || shown.sioul.text("store-way-code-not-saved")
-            if (answer.ok !== true)
+            // Two writings at once: the last answer says it.
+            shown.written = answer.ok === true
+            if (!shown.written)
                 return
-            shown.written = true
             if (then)
                 then()
         })

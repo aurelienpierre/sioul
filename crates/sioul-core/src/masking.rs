@@ -247,8 +247,8 @@ pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
 /// Whether the groups a number shows can be a card's. Years, and numbers that
 /// count one by one (a table's head, a month's calendar), never; four, six and
 /// five, always; eight and eight, when no number stands beside. On one line,
-/// one blank or hyphen apart: any, but in a table (`rows_beside`) or a longer
-/// series (`in_series`); further apart: where a card is printed apart, never
+/// one blank or hyphen apart: in fours, any but in a longer row (`in_a_row`);
+/// else any, but in a table (`rows_beside`) or a longer series (`in_series`); further apart: where a card is printed apart, never
 /// in a table, or one digit at a time. In twos beside longer groups: a
 /// telephone's, never. A hyphen with a blank beside it: between all of them or none. On
 /// several lines: four fours or one digit a line, with no two numbers like them
@@ -294,8 +294,8 @@ fn card_groups(chars: &[char], start: usize, end: usize, run: &Run, length: usiz
         if digits {
             return !in_series(chars, start, end) && rows_beside(chars, start, end, 2, (1, 8)) < 2;
         }
-        // As a card is printed, said by a word on its line: whatever tables stand around it.
-        if printed && run.single(length) && said_alone(chars, start, end) {
+        // As a card is printed, and no longer row of figures: whatever stands around it.
+        if printed && run.single(length) && !in_a_row(chars, start, end) {
             return true;
         }
         // Far apart, one row of figures just above or below makes a table; one blank apart, two of the four nearest.
@@ -303,7 +303,7 @@ fn card_groups(chars: &[char], start: usize, end: usize, run: &Run, length: usiz
         return if run.single(length) { rows_beside(chars, start, end, 2, row) < 2 } else { printed && rows_beside(chars, start, end, 1, row) == 0 };
     }
     let like = digits || (groups.len() >= 4 && groups.iter().take(4).all(|n| *n == 4));
-    (like && (!listed(chars, start, end, &[groups[0], groups[groups.len() - 1]]) || cards_beside(chars, start, end)))
+    (like && (!listed(chars, start, end, &[groups[0], groups[groups.len() - 1]]) || (!digits && cards_beside(chars, start, end))))
         || (alone(chars, start, end) && !beside(chars, start, end) && !(groups.len() > 2 && run.cuts(length).all(|(_, gap)| gap.line)))
 }
 
@@ -383,14 +383,15 @@ fn in_series(chars: &[char], start: usize, end: usize) -> bool {
     length > 19 && !(30..=32).contains(&length)
 }
 
-/// Whether a word, and no other figure of four digits or more, stands on the
-/// line of what goes from `start` to `end`.
-fn said_alone(chars: &[char], start: usize, end: usize) -> bool {
-    let on = |c: &&char| !matches!(c, '\n' | '\r');
-    let before: Vec<char> = chars[..start].iter().rev().take(AROUND).take_while(on).copied().collect();
-    let after: Vec<char> = chars[end..].iter().take(AROUND).take_while(on).copied().collect();
-    let figure = |side: &[char]| side.split(|c| !c.is_ascii_digit()).any(|digits| digits.len() >= 4);
-    before.iter().chain(&after).any(|c| c.is_alphabetic()) && !figure(&before) && !figure(&after)
+/// Whether a number of four digits or more touches, on its line, what goes from
+/// `start` to `end`: a row of a table. A card's expiry, last on its line, is none.
+fn in_a_row(chars: &[char], start: usize, end: usize) -> bool {
+    let blank = |c: &&char| (c.is_whitespace() && !matches!(c, '\n' | '\r')) || crate::text::is_invisible(**c);
+    let before = chars[..start].iter().rev().take(AROUND).skip_while(blank).take(4).take_while(|c| c.is_ascii_digit()).count();
+    let mut rest = chars[end..].iter().take(AROUND).skip_while(blank).peekable();
+    let after: String = std::iter::from_fn(|| rest.next_if(|c| c.is_ascii_digit())).take(5).collect();
+    let last = rest.find(|c| !blank(c)).is_none_or(|c| matches!(c, '\n' | '\r'));
+    before == 4 || after.len() > 4 || (after.len() == 4 && !(last && ("2026".."2046").contains(&after.as_str())))
 }
 
 /// Whether a number stands just before `start` or just after `end`, blanks aside.
@@ -408,7 +409,7 @@ fn listed(chars: &[char], start: usize, end: usize, like: &[usize]) -> bool {
     let after = {
         let mut at = end;
         (0..2).all(|_| {
-            let from = gap(chars, at, &[]).end;
+            let from = gap(chars, at, &['-']).end;
             let long = chars[from..].iter().take(LONGEST).take_while(|c| c.is_ascii_digit()).count();
             at = from + long;
             like.contains(&long)

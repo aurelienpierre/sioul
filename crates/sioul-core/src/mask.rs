@@ -1545,6 +1545,11 @@ mod carried_tests {
                 format!("{}\n{}\nPaid with card {printed}\nThanks", row("2023"), row("2024")),
                 format!("{}\n{}\n{}\n\nVisa {printed} 09/30", row(""), row(""), row("")),
                 format!("Visa {printed}\n{}\n{}", row("Fidelity"), row("Library")),
+                format!("{}\n{}\nPaid 1250 EUR with card {printed} exp 09/2030\nThanks", row("2023"), row("2024")),
+                format!("{}\nVisa {printed}, 69003 Lyon\n{}", row("Fidelity"), row("Library")),
+                format!("Fidelity:\n{}\nVisa:\n{printed}\nLibrary:\n{}", row(""), row("")),
+                format!("{}\nVisa {printed} 2030\n{}", row("Fidelity"), row("Library")),
+                format!("{}\n{printed}\n{}", row(""), row("")),
                 format!("<p>Paid on 31/12/2026</p>{lines}"),
                 format!("<p>Card</p>{lines}<div>0930</div>"),
                 format!("<p>Card</p>{lines}<div>2030</div><p>Thanks</p>"),
@@ -1557,6 +1562,9 @@ mod carried_tests {
                 let page = carried(words, "Receipt", &[]).html_as(&text, Mask::ALL);
                 assert!(page.as_ref().is_none_or(|page| page == CODE || page.contains("[card …")), "{text:?}: {page:?}");
             }
+            let text = format!("{}\n{}", row("Sum"), fours.join("-"));
+            let shown = message(words, "Receipt", &text).1;
+            assert!(!shown.contains(&fours[2..].join("-")) && !shown.contains(&fours[1..3].join("-")), "{text:?}: {shown:?}");
             let account = iban("FR", &drawn.digits(23));
             let groups = cut(&account, &[4, 5, 5, 11]);
             for wrapped in 1..groups.len() {
