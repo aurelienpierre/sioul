@@ -375,6 +375,8 @@ pub mod mailsearch;
 pub mod maildir;
 pub mod matching;
 pub mod mailnote;
+// htmlwords: the one way from an HTML page to its words, for what agents are given and what the masks look through (docs/mcp.md).
+pub mod htmlwords;
 // mask: what no AI is handed as it is (codes, links that sign in, account and card numbers), for agents and the AI shield alike.
 pub mod mask;
 // mailpass: readers of every message kept on this device, each read once (money, topics).

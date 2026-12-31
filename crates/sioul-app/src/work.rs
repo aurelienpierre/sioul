@@ -1206,7 +1206,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
     {
         let generation = shared.work_generation.fetch_add(1, Ordering::Relaxed) + 1;
         // Last night as a watch measured it, for a night nobody said: written before the days are read.
-        crate::health::measured_waking();
+        if crate::health::measured_waking() {
+            let hours = shared.hours.clone();
+            crate::spawn_named("health-tick", move || crate::health::day_written(&hours));
+        }
         // The files' stamp before anything is read: what is written after, by any
         // program, makes this plan older (`PlanShown::current`).
         let stamp = sioul_core::timeline::Stamp::now();
@@ -6484,7 +6487,7 @@ fn mail_task_edit(shared: &Shared, key: &str) -> Result<TaskEdit, String> {
 pub(crate) fn note_from_mail(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> String {
     let Some((path, card)) = message_card(key) else { return String::new() };
     let mail = message_address(&path, &card).into_iter().collect();
-    let quoted: String = card.excerpt.lines().take(40).map(|l| format!("> {l}\n")).collect();
+    let quoted: String = card.words_start().lines().take(40).map(|l| format!("> {l}\n")).collect();
     let body = format!("{}\n\n{quoted}", say("note-from-mail", &[("sender", card.sender().to_string())]));
     match new_note(sioul_core::subject::shown(&sioul_core::words::current(), &card.subject), &[("mail", mail)], &body) {
         Ok(path) => {

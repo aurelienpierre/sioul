@@ -3171,7 +3171,7 @@ pub(crate) fn alarms_coming() -> Option<String> {
 /// (`dose_repeats::next_told`: two notices of one medicine, each with its
 /// Taken, invite two takes; one held until waking says nothing yet), also
 /// where the medicine is never reminded again; or their answers differ (the Porch
-/// asks). The alarm of such a dose would take its notice away
+/// asks); or Health was switched off. The alarm of such a dose would take its notice away
 /// (`alarm_again_reminded`), but a hand no longer lists it and its alarm is
 /// cancelled before it rings. None when nothing reads here.
 pub(crate) fn reminded_passed() -> Vec<(String, i64)> {
@@ -3183,9 +3183,12 @@ pub(crate) fn reminded_passed() -> Vec<(String, i64)> {
     let told = told_here(&state);
     let memory = sioul_core::dose_repeats::Repeats::load(&sioul_core::dose_repeats::Repeats::default_path());
     let looks = sioul_core::dose_repeats::reminded_around(&health, &state, &records, told.as_ref(), &memory, &now);
+    // Health switched off: no dose waits on this phone, and none is asked about.
+    let off = !health_on();
     looks
         .iter()
         .filter(|look| match look.decision {
+            _ if off => true,
             Decision::Over(Stop::Answered) => true,
             Decision::Over(Stop::NextDose | Stop::Off) => sioul_core::dose_repeats::next_told(&look.dose, &health, &state, &records, told.as_ref(), &now),
             _ => false,
@@ -3305,7 +3308,7 @@ const SHOWN_EVERY: i64 = 15 * 60;
 /// only when shown, so that another device still reminds what was not.
 /// One reminded already is reminded again as its repeats decide
 /// (`alarm_again_reminded`).
-/// JSON {show, title, body, again_at (Unix ms, 0: never), taken, and repeat for a repeat}.
+/// JSON {show, title, body, again_at (Unix ms, 0: never), taken, repeat for a repeat, and ends (Unix ms: when the dose no longer waits)}.
 pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     let answer = |show: bool, title: &str, body: &str, again: i64| serde_json::json!({ "show": show, "title": title, "body": body, "again_at": again * 1000, "taken": tr().text("health-taken", None) }).to_string();
     let _ = crate::share::exchange_here(hours, true);
@@ -3435,8 +3438,9 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     if marked_meanwhile(hours, key) {
         return answer(false, "", "", 0);
     }
-    // Shown: looked at again while it may still be shown (a mark elsewhere takes it away).
-    answer(true, &title, &body, stamp + SHOWN_EVERY)
+    // Shown: looked at again while it may still be shown (a mark elsewhere takes it away); Android
+    // takes the notice away when the dose no longer waits (`ends`), its meal moved later or not.
+    serde_json::json!({ "show": true, "title": title, "body": body, "again_at": (stamp + SHOWN_EVERY) * 1000, "taken": tr().text("health-taken", None), "ends": (due + sioul_core::dose_repeats::CEILING) * 1000 }).to_string()
 }
 
 /// A dose reminded already (here, or on another device), at its alarm on a
@@ -3512,7 +3516,7 @@ fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &He
             if marked_meanwhile(hours, key) {
                 return quiet(0);
             }
-            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken }).to_string()
+            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken, "ends": (due + sioul_core::dose_repeats::CEILING) * 1000 }).to_string()
         }
     }
 }
@@ -5948,6 +5952,20 @@ fn days_undo<R>(pressed_at: i64, change: impl FnOnce(&mut Days) -> R) -> Result<
     days_change(&Days::default_path(), Zoned::now().date(), true, change)
 }
 
+/// After the days' file is written here, by a press, its Undo, a statement or
+/// a rule: what Android is to ring handed again at once, not at the window's
+/// next minute, which may never come (the phone put away). The alarm at waking
+/// follows its night (`wake`); a take tied to a meal, its meal: the doses are
+/// handed when some take is tied, the wakings with them (`alarms::schedule`).
+/// Once the file's lock is let go, never on the window's thread.
+pub(crate) fn day_written(hours: &crate::hours::Hours) {
+    if sioul_core::medicine_extras::Extras::load_here().any_tie() {
+        crate::alarms::schedule(hours);
+    } else {
+        crate::wake::schedule(hours);
+    }
+}
+
 /// The day started at the waking a watch measured last night, when nothing
 /// was said of that night (preset J.5, `readings::start_day`): asked before
 /// the day's plan is made and once an extension's readings are taken in,
@@ -6007,8 +6025,7 @@ fn change_day_seen_at(hours: &crate::hours::Hours, date: &str, edit: &DayEdit, n
     })?;
     match changed {
         Ok(()) => {
-            // A night changed, or its alarm: a phone's alarm at waking follows (`wake`).
-            crate::wake::schedule(hours);
+            day_written(hours);
             Ok((date, was, wrote))
         }
         Err(problem) => Err(problem_said(problem, &edit.action)),
@@ -6219,6 +6236,8 @@ pub(crate) fn every_day(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
         Ok(both) => both,
         Err(e) => return e,
     };
+    // The health file's write handed them over the day as it was before.
+    day_written(&shared.hours);
     let line = if key == "sleep" {
         say("need-every-day-night", &[("bed", after.sleep.bed.clone()), ("wake", after.sleep.wake.clone())])
     } else {
@@ -6720,16 +6739,14 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core
 /// After a meal started, ended or put back: the time now, the plan and the
 /// page as the day has it, and your other devices told at once.
 pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
-    // A nap said moves its alarm; on a phone the needs' card follows with the wakings (`neednote`).
-    crate::wake::schedule(&shared.hours);
+    // A nap said moves its alarm, a meal the takes tied to it; on a phone the needs' card follows with the wakings (`neednote`).
+    day_written(&shared.hours);
     crate::nowkept::ask(qt, shared);
     crate::work::show_work(qt, shared);
     show_health(qt, shared);
     crate::share::exchange(qt, shared);
-    // The takes tied to that meal moved with it: their alarms on a phone, and their
-    // reminders here, follow at once, not a minute late.
+    // The reminders here of the takes tied to that meal follow at once too, not a minute late.
     if sioul_core::medicine_extras::Extras::load_here().any_tie() {
-        crate::alarms::schedule(&shared.hours);
         let (qt_tick, shared_tick) = (qt.clone(), Arc::clone(shared));
         crate::spawn_named("health-tick", move || tick(&qt_tick, &shared_tick));
     }
@@ -6782,8 +6799,7 @@ fn undo_drag(hours: &crate::hours::Hours, date: Date, key: &str, was: Option<&si
         Ok(false) => tr().text("undo-too-late", None),
         Err(e) => e,
     };
-    // A night put back: a phone's alarm at waking follows (`wake`).
-    crate::wake::schedule(hours);
+    day_written(hours);
     problem
 }
 
@@ -6964,7 +6980,7 @@ pub(crate) fn save_needs(hours: &crate::hours::Hours, edit: &str, shown: &str) -
         return String::new();
     }
     // A meal or a nap taken out: the days' changes of those after it move up a place, over the days taken back.
-    days_change(&Days::default_path(), Zoned::now().date(), true, |days| {
+    let problem = days_change(&Days::default_path(), Zoned::now().date(), true, |days| {
         if let Some(at) = meal {
             days.removed_usual("meal", at);
         }
@@ -6973,7 +6989,10 @@ pub(crate) fn save_needs(hours: &crate::hours::Hours, edit: &str, shown: &str) -
         }
     })
     .err()
-    .unwrap_or_default()
+    .unwrap_or_default();
+    // The health file's write handed them over the days as they were before.
+    day_written(hours);
+    problem
 }
 
 // ---------------------------------------------------------------- what each device did to remind a dose
@@ -8161,6 +8180,14 @@ mod tests {
         let alarms = include_str!("alarms.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
         let hand = &alarms[alarms.find("pub(crate) fn schedule(").unwrap()..];
         assert!(hand.contains("passed.extend(crate::health::reminded_passed());") && hand.contains("to_take_away(&removed, passed, &memory)"));
+        // Health switched off: every notice of a dose still open goes, none waiting on this phone.
+        let passed = &source[source.find("pub(crate) fn reminded_passed(").unwrap()..];
+        let passed = &passed[..passed.find("\n}\n").unwrap()];
+        assert!(passed.contains("let off = !health_on();") && passed.contains("_ if off => true,"));
+        // Every reminder shown says when its dose no longer waits, twelve hours after it falls due:
+        // Android takes a notice left unanswered away then, a tap never (`DoseAlarms.lasts`).
+        let shown = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert_eq!(shown.matches("\"ends\": (due + sioul_core::dose_repeats::CEILING) * 1000").count(), 2);
     }
 
     /// The keys a hand gives Android now (`alarms_coming`), with their tags.

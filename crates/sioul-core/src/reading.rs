@@ -222,9 +222,18 @@ pub fn answered_html(html: &str, history: bool) -> String {
     quoted::quoted_html(said, &mut Pictures::none())
 }
 
-/// The words of a quote (`answered_html`, `read_to_forward`), for its plain version.
+/// The words of a quote (`answered_html`, `read_to_forward`), for its plain version (`htmlwords`).
 pub fn words_of(html: &str) -> String {
-    mail_parser::decoders::html::html_to_text(html)
+    crate::htmlwords::words(html)
+}
+
+/// A message's text: its text version as written, else its HTML version's words (`words_of`).
+pub fn text_of(message: &mail_parser::Message<'_>) -> Option<String> {
+    match &message.text_part(0)?.body {
+        PartType::Text(text) => Some(text.to_string()),
+        PartType::Html(html) => Some(words_of(html)),
+        _ => None,
+    }
 }
 
 /// The HTML part of a message, as it came.
@@ -1300,7 +1309,7 @@ pub fn attached_words(raw: &[u8]) -> Option<String> {
     let raw = &*crate::smime::plain(raw);
     let message = MessageParser::default().parse(raw)?;
     let from = people(message.from()).iter().map(|p| [p.name.clone().unwrap_or_default(), p.address.clone().map(|a| format!("<{a}>")).unwrap_or_default()].join(" ").trim().to_string()).collect::<Vec<_>>().join(", ");
-    let text = message.body_text(0).unwrap_or_default();
+    let text = text_of(&message).unwrap_or_default();
     Some(format!("From: {from}\nSubject: {}\n\n{text}", message.subject().unwrap_or_default()))
 }
 

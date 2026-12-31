@@ -163,7 +163,7 @@ pub(super) fn mail_shown(s: &Session, shield: Option<&Shield>, key: &Path, subje
     if shield.is_some_and(|sh| sh.hides(key)) {
         return (s.tr.text("hostile-subject", None), String::new());
     }
-    let excerpt = maildir::read_one(key).map(|card| card.excerpt).unwrap_or_default();
+    let excerpt = maildir::read_one(key).map(|card| card.words_start()).unwrap_or_default();
     (mask::message_as(&sioul_core::words::Words::of(&s.config), subject, &excerpt, mask::of(s)).0, detail.to_string())
 }
 
@@ -257,8 +257,8 @@ fn masked_item(looked: &sioul_core::words::Words, item: &view::ItemView, judged:
     if item.hidden {
         return (item.subject.clone(), String::new());
     }
-    let excerpt = judged.map_or(item.preview.as_str(), |t| t.card.excerpt.as_str());
-    let (subject, text) = mask::message_as(looked, &item.subject, excerpt, m);
+    let excerpt = judged.map_or_else(|| item.preview.clone(), |t| t.card.words_start());
+    let (subject, text) = mask::message_as(looked, &item.subject, &excerpt, m);
     if item.preview.is_empty() {
         return (subject, String::new());
     }
@@ -353,12 +353,12 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
             return true;
         }
         let header = holds(&format!("{} {} {}", m.subject, m.from, m.address), &words);
-        let text = in_text && maildir::read_one(&m.path).is_some_and(|card| holds(&format!("{} {}", card.subject, card.excerpt), &words));
+        let text = in_text && maildir::read_one(&m.path).is_some_and(|card| holds(&format!("{} {}", card.subject, card.words_start()), &words));
         if !(header || text) || shield.as_ref().is_some_and(|sh| sh.hides(&m.path)) {
             return false;
         }
         let card = maildir::read_one(&m.path);
-        let (subject, excerpt) = mask::message_as(&looked, &m.subject, card.as_ref().map_or("", |c| c.excerpt.as_str()), mask::of(s));
+        let (subject, excerpt) = mask::message_as(&looked, &m.subject, &card.map(|c| c.words_start()).unwrap_or_default(), mask::of(s));
         holds(&format!("{subject} {} {}", m.from, m.address), &words) || (in_text && holds(&format!("{subject} {excerpt}"), &words))
     };
     // Mail kept from agents is never searched: left out of the scope first

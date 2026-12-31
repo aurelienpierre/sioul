@@ -136,7 +136,7 @@ public final class DoseReceiver extends BroadcastReceiver
         if (said.optBoolean("show")) {
             String title = said.optString("title");
             DoseAlarms.remind(context, key, title.isEmpty() ? "Sioul" : title, said.optString("body"), name, said.optString("taken"),
-                              DoseAlarms.soundsAgain(said.optBoolean("repeat"), fellBack));
+                              DoseAlarms.soundsAgain(said.optBoolean("repeat"), fellBack), said.optLong("ends"));
             DoseAlarms.reminded(context, key);
         } else if (fellBack) {
             // The reminder to check in Sioul, said for nothing.
@@ -160,7 +160,7 @@ public final class DoseReceiver extends BroadcastReceiver
         if (said != null && said.optBoolean("done"))
             DoseAlarms.confirm(context, key, name.isEmpty() ? title : name, said.optString("line"));
         else if (said != null && said.optBoolean("open"))
-            DoseAlarms.askWhen(context, key, title, said.optString("line"));
+            DoseAlarms.askWhen(context, key, title, said.optString("line"), intent.getLongExtra(DoseAlarms.ENDS, 0));
         else
             Log.w(DoseAlarms.TAG, "Doses: \"Taken\" not recorded");
     }

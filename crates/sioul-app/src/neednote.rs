@@ -16,7 +16,8 @@
 //! Its buttons reach here through CardPress (NeedReceiver.java), Sioul's
 //! window running or not (`sioul_need_action`): the day written under its
 //! file's lock and the record of sleep after it (`health::statement_away`),
-//! the wakings handed again (a nap said moves its alarm), the card put up as
+//! the wakings handed again (a nap said moves its alarm) and the doses tied to a meal
+//! (`health::day_written`), the card put up as
 //! it now is, then an exchange; all on the caller's thread, which CardPress
 //! runs off Android's main thread. The alarm's « Je me lève » comes the same
 //! way after the ring stopped; pressed before the phone's first unlock, Java
@@ -242,7 +243,7 @@ fn pressed(action: &str, hours: &crate::hours::Hours, stamp: i64) -> Option<serd
                 None
             }
         };
-        crate::wake::schedule(hours);
+        crate::health::day_written(hours);
         follow_saying(hours, false, refused.as_deref());
         refused
     };

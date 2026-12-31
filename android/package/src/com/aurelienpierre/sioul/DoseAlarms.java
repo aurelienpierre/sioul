@@ -18,6 +18,7 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -60,6 +61,12 @@ final class DoseAlarms
     /** The reminder's title and text, as Rust said them. */
     static final String TITLE = "title";
     static final String BODY = "body";
+    /** When its dose no longer waits (Unix milliseconds), as Rust said it with the reminder. */
+    static final String ENDS = "ends";
+    /** On a notification: the reminder to check in Sioul, said without Rust's answer. */
+    private static final String FALLBACK = "sioul.fallback";
+    /** The group of the lines "Taken at 08:03", which has no summary: silent ({@link #confirm}). */
+    private static final String SAID = "sioul.doses-said";
 
     private static final String SCHEME = "sioul-dose";
     private static final String CHANNEL = "doses";
@@ -112,6 +119,8 @@ final class DoseAlarms
     static final String REPEAT = "repeat";
     /** A reminder is known by its dose's key (its tag) and this number. */
     private static final int REMINDER = 1;
+    /** How long after its time a dose waits for its answer, when Rust says no end: as the Porch keeps it (dose_repeats::CEILING). */
+    static final long WAITS_MS = 12 * 60 * 60 * 1000L;
     /** "Taken at 08:03" stays half a day in the shade. */
     private static final long CONFIRMED_MS = 12 * 60 * 60 * 1000L;
 
@@ -230,8 +239,12 @@ final class DoseAlarms
         try {
             held = lockRecord(context);
             plan = Plan.of(record(context), doses, System.currentTimeMillis(), armedHere, (pid, boot) -> alive(context, pid, boot));
-            for (String key : plan.cancel)
+            for (String key : plan.cancel) {
                 cancel(context, key);
+                // Never noted reminded, so that Rust takes none away of a dose gone: said for nothing now.
+                if (fallbackShowing(context, key))
+                    dismiss(context, key);
+            }
             for (JSONObject dose : plan.arm)
                 alarm(context, key(dose), dose.optLong("at"), dose.optString("title"));
             // Armed: never a first hand again in this process, the record written or not (a full disk:
@@ -332,14 +345,27 @@ final class DoseAlarms
     /** Whether a dose's reminder (or its fallback) is in the shade now. */
     static boolean showing(Context context, String key)
     {
+        return shown(context, key) != null;
+    }
+
+    /** Whether what the shade shows of a dose is the reminder to check in Sioul ({@link #fallback}). */
+    private static boolean fallbackShowing(Context context, String key)
+    {
+        Notification shown = shown(context, key);
+        return shown != null && shown.extras != null && shown.extras.getBoolean(FALLBACK);
+    }
+
+    /** A dose's notification in the shade now; null when none, or when the shade does not read. */
+    private static Notification shown(Context context, String key)
+    {
         try {
             for (android.service.notification.StatusBarNotification shown : context.getSystemService(NotificationManager.class).getActiveNotifications())
                 if (key.equals(shown.getTag()) && shown.getId() == REMINDER)
-                    return true;
+                    return shown.getNotification();
         } catch (RuntimeException e) {
             Log.w(TAG, "Doses: the shade could not be read. " + Plain.kind(e));
         }
-        return false;
+        return null;
     }
 
     /** A dose reminded: out of the record, not to ring again after a restart. */
@@ -720,32 +746,42 @@ final class DoseAlarms
      * dose's question. `again`: it sounds even over the dose's reminder still
      * shown ({@link #soundsAgain}), which it replaces, as every reminder of a
      * dose does: one tag and one number per dose, never two in the shade.
+     * `ends`: when the dose no longer waits (Unix milliseconds; 0, not said).
      */
-    static void remind(Context context, String key, String title, String body, String name, String taken, boolean again)
+    static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)
     {
         Intent press = new Intent(context, DoseReceiver.class).setAction(TAKEN).setData(address(key))
-                           .putExtra(NAME, name).putExtra(TITLE, title).putExtra(BODY, body);
+                           .putExtra(NAME, name).putExtra(TITLE, title).putExtra(BODY, body).putExtra(ENDS, ends);
         PendingIntent button = PendingIntent.getBroadcast(context, key.hashCode(), press,
                                                           PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Action action = new Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.sioul_notification),
             taken == null || taken.isEmpty() ? words(TAKEN_WORD) : taken, button).build();
-        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).addAction(action));
+        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).setTimeoutAfter(lasts(key, ends, System.currentTimeMillis())).addAction(action));
     }
 
-    /** "Taken" recorded: the reminder becomes a quiet line, "Taken at 08:03", for half a day. */
+    /**
+     * "Taken" recorded: the reminder becomes a quiet line, "Taken at 08:03",
+     * for half a day. Nothing waits for it: the one notice of a dose a tap takes away.
+     * Silent, whatever its channel, posted over the reminder or anew once that
+     * was taken away: a child of a group whose summary alone may alert (what
+     * androidx's setSilent does). A reminder has no group: each one alerts.
+     */
     static void confirm(Context context, String key, String title, String line)
     {
-        show(context, key, reminder(context, key, title, line).setTimeoutAfter(CONFIRMED_MS));
+        show(context, key, reminder(context, key, title, line).setAutoCancel(true).setTimeoutAfter(CONFIRMED_MS)
+                               .setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY));
     }
 
     /**
      * "Taken" more than half an hour late: when, asked in Sioul, which a tap
      * opens. Android opens no window from a button's broadcast (Android 12).
+     * It stays until that is said, or the dose no longer waits (`ends`).
      */
-    static void askWhen(Context context, String key, String title, String line)
+    static void askWhen(Context context, String key, String title, String line, long ends)
     {
-        show(context, key, reminder(context, key, title, line == null || line.isEmpty() ? words(LATE_WORDS) : line));
+        show(context, key, reminder(context, key, title, line == null || line.isEmpty() ? words(LATE_WORDS) : line)
+                               .setTimeoutAfter(lasts(key, ends, System.currentTimeMillis())));
     }
 
     /**
@@ -754,7 +790,27 @@ final class DoseAlarms
      */
     static void fallback(Context context, String key)
     {
-        show(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)));
+        Bundle said = new Bundle();
+        said.putBoolean(FALLBACK, true);
+        show(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)).addExtras(said).setTimeoutAfter(lasts(key, 0, System.currentTimeMillis())));
+    }
+
+    /**
+     * How long a dose's notice shown at `now` may stay: until its dose no
+     * longer waits, `ends` as Rust says it, else twelve hours after the time
+     * in its key (its last part, Unix seconds). Android takes it away then,
+     * Sioul running or not. Half an hour at least, for one shown at the very end.
+     */
+    static long lasts(String key, long ends, long now)
+    {
+        if (ends <= 0) {
+            try {
+                ends = Long.parseLong(key.substring(key.lastIndexOf('@') + 1)) * 1000L + WAITS_MS;
+            } catch (NumberFormatException e) {
+                ends = now + WAITS_MS;
+            }
+        }
+        return Math.max(Math.min(ends - now, 4 * WAITS_MS), GRACE_MS);
     }
 
     /** A dose's reminder taken away: marked meanwhile, or said for nothing. */
@@ -763,6 +819,14 @@ final class DoseAlarms
         context.getSystemService(NotificationManager.class).cancel(key, REMINDER);
     }
 
+    /**
+     * A dose's notice, which stays at a tap: it goes once its dose is
+     * answered (Rust, {@link #dismiss}), no longer waits ({@link #lasts}) or
+     * is swiped away. Without a group: Android folds several of them under a
+     * summary of its own, which a tap takes away, its children with it, only
+     * when a tap takes away every one of them; a summary of Sioul's would
+     * have to follow each of them for as long as it stays.
+     */
     private static Notification.Builder reminder(Context context, String key, String title, String text)
     {
         // Sioul's window opened by DoseOpener, never with the dose in its own intent.
@@ -779,7 +843,7 @@ final class DoseAlarms
             .setStyle(new Notification.BigTextStyle().bigText(text))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(open)
-            .setAutoCancel(true)
+            .setAutoCancel(false)
             // Replaced (by "Taken", by Rust's answer after the fallback): no second sound; a repeat's alone (`remind`).
             .setOnlyAlertOnce(true);
     }

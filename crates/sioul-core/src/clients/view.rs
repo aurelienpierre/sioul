@@ -810,9 +810,46 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
     })
 }
 
+/// Whether an amount typed reads one way for who writes in `language`: its
+/// thousands by threes, its cents after its last mark, one or two figures. A
+/// lone mark before three figures parts the thousands only as the language
+/// writes it, a comma in English, and never after a zero: "1,500" in French,
+/// "1.500" or "0,125" in any language, is refused, never read a thousand times
+/// too large nor too small. The bank's files keep their own reading
+/// (`bank::parse_amount`).
+fn reads_one_way(text: &str, language: &str) -> bool {
+    let figures = |part: &str| part.chars().filter(char::is_ascii_digit).count();
+    // Thousands parted by spaces: one to three figures, then threes.
+    let by_threes = |groups: &[&str]| groups.iter().skip(1).all(|g| figures(g) == 3) && groups.first().is_none_or(|g| (1..=3).contains(&figures(g)) && !g.trim_start_matches(|c: char| !c.is_ascii_digit()).starts_with('0'));
+    let spaced = |part: &str| part.split_whitespace().filter(|g| figures(g) > 0).map(str::to_string).collect::<Vec<_>>();
+    let marks: Vec<char> = text.chars().filter(|c| matches!(c, ',' | '.')).collect();
+    let parts: Vec<&str> = text.split([',', '.']).collect();
+    let Some((last, before)) = marks.split_last() else {
+        let groups = spaced(text);
+        return groups.len() < 2 || by_threes(&groups.iter().map(String::as_str).collect::<Vec<_>>());
+    };
+    let (Some((end, whole)), true) = (parts.split_last(), before.windows(2).all(|two| two[0] == two[1])) else { return false };
+    if spaced(end).len() > 1 {
+        return false;
+    }
+    if figures(end) <= 2 {
+        // Its cents: before them no mark, spaces, or one other mark by threes.
+        return match whole {
+            [one] => {
+                let groups = spaced(one);
+                groups.len() < 2 || by_threes(&groups.iter().map(String::as_str).collect::<Vec<_>>())
+            }
+            _ => before[0] != *last && whole.iter().all(|g| spaced(g).len() == 1) && by_threes(whole),
+        };
+    }
+    // No cents: every mark parts thousands, and a lone one as the language writes it.
+    before.iter().all(|mark| mark == last) && parts.iter().all(|g| spaced(g).len() == 1) && by_threes(&parts) && (marks.len() > 1 || (*last == ',' && language.starts_with("en")))
+}
+
 /// What a field's editor holds, as the row keeps it: none for an emptied
 /// one; a value its type does not read is refused by the field's name, and so
-/// is one that reads two ways ("1,500" in English, `language`).
+/// is one that reads two ways: a number "1,500" in English, an amount "1,500"
+/// in French (`reads_one_way`, `language`).
 pub fn typed(def: &FieldDef, value: &serde_json::Value, language: &str) -> Result<Option<toml::Value>, String> {
     use serde_json::Value as Json;
     let text = match value {
@@ -836,10 +873,7 @@ pub fn typed(def: &FieldDef, value: &serde_json::Value, language: &str) -> Resul
         FieldType::Text => Ok(Some(toml::Value::String(value.as_str().unwrap_or(&text).trim_end().to_string()))),
         FieldType::Number => number(&text).map(|n| Some(toml::Value::Float(n))).ok_or_else(refused),
         FieldType::Amount => {
-            // Its thousands by threes, its cents last: anything else is no amount.
-            let parts: Vec<String> = text.split([',', '.']).map(|p| p.chars().filter(char::is_ascii_digit).collect()).collect();
-            let grouped = parts.len() < 3 || parts[1..parts.len() - 1].iter().all(|p| p.len() == 3);
-            let read = crate::bank::parse_amount(&text).filter(|_| grouped && parts.last().is_some_and(|p| p.len() <= 3 || parts.len() == 1));
+            let read = crate::bank::parse_amount(&text).filter(|_| reads_one_way(&text, language));
             read.map(|m| Some(toml::Value::String(format!("{:.2}", m.cents() as f64 / 100.0)))).ok_or_else(refused)
         }
         FieldType::Day => text.parse::<Date>().map(|d| Some(toml::Value::String(d.to_string()))).map_err(|_| refused()),
@@ -1010,6 +1044,12 @@ mod tests {
             assert_eq!(price(text, "en"), Ok(Some(kept.to_string())), "{text}");
         }
         assert!(price("1.2.3", "en").is_err() && price("12,3456", "fr").is_err());
+        for (text, language) in [("1,500", "fr"), ("1.500", "fr"), ("1.500", "en"), ("0,125", "fr"), ("0,125", "en"), ("0.125", "en"), ("12 5", "fr"), ("1 50", "fr"), ("1,234.567", "en"), ("1234,567", "en"), ("1,5 00", "en"), ("1,23.45", "en"), ("1.234.56", "fr")] {
+            assert_eq!(price(text, language), Err("Price".into()), "{text} in {language}: refused, never a thousand times off");
+        }
+        for (text, language, kept) in [("1,50", "fr", "1.50"), ("1.5", "fr", "1.50"), ("0,12", "en", "0.12"), ("1 500", "fr", "1500.00"), ("1\u{202f}500,50", "fr", "1500.50"), ("1.234,56 €", "fr", "1234.56"), ("1.234.567", "fr", "1234567.00"), ("1,234,567.8", "en", "1234567.80"), ("€ 65", "en", "65.00"), ("-1,500", "en", "-1500.00"), ("1500", "fr", "1500.00"), ("0", "fr", "0.00")] {
+            assert_eq!(price(text, language), Ok(Some(kept.to_string())), "{text} in {language}");
+        }
         let number = FieldDef { name: "N".into(), kind: FieldType::Number, ..FieldDef::default() };
         assert_eq!(typed(&number, &json("1,500"), "en"), Err("N".into()));
         assert_eq!(typed(&number, &json("1,500"), "fr"), Ok(Some(toml::Value::Float(1.5))));

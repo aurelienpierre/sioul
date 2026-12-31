@@ -15152,6 +15152,7 @@ clients-type-yes-no = Oui ou non
 clients-type-supply = Un article des stocks
 clients-type-attachment = Une pièce jointe
 clients-value-unreadable = « { $field } » : ce qui est écrit ne se lit pas comme ce que ce champ contient.
+clients-amount-unreadable = « { $field } » : ce n’est pas un montant, ou il se lit de deux façons. Écrivez 1500, 1 500,50 ou 0,12.
 clients-attach-title = Joindre à son dossier
 clients-file-program = « { $name } » est un programme ou un script : Sioul ne l’ouvre pas.
 clients-file-not-opened = La pièce jointe n’a pas pu être copiée pour s’ouvrir dans une autre application.

@@ -362,7 +362,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let rows: Vec<sioul_core::moneyindex::MailRow> = rows
         .into_iter()
         .map(|r| {
-            let excerpt = sioul_core::maildir::read_one(&r.path).map(|card| card.excerpt).unwrap_or_default();
+            let excerpt = sioul_core::maildir::read_one(&r.path).map(|card| card.words_start()).unwrap_or_default();
             let subject = mask::message_as(&looked, &r.subject, &excerpt, mask::of(s)).0;
             sioul_core::moneyindex::MailRow { subject, ..r }
         })

@@ -181,6 +181,41 @@ fn a_message_s_secrets_stay_masked_in_its_html_headers_and_attachments() {
     assert!(!shown(&attachment).contains("482913"), "{attachment}");
 }
 
+/// A message with an HTML version only, on one line, its code in a cell of its own between two
+/// others: hidden in its text, its preview, the search, a draft that quotes it; never found by its
+/// digits. An IBAN cut by its blocks too.
+#[test]
+fn a_page_on_one_line_shows_no_code_to_an_agent() {
+    let _home = home_lock();
+    let (config, folders) = setup();
+    let pass = "Authentication-Results: mx.example.org; dkim=pass header.d=fields.example; spf=pass smtp.mailfrom=fields.example; dmarc=pass header.from=fields.example";
+    let date = Zoned::now().checked_sub(1.days()).unwrap().strftime("%a, %d %b %Y %H:%M:%S %z").to_string();
+    let message = |id: &str, subject: &str, html: &str| format!("{pass}\nFrom: Lena <lena@fields.example>\nTo: jane@fields.example\nSubject: {subject}\nDate: {date}\nMessage-ID: <{id}@fields.example>\nMIME-Version: 1.0\nContent-Type: text/html; charset=UTF-8\n\n{html}\n").replace('\n', "\r\n");
+    let place = home().root.join("mail/fields-mail").join(&folders[0].local).join("cur");
+    let code = "<table><tr><td>Hello from the zephyrdesk</td></tr><tr><td>Your security code is</td><td>573914</td><td>It expires in 10 minutes</td></tr></table>";
+    std::fs::write(place.join(name_of(40, "S")), message("one-line-code-1", "Signing in 573914", code)).unwrap();
+    let iban = "<div>Hello from the zephyrdesk</div><div>Pay to</div><div>FR76</div><div>3000</div><div>6000</div><div>0112</div><div>3456</div><div>7890</div><div>189</div><div>Thanks</div>";
+    std::fs::write(place.join(name_of(41, "S")), message("one-line-iban-1", "The rent", iban)).unwrap();
+    let mut server = Server::new(&config, "en");
+    for (id, hidden) in [("one-line-code-1", "573914"), ("one-line-iban-1", "0112")] {
+        for html in [false, true] {
+            let read = call(&mut server, "read_message", json!({ "message": format!("mid:{id}@fields.example"), "html": html }));
+            assert!(!shown(&read).contains(hidden) && shown(&read).contains("zephyrdesk"), "{read}");
+            assert!(record(&read, "message")["html"].is_null(), "{read}");
+        }
+    }
+    let porch = call(&mut server, "porch", json!({ "open": true, "all": true }));
+    assert!(!shown(&porch).contains("573914"), "{porch}");
+    let found = call(&mut server, "search_mail", json!({ "query": "zephyrdesk", "in_text": true }));
+    assert!(shown(&found).contains("one-line-code-1") && !shown(&found).contains("573914"), "{found}");
+    let by_digits = call(&mut server, "search_mail", json!({ "query": "573914", "in_text": true }));
+    assert!(!shown(&by_digits).contains("one-line-code-1"), "{by_digits}");
+    let listed = call(&mut server, "mailbox", json!({}));
+    assert!(!shown(&listed).contains("573914"), "{listed}");
+    let drafted = call(&mut server, "draft_reply", json!({ "message": "mid:one-line-code-1@fields.example", "body": "Thank you." }));
+    assert!(!shown(&drafted).contains("573914"), "{drafted}");
+}
+
 /// A picture a message's text names is among its attachments for an agent,
 /// who reads no picture drawn, and is given by its index (until 29 December
 /// 2026 it was left out of the list as soon as the text named it).

@@ -46,7 +46,7 @@ fn found(s: &Session, wanted: &str) -> Result<(Draft, Loaded, sioul_core::consen
 /// code that message carries is hidden in the draft's subject too ("Re:
 /// 482913 is your code").
 fn answered_text(draft: &Draft) -> String {
-    draft.original_here().and_then(|path| sioul_core::maildir::read_one(&path)).map(|card| card.excerpt).unwrap_or_default()
+    draft.original_here().and_then(|path| sioul_core::maildir::read_one(&path)).map(|card| card.words_start()).unwrap_or_default()
 }
 
 /// A draft's whole record, as agents read it (get_draft's `fields`): every

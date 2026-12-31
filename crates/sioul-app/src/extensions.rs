@@ -3440,6 +3440,13 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
                     // Last night's waking as measured, when nobody said it (preset J.5).
                     if !reply.readings.is_empty() && write && crate::health::measured_waking() {
                         lines.push("readings: the day starts at the measured waking".to_string());
+                        // The meals laid from it, and the doses tied to them: handed to Android at once.
+                        if let Some(qt) = qt {
+                            let _ = qt.queue(|sioul| {
+                                let hours = sioul.shared().hours.clone();
+                                crate::spawn_named("health-tick", move || crate::health::day_written(&hours));
+                            });
+                        }
                     }
                     // The accounts' lines, each into the card chosen for it (`[extensions.accounts]`).
                     let accounts = crate::backend::config_read().map(|c| c.extensions.accounts).unwrap_or_default();
@@ -3817,7 +3824,8 @@ pub(crate) fn refresh_asked(qt: &QtThread, id: &str) {
 
 /// The phone's background step: the extensions due refreshed here, in the
 /// service's process (no sign-in page there); never waited for long.
-pub(crate) fn background_step() {
+/// Whether one was due.
+pub(crate) fn background_step() -> bool {
     let state = state::load(&state::path());
     let now = now();
     // In the service's process "started" means nothing: three hours, or never run.
@@ -3826,10 +3834,12 @@ pub(crate) fn background_step() {
         .into_iter()
         .filter(|id| state.get(id).is_some_and(|i| now - i.last_run.max(attempted.get(id).copied().unwrap_or(0)) >= EVERY))
         .collect();
+    let any = !ids.is_empty();
     for id in ids {
         let seen = state.get(&id).map(|i| i.last_run);
         refresh_since(None, &id, seen, Asked::Timer);
     }
+    any
 }
 
 /// What counts as refreshed since Sioul started. On a phone the window's

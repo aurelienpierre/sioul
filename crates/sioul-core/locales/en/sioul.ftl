@@ -14662,6 +14662,7 @@ clients-type-yes-no = Yes or no
 clients-type-supply = A supply
 clients-type-attachment = An attachment
 clients-value-unreadable = “{ $field }” does not read as what this field holds.
+clients-amount-unreadable = “{ $field }”: not an amount, or one that reads two ways. Write 1500, 1,500.50 or 0.12.
 clients-attach-title = Attach to their file
 clients-file-program = “{ $name }” is a program or a script: Sioul does not open it.
 clients-file-not-opened = The attachment could not be copied for another application to open.

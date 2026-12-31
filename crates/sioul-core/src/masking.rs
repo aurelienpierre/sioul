@@ -30,9 +30,10 @@ pub fn text(text: &str) -> String {
 }
 
 /// What may stand between the groups of an account or a card number: a
-/// space, of any width (HTML mail turned into text has non-breaking ones).
+/// space, of any width (HTML mail turned into text has non-breaking ones), or
+/// the line break of a page that sets each group in a block of its own.
 fn separator(c: char) -> bool {
-    matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\u{2009}' | '\u{2007}')
+    matches!(c, ' ' | '\n' | '\u{a0}' | '\u{202f}' | '\u{2009}' | '\u{2007}')
 }
 
 /// Runs of `allowed` characters from `start`, a single space (or hyphen,
@@ -101,7 +102,12 @@ pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
         _ => false,
     };
     let ends = runs(chars, start, |c| c.is_ascii_digit(), true, 19);
-    ends.into_iter().rev().filter(|(_, digits)| shaped(digits)).find(|(_, digits)| luhn(digits)).map(|(end, digits)| (end, format!("[card …{}]", &digits[digits.len() - 4..])))
+    // Numbers one below another are a list, unless they are the four fours of a card.
+    let list = |end: usize| {
+        let written: String = chars[start..end].iter().collect();
+        written.contains('\n') && !(written.split(|c: char| !c.is_ascii_digit()).all(|g| g.len() == 4) && written.split('\n').count() == 4)
+    };
+    ends.into_iter().rev().filter(|(end, digits)| shaped(digits) && !list(*end)).find(|(_, digits)| luhn(digits)).map(|(end, digits)| (end, format!("[card …{}]", &digits[digits.len() - 4..])))
 }
 
 /// Whether a day of this century starts at `start`, year-month-day with its hyphens.
@@ -162,6 +168,10 @@ mod tests {
             assert_eq!(card(number).as_deref(), Some("[card …1111]"), "{number}");
         }
         assert_eq!(card("2221 0000 0000 0009").as_deref(), Some("[card …0009]"));
+        // Set in four blocks, a line each: hidden; numbers one below another: a list.
+        assert_eq!(card("4111\n1111\n1111\n1111\nThanks").as_deref(), Some("[card …1111]"));
+        assert_eq!(card("41111\n11111\n111111"), None);
+        assert_eq!(iban_at(&"FR76\n3000\n6000\n0112\n3456\n7890\n189\nThanks".chars().collect::<Vec<char>>(), 0), Some((33, "[IBAN …0189]".to_string())));
         // Not a day: no exception.
         assert_eq!(card("2026-1215-1234-5679").as_deref(), Some("[card …5679]"));
     }

@@ -2049,7 +2049,7 @@ fn quote(raw: &[u8], draft: &Draft, tr: &Translator) -> Option<Quote> {
     }
     let kind = draft.kind;
     let message = MessageParser::default().parse(raw)?;
-    let mut body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
+    let mut body_text = reading::text_of(&message).unwrap_or_default();
     // Its HTML as it was (`reading::answered_html`, `read_to_forward`), or in the reader's plain form without
     // the marks only Qt's view reads. A forward writes the original's own pictures again in its text, as parts
     // of the new message (never sent loose beside it); a reply leaves them out, its correspondent has them.

@@ -449,6 +449,51 @@ mod tests {
         assert_eq!(sioul_sync::share::DAYS, "data/health-days.toml");
     }
 
+    /// A meal moved for a day here moves the doses tied to it: every door that writes the days'
+    /// file hands them to Android once it is written (`health::day_written`), its Undo too,
+    /// never only the wakings, never before the write, never on the window's thread.
+    #[test]
+    fn a_day_written_here_hands_the_doses_tied_to_a_meal() {
+        let source = |text: &'static str| text.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let (health, neednote, work, backend, extensions) = (source(include_str!("health.rs")), source(include_str!("neednote.rs")), source(include_str!("work.rs")), include_str!("backend.rs"), source(include_str!("extensions.rs")));
+        let body = |source: &'static str, name: &str, end: &str| source.split(name).nth(1).unwrap_or_else(|| panic!("{name}")).split(end).next().unwrap();
+        let written = body(health, "pub(crate) fn day_written(", "\n}\n");
+        assert!(written.contains("any_tie() {\n        crate::alarms::schedule(hours);") && written.contains("crate::wake::schedule(hours);"), "{written}");
+        // Each door, the write it makes and what follows it.
+        for (source, name, end, write, hand) in [
+            (health, "fn change_day_seen_at(", "\n}\n", "days_change(", "day_written(hours)"),
+            (health, "fn undo_drag(", "\n}\n", "days_undo(", "day_written(hours)"),
+            (health, "pub(crate) fn every_day(", "\n}\n", "days_change(", "day_written(&shared.hours)"),
+            (health, "pub(crate) fn save_needs(", "\n}\n", "days_change(", "day_written(hours)"),
+            (health, "pub(crate) fn need_said(", "\n}\n", "eat_now(", "meal_said(qt, shared)"),
+            (health, "pub(crate) fn meal_said(", "\n}\n", "", "day_written(&shared.hours)"),
+            (neednote, "fn pressed(", "\n}\n", "statement_away(", "health::day_written(hours)"),
+            (work, "fn replan_now(", "\n}\n", "measured_waking()", "health::day_written(&hours)"),
+            (extensions, "fn refresh_since(", "\n}\n", "measured_waking()", "health::day_written(&hours)"),
+            (backend, "    fn share_set_aside_days(self: Pin<&mut Self>) {", "\n    }\n", "set_aside_days(", "health::day_written(&shared.hours)"),
+        ] {
+            let door = body(source, name, end);
+            let (write_at, hand_at) = (door.find(write).unwrap_or_else(|| panic!("{name}: {write}")), door.rfind(hand).unwrap_or_else(|| panic!("{name}: hands nothing")));
+            assert!(write_at <= hand_at, "{name}: handed once written");
+        }
+        // Every other write of the days' file in the health module is one of a statement or its
+        // Undo, which `meal_said` follows, or the card's, which `neednote::pressed` does.
+        let said = ["fn eat_now_written(", "fn finished_written(", "fn statement_written(", "fn taken_back_away(", "fn take_back("];
+        for name in said {
+            assert!(body(health, name, "\n}\n").contains("days_change"), "{name}");
+        }
+        let doors = health.matches(" days_change(").count() + health.matches("(days_change(").count() + health.matches(" days_change_waiting(").count();
+        assert_eq!(doors, 10, "a new write of the days' file: hand the doses after it (`health::day_written`), then count it here");
+        for undo in ["pub(crate) fn eat_now(", "pub(crate) fn done_eating(", "fn need_written_said("] {
+            let undone = body(health, undo, "\n}\n").split("days_undo(").nth(1).unwrap();
+            assert!(undone.contains("meal_said(qt, shared)"), "{undo}: its Undo hands them too");
+        }
+        // The Undo of « every day » puts the health file back, then the day.
+        let every = body(health, "pub(crate) fn every_day(", "\n}\n");
+        assert!(every.split("offer_back(").nth(1).unwrap().contains("undo_drag("));
+        assert_eq!(health.matches("crate::wake::schedule(").count(), 2, "the wakings alone: in `day_written` and at the window's minute");
+    }
+
     /// Taken, taken back, a repeat, then Taken in the window. The notice a
     /// repeat showed again is taken away at the second mark, in the process that showed it
     /// and in the phone's other process alike: a repeat changes no reminded stamp, so what

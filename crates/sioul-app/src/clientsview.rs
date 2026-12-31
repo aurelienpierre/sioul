@@ -449,7 +449,7 @@ fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let mut fields = Vec::new();
     for (field, value) in asked["fields"].as_object().into_iter().flatten() {
         let known = def.field.get(field).ok_or_else(|| words(&Error::NewerTemplate))?;
-        fields.push((field.clone(), view::typed(known, value, tr().language()).map_err(|name| say("clients-value-unreadable", &[("field", name)]))?));
+        fields.push((field.clone(), view::typed(known, value, tr().language()).map_err(|name| say(if known.kind == sioul_core::clients::template::FieldType::Amount { "clients-amount-unreadable" } else { "clients-value-unreadable" }, &[("field", name)]))?));
     }
     // A row there whose form says no day keeps when it was, to the letter.
     let when = if !id.is_empty() && asked["day"].is_null() {

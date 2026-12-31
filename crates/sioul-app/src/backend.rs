@@ -14353,6 +14353,7 @@ impl qobject::Sioul {
                 Ok(_) => tr().text("share-days-taken-back", None),
                 Err(e) => e,
             };
+            crate::health::day_written(&shared.hours);
             let _ = qt.queue(move |mut sioul| sioul.as_mut().share_days_taken_back(QString::from(&said)));
             crate::share::exchange(&qt, &shared);
         });

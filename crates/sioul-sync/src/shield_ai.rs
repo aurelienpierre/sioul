@@ -84,7 +84,7 @@ fn read_with(config: &Config, endpoint: &str, key: &str) -> Result<Read, SyncErr
         waiting.sort_by_key(|(_, card)| std::cmp::Reverse(card.date.unwrap_or(0)));
         done.left += waiting.len().saturating_sub(PER_ROUND);
         for (id, card) in waiting.into_iter().take(PER_ROUND) {
-            match ask(&agent, endpoint, key, &shield::ai_prompt(&words, &card.subject, &card.excerpt)) {
+            match ask(&agent, endpoint, key, &shield::ai_prompt(&words, &card.subject, &card.words_start())) {
                 Ok(Some(assessment)) => {
                     cache.malformed.remove(&id);
                     cache.messages.insert(id, assessment);

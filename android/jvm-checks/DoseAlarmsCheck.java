@@ -304,8 +304,8 @@ public final class DoseAlarmsCheck
         String alarms = read(sources.resolve("DoseAlarms.java"));
         String receiver = read(sources.resolve("DoseReceiver.java"));
         String decided = body(receiver, "private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)");
-        expect("source: Rust's \"repeat\" decides the sound", decided.contains("DoseAlarms.soundsAgain(said.optBoolean(\"repeat\"), fellBack));"), true);
-        String remind = body(alarms, "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again)");
+        expect("source: Rust's \"repeat\" decides the sound", decided.contains("DoseAlarms.soundsAgain(said.optBoolean(\"repeat\"), fellBack), said.optLong(\"ends\"));"), true);
+        String remind = body(alarms, "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)");
         expect("source: a repeat's reminder alerts again, the first once", remind.contains("reminder(context, key, title, body).setOnlyAlertOnce(!again)"), true);
         String reminder = body(alarms, "private static Notification.Builder reminder(Context context, String key, String title, String text)");
         expect("source: every other reminder of a dose alerts once", reminder.contains(".setOnlyAlertOnce(true);") && alarms.split("setOnlyAlertOnce\\(", -1).length - 1 == 2, true);
@@ -314,8 +314,40 @@ public final class DoseAlarmsCheck
         expect("source: a repeat keeps the doses' channel, never one of its own", alarms.split("new Notification\\.Builder\\(", -1).length - 1 == 1 && reminder.contains("new Notification.Builder(context, PauseMode.dosesChannelNow(context))"), true);
     }
 
+    /**
+     * A dose's notice stays at a tap, its own or its folded group's, until its
+     * dose is answered; Android takes it away when its dose no longer waits.
+     */
+    static void aNoticeStaysAtATapAndGoesWithItsDose() throws Exception
+    {
+        long due = 1_800_000_000_000L, hour = 60 * MIN;
+        String key = "corvan@1800000000";
+        expect("shown at its time: twelve hours", DoseAlarms.lasts(key, 0, due), 12 * hour);
+        expect("said again five hours on: what is left of the twelve", DoseAlarms.lasts(key, 0, due + 5 * hour), 7 * hour);
+        expect("its meal moved three hours later: the end Rust says", DoseAlarms.lasts(key, due + 15 * hour, due + 5 * hour), 10 * hour);
+        expect("shown at the very end: half an hour, never for good (0)", DoseAlarms.lasts(key, 0, due + 13 * hour), hour / 2);
+        expect("a key without a time: twelve hours", DoseAlarms.lasts("corvan", 0, due), 12 * hour);
+        expect("a time no phone counts: bounded", DoseAlarms.lasts("corvan@9000000000000", 0, due), 48 * hour);
+        java.nio.file.Path sources = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul");
+        String alarms = read(sources.resolve("DoseAlarms.java"));
+        String receiver = read(sources.resolve("DoseReceiver.java"));
+        expect("source: a tap leaves it", body(alarms, "private static Notification.Builder reminder(Context context, String key, String title, String text)").contains(".setAutoCancel(false)"), true);
+        String confirm = body(alarms, "static void confirm(Context context, String key, String title, String line)");
+        expect("source: the line of a dose taken alone goes at a tap", confirm.contains(".setAutoCancel(true)") && alarms.split("setAutoCancel\\(true\\)", -1).length - 1 == 1, true);
+        expect("source: that line makes no sound nor vibration, posted anew too", confirm.contains(".setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)"), true);
+        expect("source: a reminder, said again too, keeps its own alert", alarms.split("setGroup\\(", -1).length - 1 == 1 && !alarms.contains("setGroupSummary(") && alarms.contains(".setOnlyAlertOnce(!again)"), true);
+        for (String shown : new String[] {
+                 "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)",
+                 "static void askWhen(Context context, String key, String title, String line, long ends)",
+                 "static void fallback(Context context, String key)" })
+            expect("source: it ends with its dose: " + shown, body(alarms, shown).contains(".setTimeoutAfter(lasts(key, "), true);
+        expect("source: the end Rust says kept for the question « when »", receiver.contains("intent.getLongExtra(DoseAlarms.ENDS, 0)") && alarms.contains(".putExtra(ENDS, ends)"), true);
+        expect("source: the reminder to check in Sioul goes with a dose no longer listed", body(alarms, "static synchronized void set(Context context, String json)").contains("if (fallbackShowing(context, key))\n                    dismiss(context, key);"), true);
+    }
+
     public static void main(String[] args) throws Exception
     {
+        aNoticeStaysAtATapAndGoesWithItsDose();
         long h19 = 19 * 60 * MIN, h20 = 20 * 60 * MIN;
         JSONArray x = doses("lumiel@20", h20, "corvan@22", h20 + 120 * MIN);
         JSONArray y = doses("corvan@22", h20 + 120 * MIN);

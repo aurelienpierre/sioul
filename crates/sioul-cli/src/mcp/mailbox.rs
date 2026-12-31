@@ -169,7 +169,7 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
         if !consent.allows_mail(id, card.as_ref()) {
             continue;
         }
-        let subject = if row.hostile { row.subject.clone() } else { mask::message_as(&words, &row.subject, card.as_ref().map_or("", |c| c.excerpt.as_str()), mask::of(s)).0 };
+        let subject = if row.hostile { row.subject.clone() } else { mask::message_as(&words, &row.subject, &card.as_ref().map(|c| c.words_start()).unwrap_or_default(), mask::of(s)).0 };
         let addresses: Vec<String> = row.marks.iter().map(|m| m.account.clone()).collect();
         let addresses = if addresses.is_empty() { vec![row.account.clone()] } else { addresses };
         let unread_here = row.kinds.contains(&"received") && !row.read;

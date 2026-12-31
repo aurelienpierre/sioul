@@ -1042,7 +1042,13 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // 8. The extensions enabled and signed in on this phone, every three
     // hours (`extensions::background_step`, docs/extensions.md): on a thread
     // of this process, waited for with the sealed files below at most.
-    let extensions = crate::spawn_named("steps", crate::extensions::background_step);
+    let extensions_hours = hours.clone();
+    let extensions = crate::spawn_named("steps", move || {
+        // One may have started the day at a measured waking: the meals laid from it, and the doses tied to them.
+        if crate::extensions::background_step() {
+            crate::health::day_written(&extensions_hours);
+        }
+    });
     // The sealed files waited for, twenty-five seconds more at most: a large
     // paper on a slow line goes on without holding the step (asked again
     // later if it is cut).

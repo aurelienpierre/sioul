@@ -143,7 +143,8 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     };
     // Every header, its encoded words read; then the secrets of the whole message, found once.
     let values: Vec<(String, String)> = if hostile { Vec::new() } else { card.headers.fields().map(|(name, value)| (name.to_string(), headers::decoded(value))).collect() };
-    let mut texts: Vec<&str> = vec![body.as_str(), card.excerpt.as_str()];
+    let start = card.words_start();
+    let mut texts: Vec<&str> = vec![body.as_str(), start.as_str()];
     texts.extend(values.iter().map(|(_, value)| value.as_str()));
     texts.extend(html.as_deref());
     let carried = mask::carried(&words, &card.subject, &texts);
@@ -299,7 +300,7 @@ fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<
     // A message attached: as it reads, never its bytes, whose encoding would hide its words from the masks.
     let message = listed.mime.trim().eq_ignore_ascii_case("message/rfc822");
     let content = if message { reading::attached_words(&bytes).unwrap_or_default() } else { String::from_utf8_lossy(&bytes).to_string() };
-    let carried = mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]);
+    let carried = mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.words_start().as_str(), content.as_str()]);
     let hidden = if tagged(&listed.mime) { carried.html_as(&content, mask::of(s)) } else { Some(carried.hide_as(&content, mask::of(s))) };
     let Some(hidden) = hidden else {
         let line = format!("Attached: {} ({}): it carries a code, a sign-in link or a number kept from agents, that its tags would let through, so its content is not given; Sioul's window opens it.", one_line(&listed.name), one_line(&listed.mime));

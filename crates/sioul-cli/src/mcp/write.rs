@@ -1614,7 +1614,7 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.
     let encrypted = sioul_core::maildir::read_one(&path).and_then(|c| c.headers.first("Content-Type").map(|t| t.trim().to_ascii_lowercase().starts_with("multipart/encrypted"))).unwrap_or(false);
     draft.encrypt = encrypted;
-    draft_saved(s, &draft, &judged.card.excerpt, &missing)
+    draft_saved(s, &draft, &judged.card.words_start(), &missing)
 }
 
 pub fn draft_message(s: &Session, args: &Args) -> Result<Answer, String> {

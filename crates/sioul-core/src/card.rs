@@ -118,12 +118,29 @@ impl Card {
     }
 
     /// The whole text of the message, read again from disk: plain text only,
-    /// HTML converted by mail-parser, so nothing remote loads and nothing runs.
+    /// HTML read as words (`htmlwords`), so nothing remote loads and nothing runs.
     pub fn full_text(&self) -> Option<String> {
         let raw = crate::files::read(self.path.as_ref()?).ok()?;
         let raw = crate::smime::plain(&raw);
         let message = MessageParser::default().parse(&*raw)?;
-        Some(message.body_text(0).map(|b| b.into_owned()).unwrap_or_default())
+        Some(crate::reading::text_of(&message).unwrap_or_default())
+    }
+
+    /// The start of its text as an agent is given it, or as the masks look
+    /// through it for a code: `excerpt`, its HTML read as words (`htmlwords`),
+    /// a number in a block or a cell of its own never stuck to its
+    /// neighbours. Read again from disk; `excerpt` itself, which the spam
+    /// filter's model counts its words from, stays as it is.
+    pub fn words_start(&self) -> String {
+        // A message all in plain text has no other reading.
+        let kind = self.headers.first("Content-Type").map(|v| v.trim().to_ascii_lowercase());
+        if kind.is_none_or(|k| k.starts_with("text/plain")) {
+            return self.excerpt.clone();
+        }
+        let Some(raw) = self.path.as_ref().and_then(|path| crate::files::read(path).ok()) else { return self.excerpt.clone() };
+        let raw = crate::smime::plain(&raw);
+        let Some(message) = MessageParser::default().parse(&*raw) else { return self.excerpt.clone() };
+        start_of(&crate::reading::text_of(&message).unwrap_or_default(), || message.body_html(0).map(|html| crate::reading::words_of(&html)))
     }
 }
 
@@ -136,14 +153,18 @@ const STUB: usize = 160;
 /// nothing but links), the HTML read as text after it, so that the code or
 /// the link a site sent is read where it is.
 fn excerpt_of(message: &mail_parser::Message<'_>) -> String {
-    let text = message.body_text(0).unwrap_or_default();
+    start_of(&message.body_text(0).unwrap_or_default(), || message.body_html(0).map(|html| mail_parser::decoders::html::html_to_text(&html)))
+}
+
+/// `excerpt_of`, from the message's `text` and the words of its HTML version
+/// (`html`, read only when the text may be a stand-in).
+fn start_of(text: &str, html: impl FnOnce() -> Option<String>) -> String {
     // Its start is enough to tell: a stand-in is short.
     let start: String = text.chars().take(EXCERPT_LIMIT).collect();
     let shown = crate::text::visible_len(&start);
     let html = (shown < STUB)
-        .then(|| message.body_html(0))
+        .then(html)
         .flatten()
-        .map(|html| mail_parser::decoders::html::html_to_text(&html))
         .filter(|html| crate::text::visible_len(html) > 2 * shown.max(1));
     match html {
         Some(html) if shown == 0 => html.chars().take(EXCERPT_LIMIT).collect(),
