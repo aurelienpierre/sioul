@@ -412,6 +412,27 @@ fn a_meal_started_far_before_its_time_leaves_its_dose_at_the_usual_time() {
     needs.eat_now(&mut days, "meal:0", &now, &[], &mut nothing).unwrap();
     let health = read(&all, &extras, &needs, &days, &[], &now);
     assert_eq!(seconds(one(&health.doses(&at(13, 0, 0), &at(14, 0, 0)), &format!("magnelia@{}", stamp(13, 8, 0)))), stamp(13, 6, 30));
+    // A late lunch at 15:30, then a second press at 16:10 (it starts dinner): counted from the lunch as eaten,
+    // dinner's dose stays in the evening, not forty minutes after the midday's.
+    let mut days = Days::default();
+    needs.eat_now(&mut days, "", &at(12, 8, 0), &[], &mut nothing).unwrap();
+    assert_eq!(needs.eat_now(&mut days, "", &at(12, 15, 30), &[], &mut nothing).map(|e| e.0), Ok("meal:1".to_string()));
+    let now = at(12, 16, 10);
+    assert_eq!(needs.eat_now(&mut days, "", &now, &[], &mut nothing).map(|e| e.0), Ok("meal:2".to_string()));
+    let doses = on(&read(&all, &extras, &needs, &days, &[], &now), 12);
+    assert_eq!((seconds(one(&doses, &key(12, 30))), seconds(one(&doses, &key(19, 30)))), (stamp(12, 15, 30), stamp(12, 19, 30)));
+    // Dinner at 17:45, past half-way from that lunch: its dose follows it.
+    let now = at(12, 17, 45);
+    needs.eat_now(&mut days, "meal:2", &now, &[], &mut nothing).unwrap();
+    assert_eq!(seconds(one(&on(&read(&all, &extras, &needs, &days, &[], &now), 12), &key(19, 30))), stamp(12, 17, 45));
+    // A meal not kept that weekday is not the meal before: without lunch that day, dinner at 14:30 is
+    // nearer to its own time than to breakfast's, and its dose follows it.
+    let mut fewer = needs.clone();
+    fewer.meals[1].days[at(12, 0, 0).date().weekday().to_monday_zero_offset() as usize] = false;
+    let mut days = Days::default();
+    let now = at(12, 14, 30);
+    fewer.eat_now(&mut days, "meal:2", &now, &[], &mut nothing).unwrap();
+    assert_eq!(seconds(one(&on(&read(&all, &extras, &fewer, &days, &[], &now), 12), &key(19, 30))), stamp(12, 14, 30));
     // One meal a day: far early is nearer to yesterday's than to today's.
     let mut alone = meals();
     alone.meals.truncate(2);
@@ -425,5 +446,33 @@ fn a_meal_started_far_before_its_time_leaves_its_dose_at_the_usual_time() {
         alone.eat_now(&mut days, "", &now, &[], &mut nothing).unwrap();
         let health = read(std::slice::from_ref(&thyrolan), &extras, &alone, &days, &[], &now);
         assert_eq!(seconds(one(&health.doses(&at(13, 0, 0), &at(14, 0, 0)), &format!("thyrolan@{}", stamp(13, 12, 30)))), due, "pressed at {hour}:00");
+    }
+}
+
+/// The day whose meal a take follows is chosen by the clock's wall time: a
+/// take about twelve hours from where its tie puts it has one dose at each
+/// dinner on the days the clock changes too (25 October 2026 has 25 hours).
+#[test]
+fn one_dose_at_each_meal_when_the_clock_changes() {
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+    let paris = |day: i8, hour: i8, minute: i8| jiff::civil::date(2026, 10, day).at(hour, minute, 0, 0).to_zoned(zone.clone()).unwrap();
+    let needs = meals();
+    let mut extras = Extras::default();
+    // 07:15 with dinner (19:30): the dinner of the evening before is the nearer, by a quarter of an hour.
+    let lumiel = medicine("lumiel", "1 tablet", &["07:15"]);
+    ties(&mut extras, &needs, &lumiel, &[("07:15", "2", "with", None)]);
+    // 07:45 with dinner: its own day's.
+    let corvan = medicine("corvan", "1 tablet", &["07:45"]);
+    ties(&mut extras, &needs, &corvan, &[("07:45", "2", "with", None)]);
+    let now = paris(24, 6, 0);
+    let health = read(&[lumiel, corvan], &extras, &needs, &Days::default(), &[], &now);
+    for day in 22..=27 {
+        let doses = health.doses(&paris(day, 0, 0), &paris(day + 1, 0, 0));
+        let dinner = paris(day, 19, 30).timestamp().as_second();
+        let mut got: Vec<(String, i64)> = doses.iter().map(|d| (d.key.clone(), seconds(d))).collect();
+        got.sort();
+        let mut want = vec![(format!("corvan@{}", paris(day, 7, 45).timestamp().as_second()), dinner), (format!("lumiel@{}", paris(day + 1, 7, 15).timestamp().as_second()), dinner)];
+        want.sort();
+        assert_eq!(got, want, "October {day}: each medicine once, at that day's dinner");
     }
 }
