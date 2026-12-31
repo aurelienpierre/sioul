@@ -14811,6 +14811,7 @@ bookmarks-capture-challenge = The site checks that a person is here. Do what the
 bookmarks-capture-elsewhere = The view left the list's site. Go back to it, or press Stop; the capture goes on by itself once the list's page shows again.
 bookmarks-capture-limit = { $n } pages kept. Go on, or stop here.
 bookmarks-capture-go-on = Go on for 200 more
+bookmarks-capture-left = Go on from page { $n }
 bookmarks-capture-stop = Stop
 bookmarks-capture-ended = { $n ->
         [one] 1 page kept in “{ $title }”.

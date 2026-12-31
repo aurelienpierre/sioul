@@ -6,7 +6,8 @@
 // followed page after page, while the person watches.
 //
 // - At rest: "Capture this page" and "Capture the whole list", and the
-//   bookmark it files into.
+//   bookmark it files into; "Go on from page 12" when its last capture
+//   stopped before its end: the same capture, taken up from its next page.
 // - Running: "Page 7", Stop. Each page loads, then 2 s of calm, then the
 //   view saves it as an archive (MHTML) into Sioul's held folder; Rust reads
 //   it, keeps it sealed and says what next (`capturePage`): the next
@@ -73,6 +74,8 @@ Rectangle {
     property string ending: ""
     // A page given to Rust, its answer not come yet: no other save meanwhile (one page at a time).
     property bool giving: false
+    // The bookmark's last capture, stopped before its end: {capture, page: the next one}; null when none is.
+    property var leftOver: null
     // The calls to Rust waiting for their answers, by ticket.
     property var waiting: ({})
 
@@ -110,6 +113,63 @@ Rectangle {
         bar.ending = ""
         bar.phase = "rest"
         bar.problem = ""
+        bar.lookLeft()
+    }
+
+    // Whether the bookmark's last capture can go on, asked at rest and once a capture ended.
+    function lookLeft() {
+        bar.leftOver = null
+        if (bar.bookmark === null)
+            return
+        const id = bar.bookmark.id
+        bar.call("capture-left", { bookmark: id }, answer => {
+            const found = JSON.parse(answer || "{}")
+            if (bar.bookmark !== null && bar.bookmark.id === id && !bar.busy)
+                bar.leftOver = found.capture ? found : null
+        })
+    }
+
+    // The last capture taken up again from its next page, loaded at the calm pace.
+    function goOnFromLeft() {
+        if (bar.busy || bar.phase === "starting" || bar.phase === "ending" || bar.view === null || bar.bookmark === null || bar.leftOver === null)
+            return
+        bar.phase = "starting"
+        bar.call("capture-resume", { bookmark: bar.bookmark.id, capture: bar.leftOver.capture }, answer => {
+            if (bar.phase !== "starting")
+                return
+            const taken = JSON.parse(answer)
+            if (taken.step === "ended") {
+                bar.over(taken)
+                return
+            }
+            if (taken.problem !== "") {
+                bar.phase = "rest"
+                bar.problem = taken.problem
+                return
+            }
+            bar.siteAddress = taken.address
+            bar.begin(taken.run, taken.how, taken.pages)
+            if (String(bar.view.url) === taken.next)
+                settle.restart()
+            else {
+                pace.next = taken.next
+                pace.restart()
+            }
+        })
+    }
+
+    // A run Rust opened: the bar follows it, `pages` of it kept already.
+    function begin(run, how, pages) {
+        bar.problem = ""
+        bar.end = null
+        bar.leftOver = null
+        bar.run = run
+        bar.how = how
+        bar.pages = pages
+        bar.retried = false
+        bar.away = false
+        bar.giving = false
+        bar.phase = "running"
     }
 
     implicitHeight: row.implicitHeight + 12
@@ -131,15 +191,7 @@ Rectangle {
                 bar.problem = started.problem
                 return
             }
-            bar.problem = ""
-            bar.end = null
-            bar.run = started.run
-            bar.how = how
-            bar.pages = 0
-            bar.retried = false
-            bar.away = false
-            bar.giving = false
-            bar.phase = "running"
+            bar.begin(started.run, how, 0)
             // The page shown has loaded already: calm, then saved.
             settle.restart()
         })
@@ -175,6 +227,7 @@ Rectangle {
         bar.problem = end.step === "error" ? end.problem : ""
         bar.end = end.step === "error" ? null : end
         bar.run = ""
+        bar.lookLeft()
         if (bar.end !== null)
             bar.ended(bar.end)
     }
@@ -405,7 +458,15 @@ Rectangle {
         anchors.rightMargin: bar.theme.gap
         spacing: 8
 
-        // At rest.
+        // At rest. The last capture stopped before its end goes first; never while the page shown
+        // still loads (its load's end would be taken for the next page's).
+        Button {
+            objectName: "captureLeft"
+            visible: !bar.busy && bar.leftOver !== null
+            enabled: bar.view !== null && bar.view.loading !== true
+            text: bar.leftOver !== null ? bar.sioul.textWith("bookmarks-capture-left", "n", String(bar.leftOver.page)) : ""
+            onClicked: bar.goOnFromLeft()
+        }
         Button {
             objectName: "captureOne"
             visible: !bar.busy

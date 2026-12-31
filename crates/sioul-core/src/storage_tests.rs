@@ -967,10 +967,10 @@ fn the_old_inbox_is_still_read_after_the_move() {
 /// a prefix: a note of the person's named `sioul-…` stays a note.
 #[test]
 fn sioul_s_own_lists_are_told_by_their_names() {
-    for own in ["sioul-budgets.toml", "sioul-clients.toml", "sioul-cases.toml", "sioul-cases.toml.before-rename-2", "sioul-supplies-moves/desk.toml"] {
+    for own in ["sioul-budgets.toml", "sioul-clients.toml", "sioul-cases.toml", "sioul-cases.toml.before-rename-2", "sioul-supplies-moves/desk.toml", "letters/letters.toml", "letters/2026-10-02-00ab12ef.txt"] {
         assert!(is_own_list(Path::new(own)), "{own}");
     }
-    for note in ["sioul-roadmap.md", "projects/sioul-budgets.toml", "notes/sioul-clients.toml", "budgets.toml"] {
+    for note in ["sioul-roadmap.md", "projects/sioul-budgets.toml", "notes/sioul-clients.toml", "budgets.toml", "letters/mine.txt", "letters/2026-10-02.txt", "letters/2026-10-02-meeting.txt", "letters/2026-10-02-00ab12ef.md", "letters/sent/2026-10-02-00ab12ef.txt", "2026-10-02-00ab12ef.txt"] {
         assert!(!is_own_list(Path::new(note)), "{note}");
     }
 }
