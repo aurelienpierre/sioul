@@ -1243,6 +1243,8 @@ const CAPTURE_FORM: &[FormRule] = &[
     ("keep", ReadWrite, "", "As its card's Keep this one and Let go write it: kept, it is never removed to make room; let go, it goes when a newer capture comes, never at once, so that Undo puts it back whole."),
     ("engine", ReadOnly, CAPTURED, ""),
     ("sioul", ReadOnly, CAPTURED, ""),
+    ("resumed", ReadOnly, "Written when the capture is taken up again where it stopped.", ""),
+    ("device", Internal, "Which device took it last, so that another waits before going on with it: Sioul's own.", ""),
     ("page", ReadOnly, CAPTURED, ""),
 ];
 
@@ -1908,7 +1910,7 @@ mod tests {
         check("note", serde_json::to_value(&note).unwrap());
         let bookmark = crate::bookmarks::Bookmark { format: 1, id: "a".repeat(16), title: "A list".into(), address: Some("https://example.org/list".into()), file: Some("Norm.pdf".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "A note.".into(), links: vec!["sioul:project/home".into()], made: "2026-12-14T10:00:00+01:00".into(), changed: "2026-12-14T10:00:00+01:00".into() };
         check("bookmark", serde_json::to_value(&bookmark).unwrap());
-        let page = crate::bookmarks::capture::Page { n: 1, address: "https://example.org/list".into(), title: "A list".into(), saved: "2026-12-14T10:00:00+01:00".into(), text_hash: "sha256:ab".into(), rows: 12, bytes: crate::bookmarks::capture::Bytes { html: 1, mhtml: 2, md: 3 } };
+        let page = crate::bookmarks::capture::Page { n: 1, address: "https://example.org/list".into(), title: "A list".into(), saved: "2026-12-14T10:00:00+01:00".into(), text_hash: "sha256:ab".into(), rows: 12, bytes: crate::bookmarks::capture::Bytes { html: 1, mhtml: 2, md: 3 }, asked: "https://example.org/l".into(), depth: 1 };
         let record = crate::bookmarks::capture::Record {
             format: 1,
             bookmark: "a".repeat(16),
@@ -1924,6 +1926,8 @@ mod tests {
             keep: true,
             engine: "Qt WebEngine".into(),
             sioul: "0.5.2".into(),
+            resumed: "2026-12-14T11:00:00+01:00".into(),
+            device: "desk".into(),
             pages: vec![page],
         };
         check("capture", serde_json::to_value(&record).unwrap());

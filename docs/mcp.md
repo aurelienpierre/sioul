@@ -1401,6 +1401,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `bookmark` | read only | Saved by the capture as it ran. | what |
 | `id` | read only | Saved by the capture as it ran. | what |
 | `started` | read only | Saved by the capture as it ran. | what |
+| `resumed` | read only | Written when the capture is taken up again where it stopped. | what |
 | `ended` | read only | Saved by the capture as it ran. | what |
 | `how` | read only | Saved by the capture as it ran. | what |
 | `ended_by` | read only | Saved by the capture as it ran. | what |
@@ -1411,6 +1412,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `keep` | read and written | As its card's Keep this one and Let go write it: kept, it is never removed to make room; let go, it goes when a newer capture comes, never at once, so that Undo puts it back whole. | what |
 | `engine` | read only | Saved by the capture as it ran. | identity |
 | `sioul` | read only | Saved by the capture as it ran. | identity |
+| `device` | internal | Which device took it last, so that another waits before going on with it: Sioul's own. | identity |
 | `page` | read only | Saved by the capture as it ran. | what |
 
 #### A site's fields

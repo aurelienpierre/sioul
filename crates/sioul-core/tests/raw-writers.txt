@@ -644,6 +644,9 @@ sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, d
 # sioul-core/src/letters.rs: a folder of the person's own moved or renamed whole, its letters with it; an emptied folder taken out (the letters' folder): no item.
 sioul-core/src/letters.rs	move_folder	1	crate::files::rename(&old, &new)
 sioul-core/src/letters.rs	prune	1	let _ = crate::files::remove_dir(dir);
+# sioul-core/src/letter/written.rs: the source and PDF of a letter that could not be written whole taken out, before any list names them: no item.
+sioul-core/src/letter/written.rs	create	1	crate::files::remove_file(path)
+sioul-core/src/letter/written.rs	unmake	1	crate::files::remove_file(places.letters.path_of(file))
 # sioul-core/src/letter/written.rs: a written letter's source and PDF side by side in the letters' folder, and its signature taken out when it goes back to draft: no item.
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)

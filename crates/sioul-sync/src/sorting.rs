@@ -272,8 +272,11 @@ pub fn decide(looked: &Looked, stored: impl Fn(&Path) -> i64) -> Decision {
     let mut above: Vec<&Kept> = inbox.iter().filter(|k| k.validity == validity && k.uid > said && k.unread && !new.contains(&k.file) && now - stored(&k.file) <= BACKLOG).collect();
     above.sort_by_key(|k| k.uid);
     let mut files: Vec<PathBuf> = above.into_iter().map(|k| k.file.clone()).collect();
-    // What this fetch brought, unless a mark says it was sorted already (by another device, its claim come first).
-    files.extend(new.iter().filter(|f| Kept::of(f).is_none_or(|k| k.validity != validity || k.uid > said)).cloned());
+    // What this fetch brought, unless another device's mark says it was sorted already (its claim
+    // come first). Below this device's own mark alone, it is a message the server gave late: the
+    // mark passed it when a newer one came first.
+    let theirs = claims.iter().filter(|c| c.computer != device).filter_map(|c| c.sorted.get(account)).filter(|(v, _)| *v == validity).map(|(_, uid)| *uid).max();
+    files.extend(new.iter().filter(|f| Kept::of(f).is_none_or(|k| k.validity != validity || theirs.is_none_or(|uid| k.uid > uid))).cloned());
     Decision { sorts, elsewhere, files, mark }
 }
 

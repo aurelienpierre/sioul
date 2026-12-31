@@ -68,8 +68,10 @@ fn file_used(door: &dyn Door, id: &str, settings: &Settings) -> Result<(), Error
     }
 }
 
-fn exists(door: &dyn Door, id: &str) -> Result<(), Error> {
-    super::record::read(door, id)?.map(|_| ()).ok_or(Error::NotFound)
+/// Where client `id`'s parts are written: its own folder, or that of the
+/// client it was joined into (Same as…), for a form still open on it.
+fn written_on(door: &dyn Door, id: &str) -> Result<String, Error> {
+    super::record::find(door, id)?.map(|c| c.id).ok_or(Error::NotFound)
 }
 
 // ---------------------------------------------------------------- the description
@@ -90,7 +92,12 @@ pub fn description(door: &dyn Door, id: &str) -> Result<Option<Description>, Err
 /// made elsewhere meanwhile is `Error::Changed`, never written over); an
 /// empty text takes it out.
 pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u64>, settings: &Settings) -> Result<u64, Error> {
-    exists(door, id)?;
+    let at = written_on(door, id)?;
+    let (joined, id) = (at != id, at.as_str());
+    // What it was read as is no longer the text it stands beside: never written over.
+    if joined && expect.is_some_and(|g| g != 0) {
+        return Err(Error::Changed);
+    }
     let path = description_path(id);
     if text.trim().is_empty() {
         door.remove(&path)?;
@@ -106,7 +113,8 @@ pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u
 // ---------------------------------------------------------------- a part put back
 
 /// Whether a logical path is a part of a client's file an Undo may put back:
-/// its description, a note, a row; never its record, an attachment, a list.
+/// its description, a note, a row, what is said of an attachment (its name,
+/// its folder); never its record, an attachment's bytes, a list.
 fn undoable(path: &str) -> bool {
     use super::address::valid_id;
     let Some(rest) = path.strip_prefix(&format!("{}/", super::record::ROOT)) else { return false };
@@ -116,6 +124,7 @@ fn undoable(path: &str) -> bool {
         [client, "description.md"] => valid_id(client),
         [client, "notes", note] => valid_id(client) && note.strip_suffix(".md").is_some_and(valid_id),
         [client, "db", kind, row] => valid_id(client) && valid_id(kind) && row.strip_suffix(".toml").is_some_and(valid_id),
+        [client, "files", meta] => valid_id(client) && meta.strip_suffix(".meta.toml").is_some_and(valid_id),
         _ => false,
     }
 }
@@ -267,7 +276,11 @@ pub fn note(door: &dyn Door, id: &str, note: &str) -> Result<Option<Note>, Error
 /// A note written: a new one when its id is empty (made now), else over
 /// the one read (its generation expected). The note as written.
 pub fn write_note(door: &dyn Door, id: &str, note: &Note, settings: &Settings) -> Result<Note, Error> {
-    exists(door, id)?;
+    let at = written_on(door, id)?;
+    let (joined, id) = (at != id, at.as_str());
+    if joined && note.generation != 0 {
+        return Err(Error::Changed);
+    }
     let mut note = note.clone();
     let expect = if note.id.is_empty() {
         note.id = crate::ids::new();
@@ -610,7 +623,8 @@ pub fn rows_everywhere(door: &dyn Door, kind: &str) -> Result<Read<Vec<(String, 
 /// A row with no field filled is not kept (`Error::Empty`). A kind the
 /// template does not hold, or holds archived, is refused.
 pub fn add_row(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeMap<String, toml::Value>, settings: &Settings) -> Result<Row, Error> {
-    exists(door, id)?;
+    let at = written_on(door, id)?;
+    let id = at.as_str();
     let def = settings.kind.get(checked(kind)?).filter(|k| k.archived == 0).ok_or(Error::NotFound)?;
     let fields: BTreeMap<String, toml::Value> = fields.into_iter().filter(|(k, v)| def.field.contains_key(k) && !blank(v)).collect();
     if fields.is_empty() {
@@ -810,7 +824,8 @@ pub fn attach_copy(door: &dyn Door, id: &str, name: &str, folder: &str, row: &st
 
 #[allow(clippy::too_many_arguments)]
 fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, media: &str, bytes: &[u8], source: &str, settings: &Settings) -> Result<Attachment, Error> {
-    exists(door, id)?;
+    let at = written_on(door, id)?;
+    let id = at.as_str();
     let file = crate::ids::new();
     let (at, meta, _) = attachment_paths(id, &file);
     if source.is_empty() {

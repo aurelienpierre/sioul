@@ -340,6 +340,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// "Tell it again" and "later" said after a word of a device whose clock is hours ahead: told
+    /// once each, never again at every look until the clock catches up.
+    #[test]
+    fn told_once_after_a_word_dated_ahead() {
+        let dir = folder("ahead");
+        let (desk, phone) = (Log::new(&dir, "desk"), Log::new(&dir, "phone"));
+        let marks = dir.join("marks");
+        let tells = |id: &String, now_ms: i64| crate::reminders::mark_told(&marks, &desk, id, None, now_ms / 1000);
+        for (n, word) in [Word::Again, Word::Later].into_iter().enumerate() {
+            let id = format!("asked:task-{n}:2026-12-20");
+            phone.say(std::slice::from_ref(&id), Word::Told, None, By::Device, None, NOW + 120 * MIN).unwrap();
+            desk.say(std::slice::from_ref(&id), word, Some(NOW + 10 * MIN), By::Person, None, NOW).unwrap();
+            let told = (0..180).filter(|minute| tells(&id, NOW + minute * MIN)).count();
+            assert_eq!(told, 1, "{word:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A line of an unknown version or an unknown word is skipped, its
     /// neighbours read; each device writes its own file alone; the file
     /// holds digests, never an id's words.

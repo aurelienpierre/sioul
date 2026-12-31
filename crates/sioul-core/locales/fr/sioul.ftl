@@ -15302,6 +15302,9 @@ bookmarks-capture-elsewhere = La vue a quitté le site de la liste. Revenez-y, o
 bookmarks-capture-limit = { $n } pages gardées. Continuez, ou arrêtez ici.
 bookmarks-capture-go-on = Continuer pour 200 de plus
 bookmarks-capture-left = Reprendre à la page { $n }
+bookmarks-capture-not-all-here = Toutes les pages de cette capture ne sont pas encore sur cet appareil. Réessayez après le prochain échange avec vos autres appareils.
+bookmarks-capture-on-elsewhere = Un autre de vos appareils a continué cette capture. Ses pages sont encore en route.
+bookmarks-capture-unreadable = Une page de cette capture est illisible : Sioul ne peut pas savoir où elle s’est arrêtée. Rien n’a été changé.
 bookmarks-capture-stop = Arrêter
 bookmarks-capture-ended = { $n ->
         [one] 1 page gardée dans « { $title } ».

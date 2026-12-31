@@ -517,6 +517,51 @@ fn a_written_letter_lives_as_a_letter_of_the_list() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A draft first written while its recipient was being typed: its files named after it once asked,
+/// its attachments with them, once; another draft's name is never taken.
+#[test]
+fn a_draft_is_named_after_its_recipient() {
+    let (root, mut letters) = letters_in("named");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(&EXAMPLE.replace("id: 2026-12-12-5e1c09a7\n", "")).unwrap().unwrap();
+    let (whole, _) = written::create(&mut letters, h.clone(), &body, "", &ctx).unwrap();
+    let mut half = h.clone();
+    half.to[0].name = "Ca".into();
+    let (letter, _) = written::create(&mut letters, half, &body, "", &ctx).unwrap();
+    let before = letter.file.clone();
+    let beside = |file: &str| root.join(file.replace(".pdf", ".attached.form.pdf"));
+    std::fs::write(beside(&before), b"form").unwrap();
+    let mut given = h.clone();
+    given.id = letter.id.clone();
+    written::save(&mut letters, &letter.id, &given, &body, &ctx).unwrap();
+    let (named, changed) = written::name_after(&mut letters, &letter.id, &ctx).unwrap();
+    assert!(changed && named.file == whole.file.replace(".pdf", " 2.pdf"), "{} {}", named.file, whole.file);
+    assert!(root.join(&named.file).is_file() && root.join(&named.markdown).is_file() && beside(&named.file).is_file());
+    assert!(!root.join(&before).exists() && !beside(&before).exists());
+    let listed = crate::letters::Letters::load(&root).unwrap();
+    assert_eq!(listed.get(&letter.id).map(|l| (l.file.clone(), l.markdown.clone())), Some((named.file.clone(), named.markdown.clone())));
+    assert!(!written::name_after(&mut letters, &letter.id, &ctx).unwrap().1, "once");
+    assert!(!written::name_after(&mut letters, &whole.id, &ctx).unwrap().1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A draft that can't be written leaves nothing behind: tried again every half minute, its files
+/// would pile up.
+#[test]
+fn a_draft_not_written_leaves_no_file() {
+    let (root, mut letters) = letters_in("unwritten");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(&EXAMPLE.replace("id: 2026-12-12-5e1c09a7\n", "")).unwrap().unwrap();
+    // The words kept for the search can't be written: a folder stands in their file's place.
+    std::fs::create_dir_all(root.join("letters/2026-12-12-0a0a0a0a.txt/kept")).unwrap();
+    let h = crate::letter::Header { id: "2026-12-12-0a0a0a0a".into(), ..h };
+    assert!(written::create(&mut letters, h, &body, "", &ctx).is_err());
+    let year = root.join("letters/draft/2026");
+    assert_eq!(std::fs::read_dir(&year).unwrap().count(), 0, "{}", year.display());
+    assert!(letters.list.is_empty());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A source changed by hand is read again: its list fields made anew.
 #[test]
 fn a_source_changed_by_hand_is_read_again() {

@@ -230,8 +230,8 @@ msgstr "**Un serveur de courriels qui refuse un moment**, ou qui redémarre au m
 
 #. item
 #: docs/guide/status.md:55
-msgid "**What you are writing stays**: a letter that can't be saved keeps its window open with the reason, and is saved every half minute; a text typed in one conversation is there when you come back to it; Ctrl+Enter saves the value you just typed. Tried with stand-ins only."
-msgstr "**Ce que vous écrivez reste** : une lettre qui ne peut pas être enregistrée garde sa fenêtre ouverte avec la raison, et s'enregistre toutes les demi-minutes ; un SMS commencé dans une conversation y est quand vous y revenez ; Ctrl+Entrée enregistre la valeur que vous venez de taper. Essayé avec des doublures seulement."
+msgid "**What you are writing stays**: a letter that can't be saved keeps its window open with the reason, and is saved every half minute; the files of a text that did not go stay with it; a text typed in one conversation is there when you come back to it; Ctrl+Enter saves the value you just typed. Tried with stand-ins only."
+msgstr "**Ce que vous écrivez reste** : une lettre qui ne peut pas être enregistrée garde sa fenêtre ouverte avec la raison, et s'enregistre toutes les demi-minutes ; les fichiers d'un SMS qui n'est pas parti restent avec lui ; un SMS commencé dans une conversation y est quand vous y revenez ; Ctrl+Entrée enregistre la valeur que vous venez de taper. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:56
@@ -445,8 +445,8 @@ msgstr "**Un agenda abonné** dont le serveur demande d’attendre est laissé t
 
 #. item
 #: docs/guide/status.md:98
-msgid "**Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)). Tried with stand-ins only."
-msgstr "**Deux clients qui sont une même personne** réunis, et une pièce jointe déplacée dans un autre dossier du dossier d’un client ([Les dossiers de vos clients](client-files.md)). Essayé avec des doublures seulement."
+msgid "**Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)); what another device wrote under the joined one meanwhile follows, and nothing either file says is dropped. Tried with stand-ins only."
+msgstr "**Deux clients qui sont une même personne** réunis, et une pièce jointe déplacée dans un autre dossier du dossier d’un client ([Les dossiers de vos clients](client-files.md)) ; ce qu'un autre appareil a écrit entre-temps sous celui qui est réuni suit, et rien de ce que disent les deux dossiers n'est perdu. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:99
@@ -455,8 +455,8 @@ msgstr "**Un paiement refusé** fait une seule tâche par expéditeur, quel que 
 
 #. item
 #: docs/guide/status.md:100
-msgid "**A note changed on two devices**, boxes ticked on each for example, is put together in one note when the changes are in different places; the same line changed on both still keeps both versions ([Sharing](sharing.md)). Tried between stand-in devices only."
-msgstr "**Une note changée sur deux appareils**, des cases cochées sur chacun par exemple, est réunie en une seule note quand les changements sont à des endroits différents ; la même ligne changée des deux côtés garde toujours les deux versions ([Partage](sharing.md)). Essayé entre des appareils doublures seulement."
+msgid "**A note changed on two devices**, boxes ticked on each for example, is put together in one note when the changes are in different places; the same line changed on both, or words written under a box that the other device removed, still keep both versions ([Sharing](sharing.md)). Tried between stand-in devices only."
+msgstr "**Une note changée sur deux appareils**, des cases cochées sur chacun par exemple, est réunie en une seule note quand les changements sont à des endroits différents ; la même ligne changée des deux côtés, ou des mots écrits sous une case que l'autre appareil a enlevée, garde toujours les deux versions ([Partage](sharing.md)). Essayé entre des appareils doublures seulement."
 
 #. item
 #: docs/guide/status.md:101

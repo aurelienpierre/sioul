@@ -2147,7 +2147,10 @@ pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Optio
             }
             None => claim(dir, key),
         };
-        if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), now_ms) {
+        // Told because it was said again, or put off until now: after that word, which a device whose
+        // clock is ahead may have dated later than now; before it, it would be told at every look.
+        let told_ms = said.of(key).map_or(now_ms, |state| now_ms.max(state.at + 1));
+        if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), told_ms) {
             eprintln!("sioul: a reminder told: {e}");
         }
         Ok(first)

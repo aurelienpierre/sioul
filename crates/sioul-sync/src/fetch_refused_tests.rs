@@ -16,6 +16,10 @@ struct Server {
     unreadable: BTreeSet<u32>,
     /// It closes the connection there instead.
     cuts: Option<u32>,
+    /// It names these without their text, and says OK.
+    bare: BTreeSet<u32>,
+    /// The first message its SINCE finds.
+    since: u32,
     /// Words of the commands it says NO to.
     refuses: Vec<&'static str>,
 }
@@ -46,7 +50,11 @@ impl Server {
             return Says::Ok(format!("* {} EXISTS\r\n* 0 RECENT\r\n* FLAGS ()\r\n* OK [UIDVALIDITY 7] v\r\n* OK [UIDNEXT {next}] n\r\n", self.holds.len()));
         }
         if let Some(query) = command.strip_prefix("UID SEARCH ") {
-            let found: Vec<u32> = query.strip_prefix("UID ").map_or_else(|| self.holds.iter().copied().collect(), |set| self.named(set));
+            let found: Vec<u32> = match query.strip_prefix("UID ") {
+                Some(set) => self.named(set),
+                None if query.starts_with("SINCE") => self.holds.range(self.since..).copied().collect(),
+                None => self.holds.iter().copied().collect(),
+            };
             return Says::Ok(format!("* SEARCH{}\r\n", found.iter().map(|uid| format!(" {uid}")).collect::<String>()));
         }
         let Some((set, query)) = command.strip_prefix("UID FETCH ").and_then(|c| c.split_once(' ')) else { return Says::No(String::new()) };
@@ -58,6 +66,10 @@ impl Server {
                 }
                 if self.unreadable.contains(&uid) {
                     return Says::No(said);
+                }
+                if self.bare.contains(&uid) {
+                    said += &format!("* 1 FETCH (UID {uid} FLAGS () BODY[] NIL)\r\n");
+                    continue;
                 }
                 let text = format!("Subject: {uid}\r\n\r\nText.\r\n");
                 said += &format!("* 1 FETCH (UID {uid} FLAGS (\\Seen) INTERNALDATE \"05-Dec-2026 09:08:07 +0000\" BODY[] {{{}}}\r\n{text})\r\n", text.len());
@@ -142,7 +154,8 @@ fn a_message_refused_is_asked_for_again() {
     assert_eq!(bench.pass(&server).unwrap().new.len(), 1, "the mail that comes since");
     assert!(!bench.state().everything);
     server.unreadable.clear();
-    assert_eq!(bench.pass(&server).unwrap().new.len(), 1);
+    let report = bench.pass(&server).unwrap();
+    assert_eq!((report.new.len(), report.elsewhere.len()), (0, 1), "of the folder's first window: here, and no arrival");
     assert_eq!(bench.state().last_uid, 61);
     assert_eq!(bench.here(), (1..=61).collect::<Vec<u32>>());
     bench.pass(&server).unwrap();
@@ -159,7 +172,7 @@ fn a_refusal_takes_nothing_away() {
     server.refuses = vec!["UID SEARCH UID"];
     assert!(matches!(bench.pass(&server), Err(SyncError::Server(_))));
     assert_eq!((bench.here().len(), bench.state().last_uid), (5, 5));
-    server.refuses = vec!["BODY.PEEK[]"];
+    server.refuses = vec!["BODY.PEEK[]", "UID SEARCH ALL"];
     bench.pass(&server).unwrap();
     assert_eq!((bench.here().len(), bench.state().last_uid), (5, 5), "one alone refused: the pass goes on");
     server.refuses = vec!["(UID FLAGS)", "UID SEARCH ALL"];
@@ -210,8 +223,8 @@ fn a_message_that_cuts_the_connection_waits() {
         assert_eq!((bench.here(), bench.state().last_uid), (vec![1, 2, 3], 3), "round {round}");
     }
     bench.pass(&server).unwrap();
-    assert_eq!((bench.here(), bench.state().last_uid), (vec![1, 2, 3, 5, 6, 7, 8], 3));
-    assert!(!bench.state().everything);
+    assert_eq!((bench.here(), bench.state().last_uid), (vec![1, 2, 3, 5, 6, 7, 8], 8), "noted apart, it holds nothing back");
+    assert!(!bench.state().everything && bench.state().all_but);
     server.cuts = None;
     bench.pass(&server).unwrap();
     assert_eq!(bench.here().len(), 7, "not asked yet");
@@ -220,9 +233,115 @@ fn a_message_that_cuts_the_connection_waits() {
     assert_eq!((bench.here().len(), bench.state().last_uid), (8, 8));
     assert!(SyncState::load(&bench.path()).stopped.is_empty());
     // Its wait grows, a day at most; a clock set back asks at once.
-    let stopped = |times, at| Stopped { folder: INBOX.into(), validity: 7, uid: 4, times, at };
+    let stopped = |times, at| Stopped { folder: INBOX.into(), validity: 7, uid: 4, times, at, new: false };
     assert!(!stopped(2, 1000).waits(1000) && stopped(3, 1000).waits(1479) && !stopped(3, 1000).waits(1480));
     assert!(stopped(400, 0).waits(86_399) && !stopped(400, 0).waits(86_400) && !stopped(9, 1000).waits(999));
+}
+
+fn uids(files: &[PathBuf]) -> Vec<u32> {
+    files.iter().map(|path| maildir::origin_of(path).unwrap().uid).collect()
+}
+
+/// A first window cut before its first message, or refused whole: the next pass asks for the same
+/// window, never for the whole mailbox, and none of it is told as new.
+#[test]
+fn a_first_window_that_fails_stays_the_first_window() {
+    for refused in [false, true] {
+        let bench = Bench::new(&format!("window-{refused}"));
+        let mut server = Server::holding(1..=500);
+        server.since = 400;
+        if refused {
+            server.refuses = vec!["BODY.PEEK[]"];
+        } else {
+            server.cuts = Some(400);
+        }
+        assert!(bench.pass(&server).is_err());
+        (server.cuts, server.refuses) = (None, Vec::new());
+        server.holds.insert(501);
+        let (report, heard) = bench.heard(&server);
+        let report = report.unwrap();
+        if !refused {
+            assert_eq!(uids(&report.new), [501], "what came since, alone");
+        }
+        let asked: Vec<&String> = heard.iter().take_while(|c| *c != "UID SEARCH ALL").filter(|c| c.starts_with("UID SEARCH")).collect();
+        assert!(asked.iter().all(|c| c.contains("400") || c.contains("SINCE")), "{asked:?}");
+        assert!(bench.here().contains(&400) && bench.state().last_uid == 501);
+    }
+}
+
+/// Messages the server never gives stop neither the pass nor the folder's list, and cost no
+/// listing of the folder each time.
+#[test]
+fn messages_refused_for_good_cost_little() {
+    let bench = Bench::new("good");
+    let mut server = Server::holding(1..=60);
+    server.unreadable = [10, 20].into();
+    server.bare = [30].into();
+    let mut listings = 0;
+    for round in 1..=8 {
+        let (report, heard) = bench.heard(&server);
+        assert!(report.is_ok(), "round {round}: {report:?}");
+        assert_eq!(bench.here().len(), 57);
+        listings += heard.iter().filter(|c| *c == "UID SEARCH ALL").count();
+    }
+    assert!(listings <= 4, "{listings}");
+    let (_, heard) = bench.heard(&server);
+    assert!(!heard.iter().any(|c| c.contains("SEARCH ALL") || c.contains("BODY.PEEK[]")), "{heard:?}");
+    assert_eq!(bench.state().last_uid, 60);
+    assert!(!bench.state().everything && matches!(kept(&bench.account, INBOX), Kept::Since(_)));
+    // New mail meanwhile, one of it refused until its wait is over: told as new when it comes.
+    server.holds.extend([61, 62]);
+    server.unreadable.insert(61);
+    assert_eq!(uids(&bench.pass(&server).unwrap().new), [62]);
+    for _ in 0..3 {
+        bench.pass(&server).unwrap();
+    }
+    assert_eq!(bench.state().last_uid, 62);
+    (server.unreadable, server.bare) = (BTreeSet::new(), BTreeSet::new());
+    bench.age(100_000);
+    let (report, heard) = bench.heard(&server);
+    let report = report.unwrap();
+    assert_eq!((uids(&report.new), uids(&report.elsewhere)), (vec![61], vec![10, 20, 30]));
+    assert!(!heard.iter().any(|c| c.contains("SEARCH ALL")), "{heard:?}");
+    assert!(bench.state().everything && bench.state().sure && !bench.state().all_but);
+}
+
+/// A server that gives nothing for now is no message it cannot read: none waits for it.
+#[test]
+fn a_server_that_gives_nothing_makes_no_message_wait() {
+    let bench = Bench::new("nothing");
+    let mut server = Server::holding(1..=5);
+    bench.pass(&server).unwrap();
+    server.holds.extend(6..=9);
+    server.refuses = vec!["BODY.PEEK[]"];
+    for _ in 0..5 {
+        assert!(matches!(bench.pass(&server), Err(SyncError::Server(_))));
+    }
+    assert!(SyncState::load(&bench.path()).stopped.is_empty());
+    server.refuses.clear();
+    assert_eq!(uids(&bench.pass(&server).unwrap().new), [6, 7, 8, 9]);
+}
+
+/// Mail stored just before a cut is said by the next pass, each message once.
+#[test]
+fn mail_stored_before_a_cut_is_told() {
+    let bench = Bench::new("told");
+    let mut server = Server::holding(1..=3);
+    bench.pass(&server).unwrap();
+    server.holds.extend(4..=8);
+    server.cuts = Some(7);
+    assert!(bench.pass(&server).is_err());
+    assert_eq!(bench.here().len(), 6);
+    server.cuts = None;
+    assert_eq!(uids(&bench.pass(&server).unwrap().new), [4, 5, 6, 7, 8]);
+    let quiet = bench.pass(&server).unwrap();
+    assert!(quiet.new.is_empty() && quiet.elsewhere.is_empty());
+    // An error after the inbox's pass: its report lost, said again.
+    server.holds.insert(9);
+    let report = bench.pass(&server).unwrap();
+    tell_later(&bench.account, &report.new).unwrap();
+    assert_eq!(uids(&bench.pass(&server).unwrap().new), [9]);
+    assert!(bench.pass(&server).unwrap().new.is_empty());
 }
 
 /// Mail here already after a stop, newer than some that is not: the one missing is not passed over.

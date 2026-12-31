@@ -34,6 +34,9 @@ Item {
         property var composed: []
         property var saved: []
         property string refusal: ""
+        // The refusal is of the header, typed as text.
+        property bool unread: false
+        property var named: []
         property var marked: []
         property int previews: 0
         property string state: "draft"
@@ -125,8 +128,12 @@ Item {
         function letterSave(id, source, folder) {
             mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
             if (mock.refusal !== "")
-                return JSON.stringify({ id: id, pdf: "", error: mock.refusal })
+                return JSON.stringify({ id: id, pdf: "", error: mock.refusal, unread: mock.unread })
             return JSON.stringify({ id: id === "" ? "2026-12-12-0000abcd" : id, pdf: "", error: "" })
+        }
+        function letterNameAfter(id) {
+            mock.named = mock.named.concat([id])
+            return "/letters/" + id + ".pdf"
         }
         function letterMarkSent(id, day, how, tracking) {
             mock.marked = [id, day, how, tracking]
@@ -595,11 +602,48 @@ Item {
             editor.newLetter({}, "", "")
             tryVerify(() => editor.opened)
             mock.refusal = "line 3"
+            mock.unread = true
             verify(!editor.save(true))
             compare([editor.problem, editor.dirty], ["", true])
+            // Left as it was for half a minute: the letter is kept nowhere, said.
+            verify(!editor.save(true))
+            compare(editor.problem, "line 3")
+            mock.refusal = ""
+            mock.unread = false
+            verify(editor.save(true))
+            compare([editor.problem, editor.dirty], ["", false])
+        }
+
+        // A full disk is said at once, and as long as it lasts, even by itself.
+        function test_a_letter_that_cannot_be_kept_says_so() {
+            editor.newLetter({}, "", "")
+            tryVerify(() => editor.opened)
+            mock.refusal = "The disk is full."
+            verify(!editor.save(true))
+            compare(editor.problem, "The disk is full.")
+            editor.setField("subject", "More words")
+            wait(400)
+            compare(editor.problem, "The disk is full.")
             mock.refusal = ""
             verify(editor.save(true))
-            verify(!editor.dirty)
+            compare(editor.problem, "")
+        }
+
+        // First written by itself, its recipient half typed: its files named again once it is closed.
+        function test_a_letter_first_written_by_itself_is_named_after_its_recipient() {
+            mock.named = []
+            editor.newLetter({ to_name: "Cai" }, "", "")
+            tryVerify(() => editor.opened)
+            verify(editor.save(true))
+            compare(mock.named, [])
+            findChild(editor.header, "letterClose").clicked()
+            tryVerify(() => !editor.visible)
+            compare(mock.named, [editor.letterId])
+            compare(editor.pdf, "/letters/" + editor.letterId + ".pdf")
+            editor.newLetter({ to_name: "Caisse" }, "", "")
+            tryVerify(() => editor.opened)
+            verify(editor.save())
+            compare(mock.named.length, 1, "its name was settled at once")
         }
 
         // Written again from a letter with attachments: the copy gets copies of its own.

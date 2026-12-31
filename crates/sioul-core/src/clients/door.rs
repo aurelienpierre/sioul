@@ -294,13 +294,36 @@ impl Door for Memory {
 
     fn list(&self, folder: &str) -> Result<Vec<String>, Error> {
         let folder = checked(folder)?;
-        Ok(self.files.lock().expect("lock").keys().filter(|p| folder_of(p) == folder).cloned().collect())
+        Ok(self.files.lock().expect("lock").keys().filter(|p| folder_of(p) == folder && checked(p).is_ok()).cloned().collect())
+    }
+
+    fn copies(&self, under: &str) -> Result<Vec<String>, Error> {
+        let prefix = format!("{}/", checked(under)?);
+        Ok(self.files.lock().expect("lock").keys().filter(|p| p.starts_with(&prefix) && super::copies::original(p).is_some()).cloned().collect())
+    }
+
+    fn read_copy(&self, path: &str) -> Result<Option<Vec<u8>>, Error> {
+        super::copies::original(path).ok_or(Error::Refused("path"))?;
+        Ok(self.files.lock().expect("lock").get(path).map(|o| o.bytes.clone()))
+    }
+
+    fn write_copy(&self, path: &str, bytes: &[u8]) -> Result<(), Error> {
+        super::copies::original(path).ok_or(Error::Refused("path"))?;
+        let mut next = self.next.lock().expect("lock");
+        *next += 1;
+        self.files.lock().expect("lock").insert(path.to_string(), Opened { bytes: bytes.to_vec(), generation: *next });
+        Ok(())
+    }
+
+    fn remove_copy(&self, path: &str) -> Result<bool, Error> {
+        super::copies::original(path).ok_or(Error::Refused("path"))?;
+        Ok(self.files.lock().expect("lock").remove(path).is_some())
     }
 
     fn folders(&self, under: &str) -> Result<Vec<String>, Error> {
         let under = checked(under)?;
         let prefix = format!("{under}/");
-        let found: BTreeSet<String> = self.files.lock().expect("lock").keys().filter(|p| p.starts_with(&prefix)).map(|p| folder_of(p).to_string()).filter(|f| f.len() > under.len()).collect();
+        let found: BTreeSet<String> = self.files.lock().expect("lock").keys().filter(|p| p.starts_with(&prefix) && checked(p).is_ok()).map(|p| folder_of(p).to_string()).filter(|f| f.len() > under.len()).collect();
         Ok(found.into_iter().collect())
     }
 

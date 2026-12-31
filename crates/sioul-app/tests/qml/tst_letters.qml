@@ -165,6 +165,9 @@ Item {
         function letterPreview(id, source) {
             return JSON.stringify({ pdf: "", pages: 1, remarks: [], attachments: [], paper: "a4", error: "" })
         }
+        function letterNameAfter(id) {
+            return "/letters/" + id + ".pdf"
+        }
         function letterSave(id, source, folder) {
             mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
             return JSON.stringify({ id: "l9", pdf: "", error: "" })

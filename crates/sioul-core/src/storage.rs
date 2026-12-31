@@ -511,7 +511,7 @@ fn is_letter_text(name: &str) -> bool {
 /// Whether `relative`, a path inside a notes folder, is one of Sioul's own
 /// lists kept there (a device whose lists have not moved): a list by its
 /// name at the root (`list_names`), a copy the projects' renaming left, the
-/// supplies' movements' folder, the letters' list and the texts read from their scans (what a
+/// supplies' movements' folder, the letters' list, the letters written in Sioul and the texts read from scans (what a
 /// letter says follows the letters' own switch for agents, never the notes'). Never a note of the person's, whatever it is named.
 pub fn is_own_list(relative: &Path) -> bool {
     let mut parts = relative.components().filter_map(|c| match c {
@@ -520,7 +520,20 @@ pub fn is_own_list(relative: &Path) -> bool {
     });
     let Some(first) = parts.next() else { return false };
     let second = parts.next();
-    if first == OLD_LETTERS && parts.next().is_none() && second.as_deref().is_some_and(|name| name == crate::letters::MANIFEST || is_letter_text(name)) {
+    let rest: Vec<String> = parts.collect();
+    // A folder made with other capitals is the same one where the disk does not tell them apart.
+    let of_letters = first.eq_ignore_ascii_case(OLD_LETTERS);
+    // A letter written in Sioul: `letters/<state>/…/<year>/<name>.md` (`letter::written::create`).
+    if of_letters
+        && let (Some(state), [.., year, name]) = (second.as_deref(), &rest[..])
+        && crate::letters::State::of(state).is_some()
+        && year.len() == 4
+        && year.bytes().all(|b| b.is_ascii_digit())
+        && name.ends_with(".md")
+    {
+        return true;
+    }
+    if of_letters && rest.is_empty() && second.as_deref().is_some_and(|name| name == crate::letters::MANIFEST || is_letter_text(name)) {
         return true;
     }
     let alone = second.is_none();

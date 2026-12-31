@@ -353,8 +353,8 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "capture",
         &[
-            group("what", WHAT, &["bookmark", "id", "started", "ended", "how", "ended_by", "next", "session", "skipped", "page", "agents", "keep"]),
-            group("identity", IDENTITY, &["engine", "sioul", "format"]),
+            group("what", WHAT, &["bookmark", "id", "started", "resumed", "ended", "how", "ended_by", "next", "session", "skipped", "page", "agents", "keep"]),
+            group("identity", IDENTITY, &["engine", "sioul", "device", "format"]),
         ],
     ),
     (

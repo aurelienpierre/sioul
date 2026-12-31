@@ -650,7 +650,11 @@ fn common(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
 /// handover's list): every item added on either side is kept, one either side
 /// took out stays out, and an item's own lines change as a box alone does,
 /// its box the stronger of the two where both changed it. None when either
-/// side has other words there: the newer then wins, as for any words.
+/// side has other words there, or when words would go: an item taken out on
+/// one side with lines written under it on the other, lines under one item
+/// written on both, an item within another (whose place under it a merge
+/// one by one would not keep). The newer then wins, as for any words, and
+/// the other is said lost.
 fn merge_items(base: &[String], mine: &[String], theirs: &[String]) -> Option<Vec<String>> {
     // Each item by its words, with its mark, its line and the lines under it.
     type Entry = (String, Mark, Vec<String>);
@@ -658,6 +662,9 @@ fn merge_items(base: &[String], mine: &[String], theirs: &[String]) -> Option<Ve
         let mut out: Vec<Entry> = Vec::new();
         for line in lines {
             let plain = line.strip_suffix('\r').unwrap_or(line);
+            if plain.starts_with([' ', '\t']) && boxed(plain).is_some() {
+                return None;
+            }
             if let Some((_, mark, words)) = boxed(plain) {
                 let words = crate::words::folded(words);
                 if out.iter().any(|(w, _, _)| *w == words) {
@@ -686,19 +693,36 @@ fn merge_items(base: &[String], mine: &[String], theirs: &[String]) -> Option<Ve
     for (words, mark, lines) in &others {
         match (named(&ours, words), named(&old, words)) {
             // Taken out here, or added there.
+            (None, Some((_, _, was))) if was[1..] != lines[1..] => return None,
             (None, Some(_)) => {}
             (None, None) => out.push((words.clone(), *mark, lines.clone())),
             (Some((_, my_mark, my_lines)), was) => {
                 let same = was.as_ref().is_some_and(|(_, _, l)| l == lines);
                 let untouched = was.as_ref().is_some_and(|(_, _, l)| *l == my_lines);
                 let mine_wins = !untouched && (same || my_mark > *mark);
-                out.push((words.clone(), *mark, if mine_wins { my_lines } else { lines.clone() }));
+                let before = was.as_ref().map_or(&[][..], |(_, _, l)| &l[1..]);
+                let under = if my_lines[1..] == lines[1..] || my_lines[1..] == *before {
+                    &lines[1..]
+                } else if lines[1..] == *before {
+                    &my_lines[1..]
+                } else {
+                    return None;
+                };
+                let first = if mine_wins { &my_lines[0] } else { &lines[0] };
+                out.push((words.clone(), *mark, std::iter::once(first).chain(under).cloned().collect()));
             }
         }
     }
     // Yours alone, each after the item it followed here.
     for (at, (words, mark, lines)) in ours.iter().enumerate() {
-        if named(&others, words).is_some() || named(&old, words).is_some() {
+        if named(&others, words).is_some() {
+            continue;
+        }
+        if let Some((_, _, was)) = named(&old, words) {
+            // Taken out there: with what was written under it here, a word would go.
+            if was[1..] != lines[1..] {
+                return None;
+            }
             continue;
         }
         let after = ours[..at].iter().rev().find_map(|(w, _, _)| out.iter().position(|(o, _, _)| o == w)).map_or(0, |p| p + 1);
@@ -1104,6 +1128,32 @@ mod tests {
         }
         // Words changed on both sides are as before: the newer's, the other's said lost.
         assert_eq!(merge_notes("One", "Two", "Three", true), ("Two".into(), Lost::Theirs));
+    }
+
+    /// Words written under an item never go without a word: where one text can't hold both sides', one is said lost.
+    #[test]
+    fn words_under_an_item_never_go_unsaid() {
+        for (base, mine, theirs) in [
+            // One item added on both sides, each with its own line under it.
+            ("- [ ] Bread", "- [ ] Bread\n- [ ] Milk\n  2 litres", "- [ ] Bread\n- [ ] Milk\n  oat, not cow"),
+            // One taken out here, written under there.
+            ("- [ ] Call\n- [ ] Bread", "- [ ] Bread", "- [ ] Call\n  before noon\n- [ ] Bread"),
+            ("- [ ] Call\n  before noon\n- [ ] Bread", "- [ ] Bread", "- [ ] Call\n- [ ] Bread"),
+            // An item within another beside one added.
+            ("- [ ] A", "- [ ] A\n- [ ] B", "- [ ] A\n  - [ ] a1"),
+            ("- [ ] A", "- [ ] A\n- [ ] B", "- [ ] A\n- [ ] C\n  - [ ] c1"),
+        ] {
+            for (one, other) in [(mine, theirs), (theirs, mine)] {
+                assert_eq!(merge_notes(base, one, other, true), (one.to_string(), Lost::Theirs), "{base} | {one} | {other}");
+                assert_eq!(merge_notes(base, one, other, false), (other.to_string(), Lost::Mine), "{base} | {one} | {other}");
+            }
+        }
+        // A box ticked on one side, a line written under it on the other: both.
+        for newer in [true, false] {
+            let (merged, lost) = merge_notes("- [ ] Milk\n  2 litres\n- [ ] A", "- [x] Milk\n  2 litres\n- [ ] A\n- [ ] B", "- [ ] Milk\n  2 litres\n  oat\n- [ ] A\n- [ ] C", newer);
+            assert!(merged.contains("- [x] Milk\n  2 litres\n  oat\n") && merged.contains("- [ ] B") && merged.contains("- [ ] C"), "{merged}");
+            assert_eq!(lost, Lost::Nothing);
+        }
     }
 
     #[test]

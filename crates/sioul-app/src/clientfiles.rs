@@ -36,6 +36,8 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 static THROUGH_GATE: AtomicBool = AtomicBool::new(false);
 /// The day clients were last archived by themselves here (`archive_due`): once a day.
 static ARCHIVED_ON: std::sync::Mutex<Option<jiff::civil::Date>> = std::sync::Mutex::new(None);
+/// Since when parts of joined clients wait for an exchange that brings everything (`bring_due`).
+static BRING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 /// One pass at a time.
 static RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -55,9 +57,12 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
     let first = !STARTED.load(Ordering::SeqCst);
     let gate = outcome.client_files_held && !THROUGH_GATE.load(Ordering::SeqCst);
     let came = outcome.written.contains(sioul_sync::share::CLIENT_FILES_STORE) || outcome.written.contains(sioul_sync::share::CLIENTS);
-    if open && (first || gate || came) {
+    // Everything the others sent is here: what they took out too.
+    let whole = outcome.pending == 0 && outcome.waits.is_empty();
+    let late = whole && BRING_SINCE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some();
+    if open && (first || gate || came || late) {
         let (qt, shared, held) = (qt.clone(), Arc::clone(shared), outcome.client_files_held);
-        crate::spawn_named("clientfiles", move || pass(&qt, &shared, held));
+        crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, whole));
     } else if open && archives_today(&crate::backend::load_config()) {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
         crate::spawn_named("clientfiles", move || {
@@ -75,7 +80,7 @@ pub(crate) fn at_start(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let held = sioul_sync::share::client_files_held_in(&crate::share::memory_path(), &crate::share::here().id);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("clientfiles", move || pass(&qt, &shared, held));
+    crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, true));
 }
 
 /// Whether every device of the sharing holds clients' files (the gate), as this device's
@@ -86,7 +91,7 @@ pub(crate) fn gate_open() -> bool {
 
 /// One pass: clients erased elsewhere purged, the move, the links it hands
 /// back taken out of the events through the gate.
-fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool) {
+fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool, whole: bool) {
     let _one = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Ok(door) = door::opened() else { return };
     match sioul_core::clients::keep::apply_erased(door.as_ref()) {
@@ -98,6 +103,14 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool) {
             }
         }
         Err(e) => eprintln!("sioul: clients: a client erased elsewhere is not purged here yet: {e}"),
+    }
+    // What another device wrote on a client joined meanwhile, moved to the one it joined.
+    if bring_due(whole) {
+        match sioul_core::clients::keep::bring_late(door.as_ref()) {
+            Ok(0) => {}
+            Ok(n) => eprintln!("sioul: clients: {n} parts written on joined clients moved to the client kept"),
+            Err(e) => eprintln!("sioul: clients: parts written on a joined client wait to be moved: {e}"),
+        }
     }
     let config = crate::backend::load_config();
     let loaded = crate::work::loaded(shared);
@@ -124,6 +137,19 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool) {
         }
     }
     archive_due(qt, shared);
+}
+
+/// Whether the parts of joined clients are moved now: once an exchange left
+/// nothing waiting, so that a part taken out elsewhere is not taken for one
+/// written late; an hour later whatever still waits, since something may
+/// wait for long and what was written has to show.
+fn bring_due(whole: bool) -> bool {
+    let mut since = BRING_SINCE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if whole || since.get_or_insert_with(std::time::Instant::now).elapsed() >= std::time::Duration::from_secs(3600) {
+        *since = None;
+        return true;
+    }
+    false
 }
 
 /// Whether clients are archived by themselves, and were not yet today here.

@@ -97,6 +97,13 @@ fn answer(action: &str, args: &Value) -> String {
 }
 
 fn words(e: &Error) -> String {
+    // Why a capture is not taken up again: a sentence of its own.
+    match e {
+        Error::Refused(capture::NOT_ALL_HERE) => return tr().text("bookmarks-capture-not-all-here", None),
+        Error::Refused(capture::ON_ELSEWHERE) => return tr().text("bookmarks-capture-on-elsewhere", None),
+        Error::Refused(capture::UNREADABLE) => return tr().text("bookmarks-capture-unreadable", None),
+        _ => {}
+    }
     say(e.words(), &[("why", e.to_string())])
 }
 
@@ -601,7 +608,9 @@ pub(crate) fn start(bookmark: &str, how: &str, address: &str) -> String {
     let site = session.as_deref().and_then(|id| sites.iter().find(|s| s.id == id)).map(|s| s.name.clone()).unwrap_or_default();
     let engine = format!("Qt WebEngine {}", option_env!("QT_VERSION").unwrap_or("6"));
     match door().and_then(|door| capture::Run::start(door, bookmark, how, session.clone(), &engine)) {
-        Ok(run) => {
+        Ok(mut run) => {
+            // Its device not written: it is offered again an hour after its last page, as another device's.
+            let _ = run.made_on(&crate::supplies::device());
             let key = format!("{bookmark}/{}", run.record().id);
             RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(key.clone(), run);
             json(&json!({ "run": key, "problem": "", "signed": session.is_some(), "site": site }))
@@ -619,7 +628,7 @@ fn runs(key: &str) -> bool {
 /// offers to go on with: JSON {capture, page: the next one's number}; "{}" when there is none.
 pub(crate) fn left(bookmark: &str) -> String {
     let last = door().ok().and_then(|door| capture::find(door.as_ref(), bookmark, "last").ok()).map(|found| found.record);
-    match last.filter(|record| record.can_go_on() && !runs(&format!("{bookmark}/{}", record.id))) {
+    match last.filter(|record| record.can_go_on(&crate::supplies::device()) && !runs(&format!("{bookmark}/{}", record.id))) {
         Some(record) => json(&json!({ "capture": record.id, "page": record.pages.len() + 1 })),
         None => "{}".to_string(),
     }
@@ -636,7 +645,7 @@ pub(crate) fn resume(bookmark: &str, id: &str) -> String {
             return Err(Error::Refused("a capture under way"));
         }
         let session = capture::session_of(&sioul_core::sites::sites(&load_config()), &first);
-        capture::Run::resume(door, bookmark, id, session).map(|(run, next)| (run, next, first))
+        capture::Run::resume(door, bookmark, id, session, &crate::supplies::device()).map(|(run, next)| (run, next, first))
     });
     match outcome {
         Ok((run, None, _)) => json(&ended(run.record())),
@@ -728,7 +737,11 @@ pub(crate) fn capture_set(bookmark: &str, id: &str, what: &str) -> String {
         "agents-closed" => capture::set_agents(door.as_ref(), bookmark, id, false).map(|_| ()),
         "keep" => capture::set_keep(door.as_ref(), bookmark, id, true).map(|_| ()),
         "let-go" => capture::set_keep(door.as_ref(), bookmark, id, false).map(|_| ()),
-        "remove" => capture::remove(door.as_ref(), bookmark, id),
+        "remove" => {
+            // One under way ends there: it writes nothing more.
+            forget(&format!("{bookmark}/{id}"));
+            capture::remove(door.as_ref(), bookmark, id)
+        }
         _ => Err(Error::Refused("an action")),
     });
     outcome.err().map(|e| words(&e)).unwrap_or_default()

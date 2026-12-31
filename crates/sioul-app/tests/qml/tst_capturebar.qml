@@ -87,8 +87,20 @@ Item {
                 answer = mock.captureSet(a.bookmark, a.id, a.what)
             else if (action === "capture-drop")
                 mock.dropped = mock.dropped.concat([a.path])
-            Qt.callLater(() => mock.bookmarksAnswered(ticket, answer))
+            const say = () => mock.bookmarksAnswered(ticket, answer)
+            if (mock.late && action !== "capture-left")
+                mock.held.push(say)
+            else
+                Qt.callLater(say)
             return ticket
+        }
+        // Answers held back until asked for, in their order.
+        property bool late: false
+        property var held: []
+        function answerLate() {
+            for (const say of mock.held)
+                say()
+            mock.held = []
         }
         property var dropped: []
         // The last capture stopped before its end ({capture, page}); {} when none is.
@@ -171,6 +183,11 @@ Item {
             bar.loadStarted()
             if (view.hanging.indexOf(view.url) < 0)
                 loadTimer.restart()
+        }
+        function reload() {
+            view.loads = view.loads.concat(["reload " + view.url])
+            bar.loadStarted()
+            loadTimer.restart()
         }
         function save(path, format) {
             mock.archives[path] = view.url
@@ -356,7 +373,7 @@ Item {
             verify(!shown("captureLeft"))
         }
 
-        // The page shown is the next one already: saved as it is, no load waited for.
+        // The page shown is the next one already: loaded again, since it may not have loaded.
         function test_a_stopped_capture_goes_on_from_the_page_shown() {
             mock.walled = 99
             view.url = "https://list.example/?page=4"
@@ -368,7 +385,29 @@ Item {
             find("captureLeft").clicked()
             tryCompare(bar, "phase", "ended")
             compare(mock.calls, ["resume 20261203-194012", "page 4"])
-            compare(view.loads, [])
+            compare(view.loads, ["reload https://list.example/?page=4"])
+        }
+
+        // Another bookmark opened while the capture is being taken up: the bar follows the new one's
+        // capture, and the first one's run is ended.
+        function test_another_bookmark_opened_meanwhile() {
+            mock.walled = 99
+            mock.left = { capture: "20261203-194012", page: 3 }
+            bar.reset()
+            tryVerify(() => shown("captureLeft"))
+            mock.late = true
+            find("captureLeft").clicked()
+            compare(bar.phase, "starting")
+            bar.leave()
+            mock.left = {}
+            bar.reset()
+            find("captureOne").clicked()
+            mock.late = false
+            mock.answerLate()
+            tryCompare(bar, "phase", "ended")
+            verify(mock.calls.indexOf("end closed") > 0, mock.calls)
+            verify(!mock.calls.some(c => c === "page 3"), mock.calls)
+            compare(bar.how, "page")
         }
 
         // No page left: said as an end. Refused: said, and the bar is at rest.

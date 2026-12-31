@@ -106,8 +106,9 @@ Pane {
             mainButton.forceActiveFocus()
             if (foot.mainEnabled)
                 foot.accepted()
-            // The dialog still open, for what it says is wrong: the typing goes on where it was.
-            if (field && mainButton.visible && mainButton.activeFocus)
+            // The dialog still open, for what it says is wrong: the typing goes on where it was. The
+            // button may be off while it saves: the keyboard is then on nothing, or on the foot.
+            if (field && mainButton.visible && (foot.Window.activeFocusItem === null || foot.activeFocusInside))
                 field.forceActiveFocus()
         }
     }

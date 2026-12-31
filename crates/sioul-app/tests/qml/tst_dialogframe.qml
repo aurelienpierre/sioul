@@ -133,6 +133,8 @@ Item {
         property int saved: 0
         property int read: 0
         property var took: []
+        // Its button goes off while it saves.
+        property bool busyOnce: false
 
         parent: root
         anchors.centerIn: parent
@@ -179,6 +181,8 @@ Item {
             onAccepted: {
                 writing.saved += 1
                 writing.took = [writingNumber.value, writingLine.ended]
+                if (writing.busyOnce)
+                    writingFoot.mainEnabled = false
             }
         }
     }
@@ -206,6 +210,7 @@ Item {
             question.close()
             writing.close()
             writing.saved = 0
+            writing.busyOnce = false
             writing.read = 0
             writingFoot.finishes = true
             writingFoot.mainEnabled = true
@@ -248,6 +253,18 @@ Item {
             tryVerify(() => !writing.visible)
             keyClick(Qt.Key_Return, Qt.ControlModifier)
             compare(root.under, 1, "closed: the page's own again")
+        }
+
+        // Its button off while it saves: the typing goes on in its field once it is refused.
+        function test_a_button_off_while_saving_leaves_the_typing_where_it_was() {
+            writing.open()
+            tryVerify(() => writing.opened)
+            writing.busyOnce = true
+            writingPlain.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(writing.saved, 1)
+            verify(!writingFoot.mainEnabled)
+            verify(writingPlain.activeFocus)
         }
 
         // The value just typed is saved with the rest; one that stops the action stops the key too.

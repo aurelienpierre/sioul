@@ -168,6 +168,10 @@ Item {
     property var unsent: ({})
     // The files of a message your phone refused, by the conversation left before its answer.
     property var unsentFiles: ({})
+    // The files attached now are of a message that could not go: kept if the conversation is left.
+    property bool attachedUnsent: false
+    // An agent's draft is on its way into the box: nothing goes before it is there.
+    property bool taking: false
     // The words on their way to your phone (`sendingTo`).
     property string sendingWords: ""
 
@@ -350,8 +354,10 @@ Item {
         }
         page.openId = id
         page.reload()
-        if (files.length > 0)
+        if (files.length > 0) {
             page.makeAttached(files)
+            page.attachedUnsent = true
+        }
         list.currentIndex = listPlace.rows.findIndex(r => r.id === id)
         if (text)
             Qt.callLater(() => page.showText(text))
@@ -373,6 +379,9 @@ Item {
             return
         if (draft.text.trim() !== "")
             page.unsent = Object.assign({}, page.unsent, { [page.openId]: draft.text })
+        // The files of a message that could not go, as long as it has not gone.
+        if (page.attachedUnsent && page.attachSources.length > 0)
+            page.unsentFiles = Object.assign({}, page.unsentFiles, { [page.openId]: page.attachSources })
     }
 
     // Back to the list alone.
@@ -430,6 +439,7 @@ Item {
         page.attaching = false
         const had = page.attached.length > 0 || page.attachSources.length > 0
         page.attachSources = []
+        page.attachedUnsent = false
         page.attached = []
         page.attachSaid = []
         page.attachMax = 0
@@ -456,7 +466,7 @@ Item {
     // The words, and what is attached, to your phone: a text, or one multimedia message.
     // The box waits for the answer with its words: refused, they stay.
     function send() {
-        if (page.sendingTo !== "" || page.talk === null)
+        if (page.sendingTo !== "" || page.taking || page.talk === null)
             return
         const id = page.openId
         const words = draft.text
@@ -486,6 +496,8 @@ Item {
                 // Left and come back meanwhile: its files with it again.
                 page.makeAttached(sources)
             }
+            if (here && !answer.shared && page.attachSources.length > 0)
+                page.attachedUnsent = true
             page.reload()
             if (here)
                 Qt.callLater(() => thread.positionViewAtEnd())
@@ -521,8 +533,13 @@ Item {
             page.opener("sms:" + page.openId + "?body=" + encodeURIComponent(waiting[index].body || ""))
             return
         }
+        // A message on its way empties the box once gone.
+        if (page.sendingTo !== "" || page.taking)
+            return
         const id = page.openId
+        page.taking = true
         page.actOff("draft-use", { id: waiting[index].id }, answer => {
+            page.taking = false
             // After the words typed already, which stay.
             const typed = page.openId === id ? draft.text : page.unsent[id] || ""
             if (answer.body)
@@ -1376,6 +1393,7 @@ Item {
                         Button {
                             flat: true
                             text: page.sioul.text(page.onPhone ? "texts-use-in-app" : "texts-agent-draft-use")
+                            enabled: page.onPhone || (page.sendingTo === "" && !page.taking)
                             onClicked: page.useDraft(agentDraft.index)
                         }
                         Button {
@@ -1549,7 +1567,7 @@ Item {
                         id: sendButton
 
                         objectName: "textsSend"
-                        enabled: !page.attaching && page.sendingTo === "" && (draft.text.trim() !== "" || page.attached.length > 0) && page.counted.over !== true
+                        enabled: !page.attaching && page.sendingTo === "" && !page.taking && (draft.text.trim() !== "" || page.attached.length > 0) && page.counted.over !== true
                         text: page.sioul.text("texts-send")
                         icon.name: "document-send"
                         icon.color: page.theme.text

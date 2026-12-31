@@ -224,8 +224,14 @@ where
     let copies_of = |listed: &[(u32, String, String)], id: &str| listed.iter().filter(|(_, i, _)| i == id).map(|(uid, _, rev)| (*uid, rev.clone())).collect::<Vec<_>>();
     for (id, _) in &work.remove {
         let found = copies_of(&listed, id);
-        if let Err(e) = delete(session, &found.iter().map(|(uid, _)| *uid).collect::<Vec<_>>(), limits.uidplus).await {
-            return (done, Some(e));
+        match delete(session, &found.iter().map(|(uid, _)| *uid).collect::<Vec<_>>(), limits.uidplus).await {
+            Ok(_) => {}
+            // This copy stays there, and is taken out at a later round: the drafts to place go all the same.
+            Err(SyncError::Server(_)) => {
+                eprintln!("an account: a server refused to take a draft's copy out: asked again at the next round");
+                continue;
+            }
+            Err(e) => return (done, Some(e)),
         }
         listed.retain(|(uid, _, _)| !found.iter().any(|(gone, _)| gone == uid));
         done.removed.push(id.clone());
@@ -251,8 +257,13 @@ where
                 Ok(None) => {
                     // To be encrypted, and no certificate of yours here: no copy of this version,
                     // and none of an older one left in its place.
-                    if let Err(e) = delete(session, &found.iter().map(|(uid, _)| *uid).collect::<Vec<_>>(), limits.uidplus).await {
-                        return (done, Some(e));
+                    match delete(session, &found.iter().map(|(uid, _)| *uid).collect::<Vec<_>>(), limits.uidplus).await {
+                        Ok(_) => {}
+                        Err(SyncError::Server(words)) => {
+                            done.failed.push((draft.id.clone(), rev.clone(), words));
+                            continue;
+                        }
+                        Err(e) => return (done, Some(e)),
                     }
                     done.withheld.push(draft.id.clone());
                     done.placed.push((draft.id.clone(), rev.clone(), None));
@@ -293,8 +304,14 @@ where
         }
         // Only what was read back with both marks goes: never a message that is not one of Sioul's copies.
         let others: Vec<u32> = found.iter().map(|(uid, _)| *uid).filter(|uid| Some(*uid) != kept).collect();
-        if let Err(e) = delete(session, &others, limits.uidplus).await {
-            return (done, Some(e));
+        match delete(session, &others, limits.uidplus).await {
+            Ok(_) => {}
+            // The new version is there, an older one beside it: both looked at again at the next round.
+            Err(SyncError::Server(words)) => {
+                done.failed.push((draft.id.clone(), rev.clone(), words));
+                continue;
+            }
+            Err(e) => return (done, Some(e)),
         }
         listed.retain(|(uid, _, _)| !others.contains(uid));
         done.placed.push((draft.id.clone(), rev.clone(), placed));
@@ -449,6 +466,8 @@ mod tests {
         stuck: bool,
         /// APPEND refused with this alone, no words (`NO [TRYCREATE]`, `NO`).
         bare: Option<&'static str>,
+        /// UID STORE answers NO: nothing can be deleted.
+        kept_for_good: bool,
     }
 
     type Folder = Arc<Mutex<Server>>;
@@ -523,6 +542,8 @@ mod tests {
                     server.kept.push(Kept { uid, flags, raw });
                     if server.no_appenduid { format!("{tag} OK Appended\r\n") } else { format!("{tag} OK [APPENDUID 7 {uid}] Appended\r\n") }
                 }
+            } else if upper.starts_with("UID STORE") && folder.lock().unwrap().kept_for_good {
+                format!("{tag} NO Not permitted\r\n")
             } else if upper.starts_with("UID STORE") {
                 let set = uids(2);
                 for m in folder.lock().unwrap().kept.iter_mut().filter(|m| set.contains(&m.uid)) {
@@ -807,6 +828,31 @@ mod tests {
         assert_eq!(done.placed.len(), 2, "{done:?}");
         assert_eq!(marks(&folder).len(), 2);
         first.discard();
+        second.discard();
+        round_on(&folder, &account);
+    }
+
+    /// A server that refuses to take a copy out: the drafts to place go all the same, and that copy
+    /// is taken out once the server lets it.
+    #[test]
+    fn a_refused_deletion_holds_no_other_draft_back() {
+        let account = account("undeletable");
+        let folder: Folder = Arc::new(Mutex::new(Server::default()));
+        let first = Draft { subject: "One".into(), body: "First.".into(), ..Draft::new(&account.id) };
+        first.save().unwrap();
+        round_on(&folder, &account);
+        assert_eq!(marks(&folder).len(), 1);
+        first.discard();
+        folder.lock().unwrap().kept_for_good = true;
+        let second = Draft { subject: "Two".into(), body: "Second.".into(), ..Draft::new(&account.id) };
+        second.save().unwrap();
+        let (done, _, _) = round_on(&folder, &account);
+        assert_eq!((done.placed.len(), done.removed.len()), (1, 0), "{done:?}");
+        assert_eq!(marks(&folder).len(), 2);
+        folder.lock().unwrap().kept_for_good = false;
+        let (done, _, _) = round_on(&folder, &account);
+        assert_eq!(done.removed, [first.id.clone()]);
+        assert_eq!(marks(&folder).iter().map(|(id, _)| id.clone()).collect::<Vec<_>>(), [second.id.clone()]);
         second.discard();
         round_on(&folder, &account);
     }

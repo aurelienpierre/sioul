@@ -743,13 +743,44 @@ impl Letters {
             return Ok(Vec::new());
         }
         crate::files::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
-        let extension = from.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
         let base = if self.filed(letter) {
             from.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
         } else {
             let sender: String = crate::projects::new_id(&letter.reading.sender, &[]);
             format!("{day} {sender} {}", letter.reading.kind.id())
         };
+        let moves = self.moved_as(letter, from, &target_dir, base)?;
+        letter.state = state;
+        Ok(moves)
+    }
+
+    /// A written draft's files named `base` (" 2" when taken) where they are, and the list written
+    /// at once: when it can't be, the names it holds are put back. Whether they changed name.
+    pub fn name_draft(&mut self, id: &str, base: &str) -> Result<bool, String> {
+        let Some(was) = self.get(id).cloned() else { return Ok(false) };
+        let mut letter = was.clone();
+        let from = self.file_path(&letter);
+        let now = from.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let numbered = now.strip_prefix(base).is_some_and(|rest| rest.is_empty() || rest.strip_prefix(' ').is_some_and(|n| n.parse::<u32>().is_ok()));
+        if letter.linked || letter.markdown.is_empty() || letter.state != State::Draft || numbered || !self.filed(&letter) {
+            return Ok(false);
+        }
+        let Some(dir) = from.parent().map(Path::to_path_buf) else { return Ok(false) };
+        let moves = self.moved_as(&mut letter, from, &dir, base.to_string())?;
+        self.put(letter);
+        if let Err(e) = self.save() {
+            self.put(was);
+            for (from, to) in moves.iter().rev() {
+                let _ = crate::filelock::move_whole(to, from);
+            }
+            return Err(e);
+        }
+        Ok(true)
+    }
+
+    /// A letter's file and those beside it moved into `target_dir` as `base`, " 2" added when taken.
+    fn moved_as(&self, letter: &mut Letter, from: PathBuf, target_dir: &Path, base: String) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+        let extension = from.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
         // Its siblings (a written letter's `x.md`, its signature `x.pdf.sig`) go with it, renamed alike.
         // Taken only from a scan filed already: a source elsewhere (Downloads) keeps its neighbours.
         let siblings = if self.filed(letter) { siblings_of(&from) } else { Vec::new() };
@@ -766,7 +797,6 @@ impl Letters {
                 letter.markdown = self.docs.named(to);
             }
         }
-        letter.state = state;
         letter.file = self.docs.named(&target);
         Ok(moves)
     }

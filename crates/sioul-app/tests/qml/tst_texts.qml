@@ -666,6 +666,61 @@ Item {
             page.select("+33199001234")
         }
 
+        // The files of a message refused wait in its conversation, however often it is left; files only
+        // attached are let go.
+        function test_the_files_of_a_refused_message_wait_in_their_conversation() {
+            const asked = []
+            mock.actOff = (token, act, json) => {
+                if (JSON.parse(json).verb === "send-mms")
+                    asked.push(token)
+            }
+            try {
+                page.attachFiles(["file:///stand-in/a.mp4"])
+                made(mock.attachAsked[mock.attachAsked.length - 1].round, [medium(1)])
+                page.send()
+                mock.actedOff(asked[0], JSON.stringify({ said: "Not sent.", shared: false }))
+                verify(page.attachSources.length === 1 && page.attachedUnsent)
+                for (let i = 0; i < 2; ++i) {
+                    page.select("+33199001235")
+                    compare(page.attachSources.length, 0)
+                    page.select("+33199001234")
+                    compare(page.attachSources.length, 1, "back " + i)
+                }
+                page.clearAttached()
+                page.select("+33199001235")
+                page.select("+33199001234")
+                compare(page.attachSources.length, 0)
+            } finally {
+                mock.actOff = undefined
+                page.clearAttached()
+            }
+        }
+
+        // An agent's draft on its way into the box: nothing goes meanwhile, nor is one taken during a sending.
+        function test_a_draft_taken_in_and_a_sending_wait_for_each_other() {
+            const asked = []
+            mock.agentDrafts = [{ id: "d1", body: "Yes, Thursday works." }]
+            page.reload()
+            tryVerify(() => page.talk !== null && (page.talk.drafts || []).length === 1, 3000)
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, verb: JSON.parse(json).verb })
+            try {
+                const box = findChild(page, "textsDraft")
+                box.text = "On arrive."
+                page.useDraft(0)
+                compare(asked.length, 1)
+                page.send()
+                compare(asked.length, 1, "nothing goes before the draft is in")
+                mock.actedOff(asked[0].token, JSON.stringify({ said: "", shared: false }))
+                page.send()
+                compare(asked.length, 2)
+                page.useDraft(0)
+                compare(asked.length, 2, "no draft is taken while a text goes")
+                mock.actedOff(asked[1].token, JSON.stringify({ said: "", shared: true }))
+            } finally {
+                mock.actOff = undefined
+            }
+        }
+
         // Left and come back before the answer: the words are there still, refused or not.
         function test_a_text_left_and_come_back_before_its_answer() {
             const asked = []

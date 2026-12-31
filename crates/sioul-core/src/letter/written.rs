@@ -229,9 +229,43 @@ pub fn create(all: &mut Letters, mut header: Header, body: &str, folder: &str, c
     let md = dir.join(format!("{stem}.md"));
     let pdf = dir.join(format!("{stem}.pdf"));
     let mut letter = Letter { id: header.id.clone(), file: all.docs.named(&pdf), markdown: all.docs.named(&md), state: State::Draft, status: "new".into(), received: Some(context.today), ..Letter::default() };
-    let rendered = write_both(all, &mut letter, &header, body, context)?;
+    let rendered = match write_both(all, &mut letter, &header, body, context) {
+        Ok(rendered) => rendered,
+        Err(e) => {
+            // No list names them: written again beside them at each try, they would pile up.
+            for path in [&md, &pdf] {
+                let _ = crate::files::remove_file(path);
+            }
+            return Err(e);
+        }
+    };
     all.put(letter.clone());
     Ok((letter, rendered))
+}
+
+/// The files of a letter just made (`create`) whose entry could not be written in the letters' list
+/// taken out; nothing when the list names it after all, or can't be read.
+pub fn unmake(places: &crate::storage::Places, made: &Letter) {
+    if !Letters::load_at(places).is_ok_and(|all| all.get(&made.id).is_none()) {
+        return;
+    }
+    for file in [&made.markdown, &made.file] {
+        let _ = crate::files::remove_file(places.letters.path_of(file));
+    }
+}
+
+/// A draft's files named by its day and its recipient as they are now
+/// (`file_stem`): one written by itself while its recipient was being typed
+/// has the name of half a word. The letter, and whether its files changed name.
+pub fn name_after(all: &mut Letters, id: &str, context: &Context) -> Result<(Letter, bool), String> {
+    let letter = all.get(id).cloned().ok_or_else(|| format!("No letter has the id {id}."))?;
+    if letter.state != State::Draft || letter.markdown.is_empty() {
+        return Ok((letter, false));
+    }
+    let (header, _) = read(all, &letter)?;
+    let stem = super::file_stem(&header, super::date_of(&header, context.today).0);
+    let named = all.name_draft(id, &stem)?;
+    Ok((all.get(id).cloned().unwrap_or(letter), named))
 }
 
 /// A draft's source written anew (the window's or an agent's change), and rendered.

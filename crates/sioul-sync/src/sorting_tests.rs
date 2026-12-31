@@ -316,6 +316,19 @@ fn the_sorter_sorts_what_lies_above_its_mark() {
     assert_eq!(looked(&[]).files, vec![mail(5, false), mail(8, false), mail(9, false)]);
 }
 
+/// A message the server gave late, under this device's own mark: sorted all the same, once it
+/// comes; not when another device's mark says that one was judged there.
+#[test]
+fn a_message_given_late_is_sorted_all_the_same() {
+    let now = 1_800_000_000;
+    let inbox = [mail(101, false), mail(102, false), mail(103, false)];
+    let d = decided(&[], PHONE, Some((7, 103)), &inbox, &[mail(102, false)]);
+    assert_eq!((d.files, d.mark), (vec![mail(102, false)], Some((7, 103))));
+    let lapsed = Claim { until: now - 1, ..claim_of(PHONE, true, &["home"], &[("home", (7, 103))], now) };
+    let d = decided(std::slice::from_ref(&lapsed), DESK, Some((7, 103)), &inbox, &[mail(102, false)]);
+    assert!(d.sorts && d.files.is_empty());
+}
+
 /// A takeover starts where the last sorter stopped (the review's S2): the
 /// phone said it sorted up to 6; the desk, taking over, sorts 7 and 8, never
 /// what the phone judged. Its own older mark does not pull it back. Not

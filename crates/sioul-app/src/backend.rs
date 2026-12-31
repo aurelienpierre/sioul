@@ -2615,6 +2615,10 @@ pub mod qobject {
         #[qinvokable]
         fn letter_save(self: Pin<&mut Sioul>, id: &QString, source: &QString, folder: &QString) -> QString;
 
+        /// A draft's files named after its recipient (`writing::name_after`); its PDF, "" when that could not be.
+        #[qinvokable]
+        fn letter_name_after(self: Pin<&mut Sioul>, id: &QString) -> QString;
+
         /// "Mark as sent": the day, how it went, its tracking number (`writing::mark_sent`); what went wrong, else "".
         #[qinvokable]
         fn letter_mark_sent(self: Pin<&mut Sioul>, id: &QString, day: &QString, how: &QString, tracking: &QString) -> QString;
@@ -11365,6 +11369,10 @@ impl qobject::Sioul {
 
     fn letter_save(self: Pin<&mut Self>, id: &QString, source: &QString, folder: &QString) -> QString {
         QString::from(&crate::writing::save(&id.to_string(), &source.to_string(), &folder.to_string()))
+    }
+
+    fn letter_name_after(self: Pin<&mut Self>, id: &QString) -> QString {
+        QString::from(&crate::writing::name_after(&id.to_string()))
     }
 
     fn letter_mark_sent(self: Pin<&mut Self>, id: &QString, day: &QString, how: &QString, tracking: &QString) -> QString {

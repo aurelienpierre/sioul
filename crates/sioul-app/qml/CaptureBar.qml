@@ -89,6 +89,8 @@ Rectangle {
     // A whole website's page whose load has not ended after this long is skipped
     // (a long poll, a stalled resource held the run for ever: review of 8 December 2026, M-C3).
     property int loadLimitMs: 60000
+    // The runs asked of Rust so far (`open`): the answer to the last one alone is followed.
+    property int opening: 0
     // A whole website's first address: the view goes to no other host while it runs (`navigationRefused`).
     property string siteAddress: ""
     // The load stopped by the limit: its stop is the skip already asked, not another.
@@ -108,8 +110,25 @@ Rectangle {
             bar.waiting[ticket] = then
     }
 
+    // A run asked of Rust, "capture-start" or "capture-resume"; `then(answer)` for the one asked last
+    // alone. One no longer waited for (another bookmark opened meanwhile) is ended at once, so that
+    // it can go on later.
+    function open(action, args, then) {
+        bar.opening += 1
+        const round = bar.opening
+        bar.phase = "starting"
+        bar.call(action, args, answer => {
+            const opened = JSON.parse(answer)
+            if (round === bar.opening && bar.phase === "starting")
+                then(opened)
+            else if (opened.run)
+                bar.call("capture-end", { run: opened.run, by: "closed" }, null)
+        })
+    }
+
     // Back at rest, for another bookmark: an answer still coming for the capture before is let go.
     function reset() {
+        bar.opening += 1
         bar.ending = ""
         bar.phase = "rest"
         bar.problem = ""
@@ -133,11 +152,7 @@ Rectangle {
     function goOnFromLeft() {
         if (bar.busy || bar.phase === "starting" || bar.phase === "ending" || bar.view === null || bar.bookmark === null || bar.leftOver === null)
             return
-        bar.phase = "starting"
-        bar.call("capture-resume", { bookmark: bar.bookmark.id, capture: bar.leftOver.capture }, answer => {
-            if (bar.phase !== "starting")
-                return
-            const taken = JSON.parse(answer)
+        bar.open("capture-resume", { bookmark: bar.bookmark.id, capture: bar.leftOver.capture }, taken => {
             if (taken.step === "ended") {
                 bar.over(taken)
                 return
@@ -149,12 +164,9 @@ Rectangle {
             }
             bar.siteAddress = taken.address
             bar.begin(taken.run, taken.how, taken.pages)
-            if (String(bar.view.url) === taken.next)
-                settle.restart()
-            else {
-                pace.next = taken.next
-                pace.restart()
-            }
+            // Loaded even when the view is at it: what it shows may be the browser's own page, that it did not load.
+            pace.next = taken.next
+            pace.restart()
         })
     }
 
@@ -180,12 +192,8 @@ Rectangle {
     function start(how) {
         if (bar.busy || bar.phase === "starting" || bar.phase === "ending" || bar.view === null || bar.bookmark === null)
             return
-        bar.phase = "starting"
         bar.siteAddress = String(bar.view.url)
-        bar.call("capture-start", { bookmark: bar.bookmark.id, how: how, address: String(bar.view.url) }, answer => {
-            if (bar.phase !== "starting")
-                return
-            const started = JSON.parse(answer)
+        bar.open("capture-start", { bookmark: bar.bookmark.id, how: how, address: String(bar.view.url) }, started => {
             if (started.problem !== "") {
                 bar.phase = "rest"
                 bar.problem = started.problem
@@ -386,6 +394,7 @@ Rectangle {
 
     // The view leaves (closed, another bookmark): a capture under way ends there, its pages kept.
     function leave() {
+        bar.opening += 1
         if (bar.busy)
             bar.finish("closed")
     }
@@ -403,7 +412,13 @@ Rectangle {
 
         interval: bar.paceMs
         onTriggered: {
-            if (bar.phase === "running" && bar.view !== null)
+            if (bar.phase !== "running" || bar.view === null)
+                return
+            // The same address, or one that differs after its # alone, would load nothing.
+            const bare = address => String(address).split("#")[0]
+            if (bare(bar.view.url) === bare(pace.next))
+                bar.view.reload()
+            else
                 bar.view.url = pace.next
         }
     }

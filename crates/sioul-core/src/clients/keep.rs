@@ -177,17 +177,17 @@ pub fn stays(client: &Client, index: &Index) -> Stays {
 /// professional's file (`Error::KeptUntil`).
 pub fn erase(door: &dyn Door, id: &str, settings: &Settings, index: &Index, today: Date, profiles: Option<&std::path::Path>) -> Result<Erased, Error> {
     let client = record::read(door, id)?.ok_or(Error::NotFound)?;
+    // Those joined into it through another too: each has a record of its own.
+    let joined = record::joined_into(door, id)?;
+    let all: Vec<&Client> = std::iter::once(&client).chain(joined.iter()).collect();
     let p = &settings.protect;
     if p.health_profession() && p.kept_years > 0
-        && let Some(end) = index.facts(id, today).last.and_then(|l| years_after(l, p.kept_years))
+        && let Some(end) = last_said(door, &all, index, today)?.and_then(|l| years_after(l, p.kept_years))
         && end > today
-        && file::has_file(door, id)?
     {
         return Err(Error::KeptUntil(end));
     }
     let stays = stays(&client, index);
-    let joined: Vec<Client> = record::every(door)?.items.into_iter().filter(|c| c.joined == id).collect();
-    let all: Vec<&Client> = std::iter::once(&client).chain(joined.iter()).collect();
     // The marks first: an erase cut half way is finished by `apply_erased`, here and on every device.
     for c in &all {
         door.write(&erased_path(&c.id), format!("day = \"{today}\"\n").as_bytes(), super::door::Expect::Any)?;
@@ -254,7 +254,8 @@ pub fn apply_erased(door: &dyn Door) -> Result<Vec<String>, Error> {
     let mut purged = Vec::new();
     for id in erased {
         let folder = record::folder(&id);
-        let back = !door.list(&folder)?.is_empty() || !door.folders(&folder)?.is_empty();
+        // A copy a sharing kept beside a part is one of its files too, though no list names it.
+        let back = !door.list(&folder)?.is_empty() || !door.folders(&folder)?.is_empty() || !door.copies(&folder)?.is_empty();
         if back || !here.purged.contains_key(&id) {
             door.purge_under(&folder)?;
             purged.push(id);
@@ -411,30 +412,6 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     let (keep, other) = if a < b { (a, b) } else { (b, a) };
     let from = record::read(door, other)?.ok_or(Error::NotFound)?;
     let into = record::read(door, keep)?.ok_or(Error::NotFound)?;
-    let (src, dst) = (record::folder(other), record::folder(keep));
-    for path in files_of(door, other)? {
-        let rest = &path[src.len()..];
-        if rest == "/client.toml" || rest.starts_with("/ties/") || rest == "/rows.toml" {
-            continue;
-        }
-        let target = format!("{dst}{rest}");
-        if rest == "/description.md" {
-            let theirs = door.read_text(&path)?.map(|(t, _)| t).unwrap_or_default();
-            door.update(&target, &mut |now| {
-                let mine = now.map(|b| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
-                if mine.contains(theirs.trim()) {
-                    return Ok(None);
-                }
-                Ok(Some(if mine.trim().is_empty() { theirs.clone() } else { format!("{}\n\n---\n\n{theirs}", mine.trim_end()) }.into_bytes()))
-            })?;
-        } else if door.read(&target)?.is_none()
-            && let Some(opened) = door.read(&path)?
-        {
-            door.write(&target, &opened.bytes, super::door::Expect::Absent)?;
-        }
-    }
-    super::ties::move_ties(door, other, keep)?;
-    file::rebuild_rows(door, keep)?;
     let fill = |mine: &str, theirs: &str| (mine.trim().is_empty() && !theirs.trim().is_empty()).then(|| theirs.to_string());
     let agreed = match (into.agreed, from.agreed) {
         (Some(x), Some(y)) => Some(Some(x.min(y))),
@@ -464,16 +441,120 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     for joined in record::every(door)?.items.iter().filter(|c| c.joined == other) {
         record::change(door, &joined.id, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
     }
-    // Removed, never purged: a device that has not joined yet may have
-    // changed one of them, and its earlier versions stay to go back to (the
-    // second review, D); an erase purges joined folders whole.
+    // The one kept stays put away only when both were: an active client never leaves the lists by a join.
+    if into.archived.is_some() && from.archived.is_none() {
+        record::archive(door, keep, None)?;
+    }
+    // Redirected first: a join cut half way is finished by the next pass (`bring_late`).
+    record::change(door, other, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
+    bring(door, other, keep)?;
+    record::read(door, keep)?.ok_or(Error::NotFound)
+}
+
+/// The parts of client `other`, joined into `keep`, moved there, each taken
+/// out once it stands there. **Nothing written is passed over**: the
+/// description goes below the one there, a part that stands there with other
+/// words is kept beside it as another device's version is (`super::copies`),
+/// copies kept beside `other`'s parts come too. A part that does not open
+/// stays where it is, for a later pass. Removed, never purged: a device that
+/// has not joined yet may have changed one of them, and its earlier versions
+/// stay to go back to; an erase purges joined folders whole. How many moved.
+fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
+    let (src, dst) = (record::folder(other), record::folder(keep));
+    let mut moved = 0;
     for path in files_of(door, other)? {
-        if !path.ends_with("/client.toml") {
-            door.remove(&path)?;
+        let rest = &path[src.len()..];
+        if rest == "/client.toml" || rest.starts_with("/ties/") || rest == "/rows.toml" {
+            continue;
+        }
+        let bytes = match door.read(&path) {
+            Ok(Some(opened)) => opened.bytes,
+            Ok(None) | Err(Error::Damaged(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        let target = format!("{dst}{rest}");
+        if rest == "/description.md" {
+            let theirs = String::from_utf8_lossy(&bytes).to_string();
+            door.update(&target, &mut |now| {
+                let mine = now.map(|b| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
+                if mine.contains(theirs.trim()) {
+                    return Ok(None);
+                }
+                Ok(Some(if mine.trim().is_empty() { theirs.clone() } else { format!("{}\n\n---\n\n{theirs}", mine.trim_end()) }.into_bytes()))
+            })?;
+        } else {
+            match door.write(&target, &bytes, super::door::Expect::Absent) {
+                Ok(_) => {}
+                Err(Error::Changed) => {
+                    let same = match door.read(&target) {
+                        Ok(there) => there.is_some_and(|o| o.bytes == bytes),
+                        Err(Error::Damaged(_)) => false,
+                        Err(e) => return Err(e),
+                    };
+                    // A text read again from its attachment is a list's kind: made again, nobody's words.
+                    if !same && !rest.ends_with(".text") && !super::copies::keep_beside(door, &target, None, &bytes)? {
+                        continue;
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        door.remove(&path)?;
+        moved += 1;
+    }
+    for copy in door.copies(&src)? {
+        let Some((main, when)) = super::copies::original(&copy) else { continue };
+        let Some(bytes) = door.read_copy(&copy)? else { continue };
+        let target = format!("{dst}{}", &main[src.len()..]);
+        if super::copies::keep_beside(door, &target, Some(&when), &bytes)? {
+            door.remove_copy(&copy)?;
+            moved += 1;
         }
     }
-    record::change(door, other, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
-    record::read(door, keep)?.ok_or(Error::NotFound)
+    moved += super::ties::move_ties(door, other, keep)?;
+    if moved > 0 {
+        file::rebuild_rows(door, keep)?;
+    }
+    door.remove(&file::rows_path(other))?;
+    Ok(moved)
+}
+
+/// What another device wrote on a client joined meanwhile (Same as…), moved
+/// to the client it joined, through every join between (`bring`): a note
+/// written there before the join was known would else lie where no page, no
+/// search and no export looks. How many parts moved.
+pub fn bring_late(door: &dyn Door) -> Result<usize, Error> {
+    let mut moved = 0;
+    for client in record::every(door)?.items.into_iter().filter(|c| !c.joined.is_empty()) {
+        let end = match record::find(door, &client.id) {
+            Ok(Some(end)) if end.id != client.id => end.id,
+            Ok(_) | Err(Error::Damaged(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        if files_of(door, &client.id)?.len() > 1 || !door.copies(&record::folder(&client.id))?.is_empty() {
+            moved += bring(door, &client.id, &end)?;
+        }
+    }
+    if moved > 0 {
+        crate::changes::said(crate::changes::Kind::Clients);
+    }
+    Ok(moved)
+}
+
+/// The last day a file says something of client `id`: its last contact, or a
+/// note or an attachment made since. One with a file that no date tells: the
+/// day it was put away, else today. None without a file.
+fn last_said(door: &dyn Door, all: &[&Client], index: &Index, today: Date) -> Result<Option<Date>, Error> {
+    let (mut held, mut unread) = (false, false);
+    let mut last: Option<Date> = None;
+    for c in all {
+        held |= file::has_file(door, &c.id)?;
+        let (notes, files) = (file::notes(door, &c.id)?, file::attachments(door, &c.id)?);
+        unread |= notes.damaged + files.damaged > 0;
+        let made = notes.items.iter().map(|n| n.made.as_str()).chain(files.items.iter().map(|a| a.made.as_str())).filter_map(|m| m.get(..10)?.parse::<Date>().ok()).filter(|d| *d <= today);
+        last = last.max(made.max()).max(index.facts(&c.id, today).last);
+    }
+    Ok(held.then(|| if unread { today } else { last.or_else(|| all.iter().find_map(|c| c.archived)).unwrap_or(today) }))
 }
 
 #[cfg(test)]
@@ -627,5 +708,92 @@ mod tests {
         let t = ties::ties_of(&here, &kept.id).unwrap().items;
         assert_eq!(t[0].at, crate::clients::address::row_uri(&kept.id, "treatment", &row.id));
         assert!(ties::ties_of(&here, other).unwrap().items.is_empty());
+    }
+
+    /// What another device wrote on a client joined meanwhile comes to the one kept, through
+    /// every join between, and nothing written is passed over.
+    #[test]
+    fn what_was_written_on_a_joined_client_comes_to_the_one_kept() {
+        let door = Memory::new();
+        let s = settings();
+        let mut ids: Vec<String> = (0..3).map(|n| record::make(&door, &format!("Client {n}"), &[], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        let [w, x, y] = [&ids[0], &ids[1], &ids[2]];
+        let write = |on: &str, text: &str| file::write_note(&door, on, &file::Note { text: text.into(), ..Default::default() }, &s).unwrap();
+        let first = write(y, "As it was.");
+        file::write_description(&door, y, "Of the phone.", None, &s).unwrap();
+        same_as(&door, x, y).unwrap();
+        assert_eq!(file::note(&door, x, &first.id).unwrap().unwrap().text, "As it was.");
+        same_as(&door, w, x).unwrap();
+        assert_eq!(bring_late(&door).unwrap(), 0, "nothing came late");
+        // Another device, which knew of neither join, sends what it wrote on Y.
+        let put = |path: String, text: &str| door.write(&path, text.as_bytes(), crate::clients::door::Expect::Any).unwrap();
+        put(file::note_path(y, &first.id), &file::note_text(&file::Note { text: "Changed on the other device.".into(), ..first.clone() }));
+        put(file::note_path(y, "n-new"), &file::note_text(&file::Note { text: "Written on the other device.".into(), ..Default::default() }));
+        put(file::description_path(y), "Of the phone, longer.");
+        door.write_copy(&format!("{}/notes/n-new (conflict 2026-10-05 16.05).md", record::folder(y)), b"a third version").unwrap();
+        ties::tie(&door, &Address::Client { id: y.clone() }, "sioul:event/e-9", &Said::default()).unwrap();
+        // Until its other parts are read, one that does not open stays where it is.
+        put(file::note_path(y, "n-bad"), "x");
+        door.damage(&file::note_path(y, "n-bad"));
+        bring_late(&door).unwrap();
+        assert_eq!(file::note(&door, w, &first.id).unwrap().unwrap().text, "As it was.");
+        assert_eq!(file::note(&door, w, "n-new").unwrap().unwrap().text, "Written on the other device.");
+        let copies = door.copies(&record::folder(w)).unwrap();
+        let held: Vec<String> = copies.iter().map(|c| String::from_utf8(door.read_copy(c).unwrap().unwrap()).unwrap()).collect();
+        assert_eq!(held.len(), 2, "{copies:?}");
+        assert!(held.iter().any(|t| t.contains("Changed on the other device.")) && held.iter().any(|t| t == "a third version"));
+        let text = file::description(&door, w).unwrap().unwrap().text;
+        assert!(text.contains("Of the phone, longer."), "{text}");
+        assert!(ties::ties_of(&door, w).unwrap().items.iter().any(|t| t.other == "sioul:event/e-9"));
+        assert_eq!(file::notes(&door, y).unwrap().damaged, 1, "still there");
+        assert!(door.copies(&record::folder(y)).unwrap().is_empty());
+        // The same change met twice is kept once.
+        put(file::note_path(y, &first.id), &file::note_text(&file::Note { text: "Changed on the other device.".into(), ..first.clone() }));
+        bring_late(&door).unwrap();
+        assert_eq!(door.copies(&record::folder(w)).unwrap(), copies);
+        // A form still open on Y writes where Y is now; a note read before the join is never written over blindly.
+        let late = write(y, "From a form left open.");
+        assert_eq!(file::note(&door, w, &late.id).unwrap().unwrap().text, "From a form left open.");
+        assert_eq!(file::write_note(&door, y, &first, &s), Err(Error::Changed));
+        // Erased: each of the three, whatever the join that led there; a copy that comes late too.
+        let index = ties::Index::build(&door, &[], &Sources::default());
+        let today = jiff::Zoned::now().date();
+        erase(&door, w, &s, &index, today, None).unwrap();
+        apply_erased(&door).unwrap();
+        assert!(ids.iter().all(|id| !door.paths().iter().any(|p| p.starts_with(&record::folder(id)))), "{:?}", door.paths());
+        door.write_copy(&format!("{}/notes/n-new (conflict 2026-10-06 09.00).md", record::folder(x)), b"late").unwrap();
+        assert_eq!(apply_erased(&door).unwrap(), vec![x.clone()]);
+        assert!(door.copies(&record::folder(x)).unwrap().is_empty());
+    }
+
+    /// An active client joined with one put away stays in the lists.
+    #[test]
+    fn a_join_never_puts_an_active_client_away() {
+        let door = Memory::new();
+        let mut ids: Vec<String> = (0..2).map(|_| record::make(&door, "A", &[], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        archive(&door, &ids[0], Some("2026-01-05".parse().unwrap())).unwrap();
+        let kept = same_as(&door, &ids[0], &ids[1]).unwrap();
+        assert_eq!((kept.id.as_str(), kept.archived), (ids[0].as_str(), None));
+    }
+
+    /// A health professional's file that no appointment dates is kept from its notes' day, else from today.
+    #[test]
+    fn a_file_no_appointment_dates_is_kept_its_years() {
+        let door = Memory::new();
+        let mut s = settings();
+        s.protect.health_profession = "yes".into();
+        s.protect.kept_years = 20;
+        let index = ties::Index::build(&door, &[], &Sources::default());
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &[], Billing::default()).unwrap();
+        file::write_note(&door, &c.id, &file::Note { text: "x".into(), made: "2020-03-01T10:00:00Z".into(), ..Default::default() }, &s).unwrap();
+        assert_eq!(erase(&door, &c.id, &s, &index, today, None), Err(Error::KeptUntil("2040-03-01".parse().unwrap())));
+        let d = record::make(&door, "B", &[], Billing::default()).unwrap();
+        file::write_description(&door, &d.id, "x", None, &s).unwrap();
+        assert_eq!(erase(&door, &d.id, &s, &index, today, None), Err(Error::KeptUntil(years_after(today, 20).unwrap())));
+        let none = record::make(&door, "C", &[], Billing::default()).unwrap();
+        assert!(erase(&door, &none.id, &s, &index, today, None).is_ok(), "no file, nothing to keep");
     }
 }

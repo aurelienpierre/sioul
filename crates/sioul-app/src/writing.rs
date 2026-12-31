@@ -366,7 +366,7 @@ pub(crate) fn open(id: &str) -> String {
 
 /// A draft saved: its source written and its PDF rendered beside it
 /// (`written::save`); a new one (`id` empty) made under draft/ in `folder`.
-/// Returns `{id, pdf, error}`.
+/// Returns `{id, pdf, error, unread}`, `unread` when it is the header, typed as text, that does not read.
 pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
     let result = (|| {
         let (h, body) = match letter::header::parse(source) {
@@ -377,7 +377,20 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
         let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
         let profile = sioul_core::persons::here();
         let ctx = context(&profile);
-        let (letter, _) = Letters::try_change_at(&places, |all| if id.is_empty() { written::create(all, h.clone(), &body, folder, &ctx) } else { written::save(all, id, &h, &body, &ctx) })?;
+        let mut made = None;
+        let (letter, _) = Letters::try_change_at(&places, |all| {
+            if !id.is_empty() {
+                return written::save(all, id, &h, &body, &ctx);
+            }
+            let new = written::create(all, h.clone(), &body, folder, &ctx)?;
+            made = Some(new.0.clone());
+            Ok(new)
+        })
+        .inspect_err(|_| {
+            if let Some(made) = &made {
+                written::unmake(&places, made);
+            }
+        })?;
         // Tied to the letter or the message it answers (a letter's card then says it is answered); kept once, and offered again at each save (one that failed is written then).
         if let Some(answered) = answered(&h.answers) {
             let edge = sioul_core::links::Edge { from: answered, to: sioul_core::links::letter_uri(&letter.id), how: "link".into() };
@@ -385,7 +398,20 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
         }
         Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "error": "" }))
     })();
-    json(&result.unwrap_or_else(|e| json!({ "id": id, "pdf": "", "error": e })))
+    let unread = result.is_err() && !matches!(letter::header::parse(source), Ok(Some(_)));
+    json(&result.unwrap_or_else(|e| json!({ "id": id, "pdf": "", "error": e, "unread": unread })))
+}
+
+/// A draft's files named after its recipient (`written::name_after`): its PDF then, "" when that could not be.
+pub(crate) fn name_after(id: &str) -> String {
+    let named = || {
+        let places = load_config().places()?;
+        let profile = sioul_core::persons::here();
+        let ctx = context(&profile);
+        let (letter, _) = Letters::try_change_at(&places, |all| written::name_after(all, id, &ctx)).ok()?;
+        Some(places.letters.path_of(&letter.file).display().to_string())
+    };
+    named().unwrap_or_default()
 }
 
 /// The address of what a letter answers (its header's `answers`): a letter

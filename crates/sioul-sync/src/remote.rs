@@ -2448,6 +2448,19 @@ impl Puller<'_> {
         format!("{}{}", self.state.url, encode_path(relative))
     }
 
+    /// The listing of a folder; none when it alone failed (`of_the_file`), noted in `failed` for the
+    /// walk to go on, the folder not looked through.
+    fn listed(&mut self, relative: &str, failed: &mut Option<Stop>) -> Result<Option<Listing>, Stop> {
+        match self.server.list(&self.url(relative)) {
+            Ok(listing) => Ok(Some(listing)),
+            Err(e) if of_the_file(&e) => {
+                failed.get_or_insert(Stop::Failed(e));
+                Ok(None)
+            }
+            Err(e) => Err(Stop::Failed(e)),
+        }
+    }
+
     /// A folder of the server not changed since it was last looked through, lately.
     fn unchanged(&self, relative: &str, etag: &str) -> bool {
         !self.lost && !etag.is_empty() && self.state.folders.get(relative).is_some_and(|l| l.etag == etag && self.now - l.at < LIST_AGAIN)
@@ -2592,15 +2605,16 @@ impl Puller<'_> {
         if let Some(leases) = root.items.get("leases").filter(|item| item.dir)
             && !self.unchanged("leases/", &leases.etag)
         {
-            let parts = self.server.list(&self.url("leases/"))?;
-            self.pulled.listed += parts.items.len();
+            // A folder that can't be listed is passed over as a file is: the records come all the same.
             let mut leases_failed: Option<Stop> = None;
+            let parts = self.listed("leases/", &mut leases_failed)?.unwrap_or_default();
+            self.pulled.listed += parts.items.len();
             for (part, item) in parts.items.iter().filter(|(_, item)| item.dir) {
                 let dir = format!("leases/{part}/");
                 if self.unchanged(&dir, &item.etag) {
                     continue;
                 }
-                let listing = self.server.list(&self.url(&dir))?;
+                let Some(listing) = self.listed(&dir, &mut leases_failed)? else { continue };
                 self.pulled.listed += listing.items.len();
                 self.own_listed(&dir, &listing);
                 let mut dir_failed: Option<Stop> = None;
@@ -2663,6 +2677,9 @@ impl Puller<'_> {
                     }
                 }
                 Err(SyncError::NotFound(_)) => self.looked(&dir, &urgent.etag),
+                Err(e) if of_the_file(&e) => {
+                    failed.get_or_insert(Stop::Failed(e));
+                }
                 Err(e) => return Err(Stop::Failed(e)),
             }
         }
@@ -6373,6 +6390,28 @@ mod tests {
         w.fake.clear_faults();
         assert!(w.pull(DUE + 130).problem.is_none());
         assert!(w.cache().join(&lease).exists());
+    }
+
+    /// Nor does a claims' folder, or the one that holds them, that can't be listed.
+    #[test]
+    fn a_claims_folder_that_cannot_be_listed_never_holds_back_the_records() {
+        for (n, folder) in ["/leases", "/leases/notices"].into_iter().enumerate() {
+            for status in [500, 404] {
+                let w = World::new(&format!("claims-listing-{n}-{status}"));
+                assert!(w.find(DUE).confirmed_for(&w.phone_folder));
+                w.desk.press(true, DUE + 30);
+                w.desk.exchange(&w.server, DUE + 60);
+                crate::lease::renew(&w.server, &KEY, "notices", &w.desk.id, DUE + 60, DUE + 60, false, crate::lease::Rule::FollowsYou, crate::share::written(&w.desk.memory, &w.desk.id)).unwrap();
+                let (round, lease) = (w.desk_round(), format!("leases/notices/{}.lease", w.desk.id));
+                w.fake.fault(move |request| (request.method == "PROPFIND" && request.path.ends_with(folder)).then_some(Fault::Status(status)));
+                let pulled = w.pull(DUE + 70);
+                assert!(pulled.problem.is_some(), "{folder} {status}: {pulled:?}");
+                assert!(w.cache().join(&round).exists() && !w.cache().join(&lease).exists(), "{folder} {status}");
+                w.fake.clear_faults();
+                assert!(w.pull(DUE + 130).problem.is_none());
+                assert!(w.cache().join(&lease).exists());
+            }
+        }
     }
 
     /// A line that dies during a pull (no answer, a timeout, a refused

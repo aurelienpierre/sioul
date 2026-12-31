@@ -57,6 +57,11 @@ SafeDialog {
     property string problem: ""
     // Closing it could not write it.
     property bool unwritten: false
+    // The last writing failed, and `problem` says why; the header's text that did not read then.
+    property bool notWritten: false
+    property string unreadSource: ""
+    // First written by itself: its files' name is not settled.
+    property bool namedEarly: false
     property var remarks: []
     // Its attachments as the last render read them, each with its line (writing.rs, `preview`).
     property var attached: []
@@ -103,6 +108,9 @@ SafeDialog {
         editor.letterState = shown.state || "draft"
         editor.pdf = shown.pdf || ""
         editor.unwritten = false
+        editor.notWritten = false
+        editor.unreadSource = ""
+        editor.namedEarly = false
         editor.problem = shown.error || ""
         editor.load(shown.source || "")
         editor.dirty = false
@@ -116,6 +124,9 @@ SafeDialog {
         editor.pdf = ""
         editor.folder = folder || ""
         editor.unwritten = false
+        editor.notWritten = false
+        editor.unreadSource = ""
+        editor.namedEarly = false
         editor.problem = ""
         editor.load(editor.sioul.letterCompose("", JSON.stringify(given || {}), body || ""))
         editor.dirty = true
@@ -213,26 +224,54 @@ SafeDialog {
         editor.remarks = made.remarks || []
         if (made.error !== "")
             editor.problem = made.error
-        else if (!editor.textMode)
+        else if (!editor.textMode && !editor.notWritten)
             editor.problem = ""
     }
 
     // The draft written: its source and its PDF in the letters' folder. By itself (`quiet`), a
-    // refusal is not said: a header being typed as text often does not read yet.
+    // header typed as text that does not read yet is not said, until it stands as it was at the
+    // time before; any other refusal is (a full disk): nothing of the letter would be kept.
     function save(quiet) {
-        if (editor.frozen || !editor.dirty)
+        if (editor.frozen || !editor.dirty) {
+            if (quiet !== true && !editor.frozen)
+                editor.nameAfter()
             return true
+        }
         const done = JSON.parse(editor.sioul.letterSave(editor.letterId, editor.source, editor.folder))
         if (done.error !== "") {
-            if (quiet !== true)
+            const typing = quiet === true && done.unread === true && editor.unreadSource !== editor.source
+            editor.unreadSource = done.unread === true ? editor.source : ""
+            if (!typing) {
                 editor.problem = done.error
+                editor.notWritten = true
+            }
             return false
         }
+        if (editor.notWritten)
+            editor.problem = ""
+        editor.notWritten = false
+        editor.unreadSource = ""
+        // Made while its recipient may be half typed: named again once it is asked for.
+        if (quiet === true && editor.letterId === "")
+            editor.namedEarly = true
         editor.letterId = done.id
         editor.pdf = done.pdf
         editor.dirty = false
         editor.saved(done.id)
+        if (quiet !== true)
+            editor.nameAfter()
         return true
+    }
+
+    // The files of a letter first written by itself, named after its recipient as it is now.
+    function nameAfter() {
+        if (!editor.namedEarly || editor.letterId === "")
+            return
+        const pdf = editor.sioul.letterNameAfter(editor.letterId)
+        if (pdf === "")
+            return
+        editor.namedEarly = false
+        editor.pdf = pdf
     }
 
     // Export: saved, then the PDF opened in the system's reader, to print it or keep a copy.

@@ -15,7 +15,7 @@ use super::tools::{Answer, Args, Tool, object};
 use crate::{Session, one_line};
 use serde_json::json;
 use sioul_core::agents::Access;
-use sioul_core::issues::{Issue, Part, State};
+use sioul_core::issues::{Issue, Part, State, words};
 use sioul_core::links::Loaded;
 use sioul_sync::issues::{self, Listed};
 
@@ -153,6 +153,7 @@ fn keep(s: &Session, lists: &mut [Listed]) -> Kept {
         listed.issues.retain(|i| type_of(i.part).is_none_or(|t| access.reach(t).reads()));
         kept.issues += before - listed.issues.len();
     }
+    lists.iter_mut().flat_map(|l| &mut l.issues).for_each(unplaced);
     let things = |issue: &Issue| issue.touches.iter().any(|t| named(t)) || issue.touches_count > issue.touches.len() as u64;
     if !lists.iter().flat_map(|l| &l.issues).any(things) {
         return kept;
@@ -174,6 +175,17 @@ fn keep(s: &Session, lists: &mut [Listed]) -> Kept {
 /// extension's id and a crash's report are neither.
 fn named(touched: &str) -> bool {
     touched.starts_with("sioul:") || (touched.contains(['/', '\\']) && !touched.starts_with("log/"))
+}
+
+/// The words of an issue about files (the sharing's, a files' account's) without the places of
+/// files: "…/Papers/Divorce/convention.pdf: Permission denied" names a paper as `touches` would.
+fn unplaced(issue: &mut Issue) {
+    if matches!(issue.part, Part::Sharing | Part::Files) {
+        issue.words = words::for_others(&issue.words, &[]);
+        for sample in &mut issue.samples {
+            *sample = words::for_others(sample, &[]);
+        }
+    }
 }
 
 /// What the person keeps from agents (`allows`) out of `issue`; how many things.
@@ -211,5 +223,11 @@ mod tests {
         assert_eq!((leave_out(&mut cut, |_| true), cut.request.as_str(), cut.touches.len()), (0, "PUT", 1));
         let mut whole = issue(&["sioul:task/open"], 1);
         assert_eq!((leave_out(&mut whole, |_| true), whole.request.as_str()), (0, request));
+        for said in ["/home/a/Papers/Divorce/convention.pdf: Permission denied", "C:\\Users\\a\\Papers\\Divorce\\convention.pdf: Access is denied"] {
+            let mut of_a_file = Issue { part: Part::Sharing, words: said.into(), samples: vec![said.into()], ..Issue::default() };
+            unplaced(&mut of_a_file);
+            let given = format!("{} {}", of_a_file.words, of_a_file.samples.join(" "));
+            assert!(!given.contains("Divorce") && !given.contains("convention") && given.contains("denied"), "{given}");
+        }
     }
 }

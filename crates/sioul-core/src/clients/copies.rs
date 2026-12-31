@@ -67,6 +67,33 @@ pub fn shown_on_a_page(in_the_folder: &str) -> bool {
     original(&format!("{}/{in_the_folder}", record::ROOT)).is_some_and(|(main, _)| part_of(&main).is_some())
 }
 
+/// `bytes` kept beside the part at `main` as its other version, as the
+/// sharing keeps one, made at `when` (as a copy's name says it; None: now);
+/// once however often it is met. False, nothing written, for a file whose
+/// copy no page would show (an attachment's bytes, a list).
+pub(super) fn keep_beside(door: &dyn Door, main: &str, when: Option<&str>, bytes: &[u8]) -> Result<bool, Error> {
+    if part_of(main).is_none() {
+        return Ok(false);
+    }
+    let folder = super::door::folder_of(main);
+    for copy in door.copies(folder)? {
+        if original(&copy).is_some_and(|(of, _)| of == main) && door.read_copy(&copy)?.is_some_and(|b| b == bytes) {
+            return Ok(true);
+        }
+    }
+    let when = when.map_or_else(|| crate::zone::now().strftime("%Y-%m-%d %H.%M").to_string(), str::to_string);
+    let (stem, extension) = main.rsplit_once('.').ok_or(Error::Refused("path"))?;
+    for n in 1..100 {
+        let number = if n == 1 { String::new() } else { format!(" {n}") };
+        let copy = format!("{stem}{MARK}{when}){number}.{extension}");
+        if door.read_copy(&copy)?.is_none() {
+            door.write_copy(&copy, bytes)?;
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// One other version, as the client's page shows it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Other {
@@ -88,6 +115,8 @@ pub struct Other {
 /// same as the part it stands beside is nobody's work: passed over.
 pub fn every(base: &Base, id: &str, profiles: &super::Clients) -> Result<Vec<Other>, Error> {
     let mut out = Vec::new();
+    // Two devices may each have kept the same one: shown once.
+    let mut met: std::collections::BTreeSet<(String, String)> = std::collections::BTreeSet::new();
     for path in base.door.copies(&record::folder(id))? {
         let Some((main, when)) = original(&path) else { continue };
         let Some((client, part)) = part_of(&main) else { continue };
@@ -100,7 +129,7 @@ pub fn every(base: &Base, id: &str, profiles: &super::Clients) -> Result<Vec<Oth
             Err(Error::Damaged(_)) => Some(String::new()),
             Err(e) => return Err(e),
         };
-        if ours.as_deref() == Some(theirs.as_str()) {
+        if ours.as_deref() == Some(theirs.as_str()) || !met.insert((main.clone(), theirs.clone())) {
             continue;
         }
         let mut one = said(base, id, &part, ours.as_deref(), &theirs, profiles);
@@ -211,6 +240,7 @@ pub struct Settled {
 pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Error> {
     let (main, _) = original(copy).ok_or(Error::Refused("path"))?;
     let (id, part) = part_of(&main).ok_or(Error::Refused("path"))?;
+    let settled_of = main.clone();
     let held = door.read_copy(copy)?.ok_or(Error::NotFound)?;
     let text = String::from_utf8(held.clone()).map_err(|_| Error::Damaged(copy.to_string()))?;
     let wrote = match choice {
@@ -235,6 +265,12 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
         }
     };
     door.remove_copy(copy)?;
+    // The same version kept a second time (by another device) is settled with it.
+    for twin in door.copies(super::door::folder_of(&settled_of))? {
+        if original(&twin).is_some_and(|(of, _)| of == settled_of) && door.read_copy(&twin)?.is_some_and(|b| b == held) {
+            door.remove_copy(&twin)?;
+        }
+    }
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(Settled { copy: copy.to_string(), held, wrote })
 }
