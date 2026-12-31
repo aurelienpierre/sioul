@@ -8159,11 +8159,15 @@ pub(crate) fn forget_opened_attachments() {
 
 /// `forget_opened_attachments` now and every hour, in a thread of its own:
 /// never on the window's thread, where each file overwritten and flushed
-/// would hold its first frame.
+/// would hold its first frame. Once a day, the damaged copies put aside for
+/// their days go too (`calls::forget_put_aside`).
 fn keep_forgetting_opened_attachments() {
     crate::spawn_named("attach-forget", || {
-        loop {
+        for hour in 0u64.. {
             forget_opened_attachments();
+            if hour % 24 == 0 {
+                sioul_core::calls::forget_put_aside(jiff::Timestamp::now().as_millisecond());
+            }
             std::thread::sleep(std::time::Duration::from_secs(3600));
         }
     });

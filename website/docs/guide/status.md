@@ -132,6 +132,9 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A dose's reminder on the phone stays** when you tap it, or tap several folded together: it goes once the dose is answered, or twelve hours after it shows, when your sleep held it too. **Taken at 08:03** makes no sound. A meal moved for a day moves the reminders of the doses that follow it at once ([Health](health.md)). Tried with stand-ins only.
 - **A code, an account or a card number in an HTML e-mail** is hidden from your AI agents however the page cuts it: cell by cell, block by block, with wide or invisible blanks between its pieces, or in an e-mail with no text version ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **An amount typed in a client's file** that reads two ways, "1,500" in French or "0,125", is refused and says how to write it; it was kept a thousand times too large ([Your clients' files](client-files.md)). Tried with stand-ins only.
+- **Check and mend…** mends every record your devices share, calls, texts and notices as well as your rules', on files that are not sealed too; its damaged copies now go after 30 days. A damaged record is no longer cut short by the daily clearing of old lines, and lost lines are looked for again while the sharing folder does not read, for an hour at most ([Settings](settings.md)). Tried with stand-ins only.
+- **A folder of bookmarks deleted, then its parent renamed** or the same name made again within ten seconds: the deletion is finished first, so nothing comes back and the new folder stays. Tried with stand-ins only.
+- **A new agenda, a subscription and a saved choice of agendas** can be for your household too ([Agenda](agenda.md)); **When it repeats**, chosen on a movement that does not repeat, is asked about instead of dropped ([Budgets](budgets.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

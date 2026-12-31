@@ -704,8 +704,8 @@ msgstr "**À qui il est** : **À vous** ; un de vos proches, choisi dans la 
 
 #. item
 #: docs/guide/agenda.md:226
-msgid "**For**: work, your admin, leisure. A work agenda follows your working hours: outside them, its events are not shown unless you say, and their reminders do not come. A personal one reaches you all day, or only outside work hours if you say so."
-msgstr "**Pour** : le travail, vos démarches, les loisirs. Un agenda de travail suit vos heures de travail : en dehors, ses événements ne se montrent pas sauf si vous le dites, et leurs rappels ne viennent pas. Un agenda personnel vous atteint toute la journée, ou seulement hors des heures de travail si vous le dites."
+msgid "**For**: work, your admin, household, leisure. A work agenda follows your working hours: outside them, its events are not shown unless you say, and their reminders do not come. A personal one reaches you all day, or only outside work hours if you say so."
+msgstr "**Pour** : le travail, vos démarches, le ménage, les loisirs. Un agenda de travail suit vos heures de travail : en dehors, ses événements ne se montrent pas sauf si vous le dites, et leurs rappels ne viennent pas. Un agenda personnel vous atteint toute la journée, ou seulement hors des heures de travail si vous le dites."
 
 #. item
 #: docs/guide/agenda.md:227

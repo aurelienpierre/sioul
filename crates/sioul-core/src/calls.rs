@@ -1571,6 +1571,68 @@ pub fn log_behind(path: &Path) -> bool {
     crate::files::read_to_string(path).is_ok() && log_damaged(path)
 }
 
+/// The folders of this profile's logs that travel a line at a time: those
+/// the sharing adds lines to (`share::Store::appended`), which `mend_log`
+/// mends; a folder's own folders belong to it (the calls' history).
+pub fn log_folders() -> Vec<PathBuf> {
+    let (calls, messages) = (folder(), crate::phonemsgs::folder());
+    vec![
+        calls.join(LOG),
+        calls.join(SEEN_LOG),
+        messages.join(crate::phonemsgs::LOG),
+        messages.join(crate::phonemsgs::SEEN_LOG),
+        crate::notices::folder(),
+        crate::wiring::acts::folder(),
+        crate::texts::folder().join(crate::texts::LOG),
+    ]
+}
+
+/// A folder of logs, and the folders in it.
+fn with_its_folders(folder: &Path) -> Vec<PathBuf> {
+    let below = crate::files::read_dir(folder).into_iter().flatten().filter_map(Result::ok).filter(|e| e.file_type().is_ok_and(|t| t.present_dir())).map(|e| e.path());
+    std::iter::once(folder.to_path_buf()).chain(below).collect()
+}
+
+/// Every device's log in a folder of `log_folders`, and in the folders in it.
+pub fn logs_in(folder: &Path) -> Vec<PathBuf> {
+    with_its_folders(folder).iter().flat_map(|folder| device_files(folder)).map(|(_, path)| path).collect()
+}
+
+/// Whether a log of `folders` lost lines (`log_damaged`): what the check would mend.
+pub fn any_log_damaged(folders: &[PathBuf]) -> bool {
+    folders.iter().flat_map(|folder| logs_in(folder)).any(|path| log_damaged(&path))
+}
+
+/// When Sioul put aside this copy of a damaged log (milliseconds), by its
+/// name alone: `.<device>.jsonl.<milliseconds>.damaged` (`files::copy_aside`),
+/// or `.new` where the copying was cut short. None: not such a copy.
+fn set_aside_at(name: &str) -> Option<i64> {
+    let (rest, last) = name.strip_prefix('.')?.rsplit_once('.')?;
+    let (log, at) = rest.rsplit_once('.')?;
+    // Milliseconds have 13 digits; what stands there in another name (a process's number) has fewer.
+    let ours = matches!(last, "damaged" | "new") && log.len() > ".jsonl".len() && log.ends_with(".jsonl") && at.len() == 13 && at.bytes().all(|b| b.is_ascii_digit());
+    ours.then(|| at.parse().ok()).flatten()
+}
+
+/// The damaged copies the mending put beside the logs of `folders` in clear
+/// gone for good `sealed::ASIDE_DAYS` after they were put there: of a profile
+/// sealed since too, no earlier version kept. Nothing else is touched. Returns
+/// how many went.
+pub fn sweep_damaged(folders: &[PathBuf], now_ms: i64) -> usize {
+    let old = |path: &Path| path.file_name().and_then(|n| n.to_str()).and_then(set_aside_at).is_some_and(|at| now_ms - at > crate::sealed::ASIDE_DAYS * DAY_MS);
+    let found = folders.iter().flat_map(|folder| with_its_folders(folder)).filter_map(|folder| crate::files::read_dir(folder).ok()).flatten().filter_map(Result::ok);
+    let copies: Vec<PathBuf> = found.filter(|entry| entry.file_type().is_ok_and(|t| t.present_file())).map(|entry| entry.path()).filter(|path| old(path)).collect();
+    copies.iter().filter(|path| crate::files::purge(path).is_ok()).count()
+}
+
+/// Every damaged copy the check and the mending put aside on this device,
+/// sealed (`Store::sweep_aside`) or in clear (`sweep_damaged`), gone once its
+/// days are past. Run once a day by the window, and by `sioul store check
+/// --repair`. Returns how many went.
+pub fn forget_put_aside(now_ms: i64) -> usize {
+    crate::sealed::opened().map_or(0, |store| store.sweep_aside(now_ms)) + sweep_damaged(&log_folders(), now_ms)
+}
+
 /// A device's own file in one of the calls' shared folders (`LOG`,
 /// `SEEN_LOG`) under `root`, the calls' folder: `<folder>/<device>.jsonl`,
 /// its name in the sharing (a UUID made once).
@@ -1723,10 +1785,13 @@ fn unfinished(path: &Path) -> Option<u64> {
 /// not at all, under its lock (`files::write_whole`): in clear beside under a
 /// hidden name (yours alone), flushed, then put in place; in the sealed store
 /// one sealed write in place, never the kept lines sealed under the hidden
-/// name then sealed again by the rename. Returns how many lines went.
+/// name then sealed again by the rename. One that does not read whole stays as
+/// it is, an earlier version of it never read in its place
+/// (`files::read_current`): written back, that version would be the log, and
+/// the last lines it lacks taken out on every device. Returns how many lines went.
 pub(crate) fn rewrite_lines(path: &Path, drop: impl Fn(&str) -> bool) -> Result<usize, String> {
     crate::filelock::with_lock(path, || {
-        let Ok(text) = crate::files::read_to_string(path) else { return Ok(0) };
+        let Some(text) = crate::files::read_current(path).ok().and_then(|bytes| String::from_utf8(bytes).ok()) else { return Ok(0) };
         let (kept, gone): (Vec<&str>, Vec<&str>) = text.lines().filter(|l| !l.trim().is_empty()).partition(|l| !drop(l));
         if gone.is_empty() {
             return Ok(0);

@@ -37,7 +37,7 @@ const CREATING: &str = ".creating";
 /// The most a whole file may inflate to when read (a guard against a bomb, not a limit on what is written).
 const LARGEST: u64 = 4 << 30;
 /// Damaged copies set aside stay this long before they go.
-const ASIDE_DAYS: i64 = 30;
+pub const ASIDE_DAYS: i64 = 30;
 
 /// A store opened with its key.
 pub struct Store {
@@ -2059,6 +2059,15 @@ impl Store {
         })
     }
 
+    /// The damaged copies set aside `ASIDE_DAYS` ago or more, in each of the
+    /// four folders, removed (`now`: milliseconds), without the rest of the
+    /// collection. Under the profile's lock held shared: no check sets a copy
+    /// aside meanwhile. How many went.
+    pub fn sweep_aside(&self, now: i64) -> usize {
+        let Ok(_profile) = self.hold() else { return 0 };
+        Root::ALL.iter().map(|root| sweep_old(&self.folders.sealed(*root).join(".aside"), now, ASIDE_DAYS * 86_400_000, false)).sum()
+    }
+
     /// The whole collection, under the profile's lock held exclusive (writers
     /// wait meanwhile): temporary names, damaged copies set aside 30 days ago,
     /// blobs no list names (only those that open with this store's key, once
@@ -2240,7 +2249,7 @@ fn next_generation(top: u64, old: Option<&Rec>) -> u64 {
     top.max(old.map_or(0, Rec::top)) + 1
 }
 
-/// Temporary names (or, `temporaries` false, any file) older than `age` in a `sealed/` folder's fan-out folders (or in the folder itself), removed.
+/// Temporary names (or, `temporaries` false, a sealed file's name set aside too) older than `age` in a `sealed/` folder's fan-out folders (or in the folder itself), removed.
 fn sweep_old(dir: &std::path::Path, now: i64, age: i64, temporaries: bool) -> usize {
     let mut removed = 0;
     let mut dirs = vec![dir.to_path_buf()];
@@ -2250,13 +2259,15 @@ fn sweep_old(dir: &std::path::Path, now: i64, age: i64, temporaries: bool) -> us
     for dir in dirs {
         for entry in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
             let name = entry.file_name();
-            if temporaries && !name.to_string_lossy().starts_with(disk::TEMPORARY) {
+            let name = name.to_string_lossy();
+            if !name.starts_with(disk::TEMPORARY) && (temporaries || !format::is_name(&name)) {
                 continue;
             }
             if !entry.file_type().is_ok_and(|t| t.is_file()) {
                 continue;
             }
-            let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+            // Its time not known: not old.
+            let modified = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(now, |d| d.as_millis() as i64);
             if (age < 0 || now - modified > age) && std::fs::remove_file(entry.path()).is_ok() {
                 removed += 1;
             }

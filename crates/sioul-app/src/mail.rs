@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Seconds to change your mind (docs/client.md, rules 3 and 4).
 const UNDO_SECONDS: u64 = 10;
@@ -2463,6 +2463,25 @@ fn done(qt: &QtThread, shared: &Arc<Shared>, pending: &Arc<Pending>) {
 pub(crate) fn finish_all(qt: &QtThread, shared: &Arc<Shared>) {
     for pending in shared.pending.lock().map(|p| p.clone()).unwrap_or_default() {
         finish(qt, shared, &pending);
+    }
+}
+
+/// What waits for its ten seconds and leaves `hides` out of its list
+/// (`offer_back_then`), done now: an act that crosses it comes after it. One
+/// its timer took already is waited for until it is done. Never on the window's thread.
+pub(crate) fn finish_hiding(qt: &QtThread, shared: &Arc<Shared>, hides: &str) {
+    let waits = |pending: &Arc<Pending>| {
+        let mut hidden = BTreeSet::new();
+        later_hides(&pending.work, &mut hidden);
+        hidden.contains(hides)
+    };
+    for pending in shared.pending.lock().map(|p| p.clone()).unwrap_or_default().iter().filter(|p| waits(p)) {
+        finish(qt, shared, pending);
+        let there = || shared.pending.lock().is_ok_and(|list| list.iter().any(|p| Arc::ptr_eq(p, pending)));
+        let until = Instant::now() + Duration::from_secs(UNDO_SECONDS);
+        while there() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 

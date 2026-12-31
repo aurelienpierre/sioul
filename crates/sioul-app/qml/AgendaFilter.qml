@@ -316,7 +316,7 @@ Button {
                                 id: setTimes
 
                                 function chosen() {
-                                    return [[setWork, "work"], [setAdmin, "admin"], [setLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1])
+                                    return [[setWork, "work"], [setAdmin, "admin"], [setHousehold, "household"], [setLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1])
                                 }
 
                                 Layout.fillWidth: true
@@ -331,6 +331,11 @@ Button {
                                     id: setAdmin
 
                                     text: filter.sioul.text("area-admin")
+                                }
+                                CheckBox {
+                                    id: setHousehold
+
+                                    text: filter.sioul.text("area-household")
                                 }
                                 CheckBox {
                                     id: setLeisure

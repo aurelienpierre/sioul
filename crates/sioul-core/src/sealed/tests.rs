@@ -1450,7 +1450,7 @@ fn a_whole_write_over_a_file_of_lines_rewrites_its_lines() {
             assert!(collected == THREE || collected == new, "{way} {step:?}: {collected}");
             store.append_line(&path, "{\"at\":9}", How::default()).unwrap();
             assert_eq!(text(&store, LOG).unwrap(), format!("{collected}{{\"at\":9}}\n"), "{way} {step:?}");
-            assert_eq!(store.check(false).unwrap().folders.iter().map(|f| f.lost_lines).sum::<usize>(), 0);
+            assert_eq!(store.check(false).unwrap().folders.iter().map(|f| f.lost_lines.values().sum::<usize>()).sum::<usize>(), 0);
             let _ = std::fs::remove_dir_all(&base);
         }
     }

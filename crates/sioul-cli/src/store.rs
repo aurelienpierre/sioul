@@ -375,22 +375,22 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
         // In clear, there is no store to check: the devices' logs alone are mended.
         StoreCommand::Check { repair: true, .. } if Store::ids(&Folders::of_profile()).is_ok_and(|ids| ids.is_empty()) => {
             let (mended, problems) = mend_logs(s, false);
+            sioul_core::calls::forget_put_aside(jiff::Timestamp::now().as_millisecond());
             eprintln!("{}", s.say("store-mend-done", &[("count", mended.len().to_string())]));
             if problems.is_empty() { Ok(()) } else { Err(problems.join("\n")) }
         }
         StoreCommand::Check { repair, any, clients } => {
             let store = open(s)?;
-            let (mut mended, mut problems) = if repair { mend_logs(s, true) } else { Default::default() };
-            let mut report = store.check(repair).map_err(|e| said(s, "", &e))?;
-            if repair {
-                let (more, failed) = mend_logs(s, false);
-                mended.extend(more);
-                problems.extend(failed);
-                report.logs_mended(&mended);
-                for problem in problems {
+            let report = if repair {
+                let done = store.check_and_mend(&|behind| mend_logs(s, behind), &|log| comes_back(s, log)).map_err(|e| said(s, "", &e))?;
+                sioul_core::calls::forget_put_aside(jiff::Timestamp::now().as_millisecond());
+                for problem in &done.problems {
                     eprintln!("{problem}");
                 }
-            }
+                done.report.ok_or_else(|| s.say("store-check-not-run", &[]))?
+            } else {
+                store.check(false).map_err(|e| said(s, "", &e))?
+            };
             print_report(s, &report, any, clients);
             let lost = report.folders.iter().any(|f| !f.lost.is_empty() || f.list_damaged);
             if lost { Err(s.say("store-check-lost", &[])) } else { Ok(()) }
@@ -419,6 +419,14 @@ fn mend_logs(s: &Session, behind: bool) -> (Vec<PathBuf>, Vec<String>) {
     let stores = share::stores_of(&s.config, &share::Roots::here(), &|_| true);
     let mend = if behind { share::mend_logs_behind } else { share::mend_logs };
     mend(&state.join("share").join("memory.json"), &here, &stores, &|part| here.shares(part, &s.config))
+}
+
+/// Whether the lines a mended log lost come back from the other devices.
+fn comes_back(s: &Session, log: &Path) -> bool {
+    use sioul_sync::share;
+    let here = share::Here::load(&sioul_core::config::state_dir());
+    let stores = share::stores_of(&s.config, &share::Roots::here(), &|_| true);
+    share::lines_come_back(log, &here, &stores, &|part| here.shares(part, &s.config))
 }
 
 /// A file set aside at a start (`data/set-aside/<day>/<its path>`) taken in on
@@ -705,15 +713,17 @@ fn print_report(s: &Session, report: &sealed::Report, any: bool, clients: bool) 
             let from = match from {
                 sealed::MendedFrom::SecondCopy => s.say("store-check-from-twin", &[]),
                 sealed::MendedFrom::Earlier { written_ms } => s.say("store-check-from-earlier", &[("when", when(*written_ms))]),
-                sealed::MendedFrom::ItsLines => s.say("store-check-from-lines", &[]),
+                sealed::MendedFrom::ItsLines { shared: true } => s.say("store-check-from-lines", &[]),
+                sealed::MendedFrom::ItsLines { shared: false } => s.say("store-check-from-lines-alone", &[]),
             };
             println!("  {}", s.say("store-check-mended", &[("name", name_of(&folder.folder, name)), ("from", from)]));
         }
         for name in &folder.lost {
             println!("  {}", s.say("store-check-lost-file", &[("name", name_of(&folder.folder, name))]));
         }
-        if folder.lost_lines > 0 {
-            println!("  {}", s.say("store-check-lines", &[("count", folder.lost_lines.to_string())]));
+        let lost_lines: usize = folder.lost_lines.values().sum();
+        if lost_lines > 0 {
+            println!("  {}", s.say("store-check-lines", &[("count", lost_lines.to_string())]));
         }
     }
     for path in &report.newer {

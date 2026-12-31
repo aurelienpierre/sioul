@@ -110,7 +110,8 @@ ColumnLayout {
     Timer {
         interval: 500
         repeat: true
-        running: store.busy
+        // The logs of a profile in clear are looked at on a thread: asked again until it is done.
+        running: store.busy || store.page.looking === true
         onTriggered: store.look()
         // The act ended: read once more, so that what it said shows.
         onRunningChanged: {

@@ -162,7 +162,7 @@ ColumnLayout {
         if (form.making !== "")
             return
         const holidays = form.kinds[kind.currentIndex]
-        const areas = [[work, "work"], [admin, "admin"], [leisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
+        const areas = [[work, "work"], [admin, "admin"], [household, "household"], [leisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
         const asked = {
             url: address.text.trim(),
             name: name.text.trim(),
@@ -354,6 +354,12 @@ ColumnLayout {
             id: admin
 
             text: form.sioul.text("area-admin")
+            checked: true
+        }
+        CheckBox {
+            id: household
+
+            text: form.sioul.text("area-household")
             checked: true
         }
         CheckBox {

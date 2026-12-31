@@ -66,6 +66,7 @@ ColumnLayout {
         form.card = ""
         newWork.checked = false
         newAdmin.checked = true
+        newHousehold.checked = true
         newLeisure.checked = true
         newReaches.currentIndex = 0
         form.problem = ""
@@ -88,7 +89,7 @@ ColumnLayout {
     function make() {
         if (form.making !== "" || form.account === null)
             return
-        const areas = [[newWork, "work"], [newAdmin, "admin"], [newLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
+        const areas = [[newWork, "work"], [newAdmin, "admin"], [newHousehold, "household"], [newLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
         form.problem = ""
         form.making = "agenda-new " + Date.now()
         form.sioul.agendaAct(form.making, "new", JSON.stringify({ account: form.account.id, name: newName.text.trim(), colour: form.colour, events: !form.tasksOnly && (form.eventsOnly || newEvents.checked), tasks: !form.eventsOnly && (form.tasksOnly || (newTasks.enabled && newTasks.checked)), owner: form.ownerSaid, area: areas, reaches: newWork.checked || newReaches.currentIndex === 0 ? "" : newReaches.choices[newReaches.currentIndex] }))
@@ -215,6 +216,12 @@ ColumnLayout {
             id: newAdmin
 
             text: form.sioul.text("area-admin")
+            checked: true
+        }
+        CheckBox {
+            id: newHousehold
+
+            text: form.sioul.text("area-household")
             checked: true
         }
         CheckBox {

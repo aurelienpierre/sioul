@@ -1323,7 +1323,7 @@ pub fn set_rhythm(path: &Path, kind: crate::holders::Kind, months: Option<u32>) 
 /// A named set of agendas for the filter (research/agendas.md §6,
 /// recommendation 17, after Fantastical's sets and TimeTree's filters,
 /// §3): `[agenda.sets."Tom and Léa"]`, its agendas by place, and Sioul's own
-/// times that bring it by themselves ("work", "admin", "leisure"); never a
+/// times that bring it by themselves (`SET_TIMES`); never a
 /// place, which would need tracking. It travels with the settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Set {
@@ -1335,10 +1335,10 @@ pub struct Set {
 }
 
 /// The times a set may come with: Sioul's own, never a place.
-pub const SET_TIMES: [&str; 3] = ["work", "admin", "leisure"];
+pub const SET_TIMES: [&str; 4] = ["work", "admin", "household", "leisure"];
 
 /// The set the time brings now, the first by name: one tied to `time`
-/// (the hours' word: "work", "admin", "leisure", "work+admin" for both).
+/// (the hours' word: "work", "admin", "household", "leisure", "work+admin" for both).
 pub fn set_of_time<'a>(sets: &'a BTreeMap<String, Set>, time: &str) -> Option<(&'a String, &'a Set)> {
     sets.iter().find(|(_, set)| set.times.iter().any(|t| time.split('+').any(|now| now == t)))
 }
@@ -2653,6 +2653,12 @@ mod tests {
         let read = || toml::from_str::<Config>(&std::fs::read_to_string(&path).unwrap()).unwrap().agenda.sets;
         assert_eq!(read().get("Tom and Léa"), Some(&set(&["a/tom"], &["leisure"])), "a place is no time of Sioul's");
         assert!(std::fs::read_to_string(&path).unwrap().contains("# mine"));
+        // Every area a set may be tied to, « Ménage » as the others, whose hours bring it.
+        let areas: Vec<String> = Area::ALL.each().map(Area::id).collect();
+        let areas: Vec<&str> = areas.iter().map(String::as_str).collect();
+        set_set(&path, "Tom and Léa", Some(&set(&["a/tom"], &areas))).unwrap();
+        assert_eq!(read().get("Tom and Léa").map(|s| s.times.clone()), Some(areas.iter().map(|a| a.to_string()).collect()));
+        assert_eq!(set_of_time(&read(), "household").map(|(n, _)| n.clone()), Some("Tom and Léa".into()));
         set_set(&path, "Tom and Léa", None).unwrap();
         assert!(read().is_empty());
         assert!(set_set(&path, " ", Some(&set(&[], &[]))).is_err());

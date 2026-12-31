@@ -241,10 +241,15 @@ Item {
             compare(form.owner, "program")
             root.one(form, "agendaWhose").activated(1)
             waitForRendering(setup)
+            // What it is for: every area, and no other.
+            const boxes = root.all(form, c => c instanceof CheckBox && String(c.text).startsWith("area-"))
+            compare(boxes.map(c => c.text.slice(5)).join(" "), testTheme.areaIds.join(" "))
+            boxes.forEach(c => c.checked = c.text === "area-household")
             const make = root.one(form, "subscribeMake")
             mouseClick(make)
             tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const sent = mock.calls.find(c => c[0] === "subscribe")[1]
+            compare(sent.area, "household")
             compare(sent.url, "https://fr.ftp.opendatasoft.com/openscol/fr-en-calendrier-scolaire/Zone-A.ics")
             compare(sent.id, "fr-school-zone-a", "kept under the official calendar's id")
             compare(sent.holidays, "school")

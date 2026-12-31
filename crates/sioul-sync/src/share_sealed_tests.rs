@@ -613,6 +613,9 @@ fn the_wait_for_lines_lost_ends_once_they_are_back() {
 #[test]
 fn a_log_read_as_its_earlier_version_takes_nothing_out() {
     let mut pair = Pair::new("sealed-log-behind", true);
+    // The first line is past its month: the trims would take it out of a log that reads.
+    let old = format!("{{\"at\":{},\"n\":0}}\n", NOW - 60 * DAY);
+    let text = |lines: &[i64]| old.clone() + &text(lines);
     for store in APPENDED {
         files::write(pair.desk.path(&log_in(store)), text(&[1])).unwrap();
         files::write(pair.desk.path(&log_in(store)), text(&[1, 2])).unwrap();
@@ -644,9 +647,15 @@ fn a_log_read_as_its_earlier_version_takes_nothing_out() {
         }
         assert!(damaged, "{store}: read as its earlier version");
     }
+    for store in APPENDED {
+        assert!(text_to_write(&pair.desk.path(&log_in(store)), true).is_err(), "{store}: a line taken out elsewhere is never written over it");
+    }
     // As after a start: what this process held of the logs forgotten, the memory on the disk kept.
     let (here, stores) = desk_here(&pair);
     forget_held(&pair.desk.memory, &stores);
+    for calls in [sioul_core::calls::trim_own, sioul_core::calls::trim_others] {
+        assert_eq!(calls(&pair.desk.path("state/calls"), "desk", NOW), Ok(0), "no earlier version written in its place");
+    }
     let desk = pair.exchange(&pair.desk);
     assert_eq!(desk.sent, 0, "{desk:?}");
     pair.exchange(&pair.phone);
@@ -664,6 +673,130 @@ fn a_log_read_as_its_earlier_version_takes_nothing_out() {
         }
     }
     assert!(sioul_core::wiring::acts::Acts::read(&pair.desk.path(RULES_ACTS)).whole());
+}
+
+/// A round of a device that no longer opens, until what this gives is called.
+fn hide_round(pair: &Pair, computer: &str, round: u32) -> impl Fn() + use<> {
+    let file = round_file(&pair.folder, computer, round);
+    let away = pair.base.join(format!("{computer}-{round}-away"));
+    std::fs::rename(&file, &away).unwrap();
+    // A folder in its place: there, and never opened as a file.
+    std::fs::create_dir(&file).unwrap();
+    move || {
+        std::fs::remove_dir(&file).unwrap();
+        std::fs::rename(&away, &file).unwrap();
+    }
+}
+
+/// The desk's own records in two rounds, its log of acts mended without its
+/// line 2, which the first round holds.
+fn mended_with_two_rounds(name: &str) -> Pair {
+    let log = log_in(RULES_ACTS);
+    let pair = Pair::new(name, true);
+    sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[1, 2])).unwrap();
+    pair.settle();
+    // Records past `SEGMENT`: the ones after them go into a round of their own.
+    let filler: String = (100..900).map(|n| line(n) + "\n").collect();
+    sioul_core::calls::append_log(&pair.desk.path(&log_in(NOTICES)), &filler).unwrap();
+    pair.settle();
+    sioul_core::calls::append_log(&pair.desk.path(&log_in(NOTICES)), &text(&[901])).unwrap();
+    pair.settle();
+    assert_eq!(rounds_with(&pair.folder)[&pair.desk.id], [1, 2]);
+    add_and_damage_the_line_before(&pair.desk, &log, &line(3));
+    let (here, stores) = desk_here(&pair);
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
+    assert_eq!(read(&pair.desk, &log), text(&[1, 3]));
+    pair
+}
+
+/// A round that may hold the lines lost and does not open for a while (a sync
+/// app holds it) keeps the wait, and no full round leaves meanwhile, which
+/// would let it go; once it opens, the lines are back and the wait ends.
+#[test]
+fn a_round_that_does_not_open_keeps_the_wait_for_the_lines_lost() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    let pair = mended_with_two_rounds("wait-unread-round");
+    let folder = pair.desk.path(RULES_ACTS);
+    let back = hide_round(&pair, &pair.desk.id, 1);
+    for look in 1..=3 {
+        let desk = pair.exchange(&pair.desk);
+        assert!(acts::awaited(&folder) && !acts::Acts::read(&folder).whole(), "look {look}: {:?}", desk.problems);
+        assert_eq!(read(&pair.desk, &log), text(&[1, 3]), "look {look}");
+        assert!(!desk.problems.contains(&"share-rules-lines-lost".to_string()));
+    }
+    back();
+    pair.exchange(&pair.desk);
+    assert!(acts::Acts::read(&folder).whole(), "back: the rules act");
+    let lines: BTreeSet<String> = read(&pair.desk, &log).lines().map(str::to_string).collect();
+    assert_eq!(lines, [line(1), line(2), line(3)].into());
+    pair.settle();
+    assert_eq!(read(&pair.phone, &log).lines().map(str::to_string).collect::<BTreeSet<_>>(), lines, "nothing taken out there");
+}
+
+/// A round damaged for good never holds the rules for ever: after an hour of
+/// exchanges the wait ends, said; a device that slept counts none of it.
+#[test]
+fn the_wait_for_lines_that_never_come_back_ends_and_is_said() {
+    use sioul_core::wiring::acts;
+    let pair = mended_with_two_rounds("wait-ends");
+    let folder = pair.desk.path(RULES_ACTS);
+    let _back = hide_round(&pair, &pair.desk.id, 1);
+    pair.exchange(&pair.desk);
+    pair.now.set(pair.now.get() + 9 * 60 * MINUTE);
+    pair.exchange(&pair.desk);
+    assert!(acts::awaited(&folder), "a night asleep is no wait");
+    let mut said = 0;
+    let mut waited = 0;
+    while acts::awaited(&folder) {
+        waited += 1;
+        assert!(waited < 20, "the rules wait for ever");
+        pair.now.set(pair.now.get() + 4 * MINUTE);
+        said += pair.exchange(&pair.desk).problems.iter().filter(|p| *p == "share-rules-lines-lost").count();
+    }
+    assert_eq!((waited, said), (11, 1));
+    assert!(acts::Acts::read(&folder).whole());
+    assert!(!pair.exchange(&pair.desk).problems.contains(&"share-rules-lines-lost".to_string()), "said once");
+}
+
+/// A line of this device's own records that does not open hides none of those
+/// after it: what they hold comes back, and the line itself is waited for.
+#[test]
+fn a_damaged_line_of_ones_own_records_hides_none_after_it() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    let pair = Pair::new("own-line-damaged", true);
+    sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[1, 4, 5])).unwrap();
+    pair.settle();
+    sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[2])).unwrap();
+    pair.settle();
+    add_and_damage_the_line_before(&pair.desk, &log, &line(3));
+    let (here, stores) = desk_here(&pair);
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
+    // The record before the last, which holds the line 2.
+    let file = round_file(&pair.folder, &pair.desk.id, 1);
+    let whole = std::fs::read_to_string(&file).unwrap();
+    let rows: Vec<&str> = whole.lines().collect();
+    let at = rows.len() - 2;
+    let mut damaged: serde_json::Value = serde_json::from_str(rows[at]).unwrap();
+    let sealed = damaged["s"].as_str().expect("its sealed part").to_string();
+    let turned = if sealed.starts_with('A') { "B" } else { "A" };
+    damaged["s"] = format!("{turned}{}", &sealed[1..]).into();
+    let mut with: Vec<String> = rows.iter().map(|r| r.to_string()).collect();
+    with[at] = damaged.to_string();
+    std::fs::write(&file, with.join("\n") + "\n").unwrap();
+    pair.exchange(&pair.desk);
+    assert!(read(&pair.desk, &log).contains(&line(2)), "after the damaged one");
+    assert!(acts::awaited(&pair.desk.path(RULES_ACTS)), "what the damaged one held is not known");
+}
+
+/// Every folder of logs the check looks at and clears of its old copies is one
+/// the sharing adds lines to, and none is left out.
+#[test]
+fn the_folders_of_logs_are_those_the_sharing_adds_to() {
+    let same = |path: PathBuf| PathBuf::from(path.to_string_lossy().trim_end_matches(['/', '\\']));
+    let shared: BTreeSet<PathBuf> = stores_of(&Config::default(), &Roots::here(), &|_| true).into_iter().filter(|s| s.appended).map(|s| same(s.path)).collect();
+    assert_eq!(sioul_core::calls::log_folders().into_iter().map(same).collect::<BTreeSet<_>>(), shared);
 }
 
 /// On a profile in clear, what comes is written as before: the whole log

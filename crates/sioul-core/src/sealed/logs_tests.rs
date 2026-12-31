@@ -495,6 +495,25 @@ fn aside(profile: &Sealed) -> Vec<Vec<u8>> {
     std::fs::read_dir(profile.at("state/sealed/.aside")).into_iter().flatten().map(|entry| std::fs::read(entry.unwrap().path()).unwrap()).collect()
 }
 
+/// A log sealed whole twice, its current copy damaged: it reads as `earlier`,
+/// opened again as at a start. The damaged copy, as it lies on the disk.
+fn left_behind(profile: &mut Sealed, log: &str, earlier: &str, current: &str) -> Vec<u8> {
+    let path = profile.at(log);
+    files::write(&path, earlier).unwrap();
+    files::write(&path, current).unwrap();
+    let blob = profile.store.blob_place(&logical(log), Role::File, profile.entry(log).generation, 0);
+    let mut bytes = std::fs::read(&blob).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    std::fs::write(&blob, &bytes).unwrap();
+    // Nothing kept in memory (another mounted meanwhile, for the old one to go).
+    let away = Sealed::new(&format!("{}-away", profile.base.file_name().unwrap().to_string_lossy()));
+    profile._mounted = files::mount(away.store.clone());
+    profile.store = Arc::new(Store::open(&Folders::under(&profile.base), &RootKey::test(), Options::default()).unwrap());
+    profile._mounted = files::mount(profile.store.clone());
+    bytes
+}
+
 /// The rules' record as an earlier Sioul leaves it, sealed whole or in clear:
 /// whole, whatever its last line (no line end, a piece of a line), with a line
 /// of no known shape, or empty. No rule stops for it.
@@ -527,18 +546,7 @@ fn a_record_of_acts_from_an_earlier_sioul_is_whole() {
 fn an_earlier_version_of_the_record_is_never_taken_for_it() {
     let mut profile = Sealed::new("acts-behind");
     let (path, folder) = (profile.at(ACTS_LOG), profile.at("state/rules/acts"));
-    files::write(&path, act(1)).unwrap();
-    files::write(&path, act(1) + &act(2)).unwrap();
-    let blob = profile.store.blob_place(&logical(ACTS_LOG), Role::File, profile.entry(ACTS_LOG).generation, 0);
-    let mut bytes = std::fs::read(&blob).unwrap();
-    let last = bytes.len() - 1;
-    bytes[last] ^= 1;
-    std::fs::write(&blob, &bytes).unwrap();
-    // Opened again, as at a start: nothing kept in memory (another mounted meanwhile, for the old one to go).
-    let away = Sealed::new("acts-behind-away");
-    profile._mounted = files::mount(away.store.clone());
-    profile.store = Arc::new(Store::open(&Folders::under(&profile.base), &RootKey::test(), Options::default()).unwrap());
-    profile._mounted = files::mount(profile.store.clone());
+    let bytes = left_behind(&mut profile, ACTS_LOG, &act(1), &(act(1) + &act(2)));
     for look in 1..=2 {
         assert_eq!(files::read_to_string(&path).unwrap(), act(1), "the earlier version");
         let read = acts::Acts::read(&folder);
@@ -548,6 +556,111 @@ fn an_earlier_version_of_the_record_is_never_taken_for_it() {
     assert_eq!(calls::mend_log(&path), Ok(Some(1)));
     assert!(acts::Acts::read(&folder).whole() && !calls::log_damaged(&path));
     assert!(aside(&profile).contains(&bytes), "the damaged copy, kept aside");
+}
+
+/// A trim never writes an earlier version of a log in its place: the last
+/// lines it lacks would be taken out on every device. Nothing is written, and
+/// the log stays damaged, for « Check and mend ».
+#[test]
+fn a_trim_leaves_a_log_read_as_its_earlier_version() {
+    let mut profile = Sealed::new("trim-behind");
+    let row = |at: i64| format!("{{\"at\":{at}}}\n");
+    let (old, new) = (row(NOW - 40 * DAY_MS), row(NOW - DAY_MS));
+    left_behind(&mut profile, CALLS_LOG, &(old.clone() + &row(at(1))), &(old + &row(at(1)) + &new));
+    let path = profile.at(CALLS_LOG);
+    let before = profile.entry(CALLS_LOG).generation;
+    assert_eq!(files::read_to_string(&path).unwrap().lines().count(), 2, "the earlier version");
+    assert_eq!(calls::trim_own(&profile.at("state/calls"), "phone-a", NOW), Ok(0));
+    assert_eq!(calls::trim_others(&profile.at("state/calls"), "desk-b", NOW + 40 * DAY_MS), Ok(0));
+    assert_eq!(profile.entry(CALLS_LOG).generation, before, "nothing written");
+    assert!(calls::log_behind(&path), "still damaged, still said");
+}
+
+/// The store is not checked while a log read as its earlier version could not
+/// be mended: the check would put that version in its place. Once it is
+/// mended, the check runs and says so.
+#[test]
+fn no_check_puts_back_the_earlier_version_of_a_log_not_mended() {
+    let mut profile = Sealed::new("check-behind");
+    let damaged = left_behind(&mut profile, ACTS_LOG, &act(1), &(act(1) + &act(2)));
+    let path = profile.at(ACTS_LOG);
+    let blob = profile.store.blob_place(&logical(ACTS_LOG), Role::File, profile.entry(ACTS_LOG).generation, 0);
+    let done = profile.store.check_and_mend(&|behind| if behind { (Vec::new(), vec!["no room".into()]) } else { panic!("nothing more is mended") }, &|_| true).unwrap();
+    assert_eq!((done.report, done.problems), (None, vec!["no room".to_string()]));
+    assert_eq!(std::fs::read(&blob).unwrap(), damaged, "its current copy as it was");
+    assert!(calls::log_behind(&path));
+    let mend = |behind: bool| if behind && calls::mend_log(&path).unwrap().is_some() { (vec![path.clone()], Vec::new()) } else { (Vec::new(), Vec::new()) };
+    let done = profile.store.check_and_mend(&mend, &|_| false).unwrap();
+    let report = done.report.expect("checked");
+    assert_eq!((done.logs, done.problems), (vec![path.clone()], Vec::new()));
+    assert!(report.folders.iter().any(|f| f.mended == [("phone-a.jsonl".to_string(), super::MendedFrom::ItsLines { shared: false })]), "{report:?}");
+    assert!(!calls::log_damaged(&path));
+}
+
+/// What was put aside goes after its thirty days, never before: the sealed
+/// copies; in clear, the copies beside the logs and their folders' own, of a
+/// profile sealed since too. Nothing else of those folders is touched.
+#[test]
+fn a_damaged_copy_put_aside_goes_after_its_days() {
+    let profile = Sealed::new("aside-goes");
+    let path = profile.at(ACTS_LOG);
+    (1..=3).for_each(|n| calls::append_log(&path, &act(n)).unwrap());
+    profile.damage(ACTS_LOG, 2);
+    assert_eq!(calls::mend_log(&path), Ok(Some(2)));
+    let other = profile.at("state/sealed/.aside/kept.txt");
+    std::fs::write(&other, "not a sealed copy").unwrap();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let days = |n: i64| now + n * DAY_MS;
+    assert_eq!((profile.store.sweep_aside(days(29)), aside(&profile).len()), (0, 2), "a new one stays");
+    assert_eq!((profile.store.sweep_aside(days(31)), aside(&profile).len()), (1, 1));
+    assert!(other.exists(), "not one of the store's copies");
+    assert_eq!(files::read_to_string(&path).unwrap(), act(1) + &act(3), "the log stays");
+
+    let clear = std::env::temp_dir().join(format!("sioul-logs-aside-clear-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&clear);
+    for (folder, sealed) in [(clear.clone(), false), (profile.at("state/calls/log"), true)] {
+        let (log, history) = (folder.join("phone-a.jsonl"), folder.join("history/phone-a.jsonl"));
+        files::create_dir_all(folder.join("history")).unwrap();
+        for log in [&log, &history] {
+            files::write(log, act(1)).unwrap();
+            files::copy_aside(log).unwrap();
+        }
+        let gone = |at: i64| [folder.join(format!(".phone-a.jsonl.{at}.damaged")), folder.join(format!("history/.phone-a.jsonl.{at}.new"))];
+        // The other names: the log's own, a write's (a process's number), and names Sioul never gives.
+        let old = days(-40);
+        let kept = [format!(".phone-a.jsonl.{}.new", std::process::id()), format!("phone-a.jsonl.{old}.damaged"), format!(".notes.txt.{old}.damaged"), ".phone-a.jsonl.damaged".into(), format!(".phone-a.jsonl.{old}.old")].map(|name| folder.join(name));
+        for path in kept.iter().chain(&gone(old)).chain(&gone(days(-29))) {
+            files::write(path, "a copy").unwrap();
+        }
+        let folders = [folder.clone()];
+        assert_eq!(calls::sweep_damaged(&folders, now), 2, "sealed: {sealed}");
+        assert!(gone(old).iter().all(|path| !files::exists(path)), "sealed: {sealed}");
+        assert!(kept.iter().chain(&gone(days(-29))).chain([&log, &history]).all(|path| files::exists(path)), "sealed: {sealed}");
+        // A copy as the mending names it, in clear alone: sealed, it goes to the store's own folder.
+        assert_eq!(calls::sweep_damaged(&folders, days(2)), 2 , "sealed: {sealed}");
+        assert_eq!(calls::sweep_damaged(&folders, days(31)), if sealed { 0 } else { 2 }, "sealed: {sealed}");
+        assert!(files::exists(&log) && files::exists(&history));
+    }
+    let _ = std::fs::remove_dir_all(&clear);
+}
+
+/// Every log the devices share is looked at for lost lines, the call history
+/// in its folder too: a calls' log in clear with a line that is no text.
+#[test]
+fn a_damaged_log_of_any_kind_is_seen() {
+    let base = std::env::temp_dir().join(format!("sioul-logs-any-{}", std::process::id()));
+    for damaged in ["phone-a.jsonl", "history/phone-a.jsonl"] {
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("history")).unwrap();
+        for log in ["phone-a.jsonl", "history/phone-a.jsonl"] {
+            std::fs::write(base.join(log), act(1)).unwrap();
+        }
+        let folders = [base.join("absent"), base.clone()];
+        assert!(!calls::any_log_damaged(&folders));
+        std::fs::write(base.join(damaged), [act(1).as_bytes(), b"{\"at\":2,\"who\":\"\xff\"}\n", act(3).as_bytes()].concat()).unwrap();
+        assert!(calls::any_log_damaged(&folders), "{damaged}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// Mending a log of lines keeps the damaged file aside, as it was; a purge

@@ -477,8 +477,8 @@ msgstr "**Faire une copie en clair…** : chaque fichier que Sioul garde, écr
 
 #. item
 #: docs/guide/settings.md:140
-msgid "**Check now** opens every file and says how many are whole; **Check and mend…**, after a confirmation, sets damaged copies aside and puts back a whole one where there is one. It also mends the record of what your rules did, when it lost lines and no rule acts; for that alone, it is there on files that are not sealed too. The summary counts; `sioul store check` names the files."
-msgstr "**Vérifier maintenant** ouvre chaque fichier et dit combien sont entiers ; **Vérifier et réparer…**, après une confirmation, met de côté les copies abîmées et remet une copie entière là où il y en a une. Ce bouton répare aussi le registre de ce que vos règles ont fait, quand il a perdu des lignes et qu’aucune règle n’agit ; pour cela seul, il est là aussi quand les fichiers ne sont pas scellés. Le résumé compte ; `sioul store check` nomme les fichiers."
+msgid "**Check now** opens every file and says how many are whole; **Check and mend…**, after a confirmation, sets damaged copies aside and puts back a whole one where there is one. It also mends the records your devices share (calls, texts, notices, what your rules did) when one lost lines; for that alone, it is there on files that are not sealed too. The damaged copies go after 30 days. The summary counts; `sioul store check` names the files."
+msgstr "**Vérifier maintenant** ouvre chaque fichier et dit combien sont entiers ; **Vérifier et réparer…**, après une confirmation, met de côté les copies abîmées et remet une copie entière là où il y en a une. Ce bouton répare aussi les registres que vos appareils partagent (appels, SMS, notifications, ce que vos règles ont fait) quand l’un d’eux a perdu des lignes ; pour cela seul, il est là aussi quand les fichiers ne sont pas scellés. Les copies abîmées partent après 30 jours. Le résumé compte ; `sioul store check` nomme les fichiers."
 
 #. paragraph
 #: docs/guide/settings.md:142

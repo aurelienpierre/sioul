@@ -591,6 +591,13 @@ pub(crate) fn preset_of(record: &Value, today: jiff::civil::Date) -> Option<siou
     })
 }
 
+/// Whether a new movement says how it is paid (`paying`) and not that it repeats: an ordinary
+/// movement keeps no such word, so its card asks instead of dropping it.
+fn paying_alone(record: &Value) -> bool {
+    let said = |field: &str| record[field].as_str().is_some_and(|text| !text.trim().is_empty());
+    said("paying") && !said("every")
+}
+
 /// What an act with Undo answered ({said} or {problem}): its problem.
 fn refused(answer: &str) -> Result<(), String> {
     let read: Value = serde_json::from_str(answer).unwrap_or_default();
@@ -633,8 +640,12 @@ pub(crate) fn card_change(qt: &QtThread, shared: &Arc<Shared>, key: &str, field:
 }
 
 /// A new movement made from its card, with the files' Undo: a line of its budget (`new_of`),
-/// its key; or a recurring payment (`preset_of`), which has no card of its own: "".
+/// its key; or a recurring payment (`preset_of`), which has no card of its own: "". Refused,
+/// said, while it says how it is paid and not that it repeats (`paying_alone`).
 pub(crate) fn card_make(qt: &QtThread, shared: &Arc<Shared>, record: &Value) -> Result<String, String> {
+    if paying_alone(record) {
+        return Err(tr().text("thing-movement-paying-alone", None));
+    }
     let (_, root) = folder()?;
     let today = sioul_core::zone::now().date();
     let origin = origin_of(record, today, |uri| crate::work::loaded(shared).world().describe(uri).title);
@@ -1415,5 +1426,10 @@ mod card_tests {
             (preset.by_hand, preset.estimate)
         };
         assert_eq!((paid(""), paid("by_hand"), paid("estimate")), ((false, false), (true, false), (false, true)));
+        // Said on a movement that does not repeat: asked about, never dropped without a word.
+        let alone = |every: &str, how: &str| paying_alone(&j!({ "who": "Rent", "amount": -500.0, "budgets": "home", "every": every, "paying": how }));
+        assert_eq!((alone("", "estimate"), alone("", "by_hand"), alone("", ""), alone("month", "estimate"), paying_alone(&record)), (true, true, false, false, false));
+        let make = include_str!("ledger.rs").split("fn card_make(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(make.find("if paying_alone(record)").unwrap() < make.find("preset_of(record").unwrap(), "before anything is written");
     }
 }

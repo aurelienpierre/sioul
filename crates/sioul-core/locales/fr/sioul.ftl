@@ -5611,6 +5611,7 @@ share-host-full-status = Le serveur de votre dossier, { $host }, n’a plus que 
 share-other-gap = Des enregistrements d’un autre appareil manquent ici : ce qu’il a fait entre-temps n’est pas connu (un médicament affiche le doute) jusqu’à ce qu’il reprenne tout.
 share-other-cut = L’application de synchronisation a remis une copie plus ancienne des enregistrements d’un autre appareil : ils sont relus.
 share-other-line = Une ligne des enregistrements d’un autre appareil n’a pas pu être lue ici : ce qu’elle contenait n’est pas connu (un médicament affiche le doute).
+share-rules-lines-lost = Des lignes perdues du registre de vos règles ne sont pas revenues : le dossier de partage ne se lit plus là où elles étaient. Les règles agissent de nouveau sur cet appareil, et l’une peut agir une seconde fois.
 share-unreadable = { $file } n’a pas pu être lu : ce qui est venu pour lui attend qu’il puisse l’être.
 share-days-unreadable = Vos repas, siestes et nuits de chaque jour ne se lisent pas ici : vos autres appareils les gardent.
 share-days-refused = Le changement d’une journée venu d’un autre appareil ne se lit pas ici : il attend qu’on mette Sioul à jour là-bas ou ici.
@@ -14718,6 +14719,7 @@ store-check-private = un fichier non nommé (--clients ou --any le nomme)
 store-check-from-twin = sa seconde copie
 store-check-from-earlier = sa version précédente du { $when }
 store-check-from-lines = ses propres lignes qui s’ouvrent ; vos autres appareils rendent les autres
+store-check-from-lines-alone = ses propres lignes qui s’ouvrent ; il n’est pas partagé, les autres restent perdues
 settings-in-window = { $key } se change dans la fenêtre de Sioul, qui fait plus que l’écrire.
 settings-not-json = { $value } n’est pas une valeur en JSON : écrivez true, 3, "texte" ou [1, 2].
 settings-broke = { $key } n’a pas été changé : avec ce changement, la configuration ne se lit plus ({ $why }).
@@ -14938,14 +14940,15 @@ store-check-repair = Vérifier et réparer…
 store-check-repair-title = Vérifier et réparer
 store-check-repair-sentence = Sioul répare ce qu’il peut : une copie abîmée est mise de côté pendant 30 jours et une copie entière prend sa place. Ce qu’un registre partagé a perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
 store-check-repair-go = Vérifier et réparer
-store-mend-help = Des lignes du registre de ce que vos règles ont fait ne se lisent plus : aucune règle n’agit sur cet appareil. Réparer garde les lignes qui se lisent.
-store-mend-sentence = Les lignes qui se lisent sont gardées, et une copie du fichier abîmé reste à côté. Ce qui a été perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
+store-mend-help = Des lignes d’un registre que vos appareils partagent (appels, SMS, notifications, actes de vos règles) ne se lisent plus : il n’est plus partagé, et aucune règle n’agit tant que le leur est abîmé. Réparer garde les lignes qui se lisent.
+store-mend-sentence = Les lignes qui se lisent sont gardées, et une copie du fichier abîmé reste à côté pendant 30 jours. Ce qui a été perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
 store-mend-done = { $count ->
     [0] Aucun registre abîmé : rien à réparer.
     [one] Un registre réparé.
    *[other] { $count } registres réparés.
 }
 store-mend-failed = Un registre n’a pas pu être réparé : { $why }
+store-check-not-run = Le reste n’a pas été vérifié, pour ne perdre aucune ligne. Réessayez dans un moment.
 store-check-going = Vérification de chaque fichier…
 store-check-summary = { $files } fichiers vérifiés, { $whole } entiers dans chaque copie.
 store-check-summary-mended = { $count ->
@@ -17438,6 +17441,7 @@ thing-movement-paying = Quand il se répète
 thing-movement-paying-itself = Il est prélevé, ou arrive, tout seul
 thing-movement-paying-hand = Je le paie, ou le demande, à la main
 thing-movement-paying-estimate = Une estimation de ce qui se dépense
+thing-movement-paying-alone = Vous avez fait un choix sous « Quand il se répète », mais ce mouvement ne se répète pas. Choisissez chaque mois ou chaque année sous « Se répète », ou revenez sur ce choix.
 thing-new-bookmark = Nouveau signet
 thing-bookmark-address = Adresse
 thing-bookmark-file = Fichier

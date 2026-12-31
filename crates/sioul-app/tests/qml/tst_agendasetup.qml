@@ -682,6 +682,7 @@ Item {
             const account = root.named(setup, "agendaNewAccount")[0]
             account.currentIndex = 1
             root.named(setup, "agendaNewName")[0].text = "Swimming"
+            compare(root.all(setup, c => c instanceof CheckBox && String(c.text).startsWith("area-") && c.visible).map(c => c.text + (c.checked ? "*" : "")).join(" "), testTheme.areaIds.map(id => "area-" + id + (id === "work" ? "" : "*")).join(" "), "every area, and no other")
             const tasks = root.all(setup, c => c.text === "agenda-new-tasks")[0]
             verify(!tasks.enabled, "a Google calendar holds events")
             const reaches = root.named(setup, "agendaNewReaches")[0]
@@ -690,7 +691,7 @@ Item {
             tryVerify(() => !setup.making, 2000, "the form closed once made, on the forms' thread's answer")
             const made = mock.calls[0]
             compare(made[0], "new")
-            compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].owner, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "me", "admin+leisure", "outside-work"]))
+            compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].owner, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "me", "admin+household+leisure", "outside-work"]))
             verify(!setup.making, "the form closed once made")
         }
 

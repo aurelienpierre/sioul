@@ -92,6 +92,7 @@ pub(crate) fn page_json(held: &Held) -> String {
     let versions = sioul_core::sealed::opened().map_or(sioul_core::sealed::VERSIONS, |s| s.versions_kept());
     let prepared = prepared(held);
     let prepared = prepared.as_ref().map(|p| serde_json::json!({ "ready": p.ready(), "ways": p.ways() }));
+    let (mend, looking) = if busy.is_empty() { mend_in_clear(has_store) } else { (false, false) };
     serde_json::json!({
         "sealed": sealed,
         "phone": cfg!(target_os = "android"),
@@ -105,7 +106,8 @@ pub(crate) fn page_json(held: &Held) -> String {
         "cards_known": cards_known,
         "sharing": crate::share::here().folder_path().is_some(),
         "versions": versions,
-        "mend": busy.is_empty() && mend_in_clear(has_store),
+        "mend": mend,
+        "looking": looking,
         "prepared": prepared,
         "busy": busy,
         "line": here["line"],
@@ -447,15 +449,54 @@ pub(crate) fn export(url: &str, clients: bool) -> bool {
     true
 }
 
-/// Whether nothing here is sealed and a log of the rules' acts lost lines: no rule acts, and the
-/// page offers the mending alone (`check`), there being no store to check.
-fn mend_in_clear(has_store: bool) -> bool {
-    !has_store && !sioul_core::wiring::acts::Acts::read(&sioul_core::wiring::acts::folder()).unread.is_empty()
+/// Whether a log the devices share lost lines here, as last looked at (`mend_in_clear`).
+#[derive(Default)]
+struct Damage {
+    lost: bool,
+    looking: bool,
+    /// When it was last looked at; none: not yet, or something was mended since.
+    at: Option<std::time::Instant>,
+}
+
+static DAMAGE: Mutex<Damage> = Mutex::new(Damage { lost: false, looking: false, at: None });
+/// The logs are looked at again at most this often: the page reads its state twice a second while it waits.
+const DAMAGE_HOLDS: std::time::Duration = std::time::Duration::from_secs(10);
+
+fn damage() -> std::sync::MutexGuard<'static, Damage> {
+    DAMAGE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Whether nothing here is sealed and a log the devices share lost lines (`calls::any_log_damaged`):
+/// it is no longer shared, no rule acts while it is the rules' own, and the page offers the mending
+/// alone (`check`), there being no store to check. The logs are read on a thread of their own: what
+/// the last reading said, and whether one runs, for the page to ask again.
+fn mend_in_clear(has_store: bool) -> (bool, bool) {
+    if has_store {
+        return (false, false);
+    }
+    let mut now = damage();
+    if !now.looking && now.at.is_none_or(|at| at.elapsed() > DAMAGE_HOLDS) {
+        now.looking = true;
+        crate::spawn_named("storesettings", || {
+            let lost = sioul_core::calls::any_log_damaged(&sioul_core::calls::log_folders());
+            *damage() = Damage { lost, looking: false, at: Some(std::time::Instant::now()) };
+        });
+    }
+    (now.lost, now.looking)
 }
 
 /// What could not be mended, a line each.
 fn not_mended(problems: &[String]) -> Vec<String> {
     problems.iter().map(|why| say("store-mend-failed", &[("why", why.clone())])).collect()
+}
+
+/// What a mending of the logs alone says: how many were, and what could not be.
+fn mending_said(mended: usize, problems: &[String]) -> String {
+    let mut lines = not_mended(problems);
+    if lines.is_empty() || mended > 0 {
+        lines.insert(0, say("store-mend-done", &[("count", mended.to_string())]));
+    }
+    lines.join("\n")
 }
 
 /// The check (`repair`: mended too, behind the page's confirmation), on a thread: its summary on
@@ -468,11 +509,8 @@ pub(crate) fn check(repair: bool) -> bool {
         }
         crate::spawn_named("storesettings", move || {
             let (mended, problems) = crate::share::mend_logs(false);
-            let mut lines = not_mended(&problems);
-            if lines.is_empty() || !mended.is_empty() {
-                lines.insert(0, say("store-mend-done", &[("count", mended.len().to_string())]));
-            }
-            finish(Ok(lines.join("\n")));
+            damage().at = None;
+            finish(Ok(mending_said(mended.len(), &problems)));
         });
         return true;
     };
@@ -480,18 +518,16 @@ pub(crate) fn check(repair: bool) -> bool {
         return false;
     }
     crate::spawn_named("storesettings", move || {
-        let (mut mended, mut problems) = if repair { crate::share::mend_logs(true) } else { Default::default() };
-        let checked = store.check(repair).map(|mut report| {
-            if repair {
-                let (more, failed) = crate::share::mend_logs(false);
-                mended.extend(more);
-                problems.extend(failed);
-                report.logs_mended(&mended);
-            }
-            report
-        });
-        let said = checked.map(|report| std::iter::once(summary(&report)).chain(not_mended(&problems)).collect::<Vec<_>>().join("\n")).map_err(|e| KeyError::Other(e.to_string()));
-        finish(said);
+        let said = if repair {
+            // Whether what a log lost comes back is said by the command alone: the summary names no file.
+            store.check_and_mend(&crate::share::mend_logs, &|_| true).map(|done| match &done.report {
+                Some(report) => std::iter::once(summary(report)).chain(not_mended(&done.problems)).collect::<Vec<_>>().join("\n"),
+                None => mending_said(done.logs.len(), &done.problems) + "\n" + &say("store-check-not-run", &[]),
+            })
+        } else {
+            store.check(false).map(|report| summary(&report))
+        };
+        finish(said.map_err(|e| KeyError::Other(e.to_string())));
     });
     true
 }

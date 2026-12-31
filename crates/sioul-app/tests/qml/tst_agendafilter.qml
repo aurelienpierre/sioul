@@ -264,6 +264,14 @@ Item {
             name.text = "Evenings"
             name.accepted()
             compare(JSON.stringify(mock.kept), JSON.stringify({ name: "Evenings", agendas: ["a/home", "a/lea"], times: [] }), "the agendas shown, no time ticked")
+            mouseClick(keep)
+            wait(30)
+            const boxes = root.all(list.contentItem, c => c instanceof CheckBox && String(c.text).startsWith("area-"))
+            compare(boxes.map(c => c.text.slice(5)).join(" "), testTheme.areaIds.join(" "), "a set's times: every area, and no other")
+            boxes.forEach(c => c.checked = c.text === "area-household")
+            name.text = "Chores"
+            name.accepted()
+            compare(mock.kept.times, ["household"])
             const who = root.all(list.contentItem, c => c.objectName === "agendaWhoDoesWhat" && c.visible)
             compare(who.length, 1, "beside Léa's agenda alone")
             mouseClick(who[0])

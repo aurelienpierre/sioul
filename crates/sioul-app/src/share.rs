@@ -1032,14 +1032,15 @@ fn problem_text(code: &str) -> String {
             say("share-host-behind", &[("left", bytes(left)), ("behind", bytes(behind))])
         }
         None if code == "share-files-unreadable" => tr().text("share-files-unreadable", None),
-        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown") => tr().text(code, None),
+        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown" | "share-rules-lines-lost") => tr().text(code, None),
         _ => code.to_string(),
     }
 }
 
-/// What is said for a day, not only until the next exchange: files two devices changed, an older copy put back by hand.
+/// What is said for a day, not only until the next exchange: files two devices changed, an older
+/// copy put back by hand, lines of the rules' record that did not come back.
 fn kept_a_day(code: &str) -> bool {
-    code.starts_with("share-conflict") || code.starts_with("share-older-copy")
+    code.starts_with("share-conflict") || code.starts_with("share-older-copy") || code == "share-rules-lines-lost"
 }
 
 /// `share-vanished:<folder>:<count>`, said with a button: the folder of notes or papers it is in, and the sentence.

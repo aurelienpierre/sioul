@@ -58,7 +58,7 @@ mod speed_tests;
 #[cfg(test)]
 mod tests;
 
-pub use check::{FolderReport, MendedFrom, Report};
+pub use check::{FolderReport, Mended, MendedFrom, Report};
 pub use keys::RootKey;
 pub use lock::ProfileLock;
 pub use moving::Moved;
@@ -70,7 +70,7 @@ pub fn counting() -> bool {
     counts::on()
 }
 pub use counts::Counts;
-pub use store::Store;
+pub use store::{ASIDE_DAYS, Store};
 pub use storefile::{StoreFile, Way, Wrapped, new_id};
 pub use synced::{SyncLists, sync_lists, synced_roots};
 pub use unsealing::{Unsealing, finish_unsealing, unsealing_goes_on, went_back_in_clear};

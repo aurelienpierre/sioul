@@ -385,6 +385,8 @@ pub(crate) fn remove_later(id: &str) -> Option<String> {
 fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String {
     let text = |name: &str| args[name].as_str().unwrap_or_default().trim().trim_matches('/').to_string();
     let (action, path, to, with) = (text("action"), text("path"), text("to"), args["with"].as_bool().unwrap_or(false));
+    let going = |qt: &QtThread, shared: &Arc<Shared>, folder: &str| crate::mail::finish_hiding(qt, shared, &format!("{FOLDER_GOING}{folder}"));
+    finish_crossed(&folders_going(shared), &[&path, &to], &|folder| going(qt, shared, folder));
     let undo = match door().and_then(|door| folder_act(door.as_ref(), &action, &path, &to, with)) {
         Ok(Some(undo)) => undo,
         Ok(None) => return String::new(),
@@ -402,7 +404,8 @@ fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
         FolderUndo::Waiting { path, ids } => Some((path.clone(), ids.clone())),
         _ => None,
     };
-    let put_back = move |qt: &QtThread, _: &Arc<Shared>| {
+    let put_back = move |qt: &QtThread, shared: &Arc<Shared>| {
+        finish_crossed(&folders_going(shared), &undo.folders(), &|folder| going(qt, shared, folder));
         let back = door().and_then(|door| folder_undo(door.as_ref(), &undo)).err().map(|e| words(&e)).unwrap_or_default();
         // The page read again once an Undo put something back.
         let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
@@ -439,6 +442,22 @@ fn import_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
 /// What a folder whose removal waits is left out of the list by (`mail::hidden_later`),
 /// before its path: under the bookmarks' own type, so that the page is read again once it is gone.
 const FOLDER_GOING: &str = "sioul:bookmark/folder/";
+
+/// The folders whose removal waits for its Undo's seconds.
+fn folders_going(shared: &Shared) -> Vec<String> {
+    crate::mail::hidden_later(shared).iter().filter_map(|address| address.strip_prefix(FOLDER_GOING)).map(str::to_string).collect()
+}
+
+/// An act on a folder that is one whose removal waits (`going`), holds it or
+/// lies in it finishes that removal first (`finish`), its Undo gone: what
+/// waits is known by its path alone, and once the folder is renamed, or made
+/// again, the removal would miss what it was asked for, or take what is new.
+fn finish_crossed(going: &[String], paths: &[&str], finish: &dyn Fn(&str)) {
+    let paths: Vec<String> = paths.iter().map(|path| bookmarks::clean_folder(path)).filter(|path| !path.is_empty()).collect();
+    for folder in going.iter().filter(|folder| paths.iter().any(|path| bookmarks::under(folder, path) || bookmarks::under(path, folder))) {
+        finish(folder);
+    }
+}
 
 /// A folder removed for good with the bookmarks it held when it was asked (`ids`), once its
 /// Undo's seconds are past: each as `remove_later` removes one, but those moved elsewhere
@@ -481,6 +500,18 @@ enum FolderUndo {
     /// A folder taken out with its bookmarks: nothing is taken yet, it leaves the list with
     /// what it held then (`ids`) while Undo's seconds run (`folder_gone`).
     Waiting { path: String, ids: Vec<String> },
+}
+
+impl FolderUndo {
+    /// The folders that putting the act back touches; none for a removal that waits, which takes nothing.
+    fn folders(&self) -> Vec<&str> {
+        match self {
+            FolderUndo::Unmake(made) => vec![made],
+            FolderUndo::MoveBack(moved) => vec![&moved.from, &moved.to],
+            FolderUndo::Remake(below) => below.iter().map(String::as_str).collect(),
+            FolderUndo::Waiting { .. } => Vec::new(),
+        }
+    }
 }
 
 /// A folder made, renamed or moved, or taken out on `door`, and what puts
@@ -868,6 +899,56 @@ mod tests {
         // Refused (a bookmark in it, not asked): nothing done.
         assert!(folder_act(&door, "remove", "Bank", "", false).is_err());
         assert!(theirs.iter().all(|id| folder_of(id) == "Bank"));
+    }
+
+    /// A folder whose removal waits, then an act on it, on the folder that
+    /// holds it or in it: that removal is finished first. Its bookmarks go
+    /// with it, never kept under another name while the line said it was
+    /// deleted; a new folder of the same name keeps what is put in it. An act
+    /// elsewhere leaves the removal waiting, with its Undo.
+    #[test]
+    fn a_folder_act_finishes_the_removal_it_crosses() {
+        let door = sioul_core::clients::door::Memory::new();
+        let mark = |name: &str, folder: &str| bookmarks::add(&door, New { address: Some(format!("https://{name}.example.org/")), folder: folder.into(), ..New::default() }).unwrap().id;
+        let take = |id: &str| bookmarks::remove(&door, id).err().map(|e| e.to_string());
+        let removal = |folder: &str| {
+            let Some(FolderUndo::Waiting { path, ids }) = folder_act(&door, "remove", folder, "", true).unwrap() else { panic!("{folder}: nothing waits") };
+            (path, ids)
+        };
+        let act = |waits: &(String, Vec<String>), action: &str, path: &str, to: &str| {
+            let done = std::cell::Cell::new(false);
+            finish_crossed(std::slice::from_ref(&waits.0), &[path, to], &|folder| {
+                assert_eq!(folder_removed(&door, folder, &waits.1, &take), None);
+                done.set(true);
+            });
+            (done.get(), folder_act(&door, action, path, to, false).unwrap())
+        };
+        // The folder above renamed.
+        let (inside, beside) = (mark("inside", "P/A"), mark("beside", "P"));
+        let waits = removal("P/A");
+        assert!(act(&waits, "rename", "P", "Q").0);
+        assert!(bookmarks::get(&door, &inside).is_err(), "gone, as said");
+        assert_eq!(bookmarks::get(&door, &beside).unwrap().folder, "Q");
+        assert!(!bookmarks::list(&door).unwrap().folders.contains(&"Q/A".to_string()));
+        // Made again under the same name: the new one stays with what it holds.
+        let old = mark("old", "Taxes");
+        let waits = removal("Taxes");
+        let (finished, undo) = act(&waits, "add", "Taxes", "");
+        assert!(finished && undo == Some(FolderUndo::Unmake("Taxes".into())), "made anew");
+        let new = mark("new", "Taxes");
+        assert!(bookmarks::get(&door, &old).is_err() && bookmarks::get(&door, &new).is_ok());
+        // Another moved into it; and an act elsewhere, « Taxes 2025 » being no folder of « Taxes ».
+        let waits = removal("Taxes");
+        assert!(act(&waits, "rename", "Q", "Taxes/Q").0);
+        assert_eq!(bookmarks::get(&door, &beside).unwrap().folder, "Taxes/Q");
+        let kept = mark("kept", "Rent");
+        let waits = removal("Rent");
+        assert!(!act(&waits, "add", "Rent 2025", "").0);
+        assert!(bookmarks::get(&door, &kept).is_ok(), "waits still");
+        // The page's acts and their Undo both go through it.
+        let source = include_str!("bookmarks.rs");
+        let body = source.split("fn folder_undone_by(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert_eq!(body.matches("finish_crossed(&folders_going(shared)").count(), 2);
     }
 
     /// A bookmark's side card (card-unity step 12): a new one's address takes « https:// » when

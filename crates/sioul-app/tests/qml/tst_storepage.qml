@@ -39,6 +39,8 @@ Item {
         property bool sealed: false
         // In clear, a log of the rules' acts that lost lines.
         property bool mend: false
+        // How many more readings of the page find the logs still looked at.
+        property int looks: 0
         property bool phone: false
         property var ways: []
         property string busy: ""
@@ -59,6 +61,8 @@ Item {
             return false
         }
         function storePage() {
+            const looking = mock.looks > 0
+            mock.looks = Math.max(0, mock.looks - 1)
             return JSON.stringify({
                 sealed: mock.sealed,
                 phone: mock.phone,
@@ -72,7 +76,8 @@ Item {
                 cards_known: 1,
                 sharing: true,
                 versions: 2,
-                mend: mock.mend,
+                mend: mock.mend && !looking,
+                looking: looking,
                 prepared: mock.prepared ? { ready: mock.kept, ways: ["code"] } : null,
                 busy: mock.busy,
                 line: mock.busy === "" ? "" : mock.busy + " 3 of 8",
@@ -536,6 +541,21 @@ Item {
             tryVerify(() => ask.opened, 2000)
             ask.accept()
             compare(mock.calls, ["check:true"])
+        }
+
+        // The logs are read off the window's thread: the page asks again until that is done, then
+        // offers the mending; nothing asked any more after that.
+        function test_the_mending_is_offered_once_the_logs_are_read() {
+            mock.mend = true
+            mock.looks = 2
+            const page = createTemporaryObject(computerPage, root)
+            verify(!showing(named(page, "storeCheck")), "not known yet")
+            tryVerify(() => showing(named(page, "storeCheck")), 5000)
+            compare(mock.looks, 0)
+            mock.looks = 5
+            wait(700)
+            compare(mock.looks, 5, "not asked again")
+            mock.looks = 0
         }
 
         // The page at a computer's width and at a phone's, sealed and in clear: nothing shown past

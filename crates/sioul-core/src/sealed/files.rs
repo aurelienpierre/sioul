@@ -714,8 +714,8 @@ pub fn read_current(path: &Path) -> io::Result<Vec<u8>> {
 /// The file as it lies on the disk copied aside, before it is written again
 /// without what does not open: in a store, its current sealed copies in
 /// `sealed/.aside/`, for 30 days (`Store::copy_aside`); in clear, a hidden
-/// copy beside it, `.<name>.<milliseconds>.damaged`, which nothing reads,
-/// sends nor removes. Nothing on the disk to copy: nothing done.
+/// copy beside it, `.<name>.<milliseconds>.damaged`, which nothing reads nor
+/// sends, for as long (`calls::sweep_damaged`). Nothing on the disk to copy: nothing done.
 pub fn copy_aside(path: &Path) -> io::Result<()> {
     match route(path) {
         Route::Plain(p) => {

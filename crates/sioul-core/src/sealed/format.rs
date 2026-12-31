@@ -227,7 +227,12 @@ pub(crate) fn name_of(place: &Path) -> Option<String> {
     let rest = place.file_name()?.to_str()?;
     let fan = place.parent()?.file_name()?.to_str()?;
     let name = format!("{fan}{rest}");
-    (name.len() == 52 && name.bytes().all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))).then_some(name)
+    is_name(&name).then_some(name)
+}
+
+/// Whether this is a sealed file's name (`name`), as one set aside keeps it whole.
+pub(crate) fn is_name(name: &str) -> bool {
+    name.len() == 52 && name.bytes().all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
 }
 
 fn base32(bytes: &[u8]) -> String {

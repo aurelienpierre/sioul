@@ -5585,6 +5585,7 @@ share-host-full-status = Your folder's server { $host } has { $left } left, and 
 share-other-gap = Some records of another device are missing here: what it did meanwhile is not known (a dose shows the doubt) until it restates everything.
 share-other-cut = The sync app put back an older copy of another device's records: they are read again.
 share-other-line = A line of another device's records could not be read here: what it held is not known (a dose shows the doubt).
+share-rules-lines-lost = Lines the record of your rules had lost did not come back: the sharing folder no longer reads where they were. Rules act again on this device, and one may act a second time.
 share-unreadable = { $file } could not be read: what came for it waits until it can be.
 share-days-unreadable = Your meals, naps and nights of each day do not read here: your other devices keep them.
 share-days-refused = A day's change from another device does not read here: it waits until Sioul is updated there or here.
@@ -14232,6 +14233,7 @@ store-check-private = a file not named (--clients or --any names it)
 store-check-from-twin = its second copy
 store-check-from-earlier = its earlier version of { $when }
 store-check-from-lines = its own lines that open; your other devices give back the others
+store-check-from-lines-alone = its own lines that open; it is not shared, so the others stay lost
 settings-in-window = { $key } is changed in Sioul's window, which does more than write it.
 settings-not-json = { $value } is not a value in JSON: write true, 3, "text" or [1, 2].
 settings-broke = { $key } was not changed: with it, the configuration no longer reads ({ $why }).
@@ -14448,14 +14450,15 @@ store-check-repair = Check and mend…
 store-check-repair-title = Check and mend
 store-check-repair-sentence = Sioul mends what it can: a damaged copy is set aside for 30 days and a whole one takes its place. What a shared record lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
 store-check-repair-go = Check and mend
-store-mend-help = Some lines of the record of what your rules did no longer read, so no rule acts on this device. Mending keeps the lines that read.
-store-mend-sentence = The lines that read are kept, and a copy of the damaged file stays beside it. What was lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
+store-mend-help = Some lines of a record your devices share (calls, texts, notices, what your rules did) no longer read: it is no longer shared, and no rule acts while its own record is damaged. Mending keeps the lines that read.
+store-mend-sentence = The lines that read are kept, and a copy of the damaged file stays beside it for 30 days. What was lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
 store-mend-done = { $count ->
     [0] No damaged record: nothing to mend.
     [one] One record mended.
    *[other] { $count } records mended.
 }
 store-mend-failed = A record could not be mended: { $why }
+store-check-not-run = The rest was not checked, so that no line is lost. Try again in a moment.
 store-check-going = Checking every file…
 store-check-summary = { $files } files checked, { $whole } whole in every copy.
 store-check-summary-mended = { $count ->
@@ -16941,6 +16944,7 @@ thing-movement-paying = When it repeats
 thing-movement-paying-itself = It is taken or comes in by itself
 thing-movement-paying-hand = I pay it, or ask for it, by hand
 thing-movement-paying-estimate = An estimate of what is spent
+thing-movement-paying-alone = You chose something under “When it repeats”, but this movement does not repeat. Choose each month or each year under “Repeats”, or take that choice back.
 thing-new-bookmark = New bookmark
 thing-bookmark-address = Address
 thing-bookmark-file = File

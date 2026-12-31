@@ -35,9 +35,9 @@ pub enum MendedFrom {
     SecondCopy,
     /// Its newest earlier version that opens, written then.
     Earlier { written_ms: i64 },
-    /// Its own lines that open (a log the devices share: `share::mend_logs`),
-    /// the others' records giving back what was lost.
-    ItsLines,
+    /// Its own lines that open (a log the devices share: `share::mend_logs`);
+    /// `shared`: the others' records give back what was lost.
+    ItsLines { shared: bool },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,8 +54,8 @@ pub struct FolderReport {
     pub mended: Vec<(String, MendedFrom)>,
     /// Files of which no copy opens here.
     pub lost: Vec<String>,
-    /// Lines that do not open or are gone, in files that only grow.
-    pub lost_lines: usize,
+    /// Lines that do not open or are gone, in each file that only grows and lost some.
+    pub lost_lines: BTreeMap<String, usize>,
     /// Its list did not open (made again from the blobs with `--repair`).
     pub list_damaged: bool,
 }
@@ -67,21 +67,53 @@ fn below_root(folder: &str) -> &str {
 
 impl Report {
     /// These logs mended before or after the check that made this report
-    /// (`share::mend_logs_behind`, `share::mend_logs`): counted whole, no longer lost, nor their lines.
-    pub fn logs_mended(&mut self, logs: &[std::path::PathBuf]) {
+    /// (`share::mend_logs_behind`, `share::mend_logs`): counted whole, no longer lost, nor their
+    /// lines. `shared`: whether a log's lost lines come back from the other devices.
+    pub fn logs_mended(&mut self, logs: &[std::path::PathBuf], shared: &dyn Fn(&std::path::Path) -> bool) {
         for log in logs {
             let Some(name) = log.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
             let Some(folder) = self.folders.iter_mut().find(|f| log.parent().is_some_and(|parent| parent.ends_with(below_root(&f.folder)))) else { continue };
             folder.lost.retain(|lost| *lost != name);
-            folder.lost_lines = 0;
+            folder.lost_lines.remove(&name);
             folder.whole = (folder.whole + 1).min(folder.files);
             folder.mended.retain(|(mended, _)| *mended != name);
-            folder.mended.push((name, MendedFrom::ItsLines));
+            folder.mended.push((name, MendedFrom::ItsLines { shared: shared(log) }));
         }
     }
 }
 
+/// What `Store::check_and_mend` did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mended {
+    /// The check's report; none when nothing was checked (`problems` says why).
+    pub report: Option<Report>,
+    /// The logs mended.
+    pub logs: Vec<std::path::PathBuf>,
+    /// What could not be mended, a line each.
+    pub problems: Vec<String>,
+}
+
 impl Store {
+    /// The whole store checked and mended, with the logs the devices share
+    /// around it. `mend(true)` mends the logs that read as an earlier version
+    /// of themselves (`share::mend_logs_behind`); while one of them could not
+    /// be, nothing is checked: the check would put that version in the log's
+    /// place, and the lines it lacks would be taken for lines taken out. Then
+    /// `mend(false)`, after the check, the others (`share::mend_logs`).
+    /// `shared`: as `Report::logs_mended`.
+    pub fn check_and_mend(&self, mend: &dyn Fn(bool) -> (Vec<std::path::PathBuf>, Vec<String>), shared: &dyn Fn(&std::path::Path) -> bool) -> Result<Mended, Error> {
+        let (mut logs, mut problems) = mend(true);
+        if !problems.is_empty() {
+            return Ok(Mended { report: None, logs, problems });
+        }
+        let mut report = self.check(true)?;
+        let (more, failed) = mend(false);
+        logs.extend(more);
+        problems.extend(failed);
+        report.logs_mended(&logs, shared);
+        Ok(Mended { report: Some(report), logs, problems })
+    }
+
     /// The whole store checked; mended with `repair`.
     pub fn check(&self, repair: bool) -> Result<Report, Error> {
         let _profile = if repair { ProfileLock::exclusive(&self.folders)? } else { ProfileLock::shared(&self.folders)? };
@@ -167,7 +199,9 @@ impl Store {
         }
         match self.lines_of_pub(path, rec) {
             Ok(damaged) => {
-                out.lost_lines += damaged;
+                if damaged > 0 {
+                    out.lost_lines.insert(path.file_name().to_string(), damaged);
+                }
                 if damaged == 0 && good == usize::from(copies) {
                     out.whole += 1;
                 }
@@ -331,9 +365,10 @@ impl Store {
         if place.exists()
             && let Some(dir) = target.parent()
             && disk::private_dir(dir).is_ok()
-            && disk::rename_over(&place, &target).is_ok()
         {
-            let _ = std::fs::File::options().append(true).open(&target).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            // Its time first: set aside with the time it was written, it could go at the next sweep.
+            let _ = std::fs::File::options().append(true).open(&place).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            let _ = disk::rename_over(&place, &target);
         }
     }
 
@@ -353,11 +388,15 @@ mod tests {
     /// A log mended after the check is said mended, no longer lost.
     #[test]
     fn a_log_mended_after_the_check_is_no_longer_lost() {
-        let folder = |name: &str, lost: Vec<String>, lost_lines| FolderReport { folder: name.into(), files: 2, whole: 1, lost, lost_lines, ..FolderReport::default() };
-        let mut report = Report { folders: vec![folder("state/calls/log", vec![], 3), folder("state/rules/acts", vec!["desk.jsonl".into()], 0)], repaired: true, ..Report::default() };
-        report.logs_mended(&[std::path::Path::new("/home/you/.local/state/sioul/rules/acts").join("desk.jsonl")]);
+        let lines = |of: &[(&str, usize)]| of.iter().map(|(name, lost)| ((*name).to_string(), *lost)).collect::<BTreeMap<_, _>>();
+        let folder = |name: &str, lost: Vec<String>, lost_lines| FolderReport { folder: name.into(), files: 3, whole: 1, lost, lost_lines, ..FolderReport::default() };
+        let calls = lines(&[("desk.jsonl", 3), ("phone.jsonl", 2)]);
+        let mut report = Report { folders: vec![folder("state/calls/log", vec![], calls), folder("state/rules/acts", vec!["desk.jsonl".into()], lines(&[]))], repaired: true, ..Report::default() };
+        let state = std::path::Path::new("/home/you/.local/state/sioul");
+        report.logs_mended(&[state.join("rules/acts/desk.jsonl"), state.join("calls/log/desk.jsonl")], &|log| log.starts_with(state.join("rules")));
         assert_eq!((report.folders[1].lost.len(), report.folders[1].whole), (0, 2));
-        assert_eq!(report.folders[1].mended, [("desk.jsonl".to_string(), MendedFrom::ItsLines)]);
-        assert_eq!(report.folders[0].lost_lines, 3, "another folder's stay said");
+        assert_eq!(report.folders[1].mended, [("desk.jsonl".to_string(), MendedFrom::ItsLines { shared: true })]);
+        assert_eq!(report.folders[0].mended, [("desk.jsonl".to_string(), MendedFrom::ItsLines { shared: false })]);
+        assert_eq!(report.folders[0].lost_lines, lines(&[("phone.jsonl", 2)]), "the log beside it, not mended, stays said");
     }
 }
