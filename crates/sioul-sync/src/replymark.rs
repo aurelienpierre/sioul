@@ -63,11 +63,11 @@
 //! version (`replymark_tests::the_mark_is_harmless_to_an_older_device`).
 
 use crate::SyncError;
+use crate::asked;
 use crate::imap::{self, COMMAND};
 use crate::mailbox;
 use async_imap::Session;
 use async_imap::types::Flag;
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sioul_core::config::Account;
 use sioul_core::rules;
@@ -179,11 +179,12 @@ where
         uids.insert(place.uid);
     }
     if let Some(query) = marking.message_id.as_deref().and_then(search_of) {
-        match imap::within(COMMAND, session.uid_search(&query)).await? {
+        match asked::search(session, &query).await {
             Ok(found) => uids.extend(found),
-            // A server that cannot search its headers: the place alone.
-            Err(async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_)) => {}
-            Err(e) => return Err(imap::server(e)),
+            // A server that cannot search its headers: the place alone, where one is known. Else
+            // the message cannot be said missing: no search said so.
+            Err(SyncError::Server(_)) if !uids.is_empty() => {}
+            Err(e) => return Err(e),
         }
     }
     if uids.is_empty() {
@@ -226,9 +227,8 @@ where
 {
     let query = if condstore { "(UID FLAGS MODSEQ)" } else { "(UID FLAGS)" };
     let mut found = BTreeMap::new();
-    let mut fetches = imap::within(COMMAND, session.uid_fetch(mailbox::ranges(uids), query)).await?.map_err(imap::server)?;
-    while let Some(fetch) = fetches.next().await {
-        let fetch = fetch.map_err(imap::server)?;
+    let mut fetches = asked::fetch(session, &mailbox::ranges(uids), query);
+    while let Some(fetch) = fetches.next().await? {
         // An unsolicited answer about another message is not this one's.
         let Some(uid) = fetch.uid.filter(|uid| uids.contains(uid)) else { continue };
         let marked = fetch.flags().any(|f| matches!(&f, Flag::Custom(k) if k.eq_ignore_ascii_case(rules::REPLIED)));

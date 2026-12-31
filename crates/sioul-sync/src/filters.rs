@@ -46,11 +46,11 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::SyncError;
+use crate::asked;
 use crate::imap::{self, COMMAND, Imap, Server};
 use crate::mailbox;
 use crate::replymark::{Mark, Marking, Place};
 use async_imap::types::Flag;
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sioul_core::card::ImapOrigin;
 use sioul_core::config::{Account, Config, state_dir};
@@ -967,9 +967,8 @@ where
     let mut now: BTreeMap<u32, (bool, bool, Option<u64>)> = BTreeMap::new();
     {
         let query = if condstore { "(UID FLAGS MODSEQ)" } else { "(UID FLAGS)" };
-        let mut fetches = imap::within(COMMAND, session.uid_fetch(mailbox::ranges(&uids), query)).await?.map_err(imap::server)?;
-        while let Some(fetch) = fetches.next().await {
-            let fetch = fetch.map_err(imap::server)?;
+        let mut fetches = asked::fetch(session, &mailbox::ranges(&uids), query);
+        while let Some(fetch) = fetches.next().await? {
             let Some(uid) = fetch.uid else { continue };
             let seen = fetch.flags().any(|f| matches!(f, Flag::Seen));
             let marked = fetch.flags().any(|f| matches!(&f, Flag::Custom(k) if k.eq_ignore_ascii_case(rules::FILTERED)));
@@ -1382,10 +1381,9 @@ mod tests {
                 imap::within(COMMAND, session.select(folder)).await?.map_err(imap::server)?;
                 let mut found: Vec<(String, Vec<String>)> = Vec::new();
                 {
-                    let mut fetches = imap::within(COMMAND, session.uid_fetch("1:*", "(UID FLAGS BODY.PEEK[HEADER])")).await?.map_err(imap::server)?;
-                    while let Some(fetch) = fetches.next().await {
-                        let fetch = fetch.map_err(imap::server)?;
-                        let header = String::from_utf8_lossy(fetch.header().unwrap_or_default()).to_string();
+                    let mut fetches = asked::fetch(&mut session, "1:*", "(UID FLAGS BODY.PEEK[HEADER])");
+                    while let Some(fetch) = fetches.next().await? {
+                        let header = String::from_utf8_lossy(fetch.header.as_deref().unwrap_or_default()).to_string();
                         let subject = header.lines().find_map(|l| l.strip_prefix("Subject:")).unwrap_or("").trim().to_string();
                         found.push((subject, fetch.flags().map(|f| format!("{f:?}")).collect()));
                     }

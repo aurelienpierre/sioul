@@ -34,11 +34,11 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::SyncError;
+use crate::asked;
 use crate::imap::{self, COMMAND};
 use async_imap::Session;
 use async_imap::imap_proto::rfc4315::UidSetMember;
 use async_imap::imap_proto::{Response, ResponseCode, Status};
-use futures_util::StreamExt;
 use sioul_core::config::Account;
 use sioul_core::draftserver::{self, Placed, Done, Mirror};
 use std::time::Duration;
@@ -313,12 +313,10 @@ where
 {
     let query = format!("(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID {} FROM)])", draftserver::HEADER.to_ascii_uppercase());
     let mut out = Vec::new();
-    let fetched = imap::within(COMMAND, session.uid_fetch("1:*", query)).await?.map_err(imap::server)?;
-    let mut fetched = std::pin::pin!(fetched);
-    while let Some(answer) = fetched.next().await {
-        let fetch = answer.map_err(imap::server)?;
+    let mut fetched = asked::fetch(session, "1:*", &query);
+    while let Some(fetch) = fetched.next().await? {
         let deleted = fetch.flags().any(|f| matches!(f, async_imap::types::Flag::Deleted));
-        let (Some(uid), Some(head)) = (fetch.uid, fetch.header()) else { continue };
+        let (Some(uid), Some(head)) = (fetch.uid, fetch.header.as_deref()) else { continue };
         if deleted {
             continue;
         }
@@ -412,22 +410,11 @@ where
         return Ok(());
     }
     let set = uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-    {
-        let stored = imap::within(COMMAND, session.uid_store(&set, "+FLAGS.SILENT (\\Deleted)")).await?.map_err(imap::server)?;
-        let mut stored = std::pin::pin!(stored);
-        while let Some(answer) = stored.next().await {
-            answer.map_err(imap::server)?;
-        }
-    }
+    asked::store(session, &set, "+FLAGS.SILENT (\\Deleted)").await?;
     if !uidplus {
         return Ok(());
     }
-    let gone = imap::within(COMMAND, session.uid_expunge(&set)).await?.map_err(imap::server)?;
-    let mut gone = std::pin::pin!(gone);
-    while let Some(answer) = gone.next().await {
-        answer.map_err(imap::server)?;
-    }
-    Ok(())
+    asked::expunge(session, &set).await
 }
 
 #[cfg(test)]

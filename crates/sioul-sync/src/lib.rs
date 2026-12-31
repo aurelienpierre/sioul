@@ -199,6 +199,7 @@ pub mod remote;
 pub mod replymark;
 pub mod renumbered;
 // Where each mail folder's last look stopped: the next asks its server only what changed.
+mod asked;
 mod lastlook;
 pub mod ringer;
 // Signing in to IMAP and SMTP with an access token (XOAUTH2): Google's mail, Microsoft's.
