@@ -390,6 +390,9 @@ pub mod said {
     /// A message larger than its sending server takes (`SIZE`), refused
     /// before anything is sent (the server's limit, in megabytes, follows).
     pub const TOO_LARGE: &str = "sync-said-too-large";
+    /// A message given whole to its sending server, which never said whether
+    /// it took it: it may have left, and is never sent again by itself.
+    pub const UNSURE: &str = "sync-said-unsure";
 }
 
 /// What went wrong, in the categories the interface says in your language.
@@ -692,6 +695,12 @@ impl SyncError {
             self,
             SyncError::Login(_) | SyncError::AppPassword(..) | SyncError::Tls(_) | SyncError::TlsName { .. } | SyncError::NoServer | SyncError::NoPassword | SyncError::BadAddress
         )
+    }
+
+    /// Whether the message may have left all the same (`said::UNSURE`): sent
+    /// again only on the person's word.
+    pub fn may_have_left(&self) -> bool {
+        matches!(self, SyncError::Said(id, _) if *id == said::UNSURE)
     }
 
     /// Whether a password, given again, can help: none kept here yet, or the

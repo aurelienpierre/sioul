@@ -678,6 +678,10 @@ impl Writer {
             };
             let (lead, tail) = (&inner[..inner.len() - inner.trim_start().len()], &inner[inner.trim_end().len()..]);
             let bare = address.strip_prefix("mailto:").or(address.strip_prefix("tel:")).unwrap_or(&address);
+            // An "!" just before a link would make a picture of it.
+            if lead.is_empty() && out.ends_with('!') && out[..out.len() - 1].chars().rev().take_while(|c| *c == '\\').count() % 2 == 0 {
+                out.insert(out.len() - 1, '\\');
+            }
             out.push_str(lead);
             if words.trim() == address || (address.starts_with("mailto:") && words.trim() == bare) {
                 // The address itself: plain text says it as well.

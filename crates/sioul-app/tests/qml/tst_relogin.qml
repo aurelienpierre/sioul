@@ -368,6 +368,19 @@ Item {
             compare(page.smimeAsking, "")
         }
 
+        // A file of an authority alone: asked first, recognised only by its button.
+        function test_an_authority_is_recognised_once_asked() {
+            page.showTab(2)
+            wait(50)
+            const button = named(page, "smimeRecognise")[0]
+            verify(!button.visible)
+            page.smimeAuthorities = { url: "file:///tmp/root.pem", names: "Unknown Root" }
+            verify(button.visible && page.keepMade)
+            button.clicked()
+            verify(!button.visible)
+            compare(page.smimeAuthorities.url, "")
+        }
+
         function test_a_phone_s_width_keeps_every_card_within_it() {
             const long = "Des mots bien plus longs que la ligne d'un téléphone, pour voir"
             mock.long = { "ui-history": long, "refused-open-log": long, "ui-add-google": long, "ui-add-dav": long, "ui-dav-server": long, "ui-add-account": long,

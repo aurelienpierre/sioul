@@ -1243,6 +1243,21 @@ Item {
             compare(asked, "2099-01-06 615 645")
         }
 
+        // Two moves without a rest between: the first is written as the second begins; the
+        // same thing's end then moves from where the first left it.
+        function test_timeline_two_moves_at_once_are_both_written() {
+            const planning = makeWeek()
+            const days = planning.days
+            planning.forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            keyClick(Qt.Key_Down, Qt.AltModifier | Qt.ShiftModifier)
+            compare(mock.calls.length, 1, "the first written")
+            compare([mock.calls[0].newStart - days[0].start, mock.calls[0].newEnd - days[0].start].join(" "), [605 * 60, 665 * 60].join(" "))
+            tryVerify(() => mock.calls.length === 2, 3000)
+            compare([mock.calls[1].newStart - days[0].start, mock.calls[1].newEnd - days[0].start].join(" "), [605 * 60, 670 * 60].join(" "))
+        }
+
         // Alt+→ and Alt+←: a day later, a day before, at the same hour, one write once the keys rest;
         // on a day not shown, drawn where it was and its times saying the day; a meal stays on its day.
         function test_timeline_the_keyboard_moves_a_thing_by_days() {

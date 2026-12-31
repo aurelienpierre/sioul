@@ -1845,7 +1845,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             continue;
         }
         let sentence = words::sentence(rule, &names, &s.tr);
-        let scope = if rule.by_agent() { rule.agent_scope(&|p: &str| consent.is_open(p)).err() } else { None };
+        let scope = rule.agent_held(&|p: &str| consent.is_open(p)).err();
         shown.push(json!({
             "id": rule.id,
             "on": rule.on,

@@ -206,6 +206,11 @@ pub fn templates(form: &Form, tr: &crate::i18n::Translator, out_uid: &str, back_
     Ok([(out_uid.to_string(), out), (back_uid.to_string(), back)])
 }
 
+/// The rule's identifier, "out" or "back", for the collections of `calendar`.
+pub fn rule_id(side: &str, calendar: &str) -> String {
+    format!("bins-{side}-{}", crate::config::slug(calendar))
+}
+
 /// The two rules that call them for each collection day of `calendar`
 /// (`<account>/<id>`): out from `out_from` the day before, by the
 /// collection; back from its end, by `back_by` that day. Ids made from the
@@ -225,7 +230,7 @@ pub fn rules(form: &Form, calendar: &str, out_uid: &str, back_uid: &str) -> [Rul
     back.insert("by-time".to_string(), Param::Text(form.back_by.trim().to_string()));
     // « Rentrer » waits for that day's « Sortir » (trash days §1.2): no bin out, nothing to bring back.
     back.insert("waits-for".to_string(), Param::Text(out_uid.to_string()));
-    let id = |side: &str| format!("bins-{side}-{}", crate::config::slug(calendar));
+    let id = |side: &str| rule_id(side, calendar);
     [
         Rule { id: id("out"), on: true, when: when.clone(), then: Then { kind: "task".into(), action: "call-template".into(), with: out }, ..Rule::default() },
         Rule { id: id("back"), on: true, when, then: Then { kind: "task".into(), action: "call-template".into(), with: back }, ..Rule::default() },

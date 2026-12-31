@@ -635,7 +635,7 @@ pub(crate) fn view(shared: &Shared) -> String {
             // An AI agent wrote it: it acts within the projects open to agents, and says when it cannot now.
             let open = sioul_core::wiring::store::open_projects(projects.as_ref(), &config);
             row.mark = "agent";
-            row.mark_text = match rule.agent_scope(&|p: &str| open.contains(p)) {
+            row.mark_text = match rule.agent_held(&|p: &str| open.contains(p)) {
                 Ok(()) => tr().text("rules-by-agent", None),
                 Err(id) => format!("{} {}", tr().text("rules-by-agent", None), tr().text(id, None)),
             };

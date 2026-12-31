@@ -245,15 +245,24 @@ fn next_in(now: i64) -> u64 {
 /// `send` sends one message from an account (`send_mail`; a stand-in in the
 /// tests), `nudge` asks an account's sync, `scope` says which meetings, by
 /// UID, this pass looks at (all of them; a test's own). What to say.
-pub(crate) fn run(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) -> Vec<String> {
+pub(crate) fn run(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), Unsent>, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut lines = check_served(now, nudge, scope);
     lines.extend(send_due(now, send, nudge, scope));
     lines
 }
 
+/// Why a message of the outbox is not known to have left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unsent {
+    /// It did not leave; why, in a sentence.
+    Refused(String),
+    /// Its server took it whole and never answered: it may have left.
+    Unknown,
+}
+
 /// One message sent from `account` (its Sent copy kept, as Mail sends);
 /// none in the demo profile, which reaches no server. What stops it, in a sentence.
-fn send_mail(account: &Account, draft: &Draft) -> Result<(), String> {
+fn send_mail(account: &Account, draft: &Draft) -> Result<(), Unsent> {
     use sioul_sync::SyncError;
     if crate::backend::offline() {
         return Ok(());
@@ -262,7 +271,8 @@ fn send_mail(account: &Account, draft: &Draft) -> Result<(), String> {
     let sent = sioul_sync::secret::password(account).and_then(|p| sioul_sync::send::send_draft(&crate::backend::config_path(), account, &p, draft, tr(), &mut moved));
     match sent {
         Ok(()) | Err(SyncError::NotFiled(_) | SyncError::PartlySent { .. }) => Ok(()),
-        Err(e) => Err(e.sentence(tr(), &account.id)),
+        Err(e) if e.may_have_left() => Err(Unsent::Unknown),
+        Err(e) => Err(Unsent::Refused(e.sentence(tr(), &account.id))),
     }
 }
 
@@ -338,7 +348,7 @@ fn leaving_stamp(now: i64) -> String {
 /// again. Sent, it leaves the outbox. No such account, or one that cannot
 /// send: back in the outbox with why (`Draft::waiting`), said on the event's
 /// card, tried again two minutes after a refusal.
-fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) -> Vec<String> {
+fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), Unsent>, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut lines = Vec::new();
     let config = load_config();
     for mut draft in Draft::outbox_all() {
@@ -400,7 +410,12 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), String>, nud
                 nudge(&account.id);
                 lines.push(say("invite-sent", &[("who", names(&draft))]));
             }
-            Err(why) => {
+            // Nobody knows whether it left: it stays claimed, said on the event's card, and is
+            // sent again on the person's word alone (`unsure`, `send_again`).
+            Err(Unsent::Unknown) => {
+                CLAIMED.lock().unwrap_or_else(PoisonError::into_inner).remove(&draft.id);
+            }
+            Err(Unsent::Refused(why)) => {
                 TRIED.lock().unwrap_or_else(PoisonError::into_inner).insert(draft.id.clone(), now);
                 unclaim(&mut draft, Some(why));
             }

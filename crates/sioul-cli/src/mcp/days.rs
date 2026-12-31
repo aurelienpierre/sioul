@@ -158,7 +158,6 @@ fn write_review(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let dir = Reviews::default_path();
     let path = reviews::month_path(&dir, day);
-    let before = crate::files::read_to_string(&path).ok();
     let mut review = Reviews::load_between(&dir, day, day).day(day).and_then(|d| d.review(kind)).cloned().unwrap_or_default();
     if args.has("felt") {
         review.felt = args.text("felt")?.map(|t| Felt::parse(&t).ok_or("“felt” is light, usual, heavy, gave_back or \"\". Nothing was written.")).transpose()?;
@@ -174,8 +173,20 @@ fn write_review(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         review.memo = given.as_str().unwrap_or_default().to_string();
     }
-    review.at = now.timestamp().as_second();
-    reviews::save(&dir, day, kind, &review, now.time_zone())?;
+    // The fields asked put on the review as it is now, one said in the window meanwhile kept.
+    let mut now_there = Reviews::load_between(&dir, day, day).day(day).and_then(|d| d.review(kind)).cloned().unwrap_or_default();
+    if args.has("felt") {
+        now_there.felt = review.felt;
+    }
+    if args.has("mix") {
+        now_there.mix = review.mix;
+    }
+    if args.has("memo") {
+        now_there.memo = std::mem::take(&mut review.memo);
+    }
+    now_there.at = now.timestamp().as_second();
+    let before = crate::files::read_to_string(&path).ok();
+    reviews::save(&dir, day, kind, &now_there, now.time_zone())?;
     let line = s.say("agent-day-reviewed", &[("day", day.to_string())]);
     say_in_window(line.clone(), vec![FileChange::of(&path, before)]);
     Ok(Answer { text: line, data: json!({ "date": day.to_string(), "review": reviewed(s, day) }) })

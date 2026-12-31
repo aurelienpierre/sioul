@@ -1241,7 +1241,26 @@ ColumnLayout {
             return
         const part = end ? "bottom" : "body"
         const same = planning.nudge !== null && planning.nudge.row.key === row.key && planning.nudge.part === part
-        planning.nudge = { row: same ? planning.nudge.row : planning.copyOf(row), part: part, shift: (same ? planning.nudge.shift : 0) + steps * 300, days: (same ? planning.nudge.days : 0) + (days || 0) }
+        // Another thing, or another part of this one: the move before it is saved first, and this
+        // one starts from there; nothing more while it asks something.
+        const from = planning.copyOf(row)
+        if (!same && planning.nudge !== null) {
+            const before = planning.nudge.row
+            const to = planning.nudged()
+            planning.nudgeEnd()
+            if (planning.nudgeAsks(before))
+                return
+            if (before.key === row.key) {
+                const whole = row.kind === "meal" || row.kind === "nap" || row.kind === "night"
+                const down = to.start - (whole ? row.start : row.at)
+                const later = to.end - (whole ? row.end : row.until)
+                from.at += down
+                from.start += down
+                from.until += later
+                from.end += later
+            }
+        }
+        planning.nudge = { row: same ? planning.nudge.row : from, part: part, shift: (same ? planning.nudge.shift : 0) + steps * 300, days: (same ? planning.nudge.days : 0) + (days || 0) }
         nudgeRest.restart()
         const shown = planning.nudged()
         planning.announce(row.title + ", " + shown.text)
@@ -1265,22 +1284,34 @@ ColumnLayout {
         id: nudgeRest
 
         interval: 900
-        onTriggered: {
-            if (planning.nudge === null)
-                return
-            const landed = planning.nudged()
-            planning.nudge = null
-            const row = landed.row
-            const whole = row.kind === "meal" || row.kind === "nap" || row.kind === "night"
-            if (landed.start === (whole ? row.start : row.at) && landed.end === (whole ? row.end : row.until))
-                return
-            planning.landed = landed
-            if (row.mover === "event" && row.recurring) {
-                which.now().ask(row.title, planning.sioul.textWith("agenda-move-which", "time", landed.text))
-                return
-            }
-            planning.save(false)
+        onTriggered: planning.nudgeEnd()
+    }
+    // The keyboard's move written: once the keys rest, or as another begins.
+    function nudgeEnd() {
+        nudgeRest.stop()
+        if (planning.nudge === null)
+            return
+        const landed = planning.nudged()
+        planning.nudge = null
+        const row = landed.row
+        const whole = row.kind === "meal" || row.kind === "nap" || row.kind === "night"
+        if (landed.start === (whole ? row.start : row.at) && landed.end === (whole ? row.end : row.until))
+            return
+        planning.landed = landed
+        if (row.mover === "event" && row.recurring) {
+            which.now().ask(row.title, planning.sioul.textWith("agenda-move-which", "time", landed.text))
+            return
         }
+        planning.save(false)
+    }
+    // The page closed before the keys rested (left: `onVisibleChanged`); nothing can be asked then.
+    Component.onDestruction: {
+        if (planning.nudge !== null && !planning.nudgeAsks(planning.nudge.row))
+            planning.nudgeEnd()
+    }
+    // Whether its move waits for an answer (this one or all, its guests told).
+    function nudgeAsks(row): bool {
+        return (row.mover === "event" && row.recurring === true) || row.tells === true
     }
 
     // ---- What moved, watched until the plan answers: the tasks of its day whose
@@ -1487,6 +1518,8 @@ ColumnLayout {
         if (planning.visible) {
             Qt.callLater(planning.scrollToStart, false)
             Qt.callLater(planning.listToToday)
+        } else {
+            planning.nudgeEnd()
         }
     }
 

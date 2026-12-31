@@ -367,8 +367,9 @@ fn step() -> Said {
         let pair = sioul_sync::plain::Pair { name: kind.to_string(), left_out: left_out(kind, &folder, &config, &here), local: folder, base: base.clone(), place, frugal, typed };
         let outcome = sioul_sync::plain::step(&state_dir(), &pair, &login, &device, jiff::Timestamp::now().as_millisecond());
         out.changed |= outcome.fetched + outcome.removed_here + outcome.conflicts.len() > 0;
-        for problem in &outcome.problems {
-            eprintln!("plain {kind}: {problem}");
+        // Counted alone: each says the name of a file.
+        if !outcome.problems.is_empty() {
+            eprintln!("plain {kind}: {} files not carried", outcome.problems.len());
         }
         let shown = pair.local.display().to_string();
         match &outcome.held {

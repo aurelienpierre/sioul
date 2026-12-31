@@ -209,7 +209,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
         .unwrap_or_default();
     record.insert("attachments".into(), json!(attachments));
     record.insert("text".into(), if hostile || locked { Value::Null } else { json!(read::given(&text, total)) });
-    record.insert("html".into(), json!(html.map(|h| cut(&super::tools::text_lines(&carried.hide_as(&h, mask::of(s)))))));
+    record.insert("html".into(), json!(html.and_then(|h| carried.html_as(&h, mask::of(s))).map(|h| cut(&super::tools::text_lines(&h)))));
     record.insert("encrypted".into(), json!(locked));
     record.insert("hostile".into(), json!(hostile));
     record.insert("server".into(), json!(false));
@@ -242,7 +242,7 @@ pub(super) fn more(s: &Session, args: &Args, path: &Path, t: &Triaged, store: Op
     if with_html {
         match record["html"].as_str() {
             Some(page) => lines.extend(read::framed("Its HTML version, made safe, as its sender wrote it,", page)),
-            None => lines.push("(No HTML version is given: it has none, or its words are kept from agents.)".into()),
+            None => lines.push("(No HTML version is given: it has none, or it carries a code, a sign-in link or a number kept from agents, that its tags would let through. Its text above is masked.)".into()),
         }
         answer.data["html"] = record["html"].clone();
     }
@@ -262,6 +262,12 @@ pub(super) fn more(s: &Session, args: &Args, path: &Path, t: &Triaged, store: Op
 fn textual(mime: &str) -> bool {
     let mime = mime.trim().to_ascii_lowercase();
     mime.starts_with("text/") || mime == "message/rfc822" || matches!(mime.as_str(), "application/json" | "application/xml" | "application/ics" | "application/csv" | "application/x-csv")
+}
+
+/// Whether a text of this type is written with tags, which may cut a code in pieces.
+fn tagged(mime: &str) -> bool {
+    let mime = mime.trim().to_ascii_lowercase();
+    mime.contains("html") || mime.contains("xml") || mime == "message/rfc822"
 }
 
 /// One attachment of a message, by its index as its list gives it: its lines
@@ -291,7 +297,13 @@ fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<
     let words = Words::of(&s.config);
     let body = t.card.full_text().unwrap_or_default();
     let content = String::from_utf8_lossy(&bytes).to_string();
-    let masked = cut(&super::tools::text_lines(&mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]).hide_as(&content, mask::of(s))));
+    let carried = mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]);
+    let hidden = if tagged(&listed.mime) { carried.html_as(&content, mask::of(s)) } else { Some(carried.hide_as(&content, mask::of(s))) };
+    let Some(hidden) = hidden else {
+        let line = format!("Attached: {} ({}): it carries a code, a sign-in link or a number kept from agents, that its tags would let through, so its content is not given; Sioul's window opens it.", one_line(&listed.name), one_line(&listed.mime));
+        return Ok((vec![line], json!({ "about": about, "text": Value::Null, "base64": Value::Null, "given": false })));
+    };
+    let masked = cut(&super::tools::text_lines(&hidden));
     let mut lines = vec![format!("Attached: {} ({}).", one_line(&listed.name), one_line(&listed.mime))];
     lines.extend(read::framed("Its text, as its sender wrote it,", &masked));
     Ok((lines, json!({ "about": about, "text": masked, "base64": Value::Null, "given": true })))

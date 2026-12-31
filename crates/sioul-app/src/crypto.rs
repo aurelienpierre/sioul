@@ -371,14 +371,17 @@ pub(crate) struct CertificateFile {
     pub said: String,
     pub problem: String,
     pub ask: bool,
+    /// The authorities a file holds alone: asked before they are recognised.
+    pub authorities: String,
 }
 
-/// Keeps the certificates of a file you chose. A `.p12` file is opened with `password`, used
+/// Keeps the certificates of a file you chose; those of authorities alone, once you said so (`authorities`). A `.p12` file is opened with `password`, used
 /// here and dropped; its key is then locked with a passphrase of Sioul's, kept in the keyring.
-pub(crate) fn import_certificates(url: &str, password: &str) -> CertificateFile {
+pub(crate) fn import_certificates(url: &str, password: &str, authorities: bool) -> CertificateFile {
     use smime::own::Refused;
     let problem = |problem: String| CertificateFile { problem, ..CertificateFile::default() };
-    let kept = |kept: &[smime::Certificate]| CertificateFile { said: say("smime-imported", &[("names", kept.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", "))]), ..CertificateFile::default() };
+    let names = |of: &[smime::Certificate]| of.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", ");
+    let kept = |kept: &[smime::Certificate]| CertificateFile { said: say("smime-imported", &[("names", names(kept))]), ..CertificateFile::default() };
     let chosen = match crate::chosen::take(url) {
         Ok(chosen) => chosen,
         Err(e) => return problem(e),
@@ -389,7 +392,12 @@ pub(crate) fn import_certificates(url: &str, password: &str) -> CertificateFile 
     };
     drop(chosen);
     if !smime::own::looks_p12(&bytes) {
-        return smime::import(&bytes).map_or_else(|_| problem(tr().text("smime-import-nothing", None)), |found| kept(&found));
+        return match smime::import(&bytes, authorities) {
+            Ok(found) => kept(&found),
+            Err(smime::NotKept::Authorities(found)) => CertificateFile { authorities: names(&found), ..CertificateFile::default() },
+            Err(smime::NotKept::Unwritten(_)) => problem(tr().text("smime-import-not-kept", None)),
+            Err(smime::NotKept::Nothing) => problem(tr().text("smime-import-nothing", None)),
+        };
     }
     let mut lock = |fingerprint: &str| {
         let passphrase = pgp::new_passphrase()?;

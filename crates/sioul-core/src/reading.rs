@@ -260,6 +260,7 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
     // An invitation's calendar beside its text, and the same attached by name (Sioul's, Thunderbird's,
     // Google's): listed once, by that name (`part_name`).
     let named_calendar = message.attachments().any(|part| is_calendar(part) && part.attachment_name().is_some_and(|n| !n.trim().is_empty()));
+    let signature = crate::smime::signature_part(message);
     // The text first: a picture it drew is in its place there, not listed again (its index kept for the others).
     let html = html_of(message).map(|html| match &pictures.embedding {
         Some(embedding) if embedding.faithful => Html { main: quoted::quoted_html(html, pictures), quoted: None, remote: Vec::new() },
@@ -273,6 +274,8 @@ fn laid_out(message: &mail_parser::Message<'_>, pictures: &mut Pictures) -> Read
         attachments: message
             .attachments()
             .enumerate()
+            // An S/MIME message's own signature, whatever the name it gives itself.
+            .filter(|(_, part)| signature.is_none_or(|s| !std::ptr::eq(s, *part)))
             .filter(|(_, part)| !(named_calendar && is_calendar(part) && part.attachment_name().is_none_or(|n| n.trim().is_empty())))
             .filter(|(_, part)| !drawn_in_text(part, &pictures.drawn))
             .map(|(i, part)| Attachment {

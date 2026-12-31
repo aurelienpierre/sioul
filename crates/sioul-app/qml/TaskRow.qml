@@ -141,7 +141,9 @@ ItemDelegate {
             row.pickNext(row.task.uid, way === "up" ? -1 : 1)
         } else if (held === Qt.AltModifier && row.carries) {
             event.accepted = true
-            row.carry(row.task.uid, way)
+            // Held down, one column alone: never carried through to the last.
+            if (!event.isAutoRepeat || way === "up" || way === "down")
+                row.carry(row.task.uid, way)
         }
     }
     // On a touch screen, the menu comes at a long press; letting go then opens nothing.

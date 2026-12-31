@@ -147,7 +147,7 @@ fn outside_numbers(text: &str, hide: impl Fn(&str) -> String) -> String {
 /// attachment's text, a draft beside the message it answers), so that each
 /// of them is masked alike (`Carried::hide`): a code one of them says is
 /// hidden in all, wherever it is written, even where that text alone would
-/// not tell it (a code inside HTML's tags).
+/// not tell it. A text with tags has its own way (`Carried::html_as`).
 pub struct Carried(Secrets);
 
 /// What a message's `subject` and `texts` carry, as `message` reads its text.
@@ -181,6 +181,22 @@ impl Carried {
             self.0.codes.iter().fold(part, |part, code| hide_code(&part, code))
         });
         text_as(&hidden, mask)
+    }
+}
+
+impl Carried {
+    /// The message's HTML version, or an attachment written with tags, as an agent gets it. None
+    /// while the codes are kept and the message carries any secret: tags cut a code in ways no
+    /// search finds ("<td>4</td><td>8</td>…"); none either when a number is still read once the
+    /// tags are out.
+    pub fn html_as(&self, html: &str, mask: Mask) -> Option<String> {
+        if mask.codes && !self.0.kinds.is_empty() {
+            return None;
+        }
+        let hidden = self.hide_as(html, mask);
+        let read = crate::reading::words_of(&hidden);
+        let joined: String = read.split_whitespace().collect();
+        (text_as(&read, mask) == read && text_as(&joined, mask) == joined).then_some(hidden)
     }
 }
 
@@ -513,18 +529,44 @@ fn hide_links(text: &str) -> String {
 /// Where the link that starts at `i` ends, if one does: its characters up to
 /// a space or a bracket, a sentence's own stop left after it.
 fn link_end(chars: &[char], i: usize) -> Option<usize> {
-    let starts = i == 0 || !(chars[i - 1].is_alphanumeric() || matches!(chars[i - 1], '+' | '-' | '.' | '_' | '/' | '@' | '%' | '='));
+    // With its scheme written, it starts after any sign ("link=https://…"); a bare host only after
+    // one that is no part of a name.
+    let starts = i == 0 || !(chars[i - 1].is_alphanumeric() || (!schemed(&chars[i..]) && matches!(chars[i - 1], '+' | '-' | '.' | '_' | '/' | '@' | '%' | '=')));
     if !starts || !link_at(&chars[i..]) {
         return None;
     }
+    // A bracket ends it, unless it closes inside it ("…/(S(4f…))/login?token=…").
+    let stops = |c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '[' | ']' | '{' | '}');
     let mut end = i;
-    while end < chars.len() && !chars[end].is_whitespace() && !matches!(chars[end], '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}') {
+    let mut open = 0;
+    while end < chars.len() && !stops(chars[end]) {
+        match chars[end] {
+            '(' if open == 0 && !closes(&chars[end..], stops) => break,
+            '(' => open += 1,
+            ')' if open == 0 => break,
+            ')' => open -= 1,
+            _ => {}
+        }
         end += 1;
     }
     while end > i + 1 && matches!(chars[end - 1], '.' | ',' | ';' | ':' | '!' | '?') {
         end -= 1;
     }
     Some(end)
+}
+
+/// Whether the "(" that starts `rest` closes before the link does.
+fn closes(rest: &[char], stops: impl Fn(char) -> bool) -> bool {
+    let mut open = 0;
+    for &c in rest.iter().take_while(|c| !stops(**c)) {
+        match c {
+            '(' => open += 1,
+            ')' if open == 1 => return true,
+            ')' => open -= 1,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// A link that starts at `i` and opens something signed in, wherever it is
@@ -546,6 +588,9 @@ const SECRET_NAMES: &[&str] = &["key", "token", "otp", "sig", "signature", "jwt"
 
 /// Names of a code or a password that is short by nature: any value of four characters or more ("?pin=4821").
 const SHORT_NAMES: &[&str] = &["otp", "pin", "pwd", "pass", "password", "passwd", "passcode", "onetimecode"];
+
+/// Names that end in "code" and say a place, a thing or a price, never a one-time code.
+const PLAIN_CODES: &[&str] = &["postcode", "postalcode", "zipcode", "countrycode", "areacode", "langcode", "productcode", "barcode", "qrcode", "promocode", "couponcode", "discountcode", "errorcode", "statuscode"];
 
 /// Names that hand a secret over only with an opaque value (`opaque`): "?login=jdupont" is a name, "?login=9fK2…" signs in.
 const OPAQUE_NAMES: &[&str] = &["login", "signin", "session", "sessionid", "sid", "ticket", "magic", "code", "state", "nonce", "hash"];
@@ -592,8 +637,8 @@ fn carries_secret(link: &str) -> bool {
         let authorises = (name.starts_with("auth") && !name.starts_with("author")) || name == "authorization";
         let strong = SECRET_NAMES.contains(&name.as_str()) || name.ends_with("token") || name.ends_with("key") || authorises || name.contains("signature");
         let length = value.chars().count();
-        // "?code=482913" is what a message's one-time code is; "?code=summer" or a parcel's long number is none.
-        let one_time = name == "code" && (4..=8).contains(&length) && value.chars().all(|c| c.is_ascii_digit());
+        // "?code=482913", "?verification_code=…" is what a message's one-time code is; "?code=summer" or a parcel's long number is none.
+        let one_time = name.ends_with("code") && !PLAIN_CODES.contains(&name.as_str()) && (4..=8).contains(&length) && value.chars().all(|c| c.is_ascii_digit());
         if (strong && length >= 8) || (SHORT_NAMES.contains(&name.as_str()) && length >= 4) || one_time || (OPAQUE_NAMES.contains(&name.as_str()) && opaque(value)) {
             return true;
         }
@@ -650,6 +695,12 @@ fn jwt(value: &str) -> bool {
     parts.len() == 3 && parts[0].starts_with("eyj") && parts.iter().all(|p| p.len() >= 4 && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')))
 }
 
+/// Whether a scheme starts the text: a letter, then letters, digits, "+", "-" or ".", then "://".
+fn schemed(rest: &[char]) -> bool {
+    let scheme = rest.iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')).count();
+    rest.first().is_some_and(char::is_ascii_alphabetic) && rest.get(scheme..scheme + 3) == Some(&[':', '/', '/'][..])
+}
+
 /// Whether a link starts the text.
 fn link_at(rest: &[char]) -> bool {
     let lower: String = rest.iter().take(4).map(char::to_ascii_lowercase).collect();
@@ -659,9 +710,7 @@ fn link_at(rest: &[char]) -> bool {
     if !rest.first().is_some_and(char::is_ascii_alphanumeric) {
         return false;
     }
-    // A scheme: a letter, then letters, digits, "+", "-" or ".", then "://".
-    let scheme = rest.iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')).count();
-    if rest[0].is_ascii_alphabetic() && rest.get(scheme..scheme + 3) == Some(&[':', '/', '/'][..]) {
+    if schemed(rest) {
         return true;
     }
     // A host and a path: names and dots, a top-level name of letters, then "/".
@@ -702,11 +751,28 @@ mod tests {
             "https://a.example/r?u=https%253A%252F%252Fb.example%252Fin%253Ftoken%253D9fK2aQ7xZ1",
             "https://shop.example/in?session=123456789012345678901234",
             "https://shop.example/confirm/12345678901234567890",
+            "https://shop.example/in?verification_code=482913",
         ] {
             assert!(carries_secret(secret), "{secret}");
         }
-        for plain in ["https://shop.example/sale?code=summer", "https://post.example/track?code=6123456789012", "https://shop.example/orders/1234", "https://shop.example/p?pin=1", "https://shop.example/confirm/1234", "https://a.example/r?u=https%3A%2F%2Fb.example%2Fnews"] {
+        for plain in ["https://shop.example/sale?code=summer", "https://shop.example/near?postcode=69003", "https://post.example/track?code=6123456789012", "https://shop.example/orders/1234", "https://shop.example/p?pin=1", "https://shop.example/confirm/1234", "https://a.example/r?u=https%3A%2F%2Fb.example%2Fnews"] {
             assert!(!carries_secret(plain), "{plain}");
+        }
+    }
+
+    /// A link with brackets of its own is one link, and one written after a sign starts there; the
+    /// bracket around a link stays the sentence's.
+    #[test]
+    fn a_link_is_hidden_whole_whatever_stands_in_it_or_before_it() {
+        let hidden = |text: &str| hide_links(text);
+        assert_eq!(hidden("see https://portal.example/(S(lit3))/login?token=9fK2aQ7xZ1bV8cN3 now"), format!("see {LINK} now"));
+        assert_eq!(hidden("(see https://a.example/x)"), format!("(see {LINK})"));
+        assert_eq!(hidden("link=https://bank.example/login?token=9fK2aQ7xZ1"), format!("link={LINK}"));
+        assert_eq!(hidden("https://a.example/x(open"), format!("{LINK}(open"));
+        let words = Words::of(&crate::config::Config::default());
+        for secret in ["https://portal.example/(S(lit3))/login?token=9fK2aQ7xZ1bV8cN3", "link=https://bank.example/login?token=9fK2aQ7xZ1"] {
+            let said = message(&words, "Hello", secret).1;
+            assert!(!said.contains("9fK2"), "{said}");
         }
     }
 

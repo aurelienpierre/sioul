@@ -401,7 +401,10 @@ Item {
         page.keptList = { selected: state.selected || [], choosing: state.choosing === true, scroll: state.scroll || 0, rows: state.rows || 0 }
         page.reopenKept()
     }
-    onListItemsChanged: page.reopenKept()
+    onListItemsChanged: {
+        page.reopenKept()
+        Qt.callLater(page.focusAgain)
+    }
     // Once the list holds every row asked (or all there are): the message, the selection, the place.
     function reopenKept() {
         if ((page.keptOpen === "" && page.keptList === null) || page.listItems.length === 0)
@@ -814,8 +817,20 @@ Item {
         if (row)
             row.forceActiveFocus(Qt.TabFocusReason)
     }
-    // The row put in the trash by its key: the keyboard goes to the one that took its place.
+    // The row put in the trash by its key: the keyboard goes to the one that took its place,
+    // as soon as the rows come again, whether there are as many or not. Gone to another
+    // field meanwhile (the search), it stays there.
     property int focusAt: -1
+    function focusAgain() {
+        if (page.focusAt < 0)
+            return
+        const item = page.Window.activeFocusItem
+        if (item && item.cursorPosition !== undefined && item.readOnly === false) {
+            page.focusAt = -1
+            return
+        }
+        page.focusNext(page.boxListed ? boxList : list)
+    }
     function focusNext(view) {
         if (page.focusAt < 0 || view.count === 0 || !view.visible)
             return
@@ -2029,7 +2044,7 @@ Item {
                         page.folderMoreRows()
                 }
                 onCountChanged: {
-                    page.focusNext(list)
+                    page.focusAgain()
                     if (list.atYEnd)
                         Qt.callLater(page.folderMoreRows)
                 }
@@ -2082,7 +2097,7 @@ Item {
                         page.boxMoreRows()
                 }
                 onCountChanged: {
-                    page.focusNext(boxList)
+                    page.focusAgain()
                     if (boxList.atYEnd)
                         Qt.callLater(page.boxMoreRows)
                 }

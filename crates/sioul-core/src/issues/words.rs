@@ -123,6 +123,15 @@ pub fn names_nothing(address: &str) -> bool {
 
 /// `text` as anyone may read it, `hidden` (a login, a server's name) taken out of it.
 pub fn for_others(text: &str, hidden: &[&str]) -> String {
+    cleared(text, hidden, crate::crashlog::Scrubber::line)
+}
+
+/// `for_others`, each file's place gone whole, a name with spaces too.
+pub fn unplaced(text: &str) -> String {
+    cleared(text, &[], crate::crashlog::Scrubber::line_unplaced)
+}
+
+fn cleared(text: &str, hidden: &[&str], line: impl Fn(&crate::crashlog::Scrubber, &str) -> String) -> String {
     if text.is_empty() {
         return String::new();
     }
@@ -133,7 +142,7 @@ pub fn for_others(text: &str, hidden: &[&str]) -> String {
         said = without(&said, word);
     }
     let guarded = protocol_words(&said);
-    let cleared = crate::crashlog::log_scrubber().line(&guarded);
+    let cleared = line(&crate::crashlog::log_scrubber(), &guarded);
     cleared.replace(OPENS, "\"").replace(CLOSES, "\"")
 }
 

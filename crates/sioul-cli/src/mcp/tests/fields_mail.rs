@@ -174,7 +174,7 @@ fn a_message_s_secrets_stay_masked_in_its_html_headers_and_attachments() {
     let read = call(&mut server, "read_message", json!({ "message": "mid:code-mail-1@fields.example", "html": true, "headers": true }));
     let fields = record(&read, "message");
     assert!(!shown(&read).contains("482913") && !shown(&read).contains("bank.fields.example/login"), "{read}");
-    assert!(fields["html"].as_str().is_some_and(|h| h.contains("[code hidden]")), "{read}");
+    assert!(fields["html"].is_null() && read["structuredContent"]["html"].is_null(), "tags cut a code in ways no search finds: {read}");
     assert!(fields["headers"].as_array().unwrap().iter().any(|h| h[0] == "X-Note" && h[1].as_str().is_some_and(|v| v.contains("[code hidden]"))), "{read}");
     let attachment = call(&mut server, "read_message", json!({ "message": "mid:code-mail-1@fields.example", "attachment": 0 }));
     assert_eq!(attachment["structuredContent"]["attachment"]["given"], true, "{attachment}");

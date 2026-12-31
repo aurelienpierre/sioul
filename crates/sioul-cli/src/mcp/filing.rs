@@ -247,11 +247,11 @@ pub fn add_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     let was = before(&places.records.join(papers::MANIFEST));
     let id = Wallet::change_at(&places, |w| w.put(paper.clone()))?;
     let uri = links::paper_uri(&id);
-    for tie in &ties {
-        write::tie(s, &loaded, tie, &uri)?;
-    }
     files.extend(undo_of(was));
     say_in_window(s.say("agent-paper-made", &[("title", title.clone())]), files);
+    for tie in &ties {
+        write::tie(s, &loaded, tie, &uri).map_err(|e| format!("The paper is in the wallet: <{uri}>. It was not tied to <{tie}>: {e}"))?;
+    }
     let file = paper.file.clone();
     let mut text = format!("Paper “{}” added to the wallet: <{uri}>.", crate::one_line(&title));
     if !file.is_empty() {

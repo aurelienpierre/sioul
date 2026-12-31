@@ -492,16 +492,17 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     })?;
     let uri = links::letter_uri(&letter.id);
     ties.retain(|t| *t != uri);
-    for tie in &ties {
-        write::tie(s, &loaded, tie, &uri)?;
-    }
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     let md = places.letters.path_of(&letter.markdown);
     let mut undo = undo_of(vec![was, (md, None)]);
     // Its PDF and the attachments' copies, made by this draft: Undo removes them with its source.
-    undo.push(FileChange::of(&places.letters.path_of(&letter.file), None));
-    undo.extend(made.iter().map(|p| FileChange::of(p, None)));
+    undo.push(FileChange::made(&places.letters.path_of(&letter.file)));
+    undo.extend(made.iter().map(|p| FileChange::made(p)));
     say_in_window(s.say("agent-letter-drafted", &[("to", to.clone())]), undo);
+    // Written and said by now: a tie that fails is said, never the letter as if it were not made.
+    for tie in &ties {
+        write::tie(s, &loaded, tie, &uri).map_err(|e| format!("The draft letter is written: <{uri}>. It was not tied to <{tie}>: {e}"))?;
+    }
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} written: <{uri}>. Its source: {}; its PDF: {} ({} page{}). Nothing was sent: the person prints or sends it.", crate::one_line(&to), super::filed::letter_file(&letter.markdown), super::filed::letter_file(&letter.file), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
     text.push_str(&attachments_said(s, &rendered));
@@ -567,7 +568,7 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     })?;
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     let mut undo = undo_of(was);
-    undo.extend(made.iter().map(|p| FileChange::of(p, None)));
+    undo.extend(made.iter().map(|p| FileChange::made(p)));
     say_in_window(s.say("agent-letter-redrafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} changed and rendered again: <{uri}>, {} page{}.", crate::one_line(&to), rendered.pages, if rendered.pages == 1 { "" } else { "s" });

@@ -306,6 +306,54 @@ fn messages_refused_for_good_cost_little() {
     assert!(bench.state().everything && bench.state().sure && !bench.state().all_but);
 }
 
+/// A message that waits, asked for alone while the server gives nothing at all: it is waited for
+/// still, new or older, the folder never said whole without it. A folder renamed keeps it too.
+#[test]
+fn a_message_that_waits_outlasts_a_server_that_gives_nothing() {
+    let bench = Bench::new("outlasts");
+    let mut server = Server::holding(1..=60);
+    server.unreadable = [10].into();
+    for _ in 0..8 {
+        bench.pass(&server).unwrap();
+    }
+    server.holds.extend([61, 62]);
+    server.unreadable.insert(61);
+    for _ in 0..4 {
+        bench.pass(&server).unwrap();
+    }
+    assert_eq!(bench.state().last_uid, 62);
+    let waiting = || SyncState::load(&bench.path()).stopped.iter().map(|s| s.uid).collect::<BTreeSet<_>>();
+    assert_eq!(waiting(), [10, 61].into());
+    for _ in 0..2 {
+        bench.age(100_000);
+        server.refuses = vec!["BODY.PEEK[]"];
+        let _ = bench.pass(&server);
+        assert_eq!(waiting(), [10, 61].into(), "still waited for");
+        assert!(!bench.state().everything);
+    }
+    rename_folder_state(&bench.account, INBOX, "Kept").unwrap();
+    assert!(SyncState::load(&bench.path()).stopped.iter().all(|s| s.folder == "Kept"));
+    rename_folder_state(&bench.account, "Kept", INBOX).unwrap();
+    // New mail comes all the same, and those two once the server gives again.
+    (server.refuses, server.unreadable) = (Vec::new(), BTreeSet::new());
+    server.holds.insert(63);
+    bench.age(100_000);
+    let report = bench.pass(&server).unwrap();
+    assert_eq!((uids(&report.new), uids(&report.elsewhere)), (vec![61, 63], vec![10]));
+    assert!(bench.state().everything && bench.state().sure);
+}
+
+/// A numbering left half said by a stop is said by the next pass, whatever the one before stood at.
+#[test]
+fn a_renumbering_cut_before_it_was_said_is_said() {
+    let bench = Bench::new("numbers");
+    let server = Server::holding(1..=12);
+    bench.pass(&server).unwrap();
+    set_folder_state(&bench.account, INBOX, 6, 5000);
+    bench.pass(&server).unwrap();
+    assert_eq!((bench.state().uidvalidity, bench.state().last_uid), (7, 12));
+}
+
 /// A server that gives nothing for now is no message it cannot read: none waits for it.
 #[test]
 fn a_server_that_gives_nothing_makes_no_message_wait() {

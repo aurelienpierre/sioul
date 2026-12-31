@@ -359,8 +359,9 @@ impl Engine<'_> {
             }
             // Its act's own object: the signal's, or the moment's for a rule that acts each time (`once_object`).
             let object = once_object(rule, signal.event, &signal.object, signal.at);
-            // An agent's rule acts only on what agents may see, whatever its conditions say.
-            if rule.by_agent() && !self.agent_reaches(subject) {
+            // An agent's rule acts only on what agents may see, whatever its conditions say; one a
+            // form of Sioul's made acts on its own agenda alone.
+            if rule.by_agent() && !rule.formed() && !self.agent_reaches(subject) {
                 continue;
             }
             if self.acts.made_by(&base_object, &rule.id) {

@@ -71,7 +71,7 @@ pub fn of_error(part: Part, op: &str, account: &Account, error: &SyncError) -> O
     let mut report = Report { part, code: error.code().to_string(), op: op.to_string(), ..of_account(account) };
     report.severity = Severity::Error;
     match error {
-        SyncError::Said(id, _) if ["sync-said-refused", "sync-said-not-taken", "sync-said-waiting", "sync-said-too-large"].iter().any(|own| id.starts_with(own)) => return None,
+        SyncError::Said(id, _) if ["sync-said-refused", "sync-said-not-taken", "sync-said-waiting", "sync-said-too-large", "sync-said-unsure"].iter().any(|own| id.starts_with(own)) => return None,
         SyncError::Refused(_) | SyncError::NotFiled(_) | SyncError::PartlySent { .. } | SyncError::Message(_) => return None,
         // What it names: a folder, a server.
         SyncError::Said(..) => report.place = detail.to_string(),

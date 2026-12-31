@@ -204,15 +204,56 @@ fn a_certificate_between_is_kept_for_a_later_message() {
 fn a_chosen_certificate_counts_at_once() {
     let folder = root("chosen");
     let load = || Certificates::load_at(folder.path());
-    let kept = import_at(folder.path(), UNKNOWN, "2026-10-01").unwrap();
+    let kept = import_at(folder.path(), UNKNOWN, false, "2026-10-01").unwrap();
     assert_eq!(kept[0].addresses, ["jeanne@example.org"]);
     assert_eq!(one(mail!("unknown"), &load()).author, true);
     // An authority chosen: whoever it vouches for.
     assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
-    import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], "2026-10-01").unwrap();
+    let Err(NotKept::Authorities(asked)) = import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], false, "2026-10-01") else { panic!("asked first") };
+    assert_eq!(asked[0].name, "Unknown Root");
+    assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
+    import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], true, "2026-10-01").unwrap();
     let renewed = one(mail!("unknown-renewed"), &load());
     assert!(renewed.recognised && renewed.author);
-    assert!(import_at(folder.path(), b"not a certificate", "2026-10-01").is_err());
+    assert_eq!(import_at(folder.path(), b"not a certificate", false, "2026-10-01"), Err(NotKept::Nothing));
+}
+
+/// Someone's certificate with the authority that made it: theirs is kept, and that authority
+/// vouches for nobody else.
+#[test]
+fn someone_s_certificate_brings_no_authority() {
+    let folder = root("with-root");
+    let both = [UNKNOWN, UNKNOWN_ROOT].concat();
+    let kept = import_at(folder.path(), &both, false, "2026-10-01").unwrap();
+    assert_eq!(kept.iter().map(|c| c.addresses.clone()).collect::<Vec<_>>(), [["jeanne@example.org"]]);
+    let load = Certificates::load_at(folder.path());
+    assert!(all_in(folder.path()).iter().all(|k| k.role != Role::Authority));
+    assert_eq!(one(mail!("unknown-renewed"), &load).found, Found::Unknown);
+}
+
+/// A signature taken from another message, a file behind it, sent as an attachment of a message
+/// that would read as confirmed: no signature; and a signature under another name is no file.
+#[test]
+fn a_file_in_the_signature_s_place_is_never_signed() {
+    let good = mail!("good");
+    let own = "application/pkcs7-signature; name=\"smime.p7s\"";
+    let zip = replaced(good, own, "application/zip; name=\"invoice.zip\"");
+    assert_eq!(found(&zip), (Found::default(), false));
+    // The same signature, more bytes behind it.
+    use base64::Engine;
+    let text = String::from_utf8(good.to_vec()).unwrap();
+    let at = text.find("filename=\"smime.p7s\"").unwrap();
+    let start = at + text[at..].find("\n\n").or_else(|| text[at..].find("\r\n\r\n")).unwrap();
+    let end = start + text[start..].find("--b1--").unwrap();
+    let engine = base64::engine::general_purpose::STANDARD;
+    let mut bytes = engine.decode(text[start..end].split_whitespace().collect::<String>()).unwrap();
+    let with = |bytes: &[u8]| format!("{}\r\n\r\n{}\r\n{}", &text[..start], engine.encode(bytes), &text[end..]).into_bytes();
+    assert_eq!(found(&with(&bytes)).0, Found::Signed);
+    bytes.extend_from_slice(b"PK\x03\x04 a whole file");
+    assert_eq!(found(&with(&bytes)), (Found::default(), false));
+    let named = replaced(&replaced(good, "name=\"smime.p7s\"", "name=\"contract.pdf\""), "filename=\"smime.p7s\"", "filename=\"contract.pdf\"");
+    assert_eq!(found(&named).0, Found::Signed);
+    assert!(crate::reading::read_bytes(&named).unwrap().attachments.is_empty());
 }
 
 #[test]

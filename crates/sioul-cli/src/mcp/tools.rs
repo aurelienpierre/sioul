@@ -512,7 +512,7 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "message": { "type": "string", "description": "Its address (mid:<Message-ID>, or sioul:mail/<account>/<digest> for a message without one), its key (the file, as porch and search_mail give it), or its Message-ID, with or without mid: and angle brackets." },
-                    "html": { "type": "boolean", "description": "Also its HTML version, made safe (nothing of the network loads, no script), masked as its text, between two marked lines; in `fields` too." },
+                    "html": { "type": "boolean", "description": "Also its HTML version, made safe (nothing of the network loads, no script), between two marked lines; in `fields` too. None when the message carries a code, a sign-in link or a number kept from you." },
                     "headers": { "type": "boolean", "description": "Also every header in the text, top to bottom (Received, Authentication-Results, List-Id…), masked; `fields` gives them always." },
                     "attachment": { "type": "integer", "minimum": 0, "description": "One attachment's content, by its index in `fields`' attachments: a text's words masked, between two marked lines; a file that is not text (a PDF, a picture) is not given while its numbers and codes cannot be masked: Sioul's window opens it." },
                 }),

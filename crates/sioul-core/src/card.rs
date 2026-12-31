@@ -73,6 +73,7 @@ impl Card {
             Some(tags) => crate::trust::subject_without_tags(subject, tags),
             None => subject.to_string(),
         };
+        let signature = crate::smime::signature_part(message);
         Card {
             path: None,
             account: None,
@@ -84,7 +85,7 @@ impl Card {
             date: message.date().map(|d| d.to_timestamp()),
             message_id: message.message_id().map(str::to_string),
             excerpt,
-            attachments: message.attachments().filter(|p| !is_pgp_part(p) && !is_smime_signature(p)).filter_map(|p| p.attachment_name()).map(str::to_string).collect(),
+            attachments: message.attachments().filter(|p| !is_pgp_part(p) && !is_smime_signature(p) && signature.is_none_or(|s| !std::ptr::eq(s, *p))).filter_map(|p| p.attachment_name()).map(str::to_string).collect(),
             is_list: is_list(&headers),
             headers,
             shape: shape_of(message),

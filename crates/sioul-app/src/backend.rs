@@ -7034,12 +7034,12 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
         },
         // S/MIME certificates kept from a file; its password is used here and dropped with the act.
         "smime-import" => {
-            let done = crypto::import_certificates(&text("url"), &text("password"));
+            let done = crypto::import_certificates(&text("url"), &text("password"), asked["authorities"].as_bool().unwrap_or(false));
             if !done.said.is_empty() {
                 tell(qt, shared, done.said);
                 let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
             }
-            serde_json::json!({ "problem": done.problem, "ask": done.ask }).to_string()
+            serde_json::json!({ "problem": done.problem, "ask": done.ask, "authorities": done.authorities }).to_string()
         }
         // Scans chosen here copied into the letters' folder, to be read at a coming minute.
         "letters-add" => serde_json::json!({ "said": crate::letters::add(&asked["files"].to_string()) }).to_string(),

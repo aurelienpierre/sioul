@@ -2086,6 +2086,8 @@ pub(crate) fn act_many(qt: &QtThread, shared: &Arc<Shared>, rows: &[Vec<String>]
         act_now_many(qt, shared, found, remote, first);
         return;
     }
+    // Moved to the trash with others: what is there already stays there, never deleted for good.
+    let (found, remote, n) = if first == Action::Trash { not_in_trash(found, remote, n) } else { (found, remote, n) };
     // Archiving and the trash: one connection per account, the messages of a folder as one set.
     if matches!(first, Action::Archive | Action::Trash) {
         let in_trash = !found.is_empty() && remote.is_empty() && found.iter().all(|(account, file)| mailbox::folder_of(account, file).is_some_and(|f| f.role == Role::Trash));
@@ -2145,6 +2147,24 @@ pub(crate) fn act_many(qt: &QtThread, shared: &Arc<Shared>, rows: &[Vec<String>]
         schedule(&qt, &shared, Work::Many(works), line);
     });
 }
+
+/// The messages put in the trash without those there already, which another delete would
+/// remove for good, and how many are left of `n`; all of them when every one is in the trash
+/// (« Delete for good » is then what was asked, and said).
+fn not_in_trash(found: Found, remote: Remote, n: usize) -> (Found, Remote, usize) {
+    let trash = |role: Role| role == Role::Trash;
+    let (here, others): (Found, Found) = found.into_iter().partition(|(account, file)| mailbox::folder_of(account, file).is_some_and(|f| trash(f.role)));
+    let (there, elsewhere): (Remote, Remote) = remote.into_iter().partition(|(account, place)| mailbox::folders(&account.id).iter().any(|f| f.name == place.folder && trash(f.role)));
+    if others.is_empty() && elsewhere.is_empty() {
+        return (here, there, n);
+    }
+    let left = n.saturating_sub(here.len() + there.len()).max(1);
+    (others, elsewhere, left)
+}
+
+/// Messages kept here, and those seen on their server only.
+type Found = Vec<(Account, PathBuf)>;
+type Remote = Vec<(Account, ServerRef)>;
 
 /// Messages of several accounts, kept here or seen on their server only, as
 /// one batch per account (`Work::Batch`).
@@ -2838,6 +2858,8 @@ fn send_now(id: &str, shared: &Shared) -> String {
             keep_for_those_missed(draft, &e);
             e.sentence(tr(), &account.id)
         }
+        // It may have left: never said « not sent »; the draft stays.
+        Err(e) if e.may_have_left() => e.sentence(tr(), &account.id),
         Err(e) => say("mail-not-sent", &[("detail", e.sentence(tr(), &account.id))]),
     })
 }
@@ -2937,6 +2959,8 @@ fn send_signed_now(id: &str, account: &Account, outgoing: &compose::Outgoing, sh
             }
             e.sentence(tr(), &account.id)
         }
+        // It may have left: never said « not sent »; the draft stays.
+        Err(e) if e.may_have_left() => e.sentence(tr(), &account.id),
         Err(e) => say("mail-not-sent", &[("detail", e.sentence(tr(), &account.id))]),
     })
 }

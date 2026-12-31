@@ -1217,10 +1217,12 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // What changed alone, and what is left: the whole list back at each tick was the heaviest answer agents got.
     let line = now.iter().find(|i| i.number == item.number).map(checklist_line).unwrap_or_default();
-    let open = now.iter().filter(|i| i.mark == Mark::Open).count();
+    // Counted in the list itself: notes that hold a password are shown hidden whole.
+    let all = checklist::items(&ticked);
+    let open = all.iter().filter(|i| i.mark == Mark::Open).count();
     lines.push(line.clone());
-    lines.push(format!("{open} of {} still open.", now.len()));
-    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "line": line, "open": open, "of": now.len(), "sent": false }) })
+    lines.push(format!("{open} of {} still open.", all.len()));
+    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "line": line, "open": open, "of": all.len(), "sent": false }) })
 }
 
 /// The groups asked: a name each ("" for none) and items, a text each or {text, state}.

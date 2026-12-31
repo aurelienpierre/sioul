@@ -83,6 +83,14 @@ impl Scrubber {
         cut(&numbers(&words.join(" ")), LINE_MOST)
     }
 
+    /// `line`, what follows a folder's path gone too, to the next word that ends with ":": a file's
+    /// name may hold spaces.
+    pub fn line_unplaced(&self, text: &str) -> String {
+        let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let quoted = quotes(&self.user(&addresses(&self.places(&flat))));
+        cut(&numbers(&whole_paths(&quoted)), LINE_MOST)
+    }
+
     /// `text` as the system's own log may hold it (`logline`): cleared as
     /// `line` clears it, and what follows a folder's path gone too, to the
     /// next ": " (a file's name may hold spaces). Never cut; the measures

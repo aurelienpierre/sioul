@@ -45,6 +45,10 @@ pub fn draft_dossier(s: &Session, args: &Args) -> Result<Answer, String> {
     let asked = Asked { ask: args.needed("ask")?, parts: dossier::parts_kept(&parts), ..Asked::default() };
     let by_mail = args.flag("mail")?;
     let address = helper.emails.iter().map(|e| e.value.trim().to_string()).find(|v| !v.is_empty()).unwrap_or_default();
+    // The draft is a message: Mail open to writing, whatever the letters are.
+    if by_mail && !super::gates::writes(s, "mail") {
+        return Err(super::gates::closed_to_writes("mail"));
+    }
     if by_mail && address.is_empty() {
         return Err("This contact has no mail address: leave “mail” out; the person prints the page or copies its text.".into());
     }
@@ -61,23 +65,37 @@ pub fn draft_dossier(s: &Session, args: &Args) -> Result<Answer, String> {
     let ctx = super::written::context(s, &me);
     let (letter, rendered, words) = Letters::try_change_at(&places, |all| dossier::make(all, &made, &asked, helper, &[], &ctx, &s.tr))?;
     projects::set_helper(&file, &project.id, &uri, &asked.parts)?;
-    let undo: Vec<FileChange> = [(manifest, letters_before), (file, projects_before), (places.letters.path_of(&letter.markdown), None), (places.letters.path_of(&letter.file), None)].into_iter().map(|(path, before)| FileChange::of(&path, before)).filter(|f| f.before != f.after).collect();
-    super::items::say_in_window(s.say("agent-letter-drafted", &[("to", one_line(&helper.name))]), undo);
     let letter_uri = links::letter_uri(&letter.id);
-    let mut text = format!("The page of “{}” for {} is written, a draft letter: <{letter_uri}>, {} page{}.", one_line(&project.title), one_line(&helper.name), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
-    let mut data = json!({ "project": project.id, "letter": letter_uri, "to": uri, "pages": rendered.pages, "text": words, "dossier": made, "draft": null });
-    if let Some(account) = account {
+    // The draft message before the change is said: its Undo takes it away with the page.
+    let mail = account.map(|account| -> Result<sioul_core::compose::Draft, String> {
         let mut draft = sioul_core::compose::Draft::new(&account.id);
         write::free_draft(&mut draft);
         draft.to = vec![sioul_core::compose::entry(Some(&helper.name), &address)];
         draft.subject = made.title.clone();
-        draft.body = words;
-        draft.links = vec![links::project_uri(&project.id), letter_uri];
+        draft.body = words.clone();
+        draft.links = vec![links::project_uri(&project.id), letter_uri.clone()];
         draft.attachments.push(sioul_core::handed::Incoming::here().keep(&format!("{}.pdf", sioul_core::notes::text_stem(&sioul_core::notes::file_name(&made.title))), &rendered.pdf)?);
         draft.save()?;
-        let draft_uri = links::draft_uri(&draft.id);
-        text.push_str(&format!(" A draft message to them holds it: <{draft_uri}>."));
-        data["draft"] = json!(draft_uri);
+        Ok(draft)
+    });
+    let mut undo: Vec<FileChange> = [(manifest, letters_before), (file, projects_before), (places.letters.path_of(&letter.markdown), None)].into_iter().map(|(path, before)| FileChange::of(&path, before)).collect();
+    undo.push(FileChange::made(&places.letters.path_of(&letter.file)));
+    if let Some(Ok(draft)) = &mail {
+        undo.push(FileChange::of(&draft.path(), None));
+        undo.extend(draft.attachments.iter().map(|file| FileChange::made(file)));
+    }
+    undo.retain(|f| f.before != f.after);
+    super::items::say_in_window(s.say("agent-letter-drafted", &[("to", one_line(&helper.name))]), undo);
+    let mut text = format!("The page of “{}” for {} is written, a draft letter: <{letter_uri}>, {} page{}.", one_line(&project.title), one_line(&helper.name), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
+    let mut data = json!({ "project": project.id, "letter": letter_uri, "to": uri, "pages": rendered.pages, "text": words, "dossier": made, "draft": null });
+    match mail {
+        Some(Ok(draft)) => {
+            let draft_uri = links::draft_uri(&draft.id);
+            text.push_str(&format!(" A draft message to them holds it: <{draft_uri}>."));
+            data["draft"] = json!(draft_uri);
+        }
+        Some(Err(why)) => return Err(format!("{text} The draft message to them was not made: {why}")),
+        None => {}
     }
     text.push_str(" Nothing was sent: the person reads it, then sends or prints it.");
     Ok(Answer { text, data })

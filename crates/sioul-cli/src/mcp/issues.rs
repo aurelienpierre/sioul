@@ -181,9 +181,9 @@ fn named(touched: &str) -> bool {
 /// files: "…/Papers/Divorce/convention.pdf: Permission denied" names a paper as `touches` would.
 fn unplaced(issue: &mut Issue) {
     if matches!(issue.part, Part::Sharing | Part::Files) {
-        issue.words = words::for_others(&issue.words, &[]);
+        issue.words = words::unplaced(&issue.words);
         for sample in &mut issue.samples {
-            *sample = words::for_others(sample, &[]);
+            *sample = words::unplaced(sample);
         }
     }
 }
@@ -223,11 +223,11 @@ mod tests {
         assert_eq!((leave_out(&mut cut, |_| true), cut.request.as_str(), cut.touches.len()), (0, "PUT", 1));
         let mut whole = issue(&["sioul:task/open"], 1);
         assert_eq!((leave_out(&mut whole, |_| true), whole.request.as_str()), (0, request));
-        for said in ["/home/a/Papers/Divorce/convention.pdf: Permission denied", "C:\\Users\\a\\Papers\\Divorce\\convention.pdf: Access is denied"] {
+        for said in ["/home/a/Papers/Divorce/convention.pdf: Permission denied", "/home/a/My Papers/Convention de Divorce Exemple.pdf: Permission denied", "C:\\Users\\a\\Papers\\Divorce\\convention.pdf: Access is denied"] {
             let mut of_a_file = Issue { part: Part::Sharing, words: said.into(), samples: vec![said.into()], ..Issue::default() };
             unplaced(&mut of_a_file);
             let given = format!("{} {}", of_a_file.words, of_a_file.samples.join(" "));
-            assert!(!given.contains("Divorce") && !given.contains("convention") && given.contains("denied"), "{given}");
+            assert!(!given.contains("ivorce") && !given.to_lowercase().contains("convention") && !given.contains("xemple") && given.contains("denied"), "{given}");
         }
     }
 }

@@ -43,6 +43,15 @@ fn a_web_page_keeps_its_links_headings_and_code() {
     );
 }
 
+/// An "!" just before a link never makes a picture of it: the sign and the link both stay.
+#[test]
+fn a_sign_before_a_link_makes_no_picture() {
+    let written = pasted("<p>Write to me!<a href=\"mailto:jo@example.org\">here</a> or <b>now</b>! <a href=\"https://example.org/\">there</a></p>").unwrap();
+    assert_eq!(written, "Write to me\\![here](mailto:jo@example.org) or **now**! [there](https://example.org/)");
+    let html = crate::compose::markdown_html(&written);
+    assert!(html.contains("mailto:jo@example.org") && html.contains("me!") && !html.contains("<img"), "{html}");
+}
+
 #[test]
 fn what_says_no_more_than_its_words_is_pasted_plain() {
     assert_eq!(pasted("<meta charset=utf-8><span style=\"color:#123;font-family:Arial\">Only words</span>"), None);

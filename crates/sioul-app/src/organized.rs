@@ -1933,7 +1933,7 @@ mod tests {
     fn pass(uid: &str, at: i64, refuse: Option<&str>) -> (Vec<String>, Vec<Draft>) {
         let sent = std::cell::RefCell::new(Vec::new());
         let send = |_: &sioul_core::config::Account, d: &Draft| match refuse {
-            Some(why) => Err(why.to_string()),
+            Some(why) => Err(crate::outbox::Unsent::Refused(why.to_string())),
             None => {
                 sent.borrow_mut().push(d.clone());
                 Ok(())
@@ -2189,11 +2189,17 @@ mod tests {
         let seen = std::cell::Cell::new(false);
         let refuse = |_: &sioul_core::config::Account, d: &Draft| {
             seen.set(Draft::by_id(&d.id).is_none() && Draft::outbox_folder().join(format!("{}.sending", d.id)).exists());
-            Err("Refused.".to_string())
+            Err(crate::outbox::Unsent::Refused("Refused.".to_string()))
         };
         crate::outbox::run(now + 60, &refuse, &|_| {}, &|u| u == "direct-send-3");
         assert!(seen.get(), "claimed while it is sent");
         assert!(Draft::by_id(&id).is_some_and(|d| d.waiting == "Refused."), "refused: back, with why");
+        // Given whole and never answered for: kept claimed, not sent by itself at the next tries.
+        let unknown = |_: &sioul_core::config::Account, _: &Draft| Err(crate::outbox::Unsent::Unknown);
+        crate::outbox::run(now + 60 + 3 * 60, &unknown, &|_| {}, &|u| u == "direct-send-3");
+        assert!(Draft::by_id(&id).is_none() && Draft::outbox_folder().join(format!("{id}.sending")).exists(), "nobody knows whether it left");
+        assert!(pass("direct-send-3", now + 3600, None).1.is_empty(), "never sent twice by itself");
+        std::fs::rename(Draft::outbox_folder().join(format!("{id}.sending")), Draft::outbox_folder().join(format!("{id}.toml"))).unwrap();
         // Left claimed by a stop while sending: never sent again by itself; its card says so.
         std::fs::rename(Draft::by_id(&id).unwrap().path(), Draft::outbox_folder().join(format!("{id}.sending"))).unwrap();
         assert!(pass("direct-send-3", now + 600, None).1.is_empty(), "not known to have left: never sent again by itself");

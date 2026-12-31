@@ -85,7 +85,23 @@ ColumnLayout {
     function reload() {
         section.take(section.sioul.ask("phone-messages-view", ""))
     }
+    // What was taken last: the same again makes no row anew, under a reply being typed.
+    property string taken: ""
+    // A view come while a letter was being composed in the reply's box (an accent, a word of an
+    // input method), taken once it is written.
+    property string later: ""
+    // The box of the reply open, and where the keyboard is in it, by its line; null when it is elsewhere.
+    property Item box: null
+    property var caret: null
     function take(text) {
+        if (text === section.taken)
+            return
+        if (section.box !== null && section.box.inputMethodComposing === true) {
+            section.later = text
+            return
+        }
+        section.taken = text
+        section.later = ""
         const view = JSON.parse(text || "null")
         // The Porch keeps its place as the rows change (ListPlace.qml).
         if (view)
@@ -430,8 +446,38 @@ ColumnLayout {
                             event.accepted = true
                         }
                     }
+                    onInputMethodComposingChanged: {
+                        if (!words.inputMethodComposing && section.later !== "")
+                            Qt.callLater(section.take, section.later)
+                    }
+                    onVisibleChanged: {
+                        if (words.visible)
+                            section.box = words
+                    }
+                    onCursorPositionChanged: words.kept()
+                    onActiveFocusChanged: {
+                        if (words.activeFocus)
+                            words.kept()
+                        else
+                            Qt.callLater(words.gone)
+                    }
+                    function kept() {
+                        if (words.activeFocus)
+                            section.caret = { key: line.key, at: words.cursorPosition }
+                    }
+                    // Left for another field, never when its row is only made again.
+                    function gone() {
+                        if (!words.activeFocus && section.box === words)
+                            section.caret = null
+                    }
+                    // Made again as the rows change: the keyboard where it was in it, or not in it at all.
                     Component.onCompleted: {
-                        if (line.replying)
+                        if (!line.replying)
+                            return
+                        const was = section.caret
+                        section.box = words
+                        words.cursorPosition = was !== null && was.key === line.key ? Math.min(was.at, words.length) : words.length
+                        if (was !== null && was.key === line.key)
                             words.forceActiveFocus()
                     }
                 }

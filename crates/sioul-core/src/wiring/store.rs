@@ -630,7 +630,7 @@ impl Rules {
         let twins = self.twins();
         let open = |project: &str| self.open_to_agents.contains(project);
         let off = |kind: &str| self.types_off.contains(kind);
-        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && (!r.by_agent() || r.agent_scope(&open).is_ok()) && !off(&r.when.kind) && !off(&r.then.kind))
+        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && r.agent_held(&open).is_ok() && !off(&r.when.kind) && !off(&r.then.kind))
     }
 
     /// The list at `path`, with the types of the features off in `config` left out of
@@ -910,6 +910,29 @@ impl Rule {
         self.by == BY_AGENT
     }
 
+    /// Whether it is a rule one of Sioul's own forms makes: a rotation's bag (`bag::rule`), the
+    /// bins of a collections' agenda (`bins::rules`). An agent makes one only through that form,
+    /// once the person let agents turn rules on; it never writes one itself (its rules get an id
+    /// of their own, and hold to `agent_scope`).
+    pub fn formed(&self) -> bool {
+        let [condition] = &self.when.conditions[..] else { return false };
+        if self.when.kind != "event" || self.when.event != "time-comes" || condition.field != "calendar" || condition.test != "is" || self.then.kind != "task" {
+            return false;
+        }
+        let said = |key: &str| self.then.with.get(key).and_then(Param::text).unwrap_or_default();
+        match self.then.action.as_str() {
+            "hand-over" => self.id == crate::bag::rule_id(&said("rotation")) && said("template") == crate::bag::uid(&said("rotation")),
+            "call-template" => condition.value.iter().any(|calendar| ["out", "back"].iter().any(|side| self.id == crate::bins::rule_id(side, calendar))),
+            _ => false,
+        }
+    }
+
+    /// Whether it may run, for who wrote it: the person's own, always; an agent's, within
+    /// `agent_scope`, or as a form makes it (`formed`).
+    pub fn agent_held(&self, open: &dyn Fn(&str) -> bool) -> Result<(), &'static str> {
+        if !self.by_agent() || self.formed() { Ok(()) } else { self.agent_scope(open) }
+    }
+
     /// Whether an agent's rule keeps within what the person opened to agents
     /// (`open`: whether a project is open now), as a message id
     /// ("rules-agent-…") when not: its "when" is held to projects by a
@@ -917,7 +940,7 @@ impl Rule {
     /// each of those projects open; a project its "then" names is open, or
     /// is the subject's own; and its action never changes what reaches the
     /// person (`changes_what_reaches`). Asked when an agent writes it, and
-    /// at every run (`Rules::running`): a project closed since stops it.
+    /// at every run (`agent_held`): a project closed since stops it.
     pub fn agent_scope(&self, open: &dyn Fn(&str) -> bool) -> Result<(), &'static str> {
         let action = declare::of(&self.then.kind).and_then(|t| t.action(&self.then.action));
         if action.is_none_or(|a| changes_what_reaches(a.id, a.writes)) || self.when.kind == "call" {

@@ -362,14 +362,19 @@ Item {
     property string smimeProblem: ""
 
     // A certificate's file read and kept, off the window's thread; its password asked when it has one.
-    function importCertificate(url, password) {
+    function importCertificate(url, password, authorities) {
         page.smimeReading = true
-        page.actsOff.act("smime-import", { url: url, password: password }, () => "{}", answer => {
+        page.smimeAuthorities = ({ url: "", names: "" })
+        page.actsOff.act("smime-import", { url: url, password: password, authorities: authorities === true }, () => "{}", answer => {
             page.smimeReading = false
             page.smimeProblem = answer.problem || ""
             page.smimeAsking = answer.ask ? url : ""
+            if (answer.authorities)
+                page.smimeAuthorities = { url: url, names: answer.authorities }
         })
     }
+    // A file of authorities alone: whoever they vouch for would be believed, so it is asked first.
+    property var smimeAuthorities: ({ url: "", names: "" })
     property string importing: ""
     // A key's file being read off the window's thread (`actOff` "pgp-import"): its button waits.
     property bool keyReading: false
@@ -398,7 +403,7 @@ Item {
 
     // Let go after a while unseen (PageKeeper.qml): never while a security key is being set up,
     // a key imported, looked for or sent, or an account removed; made again, at the same tab.
-    readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.smimeAsking !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
+    readonly property bool keepMade: page.keySetup.state !== "" || page.importing !== "" || page.smimeAsking !== "" || page.smimeAuthorities.url !== "" || page.lookingFor !== "" || page.publishing !== "" || page.removing !== ""
     function keptState() {
         return { tab: tabs.currentIndex, others: page.othersShown, list: yoursKept.place() }
     }
@@ -2100,6 +2105,30 @@ Item {
                                                 smimePassword.text = ""
                                                 page.importCertificate(page.smimeAsking, password)
                                             }
+                                        }
+                                    }
+                                    Label {
+                                        visible: page.smimeAuthorities.url !== ""
+                                        Layout.fillWidth: true
+                                        text: page.sioul.textWith("smime-authority-asks", "names", page.smimeAuthorities.names)
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.warm
+                                    }
+                                    Flow {
+                                        visible: page.smimeAuthorities.url !== ""
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Button {
+                                            text: page.sioul.text("ui-cancel")
+                                            onClicked: page.smimeAuthorities = ({ url: "", names: "" })
+                                        }
+                                        Button {
+                                            objectName: "smimeRecognise"
+                                            enabled: !page.smimeReading
+                                            text: page.sioul.text("smime-authority-recognise")
+                                            onClicked: page.importCertificate(page.smimeAuthorities.url, "", true)
                                         }
                                     }
                                     Button {

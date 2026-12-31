@@ -5844,6 +5844,7 @@ fn the_bins_are_set_up_through_their_form() {
     for id in data["rules"].as_array().unwrap() {
         let rule = rules.get(id.as_str().unwrap()).unwrap();
         assert_eq!((rule.by.as_str(), rule.then.action.as_str(), rule.when.conditions[0].value[0].as_str()), (sioul_core::wiring::store::BY_AGENT, "call-template", data["agenda"].as_str().unwrap()));
+        assert!(rules.running().any(|r| r.id == rule.id), "it runs");
     }
     let out = call(&mut opened, "get_task", json!({ "task": data["tasks"][0] }));
     assert_eq!((out["structuredContent"]["fields"]["preset"].as_str(), out["structuredContent"]["fields"]["area"].as_str()), (Some("bins"), Some("household")), "{out}");
@@ -7649,6 +7650,21 @@ fn an_agent_drafts_a_projects_page_for_a_helper() {
     assert!(data["draft"].as_str().is_some_and(|d| d.starts_with("sioul:draft/")) && text(&page).contains("Nothing was sent"), "{page}");
     let letter = call(&mut server, "get_letter", json!({ "letter": data["letter"] }));
     assert_ne!(letter["isError"], true, "{letter}");
+    // Undo takes the page, its PDF and the draft message away together.
+    let draft = sioul_core::compose::Draft::by_id(&sioul_core::links::id_of(data["draft"].as_str().unwrap())).expect("the draft message");
+    let change = said_about("Sam Helper");
+    let pdfs: Vec<_> = change.files.iter().filter(|f| f.path.extension().is_some_and(|x| x == "pdf")).map(|f| f.path.clone()).collect();
+    assert!(pdfs.len() == 2 && pdfs.iter().all(|p| p.exists()), "{change:?}");
+    assert!(change.put_back());
+    assert!(!draft.path().exists() && pdfs.iter().all(|p| !p.exists()), "{pdfs:?}");
+    // Mail closed to writing: no draft message, and nothing else written either.
+    let closed = home.root.join("config/sioul/dossier-mail-read.toml");
+    write_config_with(&closed, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.mail", "\"read\"");
+    let mut closed = Server::new(&closed, "en");
+    let refused = call(&mut closed, "draft_dossier", json!({ "project": project, "to": to, "ask": "Appelez à ma place.", "mail": true }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    let page = call(&mut server, "draft_dossier", json!({ "project": project, "to": to, "ask": "Appelez à ma place.", "parts": ["outcome", "steps"] }));
+    assert_ne!(page["isError"], true, "{page}");
     let kept = std::fs::read_to_string(sioul_core::projects::file_in(&sioul_core::config::Config::load(&home.config).unwrap().records_root().unwrap())).unwrap();
     assert!(kept.contains(&format!("helper = \"{to}\"")) && kept.contains("dossier_parts = \"outcome+steps\""), "{kept}");
     // The project remembers whom.

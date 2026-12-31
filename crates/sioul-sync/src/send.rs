@@ -19,7 +19,8 @@ use crate::imap::{self, COMMAND, Server};
 use crate::mailbox;
 use crate::sasl::{self, OAuth};
 use mail_send::SmtpClientBuilder;
-use mail_send::smtp::message::Message;
+use mail_send::smtp::AssertReply;
+use mail_send::smtp::message::Parameters;
 use sioul_core::compose::{self, Draft, DraftKind, Outgoing};
 use sioul_core::config::{self, Account, Security};
 use sioul_core::connections::{Line, Log};
@@ -32,6 +33,11 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SMTP: Duration = Duration::from_secs(60);
+
+/// How long the server's word on a message given whole is waited for: RFC
+/// 5321 §4.5.3.2.6 asks for ten minutes, a server that looks into each
+/// message before it answers taking more than one.
+const TAKEN: Duration = Duration::from_secs(10 * 60);
 
 /// The name Sioul gives the sending server for itself: not this computer's
 /// name, which providers copy into the message's Received header for
@@ -603,14 +609,13 @@ async fn send_within<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(cl
 async fn send_each<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(client: &mut mail_send::SmtpClient<T>, outgoing: &Outgoing) -> Result<(), SyncError> {
     let mut went = false;
     if !outgoing.recipients.is_empty() {
-        let message = Message::new(outgoing.from.as_str(), outgoing.recipients.iter().map(String::as_str), outgoing.raw.as_slice());
-        client.send(message).await.map_err(smtp_error)?;
+        let to: Vec<&str> = outgoing.recipients.iter().map(String::as_str).collect();
+        deliver(client, &outgoing.from, &to, &outgoing.raw, TAKEN).await?;
         went = true;
     }
     let mut missed: Vec<(String, SyncError)> = Vec::new();
     for copy in &outgoing.apart {
-        let message = Message::new(outgoing.from.as_str(), [copy.recipient.as_str()], copy.raw.as_slice());
-        match client.send(message).await.map_err(smtp_error) {
+        match deliver(client, &outgoing.from, &[&copy.recipient], &copy.raw, TAKEN).await {
             Ok(()) => went = true,
             Err(e) => {
                 // The transaction left half-done is dropped before the next copy.
@@ -628,6 +633,24 @@ async fn send_each<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(clie
             missed: missed.into_iter().map(|(to, _)| to).collect(),
             filed: true,
         }),
+    }
+}
+
+/// One message to its recipients, on a connection signed in. Given whole
+/// (its final dot written), then no word of the server within `taken`, or
+/// the connection lost: nobody knows whether it left (`said::UNSURE`).
+async fn deliver<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(client: &mut mail_send::SmtpClient<T>, from: &str, to: &[&str], raw: &[u8], taken: Duration) -> Result<(), SyncError> {
+    let none = Parameters::default();
+    client.mail_from(from, &none).await.map_err(smtp_error)?;
+    for to in to {
+        client.rcpt_to(to, &none).await.map_err(smtp_error)?;
+    }
+    client.cmd(b"DATA\r\n").await.and_then(|reply| reply.assert_code(354)).map_err(smtp_error)?;
+    let slow = client.timeout;
+    tokio::time::timeout(slow, client.write_message(raw)).await.map_err(|_| smtp_error(mail_send::Error::Timeout))?.map_err(|e| smtp_error(e.into()))?;
+    match tokio::time::timeout(taken, client.read()).await {
+        Ok(Ok(reply)) => reply.assert_positive_completion().map_err(smtp_error),
+        Ok(Err(_)) | Err(_) => Err(SyncError::Said(crate::said::UNSURE, String::new())),
     }
 }
 
@@ -1364,6 +1387,48 @@ mod tests {
                     assert_eq!(sent, Err(SyncError::Said(crate::said::TOO_LARGE, "1".into())));
                     assert!(!heard.contains(&"MAIL".to_string()), "nothing sent: {heard:?}");
                 }
+            });
+        }
+    }
+
+    /// A message given whole to a server that never answers, or that closes
+    /// there, may have left: said so, never as « not sent ». A refusal said
+    /// after the final dot is a refusal.
+    #[test]
+    fn a_message_whose_server_never_answers_may_have_left() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        for (last, unsure) in [(None, true), (Some(""), true), (Some("554 5.7.1 refused\r\n"), false), (Some("250 queued\r\n"), false)] {
+            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let port = listener.local_addr().unwrap().port();
+                let server = tokio::spawn(async move {
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let (read, mut write) = stream.into_split();
+                    let mut lines = BufReader::new(read).lines();
+                    write.write_all(b"220 stand-in ESMTP\r\n").await.unwrap();
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let answer = if line == "." {
+                            match last {
+                                None => continue,
+                                Some("") => return,
+                                Some(said) => said,
+                            }
+                        } else if line == "DATA" {
+                            "354 go\r\n"
+                        } else if line.starts_with("EHLO") || line.starts_with("MAIL") || line.starts_with("RCPT") {
+                            "250 OK\r\n"
+                        } else {
+                            continue;
+                        };
+                        write.write_all(answer.as_bytes()).await.unwrap();
+                    }
+                });
+                let mut client = mail_send::SmtpClientBuilder::new("127.0.0.1", port).unwrap().helo_host(HELO).connect_plain().await.unwrap();
+                let sent = deliver(&mut client, "me@example.org", &["alex@example.org"], b"Subject: x\r\n\r\nx\r\n", Duration::from_millis(300)).await;
+                assert_eq!(sent.as_ref().is_err_and(SyncError::may_have_left), unsure, "{last:?}: {sent:?}");
+                assert_eq!(sent.is_ok(), last.is_some_and(|l| l.starts_with("250")), "{sent:?}");
+                drop(client);
+                server.await.unwrap();
             });
         }
     }

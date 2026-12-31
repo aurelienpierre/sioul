@@ -140,7 +140,9 @@ pub fn set(rotation: &Rotation, given: &Bag, usual: Option<&crate::vdir::Collect
     let at = now.timestamp().as_second();
     let put = Rules::change(rules_path, |rules| {
         let before = rules.get(&new.id).cloned();
-        if before.as_ref().is_some_and(|b| b.on == new.on && b.when == new.when && b.then == new.then) || (before.is_none() && !new.on) {
+        // The same already: nothing to write, but for an agent's that the person saves, theirs from now on.
+        let theirs = |b: &Rule| b.by_agent() && !new.by_agent();
+        if before.as_ref().is_some_and(|b| b.on == new.on && b.when == new.when && b.then == new.then && !theirs(b)) || (before.is_none() && !new.on) {
             return Ok(None);
         }
         rules.put(new.clone(), at).map(|id| Some((id, before)))

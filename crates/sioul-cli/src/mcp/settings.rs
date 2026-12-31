@@ -942,20 +942,28 @@ fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &s
     let state = sioul_core::config::state_dir();
     let words = s.tr.text(&format!("share-part-{part}"), None);
     let line = s.say(if on { "agent-device-shares" } else { "agent-device-shares-no-more" }, &[("part", words)]);
-    let write = || -> Result<(), String> {
+    let path = share::Here::path(&state);
+    // As it was once the exchange's lock is held: a switch the person moved while this waited is
+    // theirs, never undone with the agent's.
+    let write = || -> Result<sioul_core::agentwrites::FileChange, String> {
         // Between two exchanges, as the window writes it: one never reads half the parts.
         let memory = state.join("share").join("memory.json");
         let _running = (0..SHARES_TRIES).find_map(|_| share::exchange_lock(&memory, false).transpose()).unwrap_or_else(|| Err("Sioul is exchanging with your devices: try again in a minute. Nothing was changed.".into()))?;
+        let before = crate::files::read_to_string(&path).ok();
         let mut here = share::Here::load(&state);
         if here.shares(part, &s.config) != on {
             here.parts.insert(part.to_string(), on);
             here.save(&state)?;
         }
-        Ok(())
+        Ok(sioul_core::agentwrites::FileChange::of(&path, before))
     };
     // Its name made first, so that Undo never takes it back with the switch.
     let _ = share::Here::load(&state);
-    let said = change_and_say(&share::Here::path(&state), write, |()| line)?;
+    let change = write()?;
+    let said = (change.before != change.after).then(|| {
+        super::items::say_in_window(line.clone(), vec![change]);
+        line
+    });
     Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "field": format!("shares.{part}"), "value": if on { "on" } else { "off" }, "changed": said.is_some() }) })
 }
 
@@ -1080,11 +1088,34 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
         let region = sioul_core::reach::region(&s.config);
         let asked = device_asked(&changes, region)?;
         let path = writable_config(s)?;
-        let words = asked.iter().map(|(field, value)| (field.clone(), if value.is_empty() { "its default".to_string() } else { value.clone() })).chain(apps.iter().flat_map(|app| app.words(s))).collect::<Vec<_>>();
-        let what = words.iter().map(|(field, _)| field.as_str()).collect::<Vec<_>>().join(", ");
-        let values = words.iter().map(|(_, value)| value.as_str()).collect::<Vec<_>>().join(", ");
-        let line = s.say("agent-device-changed", &[("field", one_line(&what)), ("device", one_line(&name)), ("value", one_line(&values))]);
-        let said = change_and_say(&path, || device_written(&path, &id, &asked, region).and_then(|()| messages_written(&path, &id, &apps)), |_| line)?;
+        // One write each: when one fails, those before it are still said, with Undo, then why.
+        let line = |words: &[(String, String)]| {
+            let what = words.iter().map(|(field, _)| field.as_str()).collect::<Vec<_>>().join(", ");
+            let values = words.iter().map(|(_, value)| value.as_str()).collect::<Vec<_>>().join(", ");
+            s.say("agent-device-changed", &[("field", one_line(&what)), ("device", one_line(&name)), ("value", one_line(&values))])
+        };
+        let (mut words, mut failed) = (Vec::new(), None);
+        let write = || {
+            for one in &asked {
+                if let Err(e) = device_written(&path, &id, std::slice::from_ref(one), region) {
+                    failed = Some(e);
+                    return Ok(words);
+                }
+                words.push((one.0.clone(), if one.1.is_empty() { "its default".to_string() } else { one.1.clone() }));
+            }
+            for app in &apps {
+                if let Err(e) = messages_written(&path, &id, std::slice::from_ref(app)) {
+                    failed = Some(e);
+                    return Ok(words);
+                }
+                words.extend(app.words(s));
+            }
+            Ok(words)
+        };
+        let said = change_and_say(&path, write, |words: &Vec<(String, String)>| line(words))?;
+        if let Some(e) = failed {
+            return Err(if said.is_some() { format!("Part of it was written: {} The rest was not: {e}", told(said)) } else { e });
+        }
         let follows = if apps.is_empty() { String::new() } else { format!(" {}", follows_when(row)) };
         return Ok(Answer { text: format!("{}{follows}", told(said.clone())), data: json!({ "device": id, "changed": said.is_some() }) });
     }

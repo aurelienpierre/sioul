@@ -707,9 +707,12 @@ where
                 missing = Some(missing.map_or(uid, |first| first.min(uid)));
             }
         }
-        missing = missing.into_iter().chain(got.unsure).min();
+        // One noted already, asked for again below what came: it stays noted, and holds nothing back.
+        if let Some(uid) = got.unsure.filter(|uid| !state.stopped.iter().any(|s| s.folder == key && s.validity == validity && s.uid == *uid && *uid <= floor)) {
+            missing = Some(missing.map_or(uid, |first| first.min(uid)));
+        }
         if end.is_ok() {
-            state.gone(key, validity, batch, &given, &got.refused);
+            state.gone(key, validity, batch, &given, &held(&got.refused, got.unsure));
         }
         let last = up_to(newest, missing, cut.into_iter().chain(batches.peek().and_then(|b| b.first().copied()).filter(|uid| *uid > floor)).min());
         state.folders.insert(key.into(), stands(last));
@@ -726,7 +729,9 @@ where
     } else {
         // Up to what is here already (a sync stopped before it could say so), and past what waits.
         let top = uids.iter().chain(state.stopped.iter().filter(|s| s.folder == key).map(|s| &s.uid)).copied().fold(newest, u32::max);
-        if up_to(top, missing, None) > state.folders.get(key).map_or(last_uid, |f| f.last_uid) || !state.folders.contains_key(key) {
+        // One kept of another numbering (cut before this one was said) counts for nothing.
+        let stood = state.folders.get(key).filter(|f| f.uidvalidity == validity).map(|f| f.last_uid);
+        if stood.is_none_or(|stood| up_to(top, missing, None) > stood) {
             state.folders.insert(key.into(), stands(up_to(top, missing, None)));
             state.save(&state_path)?;
         }
@@ -911,7 +916,7 @@ where
             state.stopped_at(key, validity, uid, false, now);
         }
         if end.is_ok() {
-            state.gone(key, validity, batch, &given, &got.refused);
+            state.gone(key, validity, batch, &given, &held(&got.refused, got.unsure));
         }
         if state.stopped != before {
             state.save(state_path)?;
@@ -1027,6 +1032,11 @@ struct Got {
     refused: Vec<u32>,
     /// One refused alone by a server that gave nothing else either: nothing says whose fault it is.
     unsure: Option<u32>,
+}
+
+/// Those asked for and not given that the server still holds, as far as anybody knows.
+fn held(refused: &[u32], unsure: Option<u32>) -> BTreeSet<u32> {
+    refused.iter().copied().chain(unsure).collect()
 }
 
 /// The messages of `uids` put in `got`, those that came before an error too. A server that cannot
@@ -1272,6 +1282,12 @@ pub(crate) fn rename_folder_state(account: &Account, from: &str, to: &str) -> Re
     let mut state = SyncState::load(&state_path);
     if let Some(kept) = state.folders.remove(from) {
         state.folders.insert(to.to_string(), kept);
+        // Those it did not give yet, and those to be told, with it.
+        for folder in state.stopped.iter_mut().map(|s| &mut s.folder).chain(state.untold.iter_mut().map(|u| &mut u.folder)) {
+            if folder == from {
+                *folder = to.to_string();
+            }
+        }
         state.save(&state_path)?;
     }
     Ok(())
@@ -1306,9 +1322,10 @@ impl SyncState {
         self.stopped.retain(|s| !(s.folder == folder && s.validity == validity && given.contains(&s.uid)));
     }
 
-    /// Forgets those asked for that the server, its answer whole, neither gave nor refused: it holds them no more.
-    fn gone(&mut self, folder: &str, validity: u32, asked: &[u32], given: &BTreeSet<u32>, refused: &[u32]) {
-        self.stopped.retain(|s| !(s.folder == folder && s.validity == validity && asked.contains(&s.uid) && !given.contains(&s.uid) && !refused.contains(&s.uid)));
+    /// Forgets those asked for that the server, its answer whole, neither gave nor refused, alone or
+    /// with all else (`Got::unsure`): it holds them no more.
+    fn gone(&mut self, folder: &str, validity: u32, asked: &[u32], given: &BTreeSet<u32>, held: &BTreeSet<u32>) {
+        self.stopped.retain(|s| !(s.folder == folder && s.validity == validity && asked.contains(&s.uid) && !given.contains(&s.uid) && !held.contains(&s.uid)));
     }
 
     /// Notes a message the server did not give; whether it waits from now on (else it is asked for

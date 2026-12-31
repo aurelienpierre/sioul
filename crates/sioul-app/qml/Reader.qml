@@ -432,28 +432,34 @@ CardFrame {
     }
     Shortcut {
         sequence: "Ctrl+R"
-        enabled: reader.visible && reader.reading !== null
+        autoRepeat: false
+        enabled: reader.visible && !reader.window.cardRef && reader.reading !== null
         onActivated: reader.window.compose("reply", reader.key)
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"
-        enabled: reader.visible && reader.reading !== null && reader.reading.others
+        autoRepeat: false
+        enabled: reader.visible && !reader.window.cardRef && reader.reading !== null && reader.reading.others
         onActivated: reader.window.compose("reply-all", reader.key)
     }
     Shortcut {
         sequence: "Ctrl+L"
-        enabled: reader.visible && reader.reading !== null
+        autoRepeat: false
+        enabled: reader.visible && !reader.window.cardRef && reader.reading !== null
         onActivated: reader.window.compose("forward", reader.key)
     }
+    // From the trash, where that would be for good, its button alone does (as on a row, MailPage.qml).
     Shortcut {
         sequence: "Delete"
-        enabled: reader.visible && reader.reading !== null
+        autoRepeat: false
+        enabled: reader.visible && !reader.window.cardRef && reader.reading !== null && reader.role !== "trash"
         onActivated: reader.act("trash")
     }
     // Carried elsewhere: a message has no place beside its own, so the key asks where.
     Shortcut {
         sequences: ["Alt+Right", "Alt+Left"]
-        enabled: reader.visible && reader.reading !== null && !reader.movesWords(reader.Window.activeFocusItem)
+        autoRepeat: false
+        enabled: reader.visible && !reader.window.cardRef && reader.reading !== null && !reader.movesWords(reader.Window.activeFocusItem)
         onActivated: moveDialog.now().open()
     }
     // A field being written in keeps Alt with the arrows (a word on a Mac).

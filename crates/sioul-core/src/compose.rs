@@ -2049,7 +2049,6 @@ fn quote(raw: &[u8], draft: &Draft, tr: &Translator) -> Option<Quote> {
     }
     let kind = draft.kind;
     let message = MessageParser::default().parse(raw)?;
-    let own_text = message.text_part(0).is_some_and(|part| matches!(part.body, mail_parser::PartType::Text(_)));
     let mut body_text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
     // Its HTML as it was (`reading::answered_html`, `read_to_forward`), or in the reader's plain form without
     // the marks only Qt's view reads. A forward writes the original's own pictures again in its text, as parts
@@ -2068,18 +2067,17 @@ fn quote(raw: &[u8], draft: &Draft, tr: &Translator) -> Option<Quote> {
         html = html.map(|h| reading::sent_html(&h));
     }
     // Too long for a reply: the older messages it quotes go first, which its readers have.
-    let mut shortened = false;
     if kind != DraftKind::Forward
         && !draft.quote_plain
         && html.as_ref().is_some_and(|h| h.len() > HTML_AIMED)
         && let Some(latest) = reading::html_of(&message).map(|html| reading::answered_html(html, false)).filter(|h| !reading::words_of(h).trim().is_empty())
     {
-        shortened = html.as_ref().is_some_and(|h| latest.len() < h.len());
         html = Some(latest);
     }
     html = html.filter(|h| kind == DraftKind::Forward || h.len() <= LONGEST_QUOTE);
-    // Both versions say the same words: those of the HTML when it was cut, or when the original has no plain text.
-    if let Some(h) = html.as_ref().filter(|_| shortened || !own_text) {
+    // Both versions say the same words, those the reader and the Preview show: the original's own
+    // plain part may say others, never seen, which nobody passes on under their name.
+    if let Some(h) = html.as_ref() {
         body_text = reading::words_of(h);
     }
     let sender = message.from().and_then(|a| a.first()).map_or_else(String::new, |p| entry(p.name(), p.address().unwrap_or("")));
@@ -2239,6 +2237,27 @@ mod tests {
         assert!(text.contains("In-Reply-To: <lease1@example.org>"), "{text}");
         assert_eq!(out.recipients, vec!["jane@example.org".to_string()]);
         assert!(parsed.message_id().unwrap().ends_with("@example.net"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A message whose plain part says other words than the HTML the person read: none of them goes
+    /// out under their name, in an answer or in a forward.
+    #[test]
+    fn a_quote_never_says_words_that_were_not_seen() {
+        let dir = std::env::temp_dir().join(format!("sioul-unseen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("original.eml");
+        let raw = "From: Jane <jane@example.org>\r\nTo: me@example.net\r\nSubject: Lunch\r\nMessage-ID: <lunch@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHiddenwords here.\r\n--b\r\nContent-Type: text/html\r\n\r\n<p>Lunch at noon?</p>\r\n--b--\r\n";
+        std::fs::write(&path, raw).unwrap();
+        for kind in [DraftKind::Reply, DraftKind::Forward] {
+            let mut draft = answer(&path, kind, "me", &["me@example.net".to_string()]).unwrap();
+            draft.to = vec!["jane@example.org".into()];
+            draft.body = "Yes.".into();
+            let out = build(&draft, ("Me", "me@example.net"), &Translator::new("en"), 1_790_000_000, None).unwrap();
+            let parsed = MessageParser::default().parse(&out.raw).unwrap();
+            let (html, plain) = (parsed.body_html(0).unwrap(), parsed.body_text(0).unwrap());
+            assert!(plain.contains("Lunch at noon?") && !plain.contains("Hiddenwords") && !html.contains("Hiddenwords"), "{plain}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

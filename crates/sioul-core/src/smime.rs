@@ -122,6 +122,13 @@ mod ber {
         node(bytes, 0, &mut left).map(|(node, _)| node)
     }
 
+    /// The one value `bytes` hold, nothing after it but the blank end of a file.
+    pub fn read_alone(bytes: &[u8]) -> Option<Node<'_>> {
+        let mut left = MOST;
+        let (node, length) = node(bytes, 0, &mut left)?;
+        bytes[length..].iter().all(|b| matches!(b, 0 | b'\r' | b'\n' | b' ')).then_some(node)
+    }
+
     /// The value at the start of `bytes`, and how long it is.
     fn node<'a>(bytes: &'a [u8], depth: usize, left: &mut usize) -> Option<(Node<'a>, usize)> {
         if depth > DEEPEST || *left == 0 {
@@ -515,11 +522,33 @@ fn signed(raw: &[u8], mark: &str, certificates: &Certificates) -> Option<(Option
         if bytes.len() > MAX_SIGNATURE {
             return Some((None, unread()));
         }
-        let Some(tree) = ber::read(bytes) else { return Some((None, unread())) };
+        // A signature by its type, and nothing more in it: a file sent there would be read as signed.
+        let Some(tree) = is_signature(signature).then(|| ber::read_alone(bytes)).flatten() else { return Some((None, unread())) };
         let Some(signed) = Signed::of(&tree).filter(|s| s.content.is_none()) else { return Some((None, unread())) };
         return Some((None, judge.seen(&signed, &ways)));
     }
     None
+}
+
+/// Whether its name says it signs a document: a name with an extension of its own before « .p7s ».
+fn of_document(part: &mail_parser::MessagePart<'_>) -> bool {
+    use mail_parser::MimeHeaders;
+    part.attachment_name().and_then(|name| name.rsplit_once('.')).is_some_and(|(stem, _)| Path::new(stem).extension().is_some())
+}
+
+fn is_signature(part: &mail_parser::MessagePart<'_>) -> bool {
+    matches!(kind_of(part).0.as_str(), "application/pkcs7-signature" | "application/x-pkcs7-signature")
+}
+
+/// The part of a signed message that is its signature, whatever the name it gives itself:
+/// nothing that was attached. One named after a document (« contract.pdf.p7s ») stays shown.
+pub fn signature_part<'m, 'x>(message: &'m mail_parser::Message<'x>) -> Option<&'m mail_parser::MessagePart<'x>> {
+    let root = message.parts.first()?;
+    let (kind, protocol) = kind_of(root);
+    if kind != "multipart/signed" || !matches!(protocol.as_str(), "application/pkcs7-signature" | "application/x-pkcs7-signature") {
+        return None;
+    }
+    message.parts.get(*root.sub_parts()?.get(1)? as usize).filter(|part| is_signature(part) && !of_document(part))
 }
 
 /// A message whose text is inside its signature, as it reads: nothing is checked here. For
@@ -935,32 +964,52 @@ fn learn_at(root: &Path, raw: &[u8], seen: &Seen, today: &str) {
     }
 }
 
-/// Keeps the certificates of a file the person chose (PEM, DER, or a `.p7c`): someone's for
-/// the addresses it names, an authority's as recognised from now on. The certificates it
-/// brings between the two complete them, unless the file holds nothing else. The certificates kept.
-pub fn import(bytes: &[u8]) -> Result<Vec<Certificate>, String> {
-    import_at(&folder(), bytes, &today())
+/// Why a file's certificates were not kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotKept {
+    /// None for e-mail in it, or it does not read.
+    Nothing,
+    /// Authorities alone: whoever holds one is believed for every address, so the person is asked first.
+    Authorities(Vec<Certificate>),
+    /// They could not be written.
+    Unwritten(String),
 }
 
-fn import_at(root: &Path, bytes: &[u8], today: &str) -> Result<Vec<Certificate>, String> {
+/// Keeps the certificates of a file the person chose (PEM, DER, or a `.p7c`): someone's for
+/// the addresses it names, one that vouches for itself included. The certificates it brings
+/// above theirs complete it, but for the authority itself, never recognised in passing. A file
+/// of authorities alone: recognised from now on once the person said so (`authorities`), else
+/// `NotKept::Authorities`. The certificates kept.
+pub fn import(bytes: &[u8], authorities: bool) -> Result<Vec<Certificate>, NotKept> {
+    import_at(&folder(), bytes, authorities, &today())
+}
+
+fn import_at(root: &Path, bytes: &[u8], authorities: bool, today: &str) -> Result<Vec<Certificate>, NotKept> {
     let read: Vec<Certificate> = in_file(bytes).iter().filter_map(|der| Certificate::read(der)).collect();
     let own = |c: &Certificate| c.issuer_der == c.subject_der;
+    let someone = |c: &Certificate| !c.addresses.is_empty() && (!c.ca || own(c));
+    let someones = read.iter().any(someone);
     let only_between = read.iter().all(|c| c.ca && !own(c));
+    if !someones && !authorities {
+        let asked: Vec<Certificate> = read.into_iter().filter(|c| c.ca && (own(c) || only_between)).collect();
+        return Err(if asked.is_empty() { NotKept::Nothing } else { NotKept::Authorities(asked) });
+    }
     let mut kept = Vec::new();
     for certificate in read {
         let role = match certificate.ca {
-            false if certificate.addresses.is_empty() => continue,
-            false => Role::Sender,
-            true if own(&certificate) || only_between => Role::Authority,
+            _ if someone(&certificate) => Role::Sender,
+            false => continue,
+            true if someones && own(&certificate) => continue,
+            true if !someones && (own(&certificate) || only_between) => Role::Authority,
             true => Role::Between,
         };
         let addresses = if role == Role::Sender { certificate.addresses.clone() } else { Vec::new() };
-        keep(root, &certificate, role, addresses, today, "", None)?;
+        keep(root, &certificate, role, addresses, today, "", None).map_err(NotKept::Unwritten)?;
         if role != Role::Between {
             kept.push(certificate);
         }
     }
-    if kept.is_empty() { Err("no certificate for e-mail in this file".into()) } else { Ok(kept) }
+    if kept.is_empty() { Err(NotKept::Nothing) } else { Ok(kept) }
 }
 
 /// The certificates of a file, as they are written in it.

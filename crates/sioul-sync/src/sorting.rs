@@ -272,11 +272,14 @@ pub fn decide(looked: &Looked, stored: impl Fn(&Path) -> i64) -> Decision {
     let mut above: Vec<&Kept> = inbox.iter().filter(|k| k.validity == validity && k.uid > said && k.unread && !new.contains(&k.file) && now - stored(&k.file) <= BACKLOG).collect();
     above.sort_by_key(|k| k.uid);
     let mut files: Vec<PathBuf> = above.into_iter().map(|k| k.file.clone()).collect();
-    // What this fetch brought, unless another device's mark says it was sorted already (its claim
-    // come first). Below this device's own mark alone, it is a message the server gave late: the
-    // mark passed it when a newer one came first.
-    let theirs = claims.iter().filter(|c| c.computer != device).filter_map(|c| c.sorted.get(account)).filter(|(v, _)| *v == validity).map(|(_, uid)| *uid).max();
-    files.extend(new.iter().filter(|f| Kept::of(f).is_none_or(|k| k.validity != validity || theirs.is_none_or(|uid| k.uid > uid))).cloned());
+    // What this fetch brought, unless another device's mark says it was sorted there already: one
+    // above this device's own mark (its claim come first), or that of a device that stopped
+    // sorting. At or below its own, it is a message the server gave late, which the mark passed
+    // when a newer one came first; the live devices that follow this one only repeat its mark. One sorted elsewhere all the same is
+    // acted on once: its server carries the mark of it (`$SioulFiltered`).
+    let mine = own.filter(|(v, _)| *v == validity).map_or(0, |(_, uid)| uid);
+    let sorted_there = |uid: u32| claims.iter().filter(|c| c.computer != device && (uid > mine || c.until <= now)).filter_map(|c| c.sorted.get(account)).any(|(v, last)| *v == validity && uid <= *last);
+    files.extend(new.iter().filter(|f| Kept::of(f).is_none_or(|k| k.validity != validity || !sorted_there(k.uid))).cloned());
     Decision { sorts, elsewhere, files, mark }
 }
 

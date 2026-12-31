@@ -202,28 +202,50 @@ impl Said {
                 return false;
             }
         }
-        for f in self.files.iter().filter(|f| !store(f) && f.moved_from().is_none()) {
+        // One text that cannot be put back: those before it as the change left them again, and the
+        // files moved too, so that nothing is half undone. Files that are no text, made by the
+        // change, go last: nothing could bring their bytes back.
+        let no_text = |f: &FileChange| f.after.as_deref().is_some_and(|a| a.starts_with(DIGEST));
+        let texts: Vec<&FileChange> = self.files.iter().filter(|f| !store(f) && f.moved_from().is_none() && !no_text(f)).collect();
+        let write = |f: &FileChange, text: Option<&str>| -> Result<(), String> {
             if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
-                let done = match &f.before {
-                    Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop),
-                    None => door.remove(path).map(drop),
+                return match text {
+                    Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop).map_err(|e| e.to_string()),
+                    None => door.remove(path).map(drop).map_err(|e| e.to_string()),
                 };
-                if done.is_err() {
-                    return false;
-                }
-                continue;
             }
-            let done = match &f.before {
+            match text {
                 // The configuration through its one writer, which checks it and says the
                 // kinds of what changed (a theme an agent set and Undo took back: `Looks`).
                 Some(text) if is_config(&f.path) => text.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()).and_then(|doc| crate::config::write_document(&f.path, &doc)),
-                Some(text) => crate::vdir::write_item(&f.path, text),
+                Some(text) => crate::vdir::write_item(&f.path, text).map_err(|e| e.to_string()),
                 // Gone already (made, then moved on by the same change): removed.
                 None if !f.path.present() => Ok(()),
-                None => crate::vdir::remove_item(&f.path),
-            };
-            if done.is_err() {
+                // A draft message: discarded as the person discards one, its copy on the server too.
+                None if f.path.parent() == Some(crate::compose::Draft::folder().as_path()) && f.path.extension().is_some_and(|x| x == "toml") => {
+                    match crate::compose::Draft::load(&f.path) {
+                        Some(draft) => draft.discard(),
+                        None => return crate::files::remove_file(&f.path).map_err(|e| e.to_string()),
+                    }
+                    if f.path.present() { Err("a draft not removed".to_string()) } else { Ok(()) }
+                }
+                None => crate::vdir::remove_item(&f.path).map_err(|e| e.to_string()),
+            }
+        };
+        for (at, f) in texts.iter().enumerate() {
+            if write(f, f.before.as_deref()).is_err() {
+                for done in &texts[..at] {
+                    let _ = write(done, done.after.as_deref());
+                }
+                for (from, to) in &moved {
+                    let _ = crate::filelock::move_whole(from, to);
+                }
                 return false;
+            }
+        }
+        for f in self.files.iter().filter(|f| !store(f) && f.moved_from().is_none() && no_text(f)) {
+            if f.path.present() && crate::files::remove_file(&f.path).is_err() {
+                eprintln!("sioul: agents: a file made by a change taken back could not be removed");
             }
         }
         // The rules' list put back (an agent's rule undone): every view of rules told, as its own writer does.
@@ -495,6 +517,25 @@ mod tests {
         std::fs::remove_dir_all(dir.join("draft")).unwrap();
         assert!(said.put_back());
         assert_eq!((std::fs::read(&from).unwrap(), to.exists(), std::fs::read_to_string(&list).unwrap()), (b"%PDF a".to_vec(), false, "draft/a.pdf".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A change of two texts and a file moved, whose last text cannot be put back: all three stay
+    /// as the change left them, never half undone.
+    #[test]
+    fn an_undo_that_fails_halfway_puts_nothing_back() {
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-half-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sent")).unwrap();
+        let (from, to, list) = (dir.join("draft").join("a.pdf"), dir.join("sent").join("a.pdf"), dir.join("list.toml"));
+        std::fs::write(&to, b"%PDF a").unwrap();
+        std::fs::write(&list, "sent/a.pdf").unwrap();
+        // A folder that is gone and whose name a file took: nothing can be written in it.
+        std::fs::write(dir.join("away"), "a file").unwrap();
+        let away = FileChange { path: dir.join("away").join("b.toml"), before: Some("b".into()), after: None };
+        let said = Said { at: 1, line: "An agent moved it.".into(), files: vec![FileChange::moved(&from, &to), FileChange { path: list.clone(), before: Some("draft/a.pdf".into()), after: Some("sent/a.pdf".into()) }, away] };
+        assert!(!said.put_back());
+        assert_eq!((from.exists(), std::fs::read(&to).unwrap(), std::fs::read_to_string(&list).unwrap()), (false, b"%PDF a".to_vec(), "sent/a.pdf".to_string()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

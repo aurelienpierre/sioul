@@ -285,7 +285,9 @@ pub fn signed(text: &str) -> Option<String> {
 /// when that program is one of `REWRITERS` and had not written `base`: none
 /// of them shows these lines, so none was taken off by the person there.
 /// Each `X-SIOUL-` name whose lines are not those of `base`, in the same
-/// component (its UID and RECURRENCE-ID), is given them again; a `CONTACT`
+/// component (its UID and RECURRENCE-ID), is given them again, unless one of
+/// theirs says what `base` did not: another Sioul changed it before that
+/// program wrote, and its change stays; a `CONTACT`
 /// that lost the card it named names it again. Everything else is theirs.
 /// The same text on every device that does it. None when nothing is missing.
 pub fn put_back(base: &str, theirs: &str) -> Option<String> {
@@ -307,7 +309,12 @@ pub fn put_back(base: &str, theirs: &str) -> Option<String> {
             let of = |all: &[(usize, String)]| -> Vec<(usize, String)> { all.iter().filter(|(_, l)| lines::raw_name(l) == name).cloned().collect() };
             let (was, now) = (of(lines_before), of(&component.own));
             let meaning = |all: &[(usize, String)]| all.iter().map(|(_, l)| alike(l)).collect::<std::collections::BTreeSet<_>>();
-            if meaning(&was) != meaning(&now) {
+            let (before, after) = (meaning(&was), meaning(&now));
+            let changed_since = || {
+                let values: Vec<&str> = before.iter().map(|(_, value)| value.as_str()).collect();
+                after.iter().any(|line| !before.contains(line) && !folded(&line.1, &values))
+            };
+            if before != after && !changed_since() {
                 dropped.extend(now.into_iter().map(|(i, _)| i));
                 added.extend(was.into_iter().map(|(_, l)| l));
             }
@@ -329,6 +336,15 @@ pub fn put_back(base: &str, theirs: &str) -> Option<String> {
         }
     }
     changed.then(|| lines::fold(&source))
+}
+
+/// Whether `value` is several of `values` in one, a comma between them, as KDE's folds the
+/// lines of one name.
+fn folded(value: &str, values: &[&str]) -> bool {
+    fn rest(value: &str, values: &[&str]) -> bool {
+        values.iter().any(|v| !v.is_empty() && value.strip_prefix(v).is_some_and(|left| left.is_empty() || left.strip_prefix(',').is_some_and(|left| rest(left, values))))
+    }
+    !values.contains(&value) && rest(value, values)
 }
 
 /// A line whatever way its writer quotes and orders its parameters.
@@ -521,6 +537,22 @@ mod tests {
         // Another line, one Sioul does not hold here, is theirs.
         let more = series(THUNDERBIRD, "Class", "X-SIOUL-REFID:trip\r\nX-SIOUL-COST:2\r\n", "");
         assert_eq!(put_back(&base, &more), None);
+    }
+
+    /// A line changed by Sioul on another device, then written again by one of those programs,
+    /// keeps its change; the lines that program dropped beside it still come back.
+    #[test]
+    fn a_line_changed_on_another_device_stays_changed() {
+        let base = series(PRODID, "Class", "X-SIOUL-REMIND:15\r\nX-SIOUL-REFID:trip\r\n", "");
+        let theirs = series(THUNDERBIRD, "Class, moved", "X-SIOUL-REMIND:60\r\nX-SIOUL-REFID:trip\r\n", "");
+        assert_eq!(put_back(&base, &theirs), None);
+        let bare = series(THUNDERBIRD, "Class, moved", "X-SIOUL-REMIND:60\r\n", "");
+        let back = put_back(&base, &bare).unwrap();
+        assert!(back.contains("X-SIOUL-REMIND:60") && !back.contains("X-SIOUL-REMIND:15") && back.contains("X-SIOUL-REFID:trip"), "{back}");
+        // A parameter changed is a change too.
+        let gap = |days: u8| format!("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P{days}D:answer\r\n");
+        assert_eq!(put_back(&series(PRODID, "Class", &gap(14), ""), &series(THUNDERBIRD, "Class", &gap(7), "")), None);
+        assert!(folded("a,b,a", &["a", "b"]) && folded("a,b", &["a", "b", "a,c"]) && !folded("a", &["a"]) && !folded("a,c", &["a", "b"]) && !folded("ab", &["a", "b"]));
     }
 
     /// A task as Sioul wrote them before 27 October 2026, with every kind of

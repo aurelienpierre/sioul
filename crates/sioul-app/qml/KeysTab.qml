@@ -47,6 +47,11 @@ ColumnLayout {
     }
     function give(id, sequence) {
         const command = tab.commands.find(id)
+        // Those given it by a change of their own: such a change would win over this one, or over
+        // the usual key given back; it goes first. A usual key only leaves, and comes back by itself.
+        for (const other of tab.commands.all)
+            if (other.id !== id && tab.commands.changed[other.id] === sequence)
+                tab.wanted("keys." + other.id, "none")
         tab.wanted("keys." + id, command.usual === sequence ? "" : sequence)
         tab.rest()
     }
@@ -166,6 +171,14 @@ ColumnLayout {
                     Accessible.name: [text, row.name].join(", ")
                     onClicked: {
                         change.forceActiveFocus(Qt.TabFocusReason)
+                        const usual = row.modelData.usual
+                        const holder = tab.commands.holder(usual)
+                        // Another command has it now: whether to take it from there is asked first.
+                        if (holder !== "" && holder !== row.modelData.id && tab.commands.changed[holder] !== undefined) {
+                            tab.wait(row.modelData.id)
+                            tab.asked = { sequence: usual, holder: holder }
+                            return
+                        }
                         tab.wanted("keys." + row.modelData.id, "")
                     }
                 }

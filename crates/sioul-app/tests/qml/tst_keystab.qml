@@ -163,6 +163,29 @@ Item {
             compare(tab.written, [["keys.refresh", "F7"]])
         }
 
+        // One that has it by a change of its own gives it up for good; a usual key asked back
+        // from such a one is asked first.
+        function test_a_key_another_command_was_given() {
+            mock.keys = { "refresh": "F7" }
+            const other = tab.rows.filter(c => c.id !== "refresh" && c.usual !== "")
+            const last = other[other.length - 1]
+            press(last.id)
+            keyClick(Qt.Key_F7)
+            keyClick(Qt.Key_Space)
+            compare(tab.written, [["keys.refresh", "none"], ["keys." + last.id, "F7"]])
+            compare(commands.holder("F7"), last.id)
+            const usual = commands.find("refresh").usual
+            tab.written = []
+            mock.keys = { "refresh": "none", [last.id]: usual }
+            const back = part("refresh", "keysUsual")
+            back.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(tab.written, [], "asked first")
+            keyClick(Qt.Key_Space)
+            compare(tab.written, [["keys." + last.id, "none"], ["keys.refresh", ""]])
+            compare(commands.holder(usual), "refresh")
+        }
+
         function test_a_key_another_command_has() {
             const button = press("refresh")
             keyClick(Qt.Key_K, Qt.ControlModifier)

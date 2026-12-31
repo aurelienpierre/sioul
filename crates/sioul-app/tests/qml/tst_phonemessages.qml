@@ -215,6 +215,12 @@ Item {
         }
     }
 
+    TextField {
+        id: elsewhere
+
+        anchors.bottom: parent.bottom
+    }
+
     TestCase {
         name: "PhoneMessages"
         when: windowShown
@@ -265,6 +271,33 @@ Item {
         }
         function popups(text) {
             return walk(root.Window.window ? root.Window.window.contentItem : root, i => i.visible && i.text === text && (i.clicked !== undefined || i.triggered !== undefined), [])
+        }
+
+        // A reply half typed as the rows come again: the cursor where it was; gone to
+        // another field, the keyboard stays there; the same rows again make nothing anew.
+        function test_a_reply_being_typed_keeps_its_cursor() {
+            const answer = { phone: "p1", notice: "1-a", app: "org.example.chat", label: "Reply", line: "", offered: true, read: false, texts: false, placeholder: "Reply", note: "", read_item: "", read_warning: "", on_phone: "", limit: 500, mine: [] }
+            replying([Object.assign({}, mock.plain[0], { answer: answer })])
+            const key = mock.lines[0].ids[0]
+            section.replyingTo = key
+            const words = box()
+            words.forceActiveFocus()
+            words.text = "See you there"
+            words.cursorPosition = 4
+            section.reload()
+            verify(box() === words, "the same rows: nothing made anew")
+            replying([Object.assign({}, mock.plain[0], { answer: answer, note: "Another" })])
+            const again = box()
+            verify(again !== words)
+            compare(again.text, "See you there")
+            compare(again.cursorPosition, 4)
+            verify(again.activeFocus)
+            elsewhere.forceActiveFocus()
+            wait(20)
+            replying([Object.assign({}, mock.plain[0], { answer: answer, note: "A third" })])
+            verify(box() !== again)
+            verify(elsewhere.activeFocus, "not taken back by the reply")
+            compare(box().text, "See you there")
         }
 
         // A text the Texts page holds: one row, opening its conversation there;

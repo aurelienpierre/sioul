@@ -214,7 +214,7 @@ fn mine(folder: &Folder, files: &[&[u8]]) -> Mine {
     let theirs = std::mem::ManuallyDrop::new(Folder(folder.0.join("paul")));
     let paul = with(&theirs, &[file!("paul")]);
     let kept = folder.0.join("others");
-    super::super::import_at(&kept, pem(&paul[0].certificate.der).as_bytes(), "2026-09-30").unwrap();
+    super::super::import_at(&kept, pem(&paul[0].certificate.der).as_bytes(), false, "2026-09-30").unwrap();
     let mut certificates = Certificates::load_at(&kept);
     certificates.authorities = anchors(&pems(ROOT));
     Mine { certificates, own }

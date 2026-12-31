@@ -327,6 +327,11 @@ fn a_message_given_late_is_sorted_all_the_same() {
     let lapsed = Claim { until: now - 1, ..claim_of(PHONE, true, &["home"], &[("home", (7, 103))], now) };
     let d = decided(std::slice::from_ref(&lapsed), DESK, Some((7, 103)), &inbox, &[mail(102, false)]);
     assert!(d.sorts && d.files.is_empty());
+    // Another device, live, that does not sort: its mark only repeats this one's.
+    let sorts = claim_of(PHONE, true, &["home"], &[("home", (7, 103))], now);
+    let follows = claim_of(DESK, false, &["home"], &[("home", (7, 103))], now);
+    let d = decided(&[sorts, follows], PHONE, Some((7, 103)), &inbox, &[mail(102, false)]);
+    assert_eq!((d.sorts, d.files), (true, vec![mail(102, false)]));
 }
 
 /// A takeover starts where the last sorter stopped (the review's S2): the
