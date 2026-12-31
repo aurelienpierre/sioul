@@ -590,6 +590,21 @@ ColumnLayout {
         }
     }
 
+    // Your own window envelopes (EnvelopesSettings.qml): Letters ⚙.
+    Loader {
+        active: field.setting.kind === "envelopes"
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            EnvelopesSettings {
+                sioul: field.sioul
+                theme: field.theme
+                about: field.hint
+            }
+        }
+    }
+
     // A type's tags with their icons and colours (TagLooksSettings.qml, docs/looks.md):
     // Tasks ⚙ and Agenda ⚙'s categories.
     Loader {
@@ -1793,7 +1808,7 @@ ColumnLayout {
 
     Label {
         // The blocks say their sentence first themselves.
-        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "tasklists" && field.setting.kind !== "childrenevents" && field.setting.kind !== "removedcopies" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
+        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "tasklists" && field.setting.kind !== "childrenevents" && field.setting.kind !== "removedcopies" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "envelopes" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.kind === "note" ? "" : field.hint
         textFormat: Text.PlainText

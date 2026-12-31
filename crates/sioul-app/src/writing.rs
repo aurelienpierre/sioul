@@ -19,7 +19,7 @@
 use crate::backend::{json, load_config, tr};
 use serde_json::{Value, json};
 use sioul_core::letter::attach::{self, Attachment, Kind};
-use sioul_core::letter::{self, Context, Header, Recipient, written};
+use sioul_core::letter::{self, Context, Header, Recipient, own, written};
 use sioul_core::letters::Letters;
 use std::path::PathBuf;
 
@@ -33,13 +33,14 @@ pub(crate) fn context(profile: &dyn letter::Profile) -> Context<'_> {
     written::context(&load_config(), profile)
 }
 
-/// A header's fields as the form shows them: one recipient, the sender written out.
+/// A header's fields as the form shows them: its recipients, the first in the form (`to_at`), the sender written out.
 pub(crate) fn fields_of(h: &Header) -> Value {
     let to = h.to.first().cloned().unwrap_or_default();
     json!({
         "id": h.id, "format": h.format, "envelope": h.envelope, "language": h.language,
         "from_name": h.from.name, "from_address": h.from.address, "from_person": h.from.person, "from_place": h.from.place,
         "to_name": to.name, "to_attention": to.attention, "to_address": to.address, "to_contact": to.contact, "to_person": to.person,
+        "to_at": 0, "to": h.to.iter().map(|r| json!({ "name": r.name, "attention": r.attention, "address": r.address, "contact": r.contact, "person": r.person, "place": r.place })).collect::<Vec<_>>(),
         "place": h.place, "date": h.date, "our_ref": h.our_ref, "your_ref": h.your_ref, "answers": h.answers, "subject": h.subject,
         "opening": h.opening, "closing": h.closing, "signature": h.signature, "signature_picture": h.signature_picture,
         "registered": h.registered.is_some(), "enclosures": h.enclosures.join("\n"), "cc": h.cc.join("\n"), "ps": h.ps,
@@ -66,20 +67,23 @@ pub(crate) fn header_with(mut h: Header, fields: &Value) -> Header {
         h.from.person = "me".into();
         h.from.place = "home".into();
     }
+    // Its recipients, then what the form shows of the one it shows, by its place among them.
+    if let Some(list) = fields.get("to").and_then(Value::as_array) {
+        let of = |r: &Value, k: &str| r.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+        h.to = list.iter().map(|r| Recipient { name: of(r, "name"), attention: of(r, "attention"), address: of(r, "address"), contact: of(r, "contact"), person: of(r, "person"), place: of(r, "place") }).collect();
+    }
     if ["to_name", "to_attention", "to_address", "to_contact"].iter().any(|k| fields.get(*k).is_some()) {
-        let mut first = h.to.first().cloned().unwrap_or_default();
-        for (key, field) in [("to_name", &mut first.name), ("to_attention", &mut first.attention), ("to_address", &mut first.address), ("to_contact", &mut first.contact)] {
+        let at = fields.get("to_at").and_then(Value::as_u64).map_or(0, |at| (at as usize).min(h.to.len()));
+        if at == h.to.len() {
+            h.to.push(Recipient::default());
+        }
+        for (key, field) in [("to_name", &mut h.to[at].name), ("to_attention", &mut h.to[at].attention), ("to_address", &mut h.to[at].address), ("to_contact", &mut h.to[at].contact)] {
             if let Some(value) = text(key) {
                 *field = value.trim().to_string();
             }
         }
-        let empty = first == Recipient::default();
-        match (h.to.is_empty(), empty) {
-            (true, true) => {}
-            (true, false) => h.to.push(first),
-            (false, _) => h.to[0] = first,
-        }
     }
+    h.to.retain(|r| *r != Recipient::default());
     if let Some(enclosures) = lines("enclosures") {
         h.enclosures = enclosures;
     }
@@ -430,10 +434,46 @@ pub(crate) fn recipients(query: &str) -> String {
 
 /// The usual greetings and closings of a format in its language, for the form: `{openings, closings, envelopes}`.
 pub(crate) fn usual(format: &str) -> String {
-    let wanted = if format.is_empty() { load_config().letters.format.unwrap_or_else(|| "fr".into()) } else { format.to_string() };
-    let format = letter::format::get(&wanted).or_else(|| letter::format::get("fr")).unwrap_or_default();
+    let settings = load_config().letters;
+    let wanted = if format.is_empty() { settings.format.unwrap_or_else(|| "fr".into()) } else { format.to_string() };
+    let format = own::with_own(letter::format::get(&wanted).or_else(|| letter::format::get("fr")).unwrap_or_default(), &settings.envelopes);
     let words = format.words(&format.language);
     json(&json!({ "openings": words.openings, "closings": words.closings, "envelopes": format.envelopes.iter().map(|e| json!({ "id": e.id, "name": e.name })).collect::<Vec<_>>() }))
+}
+
+/// Letters ▸ ⚙ ▸ Your own envelopes (EnvelopesSettings.qml): `verb` "read", "keep" {id, envelope}, "remove" {id},
+/// "sheet" {paper, folded} (the test sheet, made to be opened). `{list: [{id, name, …}], file, problem}`, and whether a
+/// setting was written.
+pub(crate) fn envelopes(verb: &str, asked: &Value) -> (Value, bool) {
+    let id = asked["id"].as_str().unwrap_or_default();
+    let done: Result<String, String> = match verb {
+        "keep" => match serde_json::from_value::<own::OwnEnvelope>(asked["envelope"].clone()) {
+            Ok(envelope) => own::keep(&crate::backend::config_path(), id, &envelope).map(|_| String::new()).map_err(|e| if e.starts_with("letter-envelope-") { tr().text(&e, None) } else { e }),
+            Err(e) => Err(e.to_string()),
+        },
+        "remove" => own::remove(&crate::backend::config_path(), id).map(|()| String::new()),
+        "sheet" => own::sheet(asked["paper"].as_str().unwrap_or_default(), asked["folded"].as_u64().unwrap_or(3) as u32, tr())
+            .and_then(|pdf| sioul_core::handed::Incoming::here().keep(&format!("{}.pdf", tr().text("letter-sheet-title", None)), &pdf))
+            .map(|file| file.display().to_string()),
+        _ => Ok(String::new()),
+    };
+    let list: Vec<Value> = load_config()
+        .letters
+        .envelopes
+        .iter()
+        .map(|(id, e)| {
+            let mut args = sioul_core::i18n::args();
+            args.set("name", e.name.clone());
+            args.set("width", i64::from(e.right) - i64::from(e.left));
+            args.set("height", i64::from(e.bottom) - i64::from(e.top));
+            let mut shown = serde_json::to_value(e).unwrap_or_default();
+            shown["id"] = json!(id);
+            shown["line"] = json!(tr().text("letter-envelope-line", Some(&args)));
+            shown
+        })
+        .collect();
+    let written = matches!(verb, "keep" | "remove") && done.is_ok();
+    (json!({ "list": list, "file": done.as_deref().unwrap_or_default(), "problem": done.as_ref().err().cloned().unwrap_or_default() }), written)
 }
 
 /// La Poste's page for an online registered letter, opened by "Send through La Poste online".
@@ -468,6 +508,14 @@ mod tests {
         assert_eq!(h.enclosures, vec!["Copie".to_string(), "Relevé".to_string()]);
         assert!(changed.contains("kept_by_a_later_sioul: yes"), "{changed}");
         assert_eq!(body, "Nouveau corps.\n");
+        // A second recipient typed in the form, the first left as it is; then the first taken off.
+        let one = json!({ "name": "Lucie Exemple", "address": "3 rue B\n75001 Paris" });
+        let two = compose(SOURCE, &json!({ "to": [one, {}], "to_at": 1, "to_name": "Mairie de Lyon", "to_address": "69001 Lyon" }).to_string(), "x");
+        let names = |source: &str| letter::header::parse(source).unwrap().unwrap().0.to.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&two), ["Lucie Exemple", "Mairie de Lyon"]);
+        let shown: Value = serde_json::from_str(&fields(&two)).unwrap();
+        assert_eq!((shown["fields"]["to"][1]["address"].as_str(), shown["fields"]["to_at"].as_u64()), (Some("69001 Lyon"), Some(0)));
+        assert_eq!(names(&compose(&two, &json!({ "to": [shown["fields"]["to"][1]], "to_at": 0 }).to_string(), "x")), ["Mairie de Lyon"]);
         // A new letter from the form alone.
         let new = compose("", &json!({ "to_name": "Water Board", "to_address": "1 rue A\n69001 Lyon", "subject": "Hello" }).to_string(), "Body.");
         let (h, _) = letter::header::parse(&new).unwrap().unwrap();

@@ -486,3 +486,42 @@ fn attachments_live_beside_the_letter_and_move_with_it() {
     assert!(copy_md.with_file_name(format!("{copy_stem}.attached.carte.png")).is_file());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Several recipients: a copy each in one PDF, its address, its own page numbers
+/// and the attached pages after it; what an address raises names whose it is.
+#[test]
+fn each_recipient_has_a_copy_with_its_attachments() {
+    let to = |name: &str, address: &str| Recipient { name: name.into(), address: address.into(), ..Recipient::default() };
+    let mut h = Header { format: "fr".into(), date: "2026-12-12".into(), subject: "Essai".into(), attachments: vec![one("form.pdf")], ..Header::default() };
+    h.from = Sender { name: "Camille Exemple".into(), address: "8 impasse des Glycines\n69007 Lyon".into(), ..Sender::default() };
+    h.to = vec![to("Lucie Exemple", "3 rue B\n75001 Paris")];
+    // Two pages of letter for each.
+    let body = "Un paragraphe de plus pour {to.name}, qui remplit la page.\n\n".repeat(40);
+    let lookup = files(&[("form.pdf", hand_pdf(&[A4_PT], false, false))]);
+    let profile = NoProfile;
+    let mut context = Context::new(jiff::civil::date(2026, 12, 12), &profile);
+    context.attached = &lookup;
+    let alone = render(&header::write(&h, &body), &context).unwrap();
+    h.to.push(to("Mairie de l'Exemple", "1 place de la Mairie\n69001 Lyon"));
+    let both = render(&header::write(&h, &body), &context).unwrap();
+    assert!(alone.pages >= 3, "{}", alone.pages);
+    assert_eq!(both.pages, 2 * alone.pages);
+    let read = hayro_syntax::Pdf::new(both.pdf.clone()).unwrap();
+    assert_eq!(read.pages().len(), both.pages, "the pages counted are the pages written");
+    assert!(both.remarks.iter().any(|r| matches!(r, Remark::Fits { .. })) && !both.remarks.iter().any(|r| matches!(r, Remark::For { .. })), "both fit: said once, {:?}", both.remarks);
+    let laid = layout::lay_out(&h, &body, &context, &typeset::Fonts::load().unwrap());
+    let own = alone.pages - 1;
+    assert_eq!(laid.copies, vec![own, own]);
+    let words = |page: usize| laid.pages[page].iter().filter_map(|m| if let layout::Mark::Text { text, .. } = m { Some(text.as_str()) } else { None }).collect::<Vec<_>>().join(" ");
+    assert!(words(0).contains("Lucie") && !words(0).contains("Mairie"), "{}", words(0));
+    assert!(words(own).contains("Mairie") && !words(own).contains("Lucie"), "{}", words(own));
+    let numbers: Vec<usize> = laid.placed.iter().filter(|p| p.part == layout::Part::PageNumber).map(|p| p.page).collect();
+    assert_eq!(numbers.len(), 2 * own);
+    // An address too long for the envelope's window is said with its name, once.
+    h.to[1].address = (1..=12).map(|n| format!("Ligne {n}")).collect::<Vec<_>>().join("\n");
+    let long = render(&header::write(&h, &body), &context).unwrap();
+    let named: Vec<&Remark> = long.remarks.iter().filter(|r| matches!(r, Remark::For { remark, .. } if !matches!(**remark, Remark::Fits { .. }))).collect();
+    assert!(!named.is_empty() && named.iter().all(|r| matches!(r, Remark::For { name, .. } if name == "Mairie de l'Exemple")), "{:?}", long.remarks);
+    let tr = crate::i18n::Translator::new("en");
+    assert!(named[0].say(&tr).starts_with("For Mairie de l'Exemple: "), "{}", named[0].say(&tr));
+}

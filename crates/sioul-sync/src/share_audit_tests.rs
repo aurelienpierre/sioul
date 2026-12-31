@@ -131,6 +131,8 @@ const SETTINGS: &[Setting] = &[
     // e-mail), a small list chosen in one place, whole. The person's own choices, the same on every device.
     row("letters.format", How::Entry, "[letters]\nformat = \"us\"\n"),
     row("letters.envelope", How::Entry, "[letters]\nenvelope = \"c5\"\n"),
+    // The envelopes measured by the person, one entry each: two added on two devices are both kept.
+    row("letters.envelopes", How::Entry, "[letters.envelopes.brown]\nname = \"Brown\"\npaper = \"a4\"\nfolded = 2\nleft = 110.0\ntop = 50.0\nright = 190.0\nbottom = 85.0\n"),
     row("letters.from_shows", How::Whole, "[letters]\nfrom_shows = [\"phone\", \"email\"]\n"),
     own("papers.folder", "[papers]\nfolder = \"~/desk/Papers\"\n", "[papers]\nfolder = \"~/phone/Papers\"\n"),
     row("plain", How::Entry, "[plain]\nnotes = \"Mes notes\"\n"),

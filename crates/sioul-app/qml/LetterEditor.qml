@@ -269,6 +269,27 @@ SafeDialog {
         renderTimer.restart()
     }
 
+    // The recipients, what the form holds of the one it shows (`to_at`) put back among them.
+    function recipients() {
+        const all = (editor.fields.to || []).slice()
+        const at = editor.fields.to_at || 0
+        all[at] = Object.assign({}, all[at] || {}, { name: editor.fields.to_name || "", attention: editor.fields.to_attention || "", address: editor.fields.to_address || "", contact: editor.fields.to_contact || "" })
+        return all
+    }
+
+    // The recipients as `all` now, the one at `at` in the form; the source written again.
+    function showRecipient(all, at) {
+        if (editor.frozen)
+            return
+        const shown = all[at] || {}
+        const changed = Object.assign({}, editor.fields, { to: all, to_at: at, to_name: shown.name || "", to_attention: shown.attention || "", to_address: shown.address || "", to_contact: shown.contact || "", to_person: shown.person || "" })
+        editor.fields = changed
+        editor.found = []
+        editor.source = editor.sioul.letterCompose(editor.source, JSON.stringify(changed), editor.body)
+        editor.dirty = true
+        renderTimer.restart()
+    }
+
     // The header's fields read again from the source, the header typed as text included.
     function syncFields() {
         const read = JSON.parse(editor.sioul.letterFields(editor.source))
@@ -587,6 +608,34 @@ SafeDialog {
                             host: editor
                             text: editor.sioul.text("letter-editor-to")
                         }
+                        // Several: each one's name, the one in the form pressed down.
+                        Flow {
+                            id: recipientsRow
+
+                            readonly property var all: editor.recipients()
+
+                            visible: recipientsRow.all.length > 1
+                            Layout.fillWidth: true
+                            spacing: editor.theme.rowGap
+
+                            Repeater {
+                                model: recipientsRow.all.length > 1 ? recipientsRow.all.length : 0
+
+                                delegate: Button {
+                                    id: toOne
+
+                                    required property int index
+                                    readonly property var who: recipientsRow.all[toOne.index] || {}
+
+                                    objectName: "letterTo" + toOne.index
+                                    flat: true
+                                    highlighted: toOne.index === (editor.fields.to_at || 0)
+                                    enabled: !editor.frozen
+                                    text: editor.theme.plain(toOne.who.name || toOne.who.attention || editor.sioul.text("letter-editor-recipient-new"))
+                                    onClicked: editor.showRecipient(recipientsRow.all, toOne.index)
+                                }
+                            }
+                        }
                         TextField {
                             objectName: "letterSearch"
                             visible: !editor.frozen
@@ -621,6 +670,27 @@ SafeDialog {
                             key: "to_address"
                             label: editor.sioul.text("letter-editor-address")
                             several: true
+                        }
+                        Button {
+                            objectName: "letterToAdd"
+                            visible: !editor.frozen && (editor.fields.to_name || "") !== ""
+                            flat: true
+                            text: editor.sioul.text("letter-editor-add-recipient")
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 600
+                            ToolTip.text: editor.sioul.text("letter-editor-add-recipient-help")
+                            Accessible.description: editor.sioul.text("letter-editor-add-recipient-help")
+                            onClicked: {
+                                const all = editor.recipients()
+                                editor.showRecipient(all.concat([{}]), all.length)
+                            }
+                        }
+                        Button {
+                            objectName: "letterToRemove"
+                            visible: !editor.frozen && recipientsRow.all.length > 1
+                            flat: true
+                            text: editor.sioul.text("letter-editor-remove-recipient")
+                            onClicked: editor.showRecipient(editor.recipients().filter((_, at) => at !== (editor.fields.to_at || 0)), 0)
                         }
 
                         Heading {

@@ -126,7 +126,7 @@ fn main() {
         "qml/TagChip.qml",
         "qml/TagLookEditor.qml",
         "qml/TagLookDialog.qml",
-        "qml/TagLooksSettings.qml",
+        "qml/TagLooksSettings.qml", "qml/EnvelopesSettings.qml",
         "qml/TagField.qml",
         "qml/TagsDialog.qml",
         "qml/EventCard.qml",

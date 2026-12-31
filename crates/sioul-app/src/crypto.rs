@@ -36,7 +36,8 @@ pub(crate) fn open(raw: &[u8]) -> Option<(Option<Vec<u8>>, PgpView)> {
     if smime::looks_protected(raw)
         && let Some((opened, seen)) = smime::open_with(raw, &smime::Certificates::load(), &smime::own::load(), &secret::smime_passphrase)
     {
-        return Some((opened, PgpView { encrypted: seen.encrypted, opened: seen.encrypted && opened.is_some(), smime: Some(seen), ..PgpView::default() }));
+        let read = seen.encrypted && opened.is_some();
+        return Some((opened, PgpView { encrypted: seen.encrypted, opened: read, smime: Some(seen), ..PgpView::default() }));
     }
     if !looks_protected(raw) {
         return None;

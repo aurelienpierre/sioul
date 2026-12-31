@@ -49,46 +49,23 @@ fn build(laid: &Laid, fonts: &Fonts, plan: &Plan, archival: bool) -> Result<Vec<
     let mut document = Document::new_with(settings);
     let size = Size::from_wh(laid.paper.0, laid.paper.1).ok_or("paper")?;
     let signature = laid.signature.as_ref().and_then(|png| Image::from_png(Data::from(png.clone()), false).ok());
-    for marks in &laid.pages {
+    // Each recipient's copy, its attachments after it.
+    let ends: Vec<usize> = laid.copies.iter().scan(0, |pages, copy| {
+        *pages += copy;
+        Some(*pages)
+    }).collect();
+    let files = Files::read(plan);
+    for (n, marks) in laid.pages.iter().enumerate() {
         let mut page = document.start_page_with(PageSettings::new(size));
         let mut surface = page.surface();
-        for mark in marks {
-            match mark {
-                Mark::Text { x, baseline, size, face, text } => {
-                    if text.is_empty() {
-                        continue;
-                    }
-                    let glyphs = fonts.glyphs(text, *face);
-                    surface.set_fill(Some(Fill { paint: black().into(), opacity: NormalizedF32::ONE, rule: FillRule::NonZero }));
-                    surface.set_stroke(None);
-                    surface.draw_glyphs(Point::from_xy(*x, *baseline), &glyphs, fonts.font(*face), text, *size, false);
-                }
-                Mark::Rule { x1, y1, x2, y2, width } => {
-                    let mut path = PathBuilder::new();
-                    path.move_to(*x1, *y1);
-                    path.line_to(*x2, *y2);
-                    if let Some(path) = path.finish() {
-                        surface.set_fill(None);
-                        surface.set_stroke(Some(Stroke { paint: black().into(), width: *width, ..Stroke::default() }));
-                        surface.draw_path(&path);
-                    }
-                }
-                Mark::Signature { x, y, width, height } => {
-                    if let (Some(image), Some(drawn)) = (&signature, Size::from_wh(*width, *height)) {
-                        surface.push_transform(&Transform::from_translate(*x, *y));
-                        surface.draw_image(image.clone(), drawn);
-                        surface.pop();
-                    }
-                }
-            }
-        }
+        draw(&mut surface, marks, fonts, signature.as_ref());
         surface.finish();
         page.finish();
+        if ends.contains(&(n + 1)) {
+            attachments(&mut document, plan, &files);
+        }
     }
-    attachments(&mut document, plan);
-    let day = laid.date;
-    let date = DateTime::new(day.year().unsigned_abs()).month(day.month().unsigned_abs()).day(day.day().unsigned_abs()).hour(0).minute(0).second(0).utc_offset_hour(0).utc_offset_minute(0);
-    let mut metadata = Metadata::new().title(if laid.title.trim().is_empty() { "Letter".to_string() } else { laid.title.clone() }).language(laid.language.clone()).creator("Sioul".into()).producer("Sioul".into()).creation_date(date);
+    let mut metadata = Metadata::new().title(if laid.title.trim().is_empty() { "Letter".to_string() } else { laid.title.clone() }).language(laid.language.clone()).creator("Sioul".into()).producer("Sioul".into()).creation_date(written_on(laid.date));
     if !laid.author.trim().is_empty() {
         metadata = metadata.authors(vec![laid.author.clone()]);
     }
@@ -96,27 +73,100 @@ fn build(laid: &Laid, fonts: &Fonts, plan: &Plan, archival: bool) -> Result<Vec<
     document.finish().map_err(|e| format!("the letter's PDF: {e:?}"))
 }
 
-/// The attachments' pages after the letter's own, in the plan's order.
-fn attachments(document: &mut Document, plan: &Plan) {
-    let pdfs: Vec<Option<PdfDocument>> = plan.pdfs.iter().map(|bytes| hayro_syntax::Pdf::new(bytes.clone()).ok().map(|pdf| PdfDocument::new(Arc::new(pdf)))).collect();
-    let pictures: Vec<Option<Image>> = plan
-        .pictures
-        .iter()
-        .map(|(kind, bytes)| {
-            let data = Data::from(bytes.clone());
-            match kind {
-                Kind::Jpeg => Image::from_jpeg(data, false).ok(),
-                Kind::Png => Image::from_png(data, false).ok(),
-                Kind::Gif => Image::from_gif(data, false).ok(),
-                Kind::Webp => Image::from_webp(data, false).ok(),
-                _ => None,
+/// A page's marks drawn.
+fn draw(surface: &mut Surface<'_>, marks: &[Mark], fonts: &Fonts, signature: Option<&Image>) {
+    for mark in marks {
+        match mark {
+            Mark::Text { x, baseline, size, face, text } => {
+                if text.is_empty() {
+                    continue;
+                }
+                let glyphs = fonts.glyphs(text, *face);
+                surface.set_fill(Some(Fill { paint: black().into(), opacity: NormalizedF32::ONE, rule: FillRule::NonZero }));
+                surface.set_stroke(None);
+                surface.draw_glyphs(Point::from_xy(*x, *baseline), &glyphs, fonts.font(*face), text, *size, false);
             }
-        })
-        .collect();
+            Mark::Rule { x1, y1, x2, y2, width } => {
+                let mut path = PathBuilder::new();
+                path.move_to(*x1, *y1);
+                path.line_to(*x2, *y2);
+                if let Some(path) = path.finish() {
+                    surface.set_fill(None);
+                    surface.set_stroke(Some(Stroke { paint: black().into(), width: *width, ..Stroke::default() }));
+                    surface.draw_path(&path);
+                }
+            }
+            Mark::Signature { x, y, width, height } => {
+                if let (Some(image), Some(drawn)) = (signature, Size::from_wh(*width, *height)) {
+                    surface.push_transform(&Transform::from_translate(*x, *y));
+                    surface.draw_image(image.clone(), drawn);
+                    surface.pop();
+                }
+            }
+        }
+    }
+}
+
+/// A single page of marks that is no letter: the sheet that measures a window.
+pub(super) struct Alone {
+    /// Its width and height in points.
+    pub paper: (f32, f32),
+    pub marks: Vec<Mark>,
+    pub title: String,
+    pub language: String,
+    pub date: jiff::civil::Date,
+}
+
+/// The sheet's PDF.
+pub(super) fn write_sheet(sheet: &Alone, fonts: &Fonts) -> Result<Vec<u8>, String> {
+    let mut document = Document::new_with(SerializeSettings::default());
+    let mut page = document.start_page_with(PageSettings::new(Size::from_wh(sheet.paper.0, sheet.paper.1).ok_or("paper")?));
+    let mut surface = page.surface();
+    draw(&mut surface, &sheet.marks, fonts, None);
+    surface.finish();
+    page.finish();
+    document.set_metadata(Metadata::new().title(sheet.title.clone()).language(sheet.language.clone()).creator("Sioul".into()).producer("Sioul".into()).creation_date(written_on(sheet.date)));
+    document.finish().map_err(|e| format!("the sheet's PDF: {e:?}"))
+}
+
+/// A day as a PDF's date: midnight, no clock read.
+fn written_on(day: jiff::civil::Date) -> DateTime {
+    DateTime::new(day.year().unsigned_abs()).month(day.month().unsigned_abs()).day(day.day().unsigned_abs()).hour(0).minute(0).second(0).utc_offset_hour(0).utc_offset_minute(0)
+}
+
+/// The attached files, read once for every copy.
+struct Files {
+    pdfs: Vec<Option<PdfDocument>>,
+    pictures: Vec<Option<Image>>,
+}
+
+impl Files {
+    fn read(plan: &Plan) -> Files {
+        let pdfs = plan.pdfs.iter().map(|bytes| hayro_syntax::Pdf::new(bytes.clone()).ok().map(|pdf| PdfDocument::new(Arc::new(pdf)))).collect();
+        let pictures = plan
+            .pictures
+            .iter()
+            .map(|(kind, bytes)| {
+                let data = Data::from(bytes.clone());
+                match kind {
+                    Kind::Jpeg => Image::from_jpeg(data, false).ok(),
+                    Kind::Png => Image::from_png(data, false).ok(),
+                    Kind::Gif => Image::from_gif(data, false).ok(),
+                    Kind::Webp => Image::from_webp(data, false).ok(),
+                    _ => None,
+                }
+            })
+            .collect();
+        Files { pdfs, pictures }
+    }
+}
+
+/// The attachments' pages after a copy's own, in the plan's order.
+fn attachments(document: &mut Document, plan: &Plan, files: &Files) {
     for sheet in &plan.sheets {
         match sheet {
             Sheet::Pdf { doc, page: index, size, at } => {
-                let (Some(Some(pdf)), Some(size), Some(drawn)) = (pdfs.get(*doc), Size::from_wh(size.0, size.1), Size::from_wh(at[2], at[3])) else { continue };
+                let (Some(Some(pdf)), Some(size), Some(drawn)) = (files.pdfs.get(*doc), Size::from_wh(size.0, size.1), Size::from_wh(at[2], at[3])) else { continue };
                 let mut page = document.start_page_with(PageSettings::new(size));
                 let mut surface = page.surface();
                 surface.push_transform(&Transform::from_translate(at[0], at[1]));
@@ -130,7 +180,7 @@ fn attachments(document: &mut Document, plan: &Plan) {
                 let mut page = document.start_page_with(PageSettings::new(size));
                 let mut surface = page.surface();
                 for item in items {
-                    if let Some(Some(image)) = pictures.get(item.picture) {
+                    if let Some(Some(image)) = files.pictures.get(item.picture) {
                         picture(&mut surface, image.clone(), item);
                     }
                 }

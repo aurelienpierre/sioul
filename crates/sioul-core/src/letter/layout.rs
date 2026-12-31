@@ -33,7 +33,7 @@ const FOLD_LENGTH: f32 = 2.0;
 const PUNCH_LENGTH: f32 = 4.0;
 const MARK_WIDTH: f32 = 0.2;
 
-fn pt(mm: f32) -> f32 {
+pub(super) fn pt(mm: f32) -> f32 {
     mm * PT_PER_MM
 }
 
@@ -125,6 +125,8 @@ pub struct Laid {
     /// The paper's width and height in points.
     pub paper: (f32, f32),
     pub pages: Vec<Vec<Mark>>,
+    /// How many of these pages each copy takes: one copy per recipient.
+    pub copies: Vec<usize>,
     pub placed: Vec<Placed>,
     pub remarks: Vec<Remark>,
     /// The recipient's block as printed, and its size.
@@ -361,8 +363,38 @@ pub fn day_words(words: &format::Words, day: jiff::civil::Date) -> String {
     words.day.replace("{day}", &number).replace("{month}", &month).replace("{year}", &day.year().to_string())
 }
 
-/// The letter laid out on pages, with its placed blocks and its remarks.
+/// The letter laid out: one copy for each of its recipients, one after the other, each from a
+/// page of its own. What is said of an address says whose; the rest is said once.
 pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid {
+    if h.to.len() < 2 || h.shape == super::PAGE {
+        return lay_out_one(h, body, context, fonts);
+    }
+    let mut copies: Vec<Laid> = h.to.iter().map(|to| lay_out_one(&Header { to: vec![to.clone()], ..h.clone() }, body, context, fonts)).collect();
+    // What an address raises names whose it is, unless every copy says the same.
+    let mut remarks: Vec<Remark> = Vec::new();
+    for (to, copy) in h.to.iter().zip(&copies) {
+        let name = if to.name.trim().is_empty() { to.attention.trim() } else { to.name.trim() };
+        for remark in &copy.remarks {
+            let of_all = !remark.of_an_address() || copies.iter().all(|c| c.remarks.contains(remark));
+            let remark = if of_all { remark.clone() } else { Remark::For { name: name.to_string(), remark: Box::new(remark.clone()) } };
+            if !remarks.contains(&remark) {
+                remarks.push(remark);
+            }
+        }
+    }
+    let mut all = copies.remove(0);
+    for one in copies {
+        let before = all.pages.len();
+        all.placed.extend(one.placed.into_iter().map(|p| Placed { page: p.page + before, ..p }));
+        all.pages.extend(one.pages);
+        all.copies.extend(one.copies);
+    }
+    all.remarks = remarks;
+    all
+}
+
+/// One copy, for its first recipient, with its placed blocks and its remarks.
+fn lay_out_one(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid {
     let mut remarks: Vec<Remark> = Vec::new();
     // The format and the envelope.
     let wanted = if !h.format.is_empty() { h.format.clone() } else if !context.format.is_empty() { context.format.clone() } else { "fr".to_string() };
@@ -372,6 +404,8 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     });
     let language = if h.language.is_empty() { format.language.clone() } else { h.language.clone() };
     let words = format.words(&language);
+    // Your envelopes of its paper, after its own.
+    let mut format = super::own::with_own(format, &context.own_envelopes);
     // A page (`shape: page`): nothing of a letter's own blocks.
     let page_shape = h.shape == super::PAGE;
     let envelope_id = if page_shape { "none".to_string() } else if !h.envelope.is_empty() { h.envelope.clone() } else if !context.envelope.is_empty() && format.envelope(&context.envelope).is_some() { context.envelope.clone() } else { format.default_envelope.clone() };
@@ -383,6 +417,10 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
             format.envelope(&format.default_envelope).cloned().unwrap_or_default()
         }))
     };
+    // Under a window of your own that is lower than the format's.
+    if let Some(own) = envelope.as_ref().filter(|e| context.own_envelopes.contains_key(&e.id)) {
+        format.body_from = format.body_from.max(own.zone[3] + 2.0);
+    }
     // Where the address goes without an envelope: where the format's own puts it.
     let place_of_address = envelope.clone().or_else(|| format.envelope(&format.default_envelope).cloned()).unwrap_or_default();
     let paper_name = if h.paper.is_empty() { format.paper.clone() } else { h.paper.clone() };
@@ -404,7 +442,7 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
         remarks.push(Remark::NoSender);
     }
     let place = if !h.place.trim().is_empty() { h.place.clone() } else { found.as_ref().map(|f| f.city.clone()).filter(|c| !c.is_empty()).unwrap_or_else(|| address::city_of(&sender_lines)) };
-    // The recipient (the first: several, one copy each, come in phase 2).
+    // The recipient of this copy.
     let recipient = if page_shape { Default::default() } else { h.to.first().cloned().unwrap_or_default() };
     if h.to.is_empty() && !page_shape {
         remarks.push(Remark::NoRecipient);
@@ -752,6 +790,7 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let title = if subject.trim().is_empty() { recipient.name.clone() } else { subject.trim().to_string() };
     Laid {
         paper: (pt(paper_w), pt(paper_h)),
+        copies: vec![pages.len()],
         pages,
         placed,
         remarks,

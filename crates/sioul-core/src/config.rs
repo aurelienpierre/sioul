@@ -1536,9 +1536,13 @@ pub struct LetterSettings {
     #[serde(default)]
     pub format: Option<String>,
     /// A written letter's envelope when it names none: "dl", "c5", "us10",
-    /// "none". Unset: the format's own.
+    /// "none", or one of `envelopes`. Unset: the format's own.
     #[serde(default)]
     pub envelope: Option<String>,
+    /// Your own window envelopes, measured on a test sheet
+    /// (`letter::own`): `[letters.envelopes.<id>]`. An older Sioul passes them over.
+    #[serde(default)]
+    pub envelopes: std::collections::BTreeMap<String, crate::letter::own::OwnEnvelope>,
     /// What follows the sender's address on a written letter: "phone",
     /// "email". Unset: the e-mail address alone.
     #[serde(default)]

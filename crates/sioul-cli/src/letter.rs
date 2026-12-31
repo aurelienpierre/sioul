@@ -9,7 +9,7 @@
 //! printed or signed.
 
 use crate::Session;
-use sioul_core::letter::{self, Context};
+use sioul_core::letter;
 use std::path::PathBuf;
 
 #[derive(clap::Subcommand)]
@@ -29,16 +29,7 @@ pub(crate) fn run(s: &Session, command: LetterCommand) -> Result<(), String> {
         LetterCommand::Render { file, out } => {
             let source = crate::files::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
             let profile = sioul_core::persons::here();
-            let mut context = Context::new(sioul_core::zone::now().date(), &profile);
-            if let Some(format) = &s.config.letters.format {
-                context.format = format.clone();
-            }
-            if let Some(envelope) = &s.config.letters.envelope {
-                context.envelope = envelope.clone();
-            }
-            if let Some(shows) = &s.config.letters.from_shows {
-                context.from_shows = shows.clone();
-            }
+            let mut context = letter::written::context(&s.config, &profile);
             let beside = letter::written::Beside::source(&file);
             context.attached = &beside;
             let rendered = letter::render(&source, &context).map_err(|e| format!("{}: {e}", file.display()))?;

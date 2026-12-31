@@ -1315,7 +1315,7 @@ pub mod qobject {
         /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
         /// "reply", "take-back", "block"), "texts" {verb, args} (`texts::call`: the Porch's "send",
         /// "again", what the Texts page writes or opens), "letters-folder" ({folder}),
-        /// "written-kit" {verb, …} (`writtenkit::call`), "hand-over" {verb, …} (`handover::call`),
+        /// "written-kit" {verb, …} (`writtenkit::call`), "letter-envelopes" {verb, …} (`writing::envelopes`), "hand-over" {verb, …} (`handover::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
         /// (`invoice_again`'s JSON), "smime-forget" {fingerprint} ({problem}). A file chosen in a dialog is read on a
@@ -6938,6 +6938,15 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             let (answer, travels) = crate::writtenkit::call(qt, shared, &text("verb"), &asked);
             if travels {
                 let _ = qt.queue(|mut sioul| sioul.as_mut().config_changed(QString::from("written")));
+                crate::share::exchange(qt, shared);
+            }
+            answer.to_string()
+        }
+        // Your own envelopes (EnvelopesSettings.qml; `writing::envelopes`): the settings read or written, the test sheet made.
+        "letter-envelopes" => {
+            let (answer, travels) = crate::writing::envelopes(&text("verb"), &asked);
+            if travels {
+                let _ = qt.queue(|mut sioul| sioul.as_mut().config_changed(QString::from("letters")));
                 crate::share::exchange(qt, shared);
             }
             answer.to_string()

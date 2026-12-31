@@ -311,6 +311,30 @@ Item {
             compare(editor.found.length, 0)
         }
 
+        // Several recipients: each one's fields in the form when pressed, all of them in the source.
+        function test_a_letter_to_several_recipients() {
+            const names = () => JSON.stringify(JSON.parse(editor.source.slice(4)).fields.to.map(r => r.name || ""))
+            editor.newLetter({ to_name: "Lucie Exemple", to_address: "75001 Paris" }, "")
+            tryVerify(() => editor.opened)
+            verify(!findChild(editor, "letterToRemove").visible)
+            findChild(editor, "letterToAdd").clicked()
+            compare(editor.fields.to_at, 1)
+            compare(editor.fields.to_name, "")
+            compare(editor.fields.to_address, "")
+            verify(!findChild(editor, "letterToAdd").visible)
+            editor.setField("to_name", "Mairie de l’Exemple")
+            tryVerify(() => named(editor, "letterTo1", []).length > 0)
+            compare(named(editor, "letterTo1", [])[0].text, "Mairie de l’Exemple")
+            named(editor, "letterTo0", [])[0].clicked()
+            compare(editor.fields.to_name, "Lucie Exemple")
+            compare(editor.fields.to_address, "75001 Paris")
+            compare(names(), JSON.stringify(["Lucie Exemple", "Mairie de l’Exemple"]))
+            findChild(editor, "letterToRemove").clicked()
+            compare(editor.fields.to_name, "Mairie de l’Exemple")
+            compare(names(), JSON.stringify(["Mairie de l’Exemple"]))
+            verify(!findChild(editor, "letterToRemove").visible)
+        }
+
         // A header that does not read: the text kept, its line said, the form refused until it reads.
         function test_a_header_that_does_not_read_keeps_the_text() {
             editor.openLetter("l1")

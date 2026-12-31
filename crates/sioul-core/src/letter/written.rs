@@ -301,6 +301,7 @@ pub fn context<'a>(config: &crate::config::Config, profile: &'a dyn super::Profi
     if let Some(envelope) = &settings.envelope {
         c.envelope = envelope.clone();
     }
+    c.own_envelopes = settings.envelopes.clone();
     if let Some(shows) = &settings.from_shows {
         c.from_shows = shows.clone();
     }

@@ -150,6 +150,9 @@ pub enum Kind {
     /// list, each topic's seeds and senders' rules, Rename and Remove, the
     /// groups Sioul noticed with "Name it" (docs/topics.md). Nothing in `value`.
     Topics,
+    /// Your own window envelopes, the window's own block (`EnvelopesSettings.qml`,
+    /// docs/letters.md, "An envelope of your own").
+    Envelopes,
     /// The looks of a type's tags, the window's own block (`TagLooksSettings.qml`,
     /// docs/looks.md): each tag of the type in `value` ("category") with its
     /// icon and colour, and "Icon and colour…", which opens the one editing
@@ -612,12 +615,14 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-letters-format-usual", None) })
                 .chain(crate::letter::format::ids().into_iter().filter_map(crate::letter::format::get).map(|f| Choice { value: SettingValue::Text(f.id.clone()), label: f.name.clone() }))
                 .collect();
-            let shown = crate::letter::format::get(if format.is_empty() { "fr" } else { &format }).unwrap_or_default();
+            let shown = crate::letter::own::with_own(crate::letter::format::get(if format.is_empty() { "fr" } else { &format }).unwrap_or_default(), &config.letters.envelopes);
             let s = b.push("letters.envelope", "letters-envelope", Kind::Choice, SettingValue::Text(config.letters.envelope.clone().unwrap_or_default()));
             s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-letters-envelope-usual", None) })
                 .chain(shown.envelopes.iter().map(|e| Choice { value: SettingValue::Text(e.id.clone()), label: e.name.clone() }))
                 .chain(std::iter::once(Choice { value: SettingValue::Text("none".into()), label: tr.text("set-letters-envelope-none", None) }))
                 .collect();
+            // Your own envelopes, measured (`letter::own`).
+            b.push("letters.envelopes", "letters-envelopes", Kind::Envelopes, SettingValue::Text(String::new()));
             let s = b.push("letters.from_shows", "letters-from-shows", Kind::Picks, SettingValue::Texts(config.letters.from_shows.clone().unwrap_or_else(|| vec!["email".into()])));
             s.choices = ["phone", "email"].into_iter().map(|k| Choice { value: SettingValue::Text(k.into()), label: tr.text(&format!("set-letters-from-shows-{k}"), None) }).collect();
             tag_looks(&mut b, crate::looks::LETTER, tr);
@@ -2550,7 +2555,7 @@ mod tests {
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
-        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.from_shows", "looks.letter"]);
+        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.envelopes", "letters.from_shows", "looks.letter"]);
         assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
         assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
         assert_eq!(keys("clients"), vec!["clients.word"]);

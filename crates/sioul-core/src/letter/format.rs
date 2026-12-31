@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 /// The built-in formats, by id.
 const FILES: &[(&str, &str)] = &[("fr", include_str!("../../data/letter-formats/fr.toml")), ("us", include_str!("../../data/letter-formats/us.toml"))];
 
+/// Narrower than this beside the axis, an address starts at the window's own edge (mm).
+const NARROW: f32 = 60.0;
+
 /// A place on the sheet, in millimetres.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 pub struct Spot {
@@ -147,8 +150,10 @@ impl Format {
     }
 
     /// The left edge of the address block for an envelope: the format's
-    /// axis, unless the window's safe rectangle starts further right.
+    /// axis, unless the window's safe rectangle starts further right, or
+    /// leaves no room for an address there (a window on the other side).
     pub fn address_left(&self, envelope: &Envelope) -> f32 {
-        self.recipient_x.max(envelope.safe[0])
+        let axis = self.recipient_x.max(envelope.safe[0]);
+        if envelope.safe[2] - axis < NARROW { envelope.safe[0] } else { axis }
     }
 }

@@ -133,10 +133,10 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 **New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours; the letter received then says that your answer is a draft, or the day you answered, so that you can press **Done, filed**. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
 
-1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
+1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window. **Add a recipient** writes the same letter to one more: press a name to see its address. Each recipient gets their own copy, with their address, its own page numbers and the attachments, one after the other in the same PDF; `{to.name}` in the text becomes each one's name.
 2. **From**: your name and address as they print.
 3. **Letter**: the subject, the place and the date (today's when left empty), your reference and theirs, the greeting and the closing (the usual ones are offered), the name under the signature, enclosures, copies, a postscript, and the registered-mail mention. **Print the signature's picture** draws your signature above your name, at most 6 cm wide and 2 cm high: the one kept on your page in Contacts, which you draw or take from a scan. It is off on every new letter; without it, the room for the pen stays. It is a picture, not an electronic signature in the legal sense.
-4. **Page**: the country format (France or the United States), the envelope (DL, C5, US #10, or none), and the size of the text, 8 to 12 points.
+4. **Page**: the country format (France or the United States), the envelope (DL, C5, US #10, one [of your own](#your-own-envelopes), or none), and the size of the text, 8 to 12 points.
 
 Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
 
@@ -146,6 +146,17 @@ Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.na
 - **More ▸ Send through La Poste online** opens La Poste's page for an online registered letter in your browser and the letter's folder beside it, to drop the PDF there. You pay and send on La Poste's site; Sioul sends nothing.
 
 A letter is two files side by side in the letters' folder, under **Drafts**, then **Sent**: its text (`.md`, which any text editor opens) and its PDF. A written letter's card has **Open the letter**. In the Letters page's ⚙, **Country format of written letters**, **Envelope of written letters** and **Under your address** set what a letter takes when it says nothing. On a phone, the page is not drawn inside Sioul: **Open the PDF** hands it to your PDF reader.
+
+### Your own envelopes {#your-own-envelopes}
+
+An envelope whose window is not where Sioul expects it can be measured once, with a printed sheet. In the Letters page's ⚙, under **Your own envelopes**:
+
+1. Press **Add an envelope**, give it a name, and choose the paper and how it is folded.
+2. **Open the test sheet**, and print it at its real size (100 %, not "fit to page").
+3. Fold it with its squares outside, slide it into the envelope, and push it to the left, to the right, up, then down. Note the numbers that show in the window every time: **L** counts from the left edge, **T** from the top, and a small mark is 1 mm.
+4. Type them: **Left** is the smallest L, **Right** the largest, **Top** the smallest T, and **Bottom** the largest.
+
+It is then offered with the others, for letters on the same paper. Sioul places the address inside its window, starts the text below it, and says when the address does not fit. Your envelopes follow you on your other devices.
 
 ### Attachments {#attachments}
 
@@ -166,7 +177,7 @@ Each attachment then shows its name and a line saying what it is ("PDF, pages 3,
 
 ### Not there yet {#not-there-yet}
 
-Not built: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
+Not built: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; signing a letter's PDF with your OpenPGP key; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
 ## PDF forms {#pdf-forms}
 

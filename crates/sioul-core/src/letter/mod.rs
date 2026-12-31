@@ -29,6 +29,7 @@ pub mod attach;
 pub mod format;
 pub mod header;
 pub mod layout;
+pub mod own;
 pub mod pdf;
 pub mod typeset;
 pub mod written;
@@ -112,6 +113,8 @@ pub struct Context<'a> {
     pub format: String,
     /// The envelope chosen in Letters ▸ ⚙ (empty: the format's own).
     pub envelope: String,
+    /// Your own envelopes (Letters ▸ ⚙, `own`), by id.
+    pub own_envelopes: std::collections::BTreeMap<String, own::OwnEnvelope>,
     /// What follows the sender's address by default: "phone", "email".
     pub from_shows: Vec<String>,
     /// Where the attachments' bytes come from: beside the letter's source
@@ -122,7 +125,7 @@ pub struct Context<'a> {
 impl<'a> Context<'a> {
     /// The defaults of the design: France, its DL, the e-mail address shown.
     pub fn new(today: Date, profile: &'a dyn Profile) -> Context<'a> {
-        Context { today, profile, format: String::new(), envelope: String::new(), from_shows: vec!["email".into()], attached: &NoAttached }
+        Context { today, profile, format: String::new(), envelope: String::new(), own_envelopes: Default::default(), from_shows: vec!["email".into()], attached: &NoAttached }
     }
 }
 
@@ -153,6 +156,8 @@ pub enum Remark {
     NotPrinted { what: String },
     /// Characters the typeface cannot print, left out.
     Unprintable { chars: String },
+    /// A remark on one recipient's copy, when there are several.
+    For { name: String, remark: Box<Remark> },
     /// A date that does not read; today's is printed.
     BadDate { text: String },
     /// A format Sioul has no file for; France's is used.
@@ -192,6 +197,7 @@ impl Remark {
             Remark::BadDate { .. } => "bad-date",
             Remark::UnknownFormat { .. } => "unknown-format",
             Remark::UnknownEnvelope { .. } => "unknown-envelope",
+            Remark::For { remark, .. } => remark.id(),
             Remark::AttachmentMissing { .. } => "attachment-missing",
             Remark::AttachmentUnread { .. } => "attachment-unread",
             Remark::AttachmentSize { .. } => "attachment-size",
@@ -201,11 +207,21 @@ impl Remark {
         }
     }
 
+    /// Whether it is about the recipient's address, not the letter.
+    fn of_an_address(&self) -> bool {
+        matches!(self, Remark::TooManyLines { .. } | Remark::LongLine { .. } | Remark::TooWide { .. } | Remark::TooTall { .. } | Remark::Fits { .. })
+    }
+
     /// Its line in the person's words.
     pub fn say(&self, tr: &Translator) -> String {
         let mut args = crate::i18n::args();
         let mm = |v: f32| format!("{}", (v * 10.0).ceil() / 10.0);
         let id = match self {
+            Remark::For { name, remark } => {
+                args.set("name", name.clone());
+                args.set("remark", remark.say(tr));
+                "letter-remark-for"
+            }
             Remark::NoRecipient => "letter-remark-no-recipient",
             Remark::NoSender => "letter-remark-no-sender",
             Remark::NoSignature => "letter-remark-no-signature",
@@ -365,7 +381,7 @@ pub fn render(source: &str, context: &Context) -> Result<Rendered, Unread> {
     let plan = attach::plan(&header.attachments, paper, context.attached);
     let pdf = pdf::write(&laid, &fonts, &plan).map_err(Unread::Pdf)?;
     laid.remarks.extend(plan.remarks.iter().cloned());
-    Ok(Rendered { pdf, pages: laid.pages.len() + plan.sheets.len(), placed: laid.placed, remarks: laid.remarks, address: laid.address, address_size: laid.address_size, attachments: plan.listed, paper: attach::paper_of(paper).unwrap_or("a4").to_string() })
+    Ok(Rendered { pdf, pages: laid.pages.len() + plan.sheets.len() * laid.copies.len(), placed: laid.placed, remarks: laid.remarks, address: laid.address, address_size: laid.address_size, attachments: plan.listed, paper: attach::paper_of(paper).unwrap_or("a4").to_string() })
 }
 
 /// The paper a header prints on: its own, else its format's ("a4", "letter").
