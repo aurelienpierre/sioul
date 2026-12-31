@@ -225,7 +225,7 @@ fn iban_checks(iban: &str) -> bool {
 /// days side by side are sixteen digits too. No card is written 4-2-2, and no
 /// network numbers its cards from 20.
 pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
-    if !matches!(chars.get(start), Some('2'..='6')) || day_at(chars, start) {
+    if !matches!(chars.get(start), Some('2'..='6')) || day_at(chars, start) || in_an_id(chars, start) {
         return None;
     }
     let shaped = |digits: &str| match digits.len() {
@@ -420,6 +420,19 @@ fn day_at(chars: &[char], start: usize) -> bool {
     day.starts_with("20") && written[4] == '-' && written[7] == '-' && !chars.get(start + 10).is_some_and(char::is_ascii_digit) && day.parse::<jiff::civil::Date>().is_ok()
 }
 
+/// Whether `start` stands in an id as programs make them, hexadecimal, 8-4-4-4-12
+/// (a task's, an event's, a contact's): about one in ten thousand holds sixteen
+/// digits with a card's key, and what it names could then not be asked for.
+fn in_an_id(chars: &[char], start: usize) -> bool {
+    const LONG: usize = 36;
+    let part = |c: &char| c.is_ascii_hexdigit() || *c == '-';
+    let from = start - chars[..start].iter().rev().take(LONG).take_while(|c| part(c)).count();
+    let Some(id) = chars.get(from..from + LONG) else { return false };
+    let shaped = id.iter().enumerate().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { *c == '-' } else { c.is_ascii_hexdigit() });
+    let apart = |c: Option<&char>| !c.is_some_and(|c| c.is_alphanumeric() || *c == '-');
+    start < from + LONG && shaped && apart(from.checked_sub(1).and_then(|before| chars.get(before))) && apart(chars.get(from + LONG))
+}
+
 fn luhn(digits: &str) -> bool {
     let sum: u32 = digits
         .chars()
@@ -435,7 +448,7 @@ fn luhn(digits: &str) -> bool {
 /// or 8, the last two its key, 97 less the first thirteen modulo 97; Corsica's
 /// departments, 2A and 2B, count as 19 and 18 in the key.
 pub fn nir_at(chars: &[char], start: usize) -> Option<(usize, String)> {
-    if !matches!(chars.get(start), Some('1' | '2' | '7' | '8')) {
+    if !matches!(chars.get(start), Some('1' | '2' | '7' | '8')) || in_an_id(chars, start) {
         return None;
     }
     let run = run(chars, start, |c| c.is_ascii_digit() || c == 'A' || c == 'B', 15);
@@ -472,6 +485,21 @@ mod tests {
 
     fn card(text: &str) -> Option<String> {
         card_at(&text.chars().collect::<Vec<char>>(), 0).map(|(_, hidden)| hidden)
+    }
+
+    /// A task's own id is never a card's number, whatever its digits: hidden,
+    /// an agent could neither read nor change that task. The number alone is.
+    #[test]
+    fn an_id_is_no_card() {
+        let id = "a3f04111-1111-1111-1111-0c9d5e7f1a2b";
+        assert!(luhn("4111111111111111"));
+        let at = |text: &str, from: usize| card_at(&text.chars().collect::<Vec<char>>(), from).map(|(_, mask)| mask);
+        for text in [id.to_string(), format!("task/{id}, then"), format!("({id})")] {
+            let from = text.find("4111").unwrap();
+            assert_eq!(at(&text, from), None, "{text}");
+        }
+        assert!(at("4111-1111-1111-1111", 0).is_some());
+        assert!(at("a3f0 4111-1111-1111-1111 0c9d5e7f1a2b", 5).is_some(), "no id: a card between two words");
     }
 
     /// A letter's id, a day then eight digits that make Luhn's key right, is
