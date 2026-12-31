@@ -99,6 +99,7 @@ use cxx_qt::{CxxQtType as _, Threading as _};
 use serde_json::{Value, json};
 use sioul_core::pdfform::{self, Fill, Given, Problem, SignAt, Signing, Xfa};
 use sioul_core::persons::{ME, Persons};
+use sioul_core::mailsign::pictures;
 use sioul_core::signature::{self, Rgba, Signature};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -479,8 +480,8 @@ fn said_signature(made: Result<Signature, String>) -> Value {
 const READ_WIDTH: i32 = 2000;
 
 /// A scan or a photo of a signature: read by Qt (any picture it reads, a
-/// phone's document copied first), made at most `READ_WIDTH` wide, its
-/// pixels handed to the core, which makes its paper transparent and crops
+/// phone's document copied first), made at most `READ_WIDTH` wide, set
+/// upright as its camera says, its pixels handed to the core, which makes its paper transparent and crops
 /// it to the ink.
 pub(crate) fn signature_from_file(url: &str) -> Value {
     let bytes = match crate::chosen::take(url).and_then(|c| crate::files::read(c.path()).map_err(|e| e.to_string())) {
@@ -503,6 +504,8 @@ pub(crate) fn signature_from_file(url: &str) -> Value {
             pixels.set(x, y, [c.red() as u8, c.green() as u8, c.blue() as u8, c.alpha() as u8]);
         }
     }
+    // Qt reads a photo as it is stored: set upright as its camera says.
+    let pixels = pictures::upright(pixels, pictures::orientation_of(&bytes));
     said_signature(Signature::from_rgba(pixels))
 }
 

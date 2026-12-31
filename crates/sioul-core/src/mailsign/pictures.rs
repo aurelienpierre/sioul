@@ -215,6 +215,22 @@ fn png(bytes: &[u8]) -> Result<Read, Refused> {
     Ok(Read { image: rgba_of(width, height, frame.color_type.samples(), &data)?, turned, p3 })
 }
 
+/// The orientation a picture's file says (`orientation`), its pixels not
+/// read: for a picture another reader decoded as it is stored. 1 for one that
+/// says none, or that cannot be read.
+pub fn orientation_of(bytes: &[u8]) -> u8 {
+    let said = match crate::notes::picture_type(bytes) {
+        Some("image/jpeg") => {
+            let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(bytes));
+            decoder.decode_headers().ok().and_then(|()| decoder.exif().map(|exif| orientation(exif)))
+        }
+        Some("image/webp") => image_webp::WebPDecoder::new(Cursor::new(bytes)).ok().and_then(|mut decoder| decoder.exif_metadata().ok().flatten()).map(|exif| orientation(&exif)),
+        Some("image/png") => png::Decoder::new(Cursor::new(bytes)).read_info().ok().and_then(|reader| reader.info().exif_metadata.as_deref().map(orientation)),
+        _ => None,
+    };
+    said.unwrap_or(1)
+}
+
 /// The orientation an EXIF block says (its tag 0x0112), 1 when it says none that is known.
 fn orientation(exif: &[u8]) -> u8 {
     let tiff = exif.strip_prefix(b"Exif\0\0").unwrap_or(exif);
@@ -234,7 +250,7 @@ fn orientation(exif: &[u8]) -> u8 {
 }
 
 /// The picture as it is meant to be seen, from its EXIF orientation.
-fn upright(image: Rgba, turned: u8) -> Rgba {
+pub fn upright(image: Rgba, turned: u8) -> Rgba {
     if !(2..=8).contains(&turned) {
         return image;
     }

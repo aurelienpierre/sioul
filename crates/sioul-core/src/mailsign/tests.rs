@@ -54,6 +54,21 @@ fn camera(image: &Rgba, turned: u16) -> Vec<u8> {
     out
 }
 
+/// A picture another reader decoded as stored (a photo of a signature, read by Qt) is set upright
+/// from the orientation its file says; none said, or no picture, is upright already.
+#[test]
+fn a_photo_s_orientation_is_read_without_its_pixels() {
+    let mut stored = plain(16, 8, [255, 255, 255, 255]);
+    stored.set(0, 0, [0, 0, 0, 255]);
+    for turned in 1..=8u16 {
+        assert_eq!(pictures::orientation_of(&camera(&stored, turned)), turned as u8);
+    }
+    let up = pictures::upright(stored.clone(), pictures::orientation_of(&camera(&stored, 6)));
+    assert_eq!((up.width, up.height, up.at(7, 0)), (8, 16, [0, 0, 0, 255]), "a phone held upright: its stored left top is the right top");
+    assert_eq!(pictures::orientation_of(&crate::signature::png::encode(&stored)), 1);
+    assert_eq!(pictures::orientation_of(b"no picture"), 1);
+}
+
 fn holds(bytes: &[u8], words: &str) -> bool {
     bytes.windows(words.len()).any(|w| w == words.as_bytes())
 }
