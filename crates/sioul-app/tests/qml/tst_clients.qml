@@ -412,6 +412,23 @@ Item {
         }
 
         // Nothing is erased before it is confirmed, by name, with what stays.
+        // What two devices changed at once: the other version, whole, and what to do with it.
+        function test_the_other_version_is_shown_and_settled() {
+            const page = made()
+            page.open("c-1")
+            tryVerify(() => page.file !== null)
+            compare(all(page, "clientOther").length, 0)
+            const path = "data/clients/c-1/notes/n1 (conflict 2026-11-05 16.05).md"
+            page.file = Object.assign({}, page.file, { others: [{ path: path, part: "note", what: "Note · First visit", when: "Written: 5 November, 16:05", text: "Came <b>on time</b>.", gone: false }, { path: "r", part: "row", what: "Session", when: "", text: "Skin: Redness", gone: true }] })
+            tryCompare(all(page, "clientOther"), "length", 2)
+            compare(all(page, "clientOtherText")[0].textFormat, Text.PlainText)
+            const both = all(page, "clientOtherBoth")
+            compare(both.length, 1, "both versions are kept of a note alone")
+            compare(all(page, "clientOtherUse").map(b => b.text), ["clients-other-use", "clients-other-put-back"])
+            both[0].clicked()
+            const call = mock.calls.filter(c => c.act === "other")[0]
+            compare(call.args, { client: "c-1", path: path, choice: "both" })
+        }
         function test_erasing_asks_first() {
             const page = made()
             page.open("c-1")

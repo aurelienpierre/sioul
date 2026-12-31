@@ -188,6 +188,8 @@ pub struct Whole {
     pub history: Vec<Moment>,
     /// Parts of the file that do not open.
     pub damaged: usize,
+    /// The other versions of what two devices changed at once (`copies::every`).
+    pub others: Vec<super::copies::Other>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -244,7 +246,7 @@ impl Base<'_> {
         self.tr.text(id, Some(&args))
     }
 
-    fn day_words(&self, day: Date) -> String {
+    pub(super) fn day_words(&self, day: Date) -> String {
         self.tr.day_in(day, self.today)
     }
 
@@ -515,7 +517,7 @@ fn part<T: Default>(read: Result<T, Error>, damaged: &mut usize) -> Result<T, Er
     }
 }
 
-fn card_lines(base: &Base, client: &Client) -> Vec<CardLine> {
+pub(super) fn card_lines(base: &Base, client: &Client) -> Vec<CardLine> {
     client
         .cards
         .iter()
@@ -531,7 +533,7 @@ fn card_lines(base: &Base, client: &Client) -> Vec<CardLine> {
         .collect()
 }
 
-fn billing_lines(client: &Client, profiles: &super::Clients) -> Vec<String> {
+pub(super) fn billing_lines(client: &Client, profiles: &super::Clients) -> Vec<String> {
     let b = client.billing_of(profiles);
     let address = b.address.lines.iter().map(|l| l.trim().to_string()).chain([format!("{} {}", b.address.postcode.trim(), b.address.city.trim()).trim().to_string()]).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
     [b.name.trim().to_string(), address, b.email.trim().to_string()].into_iter().chain(b.ids.iter().map(|i| i.value.trim().to_string())).filter(|l| !l.is_empty()).collect()
@@ -633,6 +635,7 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
         }
         Err(e) => return Err(e),
     }
+    out.others = super::copies::every(base, id, profiles)?;
     let mut damaged = 0;
     if let Some(d) = part(file::description(base.door, id), &mut damaged)? {
         out.description = d.text;
@@ -683,7 +686,7 @@ fn held(value: &file::Value) -> serde_json::Value {
 
 /// A row's fields as its form shows them: the template's in their order, then those it holds
 /// that the template no longer shows, or not yet.
-fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> Vec<FieldView> {
+pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> Vec<FieldView> {
     let mut shown: Vec<(&String, &FieldDef)> = def.map(|d| d.field.iter().filter(|(id, f)| f.removed == 0 || row.fields.contains_key(*id)).collect()).unwrap_or_default();
     shown.sort_by(|a, b| (a.1.removed > 0, a.1.place, a.0).cmp(&(b.1.removed > 0, b.1.place, b.0)));
     let mut out: Vec<FieldView> = shown

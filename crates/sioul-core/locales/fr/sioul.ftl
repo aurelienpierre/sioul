@@ -5693,6 +5693,7 @@ share-part-sent = Dernier envoi : { $when }.
 share-part-received = Dernière réception : { $when }.
 share-part-quiet = Rien d’échangé pour l’instant.
 share-conflict = Deux appareils ont changé le même fichier : les deux versions sont gardées, l’autre sous le nom « { $copy } ».
+share-conflict-client = Deux appareils ont changé en même temps le dossier d’un même client : les deux versions sont gardées, et la page du client montre l’autre.
 share-conflict-gone = Un fichier changé ici a été retiré sur un autre appareil : ce qui a changé est gardé sous le nom « { $copy } ».
 share-damaged = { $file } est arrivé abîmé d’un autre appareil : votre copie ici reste telle quelle jusqu’à ce qu’une entière arrive.
 share-too-big = { $file } dépasse 64 Mo : il reste sur cet appareil.
@@ -15183,6 +15184,23 @@ clients-kept-over = { $n ->
    *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.
 }
 clients-kept-past = au-delà du temps où vous gardez
+clients-others = Changé sur deux appareils en même temps
+clients-others-about = Cette page montre la version la plus récente. L’autre est gardée tant que vous n’avez pas dit quoi en faire.
+clients-others-gone = Supprimé sur un autre appareil pendant que vous le changiez ici. Voici ce qu’il disait.
+clients-other-when = Écrite : { $day }, { $time }
+clients-other-day = Jour
+clients-other-name = Nom
+clients-other-billing = Coordonnées de facturation
+clients-other-record = Nom, cartes et facturation
+clients-other-attachment = Pièce jointe
+clients-other-small = Ce que cette page montre est pareil dans les deux.
+clients-other-use = Utiliser cette version
+clients-other-put-back = Remettre
+clients-other-both = Garder les deux notes
+clients-other-leave = S’en passer
+clients-said-other-used = C’est maintenant cette version qui est gardée.
+clients-said-other-both = Les deux notes sont gardées.
+clients-said-other-left = L’autre version a été écartée.
 clients-said-archived-itself = { $count ->
     [one] Un client que vous n’aviez pas vu depuis longtemps est archivé.
    *[other] { $count } clients que vous n’aviez pas vus depuis longtemps sont archivés.

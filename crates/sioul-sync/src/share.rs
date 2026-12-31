@@ -10615,7 +10615,13 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                         if let Some(name) = copy.rsplit(['/', '\\']).next().filter(|name| !name.is_empty()) {
                             outcome.paths.insert(path.with_file_name(name));
                         }
-                        outcome.problems.push(format!("{}:{copy}", if value.is_some() { "share-conflict" } else { "share-conflict-gone" }));
+                        // A client's file is named by ids: its page shows the other version, said so;
+                        // a list Sioul makes again by itself has nothing to say.
+                        if !key.starts_with(CLIENT_FILES_STORE) {
+                            outcome.problems.push(format!("{}:{copy}", if value.is_some() { "share-conflict" } else { "share-conflict-gone" }));
+                        } else if sioul_core::clients::copies::shown_on_a_page(&copy) {
+                            outcome.problems.push(format!("share-conflict-client:{copy}"));
+                        }
                     }
                 }
                 // Not here yet: it comes with the sync app, or fetched from the

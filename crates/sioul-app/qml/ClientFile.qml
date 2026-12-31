@@ -118,6 +118,89 @@ ColumnLayout {
         color: view.theme.warm
     }
 
+    // What two devices changed at once: the other version, whole, until something is said of it.
+    ColumnLayout {
+        objectName: "clientOthers"
+        visible: (view.file.others || []).length > 0
+        Layout.fillWidth: true
+        spacing: 6
+
+        DetailHead {
+            theme: view.theme
+            text: view.sioul.text("clients-others")
+        }
+        Label {
+            Layout.fillWidth: true
+            text: view.sioul.text("clients-others-about")
+            wrapMode: Text.Wrap
+            color: view.theme.muted
+        }
+        Repeater {
+            model: view.file.others || []
+
+            delegate: ColumnLayout {
+                id: other
+
+                required property var modelData
+
+                function settle(choice) {
+                    view.page.act("other", { client: view.file.id, path: other.modelData.path, choice: choice })
+                }
+
+                objectName: "clientOther"
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: other.modelData.what
+                    textFormat: Text.PlainText
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    color: view.theme.text
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: [other.modelData.when, other.modelData.gone ? view.sioul.text("clients-others-gone") : ""].filter(t => t !== "").join("  ·  ")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: view.theme.muted
+                }
+                Label {
+                    objectName: "clientOtherText"
+                    Layout.fillWidth: true
+                    text: other.modelData.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: view.theme.text
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Button {
+                        objectName: "clientOtherBoth"
+                        visible: other.modelData.part === "note" && !other.modelData.gone
+                        text: view.sioul.text("clients-other-both")
+                        onClicked: other.settle("both")
+                    }
+                    Button {
+                        objectName: "clientOtherUse"
+                        text: view.sioul.text(other.modelData.gone ? "clients-other-put-back" : "clients-other-use")
+                        onClicked: other.settle("use")
+                    }
+                    Button {
+                        objectName: "clientOtherLeave"
+                        flat: true
+                        text: view.sioul.text("clients-other-leave")
+                        onClicked: other.settle("leave")
+                    }
+                }
+            }
+        }
+    }
+
     // Who they are.
     Repeater {
         model: view.file.cards || []

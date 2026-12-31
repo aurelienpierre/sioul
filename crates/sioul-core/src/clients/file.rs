@@ -462,7 +462,7 @@ impl Row {
 }
 
 /// A row read, checked against where it lies.
-fn parse_row(path: &str, kind: &str, row: &str, text: &str, generation: u64) -> Result<Row, Error> {
+pub(super) fn parse_row(path: &str, kind: &str, row: &str, text: &str, generation: u64) -> Result<Row, Error> {
     let file: RowFile = toml::from_str(text).map_err(|_| Error::Damaged(path.to_string()))?;
     if file.id != row || file.kind != kind {
         return Err(Error::Damaged(path.to_string()));

@@ -1003,6 +1003,7 @@ fn problem_text(code: &str) -> String {
         // The days' file, said in its own words, never its place on the disk (format-4 design §6.3).
         Some((code @ ("share-days-unreadable" | "share-days-refused"), _)) => tr().text(code, None),
         Some(("share-conflict", copy)) => say("share-conflict", &[("copy", copy.to_string())]),
+        Some(("share-conflict-client", _)) => tr().text("share-conflict-client", None),
         Some(("share-conflict-gone", copy)) => say("share-conflict-gone", &[("copy", copy.to_string())]),
         Some(("share-older-copy", copy)) => say("share-older-copy", &[("copy", copy.to_string())]),
         Some(("share-damaged", name)) => say("share-damaged", &[("file", file(name))]),

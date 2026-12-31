@@ -72,6 +72,7 @@ Exits with 1 when a command failed, 2 on a usage error.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -252,12 +253,14 @@ def braces(text: str, start: int) -> str:
     return ""
 
 
-def first_names(text: str, prefix: str) -> set[str]:
+# Asked of the same files for every file changed: read once each (a branch far
+# from its base took four minutes, and the step past its ten).
+@functools.cache
+def first_names(text: str, prefix: str) -> frozenset[str]:
     """The first names after `prefix::`, `prefix::{a, b::c}` included."""
     names = set()
     for match in re.finditer(rf"\b{prefix}::", text):
-        rest = text[match.end():]
-        if rest.startswith("{"):
+        if text.startswith("{", match.end()):
             inside = braces(text, match.end())
             depth = 0
             item = ""
@@ -274,10 +277,10 @@ def first_names(text: str, prefix: str) -> set[str]:
                 else:
                     item += char
         else:
-            found = IDENT.match(rest)
+            found = IDENT.match(text, match.end())
             if found:
                 names.add(found.group(0))
-    return names
+    return frozenset(names)
 
 
 @dataclass
@@ -419,6 +422,12 @@ QML_DIR = "crates/sioul-app/qml/"
 QML_TESTS = ROOT / "crates/sioul-app/tests/qml"
 
 
+@functools.cache
+def words_of(path: Path) -> frozenset[str]:
+    """The whole words of a QML file, read once however many files changed."""
+    return frozenset(re.findall(r"\w+", read(path)))
+
+
 def qml_tests_for(rel: str, plan: Plan) -> None:
     name = Path(rel).stem
     if rel.startswith("crates/sioul-app/tests/qml/"):
@@ -445,13 +454,11 @@ def qml_tests_for(rel: str, plan: Plan) -> None:
         return
     names = {name}
     # One level: the types that use it.
-    word = re.compile(rf"\b{re.escape(name)}\b")
     for other in (ROOT / QML_DIR).rglob("*.qml"):
-        if other.stem != name and other.stem[:1].isupper() and word.search(read(other)):
+        if other.stem != name and other.stem[:1].isupper() and name in words_of(other):
             names.add(other.stem)
     for test in QML_TESTS.glob("tst_*.qml"):
-        text = read(test)
-        if any(re.search(rf"\b{re.escape(n)}\b", text) for n in names):
+        if not names.isdisjoint(words_of(test)):
             plan.qml.add(test.name)
     plan.why.append(f"{rel}: the QML tests that name {name} or a file using it")
 

@@ -158,6 +158,25 @@ fn a_client_s_file_travels_sealed_and_an_erase_reaches_every_device() {
     file::write_description(&laptop_door, &id, "Prefers afternoons now.", None, &Settings::default()).unwrap();
     let now = rounds(now, 3);
     assert_eq!(file::description(&desk_door, &id).unwrap().unwrap().text, "Prefers afternoons now.");
+    // Changed on both at once: the later stands on both, the other version is kept on both for the
+    // client's page, said by one sentence; settled on one, it is settled on the other.
+    file::write_description(&desk_door, &id, "Prefers Mondays.", None, &Settings::default()).unwrap();
+    file::write_description(&laptop_door, &id, "Prefers Fridays.", None, &Settings::default()).unwrap();
+    let said: Vec<String> = both.iter().flat_map(|(c, notes)| exchange_in(c, &folder, &key, now, notes).problems).chain(both.iter().flat_map(|(c, notes)| exchange_in(c, &folder, &key, now + MINUTE, notes).problems)).collect();
+    assert!(said.iter().any(|p| p.starts_with("share-conflict-client:")) && !said.iter().any(|p| p.starts_with("share-conflict:")), "{said:?}");
+    let now = rounds(now + 2 * MINUTE, 3);
+    let stands = |door: &Sealed| file::description(door, &id).unwrap().unwrap().text;
+    let others = |door: &Sealed| door.copies(&record::folder(&id)).unwrap().into_iter().filter(|p| p.contains("description")).collect::<Vec<_>>();
+    assert_eq!((stands(&desk_door), others(&desk_door).len()), (stands(&laptop_door), 1));
+    assert_eq!(others(&desk_door), others(&laptop_door), "one copy, named alike on both");
+    let other = String::from_utf8(laptop_door.read_copy(&others(&laptop_door)[0]).unwrap().unwrap()).unwrap();
+    let mut two = [stands(&desk_door), other.clone()];
+    two.sort();
+    assert_eq!(two, ["Prefers Fridays.", "Prefers Mondays."], "nothing written is lost");
+    sioul_core::clients::copies::settle(&laptop_door, &others(&laptop_door)[0], sioul_core::clients::copies::Choice::Use).unwrap();
+    // A file gone is taken out elsewhere once gone ten minutes (`EMPTIED_WAIT`).
+    let now = rounds(now, 8);
+    assert_eq!((stands(&desk_door), others(&desk_door).len(), others(&laptop_door).len()), (other, 0, 0));
     // The record as the laptop holds it before the erase, as a backup or an older copy would bring it back.
     let old_record = laptop_door.read(&record::record_path(&id)).unwrap().unwrap().bytes;
     // Erased on the desk: everything of it purged there, its mark travels.

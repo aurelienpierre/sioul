@@ -5667,6 +5667,7 @@ share-part-sent = Last sent: { $when }.
 share-part-received = Last received: { $when }.
 share-part-quiet = Nothing exchanged yet.
 share-conflict = Two devices changed the same file: both versions are kept, the other one as “{ $copy }”.
+share-conflict-client = Two devices changed the same client's file at once: both versions are kept, and the client's page shows the other one.
 share-conflict-gone = A file changed here was taken out on another device: what changed is kept as “{ $copy }”.
 share-damaged = { $file } came damaged from another device: your copy here stays as it is until a whole one comes.
 share-too-big = { $file } is over 64 MB: it stays on this device.
@@ -14693,6 +14694,23 @@ clients-kept-over = { $n ->
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.
 }
 clients-kept-past = past the time you keep
+clients-others = Changed on two devices at once
+clients-others-about = This page shows the later version. The other one is kept until you say what to do with it.
+clients-others-gone = It was removed on another device while it was being changed. This is what it said.
+clients-other-when = Written: { $day }, { $time }
+clients-other-day = Day
+clients-other-name = Name
+clients-other-billing = Billing details
+clients-other-record = Name, cards and billing
+clients-other-attachment = Attachment
+clients-other-small = What this page shows is the same in both.
+clients-other-use = Use this version
+clients-other-put-back = Put back
+clients-other-both = Keep both notes
+clients-other-leave = Discard it
+clients-said-other-used = This version is now the one kept.
+clients-said-other-both = Both notes are kept.
+clients-said-other-left = The other version was discarded.
 clients-said-archived-itself = { $count ->
     [one] A client you had not seen for long was archived.
    *[other] { $count } clients you had not seen for long were archived.

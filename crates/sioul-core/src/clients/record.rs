@@ -367,7 +367,7 @@ impl Client {
 }
 
 /// A record read; a record whose `id` is not its folder's is damaged.
-fn parse(path: &str, id: &str, text: &str, generation: u64) -> Result<Client, Error> {
+pub(super) fn parse(path: &str, id: &str, text: &str, generation: u64) -> Result<Client, Error> {
     let record: Record = toml::from_str(text).map_err(|_| Error::Damaged(path.to_string()))?;
     if record.id != id {
         return Err(Error::Damaged(path.to_string()));

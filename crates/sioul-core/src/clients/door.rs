@@ -74,6 +74,25 @@ pub trait Door: Send + Sync {
     /// How many files went.
     fn purge_under(&self, folder: &str) -> Result<usize, Error>;
 
+    /// The copies a sharing kept beside the parts of a folder and of those
+    /// below, by their paths, sorted (`super::copies`): no other call here
+    /// names one. A door with no sharing behind it has none.
+    fn copies(&self, _under: &str) -> Result<Vec<String>, Error> {
+        Ok(Vec::new())
+    }
+    /// What such a copy holds; None once it is gone.
+    fn read_copy(&self, _path: &str) -> Result<Option<Vec<u8>>, Error> {
+        Ok(None)
+    }
+    /// A copy put back as it was (an Undo).
+    fn write_copy(&self, _path: &str, _bytes: &[u8]) -> Result<(), Error> {
+        Err(Error::Refused("path"))
+    }
+    /// A copy taken out, its earlier versions kept by the store as any file's.
+    fn remove_copy(&self, _path: &str) -> Result<bool, Error> {
+        Ok(false)
+    }
+
     /// Read, change, write, again while someone else wrote meanwhile (a few
     /// times at most): `change` gets the current bytes (None: absent) and
     /// gives the new ones (None: leave it as it is). Returns whether it wrote.
@@ -348,6 +367,12 @@ fn logical(path: &str) -> Result<crate::sealed::LogicalPath, Error> {
     crate::sealed::LogicalPath::new(checked(path)?).map_err(|_| Error::Refused("path"))
 }
 
+/// The path of a copy a sharing kept (`super::copies::original`), and of nothing else.
+fn logical_copy(path: &str) -> Result<crate::sealed::LogicalPath, Error> {
+    super::copies::original(path).ok_or(Error::Refused("path"))?;
+    crate::sealed::LogicalPath::new(path).map_err(|_| Error::Refused("path"))
+}
+
 /// The store's error as the clients': one to one, never a content.
 fn of_store(path: &str, e: crate::sealed::Error) -> Error {
     use crate::sealed::Error as S;
@@ -422,6 +447,40 @@ impl Door for Sealed {
             Err(crate::sealed::Error::Absent) => Ok(false),
             Err(e) => Err(of_store(path, e)),
         }
+    }
+
+    fn copies(&self, under: &str) -> Result<Vec<String>, Error> {
+        let at = logical(under)?;
+        let mut folders = self.store.folders(&at).map_err(|e| of_store(under, e))?;
+        if !folders.contains(&at) {
+            folders.push(at);
+        }
+        let mut out = Vec::new();
+        for folder in folders {
+            for e in self.store.list(&folder).map_err(|e| of_store(folder.as_str(), e))? {
+                if e.kind == crate::sealed::Kind::File && super::copies::original(e.path.as_str()).is_some() {
+                    out.push(e.path.as_str().to_string());
+                }
+            }
+        }
+        out.sort();
+        out.dedup();
+        Ok(out)
+    }
+
+    fn read_copy(&self, path: &str) -> Result<Option<Vec<u8>>, Error> {
+        match self.store.read(&logical_copy(path)?) {
+            Ok(found) => Ok(found.map(|o| o.bytes)),
+            Err(e) => Err(of_store(path, e)),
+        }
+    }
+
+    fn write_copy(&self, path: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.store.write(&logical_copy(path)?, bytes, self.how(Expect::Any)).map(|_| ()).map_err(|e| of_store(path, e))
+    }
+
+    fn remove_copy(&self, path: &str) -> Result<bool, Error> {
+        self.store.remove(&logical_copy(path)?, crate::sealed::Expect::Any).map_err(|e| of_store(path, e))
     }
 
     /// How many files went: counted from the lists before (the store counts blobs).

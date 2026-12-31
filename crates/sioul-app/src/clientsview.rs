@@ -15,7 +15,7 @@ use sioul_core::clients::address::Address;
 use sioul_core::clients::door::{Door, Opening};
 use sioul_core::clients::ties::{Index, Said, Sources};
 use sioul_core::clients::view::{self, Base};
-use sioul_core::clients::{self, Clients, ClientRecord, Error, count, file, keep, record, template, ties};
+use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, keep, record, template, ties};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -291,6 +291,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "note" => note_saved(qt, shared, &asked),
         "row" => row_saved(qt, shared, &asked),
         "remove" => remove(qt, shared, &asked),
+        "other" => settle_other(qt, shared, &asked),
         "attach" => attach(&asked),
         "move" => move_attachment(qt, shared, &asked),
         "join" => join(&asked),
@@ -572,6 +573,24 @@ fn archive(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 }
 
 /// A question of « Compter » kept by its name, with « Annuler ».
+/// The other version of a part two devices changed at once, settled:
+/// {client, path, choice: "use", "both" or "leave"} (`copies::settle`), offered back whole.
+fn settle_other(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let choice = copies::Choice::of(&text(asked, "choice")).ok_or_else(|| words(&Error::NotFound))?;
+    let settled = copies::settle(door()?.as_ref(), &text(asked, "path"), choice).map_err(|e| words(&e))?;
+    let line = match choice {
+        copies::Choice::Use => "clients-said-other-used",
+        copies::Choice::Both => "clients-said-other-both",
+        copies::Choice::Leave => "clients-said-other-left",
+    };
+    crate::mail::offer_back(qt, shared, tr().text(line, None), move |_, _| match self::door().and_then(|door| copies::unsettle(door.as_ref(), &settled).map_err(|e| words(&e))) {
+        Ok(true) => String::new(),
+        Ok(false) => words(&Error::Changed),
+        Err(e) => e,
+    });
+    Ok((text(asked, "client"), Value::Null))
+}
+
 fn keep_question(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let door = door()?;
     let q = question(asked)?;

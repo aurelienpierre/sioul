@@ -25,6 +25,7 @@
 
 pub mod address;
 pub mod appointment;
+pub mod copies;
 pub mod count;
 pub mod door;
 mod error;
