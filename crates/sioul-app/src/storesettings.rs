@@ -105,6 +105,7 @@ pub(crate) fn page_json(held: &Held) -> String {
         "cards_known": cards_known,
         "sharing": crate::share::here().folder_path().is_some(),
         "versions": versions,
+        "mend": busy.is_empty() && mend_in_clear(has_store),
         "prepared": prepared,
         "busy": busy,
         "line": here["line"],
@@ -446,20 +447,50 @@ pub(crate) fn export(url: &str, clients: bool) -> bool {
     true
 }
 
-/// The check (`repair`: mended too, behind the page's confirmation), on a thread: its summary on the page.
+/// Whether nothing here is sealed and a log of the rules' acts lost lines: no rule acts, and the
+/// page offers the mending alone (`check`), there being no store to check.
+fn mend_in_clear(has_store: bool) -> bool {
+    !has_store && !sioul_core::wiring::acts::Acts::read(&sioul_core::wiring::acts::folder()).unread.is_empty()
+}
+
+/// What could not be mended, a line each.
+fn not_mended(problems: &[String]) -> Vec<String> {
+    problems.iter().map(|why| say("store-mend-failed", &[("why", why.clone())])).collect()
+}
+
+/// The check (`repair`: mended too, behind the page's confirmation), on a thread: its summary on
+/// the page. In clear, there is no store to check: the devices' logs alone are mended.
 pub(crate) fn check(repair: bool) -> bool {
-    let Ok(store) = sioul_core::sealed::opened() else { return false };
+    let Ok(store) = sioul_core::sealed::opened() else {
+        let has_store = !sioul_core::sealed::Store::ids(&Folders::of_profile()).is_ok_and(|ids| ids.is_empty());
+        if !repair || has_store || !crate::phonestore::begin("checking") {
+            return false;
+        }
+        crate::spawn_named("storesettings", move || {
+            let (mended, problems) = crate::share::mend_logs(false);
+            let mut lines = not_mended(&problems);
+            if lines.is_empty() || !mended.is_empty() {
+                lines.insert(0, say("store-mend-done", &[("count", mended.len().to_string())]));
+            }
+            finish(Ok(lines.join("\n")));
+        });
+        return true;
+    };
     if !crate::phonestore::begin("checking") {
         return false;
     }
     crate::spawn_named("storesettings", move || {
+        let (mut mended, mut problems) = if repair { crate::share::mend_logs(true) } else { Default::default() };
         let checked = store.check(repair).map(|mut report| {
             if repair {
-                report.logs_mended(&crate::share::mend_logs());
+                let (more, failed) = crate::share::mend_logs(false);
+                mended.extend(more);
+                problems.extend(failed);
+                report.logs_mended(&mended);
             }
             report
         });
-        let said = checked.map(|report| summary(&report)).map_err(|e| KeyError::Other(e.to_string()));
+        let said = checked.map(|report| std::iter::once(summary(&report)).chain(not_mended(&problems)).collect::<Vec<_>>().join("\n")).map_err(|e| KeyError::Other(e.to_string()));
         finish(said);
     });
     true

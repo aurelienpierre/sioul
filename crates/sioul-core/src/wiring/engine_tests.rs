@@ -324,6 +324,85 @@ fn no_rule_acts_while_the_record_of_acts_does_not_read() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A log of the record of acts that lost some of its lines is no whole
+/// record: one line that does not open, its last lines cut off, or its head
+/// alone left. No rule acts, and it is said; the lines left are still read.
+#[test]
+fn no_rule_acts_while_the_record_of_acts_lost_lines() {
+    use crate::sealed::{Folders, Options, RootKey, Store, files};
+    crate::config::stand_ins_only();
+    let base = scratch("acts-lost-lines");
+    let profile = base.join("profile");
+    std::fs::create_dir_all(&profile).unwrap();
+    let mounted = files::mount(std::sync::Arc::new(Store::create(&Folders::under(&profile), &RootKey::test(), Options::default()).unwrap()));
+    let desk = Device { acts: profile.join("state/rules/acts"), ..Device::new(&base, "desk") };
+    let sales = [1, 2].map(|n| desk.store(n, "Shop <shop@shop.example.org>", GENUINE, "[New sale] Gift card", "2026-11-20", &[]));
+    for sale in &sales {
+        assert_eq!(desk.arrive(&[sale_task()], std::slice::from_ref(sale), false).done.len(), 1);
+    }
+    let log = desk.acts.join("desk.jsonl");
+    // Its blob, the one file of lines that is no folder's journal: the clear line, the head, then a line an act.
+    let mut folders = vec![profile.clone()];
+    let mut blobs = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path()) {
+            if entry.is_dir() {
+                folders.push(entry);
+            } else if let Ok(text) = std::fs::read_to_string(&entry)
+                && text.starts_with("sioul-lines 1 4 ")
+            {
+                blobs.push((entry, text));
+            }
+        }
+    }
+    assert_eq!(blobs.len(), 1, "the log's own blob");
+    let (blob, whole) = blobs.remove(0);
+    let lines: Vec<&str> = whole.split_inclusive('\n').collect();
+    let flipped = {
+        let mut chars: Vec<char> = lines[2].chars().collect();
+        let at = chars.len() - 3;
+        chars[at] = if chars[at] == 'A' { 'B' } else { 'A' };
+        chars.into_iter().collect::<String>()
+    };
+    for task in desk.tasks() {
+        std::fs::remove_file(task).unwrap();
+    }
+    for (how, text, left) in [("a line that does not open", [lines[0], lines[1], &flipped, lines[3]].concat(), 1), ("its last line cut off", lines[..3].concat(), 1), ("its head alone", lines[..2].concat(), 0)] {
+        std::fs::write(&blob, text).unwrap();
+        let record = Acts::read(&desk.acts);
+        assert!(!record.whole() && record.all.len() == left, "{how}: {record:?}");
+        let out = desk.arrive(&[sale_task()], &sales, false);
+        assert!(out.done.is_empty() && desk.tasks().is_empty(), "{how}: nothing made a second time: {out:?}");
+        assert!(out.problems.iter().any(|p| p.contains("desk.jsonl") && p.contains("no rule acts")), "{how}: said: {out:?}");
+    }
+    // Mended alone, with no other device: what is lost stays lost, and the rules act.
+    assert_eq!(crate::calls::mend_log(&log), Ok(Some(0)));
+    assert!(Acts::read(&desk.acts).whole());
+    assert_eq!(desk.arrive(&[sale_task()], &sales, false).done.len(), 2);
+    drop(mounted);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// While lines of the record are lost or awaited, nothing is taken back: that
+/// it was already, and given again by hand since, may be what was lost.
+#[test]
+fn nothing_is_taken_back_while_lines_are_awaited() {
+    crate::config::stand_ins_only();
+    let base = scratch("awaited-take-back");
+    let phone = Device::new(&base, "phone");
+    let mail = phone.store(1, "Shop <shop@shop.example.org>", GENUINE, "[New sale] Gift card", "2026-11-20", &[]);
+    let act = phone.arrive(&[sale_task()], &[mail], false).done[0].act.clone();
+    // Undone on the desk; the phone's own line "taken" is the one lost.
+    super::acts::append(&super::acts::own_log(&phone.acts, "desk"), &[Act { at: 9, rule: act.rule.clone(), object: act.object.clone(), result: act.result.clone(), undone: true, back: true, ..Act::default() }]).unwrap();
+    super::acts::await_lines(&phone.acts, true).unwrap();
+    phone.engine(&[], Scanned::Clean).settle(&Translator::new("en"));
+    assert_eq!(phone.tasks().len(), 1, "left while the record is not whole");
+    super::acts::await_lines(&phone.acts, false).unwrap();
+    phone.engine(&[], Scanned::Clean).settle(&Translator::new("en"));
+    assert!(phone.tasks().is_empty(), "taken back once it is");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Undo is a state: undone on the desk before its record reached the
 /// phone, which made the same task meanwhile; when the record comes, the
 /// phone takes its own copy back (the same bytes: its Undo matches), even

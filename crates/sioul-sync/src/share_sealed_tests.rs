@@ -509,13 +509,13 @@ fn a_damaged_log_mended_gets_its_line_back_and_shares_again() {
     pair.settle();
     let here = Here { id: pair.desk.id.clone(), folder: Some(pair.folder.display().to_string()), ..Here::default() };
     let stores = stores_of(&Config::default(), &pair.desk.roots, &|_| true);
-    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores), (vec![], vec![]), "every log reads");
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true), (vec![], vec![]), "every log reads");
     for store in APPENDED {
         // The line 2 no longer opens; the line 3 was written after it.
         add_and_damage_the_line_before(&pair.desk, &log_in(store), &line(3));
     }
     pair.exchange(&pair.desk);
-    let (mended, problems) = mend_logs(&pair.desk.memory, &here, &stores);
+    let (mended, problems) = mend_logs(&pair.desk.memory, &here, &stores, &|_| true);
     assert!(mended.len() == APPENDED.len() && problems.is_empty(), "{mended:?} {problems:?}");
     for store in APPENDED {
         assert_eq!(read(&pair.desk, &log_in(store)), text(&[1, 3]), "{store}: the lines that open");
@@ -534,6 +534,136 @@ fn a_damaged_log_mended_gets_its_line_back_and_shares_again() {
         }
     }
     assert!(sioul_core::wiring::acts::Acts::read(&acts).whole(), "back: the rules act");
+}
+
+/// The desk's sharing as set up here, and its stores.
+fn desk_here(pair: &Pair) -> (Here, Vec<super::Store>) {
+    (Here { id: pair.desk.id.clone(), folder: Some(pair.folder.display().to_string()), ..Here::default() }, stores_of(&Config::default(), &pair.desk.roots, &|_| true))
+}
+
+/// The rules' record mended where it does not travel: nothing would give its
+/// lines back, so the rules never wait for them for good. The other device's
+/// Sioul has no such record: until the next exchange, which leaves it out.
+/// The settings' part not shared here: not at all, a wait begun before it was
+/// turned off ended by the next press.
+#[test]
+fn the_rules_act_again_where_their_record_does_not_travel() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    let pair = Pair::new("mended-left-out", true);
+    crate::devices::change(&crate::devices::own_path(&pair.phone.roots.state), Some((&pair.folder, &pair.key)), |entry| entry.rules = 0).unwrap();
+    sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[1, 2])).unwrap();
+    pair.exchange(&pair.desk);
+    pair.exchange(&pair.phone);
+    pair.exchange(&pair.desk);
+    assert!(!pair.phone.path(&log).present(), "the record does not travel");
+    let (here, stores) = desk_here(&pair);
+    let folder = pair.desk.path(RULES_ACTS);
+    add_and_damage_the_line_before(&pair.desk, &log, &line(3));
+    assert!(!acts::Acts::read(&folder).whole(), "a line lost: no rule acts");
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
+    pair.exchange(&pair.desk);
+    assert!(acts::Acts::read(&folder).whole(), "the rules act again");
+    assert_eq!(read(&pair.desk, &log), text(&[1, 3]), "what was lost stays lost");
+
+    add_and_damage_the_line_before(&pair.desk, &log, &line(4));
+    let unshared = |part: &str| part != "settings";
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &unshared).0.len(), 1);
+    assert!(acts::Acts::read(&folder).whole(), "nothing awaited");
+    acts::await_lines(&folder, true).unwrap();
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &unshared), (vec![], vec![]));
+    assert!(acts::Acts::read(&folder).whole(), "a wait begun before, ended");
+}
+
+/// The wait for the lines lost lasts until they are back: not while the log
+/// is damaged again when the exchange comes, nor while what came for it waits
+/// to be written.
+#[test]
+fn the_wait_for_lines_lost_ends_once_they_are_back() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    let pair = Pair::new("mended-not-back", true);
+    sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[1, 2])).unwrap();
+    pair.settle();
+    let (here, stores) = desk_here(&pair);
+    let folder = pair.desk.path(RULES_ACTS);
+    add_and_damage_the_line_before(&pair.desk, &log, &line(3));
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
+    add_and_damage_the_line_before(&pair.desk, &log, &line(4));
+    for _ in 0..2 {
+        pair.exchange(&pair.desk);
+        assert!(acts::awaited(&folder), "what was lost could not be written here");
+    }
+    assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
+    pair.settle();
+    assert!(acts::Acts::read(&folder).whole(), "back");
+    let lines: BTreeSet<String> = read(&pair.desk, &log).lines().map(str::to_string).collect();
+    assert!(lines.contains(&line(1)) && lines.contains(&line(2)), "{lines:?}");
+
+    let mut memory = Memory::default();
+    assert!(acts_back(&memory, &folder));
+    memory.pending.insert(format!("{log}#{}", line(5)), (Some(String::new()), 1, "phone".into()));
+    assert!(!acts_back(&memory, &folder), "a line waits to be written");
+}
+
+/// Logs an earlier Sioul sealed whole, whose current copies no longer open:
+/// their earlier versions read in their place, and the lines these lack are
+/// not taken out anywhere. Mended before the store's check puts those versions
+/// back, they get their lines back from the other device.
+#[test]
+fn a_log_read_as_its_earlier_version_takes_nothing_out() {
+    let mut pair = Pair::new("sealed-log-behind", true);
+    for store in APPENDED {
+        files::write(pair.desk.path(&log_in(store)), text(&[1])).unwrap();
+        files::write(pair.desk.path(&log_in(store)), text(&[1, 2])).unwrap();
+    }
+    pair.settle();
+    let root = pair.base.join("desk");
+    let reopened = |pair: &mut Pair| {
+        let store = Arc::new(Store::open(&Folders::under(&root), &RootKey::from_bytes([21; 32]), Options::default()).unwrap());
+        drop(pair._mounted.remove(0));
+        pair._mounted.insert(0, files::mount(store.clone()));
+        pair.sealed[0] = store;
+    };
+    for store in APPENDED {
+        let log = log_in(store);
+        let size = entry_in(&pair.sealed[0], &log).sealed_size;
+        let mut damaged = false;
+        for blob in plain_files(&root).into_iter().map(|file| root.join(file)).filter(|blob| std::fs::metadata(blob).is_ok_and(|m| m.len() == size)) {
+            let bytes = std::fs::read(&blob).unwrap();
+            let mut flipped = bytes.clone();
+            *flipped.last_mut().unwrap() ^= 1;
+            std::fs::write(&blob, flipped).unwrap();
+            reopened(&mut pair);
+            if files::read_to_string(pair.desk.path(&log)).is_ok_and(|read| read == text(&[1])) {
+                damaged = true;
+                break;
+            }
+            std::fs::write(&blob, bytes).unwrap();
+            reopened(&mut pair);
+        }
+        assert!(damaged, "{store}: read as its earlier version");
+    }
+    // As after a start: what this process held of the logs forgotten, the memory on the disk kept.
+    let (here, stores) = desk_here(&pair);
+    forget_held(&pair.desk.memory, &stores);
+    let desk = pair.exchange(&pair.desk);
+    assert_eq!(desk.sent, 0, "{desk:?}");
+    pair.exchange(&pair.phone);
+    for store in APPENDED {
+        assert_eq!(read(&pair.phone, &log_in(store)), text(&[1, 2]), "{store}: nothing taken out");
+    }
+    let (mended, problems) = mend_logs_behind(&pair.desk.memory, &here, &stores, &|_| true);
+    assert!(mended.len() == APPENDED.len() && problems.is_empty(), "{mended:?} {problems:?}");
+    pair.sealed[0].check(true).unwrap();
+    assert!(!sioul_core::wiring::acts::Acts::read(&pair.desk.path(RULES_ACTS)).whole(), "the lost line awaited");
+    pair.settle();
+    for store in APPENDED {
+        for device in [&pair.desk, &pair.phone] {
+            assert_eq!(read(device, &log_in(store)), text(&[1, 2]), "{store}, {}", device.id);
+        }
+    }
+    assert!(sioul_core::wiring::acts::Acts::read(&pair.desk.path(RULES_ACTS)).whole());
 }
 
 /// On a profile in clear, what comes is written as before: the whole log

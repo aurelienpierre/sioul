@@ -969,11 +969,12 @@ impl<'a> Engine<'a> {
         {
             out.problems.push(e);
         }
-        if let Err(e) = self.take_back() {
-            out.problems.push(e);
-        }
-        // A mark taken off may be said in the very log that does not read.
+        // What was taken back already, or a mark taken off, may be said in the very lines lost:
+        // what was given again by hand since would be taken back a second time.
         if self.acts.whole() {
+            if let Err(e) = self.take_back() {
+                out.problems.push(e);
+            }
             self.restore_marks();
         }
         out.taken_out.extend(self.scan_unchecked());

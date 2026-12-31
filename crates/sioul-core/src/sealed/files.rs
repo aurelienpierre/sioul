@@ -693,6 +693,46 @@ fn read_in(path: &Path, via: Via<'_>) -> io::Result<Vec<u8>> {
     })
 }
 
+/// `read`, and never an earlier version in the file's place: in a store,
+/// where its current copy does not open and an earlier one would be given,
+/// `InvalidData`. For a log, whose earlier version is the log without its
+/// last lines: read as the log, they would be taken for lines never written.
+#[track_caller]
+pub fn read_current(path: &Path) -> io::Result<Vec<u8>> {
+    again(path, |routed| match routed {
+        Route::Plain(p) => std::fs::read(p),
+        Route::Sealed(store, logical) => match settle_then(&store, &logical).read(&logical).map_err(io_error)? {
+            Some(opened) if matches!(opened.from, super::Source::Earlier { .. }) => Err(io_error(Error::Damaged { path: logical.to_string(), what: "its last lines do not open".to_string() })),
+            Some(opened) => Ok(opened.bytes),
+            None => Err(not_found(path)),
+        },
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Route::Closed => Err(closed()),
+    })
+}
+
+/// The file as it lies on the disk copied aside, before it is written again
+/// without what does not open: in a store, its current sealed copies in
+/// `sealed/.aside/`, for 30 days (`Store::copy_aside`); in clear, a hidden
+/// copy beside it, `.<name>.<milliseconds>.damaged`, which nothing reads,
+/// sends nor removes. Nothing on the disk to copy: nothing done.
+pub fn copy_aside(path: &Path) -> io::Result<()> {
+    match route(path) {
+        Route::Plain(p) => {
+            let bytes = match std::fs::read(&p) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+                read => read?,
+            };
+            let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let aside = p.with_file_name(format!(".{name}.{}.damaged", super::now_ms()));
+            write_whole(&aside, &aside.with_extension("new"), bytes)
+        }
+        Route::Sealed(store, logical) => store.copy_aside(&logical).map_err(io_error),
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Route::Closed => Err(closed()),
+    }
+}
+
 /// The whole file at `path`, read through `store` alone, with nothing mounted
 /// in this process and nothing written: a phone's USB diagnosis reads a
 /// sealed profile so (`sioul-app`'s `door::read_alone`), the store opened for

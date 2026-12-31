@@ -484,6 +484,124 @@ fn a_log_that_does_not_read_at_all_is_never_taken_for_an_empty_one() {
     }
 }
 
+const ACTS_LOG: &str = "state/rules/acts/phone-a.jsonl";
+
+fn act(n: i64) -> String {
+    format!("{{\"at\":{n},\"rule\":\"r\",\"object\":\"mid:{n}@example.org\",\"act\":\"task\"}}\n")
+}
+
+/// The copies set aside in a profile's state, whole.
+fn aside(profile: &Sealed) -> Vec<Vec<u8>> {
+    std::fs::read_dir(profile.at("state/sealed/.aside")).into_iter().flatten().map(|entry| std::fs::read(entry.unwrap().path()).unwrap()).collect()
+}
+
+/// The rules' record as an earlier Sioul leaves it, sealed whole or in clear:
+/// whole, whatever its last line (no line end, a piece of a line), with a line
+/// of no known shape, or empty. No rule stops for it.
+#[test]
+fn a_record_of_acts_from_an_earlier_sioul_is_whole() {
+    let profile = Sealed::new("acts-earlier");
+    let clear = std::env::temp_dir().join(format!("sioul-logs-acts-clear-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&clear);
+    std::fs::create_dir_all(&clear).unwrap();
+    for (text, lines) in [(act(1) + &act(2), 2), (act(1) + act(2).trim_end(), 2), (act(1) + "{\"at\":2,\"ru", 1), (act(1) + "{\"at\":\n\n" + &act(3), 2), (String::new(), 0)] {
+        profile.whole(ACTS_LOG, &text);
+        std::fs::write(clear.join("phone-a.jsonl"), &text).unwrap();
+        for folder in [profile.at("state/rules/acts"), clear.clone()] {
+            let read = acts::Acts::read(&folder);
+            assert!(read.whole(), "{text:?}: {:?}", read.unread);
+            assert_eq!(read.all.len(), lines, "{text:?}");
+        }
+        assert_eq!(calls::mend_log(&profile.at(ACTS_LOG)), Ok(None), "nothing to mend");
+        // Turned into a file of lines by its next line: whole still.
+        calls::append_log(&profile.at(ACTS_LOG), &act(9)).unwrap();
+        assert!(acts::Acts::read(&profile.at("state/rules/acts")).whole(), "{text:?}, turned");
+    }
+    let _ = std::fs::remove_dir_all(&clear);
+}
+
+/// A record sealed whole whose current copy does not open: its earlier
+/// version reads in its place, without its last act, and is not taken for the
+/// record. Mended, the damaged copy is kept aside and the record reads.
+#[test]
+fn an_earlier_version_of_the_record_is_never_taken_for_it() {
+    let mut profile = Sealed::new("acts-behind");
+    let (path, folder) = (profile.at(ACTS_LOG), profile.at("state/rules/acts"));
+    files::write(&path, act(1)).unwrap();
+    files::write(&path, act(1) + &act(2)).unwrap();
+    let blob = profile.store.blob_place(&logical(ACTS_LOG), Role::File, profile.entry(ACTS_LOG).generation, 0);
+    let mut bytes = std::fs::read(&blob).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    std::fs::write(&blob, &bytes).unwrap();
+    // Opened again, as at a start: nothing kept in memory (another mounted meanwhile, for the old one to go).
+    let away = Sealed::new("acts-behind-away");
+    profile._mounted = files::mount(away.store.clone());
+    profile.store = Arc::new(Store::open(&Folders::under(&profile.base), &RootKey::test(), Options::default()).unwrap());
+    profile._mounted = files::mount(profile.store.clone());
+    for look in 1..=2 {
+        assert_eq!(files::read_to_string(&path).unwrap(), act(1), "the earlier version");
+        let read = acts::Acts::read(&folder);
+        assert!(!read.whole() && read.all.len() == 1, "look {look}: {read:?}");
+    }
+    assert!(calls::log_behind(&path) && calls::log_damaged(&path));
+    assert_eq!(calls::mend_log(&path), Ok(Some(1)));
+    assert!(acts::Acts::read(&folder).whole() && !calls::log_damaged(&path));
+    assert!(aside(&profile).contains(&bytes), "the damaged copy, kept aside");
+}
+
+/// Mending a log of lines keeps the damaged file aside, as it was; a purge
+/// takes that copy too.
+#[test]
+fn a_mended_log_leaves_its_damaged_file_aside() {
+    let profile = Sealed::new("mend-aside");
+    let path = profile.at(ACTS_LOG);
+    (1..=3).for_each(|n| calls::append_log(&path, &act(n)).unwrap());
+    profile.damage(ACTS_LOG, 2);
+    let damaged = std::fs::read(profile.blob(ACTS_LOG)).unwrap();
+    assert!(!calls::log_behind(&path), "its text is never given without its line");
+    assert_eq!(calls::mend_log(&path), Ok(Some(2)));
+    assert_eq!(files::read_to_string(&path).unwrap(), act(1) + &act(3));
+    assert_eq!(aside(&profile), [damaged]);
+    profile.store.purge(&logical(ACTS_LOG)).unwrap();
+    assert!(aside(&profile).is_empty(), "purged with it");
+}
+
+/// In clear, a log cut inside a letter (an append cut short) is whole: that
+/// line was never recorded, and the next line cuts it back. A line that is no
+/// text is a line lost: mended, the others stay, a copy of the file beside.
+/// Sealed as it was, a log cut so takes no more lines: damaged, then mended.
+#[test]
+fn a_log_in_clear_that_is_not_all_text() {
+    let folder = std::env::temp_dir().join(format!("sioul-logs-not-text-{}", std::process::id())).join("acts");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("phone-a.jsonl");
+    let cut = [act(1).as_bytes(), act(2).as_bytes(), b"{\"at\":3,\"object\":\"folder:Re\xc3"].concat();
+    std::fs::write(&path, &cut).unwrap();
+    let read = acts::Acts::read(&folder);
+    assert!(read.whole() && read.all.len() == 2, "{read:?}");
+    calls::append_log(&path, &act(4)).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), act(1) + &act(2) + &act(4));
+    let bad = [act(1).as_bytes(), b"{\"at\":2,\"object\":\"\xff\"}\n", act(4).as_bytes()].concat();
+    std::fs::write(&path, &bad).unwrap();
+    let read = acts::Acts::read(&folder);
+    assert!(!read.whole() && read.all.len() == 2, "{read:?}");
+    assert_eq!(calls::mend_log(&path), Ok(Some(2)));
+    assert!(acts::Acts::read(&folder).whole());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), act(1) + &act(4));
+    let beside: Vec<PathBuf> = std::fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().path()).filter(|p| *p != path && p.extension().is_some_and(|e| e != "lock")).collect();
+    assert!(beside.len() == 1 && beside[0].file_name().unwrap().to_string_lossy().starts_with('.') && std::fs::read(&beside[0]).unwrap() == bad, "{beside:?}");
+    let _ = std::fs::remove_dir_all(folder.parent().unwrap());
+    let profile = Sealed::new("cut-sealed");
+    files::write(profile.at(ACTS_LOG), &cut).unwrap();
+    assert!(!acts::Acts::read(&profile.at("state/rules/acts")).whole());
+    assert!(calls::append_log(&profile.at(ACTS_LOG), &act(4)).is_err(), "it takes no more lines");
+    assert_eq!(calls::mend_log(&profile.at(ACTS_LOG)), Ok(Some(2)));
+    calls::append_log(&profile.at(ACTS_LOG), &act(4)).unwrap();
+    assert!(acts::Acts::read(&profile.at("state/rules/acts")).whole());
+}
+
 /// The files beside those logs that an older Sioul shares, and that no
 /// line-by-line writer was made for, stay written whole on a sealed profile.
 #[test]

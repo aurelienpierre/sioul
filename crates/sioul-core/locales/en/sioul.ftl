@@ -12954,8 +12954,8 @@ rules-open-setting = Open its setting
 rules-unknown = Written by a newer Sioul: kept as it is, and not run on this device.
 rules-read-only = Your rules were written by a newer Sioul: they are shown, and nothing runs or changes on this device until it is brought up to date.
 rules-not-read = Your rules could not be read: { $error }
-rules-acts-not-read = The record of what your rules did does not open, so no rule acts on this device for now, lest one act twice: { $error }. "Check and mend", in Settings ▸ Sealing, mends it. A message that arrives meanwhile is not handled by your rules afterwards.
-rules-acts-awaited = The record of what your rules did was mended, and what it lost comes back from your other devices at the next sharing: no rule acts on this device until then, lest one act twice.
+rules-acts-not-read = The record of what your rules did has lost lines or does not open, so no rule acts on this device for now, lest one act twice: { $error }. "Check and mend", in Settings ▸ Sealing, mends it. A message that arrives meanwhile is not handled by your rules afterwards.
+rules-acts-awaited = The record of what your rules did was mended, and what it lost comes back from your other devices by the sharing: until then, no rule acts on this device, lest one act twice. Stopping the sharing ends this wait.
 rules-editor-new = New rule
 rules-what-happens = What happens?
 rules-other-objects = Other things
@@ -14448,6 +14448,14 @@ store-check-repair = Check and mend…
 store-check-repair-title = Check and mend
 store-check-repair-sentence = Sioul mends what it can: a damaged copy is set aside for 30 days and a whole one takes its place. What a shared record lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
 store-check-repair-go = Check and mend
+store-mend-help = Some lines of the record of what your rules did no longer read, so no rule acts on this device. Mending keeps the lines that read.
+store-mend-sentence = The lines that read are kept, and a copy of the damaged file stays beside it. What was lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
+store-mend-done = { $count ->
+    [0] No damaged record: nothing to mend.
+    [one] One record mended.
+   *[other] { $count } records mended.
+}
+store-mend-failed = A record could not be mended: { $why }
 store-check-going = Checking every file…
 store-check-summary = { $files } files checked, { $whole } whole in every copy.
 store-check-summary-mended = { $count ->

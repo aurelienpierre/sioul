@@ -58,13 +58,19 @@ pub fn own_log(folder: &Path, device: &str) -> PathBuf {
 }
 
 /// Beside the logs' folder: a log of it was mended (`share::mend_logs`), and
-/// the lines it lost come back with the next exchange. While it is there, no
+/// the lines it lost come back with an exchange. While it is there, no
 /// rule acts (`Acts::awaited`): what those lines recorded would be done again.
 fn awaited_mark(folder: &Path) -> PathBuf {
     folder.with_extension("awaited")
 }
 
-/// The lines lost are awaited from the other devices (`on`), or came: the next exchange ended, or the sharing did.
+/// Whether lines lost are awaited from the other devices.
+pub fn awaited(folder: &Path) -> bool {
+    awaited_mark(folder).present()
+}
+
+/// The lines lost are awaited from the other devices (`on`), or no longer:
+/// they came, or cannot (the sharing stopped, or without this record).
 pub fn await_lines(folder: &Path, on: bool) -> Result<(), String> {
     let mark = awaited_mark(folder);
     if mark.present() == on {
@@ -218,7 +224,7 @@ pub fn append(path: &Path, acts: &[Act]) -> Result<(), String> {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Acts {
     pub all: Vec<Act>,
-    /// The logs that are there and did not read, each with why (`<path>: <error>`), the
+    /// The logs that are there and did not read whole, each with why (`<path>: <error>`), the
     /// folder's own list among them. While there is one, nobody knows what was done: no rule
     /// acts (`whole`).
     pub unread: Vec<String>,
@@ -249,9 +255,10 @@ fn lenient(line: &str) -> Option<Act> {
 
 impl Acts {
     /// Every log in `folder`, each line that reads (one cut by a crash, or
-    /// written by a later Sioul, left out), oldest first. A log that does
-    /// not read at all is named (`unread`), never taken for one that holds
-    /// nothing: every rule would act again on what it did already.
+    /// written by a later Sioul, left out), oldest first. A log that lost
+    /// lines, or does not read at all, is named (`unread`), never taken for
+    /// a whole one: a rule would act again on what the lines lost recorded.
+    /// Its lines that open are given all the same, for the history and Undo.
     pub fn read(folder: &Path) -> Acts {
         let mut unread = Vec::new();
         let mut files: Vec<PathBuf> = Vec::new();
@@ -272,16 +279,18 @@ impl Acts {
         let mut all = Vec::new();
         for file in files {
             let device = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let text = match crate::calls::log_text(&file) {
-                Ok(text) => text,
+            let read = match crate::calls::log_read(&file) {
+                Ok(Some(read)) => read,
+                Ok(None) => continue,
                 Err(e) => {
-                    unread.push(e);
+                    unread.push(format!("{}: {e}", file.display()));
                     continue;
                 }
             };
-            all.extend(text.lines().filter_map(lenient).map(|act| Act { device: device.clone(), ..act }));
+            unread.extend(read.damaged.map(|why| format!("{}: {why}", file.display())));
+            all.extend(read.text.lines().filter_map(lenient).map(|act| Act { device: device.clone(), ..act }));
         }
-        Acts { unread, awaited: awaited_mark(folder).present(), ..Acts::of(all) }
+        Acts { unread, awaited: awaited(folder), ..Acts::of(all) }
     }
 
     /// Whether every log read, and no line lost is awaited: else no rule acts

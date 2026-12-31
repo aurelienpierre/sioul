@@ -37,6 +37,8 @@ Item {
         id: mock
 
         property bool sealed: false
+        // In clear, a log of the rules' acts that lost lines.
+        property bool mend: false
         property bool phone: false
         property var ways: []
         property string busy: ""
@@ -70,6 +72,7 @@ Item {
                 cards_known: 1,
                 sharing: true,
                 versions: 2,
+                mend: mock.mend,
                 prepared: mock.prepared ? { ready: mock.kept, ways: ["code"] } : null,
                 busy: mock.busy,
                 line: mock.busy === "" ? "" : mock.busy + " 3 of 8",
@@ -259,6 +262,7 @@ Item {
             mock.prepared = false
             mock.kept = false
             mock.stopped = false
+            mock.mend = false
         }
 
         // A phone's sealing under way: Stop for now while it runs; stopped, Go on, which
@@ -517,6 +521,21 @@ Item {
             tryVerify(() => ask.opened, 2000)
             ask.accept()
             compare(mock.calls, ["check:false", "check:true"])
+        }
+
+        // In clear, while the rules' record lost lines: the mending alone, behind its own
+        // confirmation; no check of every file, there being no store.
+        function test_the_rules_record_mended_in_clear() {
+            mock.mend = true
+            const page = createTemporaryObject(computerPage, root)
+            verify(showing(named(page, "storeCheck")) && !showing(named(page, "storeCheckNow")))
+            compare(named(page, "storeCheck").notes[0].text, "store-mend-help")
+            named(page, "storeCheckRepair").clicked()
+            compare(mock.calls, [], "nothing mended before the confirmation")
+            const ask = walk(page, i => i.confirmed !== undefined && i.ask !== undefined, [])[0]
+            tryVerify(() => ask.opened, 2000)
+            ask.accept()
+            compare(mock.calls, ["check:true"])
         }
 
         // The page at a computer's width and at a phone's, sealed and in clear: nothing shown past

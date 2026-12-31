@@ -1661,6 +1661,20 @@ fn never_refused(folder: &str, notes: Option<&Path>, before: &[String]) -> Optio
     (!exists).then(|| say("share-never-no-folder", &[("folder", folder.to_string())]))
 }
 
+/// The rules' record travels with the settings: while this device does not
+/// share them, no line of it comes back, and none is awaited (`share::mend_logs`),
+/// else no rule would ever act here again. At the part's switch, and after
+/// each exchange.
+fn acts_not_awaited_unshared(here: &share::Here) {
+    let acts = sioul_core::wiring::acts::folder();
+    if sioul_core::wiring::acts::awaited(&acts)
+        && !here.shares("settings", &load_config())
+        && let Err(e) = sioul_core::wiring::acts::await_lines(&acts, false)
+    {
+        eprintln!("sioul: sharing: {e}");
+    }
+}
+
 /// A part shared from this device, or not (`share::PARTS`): this device's own
 /// choice, never shared. Notes and papers are refused while a sync app
 /// carries the notes folder. "" when kept, else why not.
@@ -1675,7 +1689,9 @@ pub(crate) fn set_part(hours: &crate::hours::Hours, part: &str, on: bool) -> Str
         // Read as it is, never through `here()`, which takes this lock to mend it.
         let mut here = share::Here::load(&state_dir());
         here.parts.insert((*part).to_string(), on);
-        here.save(&state_dir()).err().unwrap_or_default()
+        let problem = here.save(&state_dir()).err().unwrap_or_default();
+        acts_not_awaited_unshared(&here);
+        problem
     });
     // This device's entry says what it shares now, for the others to show it (Settings ▸ Devices).
     if problem.is_empty() {
@@ -2347,6 +2363,7 @@ fn exchanged(hours: &crate::hours::Hours, outcome: &share::Outcome, began_ms: i6
         *whole = Some(whole.unwrap_or(0).max(began_ms / 1000));
     }
     crate::devices::exported(hours, outcome);
+    acts_not_awaited_unshared(&here());
     // What another device asks of this phone's apps, while it asks here first.
     crate::phonemsgs::tell_asked();
     // A night or a nap said on another device: the record of sleep filled from the days' file.
@@ -2751,19 +2768,24 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
     share::rebuild_then(&memory_path(), &here.id, files, then)
 }
 
-/// The logs the devices share that do not read whole here, mended
-/// (`share::mend_logs`) after « Check and mend », on its own thread; an
-/// exchange asked for, which brings back what they lost. Those mended.
-pub(crate) fn mend_logs() -> Vec<PathBuf> {
+/// The logs the devices share that do not read whole here, mended by « Check
+/// and mend », on its own thread: before the store's check, those that read
+/// as an earlier version of themselves (`behind`: `share::mend_logs_behind`),
+/// after it, the others (`share::mend_logs`). An exchange asked for, which
+/// brings back what they lost. Those mended, and what could not be.
+pub(crate) fn mend_logs(behind: bool) -> (Vec<PathBuf>, Vec<String>) {
     let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let (mended, problems) = share::mend_logs(&memory_path(), &here(), &share::stores_of(&load_config(), &share::Roots::here(), &|_| true));
-    for problem in problems {
+    let (config, here) = (load_config(), here());
+    let stores = share::stores_of(&config, &share::Roots::here(), &|_| true);
+    let mend = if behind { share::mend_logs_behind } else { share::mend_logs };
+    let (mended, problems) = mend(&memory_path(), &here, &stores, &|part| here.shares(part, &config));
+    for problem in &problems {
         eprintln!("sioul: sharing: {problem}");
     }
     if !mended.is_empty() {
         ask_exchange();
     }
-    mended
+    (mended, problems)
 }
 
 /// Sync apps that can be asked to look for changes now, on a phone: their

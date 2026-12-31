@@ -363,7 +363,7 @@ Item {
                 "PapersPage.qml": ["renewalPending"],
                 "ProjectsPage.qml": ["paidPending"],
                 "SuppliesPage.qml": ["codeAsked"],
-                "ClientsPage.qml": ["pending", "rowDialog.visible", "noteDialog.visible", "fileView.writing"],
+                "ClientsPage.qml": ["pending", "rowDialog.visible", "noteDialog.visible", "fileView.unsaved"],
                 "TasksPage.qml": ["taskActs.waiting"],
                 "BookmarksPage.qml": ["waiting"],
                 "BudgetsPage.qml": ["unsaved()"]

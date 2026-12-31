@@ -263,8 +263,28 @@ impl Store {
         format::place(&self.folders.sealed(path.root()), &self.name(role, path.as_str(), generation, copy))
     }
 
-    fn aside_place(&self, path: &LogicalPath, generation: u64, copy: u8) -> PathBuf {
-        self.folders.sealed(path.root()).join(".aside").join(self.name(Role::File, path.as_str(), generation, copy))
+    fn aside_place(&self, path: &LogicalPath, role: Role, generation: u64, copy: u8) -> PathBuf {
+        self.folders.sealed(path.root()).join(".aside").join(self.name(role, path.as_str(), generation, copy))
+    }
+
+    /// A file's current sealed copies, as they lie on the disk, copied to
+    /// `sealed/.aside/` until `collect` or a purge takes them: before a
+    /// damaged log is written again from its lines that open. The file itself
+    /// stays as it is. An error when one could not be copied.
+    pub fn copy_aside(&self, path: &LogicalPath) -> Result<(), Error> {
+        Store::file_path(path)?;
+        let (_held, state) = self.read_folder(&path.folder())?;
+        let Some(rec) = state.entries.get(path.file_name()).filter(|rec| !rec.rm) else { return Ok(()) };
+        let role = if rec.k == 1 { Role::Lines } else { Role::File };
+        for copy in if rec.tw { vec![0u8, 1] } else { vec![0u8] } {
+            let bytes = match std::fs::read(self.blob_place(path, role, rec.g, copy)) {
+                Ok(bytes) => bytes,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(io(path)(e)),
+            };
+            disk::place(&self.aside_place(path, role, rec.g, copy), |out| out.write_all(&bytes)).map_err(io(path))?;
+        }
+        Ok(())
     }
 
     /// A file's blob opened whole into `out`.
@@ -1126,7 +1146,7 @@ impl Store {
         if !place.exists() {
             return;
         }
-        let target = self.aside_place(path, generation, copy);
+        let target = self.aside_place(path, Role::File, generation, copy);
         if let Some(dir) = target.parent()
             && disk::private_dir(dir).is_ok()
             && disk::rename_over(&place, &target).is_ok()
@@ -1454,7 +1474,7 @@ impl Store {
         let mut touched = BTreeSet::new();
         for generation in 1..=top + 1 {
             for copy in [0u8, 1] {
-                let places = [self.blob_place(path, Role::File, generation, copy), self.blob_place(path, Role::Lines, generation, copy), self.aside_place(path, generation, copy)];
+                let places = [self.blob_place(path, Role::File, generation, copy), self.blob_place(path, Role::Lines, generation, copy), self.aside_place(path, Role::File, generation, copy), self.aside_place(path, Role::Lines, generation, copy)];
                 for place in places {
                     match std::fs::remove_file(&place) {
                         Ok(()) => {

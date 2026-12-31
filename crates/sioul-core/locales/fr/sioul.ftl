@@ -13448,8 +13448,8 @@ rules-open-topics = Ouvrir les thèmes
 rules-unknown = Écrite par un Sioul plus récent : gardée telle quelle, et pas appliquée sur cet appareil.
 rules-read-only = Vos règles ont été écrites par un Sioul plus récent : elles sont montrées, et rien ne s’applique ni ne change sur cet appareil tant qu’il n’est pas mis à jour.
 rules-not-read = Vos règles n’ont pas pu être lues : { $error }
-rules-acts-not-read = Le registre de ce que vos règles ont fait ne s’ouvre pas : aucune règle n’agit sur cet appareil pour l’instant, afin de ne rien faire deux fois ({ $error }). « Vérifier et réparer », dans Paramètres ▸ Scellement, le répare. Un message qui arrive entre-temps n’est pas traité ensuite par vos règles.
-rules-acts-awaited = Le registre de ce que vos règles ont fait a été réparé, et ce qu’il a perdu revient de vos autres appareils au prochain partage : aucune règle n’agit sur cet appareil d’ici là, afin de ne rien faire deux fois.
+rules-acts-not-read = Le registre de ce que vos règles ont fait a perdu des lignes ou ne s’ouvre pas : aucune règle n’agit sur cet appareil pour l’instant, afin de ne rien faire deux fois ({ $error }). « Vérifier et réparer », dans Paramètres ▸ Scellement, le répare. Un message qui arrive entre-temps n’est pas traité ensuite par vos règles.
+rules-acts-awaited = Le registre de ce que vos règles ont fait a été réparé, et ce qu’il a perdu revient de vos autres appareils par le partage : d’ici là, aucune règle n’agit sur cet appareil, afin de ne rien faire deux fois. Arrêter le partage met fin à cette attente.
 rules-editor-new = Nouvelle règle
 rules-what-happens = Que se passe-t-il ?
 rules-other-objects = Autres choses
@@ -14938,6 +14938,14 @@ store-check-repair = Vérifier et réparer…
 store-check-repair-title = Vérifier et réparer
 store-check-repair-sentence = Sioul répare ce qu’il peut : une copie abîmée est mise de côté pendant 30 jours et une copie entière prend sa place. Ce qu’un registre partagé a perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
 store-check-repair-go = Vérifier et réparer
+store-mend-help = Des lignes du registre de ce que vos règles ont fait ne se lisent plus : aucune règle n’agit sur cet appareil. Réparer garde les lignes qui se lisent.
+store-mend-sentence = Les lignes qui se lisent sont gardées, et une copie du fichier abîmé reste à côté. Ce qui a été perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
+store-mend-done = { $count ->
+    [0] Aucun registre abîmé : rien à réparer.
+    [one] Un registre réparé.
+   *[other] { $count } registres réparés.
+}
+store-mend-failed = Un registre n’a pas pu être réparé : { $why }
 store-check-going = Vérification de chaque fichier…
 store-check-summary = { $files } fichiers vérifiés, { $whole } entiers dans chaque copie.
 store-check-summary-mended = { $count ->

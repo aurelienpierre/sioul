@@ -372,13 +372,20 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
             eprintln!("{}", s.say("store-restored", &[("path", path.clone()), ("version", version.to_string())]));
             Ok(())
         }
+        // In clear, there is no store to check: the devices' logs alone are mended.
+        StoreCommand::Check { repair: true, .. } if Store::ids(&Folders::of_profile()).is_ok_and(|ids| ids.is_empty()) => {
+            let (mended, problems) = mend_logs(s, false);
+            eprintln!("{}", s.say("store-mend-done", &[("count", mended.len().to_string())]));
+            if problems.is_empty() { Ok(()) } else { Err(problems.join("\n")) }
+        }
         StoreCommand::Check { repair, any, clients } => {
             let store = open(s)?;
+            let (mut mended, mut problems) = if repair { mend_logs(s, true) } else { Default::default() };
             let mut report = store.check(repair).map_err(|e| said(s, "", &e))?;
             if repair {
-                let state = sioul_core::config::state_dir();
-                let stores = sioul_sync::share::stores_of(&s.config, &sioul_sync::share::Roots::here(), &|_| true);
-                let (mended, problems) = sioul_sync::share::mend_logs(&state.join("share").join("memory.json"), &sioul_sync::share::Here::load(&state), &stores);
+                let (more, failed) = mend_logs(s, false);
+                mended.extend(more);
+                problems.extend(failed);
                 report.logs_mended(&mended);
                 for problem in problems {
                     eprintln!("{problem}");
@@ -401,6 +408,17 @@ pub(crate) fn run(s: &Session, command: StoreCommand) -> Result<(), String> {
             export(s, &folders, &to, clients, &|| open_copy(s, &folders, code, card))
         }
     }
+}
+
+/// The logs the devices share that lost lines, mended: before the store's check, those that read as
+/// an earlier version of themselves (`behind`), after it, the others. Those mended, and what could not be.
+fn mend_logs(s: &Session, behind: bool) -> (Vec<PathBuf>, Vec<String>) {
+    use sioul_sync::share;
+    let state = sioul_core::config::state_dir();
+    let here = share::Here::load(&state);
+    let stores = share::stores_of(&s.config, &share::Roots::here(), &|_| true);
+    let mend = if behind { share::mend_logs_behind } else { share::mend_logs };
+    mend(&state.join("share").join("memory.json"), &here, &stores, &|part| here.shares(part, &s.config))
 }
 
 /// A file set aside at a start (`data/set-aside/<day>/<its path>`) taken in on

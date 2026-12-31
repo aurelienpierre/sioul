@@ -1484,44 +1484,91 @@ pub(crate) fn log_text(path: &Path) -> Result<String, String> {
     match crate::files::read_to_string(path) {
         Ok(text) => Ok(text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(e) => match crate::files::read_lines(path) {
-            Ok(Some(read)) if read.damaged => Ok(read.lines.iter().map(|line| format!("{line}\n")).collect()),
+        Err(e) => match log_read(path) {
+            Ok(Some(read)) => Ok(read.text),
             _ => Err(format!("{}: {e}", path.display())),
         },
     }
 }
 
-/// A log of lines (one of the five the sharing carries line by line) that
-/// does not read whole, written again from its lines that open; empty when
-/// none does. What is lost comes back from the other devices' records, once
-/// the sharing is told to join it again (`share::mend_logs`, the one caller).
-/// How many lines it kept; none when it reads, or is not there: nothing is
-/// written then, nor when it could not be read for a passing reason (a lock,
-/// a disk that does not answer), an error.
-pub fn mend_log(path: &Path) -> Result<Option<usize>, String> {
-    crate::filelock::with_lock(path, || {
-        match crate::files::read_to_string(path) {
-            Ok(_) => return Ok(None),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {}
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+/// A log as it reads: its lines that open, and why it lost others, if it did.
+pub(crate) struct LogRead {
+    pub text: String,
+    pub damaged: Option<String>,
+}
+
+/// A log read, and whether it lost lines, for who must not take what is left
+/// for the whole (the rules' acts, the mending). Lost: a line that does not
+/// open or is missing, or is no text; in a store, also the last lines of a log
+/// sealed whole (as before 29 December 2026) whose current copy does not
+/// open, an earlier version of it being all that does. Not lost, in clear: a
+/// last line without its line end that is no text, an append cut short, which
+/// the next append cuts back; in a store such a log takes no more lines until
+/// it is mended. None: no such log. An error: nothing of it opens
+/// (`InvalidData`), or a passing reason.
+pub(crate) fn log_read(path: &Path) -> std::io::Result<Option<LogRead>> {
+    let bytes = match crate::files::read_current(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+            return Ok(crate::files::read_lines(path)?.map(|read| LogRead { text: read.lines.iter().map(|line| format!("{line}\n")).collect(), damaged: Some(e.to_string()) }));
         }
-        let kept = match crate::files::read_lines(path) {
-            Ok(read) => read.map(|read| read.lines.iter().map(|line| format!("{line}\n")).collect::<String>()).unwrap_or_default(),
+        Err(e) => return Err(e),
+    };
+    let bytes = match String::from_utf8(bytes) {
+        Ok(text) => return Ok(Some(LogRead { text, damaged: None })),
+        Err(e) => e.into_bytes(),
+    };
+    let (mut text, mut lost) = (String::new(), 0);
+    for piece in bytes.split_inclusive(|&b| b == b'\n') {
+        match std::str::from_utf8(piece) {
+            Ok(line) => text.push_str(line),
+            Err(_) if !piece.ends_with(b"\n") && !crate::files::is_sealed(path) => {}
+            Err(_) => lost += 1,
+        }
+    }
+    Ok(Some(LogRead { text, damaged: (lost > 0).then(|| format!("{lost} of its lines are not text")) }))
+}
+
+/// A log of lines (one of the five the sharing carries line by line) that
+/// lost lines (`log_read`), written again from those that open; empty when
+/// none does. The damaged file is copied aside first (`files::copy_aside`);
+/// where that fails, nothing is written. What is lost comes back from the
+/// other devices' records, once the sharing is told to join it again
+/// (`share::mend_logs`, the one caller). How many lines it kept; none when it
+/// is whole, or is not there: nothing is written then, nor when it could not
+/// be read for a passing reason (a lock, a disk that does not answer), an error.
+pub fn mend_log(path: &Path) -> Result<Option<usize>, String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    crate::filelock::with_lock(path, || {
+        let kept = match log_read(path) {
+            Ok(Some(LogRead { text, damaged: Some(_) })) => text,
+            Ok(_) => return Ok(None),
             Err(e) if e.kind() == std::io::ErrorKind::InvalidData => String::new(),
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(e) => return Err(fail(e)),
         };
+        crate::files::copy_aside(path).map_err(fail)?;
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let fresh = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
-        crate::files::write_whole(path, &fresh, &kept).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::files::write_whole(path, &fresh, &kept).map_err(fail)?;
         Ok(Some(kept.lines().count()))
     })
 }
 
-/// Whether a log is there and is damaged: a line of it, or all of it. One that
-/// cannot be read for a passing reason is not.
+/// Whether a log is there and is damaged: some of its lines lost (`log_read`),
+/// or all of it. One that cannot be read for a passing reason is not.
 pub fn log_damaged(path: &Path) -> bool {
-    crate::files::read_to_string(path).is_err_and(|e| e.kind() == std::io::ErrorKind::InvalidData)
+    match log_read(path) {
+        Ok(read) => read.is_some_and(|read| read.damaged.is_some()),
+        Err(e) => e.kind() == std::io::ErrorKind::InvalidData,
+    }
+}
+
+/// Whether a damaged log still reads, as an earlier version of itself without
+/// its last lines (`log_read`): the store's check puts that version in its
+/// place, after which nothing says that lines are lost.
+pub fn log_behind(path: &Path) -> bool {
+    crate::files::read_to_string(path).is_ok() && log_damaged(path)
 }
 
 /// A device's own file in one of the calls' shared folders (`LOG`,

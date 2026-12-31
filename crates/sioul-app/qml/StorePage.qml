@@ -581,15 +581,16 @@ ColumnLayout {
         }
     }
 
-    // The check: every piece of every file opened; mended behind a confirmation.
+    // The check: every piece of every file opened; mended behind a confirmation. In clear, only
+    // while the rules' record lost lines (`mend`): the mending alone, there being no store to check.
     Section {
         objectName: "storeCheck"
-        visible: store.page.sealed === true
+        visible: store.page.sealed === true || store.page.mend === true
         Layout.fillWidth: true
         theme: store.theme
         title: store.sioul.text("store-check-title")
         sioul: store.sioul
-        notes: [{ text: store.sioul.text("store-check-help") }]
+        notes: [{ text: store.sioul.text(store.page.sealed === true ? "store-check-help" : "store-mend-help") }]
         body.spacing: 8
 
         Flow {
@@ -598,6 +599,7 @@ ColumnLayout {
 
             Button {
                 objectName: "storeCheckNow"
+                visible: store.page.sealed === true
                 enabled: !store.busy
                 text: store.sioul.text("store-check-now")
                 onClicked: {
@@ -609,7 +611,7 @@ ColumnLayout {
                 objectName: "storeCheckRepair"
                 enabled: !store.busy
                 text: store.sioul.text("store-check-repair")
-                onClicked: repairAsk.ask(store.sioul.text("store-check-repair-title"), store.sioul.text("store-check-repair-sentence"), store.sioul.text("store-check-repair-go"))
+                onClicked: repairAsk.ask(store.sioul.text("store-check-repair-title"), store.sioul.text(store.page.sealed === true ? "store-check-repair-sentence" : "store-mend-sentence"), store.sioul.text("store-check-repair-go"))
             }
         }
     }

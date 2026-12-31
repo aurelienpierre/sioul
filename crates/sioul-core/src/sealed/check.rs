@@ -66,8 +66,8 @@ fn below_root(folder: &str) -> &str {
 }
 
 impl Report {
-    /// These logs mended after the check that made this report
-    /// (`share::mend_logs`): counted whole, no longer lost, nor their lines.
+    /// These logs mended before or after the check that made this report
+    /// (`share::mend_logs_behind`, `share::mend_logs`): counted whole, no longer lost, nor their lines.
     pub fn logs_mended(&mut self, logs: &[std::path::PathBuf]) {
         for log in logs {
             let Some(name) = log.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
@@ -75,6 +75,7 @@ impl Report {
             folder.lost.retain(|lost| *lost != name);
             folder.lost_lines = 0;
             folder.whole = (folder.whole + 1).min(folder.files);
+            folder.mended.retain(|(mended, _)| *mended != name);
             folder.mended.push((name, MendedFrom::ItsLines));
         }
     }

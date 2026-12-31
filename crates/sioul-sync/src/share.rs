@@ -3015,7 +3015,7 @@ fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String,
     if lines {
         // A log of lines: its lines as this process last read them, while the
         // file is that one (`LINES`), else read now and kept.
-        let Some(lines) = lines_of(path, &meta, look.clock) else {
+        let Some(lines) = lines_of(path, &meta, look.clock, store.appended) else {
             found.unknown.insert(file.to_string());
             return;
         };
@@ -3063,13 +3063,16 @@ static LINES: std::sync::Mutex<Lines> = std::sync::Mutex::new(BTreeMap::new());
 
 /// A log's lines, as `entries_of` reads them: from `LINES` while the file is
 /// the one read there, else read now (`clock`: this computer's, milliseconds) and kept.
-fn lines_of(path: &Path, meta: &crate::files::Metadata, clock: i64) -> Option<std::sync::Arc<Vec<String>>> {
+/// One of the logs that grow (`appended`: `Store::appended`) is never read as an earlier
+/// version of itself (`files::read_current`): the last lines it lost would be taken for
+/// lines taken out, on every device.
+fn lines_of(path: &Path, meta: &crate::files::Metadata, clock: i64, appended: bool) -> Option<std::sync::Arc<Vec<String>>> {
     let stamp = file_stamp(path, meta);
     let settled = |read: i64| (stamp.modified.max(stamp.changed) / 1_000_000) as i64 + settling_ms() < read;
     if let Some((_, _, lines)) = keeping().then(|| LINES.lock().ok().and_then(|all| all.get(path).filter(|(was, read, _)| *was == stamp && settled(*read)).cloned())).flatten() {
         return Some(lines);
     }
-    let bytes = crate::files::read(path).ok()?;
+    let bytes = if appended { crate::files::read_current(path) } else { crate::files::read(path) }.ok()?;
     #[cfg(test)]
     LINES_READ.with(|n| n.set(n.get() + 1));
     // Not text (a list kept by another tool in another encoding): unknown, left as it is.
@@ -3742,10 +3745,13 @@ fn lines_to_append<'a>(store: &Store, path: &Path, changes: &[(&'a str, Option<&
         return Ok(None);
     }
     let known = match crate::files::metadata(path) {
-        Ok(meta) => match lines_of(path, &meta, clock_ms()) {
+        Ok(meta) => match lines_of(path, &meta, clock_ms(), true) {
             Some(lines) => lines,
             // It does not read: said as every file that does not.
-            None => return text_to_write(path).map(|_| None),
+            None => {
+                crate::files::read_current(path).map_err(|e| format!("share-unreadable:{}: {e}", path.display()))?;
+                return text_to_write(path).map(|_| None);
+            }
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::sync::Arc::default(),
         Err(e) => return Err(format!("share-unreadable:{}: {e}", path.display())),
@@ -9336,6 +9342,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.part == BOOKMARKS_PART && (!memory.bookmarks_open || bookmarks_in_clear(s)))
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
+    let acts_here = stores.iter().find(|s| s.name == RULES_ACTS).map(|s| s.path.clone());
     let stores: &[Store] = if stores.iter().any(left_out) {
         gated = stores.iter().filter(|s| !left_out(s)).cloned().collect();
         &gated
@@ -11431,10 +11438,12 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     }
     _stage = sioul_core::stages::enter("share: where it stands written: memory saved");
     memory.save(sharing.memory)?;
-    // The rules' record mended here joined again: what it lost is back, the rules act (`mend_logs`).
-    if let Some(acts) = stores.iter().find(|s| s.name == RULES_ACTS)
-        && !memory.rebuild.iter().chain(&memory.rejoin).any(|file| file.starts_with(RULES_ACTS))
-        && let Err(e) = sioul_core::wiring::acts::await_lines(&acts.path, false)
+    // The rules' record mended here (`mend_logs`): the rules act again once what it lost is back
+    // (`acts_back`), or when the record does not travel yet (`rules_shared`): nothing of it would come.
+    if let Some(acts) = acts_here
+        && sioul_core::wiring::acts::awaited(&acts)
+        && (!stores.iter().any(|s| s.name == RULES_ACTS) || acts_back(&memory, &acts))
+        && let Err(e) = sioul_core::wiring::acts::await_lines(&acts, false)
     {
         outcome.problems.push(e);
     }
@@ -13200,33 +13209,65 @@ fn rebuild_with<T>(memory: &Path, computer: &str, files: &[&str], rejoin: bool, 
     Ok(then())
 }
 
-/// The logs of `stores` that grow a line at a time (`Store::appended`) and do
-/// not read whole here, mended (`calls::mend_log`): each written again from
-/// its lines that open. While a line of one does not open, the sharing neither
-/// sends nor takes anything of it, and while the rules' acts do not read at
-/// all no rule acts; only this ends it. Under the exchanges' lock, the memory
-/// saved first with the log's entries forgotten, `rebuild` and `rejoin` set
-/// and left set (a crash between leaves a broken log, unknown to the sharing):
-/// at the next exchange the log joins as a store new here does, the devices'
-/// records first, which give back the lines lost and take out those taken out
-/// meanwhile, then only what the records lack goes out. Nothing of it is taken
-/// out elsewhere. Until that exchange ends, no rule acts (`acts::await_lines`,
-/// said first): the acts lost would be done again. No sharing: the log alone,
-/// what it lost staying lost. The logs mended, and what could not be.
-pub fn mend_logs(memory: &Path, here: &Here, stores: &[Store]) -> (Vec<PathBuf>, Vec<String>) {
+/// Whether what the rules' record mended here lost is back, as this exchange
+/// leaves it: nothing of it is still to be read from the records, nor waits
+/// to be written here (a full disk; a format this device does not take yet),
+/// and every log of it reads whole.
+fn acts_back(memory: &Memory, acts: &Path) -> bool {
+    let of_acts = |key: &String| key.starts_with(RULES_ACTS);
+    !memory.rebuild.iter().chain(&memory.rejoin).chain(memory.pending.keys()).chain(memory.waiting.keys()).any(of_acts) && sioul_core::wiring::acts::Acts::read(acts).unread.is_empty()
+}
+
+/// The logs of `stores` that grow a line at a time (`Store::appended`) and
+/// lost lines here (`calls::log_damaged`), mended (`calls::mend_log`): each
+/// written again from its lines that open. While a line of one does not open,
+/// the sharing neither sends nor takes anything of it, and while one of the
+/// rules' acts' is so no rule acts; only this ends it. Under the exchanges'
+/// lock, the memory saved first with the log's entries forgotten, `rebuild`
+/// and `rejoin` set and left set (a crash between leaves a broken log, unknown
+/// to the sharing): at the next exchange the log joins as a store new here
+/// does, the devices' records first, which give back the lines lost and take
+/// out those taken out meanwhile, then only what the records lack goes out.
+/// Nothing of it is taken out elsewhere. Until its lines are back, no rule
+/// acts (`acts::await_lines`, said first; ended by `acts_back`): the acts lost
+/// would be done again. No sharing, or a sharing without the settings' part
+/// (`shares`: whether this device shares a part): nothing would bring the
+/// rules' lines back, so none is awaited, here nor from an earlier mending,
+/// and what is lost stays lost. The logs mended, and what could not be.
+pub fn mend_logs(memory: &Path, here: &Here, stores: &[Store], shares: &dyn Fn(&str) -> bool) -> (Vec<PathBuf>, Vec<String>) {
+    mend_logs_that(memory, here, stores, shares, &sioul_core::calls::log_damaged)
+}
+
+/// `mend_logs`, for the damaged logs that still read as an earlier version of
+/// themselves (`calls::log_behind`: sealed whole by an earlier Sioul). Called
+/// before the store's check mends: the check puts that version in the log's
+/// place, after which the sharing would take the lines lost for lines taken out.
+pub fn mend_logs_behind(memory: &Path, here: &Here, stores: &[Store], shares: &dyn Fn(&str) -> bool) -> (Vec<PathBuf>, Vec<String>) {
+    mend_logs_that(memory, here, stores, shares, &sioul_core::calls::log_behind)
+}
+
+fn mend_logs_that(memory: &Path, here: &Here, stores: &[Store], shares: &dyn Fn(&str) -> bool, damaged_so: &dyn Fn(&Path) -> bool) -> (Vec<PathBuf>, Vec<String>) {
     let mut damaged: Vec<(String, PathBuf)> = Vec::new();
     for store in stores.iter().filter(|s| s.appended) {
         let Ok(entries) = crate::files::read_dir(&store.path) else { continue };
         for path in entries.filter_map(Result::ok).map(|e| e.path()) {
-            if path.extension().is_some_and(|e| e == "jsonl") && path.present_file() && sioul_core::calls::log_damaged(&path) {
+            if path.extension().is_some_and(|e| e == "jsonl") && path.present_file() && damaged_so(&path) {
                 damaged.push((format!("{}{}", store.name, path.file_name().unwrap_or_default().to_string_lossy()), path));
             }
         }
     }
-    if damaged.is_empty() {
-        return (Vec::new(), Vec::new());
-    }
     let shared = here.folder_path().is_some();
+    let mut problems = Vec::new();
+    // Nothing brings the rules' lines back here: none awaited.
+    let acts = stores.iter().find(|s| s.name == RULES_ACTS);
+    if let Some(acts) = acts.filter(|acts| !(shared && shares(acts.part)))
+        && let Err(e) = sioul_core::wiring::acts::await_lines(&acts.path, false)
+    {
+        problems.push(e);
+    }
+    if damaged.is_empty() {
+        return (Vec::new(), problems);
+    }
     let _running = if shared {
         match exchange_lock(memory, true) {
             Ok(held) => held,
@@ -13235,9 +13276,9 @@ pub fn mend_logs(memory: &Path, here: &Here, stores: &[Store]) -> (Vec<PathBuf>,
     } else {
         None
     };
-    let (mut mended, mut problems) = (Vec::new(), Vec::new());
+    let mut mended = Vec::new();
     if shared {
-        if let Some(acts) = stores.iter().find(|s| s.name == RULES_ACTS && damaged.iter().any(|(file, _)| file.starts_with(RULES_ACTS)))
+        if let Some(acts) = acts.filter(|acts| shares(acts.part) && damaged.iter().any(|(file, _)| file.starts_with(RULES_ACTS)))
             && let Err(e) = sioul_core::wiring::acts::await_lines(&acts.path, true)
         {
             return (Vec::new(), vec![e]);
