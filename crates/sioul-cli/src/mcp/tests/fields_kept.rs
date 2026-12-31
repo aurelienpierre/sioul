@@ -1217,7 +1217,7 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     } else {
         let bag = read().data["rotations"][0]["bag"].clone();
         assert_eq!((bag["on"].as_bool(), &bag["items"]), (Some(true), &json!(["Zz kits", "Zz flute"])));
-        let config = sioul_core::config::Config::load().unwrap_or_default();
+        let config = sioul_core::config::Config::load(&home.config).unwrap_or_default();
         let rules = sioul_core::wiring::store::Rules::load_for(&sioul_core::wiring::store::path(), &config).unwrap();
         assert!(rules.running().any(|r| r.id == sioul_core::bag::rule_id(&id)), "said on: it runs");
         update(json!({ "rotation": id, "fields": { "bag": { "on": false } } })).unwrap();
