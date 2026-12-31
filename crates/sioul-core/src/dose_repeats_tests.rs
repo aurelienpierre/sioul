@@ -218,4 +218,19 @@ fn a_take_its_meal_moved_later_keeps_its_repeats() {
     state.reminded.insert(key.clone(), stamp(12, 12, 30));
     let look = of_key(&key, &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap();
     assert_eq!((look.first, look.every, look.decision), (Some(stamp(12, 12, 30)), 15, Decision::Repeat));
+    // The list a phone keeps its alarms by: the dose, now due at 13:15, is in the one that
+    // takes doses due later, with `of_key`'s own decision, and not in the minute's list.
+    let records = DoseRecords::default();
+    let open_ones = reminded_open_around(&health, &state, &records, None, &Repeats::default(), &now);
+    assert_eq!(open_ones.iter().map(|l| (l.dose.key.as_str(), l.dose.at.timestamp().as_second(), l.decision)).collect::<Vec<_>>(), [(key.as_str(), stamp(12, 13, 15), Decision::Repeat)]);
+    assert!(reminded_around(&health, &state, &records, None, &Repeats::default(), &now).is_empty(), "due later: not in the minute's list");
+    // A dose not reminded is in neither, due or not; one that fell due is in both.
+    let mut two = health.clone();
+    two.medicines.push(medicine("corvan", "1 tablet", &["12:10", "20:00"]));
+    assert_eq!(reminded_open_around(&two, &state, &records, None, &Repeats::default(), &now).len(), 1);
+    let mut both = state.clone();
+    both.reminded.insert(format!("corvan@{}", stamp(12, 12, 10)), stamp(12, 12, 11));
+    let keys = |looks: Vec<Look>| looks.into_iter().map(|l| l.dose.medicine).collect::<Vec<_>>();
+    assert_eq!(keys(reminded_open_around(&two, &both, &records, None, &Repeats::default(), &now)), ["corvan", "thyrolan"]);
+    assert_eq!(keys(reminded_around(&two, &both, &records, None, &Repeats::default(), &now)), ["corvan"]);
 }

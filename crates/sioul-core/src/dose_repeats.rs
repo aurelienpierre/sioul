@@ -151,7 +151,7 @@ pub fn first_shown(key: &str, state: &HealthState, reminders: Option<&DoseRemind
     reminders.and_then(|all| all.dose.get(key)).and_then(|devices| devices.values().map(|tried| tried.shown).filter(|shown| *shown > 0).min())
 }
 
-/// One dose and what to do about it now (`of_key`, `reminded_around`).
+/// One dose and what to do about it now (`of_key`, `reminded_around`, `reminded_open_around`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Look {
     pub dose: Dose,
@@ -198,6 +198,22 @@ pub fn reminded_around(health: &Health, state: &HealthState, records: &DoseRecor
     let all = around(health, now);
     let stamp = now.timestamp().as_second();
     all.iter().filter(|d| d.at.timestamp().as_second() <= stamp).map(|d| look(d.clone(), &all, state, records, reminders, memory, health, stamp)).filter(|l| l.first.is_some()).collect()
+}
+
+/// `reminded_around` without its "already due" filter: every dose whose
+/// first reminder is known shown, those that fell due as there and those
+/// reminded and due later too (within the next day and a half and twelve
+/// hours: a take whose meal was moved later after its reminder, or one
+/// another device reminded before it heard of the move), each with its
+/// decision at `now`. What a phone lists to keep its alarms: a dose left out
+/// of that list has its alarm cancelled, so one reminded and due later must
+/// be in it. A dose due later still follows its repeats from the first
+/// reminder (`decide` counts the slots from `first`, not from `due`), as
+/// `of_key` says of it.
+pub fn reminded_open_around(health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, now: &Zoned) -> Vec<Look> {
+    let all = around(health, now);
+    let stamp = now.timestamp().as_second();
+    all.iter().map(|d| look(d.clone(), &all, state, records, reminders, memory, health, stamp)).filter(|l| l.first.is_some()).collect()
 }
 
 /// A repeat's body: « 08:00 · reminded at 08:00, not marked yet. » where
