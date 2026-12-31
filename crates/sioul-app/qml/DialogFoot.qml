@@ -100,7 +100,15 @@ Pane {
         onActivated: {
             // A word a dead key or a phone's keyboard still holds is in its field first.
             Qt.inputMethod.commit()
-            foot.accepted()
+            // A number box or a line read at the end of its typing ends it as it loses the keyboard,
+            // as under a click on the button; what it says may stop the action.
+            const field = foot.Window.activeFocusItem
+            mainButton.forceActiveFocus()
+            if (foot.mainEnabled)
+                foot.accepted()
+            // The dialog still open, for what it says is wrong: the typing goes on where it was.
+            if (field && mainButton.visible && mainButton.activeFocus)
+                field.forceActiveFocus()
         }
     }
 

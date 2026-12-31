@@ -20,10 +20,10 @@
 //! else waiting for the server's go-ahead before each.
 
 use crate::{SyncError, said};
+use crate::asked;
 use crate::imap::{self, COMMAND, Imap, Server};
 use crate::mailbox;
 use async_imap::imap_proto::{BodyStructure, MailboxDatum, Response, Status};
-use futures_util::StreamExt;
 use sioul_core::card::ImapOrigin;
 use sioul_core::config::Account;
 use sioul_core::folders::Folder;
@@ -128,7 +128,7 @@ fn part_name(disposition: Option<&[(std::borrow::Cow<'_, str>, std::borrow::Cow<
 /// A message's attachments as its BODYSTRUCTURE describes them, their names
 /// and types: the parts that have a name, the message's own protection left out (as `Card`
 /// counts them).
-fn parts_of(structure: &BodyStructure<'_>, out: &mut Vec<(String, String)>) {
+pub(crate) fn parts_of(structure: &BodyStructure<'_>, out: &mut Vec<(String, String)>) {
     let (common, children): (&async_imap::imap_proto::BodyContentCommon<'_>, &[BodyStructure<'_>]) = match structure {
         BodyStructure::Multipart { common, bodies, .. } => (common, bodies.as_slice()),
         BodyStructure::Basic { common, .. } | BodyStructure::Text { common, .. } | BodyStructure::Message { common, .. } => (common, &[]),
@@ -203,18 +203,12 @@ async fn search_in(session: &mut Imap, account: &Account, search: &Search, folde
         outcome.more += beyond;
         for batch in uids.chunks(BATCH) {
             let set = mailbox::ranges(&batch.iter().copied().collect::<BTreeSet<u32>>());
-            let mut fetches = imap::within(COMMAND, session.uid_fetch(&set, "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODYSTRUCTURE)")).await?.map_err(imap::server)?;
-            while let Some(fetch) = fetches.next().await {
-                let fetch = fetch.map_err(imap::server)?;
-                let (Some(uid), Some(header)) = (fetch.uid, fetch.header()) else { continue };
-                let parts = fetch.bodystructure().map(|structure| {
-                    let mut parts = Vec::new();
-                    parts_of(structure, &mut parts);
-                    parts
-                });
+            let mut fetches = asked::fetch(session, &set, "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODYSTRUCTURE)");
+            while let Some(fetch) = fetches.next().await? {
+                let (Some(uid), Some(header)) = (fetch.uid, fetch.header.as_deref()) else { continue };
                 let flags = crate::fetch::maildir_flags(fetch.flags());
-                let received = fetch.internal_date().map(|d| d.timestamp());
-                let Some(found) = Found::new(&account.id, folder, ImapOrigin { validity, uid }, flags, u64::from(fetch.size.unwrap_or(0)), received, header, parts) else { continue };
+                let received = fetch.received;
+                let Some(found) = Found::new(&account.id, folder, ImapOrigin { validity, uid }, flags, u64::from(fetch.size.unwrap_or(0)), received, header, fetch.parts.clone()) else { continue };
                 // What the server cannot say exactly (a name whole, an attachment's
                 // name or kind, who the sender is to you) is checked here; its text, the server matched.
                 if found.matches(search, senders) {
@@ -311,17 +305,16 @@ async fn with_message_id_in(session: &mut Imap, id: &str, folders: &[Folder]) ->
         if uids.is_empty() {
             continue;
         }
-        let mut fetches = imap::within(COMMAND, session.uid_fetch(mailbox::ranges(&uids), "(UID INTERNALDATE BODY.PEEK[HEADER])")).await?.map_err(imap::server)?;
-        while let Some(fetch) = fetches.next().await {
-            let fetch = fetch.map_err(imap::server)?;
-            let (Some(uid), Some(header)) = (fetch.uid, fetch.header()) else { continue };
+        let mut fetches = asked::fetch(session, &mailbox::ranges(&uids), "(UID INTERNALDATE BODY.PEEK[HEADER])");
+        while let Some(fetch) = fetches.next().await? {
+            let (Some(uid), Some(header)) = (fetch.uid, fetch.header.as_deref()) else { continue };
             let Some(card) = sioul_core::card::Card::from_bytes(header) else { continue };
             out.push(ServerCopy {
                 folder: folder.clone(),
                 origin: ImapOrigin { validity, uid },
                 message_id: card.message_id.unwrap_or_default(),
                 sender: card.from_address.unwrap_or_default(),
-                arrived: fetch.internal_date().map_or(0, |d| d.timestamp()),
+                arrived: fetch.received.unwrap_or(0),
                 date: card.date,
                 subject: card.subject,
             });

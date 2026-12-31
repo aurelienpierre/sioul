@@ -40,8 +40,8 @@ Item {
         property int tickets: 0
         property string language: "en"
         readonly property var words: ({
-            "en": { "bookmarks-capture-page": "Capture this page", "bookmarks-capture-list": "Capture the whole list", "bookmarks-capture-whole-site": "Capture the whole website", "bookmarks-capture-into": "Kept in", "bookmarks-capture-running": "Page", "bookmarks-capture-challenge": "The site checks that a person is here. Do what the page asks; the capture goes on by itself.", "bookmarks-capture-limit": "pages kept. Go on, or stop here.", "bookmarks-capture-go-on": "Go on for 200 more", "bookmarks-capture-stop": "Stop", "bookmarks-capture-ended": "pages kept in", "bookmarks-read": "Read", "bookmarks-capture-signed": "Made with your sign-in to" },
-            "fr": { "bookmarks-capture-page": "Capturer cette page", "bookmarks-capture-list": "Capturer toute la liste", "bookmarks-capture-whole-site": "Capturer tout le site", "bookmarks-capture-into": "Gardée dans", "bookmarks-capture-running": "Page", "bookmarks-capture-challenge": "Le site vérifie qu’une personne est là. Faites ce que la page demande ; la capture reprend d’elle-même.", "bookmarks-capture-limit": "pages gardées. Continuez, ou arrêtez ici.", "bookmarks-capture-go-on": "Continuer pour 200 de plus", "bookmarks-capture-stop": "Arrêter", "bookmarks-capture-ended": "pages gardées dans", "bookmarks-read": "Lire", "bookmarks-capture-signed": "Faite avec votre connexion à" }
+            "en": { "bookmarks-capture-page": "Capture this page", "bookmarks-capture-list": "Capture the whole list", "bookmarks-capture-whole-site": "Capture the whole website", "bookmarks-capture-into": "Kept in", "bookmarks-capture-running": "Page", "bookmarks-capture-challenge": "The site checks that a person is here. Do what the page asks; the capture goes on by itself.", "bookmarks-capture-limit": "pages kept. Go on, or stop here.", "bookmarks-capture-go-on": "Go on for 200 more", "bookmarks-capture-stop": "Stop", "bookmarks-capture-ended": "pages kept in", "bookmarks-read": "Read", "bookmarks-capture-signed": "Made with your sign-in to", "bookmarks-capture-left": "Go on from page" },
+            "fr": { "bookmarks-capture-page": "Capturer cette page", "bookmarks-capture-list": "Capturer toute la liste", "bookmarks-capture-whole-site": "Capturer tout le site", "bookmarks-capture-into": "Gardée dans", "bookmarks-capture-running": "Page", "bookmarks-capture-challenge": "Le site vérifie qu’une personne est là. Faites ce que la page demande ; la capture reprend d’elle-même.", "bookmarks-capture-limit": "pages gardées. Continuez, ou arrêtez ici.", "bookmarks-capture-go-on": "Continuer pour 200 de plus", "bookmarks-capture-stop": "Arrêter", "bookmarks-capture-ended": "pages gardées dans", "bookmarks-read": "Lire", "bookmarks-capture-signed": "Faite avec votre connexion à", "bookmarks-capture-left": "Reprendre à la page" }
         })
         property int last: 4
         property int walled: 3
@@ -71,6 +71,10 @@ Item {
             let answer = ""
             if (action === "capture-start")
                 answer = mock.captureStart(a.bookmark, a.how, a.address)
+            else if (action === "capture-left")
+                answer = JSON.stringify(mock.left)
+            else if (action === "capture-resume")
+                answer = mock.captureResume(a.bookmark, a.capture)
             else if (action === "capture-page")
                 answer = mock.capturePage(a.run, a.path, a.shown)
             else if (action === "capture-skip")
@@ -87,6 +91,21 @@ Item {
             return ticket
         }
         property var dropped: []
+        // The last capture stopped before its end ({capture, page}); {} when none is.
+        property var left: ({})
+        // Why it can't be taken up again; and whether no page of it is left.
+        property string refusal: ""
+        property bool nothingLeft: false
+        function captureResume(bookmark, id) {
+            mock.calls = mock.calls.concat(["resume " + id])
+            if (mock.refusal !== "")
+                return JSON.stringify({ run: "", problem: mock.refusal })
+            mock.kept = mock.left.page - 1
+            mock.how = "follow"
+            if (mock.nothingLeft)
+                return JSON.stringify(mock.ended("end"))
+            return JSON.stringify({ run: bookmark + "/" + id, problem: "", how: "follow", pages: mock.kept, next: "https://list.example/?page=" + mock.left.page, address: "https://list.example/" })
+        }
         function captureHold() {
             return "/stand-in/captures"
         }
@@ -208,6 +227,9 @@ Item {
             mock.passed = false
             mock.limit = 200
             mock.signed = false
+            mock.left = {}
+            mock.refusal = ""
+            mock.nothingLeft = false
             mock.walled = 3
             view.broken = []
             view.hanging = []
@@ -306,6 +328,67 @@ Item {
             tryCompare(bar, "phase", "ended")
             compare(mock.calls, ["page 3", "page 4"])
             compare(mock.kept, 4)
+        }
+
+        // The last capture, stopped before its end, goes on from its next page: the same capture,
+        // its pages counted on, the page shown not kept a second time.
+        function test_a_stopped_capture_goes_on() {
+            mock.walled = 99
+            for (const language of ["en", "fr"]) {
+                init()
+                mock.walled = 99
+                mock.language = language
+                verify(!shown("captureLeft"))
+                mock.left = { capture: "20261203-194012", page: 3 }
+                bar.reset()
+                tryVerify(() => shown("captureLeft"))
+                compare(find("captureLeft").text, mock.words[language]["bookmarks-capture-left"] + " 3")
+            }
+            find("captureLeft").clicked()
+            tryCompare(bar, "phase", "running")
+            compare(bar.pages, 2)
+            verify(!shown("captureLeft"))
+            mock.left = {}
+            tryCompare(bar, "phase", "ended")
+            compare(mock.calls, ["resume 20261203-194012", "page 3", "page 4"])
+            compare(view.loads, ["https://list.example/?page=3", "https://list.example/?page=4"])
+            compare(bar.end.pages, 4)
+            verify(!shown("captureLeft"))
+        }
+
+        // The page shown is the next one already: saved as it is, no load waited for.
+        function test_a_stopped_capture_goes_on_from_the_page_shown() {
+            mock.walled = 99
+            view.url = "https://list.example/?page=4"
+            loadTimer.stop()
+            view.loads = []
+            mock.left = { capture: "20261203-194012", page: 4 }
+            bar.reset()
+            tryVerify(() => shown("captureLeft"))
+            find("captureLeft").clicked()
+            tryCompare(bar, "phase", "ended")
+            compare(mock.calls, ["resume 20261203-194012", "page 4"])
+            compare(view.loads, [])
+        }
+
+        // No page left: said as an end. Refused: said, and the bar is at rest.
+        function test_a_stopped_capture_with_nothing_left_or_refused() {
+            mock.left = { capture: "20261203-194012", page: 3 }
+            mock.nothingLeft = true
+            bar.reset()
+            tryVerify(() => shown("captureLeft"))
+            find("captureLeft").clicked()
+            tryCompare(bar, "phase", "ended")
+            compare(bar.end.pages, 2)
+            init()
+            mock.left = { capture: "20261203-194012", page: 3 }
+            mock.refusal = "The files are closed."
+            bar.reset()
+            tryVerify(() => shown("captureLeft"))
+            find("captureLeft").clicked()
+            tryCompare(bar, "problem", "The files are closed.")
+            compare(bar.phase, "rest")
+            verify(shown("captureOne"))
         }
 
         function test_the_limit_goes_on() {

@@ -111,7 +111,7 @@ Item {
     // words in the box keep it, typed or not (an agent's draft taken in is no longer kept
     // anywhere else, `useDraft`), and files being made fit; what is attached goes as the page
     // hides, `onVisibleChanged`.
-    readonly property bool keepMade: draft.text !== "" || page.attaching || page.writing > 0 || Object.keys(page.unsent).length > 0
+    readonly property bool keepMade: draft.text !== "" || page.attaching || page.writing > 0 || Object.keys(page.unsent).length > 0 || Object.keys(page.unsentFiles).length > 0
     function keptState() {
         return { open: page.openId, list: listScroll.place() }
     }
@@ -166,6 +166,10 @@ Item {
     property int writing: 0
     property string sendingTo: ""
     property var unsent: ({})
+    // The files of a message your phone refused, by the conversation left before its answer.
+    property var unsentFiles: ({})
+    // The words on their way to your phone (`sendingTo`).
+    property string sendingWords: ""
 
     function actOff(verb, args, then) {
         if (!page.sioul)
@@ -325,18 +329,29 @@ Item {
     // sheet (window.openTexts). Its newest text in view.
     // At one of its texts, by its address, when `text` names one (a text's card's "Open the conversation").
     function select(id, text) {
+        let files = []
         if (id !== page.openId) {
+            page.setAside()
             page.said = ""
             page.talkText = ""
             page.atEnd = true
             page.clearAttached(true)
             const waiting = Object.assign({}, page.unsent)
-            draft.text = waiting[id] || ""
-            delete waiting[id]
+            // The words on their way are in its box until their answer.
+            draft.text = page.sendingTo === id ? page.sendingWords : waiting[id] || ""
+            if (page.sendingTo !== id)
+                delete waiting[id]
             page.unsent = waiting
+            const attachments = Object.assign({}, page.unsentFiles)
+            files = page.sendingTo === id ? [] : attachments[id] || []
+            if (page.sendingTo !== id)
+                delete attachments[id]
+            page.unsentFiles = attachments
         }
         page.openId = id
         page.reload()
+        if (files.length > 0)
+            page.makeAttached(files)
         list.currentIndex = listPlace.rows.findIndex(r => r.id === id)
         if (text)
             Qt.callLater(() => page.showText(text))
@@ -351,8 +366,19 @@ Item {
         thread.positionViewAtIndex(i, ListView.Center)
     }
 
+    // The words typed in the conversation open, kept for its return; what is on its
+    // way waits for its answer instead (`send`).
+    function setAside() {
+        if (page.openId === "" || page.sendingTo === page.openId)
+            return
+        if (draft.text.trim() !== "")
+            page.unsent = Object.assign({}, page.unsent, { [page.openId]: draft.text })
+    }
+
     // Back to the list alone.
     function close() {
+        page.setAside()
+        draft.text = ""
         page.openId = ""
         page.talkText = ""
         page.said = ""
@@ -435,10 +461,13 @@ Item {
         const id = page.openId
         const words = draft.text
         const multimedia = page.attached.length > 0
+        const sources = page.attachSources
         page.said = ""
         page.sendingTo = id
+        page.sendingWords = words
         const then = answer => {
             page.sendingTo = ""
+            page.sendingWords = ""
             const here = page.openId === id
             if (here)
                 page.said = answer.said || ""
@@ -451,6 +480,11 @@ Item {
                 page.count()
             } else if (!answer.shared && !here) {
                 page.giveBack(id, words)
+                if (sources.length > 0)
+                    page.unsentFiles = Object.assign({}, page.unsentFiles, { [id]: sources })
+            } else if (!answer.shared && sources.length > 0 && page.attachSources.length === 0) {
+                // Left and come back meanwhile: its files with it again.
+                page.makeAttached(sources)
             }
             page.reload()
             if (here)
@@ -489,8 +523,10 @@ Item {
         }
         const id = page.openId
         page.actOff("draft-use", { id: waiting[index].id }, answer => {
+            // After the words typed already, which stay.
+            const typed = page.openId === id ? draft.text : page.unsent[id] || ""
             if (answer.body)
-                page.giveBack(id, answer.body)
+                page.giveBack(id, typed.trim() === "" ? answer.body : typed + "\n" + answer.body)
             page.reload()
         })
     }

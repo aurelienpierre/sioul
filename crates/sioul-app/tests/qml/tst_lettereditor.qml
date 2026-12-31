@@ -33,6 +33,7 @@ Item {
         // What the editor asked, in order.
         property var composed: []
         property var saved: []
+        property string refusal: ""
         property var marked: []
         property int previews: 0
         property string state: "draft"
@@ -123,6 +124,8 @@ Item {
         }
         function letterSave(id, source, folder) {
             mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
+            if (mock.refusal !== "")
+                return JSON.stringify({ id: id, pdf: "", error: mock.refusal })
             return JSON.stringify({ id: id === "" ? "2026-12-12-0000abcd" : id, pdf: "", error: "" })
         }
         function letterMarkSent(id, day, how, tracking) {
@@ -212,6 +215,7 @@ Item {
         }
 
         function cleanup() {
+            mock.refusal = ""
             editor.close()
             tryVerify(() => !editor.opened)
         }
@@ -549,6 +553,53 @@ Item {
             const row = findChild(editor.contentItem, "letterAttachment_0")
             verify(findChild(row, "letterAttachmentTurn").visible && !findChild(row, "letterAttachmentPages").visible)
             compare(findChild(row, "letterAttachmentRemove").Accessible.description, "letter-editor-attachment-remove-about")
+        }
+
+        // A letter that cannot be written never closes with its words: it comes back with why, and
+        // closes without being saved only when asked.
+        function test_a_letter_refused_stays_open_with_its_words() {
+            editor.newLetter({ to_name: "Caisse" }, "", "")
+            tryVerify(() => editor.opened)
+            editor.setField("subject", "Ten minutes of writing")
+            mock.refusal = "The disk is full."
+            findChild(editor.header, "letterClose").clicked()
+            tryVerify(() => editor.opened && editor.unwritten)
+            compare([editor.problem, editor.fields.subject, editor.dirty], ["The disk is full.", "Ten minutes of writing", true])
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => mock.saved.length === 2)
+            tryVerify(() => editor.opened)
+            const unsaved = findChild(editor.header, "letterCloseUnsaved")
+            verify(unsaved.visible)
+            // The disk has room again: closing writes it.
+            mock.refusal = ""
+            findChild(editor.header, "letterClose").clicked()
+            tryVerify(() => !editor.visible)
+            compare(mock.saved.length, 3)
+            wait(50)
+            verify(!editor.visible)
+            editor.newLetter({}, "", "")
+            tryVerify(() => editor.opened)
+            verify(!unsaved.visible, "another letter")
+            mock.refusal = "The disk is full."
+            editor.close()
+            tryVerify(() => editor.opened && unsaved.visible)
+            unsaved.clicked()
+            tryVerify(() => !editor.visible)
+            wait(50)
+            verify(!editor.visible, "closed for good")
+            compare(mock.saved.length, 4)
+        }
+
+        // By itself, a refusal is not said while one types.
+        function test_a_letter_written_by_itself_says_no_refusal() {
+            editor.newLetter({}, "", "")
+            tryVerify(() => editor.opened)
+            mock.refusal = "line 3"
+            verify(!editor.save(true))
+            compare([editor.problem, editor.dirty], ["", true])
+            mock.refusal = ""
+            verify(editor.save(true))
+            verify(!editor.dirty)
         }
 
         // Written again from a letter with attachments: the copy gets copies of its own.

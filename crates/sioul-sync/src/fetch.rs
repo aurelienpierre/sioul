@@ -16,13 +16,15 @@
 //! within seconds of reaching your provider.
 
 use crate::SyncError;
+use crate::asked;
 use crate::imap::{self, COMMAND, Imap, Server};
 use crate::lastlook::{Looks, Opened};
 use crate::mailbox;
 use crate::verify::Verifier;
 use sioul_core::folders::{self, Folder, Role};
 use async_imap::types::Flag;
-use futures_util::StreamExt;
+use async_imap::Session;
+use tokio::io::{AsyncRead, AsyncWrite};
 use serde::{Deserialize, Serialize};
 use sioul_core::card::ImapOrigin;
 use sioul_core::config::{Account, DEFAULT_SYNC_DAYS, state_dir};
@@ -59,7 +61,7 @@ const INBOX: &str = "INBOX";
 const BATCH: usize = 50;
 /// Older messages fetched per round, so new mail never waits long behind them.
 const OLDER_PER_ROUND: usize = 300;
-const FETCH: Duration = Duration::from_secs(180);
+pub(crate) const FETCH: Duration = Duration::from_secs(180);
 /// IDLE is renewed this often: RFC 2177 asks for less than 29 minutes, and a
 /// connection that died silently is noticed sooner.
 const IDLE: Duration = Duration::from_secs(5 * 60);
@@ -410,11 +412,25 @@ async fn drafts_round(server: &Server, password: &str, account: &Account, say: b
 /// Lists the folders, keeps the list, and fetches every folder but the inbox;
 /// returns the files written, and whether older mail waits for room.
 async fn other_folders(session: &mut Imap, account: &Account) -> Result<(Vec<PathBuf>, bool), SyncError> {
-    let list = mailbox::save_marked(account, mailbox::list(session).await?)?;
+    let list = match mailbox::list(session).await {
+        // Refused: the list kept here stays, and the next round asks again.
+        Err(SyncError::Server(_)) => {
+            eprintln!("mail: a server refused to list its folders: asked again at the next round");
+            return Ok((Vec::new(), false));
+        }
+        list => mailbox::save_marked(account, list?)?,
+    };
     let list = mailbox::standard_folders(session, account, list).await?;
     let (mut written, mut held_back) = (Vec::new(), false);
     for folder in list.iter().filter(|f| f.role != Role::Inbox && mailbox::fetched(f, &list, account)) {
-        let report = fetch_folder(session, account, folder, true).await?;
+        let report = match fetch_folder(session, account, folder, true).await {
+            // One folder refused holds back no other, unless the server is too busy for any.
+            Err(SyncError::Server(why)) if !crate::imap::busy(&why) => {
+                eprintln!("mail: a server refused a folder: asked for again at the next round");
+                continue;
+            }
+            report => report?,
+        };
         written.extend(report.new.into_iter().chain(report.elsewhere));
         held_back |= report.held_back;
     }
@@ -580,7 +596,10 @@ async fn fetch_new(session: &mut Imap, account: &Account) -> Result<Report, Sync
 /// back what changed there on the server and older mail. One fetch at a time
 /// per account, across processes too (the window and `sioul sync`):
 /// otherwise both would see the same new UIDs and write each message twice.
-async fn fetch_folder(session: &mut Imap, account: &Account, folder: &Folder, full: bool) -> Result<Report, SyncError> {
+async fn fetch_folder<T>(session: &mut Session<T>, account: &Account, folder: &Folder, full: bool) -> Result<Report, SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let state_path = state_dir().join("sync").join(format!("{}.toml", account.id));
     let _lock = lock(&state_path.with_extension("lock"))?;
     let inbox = imap::within(COMMAND, session.examine(&folder.name)).await?.map_err(imap::server)?;
@@ -605,28 +624,48 @@ async fn fetch_folder(session: &mut Imap, account: &Account, folder: &Folder, fu
         Some(_) => format!("UID {}:*", last_uid.saturating_add(1)),
         None => format!("SINCE {}", imap_date(first_window(account))),
     };
-    let found = imap::within(COMMAND, session.uid_search(&query)).await?.map_err(imap::server)?;
+    let found = asked::search(session, &query).await?;
     let root = account.maildir_path().join(&folder.local);
-    let (uids, mut newest) = to_fetch(found, last_uid, &root, validity);
+    state.stopped.retain(|s| s.folder != key || (s.validity == validity && (s.uid <= last_uid || found.contains(&s.uid))));
+    let (mut uids, mut newest) = to_fetch(found, last_uid, &root, validity);
+    // The first message the server did not give: asked again at a later pass, so never passed.
+    let mut missing: Option<u32> = None;
+    let now = jiff::Timestamp::now().as_second();
+    state.rest(key, validity, &mut uids, &mut missing, now);
+    // The last UID to keep: below every message not here yet, `next` included.
+    let up_to = |newest: u32, missing: Option<u32>, next: Option<u32>| missing.into_iter().chain(next).min().map_or(newest, |first| newest.min(first.saturating_sub(1))).max(last_uid);
     let mut report = Report { account: account.id.clone(), new: Vec::new(), first: known.is_none(), inbox: inbox.exists, elsewhere: Vec::new(), held_back: false, drafts_refused: Vec::new() };
     // Without DNS (offline), mail is stored unchecked; a later pass checks it.
     let verifier = if uids.is_empty() { None } else { Verifier::new() };
-    for batch in uids.chunks(BATCH) {
-        let set = batch.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-        let arrived = imap::within(FETCH, fetch_batch(session, &set)).await??;
+    let mut batches = uids.chunks(BATCH).peekable();
+    while let Some(batch) = batches.next() {
+        let mut arrived = Vec::new();
+        let end = fetch_all(session, batch, &mut arrived, &mut missing).await;
         // Every message the server gave counts as fetched, Sioul's own draft copies too, which are never stored.
-        let given: Vec<u32> = arrived.iter().map(|m| m.uid).collect();
+        let given: BTreeSet<u32> = arrived.iter().map(|m| m.uid).collect();
         let written = store_checked(arrived, validity, &root, verifier.as_ref(), drafts_of(account, folder)).await?;
-        newest = given.into_iter().fold(newest, u32::max);
+        newest = given.iter().copied().fold(newest, u32::max);
         report.new.extend(written.into_iter().map(|(_, path)| path));
+        // Stopped in the middle: what came is kept, and the rest asked for again.
+        let cut = if end.is_err() { batch.iter().copied().find(|uid| !given.contains(uid)) } else { None };
+        state.stopped_at(key, validity, &given, cut.filter(|_| matches!(end, Err(SyncError::Network(_)))), now);
         let reached = known.map_or_else(|| Reach::first(account), |k| k.reach());
-        state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: newest, since: reached.since, everything: reached.everything });
+        let last = up_to(newest, missing, cut.into_iter().chain(batches.peek().and_then(|b| b.first().copied())).min());
+        state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: last, since: reached.since, everything: reached.everything, sure: reached.sure });
         state.save(&state_path)?;
+        end?;
     }
-    if uids.is_empty() && newest > last_uid {
+    if uids.is_empty() && up_to(newest, missing, None) > last_uid {
         // Here already, from a sync stopped before it could say so.
         let reached = known.map_or_else(|| Reach::first(account), |k| k.reach());
-        state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: newest, since: reached.since, everything: reached.everything });
+        state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: up_to(newest, missing, None), since: reached.since, everything: reached.everything, sure: reached.sure });
+        state.save(&state_path)?;
+    }
+    // A message not here yet: the folder is not whole, and is looked at again before it is said so.
+    if missing.is_some()
+        && let Some(folder) = state.folders.get_mut(key).filter(|f| f.sure)
+    {
+        folder.sure = false;
         state.save(&state_path)?;
     }
     if known.is_none() && uids.is_empty() {
@@ -634,7 +673,7 @@ async fn fetch_folder(session: &mut Imap, account: &Account, folder: &Folder, fu
         // sync looks only at arrivals. Without UIDNEXT, the window is used again.
         if let Some(next) = inbox.uid_next {
             let reached = Reach::first(account);
-            state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: next.saturating_sub(1), since: reached.since, everything: reached.everything });
+            state.folders.insert(key.into(), FolderState { uidvalidity: validity, last_uid: up_to(next.saturating_sub(1), missing, None), since: reached.since, everything: reached.everything, sure: reached.sure });
             state.save(&state_path)?;
         }
     }
@@ -645,25 +684,41 @@ async fn fetch_folder(session: &mut Imap, account: &Account, folder: &Folder, fu
         let looks_path = state_dir().join("sync").join(format!("{}.looks.toml", account.id));
         let mut looks = Looks::load(&looks_path);
         let opened = Opened { server: format!("{}@{}:{}", account.login().unwrap_or(""), account.host.as_deref().unwrap_or(""), account.port.unwrap_or(0)), validity, modseq: inbox.highest_modseq, exists: inbox.exists, uid_next: inbox.uid_next };
-        let look = mailbox::reconcile(session, &root, &opened, looks.of(key), jiff::Timestamp::now().as_second()).await?;
+        let look = match mailbox::reconcile(session, &root, &opened, looks.of(key), jiff::Timestamp::now().as_second()).await {
+            // The server refused to say what it holds: nothing goes here, the next look is a whole
+            // one, and the mail that came is said all the same.
+            Err(SyncError::Server(_)) => {
+                eprintln!("mail: a server refused to say what a folder holds: nothing goes from it here");
+                None
+            }
+            look => look?,
+        };
         // A record not written costs a whole look, no more.
         if looks.keep(key, look) {
             let _ = looks.save(&looks_path);
         }
-        backfill(session, &mut state, &state_path, key, known, &root, validity, &mut report, drafts_of(account, folder)).await?;
+        match backfill(session, &mut state, &state_path, key, known, missing, &root, validity, &mut report, drafts_of(account, folder)).await {
+            // The older mail waits for the next pass; the new one, here already, is said.
+            Err(SyncError::Server(_)) => eprintln!("mail: a server refused to give a folder's older mail: asked for again at the next pass"),
+            end => end?,
+        }
         // A renumbered folder's old copies, once the pass went through, under
         // the fetch lock (the unified mailbox's §5.4, `renumbered`), never in a
         // directory another address shares: those the new numbering holds
         // again; those of a numbering noted as left once the folder is whole,
         // every UID the server lists being here.
-        let recorded = state.folders.get(key).map(|f| (f.uidvalidity, f.everything));
+        let recorded = state.folders.get(key).map(|f| (f.uidvalidity, f.everything && f.sure));
         let mut left = crate::renumbered::Left::load(&left_path);
         // Whether another address shares the directory: the configuration read only when old copies are there.
         let plan = crate::renumbered::plan(&root, validity, recorded, &left.of(key), || crate::renumbered::shared_with_others(account));
         let mut removals = plan.paired;
         if !plan.unmatched.is_empty() {
-            let server = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?;
-            removals.extend(crate::renumbered::confirmed(plan.unmatched, server, &local_uids(&root, validity)));
+            match asked::search(session, "ALL").await {
+                Ok(server) => removals.extend(crate::renumbered::confirmed(plan.unmatched, server, &local_uids(&root, validity))),
+                // Refused: nothing says what the server holds, so nothing goes.
+                Err(SyncError::Server(_)) => {}
+                Err(e) => return Err(e),
+            }
         }
         if !removals.is_empty() {
             crate::renumbered::remove(&removals, key, &state_dir().join("sync").join(format!("{}.removed.log", account.id)));
@@ -710,36 +765,43 @@ pub(crate) fn to_fetch(found: impl IntoIterator<Item = u32>, last_uid: u32, root
 struct Reach {
     since: Option<i64>,
     everything: bool,
+    sure: bool,
 }
 
 impl Reach {
     /// What a first sync brings: the first window.
     fn first(account: &Account) -> Reach {
-        Reach { since: first_window(account).to_zoned(jiff::tz::TimeZone::UTC).ok().map(|z| z.timestamp().as_second()), everything: false }
+        Reach { since: first_window(account).to_zoned(jiff::tz::TimeZone::UTC).ok().map(|z| z.timestamp().as_second()), everything: false, sure: false }
     }
 }
 
 impl FolderState {
     fn reach(self) -> Reach {
-        Reach { since: self.since, everything: self.everything }
+        Reach { since: self.since, everything: self.everything, sure: self.sure }
     }
 }
 
 /// The older messages of a folder, those not here yet, a round at a time,
 /// newest first, each round sized first so the disk keeps its reserve; the
-/// folder remembers once it holds everything.
+/// folder remembers once it holds everything. `missing`: a newer message that did not come.
 #[allow(clippy::too_many_arguments)]
-async fn backfill(session: &mut Imap, state: &mut SyncState, state_path: &Path, key: &str, known: FolderState, root: &Path, validity: u32, report: &mut Report, drafts_of: Option<&str>) -> Result<(), SyncError> {
-    if known.everything {
+async fn backfill<T>(session: &mut Session<T>, state: &mut SyncState, state_path: &Path, key: &str, known: FolderState, mut missing: Option<u32>, root: &Path, validity: u32, report: &mut Report, drafts_of: Option<&str>) -> Result<(), SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    if known.everything && known.sure {
         return Ok(());
     }
-    let found = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?;
+    let found = asked::search(session, "ALL").await?;
     let here: BTreeSet<u32> = local_uids(root, validity);
+    state.stopped.retain(|s| s.folder != key || s.uid > known.last_uid || found.contains(&s.uid));
     let mut older: Vec<u32> = found.into_iter().filter(|uid| *uid <= known.last_uid && !here.contains(uid)).collect();
     older.sort_unstable_by(|a, b| b.cmp(a));
+    let now = jiff::Timestamp::now().as_second();
+    state.rest(key, validity, &mut older, &mut missing, now);
     let round: Vec<u32> = older.iter().take(OLDER_PER_ROUND).copied().collect();
     // What the disk can take of this round, the newest first.
-    let sizes = imap::within(FETCH, sizes_of(session, &round)).await??;
+    let sizes = sizes_of(session, &round).await?;
     let mut room = crate::disk::room(root);
     let mut take = Vec::new();
     for uid in &round {
@@ -754,14 +816,23 @@ async fn backfill(session: &mut Imap, state: &mut SyncState, state_path: &Path, 
     take.sort_unstable();
     let verifier = if take.is_empty() { None } else { Verifier::new() };
     for batch in take.chunks(BATCH) {
-        let set = batch.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-        let arrived = imap::within(FETCH, fetch_batch(session, &set)).await??;
+        let mut arrived = Vec::new();
+        let end = fetch_all(session, batch, &mut arrived, &mut missing).await;
+        let given: BTreeSet<u32> = arrived.iter().map(|m| m.uid).collect();
         report.elsewhere.extend(store_checked(arrived, validity, root, verifier.as_ref(), drafts_of).await?.into_iter().map(|(_, path)| path));
+        let cut = if matches!(end, Err(SyncError::Network(_))) { batch.iter().copied().find(|uid| !given.contains(uid)) } else { None };
+        if state.stopped_at(key, validity, &given, cut, now) {
+            state.save(state_path)?;
+        }
+        end?;
     }
-    if !report.held_back && take.len() == older.len() {
+    // Everything only once the server said OK to each message asked: one it no longer holds by
+    // then is gone; one it did not give is asked again at a later pass.
+    if !report.held_back && missing.is_none() && take.len() == older.len() {
         let mut folder = state.folders.get(key).copied().unwrap_or(known);
         folder.since = None;
         folder.everything = true;
+        folder.sure = true;
         state.folders.insert(key.into(), folder);
         state.save(state_path)?;
     }
@@ -769,15 +840,17 @@ async fn backfill(session: &mut Imap, state: &mut SyncState, state_path: &Path, 
 }
 
 /// The sizes of messages on the server (RFC822.SIZE), by UID, before fetching them.
-async fn sizes_of(session: &mut Imap, uids: &[u32]) -> Result<std::collections::HashMap<u32, u32>, SyncError> {
+async fn sizes_of<T>(session: &mut Session<T>, uids: &[u32]) -> Result<std::collections::HashMap<u32, u32>, SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let mut sizes = std::collections::HashMap::new();
     if uids.is_empty() {
         return Ok(sizes);
     }
     let set = uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-    let mut stream = session.uid_fetch(&set, "(UID RFC822.SIZE)").await.map_err(imap::server)?;
-    while let Some(fetch) = stream.next().await {
-        let fetch = fetch.map_err(imap::server)?;
+    let mut stream = asked::fetch(session, &set, "(UID RFC822.SIZE)");
+    while let Some(fetch) = stream.next().await? {
         if let (Some(uid), Some(size)) = (fetch.uid, fetch.size) {
             sizes.insert(uid, size);
         }
@@ -814,15 +887,69 @@ impl Arrived {
 }
 
 /// One FETCH: every message of `set`. BODY.PEEK leaves the \Seen flag alone.
-pub(crate) async fn fetch_batch(session: &mut Imap, set: &str) -> Result<Vec<Arrived>, SyncError> {
-    let mut stream = session.uid_fetch(set, "(UID FLAGS INTERNALDATE BODY.PEEK[])").await.map_err(imap::server)?;
+pub(crate) async fn fetch_batch<T>(session: &mut Session<T>, set: &str) -> Result<Vec<Arrived>, SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let mut arrived = Vec::new();
-    while let Some(fetch) = stream.next().await {
-        let fetch = fetch.map_err(imap::server)?;
-        let (Some(uid), Some(raw)) = (fetch.uid, fetch.body()) else { continue };
-        arrived.push(Arrived { uid, flags: maildir_flags(fetch.flags()), received: fetch.internal_date().map(|d| d.timestamp()), raw: raw.to_vec() });
+    match given_of(session, set, &mut arrived).await? {
+        None => Ok(arrived),
+        Some(why) => Err(why),
     }
-    Ok(arrived)
+}
+
+/// The messages of `set` put in `arrived` as they come; the server's refusal, if it said one after
+/// some of them or none.
+async fn given_of<T>(session: &mut Session<T>, set: &str, arrived: &mut Vec<Arrived>) -> Result<Option<SyncError>, SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    let mut stream = asked::fetch_within(FETCH, session, set, "(UID FLAGS INTERNALDATE BODY.PEEK[])");
+    loop {
+        match stream.next().await {
+            Ok(None) => return Ok(None),
+            Ok(Some(mut fetch)) => {
+                // Flags alone: the server says a change meanwhile, no message.
+                let (Some(uid), Some(raw)) = (fetch.uid, fetch.body.take()) else { continue };
+                arrived.push(Arrived { uid, flags: maildir_flags(fetch.flags()), received: fetch.received, raw });
+            }
+            Err(why @ SyncError::Server(_)) => return Ok(Some(why)),
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// The messages of `uids` put in `arrived`, those that came before an error too; in `missing`, the
+/// first one the server refused to give, if any. A server that cannot read one message refuses the
+/// whole command, some given or none: those not given are asked for one by one, so that one
+/// unreadable message holds back no other. A server too busy, or that gives none of several, refuses
+/// them all: that is the error.
+async fn fetch_all<T>(session: &mut Session<T>, uids: &[u32], arrived: &mut Vec<Arrived>, missing: &mut Option<u32>) -> Result<(), SyncError>
+where
+    T: AsyncRead + AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    let set = uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    let Some(why) = given_of(session, &set, arrived).await? else { return Ok(()) };
+    let given: BTreeSet<u32> = arrived.iter().map(|m| m.uid).collect();
+    let left: Vec<u32> = uids.iter().copied().filter(|uid| !given.contains(uid)).collect();
+    let (mut refused, mut busy) = (0, 0);
+    for uid in &left {
+        if let Some(why) = given_of(session, &uid.to_string(), arrived).await? {
+            busy = if matches!(&why, SyncError::Server(words) if crate::imap::busy(words)) { busy + 1 } else { 0 };
+            if busy == 3 {
+                return Err(why);
+            }
+            refused += 1;
+            *missing = Some(missing.map_or(*uid, |first| first.min(*uid)));
+        }
+    }
+    if arrived.is_empty() && refused > 1 && refused == left.len() {
+        return Err(why);
+    }
+    if refused > 0 {
+        eprintln!("mail: a server refused to give {refused} messages of a folder: asked for again at the next pass");
+    }
+    Ok(())
 }
 
 /// Checks each message (SPF, DKIM, DMARC…, see `verify`) and writes it into the Maildir.
@@ -885,6 +1012,30 @@ fn imap_date(day: jiff::civil::Date) -> String {
 struct SyncState {
     #[serde(default)]
     folders: BTreeMap<String, FolderState>,
+    /// The messages at which the connection was cut.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    stopped: Vec<Stopped>,
+}
+
+/// A message at which the connection was cut: one the server cannot read (some close the connection
+/// at it), or too long for the network of the moment. From the third time on, it waits longer and
+/// longer, a day at most, and the others come meanwhile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Stopped {
+    folder: String,
+    validity: u32,
+    uid: u32,
+    times: u32,
+    /// The last time, Unix seconds.
+    at: i64,
+}
+
+impl Stopped {
+    fn waits(&self, now: i64) -> bool {
+        let minutes = if self.times < 3 { 0 } else { 1_i64 << self.times.min(11) };
+        // A clock set back since: asked for.
+        (0..(minutes * 60).min(86_400)).contains(&(now - self.at))
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
@@ -897,6 +1048,10 @@ struct FolderState {
     /// Everything was fetched.
     #[serde(default)]
     everything: bool,
+    /// `everything` said by a server's own OK: until 31 December 2026 a refusal was read as a
+    /// folder with nothing left to fetch, so a folder marked before is looked at once more.
+    #[serde(default)]
+    sure: bool,
 }
 
 /// How much of a folder is kept here: all of it, all of it since a day (Unix
@@ -913,7 +1068,7 @@ pub enum Kept {
 pub fn kept(account: &Account, folder: &str) -> Kept {
     let state = SyncState::load(&state_dir().join("sync").join(format!("{}.toml", account.id)));
     match state.folders.get(folder) {
-        Some(f) if f.everything => Kept::Everything,
+        Some(f) if f.everything && f.sure => Kept::Everything,
         Some(FolderState { since: Some(since), .. }) => Kept::Since(*since),
         _ => Kept::Unknown,
     }
@@ -969,6 +1124,32 @@ pub(crate) fn set_folder_state(account: &Account, name: &str, uidvalidity: u32, 
 }
 
 impl SyncState {
+    /// `uids` without those that wait (`Stopped`), the first of which goes in `missing`.
+    fn rest(&self, folder: &str, validity: u32, uids: &mut Vec<u32>, missing: &mut Option<u32>, now: i64) {
+        let waits: BTreeSet<u32> = self.stopped.iter().filter(|s| s.folder == folder && s.validity == validity && s.waits(now)).map(|s| s.uid).collect();
+        uids.retain(|uid| {
+            let waits = waits.contains(uid);
+            if waits {
+                *missing = Some(missing.map_or(*uid, |first| first.min(*uid)));
+            }
+            !waits
+        });
+    }
+
+    /// Notes the message at which the connection was cut, if it was, and forgets those `given`;
+    /// whether anything changed.
+    fn stopped_at(&mut self, folder: &str, validity: u32, given: &BTreeSet<u32>, cut: Option<u32>, now: i64) -> bool {
+        let before = self.stopped.len();
+        self.stopped.retain(|s| !(s.folder == folder && s.validity == validity && given.contains(&s.uid)));
+        let changed = self.stopped.len() != before;
+        let Some(uid) = cut else { return changed };
+        match self.stopped.iter_mut().find(|s| s.folder == folder && s.validity == validity && s.uid == uid) {
+            Some(known) => (known.times, known.at) = (known.times.saturating_add(1), now),
+            None => self.stopped.push(Stopped { folder: folder.to_string(), validity, uid, times: 1, at: now }),
+        }
+        true
+    }
+
     fn load(path: &Path) -> SyncState {
         crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
     }
@@ -1058,6 +1239,10 @@ async fn wait(length: Duration, control: &Control) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "fetch_refused_tests.rs"]
+mod refused_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1290,7 +1475,7 @@ mod tests {
         let dir = scratch("state");
         let path = dir.join("account.toml");
         let mut state = SyncState::default();
-        state.folders.insert("INBOX".into(), FolderState { uidvalidity: 7, last_uid: 41, since: None, everything: true });
+        state.folders.insert("INBOX".into(), FolderState { uidvalidity: 7, last_uid: 41, since: None, everything: true, sure: true });
         state.save(&path).unwrap();
         // Another name for the same file: written over in place, it would change too.
         let before = dir.join("before.toml");

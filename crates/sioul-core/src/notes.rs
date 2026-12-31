@@ -1145,7 +1145,7 @@ impl Listed {
     /// none otherwise. One look at one file: a note named by its writer.
     pub fn at(root: &Path, relative: &str) -> Option<Listed> {
         let parts: Vec<&str> = relative.split('/').collect();
-        if parts.iter().any(|part| part.is_empty() || part.starts_with('.') || SKIPPED.contains(part)) {
+        if parts.iter().any(|part| part.is_empty() || part.starts_with('.') || SKIPPED.contains(part)) || crate::storage::is_own_list(Path::new(relative)) {
             return None;
         }
         let name = parts.last()?.to_string();
@@ -1332,7 +1332,9 @@ impl RawListing {
                         stack.push(path);
                     }
                     RawKind::File => {
-                        if let Some(file_kind) = kind_of_file(&name) {
+                        if let Some(file_kind) = kind_of_file(&name)
+                            && !crate::storage::is_own_list(Path::new(&relative_in(root, &path)))
+                        {
                             walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata.clone(), path, name, kind: file_kind });
                         }
                     }
@@ -1381,6 +1383,7 @@ impl Vault {
                     stack.push(path);
                 } else if kind.present_file()
                     && let Some(file_kind) = kind_of_file(&name)
+                    && !crate::storage::is_own_list(Path::new(&relative_in(root, &path)))
                 {
                     walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata().ok(), path, name, kind: file_kind });
                 }
@@ -2372,10 +2375,10 @@ mod tests {
     fn the_notes_from_one_listing_are_those_walked() {
         let root = std::env::temp_dir().join(format!("sioul-raw-listing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for dir in ["admin/old", ".obsidian", "node_modules/x", "empty"] {
+        for dir in ["admin/old", ".obsidian", "node_modules/x", "empty", "letters"] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
-        for (path, text) in [("plan.md", "plan"), ("admin/lease.md", "lease"), ("admin/old/2020.txt", "old"), ("admin/scan.png", "png"), (".obsidian/app.json", "{}"), ("node_modules/x/a.md", "a"), ("notes~", "backup"), ("admin/seal.toml", "seal")] {
+        for (path, text) in [("plan.md", "plan"), ("admin/lease.md", "lease"), ("admin/old/2020.txt", "old"), ("admin/scan.png", "png"), (".obsidian/app.json", "{}"), ("node_modules/x/a.md", "a"), ("notes~", "backup"), ("admin/seal.toml", "seal"), ("letters/2026-10-02-00ab12ef.txt", "a scan's text"), ("letters/mine.txt", "mine")] {
             std::fs::write(root.join(path), text).unwrap();
         }
         #[cfg(unix)]
@@ -2389,6 +2392,9 @@ mod tests {
         };
         let listing = RawListing::walk(&root);
         assert_eq!(view(&listing.walk_of_notes().unwrap()), view(&Vault::walk(&root)));
+        let texts: Vec<String> = Vault::walk(&root).files.into_iter().map(|f| f.relative).filter(|p| p.starts_with("letters/")).collect();
+        assert_eq!(texts, ["letters/mine.txt"], "the text read from a letter's scan is no note");
+        assert!(Listed::at(&root, "letters/2026-10-02-00ab12ef.txt").is_none() && Listed::at(&root, "letters/mine.txt").is_some());
         assert!(listing.file(&root.join("admin/lease.md")).is_some_and(|m| m.len() == 5), "a file's metadata from its folder's listing");
         assert!(listing.dirs.get(&root.join("admin")).is_some_and(|d| d.metadata.is_some() && d.whole), "each folder's own");
         let mut told = listing.clone();

@@ -15302,6 +15302,7 @@ bookmarks-capture-challenge = Le site vérifie qu’une personne est là. Faites
 bookmarks-capture-elsewhere = La vue a quitté le site de la liste. Revenez-y, ou appuyez sur Arrêter ; la capture reprend d’elle-même quand la page de la liste revient.
 bookmarks-capture-limit = { $n } pages gardées. Continuez, ou arrêtez ici.
 bookmarks-capture-go-on = Continuer pour 200 de plus
+bookmarks-capture-left = Reprendre à la page { $n }
 bookmarks-capture-stop = Arrêter
 bookmarks-capture-ended = { $n ->
         [one] 1 page gardée dans « { $title } ».
@@ -16030,6 +16031,7 @@ letter-editor-open-folder = Ouvrir le dossier
 letter-editor-open-pdf = Ouvrir le PDF
 letter-editor-copy = Réécrire à partir de celle-ci
 letter-editor-close = Fermer
+letter-editor-close-unsaved = Fermer sans enregistrer
 letter-editor-write = Écrire
 letter-editor-page = Page
 letter-editor-as-text = En-tête en texte

@@ -18,12 +18,12 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::{SyncError, said};
+use crate::asked;
 use crate::imap::{self, COMMAND, Imap, Server};
 use crate::lastlook::{self, Ask, Look, Opened};
 use async_imap::imap_proto::rfc4315::UidSetMember;
 use async_imap::imap_proto::{RequestId, Response, ResponseCode, Status};
 use async_imap::types::NameAttribute;
-use futures_util::StreamExt;
 use sioul_core::card::ImapOrigin;
 use sioul_core::config::{Account, state_dir};
 use sioul_core::folders::{self, Folder, Role};
@@ -39,10 +39,8 @@ use std::time::Duration;
 /// to archive into, the other two are left out (RFC 6154, RFC 8457).
 pub async fn list(session: &mut Imap) -> Result<Vec<Folder>, SyncError> {
     let mut found = Vec::new();
-    let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
-    while let Some(name) = names.next().await {
-        let name = name.map_err(imap::server)?;
-        let attributes = name.attributes();
+    for name in asked::list(session).await? {
+        let attributes = &name.attributes[..];
         if attributes.iter().any(|a| matches!(a, NameAttribute::NoSelect)) {
             continue;
         }
@@ -50,9 +48,8 @@ pub async fn list(session: &mut Imap) -> Result<Vec<Folder>, SyncError> {
         if view {
             continue;
         }
-        found.push(folders::folder(name.name(), name.delimiter(), special));
+        found.push(folders::folder(&name.name, name.delimiter.as_deref(), special));
     }
-    drop(names);
     found.sort_by(|a, b| (a.role, a.display.to_lowercase()).cmp(&(b.role, b.display.to_lowercase())));
     Ok(found)
 }
@@ -119,16 +116,7 @@ fn inside_name(name: &str, delimiter: Option<&str>, into: &str) -> Option<String
 /// What separates the levels of a folder's name on its server.
 async fn delimiter_of(session: &mut Imap, name: &str) -> Result<Option<String>, SyncError> {
     // Every folder listed, as a sync lists them: a pattern of one name would need quoting rules servers differ on.
-    let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
-    let mut found = None;
-    while let Some(listed) = names.next().await {
-        if let Ok(listed) = listed
-            && listed.name() == name
-        {
-            found = listed.delimiter().map(str::to_string);
-        }
-    }
-    Ok(found)
+    Ok(asked::list(session).await?.into_iter().rfind(|listed| listed.name == name).and_then(|listed| listed.delimiter))
 }
 
 /// The folder still holds messages: said by the window in your language.
@@ -203,21 +191,18 @@ fn special_of(attributes: &[NameAttribute]) -> (Option<Role>, bool) {
 async fn listed_all(session: &mut Imap, name: &str, forged: Option<&str>) -> Result<(Vec<Listed>, Option<String>), SyncError> {
     let mut found = Vec::new();
     let mut delimiter = None;
-    let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
-    while let Some(listed) = names.next().await {
-        let listed = listed.map_err(imap::server)?;
-        let attributes = listed.attributes();
+    for listed in asked::list(session).await? {
+        let attributes = &listed.attributes[..];
         if attributes.iter().any(|a| matches!(a, NameAttribute::Extension(e) if e.eq_ignore_ascii_case("\\NonExistent"))) {
             continue;
         }
-        if listed.name() == name {
-            delimiter = listed.delimiter().map(str::to_string);
+        if listed.name == name {
+            delimiter = listed.delimiter.clone();
         }
         let selectable = !attributes.iter().any(|a| matches!(a, NameAttribute::NoSelect));
         let (special, view) = special_of(attributes);
-        found.push(Listed { folder: folders::folder(listed.name(), listed.delimiter(), special), selectable, view });
+        found.push(Listed { folder: folders::folder(&listed.name, listed.delimiter.as_deref(), special), selectable, view });
     }
-    drop(names);
     // The folder chosen for forged mail has a purpose too (`with_forged`).
     let marked = folders::with_forged(found.iter().map(|l| l.folder.clone()).collect(), forged);
     for (one, folder) in found.iter_mut().zip(marked) {
@@ -342,6 +327,8 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
     done.labels = capabilities.has_str("X-GM-EXT-1");
     // Each folder's next UID when it was read, and whether the server moves (`arrived_since`).
     let mut next: BTreeMap<String, Option<u32>> = BTreeMap::new();
+    // How many messages went from each to the trash.
+    let mut went: BTreeMap<String, u32> = BTreeMap::new();
     let mut can_move = true;
     if !done.labels {
         let Some(trash) = existing_role_folder(session, account, Role::Trash).await? else {
@@ -357,9 +344,10 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
         for (one, _) in order.iter().filter(|(_, holds)| *holds) {
             let selected = imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
             // The messages there now, by UID: those alone move; one arriving later stays and is found below.
-            let found: BTreeSet<u32> = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?.into_iter().collect();
+            let found = asked::search(session, "ALL").await?;
             // The next UID as of the search, not the select: one arriving between them is found and moved (review-4 N8).
             next.insert(one.clone(), next_after(selected.uid_next, &found));
+            went.insert(one.clone(), u32::try_from(found.len()).unwrap_or(u32::MAX));
             if let Some(span) = span_of(&found) {
                 move_to(session, &span, &trash, can_move, uidplus).await?;
                 done.moved += found.len();
@@ -372,7 +360,7 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
         if *holds && !done.labels {
             // Something arrived since its messages moved: it stays, with what it holds.
             let status = imap::within(COMMAND, session.status(one, "(UIDNEXT MESSAGES)")).await?.map_err(imap::server)?;
-            if arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists) {
+            if arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists, went.get(one).copied().unwrap_or(0)) {
                 let shown = listed.iter().find(|l| &l.folder.name == one).map_or_else(|| one.clone(), |l| l.folder.display.clone());
                 return Err(SyncError::Said(said::ARRIVED, shown));
             }
@@ -406,10 +394,10 @@ fn span_of(found: &BTreeSet<u32>) -> Option<String> {
 /// is one; a server that copies, then marks deleted, keeps those copies
 /// until the folder goes (without UIDPLUS they are not expunged), so only a
 /// UID given since the folder was read (`UIDNEXT` moved) says one arrived.
-/// Without a `UIDNEXT` said, by the count.
-fn arrived_since(can_move: bool, next_before: Option<u32>, next_now: Option<u32>, messages: u32) -> bool {
+/// Without a `UIDNEXT` said, by the count; more messages than the `copied` ones, one was not.
+fn arrived_since(can_move: bool, next_before: Option<u32>, next_now: Option<u32>, messages: u32, copied: u32) -> bool {
     match (can_move, next_before, next_now) {
-        (false, Some(before), Some(now)) => now != before,
+        (false, Some(before), Some(now)) => now != before || messages > copied,
         _ => messages > 0,
     }
 }
@@ -635,7 +623,10 @@ pub fn folder_of(account: &Account, file: &Path) -> Option<Folder> {
 /// asked only what changed since, when that is safe (`lastlook`); else every
 /// message's flags. The look just made, for the next one: none on a server
 /// that does not number its changes.
-pub(crate) async fn reconcile(session: &mut Imap, root: &Path, opened: &Opened, last: Option<&Look>, now: i64) -> Result<Option<Look>, SyncError> {
+pub(crate) async fn reconcile<T>(session: &mut async_imap::Session<T>, root: &Path, opened: &Opened, last: Option<&Look>, now: i64) -> Result<Option<Look>, SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let local: Vec<(u32, String, PathBuf)> = local_files(root).into_iter().filter(|(o, _)| o.validity == opened.validity).map(|(o, path)| (o.uid, maildir::flags_of(&path), path)).collect();
     let uids: BTreeSet<u32> = local.iter().map(|(uid, _, _)| *uid).collect();
     if uids.is_empty() {
@@ -645,16 +636,15 @@ pub(crate) async fn reconcile(session: &mut Imap, root: &Path, opened: &Opened, 
     // The flags the server gives, and the messages it still holds; what neither names is as it was.
     let (flags, held, whole) = match Look::since(last, opened, &here, now) {
         Ask::Whole => {
-            let flags = flags_of(session, &uids, None).await?;
-            let held = flags.keys().copied().collect::<BTreeSet<u32>>();
+            let (flags, held) = flags_of(session, &uids, None).await?;
             (flags, Some(held), now)
         }
         Ask::Since { changed, gone } => {
             let flags = match changed {
-                Some(number) => flags_of(session, &uids, Some(number)).await?,
+                Some(number) => flags_of(session, &uids, Some(number)).await?.0,
                 None => BTreeMap::new(),
             };
-            let held = if gone { Some(imap::within(COMMAND, session.uid_search(format!("UID {}", ranges(&uids)))).await?.map_err(imap::server)?.into_iter().collect::<BTreeSet<u32>>()) } else { None };
+            let held = if gone { Some(asked::held(session, &ranges(&uids)).await?) } else { None };
             (flags, held, last.map_or(now, Look::whole))
         }
     };
@@ -681,18 +671,24 @@ pub(crate) async fn reconcile(session: &mut Imap, root: &Path, opened: &Opened, 
 }
 
 /// The flags of these messages on the server, as a Maildir writes them: all
-/// of them, or those changed `since` a change number (RFC 7162 §3.1.4.1).
-async fn flags_of(session: &mut Imap, uids: &BTreeSet<u32>, since: Option<u64>) -> Result<BTreeMap<u32, String>, SyncError> {
+/// of them, or those changed `since` a change number (RFC 7162 §3.1.4.1); and
+/// every message named, its flags said or not.
+async fn flags_of<T>(session: &mut async_imap::Session<T>, uids: &BTreeSet<u32>, since: Option<u64>) -> Result<(BTreeMap<u32, String>, BTreeSet<u32>), SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let query = since.map_or_else(|| "(UID FLAGS)".to_string(), |number| format!("(UID FLAGS) (CHANGEDSINCE {number})"));
-    let mut server = BTreeMap::new();
-    let mut fetches = imap::within(COMMAND, session.uid_fetch(ranges(uids), query)).await?.map_err(imap::server)?;
-    while let Some(fetch) = fetches.next().await {
-        let fetch = fetch.map_err(imap::server)?;
+    let (mut server, mut named) = (BTreeMap::new(), BTreeSet::new());
+    let mut fetches = asked::fetch(session, &ranges(uids), &query);
+    while let Some(fetch) = fetches.next().await? {
         if let Some(uid) = fetch.uid {
-            server.insert(uid, crate::fetch::maildir_flags(fetch.flags()));
+            named.insert(uid);
+            if fetch.says_flags() {
+                server.insert(uid, crate::fetch::maildir_flags(fetch.flags()));
+            }
         }
     }
-    Ok(server)
+    Ok((server, named))
 }
 
 fn sorted(flags: &str) -> String {
@@ -1118,14 +1114,13 @@ async fn read_whole(session: &mut Imap, folder: &Folder, origin: ImapOrigin) -> 
     if examined.uid_validity.unwrap_or(0) != origin.validity {
         return Err(SyncError::Said(said::RENUMBERED, String::new()));
     }
-    let mut fetches = imap::within(COMMAND, session.uid_fetch(origin.uid.to_string(), "(UID FLAGS BODY.PEEK[])")).await?.map_err(imap::server)?;
+    let mut fetches = asked::fetch_within(crate::fetch::FETCH, session, &origin.uid.to_string(), "(UID FLAGS BODY.PEEK[])");
     let mut found = None;
-    while let Some(fetch) = fetches.next().await {
-        let fetch = fetch.map_err(imap::server)?;
+    while let Some(fetch) = fetches.next().await? {
         if fetch.uid == Some(origin.uid)
-            && let Some(body) = fetch.body()
+            && let Some(body) = &fetch.body
         {
-            found = Some((body.to_vec(), crate::fetch::maildir_flags(fetch.flags())));
+            found = Some((body.clone(), crate::fetch::maildir_flags(fetch.flags())));
         }
     }
     found.ok_or_else(|| SyncError::Said(said::GONE, String::new()))
@@ -1437,11 +1432,7 @@ pub(crate) async fn store<T>(session: &mut async_imap::Session<T>, uid: &str, qu
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
 {
-    let mut answers = imap::within(COMMAND, session.uid_store(uid, query)).await?.map_err(imap::server)?;
-    while let Some(answer) = answers.next().await {
-        answer.map_err(imap::server)?;
-    }
-    Ok(())
+    asked::store(session, uid, query).await
 }
 
 /// A `UID STORE` of `change` on `uid`, made only if nothing changed the
@@ -1555,23 +1546,17 @@ pub(crate) async fn confirmed(session: &mut Imap, account: &str, target: &str, p
     }
     let set = ranges(&placed.uids.values().copied().collect());
     let mut there: BTreeMap<u32, String> = BTreeMap::new();
-    let mut whole = true;
-    {
-        let Ok(Ok(mut fetches)) = imap::within(COMMAND, session.uid_fetch(&set, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")).await else { return unpaired };
-        // Read to its end, whatever comes: the connection goes on after it.
-        while let Some(fetch) = fetches.next().await {
-            match fetch {
-                Ok(fetch) => {
-                    if let (Some(uid), Some(header)) = (fetch.uid, fetch.header()) {
-                        there.insert(uid, mailfind::address_of(account, header));
-                    }
+    let mut fetches = asked::fetch(session, &set, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])");
+    loop {
+        match fetches.next().await {
+            Ok(Some(fetch)) => {
+                if let (Some(uid), Some(header)) = (fetch.uid, fetch.header.as_deref()) {
+                    there.insert(uid, mailfind::address_of(account, header));
                 }
-                Err(_) => whole = false,
             }
+            Ok(None) => break,
+            Err(_) => return unpaired,
         }
-    }
-    if !whole {
-        return unpaired;
     }
     paired_by_ids(&placed, sources, &there)
 }
@@ -1880,12 +1865,7 @@ async fn expunge(session: &mut Imap, uid: &str, uidplus: bool) -> Result<(), Syn
     if !uidplus {
         return Ok(());
     }
-    let gone = imap::within(COMMAND, session.uid_expunge(uid)).await?.map_err(imap::server)?;
-    let mut gone = std::pin::pin!(gone);
-    while let Some(answer) = gone.next().await {
-        answer.map_err(imap::server)?;
-    }
-    Ok(())
+    asked::expunge(session, uid).await
 }
 
 /// A mailbox's standard folders (RFC 6154) and the name each is made under
@@ -2222,22 +2202,23 @@ mod tests {
         let acts = body("async fn empty_and_delete(");
         assert!(acts.contains("existing_role_folder(") && !acts.contains("role_folder(session, account, Role::Trash, "), "the server's own trash, never one made");
         assert!(!acts.contains("\"1:*\""), "a concrete set of UIDs moves, never 1:* (review-1 M1)");
-        assert!(acts.find("uid_search(\"ALL\")").unwrap() < acts.find("move_to(").unwrap(), "the UIDs read after SELECT, then moved");
+        assert!(acts.find("search(session, \"ALL\")").unwrap() < acts.find("move_to(").unwrap(), "the UIDs read after SELECT, then moved");
         assert!(acts.find("move_to(").unwrap() < acts.find("session.delete(").unwrap(), "the messages to the trash before any folder goes");
         assert!(acts.find("session.status(one, \"(UIDNEXT MESSAGES)\")").unwrap() < acts.find("session.delete(").unwrap(), "empty said by the server before each delete");
         // Review-3 M6: "arrived" read from UIDNEXT where the server copies and keeps its copies.
-        assert!(acts.contains("next.insert(one.clone(), next_after(selected.uid_next, &found))") && acts.contains("arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists)"));
-        assert!(acts.find("session.uid_search(\"ALL\")").unwrap() < acts.find("next.insert(").unwrap(), "the next UID taken once the search found what moves (review-4 N8)");
-        assert!(!arrived_since(false, Some(40), Some(40), 12), "copied, marked deleted, kept: nothing arrived");
-        assert!(arrived_since(false, Some(40), Some(41), 13), "a UID given since: one arrived");
-        assert!(arrived_since(true, Some(40), Some(40), 1) && !arrived_since(true, Some(40), Some(41), 0), "moved: any message left is one");
-        assert!(arrived_since(false, None, Some(40), 3), "no UIDNEXT read: by the count");
+        assert!(acts.contains("next.insert(one.clone(), next_after(selected.uid_next, &found))") && acts.contains("arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists, went"));
+        assert!(acts.find("search(session, \"ALL\")").unwrap() < acts.find("next.insert(").unwrap(), "the next UID taken once the search found what moves (review-4 N8)");
+        assert!(!arrived_since(false, Some(40), Some(40), 12, 12), "copied, marked deleted, kept: nothing arrived");
+        assert!(arrived_since(false, Some(40), Some(40), 12, 0) && arrived_since(false, Some(40), Some(40), 12, 11), "more there than was copied: one was not");
+        assert!(arrived_since(false, Some(40), Some(41), 13, 12), "a UID given since: one arrived");
+        assert!(arrived_since(true, Some(40), Some(40), 1, 1) && !arrived_since(true, Some(40), Some(41), 0, 1), "moved: any message left is one");
+        assert!(arrived_since(false, None, Some(40), 3, 3), "no UIDNEXT read: by the count");
         // Review-4 N8: a message arriving between the select (UIDNEXT 40) and the search is found (UID 40)
         // and moved: the next UID is taken past it, so the run's last look finds no arrival.
         let found: BTreeSet<u32> = [12, 39, 40].into_iter().collect();
         assert_eq!(next_after(Some(40), &found), Some(41));
-        assert!(!arrived_since(false, next_after(Some(40), &found), Some(41), 3), "found and moved: no arrival");
-        assert!(arrived_since(false, next_after(Some(40), &found), Some(42), 4), "one after the search: an arrival");
+        assert!(!arrived_since(false, next_after(Some(40), &found), Some(41), 3, 3), "found and moved: no arrival");
+        assert!(arrived_since(false, next_after(Some(40), &found), Some(42), 4, 3), "one after the search: an arrival");
         assert_eq!(next_after(Some(40), &BTreeSet::new()), Some(40));
         assert_eq!(next_after(None, &found), None, "no UIDNEXT said: by the count, as before");
         // Review-3 M7: one span of the UIDs found, never a set gap by gap.
@@ -2476,12 +2457,12 @@ mod tests {
             crate::fetch::block_on(async {
                 let mut session = imap::open(&server, "x").await?;
                 imap::within(COMMAND, session.select(folder)).await?.map_err(imap::server)?;
-                let found = imap::within(COMMAND, session.uid_search(format!("HEADER Message-ID \"{}\"", id(n)))).await?.map_err(imap::server)?;
+                let found = asked::search(&mut session, &format!("HEADER Message-ID \"{}\"", id(n))).await?;
                 let mut flags = String::new();
                 if let Some(uid) = found.into_iter().next() {
-                    let mut fetches = imap::within(COMMAND, session.uid_fetch(uid.to_string(), "(UID FLAGS)")).await?.map_err(imap::server)?;
-                    while let Some(fetch) = fetches.next().await {
-                        flags.extend(fetch.map_err(imap::server)?.flags().map(|f| format!("{f:?} ")));
+                    let mut fetches = asked::fetch(&mut session, &uid.to_string(), "(UID FLAGS)");
+                    while let Some(fetch) = fetches.next().await? {
+                        flags.extend(fetch.flags().map(|f| format!("{f:?} ")));
                     }
                 } else {
                     flags.push_str("absent");
@@ -2657,7 +2638,7 @@ mod tests {
             crate::fetch::block_on(async {
                 let mut session = imap::open(&server, "x").await?;
                 let examined = imap::within(COMMAND, session.examine(folder)).await?.map_err(imap::server)?;
-                let found = imap::within(COMMAND, session.uid_search(format!("HEADER Message-ID \"{}\"", id(n)))).await?.map_err(imap::server)?;
+                let found = asked::search(&mut session, &format!("HEADER Message-ID \"{}\"", id(n))).await?;
                 let _ = session.logout().await;
                 Ok(found.into_iter().next().map(|uid| ImapOrigin { validity: examined.uid_validity.unwrap_or(0), uid }))
             })

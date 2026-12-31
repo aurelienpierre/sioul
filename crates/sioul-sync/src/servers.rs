@@ -18,9 +18,9 @@
 //! its own. An account never fetched here has nothing to lose.
 
 use crate::fetch::block_on;
+use crate::asked;
 use crate::imap::{self, COMMAND, Server};
 use crate::{SyncError, secret};
-use futures_util::StreamExt;
 use sioul_core::config::{self, Account, AccountKind, Security};
 use sioul_core::i18n::Translator;
 use sioul_core::mailfind;
@@ -98,10 +98,9 @@ fn same_inbox(changed: &Account, password: &str) -> Result<bool, SyncError> {
         let mut there = BTreeMap::new();
         if !here.is_empty() {
             let set = here.keys().map(u32::to_string).collect::<Vec<_>>().join(",");
-            let mut fetches = imap::within(COMMAND, session.uid_fetch(&set, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")).await?.map_err(imap::server)?;
-            while let Some(fetch) = imap::within(COMMAND, fetches.next()).await? {
-                let fetch = fetch.map_err(imap::server)?;
-                if let (Some(uid), Some(header)) = (fetch.uid, fetch.header()) {
+            let mut fetches = asked::fetch(&mut session, &set, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])");
+            while let Some(fetch) = fetches.next().await? {
+                if let (Some(uid), Some(header)) = (fetch.uid, fetch.header.as_deref()) {
                     there.insert(uid, mailfind::address_of(&changed.id, header));
                 }
             }

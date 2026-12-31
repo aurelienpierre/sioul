@@ -282,6 +282,30 @@ impl Record {
         }
     }
 
+    /// Whether it can be taken up again where it stopped (`Run::resume`): a list or a website, with
+    /// a page kept, that did not reach its end (Stop, the limit, a page that did not load, its view
+    /// or Sioul closed), and a website not at its most.
+    pub fn can_go_on(&self) -> bool {
+        self.how != How::Page
+            && !self.pages.is_empty()
+            && !matches!(self.ended_by, EndedBy::End | EndedBy::Repeat)
+            && !self.may_be_running()
+            && (self.how != How::Site || (self.pages.len() < SITE_PAGES && self.kept_bytes() < SITE_BYTES))
+    }
+
+    /// Written as running, its last page less than an hour old: another device, or another window,
+    /// may be at it (captures travel between devices). Older, Sioul ended before it did.
+    fn may_be_running(&self) -> bool {
+        let last = self.pages.last().map_or(&self.started, |p| &p.saved);
+        self.ended_by == EndedBy::Running
+            && last.parse::<jiff::Timestamp>().is_ok_and(|at| (crate::zone::now().timestamp().as_second() - at.as_second()).abs() < 3600)
+    }
+
+    /// What its pages take, gzipped.
+    fn kept_bytes(&self) -> u64 {
+        self.pages.iter().map(|p| p.bytes.html + p.bytes.mhtml + p.bytes.md).sum()
+    }
+
     /// Every row of its tables.
     pub fn rows(&self) -> usize {
         self.pages.iter().map(|p| p.rows).sum()
@@ -480,6 +504,80 @@ impl Run {
         let folder = format!("{}/{id}", captures_of(bookmark));
         write_record(door.as_ref(), &folder, &record)?;
         Ok(Run { door, folder, record, learned: None, hashes: Vec::new(), addresses: Vec::new(), after_a_list: false, limit: LIMIT, same: 0, waiting: None, site: String::new(), queue: Default::default(), known: Default::default(), depth: 0, bytes: 0, began: std::time::Instant::now() })
+    }
+
+    /// The capture `id` of `bookmark` taken up again where it stopped (`Record::can_go_on`), in the
+    /// same folder and record, with the next page to load; none when the last page kept has none
+    /// (the capture is then over, and said so in its record). What a run learns as it goes (the
+    /// pages seen, a list's step, a website's pages still to see) is learned again from the pages
+    /// kept. `session`: the pinned site whose sign-in it goes on in, if it had none.
+    pub fn resume(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>) -> Result<(Run, Option<String>), Error> {
+        let Found { folder, mut record } = list(door.as_ref(), bookmark)?.into_iter().find(|f| f.record.id == id).ok_or(Error::NotFound)?;
+        if !record.can_go_on() {
+            return Err(Error::Refused("a capture that is over"));
+        }
+        record.ended = String::new();
+        record.ended_by = EndedBy::Running;
+        // It goes on in a sign-in it did not have: what was said of agents was said of the pages before.
+        if record.session.is_none() && session.is_some() {
+            record.agents = None;
+            record.session = session;
+        }
+        let first = record.pages[0].address.clone();
+        let site = if record.how == How::Site { site_host(&first) } else { crate::sites::domain_of(&crate::sites::host_of(&first)) };
+        let pages = record.pages.clone();
+        let mut run = Run {
+            learned: record.next.clone(),
+            hashes: pages.iter().map(|p| p.text_hash.clone()).collect(),
+            addresses: pages.iter().map(|p| p.address.clone()).collect(),
+            after_a_list: false,
+            limit: pages.len() + LIMIT,
+            same: 0,
+            waiting: None,
+            site,
+            queue: Default::default(),
+            known: Default::default(),
+            depth: 0,
+            bytes: record.kept_bytes(),
+            began: std::time::Instant::now(),
+            door,
+            folder,
+            record,
+        };
+        let mut last = None;
+        // A website's pages again, in the order they were seen: their links queued, those seen taken out.
+        let read = if run.record.how == How::Site { &pages[..] } else { &pages[pages.len() - 1..] };
+        for page in read {
+            let Some(kept) = run.door.read(&format!("{}/{:03}.html.gz", run.folder, page.n))? else { continue };
+            let Some(html) = gunzip(&kept.bytes) else { continue };
+            let dom = Dom::parse(&String::from_utf8_lossy(&html));
+            run.after_a_list = dom.first("table").is_some();
+            if run.record.how == How::Site {
+                let here = normalize_address(&page.address);
+                if let Some(at) = run.queue.iter().position(|(address, _)| normalize_address(address) == here)
+                    && let Some((_, depth)) = run.queue.remove(at)
+                {
+                    run.depth = depth;
+                }
+                run.known.insert(here);
+                run.discover_site(&dom, &page.address);
+            } else {
+                last = pager::next(&dom, &page.address, run.learned.as_ref()).map(|next| next.address).filter(|next| !run.addresses.contains(next));
+            }
+        }
+        // A page whose record was not written before Sioul ended: its files go, its number is taken again.
+        for path in run.door.list(&run.folder)? {
+            if door::name_of(&path).split('.').next().and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| n > pages.len()) {
+                run.door.remove(&path)?;
+            }
+        }
+        let next = if run.record.how == How::Site { run.next_site() } else { last };
+        if next.is_none() {
+            run.finish(EndedBy::End)?;
+        } else {
+            write_record(run.door.as_ref(), &run.folder, &run.record)?;
+        }
+        Ok((run, next))
     }
 
     pub fn record(&self) -> &Record {
@@ -727,6 +825,71 @@ mod tests {
         let dom = gunzip(&door.read(&format!("{}/002.html.gz", found.folder)).unwrap().unwrap().bytes).unwrap();
         assert!(String::from_utf8(dom).unwrap().contains("Host 1-0"));
         assert!(door.read(&format!("{}/005.mhtml.gz", found.folder)).unwrap().is_some());
+    }
+
+    /// A list stopped goes on from its next page, in the same capture, as if it had never stopped;
+    /// one that reached its end does not.
+    #[test]
+    fn a_list_stopped_goes_on_where_it_was() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let give = |run: &mut Run, n: usize| run.page(&mhtml::make(&address(n), &list_page(n, 4), &[]), &address(n)).unwrap();
+        let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+        give(&mut run, 0);
+        give(&mut run, 1);
+        let stopped = run.finish(EndedBy::Stop).unwrap();
+        assert!(stopped.can_go_on());
+        // Written as running a moment ago, another device may be at it; an hour later, it stopped.
+        let mut running = Record { ended_by: EndedBy::Running, ..stopped.clone() };
+        assert!(!running.can_go_on());
+        running.pages[1].saved = "2026-01-02T10:00:00+01:00".into();
+        assert!(running.can_go_on());
+        // Opened to agents when no sign-in was in it.
+        set_agents(door.as_ref(), &id, &stopped.id, true).unwrap();
+        // A page whose files were written as Sioul ended, its record not.
+        door.write(&format!("{}/003.md", run.folder), b"half", Expect::Absent).unwrap();
+        drop(run);
+        let (mut run, next) = Run::resume(door.clone(), &id, &stopped.id, Some("insurer".into())).unwrap();
+        assert_eq!(next.as_deref(), Some(address(2).as_str()));
+        assert_eq!((run.record().ended_by, run.record().pages.len(), run.record().id.as_str()), (EndedBy::Running, 2, stopped.id.as_str()));
+        assert!(!run.record().open_to_agents(), "it goes on in a sign-in: closed to agents");
+        assert!(matches!(give(&mut run, 2), Step::Saved { page: 3, .. }));
+        assert!(matches!(give(&mut run, 3), Step::Saved { page: 4, .. }));
+        let Step::Ended(record) = give(&mut run, 4) else { panic!("the list's end") };
+        assert_eq!((record.pages.len(), record.ended_by, record.rows()), (5, EndedBy::End, 60));
+        assert!(!record.can_go_on());
+        assert!(Run::resume(door.clone(), &id, &record.id, None).is_err());
+        let all = list(door.as_ref(), &id).unwrap();
+        assert_eq!(all.len(), 1, "the same capture");
+        let text = door.read_text(&format!("{}/text.md", all[0].folder)).unwrap().unwrap().0;
+        assert_eq!(extract::table_rows(&text), 60);
+        assert!(!text.contains("half"));
+    }
+
+    /// A website stopped goes on with the pages its own pages lead to and that were not seen, each
+    /// as deep as it was.
+    #[test]
+    fn a_website_stopped_goes_on_with_what_is_left() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, None, "test").unwrap();
+        let give = |run: &mut Run, path: &str, links: &str| {
+            let address = format!("https://list.example{path}");
+            run.page(&mhtml::make(&address, &page_with(path, links), &[]), &address).unwrap()
+        };
+        let next_of = |step: Step| match step {
+            Step::Saved { next, .. } => next.unwrap_or_default(),
+            other => panic!("{other:?}"),
+        };
+        assert!(next_of(give(&mut run, "/", "<a href=\"/a\">A</a><a href=\"/b\">B</a>")).ends_with("/a"));
+        assert!(next_of(give(&mut run, "/a", "<a href=\"/c\">C</a><a href=\"/\">Home</a>")).ends_with("/b"));
+        let (left, known) = (run.queue.clone(), run.known.len());
+        let stopped = run.finish(EndedBy::Closed).unwrap();
+        let (mut again, next) = Run::resume(door.clone(), &id, &stopped.id, None).unwrap();
+        assert_eq!(next.as_deref(), Some("https://list.example/b"));
+        assert_eq!((again.queue.clone(), again.depth, again.known.len()), (left, 1, known), "c is two links deep");
+        assert!(next_of(give(&mut again, "/b", "<a href=\"/a\">A</a>")).ends_with("/c"));
+        assert!(matches!(give(&mut again, "/c", ""), Step::Ended(record) if record.pages.len() == 4 && record.ended_by == EndedBy::End));
     }
 
     #[test]

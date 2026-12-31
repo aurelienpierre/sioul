@@ -79,6 +79,8 @@ fn answer(action: &str, args: &Value) -> String {
         "remove" => remove(&text("id")),
         "folder" => folder(&text("action"), &text("path"), &text("to"), args["with"].as_bool().unwrap_or(false)),
         "capture-start" => start(&text("bookmark"), &text("how"), &text("address")),
+        "capture-left" => left(&text("bookmark")),
+        "capture-resume" => resume(&text("bookmark"), &text("capture")),
         "capture-page" => page_saved(&text("run"), &text("path"), &text("shown")),
         "capture-skip" => skipped(&text("run")),
         "capture-go-on" => go_on(&text("run")),
@@ -603,6 +605,46 @@ pub(crate) fn start(bookmark: &str, how: &str, address: &str) -> String {
             let key = format!("{bookmark}/{}", run.record().id);
             RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(key.clone(), run);
             json(&json!({ "run": key, "problem": "", "signed": session.is_some(), "site": site }))
+        }
+        Err(e) => json(&json!({ "run": "", "problem": words(&e) })),
+    }
+}
+
+/// Whether this window runs the capture `key` now.
+fn runs(key: &str) -> bool {
+    RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|runs| runs.contains_key(key))
+}
+
+/// The bookmark's last capture when it stopped before its end (`Record::can_go_on`), which the bar
+/// offers to go on with: JSON {capture, page: the next one's number}; "{}" when there is none.
+pub(crate) fn left(bookmark: &str) -> String {
+    let last = door().ok().and_then(|door| capture::find(door.as_ref(), bookmark, "last").ok()).map(|found| found.record);
+    match last.filter(|record| record.can_go_on() && !runs(&format!("{bookmark}/{}", record.id))) {
+        Some(record) => json(&json!({ "capture": record.id, "page": record.pages.len() + 1 })),
+        None => "{}".to_string(),
+    }
+}
+
+/// A capture taken up again where it stopped (`capture::Run::resume`). JSON {run, problem, how,
+/// pages, next, address: its first page's}, or its end as `page_saved` says it when no page is left.
+pub(crate) fn resume(bookmark: &str, id: &str) -> String {
+    empty_held();
+    let key = format!("{bookmark}/{id}");
+    let outcome = door().and_then(|door| {
+        let first = capture::find(door.as_ref(), bookmark, id)?.record.pages.first().map(|p| p.address.clone()).unwrap_or_default();
+        if runs(&key) {
+            return Err(Error::Refused("a capture under way"));
+        }
+        let session = capture::session_of(&sioul_core::sites::sites(&load_config()), &first);
+        capture::Run::resume(door, bookmark, id, session).map(|(run, next)| (run, next, first))
+    });
+    match outcome {
+        Ok((run, None, _)) => json(&ended(run.record())),
+        Ok((run, Some(next), first)) => {
+            let how = if run.record().how == capture::How::Site { "site" } else { "follow" };
+            let pages = run.record().pages.len();
+            RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(key.clone(), run);
+            json(&json!({ "run": key, "problem": "", "how": how, "pages": pages, "next": next, "address": first }))
         }
         Err(e) => json(&json!({ "run": "", "problem": words(&e) })),
     }

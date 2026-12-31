@@ -499,17 +499,31 @@ pub fn list_names() -> Vec<&'static str> {
     ]
 }
 
+/// Whether a file of the `letters/` folder is the text read from a letter's scan
+/// (`Letters::save_text`), by the shape of its letter's id (`letters::scan_id`): the day it came
+/// and eight hexadecimal digits. A text of the person's kept there has another name.
+fn is_letter_text(name: &str) -> bool {
+    name.strip_suffix(".txt").and_then(|id| id.split_at_checked(10)).is_some_and(|(day, rest)| {
+        day.parse::<jiff::civil::Date>().is_ok() && rest.strip_prefix('-').is_some_and(|digest| digest.len() == 8 && digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    })
+}
+
 /// Whether `relative`, a path inside a notes folder, is one of Sioul's own
 /// lists kept there (a device whose lists have not moved): a list by its
 /// name at the root (`list_names`), a copy the projects' renaming left, the
-/// supplies' movements' folder. Never a note of the person's, whatever it is named.
+/// supplies' movements' folder, the letters' list and the texts read from their scans (what a
+/// letter says follows the letters' own switch for agents, never the notes'). Never a note of the person's, whatever it is named.
 pub fn is_own_list(relative: &Path) -> bool {
     let mut parts = relative.components().filter_map(|c| match c {
         std::path::Component::Normal(n) => Some(n.to_string_lossy().to_string()),
         _ => None,
     });
     let Some(first) = parts.next() else { return false };
-    let alone = parts.next().is_none();
+    let second = parts.next();
+    if first == OLD_LETTERS && parts.next().is_none() && second.as_deref().is_some_and(|name| name == crate::letters::MANIFEST || is_letter_text(name)) {
+        return true;
+    }
+    let alone = second.is_none();
     first == crate::supplies::MOVES || (alone && (list_names().contains(&first.as_str()) || first.starts_with(crate::projects::BEFORE_RENAME)))
 }
 
