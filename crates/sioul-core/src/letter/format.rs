@@ -85,6 +85,7 @@ pub struct Envelope {
 pub struct Variant {
     pub name: String,
     pub date: Spot,
+    pub closing_x: f32,
     pub signature_x: f32,
 }
 
@@ -110,6 +111,9 @@ pub struct Format {
     /// The left edge of the recipient's block, when the window leaves room.
     pub recipient_x: f32,
     pub body_from: f32,
+    /// The left edge of the closing; the left margin when the file names none.
+    #[serde(default)]
+    pub closing_x: Option<f32>,
     pub signature_x: f32,
     /// Empty lines left for the pen between the closing and the printed name.
     pub signature_lines: usize,
@@ -138,7 +142,7 @@ pub fn get(id: &str) -> Option<Format> {
     if let Some((id, file, name)) = VARIANTS.iter().find(|(v, _, _)| *v == id) {
         let mut format = get(file)?;
         let variant = format.variant.remove(*name)?;
-        (format.name, format.date, format.signature_x) = (variant.name, variant.date, variant.signature_x);
+        (format.name, format.date, format.closing_x, format.signature_x) = (variant.name, variant.date, Some(variant.closing_x), variant.signature_x);
         format.id = id.to_string();
         return Some(format);
     }

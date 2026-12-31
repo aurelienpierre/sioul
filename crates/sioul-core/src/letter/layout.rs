@@ -651,7 +651,8 @@ fn lay_out_one(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let body_end = rows.len();
     if !closing.trim().is_empty() {
         let before = if rows.is_empty() { 0.0 } else { leading };
-        push_text(&mut rows, Part::Closing, m_left, width, vec![Run::new(closing.trim().to_string(), Face::REGULAR)], before, false, &mut missing);
+        let x = format.closing_x.unwrap_or(m_left);
+        push_text(&mut rows, Part::Closing, x, width - (x - m_left), vec![Run::new(closing.trim().to_string(), Face::REGULAR)], before, false, &mut missing);
     }
     // The signature: space for the pen, then the printed name, on the format's axis.
     let signed = if page_shape { String::new() } else if h.signature.trim().is_empty() { sender_name.clone() } else { h.signature.clone() };

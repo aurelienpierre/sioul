@@ -32,6 +32,7 @@ default_envelope = "us10"
 [variant.modified]
 name = "United States, modified block"
 date = { x = 107.95, top = 50.8 }
+closing_x = 107.95
 signature_x = 107.95
 
 [address]
