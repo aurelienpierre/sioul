@@ -28,6 +28,7 @@
 //! Not shared between devices yet (no part carries `data/bookmarks/`): the
 //! sharing comes later, gated on every device knowing bookmarks.
 
+pub mod browser;
 pub mod capture;
 pub mod challenge;
 pub mod dom;
@@ -274,7 +275,12 @@ pub fn file_text_path(id: &str) -> String {
 }
 
 fn now() -> String {
-    crate::zone::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+    stamp(&crate::zone::now())
+}
+
+/// A moment as a bookmark's file keeps it.
+fn stamp(at: &jiff::Zoned) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 /// A folder's path cleaned: parts trimmed, empty parts and "." and ".." left out, joined by "/".
@@ -400,6 +406,11 @@ pub fn title_of(address: &str) -> String {
 
 /// A bookmark made: an address or a file, never both; its title from the address or the file's name when left empty.
 pub fn add(door: &dyn Door, new: New) -> Result<Bookmark, Error> {
+    add_made(door, new, None)
+}
+
+/// `add`, for a bookmark made elsewhere before (`browser::import`): `made`, else now.
+fn add_made(door: &dyn Door, new: New, made: Option<String>) -> Result<Bookmark, Error> {
     let address = new.address.as_deref().map(str::trim).filter(|a| !a.is_empty()).map(str::to_string);
     if address.is_some() == new.file.is_some() {
         return Err(Error::Refused("an address or a file"));
@@ -415,7 +426,7 @@ pub fn add(door: &dyn Door, new: New) -> Result<Bookmark, Error> {
             _ => String::new(),
         };
     }
-    let made = now();
+    let made = made.unwrap_or_else(now);
     let id = new_id();
     let mark = Bookmark {
         format: FORMAT,
@@ -624,7 +635,8 @@ pub struct Exported {
 /// real folders, each bookmark a folder of its own by its title holding
 /// `bookmark.toml`, its file under its own name and its text, and one folder
 /// per capture (its record, each page's DOM and archive gzipped, its text).
-/// Never over a file there: a name taken gets " (2)".
+/// At its top, `bookmarks.html`, those of the web as every browser imports
+/// them (`browser::page`). Never over a file there: a name taken gets " (2)".
 pub fn export(door: &dyn Door, to: &std::path::Path) -> Result<Exported, Error> {
     let io = |e: std::io::Error| Error::Io(e.to_string());
     let listed = list(door)?;
@@ -668,6 +680,11 @@ pub fn export(door: &dyn Door, to: &std::path::Path) -> Result<Exported, Error> 
             }
         }
         done.bookmarks += 1;
+    }
+    if listed.bookmarks.iter().any(|mark| mark.address.is_some()) {
+        crate::files::create_dir_all(to).map_err(io)?;
+        crate::files::write(free_place(to, "bookmarks.html"), browser::page(&listed)).map_err(io)?;
+        done.files += 1;
     }
     Ok(done)
 }

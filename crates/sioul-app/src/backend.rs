@@ -271,7 +271,7 @@ pub mod qobject {
         /// store): its ticket now, its answer by `bookmarks_answered`. Actions:
         /// "page", "card", "add", "change", "remove", "folder",
         /// "capture-start", "capture-page", "capture-go-on", "capture-end",
-        /// "capture-set", "capture-text", "capture-drop", "export"; `args` a JSON object.
+        /// "capture-set", "capture-text", "capture-drop", "export", "import"; `args` a JSON object.
         #[qinvokable]
         fn bookmarks_call(self: &Sioul, action: &QString, args: &QString) -> i32;
 

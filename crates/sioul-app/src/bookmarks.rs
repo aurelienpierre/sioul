@@ -59,7 +59,11 @@ pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, action: &str, args: &str
 fn work(jobs: &mpsc::Receiver<Job>) {
     while let Ok((ticket, action, args, qt, shared)) = jobs.recv() {
         // A panic on bad data still answers: the window never waits for nothing.
-        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| if action == "folder" { folder_undone_by(&qt, &shared, &args) } else { answer(&action, &args) })).unwrap_or_else(|_| json(&json!({ "step": "error", "problem": tr().text("bookmarks-capture-not-saved", None) })));
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match action.as_str() {
+            "folder" => folder_undone_by(&qt, &shared, &args),
+            "import" => import_undone_by(&qt, &shared, &args),
+            _ => answer(&action, &args),
+        })).unwrap_or_else(|_| json(&json!({ "step": "error", "problem": tr().text("bookmarks-capture-not-saved", None) })));
         let _ = qt.queue(move |mut sioul| sioul.as_mut().bookmarks_answered(ticket, QString::from(&answer)));
     }
 }
@@ -399,6 +403,27 @@ fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
         Some((path, ids)) => crate::mail::offer_back_then(qt, shared, said, format!("{FOLDER_GOING}{path}"), put_back, move |_| folder_gone(&path, &ids)),
         None => crate::mail::offer_back(qt, shared, said, put_back),
     }
+    String::new()
+}
+
+/// A browser's bookmarks file (`file`, a path or a file:// address) read into
+/// the bookmarks, said in the status line with Undo when it added some
+/// (`browser::take_back`), else on the page. "" or the page's line.
+fn import_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String {
+    let file = crate::backend::local_path(args["file"].as_str().unwrap_or_default());
+    let done = match bookmarks::browser::text_of(&file).and_then(|text| bookmarks::browser::import(door()?.as_ref(), &text)) {
+        Ok(done) => done,
+        Err(e) => return words(&e),
+    };
+    let said = done.said(tr());
+    if done.added.is_empty() && done.folders.is_empty() {
+        return said;
+    }
+    crate::mail::offer_back(qt, shared, said, move |qt, _| {
+        let back = door().and_then(|door| bookmarks::browser::take_back(door.as_ref(), &done)).err().map(|e| words(&e)).unwrap_or_default();
+        let _ = qt.queue(|mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(r#"{"kind":"bookmark","id":""}"#)));
+        back
+    });
     String::new()
 }
 

@@ -45,7 +45,12 @@ pub(crate) enum BookmarksCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Every bookmark written in clear into a folder: the folder tree, each bookmark's file, its captures.
+    /// The bookmarks of a browser, from the HTML file it exports: its folders kept, those already here left out.
+    Import {
+        /// The file the browser exported (bookmarks.html).
+        file: PathBuf,
+    },
+    /// Every bookmark written in clear into a folder: the folder tree, each bookmark's file, its captures, a file for a browser.
     Export {
         /// The folder to write into (made when missing); nothing there is written over.
         to: PathBuf,
@@ -68,6 +73,14 @@ pub(crate) fn run(s: &Session, command: Option<BookmarksCommand>) -> Result<(), 
         BookmarksCommand::List { folder, category, words, json } => print(tool(s, "bookmarks", json!({ "folder": folder, "category": category, "words": words })), json),
         BookmarksCommand::Show { bookmark, capture, pages, cursor, json } => print(tool(s, "read_bookmark", json!({ "bookmark": bookmark, "capture": capture, "pages": pages, "cursor": cursor })), json),
         BookmarksCommand::Find { words, json } => print(tool(s, "search_bookmarks", json!({ "words": words.join(" ") })), json),
+        BookmarksCommand::Import { file } => {
+            use sioul_core::bookmarks::{browser, opened};
+            let refused = |e: sioul_core::bookmarks::Error| crate::mcp::bookmarks::refusal(s, &e);
+            let text = browser::text_of(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let done = opened().and_then(|door| browser::import(door.as_ref(), &text)).map_err(refused)?;
+            println!("{}", done.said(&s.tr));
+            done.stopped.map_or(Ok(()), |e| Err(refused(e)))
+        }
         BookmarksCommand::Export { to } => {
             let door = sioul_core::bookmarks::opened().map_err(|e| crate::mcp::bookmarks::refusal(s, &e))?;
             crate::files::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;

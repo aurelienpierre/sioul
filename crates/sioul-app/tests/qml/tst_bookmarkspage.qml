@@ -199,5 +199,16 @@ Item {
             compare(mock.texts["bookmarks-folder"], undefined, "forgotten")
             compare(page.rows.length, 5)
         }
+
+        // A browser's file: read on the bookmarks' thread, said meanwhile, then the page read again.
+        function test_a_browser_s_file_is_read_in() {
+            mock.calls = []
+            page.importFrom("file:///tmp/bookmarks.html")
+            compare(page.line, "bookmarks-import-reading")
+            tryVerify(() => mock.calls.length === 2)
+            compare(mock.calls[0], 'import {"file":"file:///tmp/bookmarks.html"}')
+            verify(mock.calls[1].startsWith("page "))
+            compare(page.line, "", "what was added is said in the status line, with Undo")
+        }
     }
 }

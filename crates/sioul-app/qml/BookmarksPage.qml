@@ -191,6 +191,15 @@ Item {
         })
     }
 
+    // A browser's exported file read into the bookmarks: its line here when nothing was added.
+    function importFrom(file) {
+        page.line = page.sioul.text("bookmarks-import-reading")
+        page.call("import", { file: file }, line => {
+            page.line = line
+            page.reload()
+        })
+    }
+
     // The page's data again; `then()` once it came.
     function reload(then) {
         page.call("page", {}, answer => {
@@ -331,7 +340,7 @@ Item {
             Layout.fillHeight: true
             spacing: 8
 
-            // The one head (ViewHead.qml): Chercher, Catégorie, the order; ⋮ (Exporter…) and ⚙.
+            // The one head (ViewHead.qml): Chercher, Catégorie, the order; ⋮ (Depuis un navigateur…, Les écrire dans un dossier…) and ⚙.
             // No title (the rail names the page), no « Ajouter » (« Nouveau ▸ Un signet »).
             ViewHead {
                 id: head
@@ -351,6 +360,11 @@ Item {
                     page.keepDisplay()
                 }
                 moreActions: [
+                    Action {
+                        text: page.sioul.text("bookmarks-import")
+                        enabled: page.shown.store === "open"
+                        onTriggered: importFile.open()
+                    },
                     Action {
                         text: page.sioul.text("bookmarks-export")
                         enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
@@ -587,6 +601,13 @@ Item {
     }
 
 
+    // The file a browser exported, read into the bookmarks: said, with Undo, once done.
+    FileDialog {
+        id: importFile
+
+        nameFilters: [page.sioul.text("bookmarks-import-kinds") + " (*.html *.htm)", page.sioul.text("ui-all-files") + " (*)"]
+        onAccepted: page.importFrom(String(importFile.selectedFile))
+    }
     FolderDialog {
         id: exportFolder
 

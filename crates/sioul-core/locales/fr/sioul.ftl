@@ -11244,7 +11244,9 @@ cli-bookmarks-show--capture = « last », ou l’identifiant d’une capture
 cli-bookmarks-show--pages = Les pages de la capture : « 3 » ou « 1-10 »
 cli-bookmarks-show--cursor = Les pages suivantes, comme la réponse précédente l’a dit
 cli-bookmarks-find = Les signets dont le titre, l’adresse, la note, le fichier ou le texte capturé contiennent ces mots
-cli-bookmarks-export = Chaque signet écrit en clair dans un dossier : l’arbre des dossiers, le fichier de chaque signet, ses captures
+cli-bookmarks-import = Les signets d’un navigateur, du fichier HTML qu’il exporte : ses dossiers gardés, ceux qui sont déjà là laissés de côté
+cli-bookmarks-import--file = Le fichier que le navigateur a exporté (bookmarks.html)
+cli-bookmarks-export = Chaque signet écrit en clair dans un dossier : l’arbre des dossiers, le fichier de chaque signet, ses captures, un fichier pour un navigateur
 cli-bookmarks-export--to = Le dossier où écrire (créé s’il manque) ; rien n’y est écrit par-dessus
 cli-books = Les livres : le livre des recettes, les déclarations, le récapitulatif de TVA, les seuils, la DES
 cli-books-receipts = Le livre des recettes : une ligne par paiement reçu, par jour, avec les totaux de ses trimestres et de ses années
@@ -12692,10 +12694,10 @@ hours-saved-ticked = { $count ->
    *[other] Horaires d’ouverture gardés sur la fiche. Ses { $count } appels et sorties les suivent désormais.
 }
 hours-saved-same = La fiche dit déjà ces horaires : rien n’a changé.
-hours-call-back-made-plain = Tâche créée : { $title }.
-hours-mark-office = C’est un bureau, une boutique ou un cabinet
 calls-back-when-open = Rappeler quand c’est ouvert
 hours-call-back-waits = « { $title } » se présente quand le bureau répond.
+hours-call-back-made-plain = Tâche créée : { $title }.
+hours-mark-office = C’est un bureau, une boutique ou un cabinet
 hours-mark-why = Sioul ne cherche des horaires que pour un bureau, une boutique ou un cabinet : le nom d’une personne n’est jamais envoyé nulle part.
 hours-marked = Fiche marquée comme celle d’un bureau, d’une boutique ou d’un cabinet : { $name }.
 hours-lookup-sends-directory = Seuls ces mots sont envoyés, une fois, à { $sources }, avec le nom et la version de Sioul. Rien ne part tout seul.
@@ -15115,6 +15117,21 @@ bookmarks-exported = { $n ->
         [one] Un signet écrit
        *[other] { $n } signets écrits
     } dans { $folder } ({ $files } fichiers).
+bookmarks-imported = { $n ->
+        [0] Aucun signet ajouté.
+        [one] Un signet ajouté.
+       *[other] { $n } signets ajoutés.
+    }
+bookmarks-import-known = { $n ->
+        [one] Un était déjà là, dans le même dossier.
+       *[other] { $n } étaient déjà là, dans les mêmes dossiers.
+    }
+bookmarks-import-left = { $n ->
+        [one] Un n’est pas une page web : laissé de côté.
+       *[other] { $n } ne sont pas des pages web : laissés de côté.
+    }
+bookmarks-import-stopped = L’import s’est arrêté avant la fin : { $why }. Ce qui a été ajouté reste.
+bookmarks-import-none = Il n’y a aucun signet dans ce fichier. Dans votre navigateur, exportez vos signets en fichier HTML, puis choisissez ce fichier.
 ui-bookmarks = Signets
 bookmarks-help = Les signets gardent ce que vous savez du monde : des pages et des fichiers à retrouver. Ce qui vous concerne (vos papiers, vos courriers, votre argent, votre santé) va dans Papiers et Courrier.
 bookmarks-help-short = Des pages et des fichiers que vous voulez retrouver.
@@ -15131,6 +15148,9 @@ bookmarks-field-folder = Dossier
 bookmarks-field-categories = Catégories
 bookmarks-capture-now = La capturer maintenant
 bookmarks-export = Les écrire dans un dossier…
+bookmarks-import = Depuis un navigateur…
+bookmarks-import-reading = Lecture des signets…
+bookmarks-import-kinds = Fichiers de signets
 bookmarks-filter-words = Des mots d’un titre, d’une adresse ou d’une note
 bookmarks-filter-any = Toutes les catégories
 bookmarks-not-an-address = Ce n’est pas une adresse web : elle commence par https:// ou http://.

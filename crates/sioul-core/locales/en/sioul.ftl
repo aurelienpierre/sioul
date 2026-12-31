@@ -14627,6 +14627,21 @@ bookmarks-exported = { $n ->
         [one] One bookmark written
        *[other] { $n } bookmarks written
     } into { $folder } ({ $files } files).
+bookmarks-imported = { $n ->
+        [0] No bookmark added.
+        [one] One bookmark added.
+       *[other] { $n } bookmarks added.
+    }
+bookmarks-import-known = { $n ->
+        [one] One was here already, in the same folder.
+       *[other] { $n } were here already, in the same folders.
+    }
+bookmarks-import-left = { $n ->
+        [one] One is no web page: left out.
+       *[other] { $n } are no web pages: left out.
+    }
+bookmarks-import-stopped = It stopped before the end: { $why }. What was added stays.
+bookmarks-import-none = There is no bookmark in this file. In your browser, export your bookmarks as an HTML file, then choose that file.
 ui-bookmarks = Bookmarks
 bookmarks-help = Bookmarks keep what you know about the world: pages and files you want to find again. What is about you (your papers, your letters, your money, your health) goes in Papers and Letters.
 bookmarks-help-short = Pages and files you want to find again.
@@ -14643,6 +14658,9 @@ bookmarks-field-folder = Folder
 bookmarks-field-categories = Categories
 bookmarks-capture-now = Capture it now
 bookmarks-export = Write them out…
+bookmarks-import = From a browser…
+bookmarks-import-reading = Reading the bookmarks…
+bookmarks-import-kinds = Bookmarks files
 bookmarks-filter-words = Words of a title, an address or a note
 bookmarks-filter-any = Any category
 bookmarks-not-an-address = This is not a web address: it starts with https:// or http://.

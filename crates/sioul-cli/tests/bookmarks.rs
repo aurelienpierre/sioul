@@ -308,6 +308,16 @@ fn the_command_line_reads_and_exports() {
     let exported = sioul(&["bookmarks", "export", to.to_str().unwrap()]);
     assert!(exported.status.success(), "{}", String::from_utf8_lossy(&exported.stderr));
     assert_eq!(std::fs::read(to.join("Santé/Norme/Norme v2.pdf")).unwrap(), b"%PDF-1.7");
+    // A browser's file, once then again: the second time adds nothing.
+    let file = root.join("bookmarks.html");
+    std::fs::write(&file, "<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Reading</H3><DL><p><DT><A HREF=\"https://a.example/\">An article</A></DL><p></DL>").unwrap();
+    for line in ["One bookmark added.", "One was here already"] {
+        let imported = sioul(&["bookmarks", "import", file.to_str().unwrap()]);
+        let said = String::from_utf8_lossy(&imported.stdout).to_string();
+        assert!(imported.status.success() && said.contains(line), "{said}{}", String::from_utf8_lossy(&imported.stderr));
+    }
+    let listed = sioul(&["bookmarks", "list", "--folder", "Reading"]);
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("An article"));
     let _ = std::fs::remove_dir_all(&root);
 }
 

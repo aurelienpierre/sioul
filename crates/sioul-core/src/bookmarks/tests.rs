@@ -65,6 +65,7 @@ fn the_export_writes_the_tree() {
     let _ = std::fs::remove_dir_all(&to);
     let done = export(door.as_ref(), &to).unwrap();
     assert_eq!(done.bookmarks, 2);
+    assert_eq!(std::fs::read_to_string(to.join("bookmarks.html")).unwrap().matches("<A HREF=").count(), 2, "for a browser");
     assert!(to.join("Santé/Liste- hébergeurs/bookmark.toml").exists());
     assert!(to.join("Santé/Liste- hébergeurs (2)/bookmark.toml").exists());
     // Which of the two same titles takes " (2)" follows the list's order: the capture is in one of them.
