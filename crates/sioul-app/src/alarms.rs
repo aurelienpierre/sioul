@@ -40,6 +40,11 @@ unsafe extern "C" {
 /// notice (`DoseAlarms.confirm`).
 static REMOVED: std::sync::Mutex<std::collections::BTreeMap<String, (i64, i64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
+#[cfg(test)]
+pub(crate) fn removed(key: &str) -> bool {
+    REMOVED.lock().unwrap().contains_key(key)
+}
+
 /// The reminder shown for a dose taken away: once it is marked, here or on
 /// another device, a reminder left on the phone would say it is still to take.
 pub(crate) fn remove_reminder(key: &str) {

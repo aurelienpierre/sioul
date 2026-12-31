@@ -3308,7 +3308,7 @@ const SHOWN_EVERY: i64 = 15 * 60;
 /// only when shown, so that another device still reminds what was not.
 /// One reminded already is reminded again as its repeats decide
 /// (`alarm_again_reminded`).
-/// JSON {show, title, body, again_at (Unix ms, 0: never), taken, repeat for a repeat, and ends (Unix ms: when the dose no longer waits)}.
+/// JSON {show, title, body, again_at (Unix ms, 0: never), taken, repeat for a repeat, and ends (Unix ms: when its notice goes unanswered, `dose_repeats::notice_ends`)}.
 pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     let answer = |show: bool, title: &str, body: &str, again: i64| serde_json::json!({ "show": show, "title": title, "body": body, "again_at": again * 1000, "taken": tr().text("health-taken", None) }).to_string();
     let _ = crate::share::exchange_here(hours, true);
@@ -3326,8 +3326,12 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     let state = record();
     let start = now.checked_sub(Span::new().hours(MISSED_HOURS)).unwrap_or_else(|_| now.clone());
     let end = now.checked_add(Span::new().hours(ALARMS_AHEAD_HOURS)).unwrap_or_else(|_| now.clone());
+    // One reminded late (held by sleep until near the Porch's twelve hours) is looked for further
+    // back: only past those hours, not gone, its notice stays.
+    let further = start.checked_sub(Span::new().hours(MISSED_HOURS)).unwrap_or_else(|_| start.clone());
+    let late = reminded_already(&state, key);
     // The medicine taken out, or its doses moved: this one is no more, nor its reminder.
-    let Some(dose) = health.doses(&start, &end).into_iter().find(|d| d.key == key) else {
+    let Some(dose) = health.doses(if late { &further } else { &start }, &end).into_iter().find(|d| d.key == key) else {
         // Nothing read here, the health file nor its last read: the alarm
         // Android kept rings, said in doubt, unless the dose was marked, its
         // time is past the Porch's hours or a recorded move of its medicine
@@ -3336,7 +3340,7 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
         // devices, once across restarts (review of 36002ea, can-wait 3; its
         // check, must-fix 5).
         let due = due_of(key).unwrap_or(stamp);
-        if nothing_read && !state.taken.contains_key(key) && !state.not_taken.contains_key(key) && stamp - due <= MISSED_HOURS * 3600 && !replaced_by_move(key, &state) {
+        if nothing_read && !state.taken.contains_key(key) && !state.not_taken.contains_key(key) && (late || stamp - due <= MISSED_HOURS * 3600) && !replaced_by_move(key, &state) {
             if crate::hours::doses_silent(hours)
                 && let Some(waking) = crate::hours::waking(hours)
             {
@@ -3439,8 +3443,9 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
         return answer(false, "", "", 0);
     }
     // Shown: looked at again while it may still be shown (a mark elsewhere takes it away); Android
-    // takes the notice away when the dose no longer waits (`ends`), its meal moved later or not.
-    serde_json::json!({ "show": true, "title": title, "body": body, "again_at": (stamp + SHOWN_EVERY) * 1000, "taken": tr().text("health-taken", None), "ends": (due + sioul_core::dose_repeats::CEILING) * 1000 }).to_string()
+    // takes the notice away when the dose no longer waits (`ends`), its meal moved later or not,
+    // twelve hours after it shows when sleep, a pause or a wait held it.
+    serde_json::json!({ "show": true, "title": title, "body": body, "again_at": (stamp + SHOWN_EVERY) * 1000, "taken": tr().text("health-taken", None), "ends": sioul_core::dose_repeats::notice_ends(due, stamp) * 1000 }).to_string()
 }
 
 /// A dose reminded already (here, or on another device), at its alarm on a
@@ -3516,7 +3521,9 @@ fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &He
             if marked_meanwhile(hours, key) {
                 return quiet(0);
             }
-            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken, "ends": (due + sioul_core::dose_repeats::CEILING) * 1000 }).to_string()
+            // Its first reminder shown on this phone; none (reminded elsewhere while sleep held it here): now.
+            let shown_here = told.as_ref().and_then(|told| told.dose.get(key)?.get(&this_device())).map(|tried| tried.shown).filter(|shown| *shown > 0).unwrap_or(stamp);
+            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken, "ends": sioul_core::dose_repeats::notice_ends(due, shown_here) * 1000 }).to_string()
         }
     }
 }
@@ -8184,10 +8191,11 @@ mod tests {
         let passed = &source[source.find("pub(crate) fn reminded_passed(").unwrap()..];
         let passed = &passed[..passed.find("\n}\n").unwrap()];
         assert!(passed.contains("let off = !health_on();") && passed.contains("_ if off => true,"));
-        // Every reminder shown says when its dose no longer waits, twelve hours after it falls due:
-        // Android takes a notice left unanswered away then, a tap never (`DoseAlarms.lasts`).
+        // Every reminder shown says when its notice goes, counted from when it shows, never from
+        // the dose's time alone (`dose_repeats::notice_ends`): Android takes a notice left
+        // unanswered away then, a tap never (`DoseAlarms.lasts`).
         let shown = source.split("#[cfg(test)]\nmod tests").next().unwrap();
-        assert_eq!(shown.matches("\"ends\": (due + sioul_core::dose_repeats::CEILING) * 1000").count(), 2);
+        assert_eq!((shown.matches("\"ends\": ").count(), shown.matches("\"ends\": sioul_core::dose_repeats::notice_ends(due, ").count()), (2, 2));
     }
 
     /// The keys a hand gives Android now (`alarms_coming`), with their tags.
@@ -8820,6 +8828,15 @@ mod tests {
             let said: serde_json::Value = serde_json::from_str(&alarm_decide(&crate::hours::Hours::default(), &gone)).unwrap();
             assert_eq!((said["show"].as_bool(), said["again_at"].as_i64()), (Some(false), Some(0)), "{gone}: {said}");
         }
+        // Reminded late, then past those hours: its notice is let be, the dose never taken for gone.
+        let held = format!("lumiel@{}", now - (MISSED_HOURS + 1) * 3600 - 60);
+        HealthState::update(&state_path, now, |state| {
+            state.reminded.insert(held.clone(), now - 2 * 3600);
+        })
+        .unwrap();
+        crate::alarms::forget_removed(&held);
+        let said: serde_json::Value = serde_json::from_str(&alarm_decide(&crate::hours::Hours::default(), &held)).unwrap();
+        assert_eq!((said["show"].as_bool(), said["again_at"].as_i64(), crate::alarms::removed(&held)), (Some(false), Some(0), false), "{said}");
         // Its late question opens from the key alone, and its Taken is written, said unmoved.
         let info: serde_json::Value = serde_json::from_str(&dose_info(&kept)).unwrap();
         assert_eq!(info["name"], "lumiel", "{info}");

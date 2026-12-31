@@ -26,7 +26,7 @@ use serde_json::Value;
 
 /// IBANs, card numbers and social security numbers hidden: the core's own,
 /// which rules use too for what they copy from a message.
-use crate::masking::{NIR, card_at, iban_at, nir_at};
+use crate::masking::{NIR, card_at, gap, iban_at, nir_at};
 
 const CODE: &str = "[code hidden]";
 const LINK: &str = "[link hidden]";
@@ -258,7 +258,7 @@ fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, m
     }
     if hidden.contains(['*', '_', '~', '`', '\\', '|']) {
         let plain = unmarked(&hidden).lines().map(without_links).collect::<Vec<_>>().join("\n");
-        if (mask.codes && !codes_in(words, &squeezed(&without_numbers(&format!("{subject}\n{plain}"))), true).is_empty()) || (mask.numbers && holds_a_number(&plain)) {
+        if (mask.codes && !codes_in(words, &squeezed(&seen(&without_numbers(&format!("{subject}\n{plain}")))), true).is_empty()) || (mask.numbers && holds_a_number(&plain)) {
             return masked(&unmarked(raw));
         }
     }
@@ -402,7 +402,8 @@ impl Codes {
     }
 
     /// Every place one of them is written, its characters next to each other or
-    /// one sign apart ("482 913", "482-913", "4 8 2 9 1 3"), as a word of its own, hidden.
+    /// apart ("482 913", "482-913", "4 8 2 9 1 3"; any run of blanks and of
+    /// signs that show nothing: `masking::gap`), as a word of its own, hidden.
     fn hide(&self, text: &str) -> String {
         if self.is_empty() {
             return text.to_string();
@@ -412,8 +413,8 @@ impl Codes {
         let ends_at = |start: usize| -> Option<usize> {
             let (mut at, mut read, mut end) = (start, String::new(), None);
             for _ in 0..self.longest {
-                if !read.is_empty() && chars.get(at).is_some_and(|c| apart(*c)) {
-                    at += 1;
+                if !read.is_empty() {
+                    at = gap(&chars, at, &['-', '.']).end;
                 }
                 let Some(c) = chars.get(at).filter(|c| c.is_alphanumeric()) else { break };
                 read.push(*c);
@@ -421,9 +422,6 @@ impl Codes {
                 let whole = chars.get(at).is_none_or(|c| !c.is_alphanumeric());
                 if whole && self.known.contains(&read) {
                     end = Some(at);
-                }
-                if chars.get(at).is_none_or(|c| !c.is_alphanumeric() && !(apart(*c) && chars.get(at + 1).is_some_and(|c| c.is_alphanumeric()))) {
-                    break;
                 }
             }
             end
@@ -484,7 +482,9 @@ fn secrets_in(words: &Words, subject: &str, body: &str, first: bool) -> Secrets 
     let chars = without_numbers(&format!("{subject}\n{body}"));
     let mut found = Secrets::default();
     let joined = squeezed(&chars);
-    for text in [&chars, &joined] {
+    // As it shows, when it is written otherwise.
+    let shown = Some(seen(&chars)).filter(|seen| *seen != chars).map(|seen| squeezed(&seen)).filter(|seen| *seen != joined);
+    for text in [Some(&chars), Some(&joined), shown.as_ref()].into_iter().flatten() {
         for code in codes_in(words, text, first) {
             found.codes.add(&code);
         }
@@ -537,6 +537,10 @@ fn codes_in(words: &Words, chars: &[char], first: bool) -> Vec<String> {
     let mut known = Codes::default();
     for at in (0..chars.len()).filter(|&i| could_be_code(chars, i)) {
         let end = (at + AFTER).min(chars.len());
+        // No word near it (a page of figures): no phrase that makes it a code.
+        if !chars[at.saturating_sub(BEFORE[0])..end].iter().any(|c| c.is_alphabetic()) {
+            continue;
+        }
         for before in BEFORE {
             let piece = piece_of(chars, at.saturating_sub(before), end);
             // The codes found already, hidden: the next one comes out.
@@ -608,6 +612,21 @@ fn mixed_at(chars: &[char], at: usize) -> bool {
 /// made text.
 fn apart(c: char) -> bool {
     matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\u{2009}' | '\u{2007}' | '-' | '.' | '\n' | '\r' | '\t')
+}
+
+/// A text as it shows: without the signs that show nothing, each run of
+/// blanks as one, a line's end when it holds one.
+fn seen(chars: &[char]) -> Vec<char> {
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut run = 0;
+    for &c in chars.iter().filter(|c| !crate::text::is_invisible(**c)) {
+        run = if c.is_whitespace() { run + 1 } else { 0 };
+        match (run, out.last_mut()) {
+            (2.., Some(last)) => *last = if matches!(*last, '\n' | '\r') || matches!(c, '\n' | '\r') { '\n' } else { ' ' },
+            _ => out.push(if c.is_whitespace() && !apart(c) { ' ' } else { c }),
+        }
+    }
+    out
 }
 
 /// The text with short groups of digits joined when together they make four
@@ -1133,6 +1152,122 @@ mod carried_tests {
         assert_eq!(message_as(words, "", link, numbers).1, link);
     }
 
+    /// A valid IBAN of a country, its account's characters `account`.
+    fn iban(country: &str, account: &str) -> String {
+        let value = |c: char| c.to_digit(36).unwrap().to_string();
+        let digits: String = account.chars().chain(country.chars()).map(value).collect::<String>() + "00";
+        let rest = digits.bytes().fold(0u32, |rest, b| (rest * 10 + u32::from(b - b'0')) % 97);
+        format!("{country}{:02}{account}", 98 - rest)
+    }
+
+    /// A card's number whose key is right.
+    fn card(start: &str) -> String {
+        (0..10).map(|key| format!("{start}{key}")).find(|number| text(number) != *number).unwrap()
+    }
+
+    /// A number's pieces, set as pages and texts set them.
+    fn laid(pieces: &[String]) -> Vec<String> {
+        let each = |before: &str, after: &str, between: &str| pieces.iter().map(|p| format!("{before}{p}{after}")).collect::<Vec<_>>().join(between);
+        let page = |inside: String| crate::htmlwords::words(&format!("<div>Please read this</div><table><tr>{inside}</tr></table><div>Thanks</div>"));
+        let mut all = vec![
+            page(each("<td>", "</td>", "")),
+            page(each("<td>", "</td>", "\n  ")),
+            page(each("<td>", "&nbsp;</td>", "")),
+            page(each("<td>&nbsp;", "&nbsp;</td>", "")),
+            page(each("<td>", "</td>", "<td>&nbsp;</td>")),
+            page(each("<td>", "</td>", "<td></td>")),
+            page(format!("<td>{}</td>", each("<span style=\"display:inline-block\">", "</span>", ""))),
+            page(format!("<td>{}</td>", each("<b>", "</b>", "&zwnj;"))),
+        ];
+        for between in [" ", "  ", "\u{a0}\u{a0}", " \u{a0} ", "\t", "\u{2003}", "\u{3000}", "\u{200b}", "\u{200c}", "\u{2060}", "\u{feff}", "\u{ad}", "\u{200e}", "\u{200f}", " \u{200b}", "\u{200b} \u{200b}"] {
+            all.push(format!("Please read this: {}. Thanks", each("", "", between)));
+        }
+        all
+    }
+
+    /// A number or a code is hidden by what it looks like, whatever parts its pieces: cells, spacer
+    /// cells, blanks of any width and number, signs that show nothing; by each door a text goes through.
+    #[test]
+    fn what_parts_a_number_or_a_code_never_shows_it() {
+        let words = Words::builtin_ref();
+        let pieces = |number: &str, size: usize| number.chars().collect::<Vec<_>>().chunks(size).map(|c| c.iter().collect::<String>()).collect::<Vec<_>>();
+        let bare = |text: &str| text.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>();
+        let check = |subject: &str, text: &str, number: &str| {
+            for shown in [message(words, subject, text).1, carried(words, subject, &[text]).hide(text)] {
+                let left = bare(&shown);
+                // Its last four alone may stay.
+                let part = number.as_bytes().windows(5.min(number.len())).any(|part| left.contains(std::str::from_utf8(part).unwrap()));
+                assert!(mark_in(&shown).is_some() && !part, "{number}: {text:?}: {shown:?}");
+            }
+        };
+        for n in 0..12u64 {
+            let digits = |seed: u64, length: usize| (0..length as u64).map(|i| char::from(b'0' + ((seed * 7919 + i * i * 31 + i * seed * 17) / 7 % 10) as u8)).collect::<String>();
+            let ibans = [iban("FR", &digits(n + 3, 23)), iban("DE", &digits(n + 5, 18)), iban("GB", &format!("ABCD{}", digits(n + 11, 14))), iban("BE", &digits(n + 2, 12)), iban("NO", &digits(n + 9, 11))];
+            for number in &ibans {
+                let mut parted = vec![pieces(number, 1), pieces(number, 4), vec![number[..2].to_string(), number[2..4].to_string()]];
+                parted[2].extend(pieces(&number[4..], 4));
+                for parts in &parted {
+                    laid(parts).iter().for_each(|text| check("Your account", text, number));
+                    check("Your account", &format!("Pay to\n{}\nThanks", parts.join("\n")), number);
+                    check("Your account", &format!("Pay to\r\n{}\r\nThanks", parts.join("\r\n")), number);
+                }
+            }
+            for number in [card(&format!("4{}", digits(n + 21, 14))), card(&format!("53{}", digits(n + 8, 13)))] {
+                for size in [1, 4, 8] {
+                    laid(&pieces(&number, size)).iter().for_each(|text| check("Your card", text, &number));
+                }
+                let four = pieces(&number, 4);
+                for between in ["\n", "\r\n", "\n\n"] {
+                    check("Your card", &format!("Card\n{}\nThanks", four.join(between)), &number);
+                    check("Your card", &format!("Card\n{} {}{between}{} {}\nThanks", four[0], four[1], four[2], four[3]), &number);
+                    check("Your card", &format!("Card\n{}\nThanks", pieces(&number, 1).join(between)), &number);
+                }
+            }
+        }
+        // Two cards one below the other are no table, nor a card over an account or a telephone number.
+        for below in ["5500  0000  0000  0004", "FR76  3000  6000  0112  3456  7890  189", "04  78  12  34  56"] {
+            check("Your card", &format!("Card\n4111  1111  1111  1111\n{below}\nThanks"), "4111111111111111");
+        }
+        let amex = card("37828224631000");
+        laid(&[amex[..4].to_string(), amex[4..10].to_string(), amex[10..].to_string()]).iter().for_each(|text| check("Your card", text, &amex));
+        let nir = "185057800608491";
+        for parts in [pieces(nir, 1), ["1", "85", "05", "78", "006", "084", "91"].map(str::to_string).to_vec()] {
+            laid(&parts).iter().for_each(|text| check("Your file", text, nir));
+        }
+        for code in ["482913", "7319", "60412857"] {
+            for size in [1, 2, 3] {
+                for text in laid(&pieces(code, size)) {
+                    check("", &text.replace("Please read this", "Your security code is"), code);
+                }
+            }
+        }
+        laid(&pieces("F7G2K", 1)).iter().for_each(|text| check("", &text.replace("Please read this", "Your code is"), "F7G2K"));
+    }
+
+    /// What is no account, card nor code stays to the letter, its columns wide or not.
+    #[test]
+    fn ordinary_figures_stay_whatever_parts_them() {
+        let words = Words::builtin_ref();
+        let month: String = (1..=31).map(|d| format!("<td>{d}</td>{}", if d % 7 == 0 { "</tr><tr>" } else { "" })).collect();
+        let page = format!("<table><tr>{month}</tr></table>");
+        assert_eq!(carried(words, "January", &[]).html_as(&page, Mask::ALL).as_deref(), Some(&*page));
+        for text in [
+            "Year 2023 2024 2025 2026",
+            "Year  2023  2024  2025  2026",
+            "Year\n2023\n2024\n2025\n2026",
+            "20 21 22 23 24 25 26 27",
+            "Call +33 1 23 45 67 89 or 04  78  12  34  56",
+            "EU  38  39  40  41  42  43  44  45  46  47",
+            "Order 4021 7733 8812, 31/12/2026 at 10:30, 1 250,50 EUR",
+            "4210\t3388\t12\t7\n5120\t18\t440\t9",
+            "41111  11111  111111",
+            "4210  3388  5120  4408\n4111  1111  1111  1111\n3015  6620  9184  2277",
+            "41111\n11111\n111111",
+        ] {
+            assert_eq!(message(words, "Figures", text).1, text);
+        }
+    }
+
     /// A very long page, ordinary or made to cost: about its length, never its square.
     #[test]
     fn a_long_page_is_looked_through_in_one_pass() {
@@ -1145,6 +1280,11 @@ mod carried_tests {
         };
         for piece in ["<div>One more line of the news of the week</div>", "http://a.example/", "http://a(", "a-", "A-", "www.", "1 ", "<b>1</b>", "((", "A 1 ", "FR76 "] {
             let took = time(&piece.repeat(60_000 / piece.len()));
+            assert!(took < std::time::Duration::from_secs(20), "{piece}: {took:?}");
+        }
+        // Thousands of numbers, side by side, in columns, in cells or a line each.
+        for piece in ["4210 ", "4210   ", "482913  \u{200b} ", "71  ", "3388\n", "FR  76  ", "7 \u{200c}", "4210                                "] {
+            let took = time(&piece.repeat(4_000));
             assert!(took < std::time::Duration::from_secs(20), "{piece}: {took:?}");
         }
         // Many codes, each its own: hidden, all of them.

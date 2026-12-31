@@ -29,45 +29,144 @@ pub fn text(text: &str) -> String {
     out
 }
 
-/// What may stand between the groups of an account or a card number: a
-/// space, of any width (HTML mail turned into text has non-breaking ones), or
-/// the line break of a page that sets each group in a block of its own.
-fn separator(c: char) -> bool {
-    matches!(c, ' ' | '\n' | '\u{a0}' | '\u{202f}' | '\u{2009}' | '\u{2007}')
+/// What parts two characters of a number or a code: any run of blanks and of
+/// signs that show nothing, or one of `marks` (a hyphen) with no blank beside
+/// it. What the text looks like decides, not how it is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Gap {
+    /// Past its last character; its start when there is none.
+    pub end: usize,
+    /// It shows: signs that show nothing alone part nothing.
+    shows: bool,
+    /// One blank or one mark, as a number's groups are printed.
+    single: bool,
+    /// It holds a line's end.
+    line: bool,
 }
 
-/// Runs of `allowed` characters from `start`, a single space (or hyphen,
-/// when `hyphens`) allowed between them: each place a run could end, with the
-/// characters kept so far. A place is kept only where no letter or digit follows.
-fn runs(chars: &[char], start: usize, allowed: impl Fn(char) -> bool, hyphens: bool, most: usize) -> Vec<(usize, String)> {
-    let mut ends = Vec::new();
-    let mut kept = String::new();
-    let mut i = start;
-    while i < chars.len() && kept.chars().count() < most {
-        if allowed(chars[i]) {
-            kept.push(chars[i]);
-            i += 1;
-            if i == chars.len() || !chars[i].is_alphanumeric() {
-                ends.push((i, kept.clone()));
-            }
-        } else if (separator(chars[i]) || (hyphens && chars[i] == '-')) && i + 1 < chars.len() && allowed(chars[i + 1]) && !kept.is_empty() {
-            i += 1;
-        } else {
+/// The gap that starts at `at`.
+pub(crate) fn gap(chars: &[char], at: usize, marks: &[char]) -> Gap {
+    let (mut end, mut blanks, mut other, mut mark, mut line) = (at, 0, false, false, false);
+    while let Some(&c) = chars.get(end) {
+        if c.is_whitespace() && !mark {
+            blanks += 1;
+            line |= matches!(c, '\n' | '\r');
+            other |= !matches!(c, ' ' | '\n' | '\u{a0}' | '\u{202f}' | '\u{2009}' | '\u{2007}');
+        } else if blanks == 0 && !mark && marks.contains(&c) {
+            mark = true;
+        } else if !crate::text::is_invisible(c) {
             break;
         }
+        end += 1;
     }
-    ends
+    Gap { end, shows: blanks > 0 || mark, single: blanks <= 1 && !other, line }
+}
+
+/// A number's characters from a place on, whatever parts them.
+struct Run {
+    kept: String,
+    /// Each place it could end (no letter or digit follows): where, and how many characters are kept there.
+    ends: Vec<(usize, usize)>,
+    /// Each gap that shows, after how many characters.
+    cuts: Vec<(usize, Gap)>,
+}
+
+/// The run of `allowed` characters (ASCII) from `start`, `most` at most, any
+/// gap between them (`gap`; a hyphen too, when `hyphens`).
+fn run(chars: &[char], start: usize, allowed: impl Fn(char) -> bool, hyphens: bool, most: usize) -> Run {
+    let mut run = Run { kept: String::new(), ends: Vec::new(), cuts: Vec::new() };
+    let marks: &[char] = if hyphens { &['-'] } else { &[] };
+    let mut i = start;
+    while run.kept.len() < most {
+        if chars.get(i).is_some_and(|c| allowed(*c)) {
+            run.kept.push(chars[i]);
+            i += 1;
+            if chars.get(i).is_none_or(|c| !c.is_alphanumeric()) {
+                run.ends.push((i, run.kept.len()));
+            }
+            continue;
+        }
+        let gap = gap(chars, i, marks);
+        if run.kept.is_empty() || gap.end == i || !chars.get(gap.end).is_some_and(|c| allowed(*c)) {
+            break;
+        }
+        if gap.shows {
+            run.cuts.push((run.kept.len(), gap));
+        }
+        i = gap.end;
+    }
+    run
+}
+
+impl Run {
+    /// The gaps inside its first `length` characters.
+    fn cuts(&self, length: usize) -> impl Iterator<Item = &(usize, Gap)> {
+        self.cuts.iter().filter(move |(at, _)| *at < length)
+    }
+
+    /// Its groups' lengths, as they show.
+    fn groups(&self, length: usize) -> Vec<usize> {
+        let mut from = 0;
+        let mut groups: Vec<usize> = self.cuts(length).map(|(at, _)| at - std::mem::replace(&mut from, *at)).collect();
+        groups.push(length - from);
+        groups
+    }
+
+    /// Whether one blank or one mark alone parts its groups.
+    fn single(&self, length: usize) -> bool {
+        self.cuts(length).all(|(_, gap)| gap.single)
+    }
+}
+
+/// The length of a country's IBANs (ISO 13616's registry, and the countries that use its form beside it).
+fn iban_length(country: &str) -> Option<usize> {
+    const LENGTHS: &[(usize, &str)] = &[
+        (15, "NO"),
+        (16, "BE"),
+        (18, "DK FI FK FO GL NL SD"),
+        (19, "MK SI"),
+        (20, "AT BA EE KZ LT LU MN XK"),
+        (21, "CH HR LI LV"),
+        (22, "BG BH CR DE GB GE IE ME RS VA"),
+        (23, "AE GI IL IQ OM SO TL"),
+        (24, "AD CZ ES MD PK RO SA SE SK TN VG"),
+        (25, "AO CV GW LY MZ PT ST"),
+        (26, "DZ IR IS TR"),
+        (27, "BI CF CG CM DJ FR GA GQ GR IT KM MC MG MR SM TD"),
+        (28, "AL AZ BF BJ BY CI CY DO GT HN HU LB MA ML NE NI PL SN SV TG"),
+        (29, "BR EG PS QA UA"),
+        (30, "JO KW MU YE"),
+        (31, "MT SC"),
+        (32, "LC"),
+        (33, "RU"),
+    ];
+    LENGTHS.iter().find(|(_, countries)| countries.split(' ').any(|c| c == country)).map(|(length, _)| *length)
 }
 
 /// An IBAN starting at `start`, written whole or in groups: ISO 13616, its
-/// check digits by mod 97. The longest form that checks out is taken.
+/// check digits by mod 97. The longest form that checks out is taken. Its
+/// first four characters parted, or its groups further apart than one blank:
+/// only at its country's length, so that a row of a table is none by chance.
 pub fn iban_at(chars: &[char], start: usize) -> Option<(usize, String)> {
-    let head: Vec<char> = chars.get(start..start + 4)?.to_vec();
-    if !(head[0].is_ascii_uppercase() && head[1].is_ascii_uppercase() && head[2].is_ascii_digit() && head[3].is_ascii_digit()) {
+    if !chars.get(start)?.is_ascii_uppercase() {
         return None;
     }
-    let ends = runs(chars, start, |c| c.is_ascii_uppercase() || c.is_ascii_digit(), false, 34);
-    ends.into_iter().rev().filter(|(_, kept)| kept.len() >= 15).find(|(_, kept)| iban_checks(kept)).map(|(end, kept)| (end, format!("[IBAN …{}]", &kept[kept.len() - 4..])))
+    let run = run(chars, start, |c| c.is_ascii_uppercase() || c.is_ascii_digit(), false, 34);
+    let head = run.kept.as_bytes().get(..4)?;
+    if !(head[1].is_ascii_uppercase() && head[2].is_ascii_digit() && head[3].is_ascii_digit()) {
+        return None;
+    }
+    let whole = run.cuts(4).next().is_none();
+    let known = iban_length(&run.kept[..2]);
+    // On several lines, those only where an IBAN is printed apart, or one character a line.
+    let printed = |length: usize| run.groups(length).iter().all(|n| *n == 1) || run.cuts(length).all(|(at, gap)| !gap.line || *at == 2 || at % 4 == 0);
+    run.ends
+        .iter()
+        .rev()
+        .filter(|(_, length)| *length >= 15 && ((whole && run.single(*length)) || (known == Some(*length) && printed(*length))))
+        .map(|(end, length)| (*end, &run.kept[..*length]))
+        .find(|(_, kept)| iban_checks(kept))
+        .map(|(end, kept)| (end, format!("[IBAN …{}]", &kept[kept.len() - 4..])))
 }
 
 fn iban_checks(iban: &str) -> bool {
@@ -101,13 +200,70 @@ pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
         15 => digits.starts_with("34") || digits.starts_with("37"),
         _ => false,
     };
-    let ends = runs(chars, start, |c| c.is_ascii_digit(), true, 19);
-    // Numbers one below another are a list, unless they are the four fours of a card.
-    let list = |end: usize| {
-        let written: String = chars[start..end].iter().collect();
-        written.contains('\n') && !(written.split(|c: char| !c.is_ascii_digit()).all(|g| g.len() == 4) && written.split('\n').count() == 4)
+    let run = run(chars, start, |c| c.is_ascii_digit(), true, 19);
+    run.ends
+        .iter()
+        .rev()
+        .filter(|(_, length)| shaped(&run.kept[..*length]))
+        .find(|(end, length)| luhn(&run.kept[..*length]) && card_groups(chars, start, *end, &run, *length))
+        .map(|(end, length)| (*end, format!("[card …{}]", &run.kept[length - 4..*length])))
+}
+
+/// Whether the groups a number shows can be a card's. One blank or hyphen
+/// apart on one line: any, but years or numbers that count one by one (a
+/// table's head, a month's calendar). Further apart: where a card is printed
+/// apart, never in a table of such numbers (`in_table`), or one digit at a
+/// time. On several lines: four fours, or one digit a line, with no number
+/// like them beside: else a list or a table.
+fn card_groups(chars: &[char], start: usize, end: usize, run: &Run, length: usize) -> bool {
+    let groups = run.groups(length);
+    let mut rest = &run.kept[..length];
+    let numbers: Vec<u64> = groups
+        .iter()
+        .map(|n| {
+            let (group, after) = rest.split_at(*n);
+            rest = after;
+            group.parse().unwrap_or(0)
+        })
+        .collect();
+    let counts = groups.len() >= 4 && numbers.windows(2).all(|two| two[1] == two[0] + 1);
+    let years = groups.len() == 4 && numbers.iter().zip(&groups).all(|(year, n)| *n == 4 && (1900..=2099).contains(year));
+    if counts || years {
+        return false;
+    }
+    let lines = run.cuts(length).filter(|(_, gap)| gap.line).count();
+    let fours = groups.len() >= 4 && groups.iter().take(4).all(|n| *n == 4);
+    let digits = groups.iter().all(|n| *n == 1);
+    if lines == 0 {
+        let printed: &[usize] = if length == 15 { &[4, 10] } else { &[4, 8, 12, 16] };
+        return run.single(length) || digits || (run.cuts(length).all(|(at, _)| printed.contains(at)) && !in_table(chars, start, end));
+    }
+    (fours && length == 16 && lines == 3 && run.single(length)) || ((fours || digits) && !beside(chars, start, end, groups[0]))
+}
+
+/// Whether the line above or below what stands from `start` to `end` is a row
+/// of four numbers of four digits, or more of them, with no card's number nor account's in it.
+fn in_table(chars: &[char], start: usize, end: usize) -> bool {
+    // Of a longer line, its start alone.
+    const LOOKED: usize = 400;
+    let row = |line: String| {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let four = |word: &&str| word.len() == 4 && word.bytes().all(|b| b.is_ascii_digit());
+        let account = |word: &&str| word.contains(|c: char| c.is_ascii_digit()) && word.contains(char::is_alphabetic);
+        let card = |four_words: &[&str]| four_words.iter().all(four) && matches!(four_words[0].as_bytes()[0], b'2'..=b'6') && luhn(&four_words.concat());
+        words.iter().filter(|w| four(w)).count() >= 4 && !words.iter().any(|w| account(w)) && !words.windows(4).any(card)
     };
-    ends.into_iter().rev().filter(|(end, digits)| shaped(digits) && !list(*end)).find(|(_, digits)| luhn(digits)).map(|(end, digits)| (end, format!("[card …{}]", &digits[digits.len() - 4..])))
+    let ended = |c: &&char| !matches!(c, '\n' | '\r');
+    let mut above: Vec<char> = chars[..start].iter().rev().skip_while(ended).skip_while(|c| c.is_whitespace()).take_while(ended).take(LOOKED).copied().collect();
+    above.reverse();
+    row(above.into_iter().collect()) || row(chars[end..].iter().skip_while(ended).skip_while(|c| c.is_whitespace()).take_while(ended).take(LOOKED).collect())
+}
+
+/// Whether a number of `digits` digits stands just before `start` or just after `end`, blanks aside.
+fn beside(chars: &[char], start: usize, end: usize, digits: usize) -> bool {
+    let after = &chars[gap(chars, end, &[]).end..];
+    let before = chars[..start].iter().rev().skip_while(|c| c.is_whitespace() || crate::text::is_invisible(**c));
+    before.take_while(|c| c.is_ascii_digit()).take(digits + 1).count() == digits || after.iter().take_while(|c| c.is_ascii_digit()).take(digits + 1).count() == digits
 }
 
 /// Whether a day of this century starts at `start`, year-month-day with its hyphens.
@@ -135,8 +291,13 @@ pub fn nir_at(chars: &[char], start: usize) -> Option<(usize, String)> {
     if !matches!(chars.get(start), Some('1' | '2' | '7' | '8')) {
         return None;
     }
-    let ends = runs(chars, start, |c| c.is_ascii_digit() || c == 'A' || c == 'B', false, 15);
-    let (end, kept) = ends.into_iter().find(|(_, kept)| kept.len() == 15)?;
+    let run = run(chars, start, |c| c.is_ascii_digit() || c == 'A' || c == 'B', false, 15);
+    let end = run.ends.iter().find(|(_, length)| *length == 15)?.0;
+    // Further apart than one blank: where it is printed apart, or one character at a time.
+    if !run.single(15) && !run.groups(15).iter().all(|n| *n == 1) && !run.cuts(15).all(|(at, _)| [1, 3, 5, 7, 10, 13].contains(at)) {
+        return None;
+    }
+    let kept = run.kept;
     let digits = match &kept[5..7] {
         "2A" => format!("{}19{}", &kept[..5], &kept[7..]),
         "2B" => format!("{}18{}", &kept[..5], &kept[7..]),

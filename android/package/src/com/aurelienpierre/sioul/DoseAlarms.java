@@ -119,7 +119,7 @@ final class DoseAlarms
     static final String REPEAT = "repeat";
     /** A reminder is known by its dose's key (its tag) and this number. */
     private static final int REMINDER = 1;
-    /** How long after its time a dose waits for its answer, when Rust says no end: as the Porch keeps it (dose_repeats::CEILING). */
+    /** How long a dose's notice stays once shown, when Rust says no end; and how long after its time Rust lists its dose (dose_repeats::CEILING). */
     static final long WAITS_MS = 12 * 60 * 60 * 1000L;
     /** "Taken at 08:03" stays half a day in the shade. */
     private static final long CONFIRMED_MS = 12 * 60 * 60 * 1000L;
@@ -239,12 +239,12 @@ final class DoseAlarms
         try {
             held = lockRecord(context);
             plan = Plan.of(record(context), doses, System.currentTimeMillis(), armedHere, (pid, boot) -> alive(context, pid, boot));
-            for (String key : plan.cancel) {
+            for (String key : plan.cancel)
                 cancel(context, key);
-                // Never noted reminded, so that Rust takes none away of a dose gone: said for nothing now.
+            // Never noted reminded, so that Rust takes none away of a dose gone: said for nothing now.
+            for (String key : plan.gone)
                 if (fallbackShowing(context, key))
                     dismiss(context, key);
-            }
             for (JSONObject dose : plan.arm)
                 alarm(context, key(dose), dose.optLong("at"), dose.optString("title"));
             // Armed: never a first hand again in this process, the record written or not (a full disk:
@@ -394,8 +394,12 @@ final class DoseAlarms
      * never armed, left alone, unless Rust tags it as the dose that replaced
      * one whose reminder was taken away as gone (`REPLACES`): armed once, at
      * once, and kept at that time. A dose no longer listed (marked, gone,
-     * half a day past, reminded and not to remind again): cancelled. A dose
-     * reminded that Rust still lists, to remind again until it is answered,
+     * half a day past, reminded and not to remind again): cancelled; its
+     * reminder to check in Sioul said for nothing (`gone`), unless its
+     * decision still runs (reminded a moment before its reminder shows: the
+     * decision replaces that notice or takes it away) or it is only half a
+     * day past, not answered (that notice ends by itself). A dose reminded
+     * that Rust still lists, to remind again until it is answered,
      * comes with the time of its next repeat as its time (`"repeat": true`),
      * its key still its dose's own time: by the rules above it is armed
      * there, never armed before or more than `GRACE_MS` past its own time,
@@ -414,6 +418,7 @@ final class DoseAlarms
         final JSONArray record = new JSONArray();
         final List<JSONObject> arm = new ArrayList<>();
         final List<String> cancel = new ArrayList<>();
+        final List<String> gone = new ArrayList<>();
 
         static Plan of(JSONArray kept, JSONArray doses, long now, boolean armedHere, Deciders deciders)
         {
@@ -476,9 +481,16 @@ final class DoseAlarms
                 if (was == null || was.optLong("at") != when || (when >= now - GRACE_MS && (died || (!armedHere && !deciding))))
                     plan.arm.add(entry);
             }
-            for (String key : before.keySet())
-                if (!listed.contains(key))
-                    plan.cancel.add(key);
+            for (Map.Entry<String, JSONObject> held : before.entrySet()) {
+                String key = held.getKey();
+                JSONObject was = held.getValue();
+                if (listed.contains(key))
+                    continue;
+                plan.cancel.add(key);
+                boolean deciding = was.optLong(RANG) > 0 && deciders.alive(was.optInt(RANG_BY, -1), was.optInt(RANG_BOOT, -1));
+                if (!deciding && now - due(key, now) < WAITS_MS)
+                    plan.gone.add(key);
+            }
             return plan;
         }
 
@@ -616,6 +628,16 @@ final class DoseAlarms
     private static String key(JSONObject dose)
     {
         return dose == null ? "" : dose.optString("key");
+    }
+
+    /** When a dose fell due (Unix milliseconds): the last part of its key, in seconds; `unsaid` when it says none. */
+    private static long due(String key, long unsaid)
+    {
+        try {
+            return Long.parseLong(key.substring(key.lastIndexOf('@') + 1)) * 1000L;
+        } catch (NumberFormatException e) {
+            return unsaid;
+        }
     }
 
     private static void put(JSONObject dose, String name, Object value)
@@ -757,7 +779,7 @@ final class DoseAlarms
         Notification.Action action = new Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.sioul_notification),
             taken == null || taken.isEmpty() ? words(TAKEN_WORD) : taken, button).build();
-        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).setTimeoutAfter(lasts(key, ends, System.currentTimeMillis())).addAction(action));
+        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).setTimeoutAfter(lasts(ends, System.currentTimeMillis())).addAction(action));
     }
 
     /**
@@ -781,7 +803,7 @@ final class DoseAlarms
     static void askWhen(Context context, String key, String title, String line, long ends)
     {
         show(context, key, reminder(context, key, title, line == null || line.isEmpty() ? words(LATE_WORDS) : line)
-                               .setTimeoutAfter(lasts(key, ends, System.currentTimeMillis())));
+                               .setTimeoutAfter(lasts(ends, System.currentTimeMillis())));
     }
 
     /**
@@ -792,24 +814,20 @@ final class DoseAlarms
     {
         Bundle said = new Bundle();
         said.putBoolean(FALLBACK, true);
-        show(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)).addExtras(said).setTimeoutAfter(lasts(key, 0, System.currentTimeMillis())));
+        show(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)).addExtras(said).setTimeoutAfter(lasts(0, System.currentTimeMillis())));
     }
 
     /**
      * How long a dose's notice shown at `now` may stay: until its dose no
-     * longer waits, `ends` as Rust says it, else twelve hours after the time
-     * in its key (its last part, Unix seconds). Android takes it away then,
-     * Sioul running or not. Half an hour at least, for one shown at the very end.
+     * longer waits, `ends` as Rust says it, else twelve hours from now, never
+     * from the dose's time: sleep may have held it that long. Android takes it
+     * away then, Sioul running or not. Half an hour at least, for one shown at
+     * the very end.
      */
-    static long lasts(String key, long ends, long now)
+    static long lasts(long ends, long now)
     {
-        if (ends <= 0) {
-            try {
-                ends = Long.parseLong(key.substring(key.lastIndexOf('@') + 1)) * 1000L + WAITS_MS;
-            } catch (NumberFormatException e) {
-                ends = now + WAITS_MS;
-            }
-        }
+        if (ends <= 0)
+            ends = now + WAITS_MS;
         return Math.max(Math.min(ends - now, 4 * WAITS_MS), GRACE_MS);
     }
 

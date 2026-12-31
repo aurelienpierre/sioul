@@ -25,6 +25,15 @@ use std::path::{Path, PathBuf};
 /// the span the Porch keeps a dose in view.
 pub const CEILING: i64 = 12 * 3600;
 
+/// When a dose's notice goes by itself, unanswered (Unix seconds): twelve
+/// hours after it was `shown` on this device, or after the dose fell `due` if
+/// that is later (its meal moved after its reminder). Sleep, a pause or a wait
+/// for the others' news may hold a reminder for most of twelve hours: counted
+/// from the dose's time, its notice would go minutes after waking.
+pub fn notice_ends(due: i64, shown: i64) -> i64 {
+    due.max(shown) + CEILING
+}
+
 /// The local file's name, in the state folder.
 pub const FILE: &str = "dose-repeats.toml";
 

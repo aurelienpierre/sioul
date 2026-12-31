@@ -166,9 +166,10 @@ pub fn readable(text: &str) -> String {
 }
 
 /// Characters that show nothing: zero-width spaces and joiners, the word
-/// joiner, the byte order mark, the soft hyphen, the combining grapheme joiner.
-fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}'..='\u{2064}' | '\u{feff}' | '\u{00ad}' | '\u{034f}' | '\u{180e}')
+/// joiner, the byte order mark, the soft hyphen, the combining grapheme joiner,
+/// the marks of a text's direction.
+pub(crate) fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200e}' | '\u{200f}' | '\u{061c}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}'..='\u{2064}' | '\u{feff}' | '\u{00ad}' | '\u{034f}' | '\u{180e}')
 }
 
 /// The length of the web address starting at `at` ("https://…", "http://…",

@@ -18,6 +18,16 @@ fn open(last_here: i64, now: i64) -> Decision {
     decide(Some(DUE), 15, last_here, DUE, None, false, true, now)
 }
 
+/// A dose's notice stays twelve hours from when it shows, held by sleep or
+/// not, and never for good; a meal moved later counts from its new time.
+#[test]
+fn a_notice_stays_as_long_however_late_it_shows() {
+    assert_eq!(notice_ends(DUE, DUE), DUE + CEILING);
+    let waking = DUE + 11 * 3600 + 45 * 60;
+    assert_eq!(notice_ends(DUE, waking), waking + CEILING);
+    assert_eq!(notice_ends(DUE + 3 * 3600, DUE), DUE + 3 * 3600 + CEILING);
+}
+
 #[test]
 fn every_fifteen_minutes_from_the_first_reminder() {
     assert_eq!(open(0, DUE), Decision::Wait(DUE + 15 * MIN), "just reminded");

@@ -321,13 +321,11 @@ public final class DoseAlarmsCheck
     static void aNoticeStaysAtATapAndGoesWithItsDose() throws Exception
     {
         long due = 1_800_000_000_000L, hour = 60 * MIN;
-        String key = "corvan@1800000000";
-        expect("shown at its time: twelve hours", DoseAlarms.lasts(key, 0, due), 12 * hour);
-        expect("said again five hours on: what is left of the twelve", DoseAlarms.lasts(key, 0, due + 5 * hour), 7 * hour);
-        expect("its meal moved three hours later: the end Rust says", DoseAlarms.lasts(key, due + 15 * hour, due + 5 * hour), 10 * hour);
-        expect("shown at the very end: half an hour, never for good (0)", DoseAlarms.lasts(key, 0, due + 13 * hour), hour / 2);
-        expect("a key without a time: twelve hours", DoseAlarms.lasts("corvan", 0, due), 12 * hour);
-        expect("a time no phone counts: bounded", DoseAlarms.lasts("corvan@9000000000000", 0, due), 48 * hour);
+        expect("no end said: twelve hours from when it shows, however long sleep held it", DoseAlarms.lasts(0, due + 11 * hour + 45 * MIN), 12 * hour);
+        expect("said again five hours on: what is left of the twelve", DoseAlarms.lasts(due + 12 * hour, due + 5 * hour), 7 * hour);
+        expect("its meal moved three hours later: the end Rust says", DoseAlarms.lasts(due + 15 * hour, due + 5 * hour), 10 * hour);
+        expect("shown at the very end: half an hour, never for good (0)", DoseAlarms.lasts(due + 12 * hour, due + 13 * hour), hour / 2);
+        expect("a time no phone counts: bounded", DoseAlarms.lasts(9_000_000_000_000_000L, due), 48 * hour);
         java.nio.file.Path sources = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul");
         String alarms = read(sources.resolve("DoseAlarms.java"));
         String receiver = read(sources.resolve("DoseReceiver.java"));
@@ -340,14 +338,38 @@ public final class DoseAlarmsCheck
                  "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)",
                  "static void askWhen(Context context, String key, String title, String line, long ends)",
                  "static void fallback(Context context, String key)" })
-            expect("source: it ends with its dose: " + shown, body(alarms, shown).contains(".setTimeoutAfter(lasts(key, "), true);
+            expect("source: it ends with its dose: " + shown, body(alarms, shown).contains(".setTimeoutAfter(lasts("), true);
         expect("source: the end Rust says kept for the question « when »", receiver.contains("intent.getLongExtra(DoseAlarms.ENDS, 0)") && alarms.contains(".putExtra(ENDS, ends)"), true);
-        expect("source: the reminder to check in Sioul goes with a dose no longer listed", body(alarms, "static synchronized void set(Context context, String json)").contains("if (fallbackShowing(context, key))\n                    dismiss(context, key);"), true);
+        expect("source: the reminder to check in Sioul goes with a dose no longer listed", body(alarms, "static synchronized void set(Context context, String json)").contains("for (String key : plan.gone)\n                if (fallbackShowing(context, key))\n                    dismiss(context, key);"), true);
+    }
+
+    /**
+     * The reminder to check in Sioul goes with a dose gone from the list, but
+     * not while its dose is still decided (noted reminded, so no longer
+     * listed, a moment before its reminder shows), nor when its dose is only
+     * half a day past.
+     */
+    static void theReminderToCheckStaysWhileItsDoseIsDecided() throws Exception
+    {
+        long due = 1_800_000_000_000L;
+        String key = "corvan@1800000000";
+        Process decider = new Process();
+        String held = doses(key, due).toString();
+        JSONArray rung = DoseAlarms.Plan.rangIn(new JSONArray(held), key, due, decider.pid, 1);
+        DoseAlarms.Deciders deciders = (pid, boot) -> boot == 1 && RUNNING.contains(pid);
+        DoseAlarms.Plan plan = DoseAlarms.Plan.of(rung, doses(), due + MIN, true, deciders);
+        expect("decided still: its alarm cancelled, its reminder to check kept", plan.cancel + " " + plan.gone, "[" + key + "] []");
+        decider.dies();
+        expect("its decider gone, no longer listed: it goes", DoseAlarms.Plan.of(rung, doses(), due + MIN, true, deciders).gone, "[" + key + "]");
+        expect("never rung, no longer listed: it goes", DoseAlarms.Plan.of(new JSONArray(held), doses(), due + MIN, true, deciders).gone, "[" + key + "]");
+        expect("half a day past, shown at waking: it stays", DoseAlarms.Plan.of(new JSONArray(held), doses(), due + 12 * 60 * MIN + MIN, true, deciders).gone, "[]");
+        expect("still listed: it stays", DoseAlarms.Plan.of(rung, doses(key, due), due + MIN, true, deciders).gone, "[]");
     }
 
     public static void main(String[] args) throws Exception
     {
         aNoticeStaysAtATapAndGoesWithItsDose();
+        theReminderToCheckStaysWhileItsDoseIsDecided();
         long h19 = 19 * 60 * MIN, h20 = 20 * 60 * MIN;
         JSONArray x = doses("lumiel@20", h20, "corvan@22", h20 + 120 * MIN);
         JSONArray y = doses("corvan@22", h20 + 120 * MIN);
