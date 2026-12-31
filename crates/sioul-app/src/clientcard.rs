@@ -831,8 +831,10 @@ mod tests {
             let host = Client { id: record::card_id("c-50"), cards: vec!["c-50".into()], ..Client::default() };
             let joined = Client { id: record::card_id("c-51"), joined: host.id.clone(), ..Client::default() };
             put(door, &host);
-            put(door, &joined);
+            // Its note written before it was joined, as another device's may be still lying there.
+            put(door, &Client { joined: String::new(), ..joined.clone() });
             let theirs = clients::file::write_note(door, &joined.id, &clients::file::Note { title: "Old".into(), text: "Kept.".into(), ..Default::default() }, &settings).unwrap();
+            record::change(door, &joined.id, &record::Change { joined: Some(host.id.clone()), ..Default::default() }).unwrap();
             assert_eq!(remove_now(&at, &host.id, &none_here(), &[], day()), Err(keeps_file.clone()), "{name}: a joined client's file");
             assert_eq!(clients::file::note(door, &joined.id, &theirs.id).unwrap().unwrap().text.trim(), "Kept.");
             assert!(record::read(door, &host.id).unwrap().is_some() && record::read(door, &joined.id).unwrap().is_some());
