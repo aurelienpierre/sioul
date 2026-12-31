@@ -840,10 +840,11 @@ ColumnLayout {
                 theme: store.theme
                 code: sealCard.code
             }
-            CheckBox {
+            WrapCheckBox {
                 objectName: "storeSealCodeKept"
                 visible: sealCard.code !== ""
                 checked: sealCard.kept
+                Layout.fillWidth: true
                 text: store.sioul.text("store-first-code-kept")
                 onToggled: sealCard.kept = checked && store.sioul.sealConfirmCode()
             }
@@ -989,11 +990,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 placeholderText: store.sioul.text("store-passphrase-current")
             }
-            CheckBox {
+            WrapCheckBox {
                 id: passphraseKeyring
 
                 objectName: "storePassphraseKeyring"
                 visible: store.hasPassphrase
+                Layout.fillWidth: true
                 text: store.sioul.text("store-proof-use-keyring")
             }
         }
@@ -1035,10 +1037,11 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: store.theme.warm
             }
-            CheckBox {
+            WrapCheckBox {
                 id: passphraseSharing
 
                 visible: store.page.sharing === true
+                Layout.fillWidth: true
                 text: store.sioul.text("store-way-passphrase-sharing")
             }
         }
@@ -1123,11 +1126,12 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: store.theme.warm
             }
-            CheckBox {
+            WrapCheckBox {
                 id: removeAccept
 
                 objectName: "storeRemoveAccept"
                 visible: removeCard.last
+                Layout.fillWidth: true
                 text: store.sioul.text("store-remove-last-accept")
             }
         }
@@ -1152,10 +1156,11 @@ ColumnLayout {
                 Layout.fillWidth: true
                 placeholderText: store.sioul.text("store-passphrase-current")
             }
-            CheckBox {
+            WrapCheckBox {
                 id: removeKeyring
 
                 visible: store.hasPassphrase
+                Layout.fillWidth: true
                 text: store.sioul.text("store-proof-use-keyring")
             }
         }
@@ -1241,7 +1246,7 @@ ColumnLayout {
                 theme: store.theme
                 code: codeCard.code
             }
-            CheckBox {
+            WrapCheckBox {
                 id: codeKept
 
                 objectName: "storeCodeKept"
@@ -1337,10 +1342,11 @@ ColumnLayout {
                     onClicked: folderDialog.open()
                 }
             }
-            CheckBox {
+            WrapCheckBox {
                 id: exportClients
 
                 objectName: "storeCopyClients"
+                Layout.fillWidth: true
                 text: store.sioul.text("store-copy-clients")
             }
         }

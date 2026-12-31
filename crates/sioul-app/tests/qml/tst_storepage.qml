@@ -51,8 +51,11 @@ Item {
         // A sealing the person stopped for now (phonestore.rs).
         property bool stopped: false
 
+        // The tick box's words as long as a phone finds them, larger text and all.
+        property bool longWords: false
+
         function text(key) {
-            return key
+            return mock.longWords && key === "store-first-code-kept" ? "I have written it down, ".repeat(8) : key
         }
         function textWith(key, name, value) {
             return key + ":" + value
@@ -260,6 +263,7 @@ Item {
         function init() {
             mock.sealed = false
             mock.phone = false
+            mock.longWords = false
             mock.ways = []
             mock.busy = ""
             mock.result = null
@@ -329,6 +333,27 @@ Item {
             compare(mock.calls, ["prepare", "code", "confirm", "code", "confirm", "seal-passphrase:none", "seal-now"])
             tryVerify(() => !card.opened, 2000, "the card closes; the progress shows on the page")
             tryVerify(() => showing(named(page, "storeProgress")), 2000)
+        }
+
+        // On a phone, a recovery code is read whole in the card that shows it: its long tick box
+        // wraps, and nothing of the block goes past the card's sections (the code's end was cut).
+        function test_the_recovery_code_is_read_whole_on_a_phone() {
+            mock.phone = true
+            mock.longWords = true
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            inCard(card, "storeSealCodeMake").clicked()
+            wait(50)
+            const room = card.contentItem.availableWidth
+            for (const name of ["storeCodeText", "storeSealCodeKept"]) {
+                const item = inCard(card, name)
+                verify(showing(item), name)
+                const end = item.mapToItem(card.contentItem, 0, 0).x + item.width
+                verify(end <= room + 0.5, name + " ends at " + Math.round(end) + " in " + Math.round(room))
+            }
+            card.close()
         }
 
         function test_letting_the_sealing_go_writes_nothing() {

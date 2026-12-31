@@ -141,10 +141,11 @@ ColumnLayout {
             }
         }
     }
-    CheckBox {
+    WrapCheckBox {
         id: sharing
 
         visible: ways.kept.sharing === true && !ways.codeOnly
+        Layout.fillWidth: true
         text: ways.sioul.text("store-way-passphrase-sharing")
     }
 

@@ -313,10 +313,11 @@ ApplicationWindow {
                     theme: gateTheme
                     onCodeChanged: window.codeKept = false
                 }
-                CheckBox {
+                WrapCheckBox {
                     objectName: "storeFirstCodeKept"
                     visible: window.firstStep === "code" && firstCode.code !== ""
                     checked: window.codeKept
+                    Layout.fillWidth: true
                     text: sioul.text("store-first-code-kept")
                     onToggled: window.codeKept = checked
                 }
