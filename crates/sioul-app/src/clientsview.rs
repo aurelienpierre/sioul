@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// An error in the person's words (`Error::words`).
-fn words(e: &Error) -> String {
+pub(crate) fn words(e: &Error) -> String {
     match e {
         Error::KeptUntil(day) => say(e.words(), &[("day", tr().day_in(*day, today()))]),
         _ => say(e.words(), &[("why", e.to_string())]),
@@ -71,6 +71,12 @@ fn with_base<T>(shared: &Shared, door: &dyn Door, f: impl FnOnce(&Base, &Clients
     let describe = |uri: &str| world.describe(uri);
     let base = Base { door, settings: &config.clients, clients: &listed, contacts: &loaded.contacts, events: &loaded.events, index: &index, today, zone: &zone, tr: tr(), describe: &describe };
     f(&base, &profiles, &occurrences).map_err(|e| words(&e))
+}
+
+/// The clients whose years without a contact are over, archived (`clientfiles::archive_due`), by id.
+pub(crate) fn archive_by_itself(shared: &Shared, door: &dyn Door, today: jiff::civil::Date) -> Result<Vec<String>, String> {
+    let projects = crate::work::loaded(shared);
+    with_base(shared, door, |base, _, _| keep::archive_by_itself(base.door, base.clients, base.index, base.settings, base.events, &projects.projects, today))
 }
 
 /// The profiles no client of the store names yet, as rows that open their

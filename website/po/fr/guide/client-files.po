@@ -65,8 +65,8 @@ msgstr "La page"
 
 #. paragraph
 #: docs/guide/client-files.md:21
-msgid "**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students."
-msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les appelez** lui donne votre propre mot : patients, adhérents, élèves."
+msgid "**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students. **Archive a client by itself** puts away those you have not seen for the years you choose (never, until you say so). Sioul leaves in the list a client with an appointment to come or one that repeats, a project still open, or a newer note, and tells you how many it archived, with **Undo**. It never erases anything. A client you take out of the archive stays out for as many years again."
+msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les appelez** lui donne votre propre mot : patients, adhérents, élèves. **Archiver un client après un certain temps** met de côté ceux que vous n’avez pas vus depuis le nombre d’années que vous choisissez (jamais, tant que vous ne le dites pas). Sioul laisse dans la liste un client qui a un rendez-vous à venir ou qui se répète, un projet encore ouvert ou une note plus récente, et vous dit combien il en a archivé, avec **Annuler**. Il n’efface jamais rien. Un client que vous sortez de l’archive y échappe pour autant d’années."
 
 #. item
 #: docs/guide/client-files.md:23
@@ -187,6 +187,9 @@ msgstr "Compter à travers les fiches de vos clients (combien de soins cette ann
 #: docs/guide/client-files.md:58
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
+
+#~ msgid "**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students."
+#~ msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les appelez** lui donne votre propre mot : patients, adhérents, élèves."
 
 #~ msgid "Saying that two clients are the same person."
 #~ msgstr "Dire que deux clients sont la même personne."

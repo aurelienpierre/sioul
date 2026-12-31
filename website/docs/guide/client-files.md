@@ -18,7 +18,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 ## The page {#the-page}
 
-**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students.
+**Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students. **Archive a client by itself** puts away those you have not seen for the years you choose (never, until you say so). Sioul leaves in the list a client with an appointment to come or one that repeats, a project still open, or a newer note, and tells you how many it archived, with **Undo**. It never erases anything. A client you take out of the archive stays out for as many years again.
 
 - **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
 - **All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.

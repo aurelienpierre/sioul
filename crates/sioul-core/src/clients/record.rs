@@ -162,6 +162,8 @@ pub struct Client {
     pub kept_from_agents: bool,
     /// Out of the lists since then.
     pub archived: Option<Date>,
+    /// The day it last came back from the archive: `archive_by_itself` counts its years from there again.
+    pub brought_back: Option<Date>,
     /// No longer a client ("Not a client", "They are not my clients"): out of every list.
     pub declined: Option<Date>,
     /// Joined into another by Same as…: that one's id; this record only redirects.
@@ -194,6 +196,8 @@ struct Record {
     kept_from_agents: bool,
     #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
     archived: Option<Date>,
+    #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
+    brought_back: Option<Date>,
     #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
     declined: Option<Date>,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -331,6 +335,7 @@ impl Client {
             agreed: record.agreed,
             kept_from_agents: record.kept_from_agents,
             archived: record.archived,
+            brought_back: record.brought_back,
             declined: record.declined,
             joined: record.joined,
             folders_version: record.folders_version,
@@ -351,6 +356,7 @@ impl Client {
             agreed: self.agreed,
             kept_from_agents: self.kept_from_agents,
             archived: self.archived,
+            brought_back: self.brought_back,
             declined: self.declined,
             joined: self.joined.clone(),
             folders_version: self.folders_version,
@@ -688,6 +694,10 @@ fn apply(doc: &mut DocumentMut, change: &Change) {
         }
     }
     day(doc, "agreed", &change.agreed);
+    // Brought back by any door: the day is noted, so that the archiving by itself leaves it there.
+    if change.archived == Some(None) && doc.contains_key("archived") {
+        doc["brought_back"] = toml_edit::value(jiff::Timestamp::now().to_zoned(crate::zone::current()).date().to_string());
+    }
     day(doc, "archived", &change.archived);
     day(doc, "declined", &change.declined);
     if let Some(joined) = &change.joined {

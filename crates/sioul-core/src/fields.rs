@@ -949,6 +949,7 @@ const CLIENT_FORM: &[FormRule] = &[
     ("agreed", ReadWrite, "", "The day the person noted the client agreed (2026-11-24); null takes it out."),
     ("kept_from_agents", ReadOnly, AGENTS_OWN_ACCESS, ""),
     ("archived", ReadWrite, "", "The day it left the lists; null brings it back."),
+    ("brought_back", ReadOnly, "The day it last came back from the archive, noted by Sioul: archiving by itself counts from there.", ""),
     ("declined", ReadWrite, "", "The day it was said to be no client, out of every list; null brings it back."),
     ("joined", ReadOnly, "Same as…, in the window, joins it into another client: the join moves its files and its ties with it.", ""),
     ("folders_version", ReadOnly, "The folder template's version its file was made with: written when its file is made.", ""),

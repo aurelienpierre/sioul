@@ -25,7 +25,7 @@ use super::template::Settings;
 use super::ties::{Index, TieHow};
 use super::{Error, file};
 use jiff::civil::Date;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Every file of a client in the store, its record last.
 fn files_of(door: &dyn Door, id: &str) -> Result<Vec<String>, Error> {
@@ -54,7 +54,8 @@ fn years_after(day: Date, years: u32) -> Option<Date> {
 
 /// The clients Sioul archives by itself today: only while "archive by
 /// itself" is on and an active time is set, those whose last contact is
-/// that long ago. A client with no dated tie is never archived by itself.
+/// that long ago, and whose last coming back from the archive is too. A
+/// client with no dated tie is never archived by itself.
 pub fn due_to_archive(clients: &[Client], index: &Index, settings: &Settings, today: Date) -> Vec<String> {
     let p = &settings.protect;
     if !p.archive_by_itself || p.active_years == 0 {
@@ -65,10 +66,45 @@ pub fn due_to_archive(clients: &[Client], index: &Index, settings: &Settings, to
         .filter(|c| c.listed() && c.archived.is_none())
         .filter(|c| {
             let facts = index.facts(&c.id, today);
-            facts.next.is_none() && facts.last.and_then(|l| years_after(l, p.active_years)).is_some_and(|end| end <= today)
+            facts.next.is_none() && facts.last.map(|l| c.brought_back.map_or(l, |b| b.max(l))).and_then(|l| years_after(l, p.active_years)).is_some_and(|end| end <= today)
         })
         .map(|c| c.id.clone())
         .collect()
+}
+
+/// The years offered for "Archive by itself" (Clients ▸ ⚙); a file may say another.
+pub const YEARS: [u32; 5] = [1, 2, 3, 5, 10];
+
+/// Archives today the clients whose time is over (`due_to_archive`), and
+/// gives their ids. In doubt, a client stays in the lists: one tied to an
+/// appointment that repeats (its next times are not dated here) or to a
+/// project still open, one whose notes or attachments are newer, or whose
+/// file does not read.
+pub fn archive_by_itself(door: &dyn Door, clients: &[Client], index: &Index, settings: &Settings, events: &[crate::agenda::EventRef], projects: &[crate::projects::Project], today: Date) -> Result<Vec<String>, Error> {
+    let due = due_to_archive(clients, index, settings, today);
+    if due.is_empty() {
+        return Ok(due);
+    }
+    let mut lively: BTreeSet<String> = events.iter().filter(|e| e.recurring && !e.cancelled).map(|e| crate::links::event_uri(&e.uid)).collect();
+    lively.extend(projects.iter().filter(|p| matches!(p.state(), crate::projects::State::Open | crate::projects::State::Waiting)).map(|p| crate::links::project_uri(&p.id)));
+    let back: BTreeMap<&str, Date> = clients.iter().filter_map(|c| Some((c.id.as_str(), c.brought_back?))).collect();
+    let mut archived = Vec::new();
+    for id in due {
+        if index.of_client(&id).iter().any(|t| lively.contains(&t.other)) {
+            continue;
+        }
+        let (Ok(notes), Ok(files)) = (file::notes(door, &id), file::attachments(door, &id)) else { continue };
+        if notes.damaged + files.damaged > 0 {
+            continue;
+        }
+        let made = notes.items.iter().map(|n| n.made.as_str()).chain(files.items.iter().map(|a| a.made.as_str())).filter_map(|m| m.get(..10)?.parse::<Date>().ok()).chain(back.get(id.as_str()).copied()).max();
+        if made.and_then(|m| years_after(m, settings.protect.active_years)).is_some_and(|end| end > today) {
+            continue;
+        }
+        archive(door, &id, Some(today))?;
+        archived.push(id);
+    }
+    Ok(archived)
 }
 
 /// The clients whose keeping time set is over: said once a year with
@@ -493,6 +529,27 @@ mod tests {
         s.protect.active_years = 3;
         assert!(due_to_archive(&clients, &index, &s, today).is_empty());
         assert_eq!(due_to_archive(&clients, &index, &s, "2029-11-04".parse().unwrap()), vec![c.id.clone()]);
+        // What the window runs: nothing while an appointment that repeats, an open project or a
+        // newer note says the client still comes; then archived, and once brought back, left there.
+        let far: Date = "2100-01-01".parse().unwrap();
+        let comes = crate::agenda::EventRef { uid: "e-1".into(), recurring: true, ..Default::default() };
+        let run = |s: &Settings, clients: &[Client], events: &[crate::agenda::EventRef]| archive_by_itself(&door, clients, &index, s, events, &[], far).unwrap();
+        assert!(run(&s, &clients, std::slice::from_ref(&comes)).is_empty(), "it still comes");
+        let note = file::write_note(&door, &c.id, &file::Note { title: "Called".into(), text: "x".into(), ..Default::default() }, &s).unwrap();
+        s.protect.active_years = 200;
+        assert!(run(&s, &clients, &[]).is_empty(), "too soon");
+        s.protect.active_years = 3;
+        let soon = file::note(&door, &c.id, &note.id).unwrap().unwrap().made.get(..10).unwrap().parse::<Date>().unwrap();
+        let between = soon.max("2029-11-05".parse().unwrap()).min(years_after(soon, 3).unwrap().yesterday().unwrap());
+        assert!(!due_to_archive(&clients, &index, &s, between).is_empty());
+        assert!(archive_by_itself(&door, &clients, &index, &s, &[], &[], between).unwrap().is_empty(), "a newer note");
+        assert_eq!(run(&s, &clients, &[]), vec![c.id.clone()]);
+        assert_eq!(record::find(&door, &c.id).unwrap().unwrap().archived, Some(far));
+        archive(&door, &c.id, None).unwrap();
+        let clients_now = record::list(&door).unwrap().items;
+        let back = clients_now[0].brought_back.expect("the day it came back");
+        assert!(due_to_archive(&clients_now, &index, &s, years_after(back, 3).unwrap().yesterday().unwrap()).is_empty(), "its years count again from there");
+        file::remove_note(&door, &c.id, &note.id).unwrap();
         s.protect.health_profession = "yes".into();
         s.protect.kept_years = 20;
         assert_eq!(erase(&door, &c.id, &s, &index, today, None), Err(Error::KeptUntil("2046-11-03".parse().unwrap())));

@@ -295,7 +295,7 @@ const GROUPS: &[(&str, &[Group])] = &[
         "client",
         &[
             group("who", WHO, &["name", "cards", "billing", "service", "service_filled"]),
-            group("history", "The days it agreed, was archived, declined or joined another.", &["agreed", "archived", "declined", "joined"]),
+            group("history", "The days it agreed, was archived, brought back, declined or joined another.", &["agreed", "archived", "brought_back", "declined", "joined"]),
             group("identity", IDENTITY, &["id", "profile", "from", "mark", "kept_from_agents", "folders_version", "own_folders", "generation"]),
         ],
     ),

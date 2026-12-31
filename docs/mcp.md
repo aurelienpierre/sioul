@@ -987,6 +987,7 @@ A rule for a bank account's movements (`[[split]]`, [accounting.md](accounting.m
 | `agreed` | read and written | The day the person noted the client agreed (2026-11-24); null takes it out. | history |
 | `kept_from_agents` | read only | The person's own switch for agents (on the client's page): agents never change their own access. | identity |
 | `archived` | read and written | The day it left the lists; null brings it back. | history |
+| `brought_back` | read only | The day it last came back from the archive, noted by Sioul: archiving by itself counts from there. | history |
 | `declined` | read and written | The day it was said to be no client, out of every list; null brings it back. | history |
 | `joined` | read only | Same as…, in the window, joins it into another client: the join moves its files and its ties with it. | history |
 | `folders_version` | read only | The folder template's version its file was made with: written when its file is made. | identity |

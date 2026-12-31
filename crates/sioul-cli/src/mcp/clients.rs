@@ -58,6 +58,7 @@ pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profile
     out.insert("agreed".into(), day(client.agreed));
     out.insert("kept_from_agents".into(), json!(client.kept_from_agents));
     out.insert("archived".into(), day(client.archived));
+    out.insert("brought_back".into(), day(client.brought_back));
     out.insert("declined".into(), day(client.declined));
     out.insert("joined".into(), json!(client.joined));
     out.insert("folders_version".into(), json!(client.folders_version));

@@ -14624,6 +14624,17 @@ clients-join-do = Join
 clients-said-joined = The two are one client now.
 set-clients-word = What you call them
 set-clients-word-help = The name of this place: patients, members, students… Empty, it is Clients.
+set-clients-archive = Archive a client by itself
+set-clients-archive-help = Once nothing dated has happened with them for that long: no appointment, record, invoice or note. Their file is kept, and nothing is ever erased.
+set-clients-archive-never = Never
+set-clients-archive-years = { $count ->
+    [one] After a year
+   *[other] After { $count } years
+}
+clients-said-archived-itself = { $count ->
+    [one] A client you had not seen for long was archived.
+   *[other] { $count } clients you had not seen for long were archived.
+}
 
 ## Bookmarks (docs/bookmarks.md): the store's sentences, the agents' and the command line's.
 bookmarks-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.

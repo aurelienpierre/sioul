@@ -493,6 +493,9 @@ pub fn page_of(key: &str, config: &Config, tr: &Translator) -> Option<&'static s
 /// (`index`), though no link by key leads to them (`page_of`).
 pub const MORE_PAGES: &[&str] = &["mail", "contacts", "letters", "papers", "supplies", "clients", "bookmarks", "accounts"];
 
+/// "Archive a client by itself" (Clients ▸ ⚙): `[clients.protect]`'s switch, whose years are beside it.
+pub const ARCHIVE_CLIENTS: &str = "clients.protect.archive_by_itself";
+
 /// The tabs of Settings, in the order the page shows them (ParametersPage.qml's
 /// `sections`): some hold no setting of `for_view` (the devices, the extensions).
 pub const SECTIONS: &[&str] = &["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "keys", "issues", "features"];
@@ -649,6 +652,18 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
         // The Clients page's own: what the person calls them, which names their place.
         "clients" => {
             b.push("clients.word", "clients-word", Kind::Text, SettingValue::Text(config.clients.word.clone()));
+            // One question for two keys: whether, and after how many years. A file's own number is offered too.
+            let protect = &config.clients.protect;
+            let now = if protect.archive_by_itself { protect.active_years } else { 0 };
+            let mut years: Vec<u32> = [0].into_iter().chain(crate::clients::keep::YEARS).chain([now]).collect();
+            years.sort_unstable();
+            years.dedup();
+            let s = b.push(ARCHIVE_CLIENTS, "clients-archive", Kind::Choice, SettingValue::Int(i64::from(now)));
+            s.choices = years.into_iter().map(|n| Choice { value: SettingValue::Int(i64::from(n)), label: if n == 0 { tr.text("set-clients-archive-never", None) } else { tr.text("set-clients-archive-years", Some(&{
+                let mut args = crate::i18n::args();
+                args.set("count", i64::from(n));
+                args
+            })) } }).collect();
         }
         // The Bookmarks page's own: its categories' looks.
         "bookmarks" => {
@@ -2241,6 +2256,22 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
             crate::config::set_toml_literal(config_path, key, if *on { "true" } else { "false" })
         }
+        // After how many years without a contact a client leaves the lists: 0, never.
+        ARCHIVE_CLIENTS => {
+            let years = match value {
+                SettingValue::Int(n) => u32::try_from(*n).ok().filter(|n| *n <= 100),
+                SettingValue::Bool(false) => Some(0),
+                _ => None,
+            }
+            .ok_or_else(|| format!("{key}: a number of years expected"))?;
+            // Off first, on last: a write that stops between the two archives nobody too early.
+            crate::config::set_toml_literal(config_path, ARCHIVE_CLIENTS, "false")?;
+            if years > 0 {
+                crate::config::set_toml_literal(config_path, "clients.protect.active_years", &years.to_string())?;
+                crate::config::set_toml_literal(config_path, ARCHIVE_CLIENTS, "true")?;
+            }
+            Ok(())
+        }
         _ if key.starts_with("project.") && key.ends_with(".routes") => {
             let id = key.trim_start_matches("project.").trim_end_matches(".routes");
             let routes: &[crate::projects::RouteValue] = match value {
@@ -2558,7 +2589,7 @@ mod tests {
         assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.envelopes", "letters.from_shows", "looks.letter"]);
         assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
         assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
-        assert_eq!(keys("clients"), vec!["clients.word"]);
+        assert_eq!(keys("clients"), vec!["clients.word", ARCHIVE_CLIENTS]);
         // Each type's tags with their looks, last in its own page's ⚙ (docs/looks.md).
         assert_eq!(keys("bookmarks"), vec!["looks.bookmark"]);
         // No line says where another page's setting is: the lanes' help says it, by their mail.
@@ -2663,6 +2694,29 @@ mod tests {
         for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "clients", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
         }
+    }
+
+    /// "Archive a client by itself" is one question for two keys: the years
+    /// written with the switch, never the switch alone; a file's own number offered too.
+    #[test]
+    fn archiving_a_client_by_itself_is_one_question() {
+        let folder = std::env::temp_dir().join(format!("sioul-settings-archive-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("sioul.toml");
+        std::fs::write(&path, "").unwrap();
+        let row = |config: &Config| for_view("clients", config, &Translator::new("en"), &[], None).into_iter().find(|s| s.key == ARCHIVE_CLIENTS).unwrap();
+        let read = || Config::load(&path).unwrap();
+        assert_eq!(row(&read()).value, SettingValue::Int(0), "never, until it is asked");
+        apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(5)).unwrap();
+        let protect = read().clients.protect;
+        assert_eq!((protect.archive_by_itself, protect.active_years), (true, 5));
+        apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(7)).unwrap();
+        let shown = row(&read());
+        assert_eq!((shown.value, shown.choices.iter().map(|c| c.label.as_str()).collect::<Vec<_>>().join(" / ").replace(['\u{2068}', '\u{2069}'], "")), (SettingValue::Int(7), "Never / After a year / After 2 years / After 3 years / After 5 years / After 7 years / After 10 years".to_string()));
+        assert!(apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(-1)).is_err() && read().clients.protect.active_years == 7);
+        apply(&path, &read(), ARCHIVE_CLIENTS, &SettingValue::Int(0)).unwrap();
+        assert!(!read().clients.protect.archive_by_itself);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     /// The air beside the weather has its one place in Settings ▸ Display,

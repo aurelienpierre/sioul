@@ -12222,7 +12222,9 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
                     // found changed at the next look, and goes to every device as a change made here.
                     let _ = set_time(&temporary, made);
                     let now = crate::files::metadata(&temporary).map_err(local)?;
-                    let _ = set_time(beside, std::time::SystemTime::now().max(made + std::time::Duration::from_secs(1)));
+                    // Never the same time as the other's version, nor ahead of the clock by more than that
+                    // difference: a file dated ahead waits for its time before it is read (`read_file`).
+                    let _ = set_time(beside, std::time::SystemTime::now().max(made + std::time::Duration::from_millis(1)));
                     crate::files::rename(beside, path).map_err(local)?;
                     let _ = crate::files::remove_file(&temporary);
                     now

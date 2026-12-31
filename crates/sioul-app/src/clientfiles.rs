@@ -15,6 +15,8 @@
 //! - **Clients erased elsewhere**: each pass purges what is left of them here
 //!   (`keep::apply_erased`), and what this device's sharing kept of them
 //!   (`share::forget_erased_client`).
+//! - **Archiving by itself** (`keep::archive_by_itself`), once the person set
+//!   the years: once a day, after a pass or an exchange; one line says how many, with Undo.
 //! - **One copy or two**: once another device holds the clients' files (its
 //!   files sealed and its part on: `Outcome::client_files_elsewhere`), a
 //!   client's file is written once; until then twice, as it exists nowhere
@@ -32,6 +34,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// The pass through the open gate ran in this process.
 static THROUGH_GATE: AtomicBool = AtomicBool::new(false);
+/// The day clients were last archived by themselves here (`archive_due`): once a day.
+static ARCHIVED_ON: std::sync::Mutex<Option<jiff::civil::Date>> = std::sync::Mutex::new(None);
 /// One pass at a time.
 static RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -54,6 +58,12 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
     if open && (first || gate || came) {
         let (qt, shared, held) = (qt.clone(), Arc::clone(shared), outcome.client_files_held);
         crate::spawn_named("clientfiles", move || pass(&qt, &shared, held));
+    } else if open && archives_today(&crate::backend::load_config()) {
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("clientfiles", move || {
+            let _one = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            archive_due(&qt, &shared);
+        });
     }
 }
 
@@ -108,6 +118,47 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool) {
             }
         }
         // Tried again at the next exchange's turn: nothing is made of a file that does not read.
-        Err(e) => eprintln!("sioul: clients: the move waits: {e}"),
+        Err(e) => {
+            eprintln!("sioul: clients: the move waits: {e}");
+            return;
+        }
     }
+    archive_due(qt, shared);
+}
+
+/// Whether clients are archived by themselves, and were not yet today here.
+fn archives_today(config: &sioul_core::config::Config) -> bool {
+    let protect = &config.clients.protect;
+    protect.archive_by_itself && protect.active_years > 0 && *ARCHIVED_ON.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(sioul_core::zone::now().date())
+}
+
+/// The clients whose time is over, archived (`keep::archive_by_itself`): one
+/// line says how many, and its Undo brings them back. Called under `RUNNING`.
+fn archive_due(qt: &QtThread, shared: &Arc<Shared>) {
+    if !archives_today(&crate::backend::load_config()) {
+        return;
+    }
+    let Ok(door) = door::opened() else { return };
+    let today = sioul_core::zone::now().date();
+    let ids = match crate::clientsview::archive_by_itself(shared, door.as_ref(), today) {
+        Ok(ids) => ids,
+        Err(e) => return eprintln!("sioul: clients: archiving by itself waits: {e}"),
+    };
+    *ARCHIVED_ON.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(today);
+    if ids.is_empty() {
+        return;
+    }
+    let mut args = sioul_core::i18n::args();
+    args.set("count", i64::try_from(ids.len()).unwrap_or(i64::MAX));
+    crate::mail::offer_back(qt, shared, crate::backend::tr().text("clients-said-archived-itself", Some(&args)), move |_, _| {
+        let back = |id: &String| -> Result<(), sioul_core::clients::Error> {
+            let door = door::opened()?;
+            // One changed since stays as it is now; the day it comes back is noted, so that it stays (`record`).
+            if sioul_core::clients::record::find(door.as_ref(), id)?.is_some_and(|c| c.archived == Some(today)) {
+                sioul_core::clients::keep::archive(door.as_ref(), id, None)?;
+            }
+            Ok(())
+        };
+        ids.iter().find_map(|id| back(id).err()).map(|e| crate::clientsview::words(&e)).unwrap_or_default()
+    });
 }

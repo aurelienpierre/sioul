@@ -15114,6 +15114,17 @@ clients-join-do = Réunir
 clients-said-joined = Les deux ne font plus qu’un client.
 set-clients-word = Comment vous les appelez
 set-clients-word-help = Le nom de ce lieu : patients, adhérents, élèves… Vide, c’est « Clients ».
+set-clients-archive = Archiver un client après un certain temps
+set-clients-archive-help = Quand rien de daté ne s’est passé avec lui depuis ce temps : ni rendez-vous, ni séance, ni facture, ni note. Son dossier est gardé, et rien n’est jamais effacé.
+set-clients-archive-never = Jamais
+set-clients-archive-years = { $count ->
+    [one] Après un an
+   *[other] Après { $count } ans
+}
+clients-said-archived-itself = { $count ->
+    [one] Un client que vous n’aviez pas vu depuis longtemps est archivé.
+   *[other] { $count } clients que vous n’aviez pas vus depuis longtemps sont archivés.
+}
 
 ## Signets (docs/bookmarks.md) : les phrases du coffre, des agents et de la ligne de commande.
 bookmarks-error-not-open = Ce que Sioul garde sur cet appareil n’est pas encore ouvert : il s’ouvre avec votre session.
