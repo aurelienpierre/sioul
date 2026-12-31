@@ -442,6 +442,7 @@ const PROJECT_FACTS: &[Fact] = &[
 const PROJECT_READ_AS: &[(&str, &str)] = &[("archived", "status"), ("route", "routes"), ("model", "models")];
 
 const CALENDAR_FORM: &[FormRule] = &[
+    ("care", ReadOnly, "The person's alone to choose, in Agenda ⚙: an agenda that says yes is kept from agents, whole.", ""),
     ("role", ReadOnly, "Written with whose: someone else's agenda says whose = shared beside role = someone, which an older Sioul reads.", ""),
     ("name", ReadOnly, "Written with person: their name kept beside their id for older versions.", ""),
 ];
@@ -1526,6 +1527,7 @@ mod tests {
             titles: said.clone(),
             plan: said.clone(),
             what_comes: said.clone(),
+            care: said.clone(),
             person: said.clone(),
             parent_person: said.clone(),
             busy_time: said,

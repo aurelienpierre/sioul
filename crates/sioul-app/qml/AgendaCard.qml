@@ -469,6 +469,25 @@ SafeDialog {
                 }
             }
 
+            // It names the people you care for (a care practice's): said without a name outside
+            // Sioul's window, read by no agent nor rule. Never for a list of tasks alone.
+            Section {
+                visible: !card.mirror && !card.setup.lists && card.agenda.events === true
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("agenda-care-title")
+                sioul: card.setup.sioul
+                notes: [{ text: card.setup.sioul.text("agenda-care-help") }].concat(card.agenda.care === true && card.agenda.care_on_server === true ? [{ text: card.setup.sioul.text("agenda-care-on-server") }] : [])
+
+                WrapCheckBox {
+                    objectName: "agendaCare"
+                    Layout.fillWidth: true
+                    text: card.setup.sioul.text("agenda-care")
+                    checked: card.agenda.care === true
+                    onToggled: card.setup.save(card.agendaId, "care", checked ? "yes" : "")
+                }
+            }
+
             // A calendar subscribed by its address: when this device last read it, or why not;
             // Refresh now, Change the address, Stop; whether it holds holidays.
             Section {

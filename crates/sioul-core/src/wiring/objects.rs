@@ -536,7 +536,9 @@ pub fn tasks_here() -> Vec<Item> {
     let zone = crate::zone::current();
     let tasks = crate::tasks::all(&zone);
     let health = errands(&tasks, &recorded_errands());
-    let tasks: Vec<Task> = tasks.into_iter().filter(|t| !health.contains(&t.uid)).collect();
+    // A list that names the people you care for: no rule reads it, as health's.
+    let care = crate::agendas::Care::of(&crate::agendas::read_config());
+    let tasks: Vec<Task> = tasks.into_iter().filter(|t| !health.contains(&t.uid) && !care.holds(&t.key)).collect();
     let mut items = steps_counted(&tasks);
     made_for_letters(&mut items, &super::filed::letters_tasks());
     let words = office_words();
@@ -757,8 +759,11 @@ pub fn events_here() -> Vec<Item> {
     let health = errands(&crate::tasks::all(&crate::zone::current()), &recorded_errands());
     let words = office_words();
     let own = crate::own_time::current();
+    // An agenda that names the people you care for: no rule reads it, as health's.
+    let care = crate::agendas::Care::of(&crate::agendas::read_config());
     crate::agenda::event_refs()
         .iter()
+        .filter(|e| !care.holds(&e.key))
         .filter(|e| e.task.is_empty() && !e.uid.is_empty() && !errand_event(e, &health))
         .map(|event| {
             let dir = Path::new(&event.key).parent().map(Path::to_path_buf).unwrap_or_default();
@@ -879,7 +884,8 @@ pub fn planned_soon(today: Date, zone: &jiff::tz::TimeZone) -> Vec<String> {
     }
     let from = today.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
     let until = last.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second()) + 24 * 3600;
-    for event in crate::agenda::event_refs().iter().filter(|e| e.start >= from && e.start < until) {
+    let care = crate::agendas::Care::of(&crate::agendas::read_config());
+    for event in crate::agenda::event_refs().iter().filter(|e| e.start >= from && e.start < until && !care.holds(&e.key)) {
         out.extend(event.contacts.iter().cloned());
         out.extend(tied(&crate::links::event_uri(&event.uid)));
     }

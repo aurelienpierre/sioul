@@ -1300,6 +1300,9 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "in_plan": a.in_plan,
                 // Its events in What comes, unless left out of it (`agendas::Said::what_comes`).
                 "in_what_comes": a.in_what_comes,
+                // It names the people you care for (`agendas::Said::care`), and whether a server holds it.
+                "care": a.care,
+                "care_on_server": a.account != sioul_core::vdir::LOCAL && a.account != sioul_core::vdir::SUBSCRIBED,
                 "whose": a.whose.id(),
                 "person": a.person,
                 // Whose it is as its menu says it (`together::choose_owner`), where that comes from,

@@ -306,11 +306,18 @@ pub struct Said {
     /// in it. A Sioul before it passes over the field and shows them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what_comes: Option<String>,
+    /// « It names the people I care for » (`"yes"`; 31 December 2026, a care
+    /// practice's appointments): outside Sioul's window its events say no
+    /// title nor place (`Care`), and neither AI agents nor rules read it.
+    /// Unsaid, as any other. A Sioul before it passes over the field and
+    /// says the titles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub care: Option<String>,
 }
 
 impl Said {
     /// The fields an agenda's settings may write.
-    pub const FIELDS: [&'static str; 14] = ["whose", "name", "area", "reaches", "access", "parent", "parent_address", "parent_answers", "titles", "person", "parent_person", "role", "busy_time", "what_comes"];
+    pub const FIELDS: [&'static str; 15] = ["whose", "name", "area", "reaches", "access", "parent", "parent_address", "parent_answers", "titles", "person", "parent_person", "role", "busy_time", "what_comes", "care"];
 
     /// "Counts as busy time" as you said it (`busy_time`); None unsaid, or a word this Sioul does not know.
     pub fn busy_word(&self) -> Option<bool> {
@@ -416,6 +423,8 @@ pub struct Agenda {
     pub in_plan: bool,
     /// Its events in What comes (`Said::what_comes`): unsaid, yes.
     pub in_what_comes: bool,
+    /// It names the people you care for (`Said::care`): unsaid, no.
+    pub care: bool,
     /// What you said of it, field by field.
     pub said: Said,
     /// A calendar of busy blocks Sioul keeps for one of your availabilities
@@ -502,6 +511,7 @@ impl Agenda {
             titles: said.titles.as_deref().is_some_and(|t| t.trim().eq_ignore_ascii_case("shown")),
             in_plan: !said.keeps_out_of_plan(),
             in_what_comes: !said.keeps_out_of_what_comes(),
+            care: said.names_people_cared_for(),
             said: said.clone(),
             mirror,
             busy_time: BusyTime::default(),
@@ -741,6 +751,8 @@ pub struct Marks {
     pub other_person: bool,
     /// For availability, its events' titles shown by your word (`Agenda::titles`).
     pub titles: bool,
+    /// It names the people you care for (`Said::care`).
+    pub care: bool,
     /// Yours by ownership, for Sioul's usual reminder (review R1 of 28
     /// November 2026): an agenda of yours whose server does not say someone
     /// else owns it (`vdir::State::owned`), or that you said is yours. Write
@@ -759,9 +771,41 @@ impl Said {
         self.plan.as_deref().is_some_and(|p| p.trim().eq_ignore_ascii_case("no"))
     }
 
+    /// It names the people you care for (`care = "yes"`).
+    pub fn names_people_cared_for(&self) -> bool {
+        self.care.as_deref().is_some_and(|c| c.trim().eq_ignore_ascii_case("yes"))
+    }
+
     /// Left out of What comes unless you tick it there (`what_comes = "no"`).
     pub fn keeps_out_of_what_comes(&self) -> bool {
         self.what_comes.as_deref().is_some_and(|w| w.trim().eq_ignore_ascii_case("no"))
+    }
+}
+
+/// The agendas and lists that name the people you care for (`Said::care`),
+/// by the folder their files are in: what says nothing of them outside
+/// Sioul's window, whatever it holds of them, asks here.
+#[derive(Debug, Clone, Default)]
+pub struct Care {
+    folders: BTreeSet<std::path::PathBuf>,
+}
+
+impl Care {
+    pub fn of(config: &Config) -> Care {
+        // None said, as nearly always: no folder is asked of the disk.
+        if !config.agenda.calendars.values().any(Said::names_people_cared_for) {
+            return Care::default();
+        }
+        Care { folders: vdir::collections(Kind::Calendars).into_iter().filter(|c| config.agenda.calendars.get(&place(c)).is_some_and(Said::names_people_cared_for)).map(|c| c.dir).collect() }
+    }
+
+    /// Whether the event or the task kept in the file `key` is in one of them.
+    pub fn holds(&self, key: &str) -> bool {
+        !self.folders.is_empty() && Path::new(key).parent().is_some_and(|folder| self.folders.contains(folder))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.folders.is_empty()
     }
 }
 
@@ -802,7 +846,7 @@ pub fn marks_of_in(collection: &Collection, config: &Config, pass: &crate::files
     };
     // Yours by ownership (review R1): by your word, else unless its server says someone else owns it.
     let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server_in(&collection.account, &collection.id, pass).owned != Some(false));
-    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, authored, addresses: crate::agenda::account_addresses_in(config, &collection.account, pass) }
+    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, care: agenda.care, authored, addresses: crate::agenda::account_addresses_in(config, &collection.account, pass) }
 }
 
 // ---------------------------------------------------------------- counts as busy time
@@ -1148,6 +1192,9 @@ fn field_word(field: &str, value: &str) -> Result<Option<String>, String> {
         // Its events left out of What comes: "no", or nothing for in it.
         "what_comes" if value.eq_ignore_ascii_case("no") => Some("no".to_string()),
         "what_comes" => return Err(format!("{value}: no, or nothing")),
+        // It names the people you care for: "yes", or nothing.
+        "care" if value.eq_ignore_ascii_case("yes") => Some("yes".to_string()),
+        "care" => return Err(format!("{value}: yes, or nothing")),
         _ => return Err(format!("{field}: not a field of an agenda")),
     })
 }
@@ -2102,6 +2149,36 @@ mod tests {
         set_field(&path, "local/github", "plan", "").unwrap();
         assert!(out_of_plan(&Config::load(&path).unwrap()).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// « It names the people I care for »: said and taken back by its field,
+    /// any other word refused; its marks carry it, its folder is known by it
+    /// (`Care`), and no agent reads it, though it is yours.
+    #[test]
+    fn an_agenda_names_the_people_cared_for_once_said() {
+        crate::config::stand_ins_only();
+        let practice = vdir::create_fresh(Kind::Calendars, vdir::LOCAL, "Care practice", None, &["VEVENT"]).unwrap();
+        let (at, dir) = (place(&practice), std::env::temp_dir().join(format!("sioul-care-{}", std::process::id())));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        let read = || {
+            let config = Config::load(&path).unwrap();
+            let agenda = agenda_of(&practice, &config);
+            let closed = !crate::persons::Persons::default().closed_agendas(std::slice::from_ref(&agenda)).is_empty();
+            let care = Care::of(&config);
+            (agenda.care, marks_of_in(&practice, &config, &crate::files::Pass::new()).care, care.holds(&practice.dir.join("a.ics").to_string_lossy()), closed)
+        };
+        assert_eq!(read(), (false, false, false, false));
+        assert!(set_field(&path, &at, "care", "perhaps").is_err());
+        set_field(&path, &at, "care", "yes").unwrap();
+        assert_eq!(read(), (true, true, true, true));
+        assert!(!Care::of(&Config::load(&path).unwrap()).holds("/elsewhere/a.ics"));
+        set_field(&path, &at, "care", "").unwrap();
+        assert_eq!(read(), (false, false, false, false));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&practice.dir);
+        let _ = std::fs::remove_file(practice.state_path());
     }
 
     /// An agenda left out of What comes (`what_comes = "no"`, the bins'

@@ -1076,6 +1076,7 @@ mod tests {
             titles: false,
             in_plan: false,
             in_what_comes: true,
+            care: false,
             said: crate::agendas::Said::default(),
             mirror: false,
             busy_time: crate::agendas::BusyTime::default(),

@@ -834,8 +834,10 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         let when = if event.all_day { tr.day(start.date()) } else { tr.date(&start, true) };
         // The money to have on you for it (« Prévoir 2,10 € en espèces (bus). »), in its own reminder.
         let money = crate::pay::on_you(event.to_pay.iter().map(|p| (p, ""))).map(|m| m.line(tr, "pay-bring")).unwrap_or_default();
+        // An agenda that names the people you care for: no title nor place, and nothing of what surrounds it.
+        let location = if event.care { String::new() } else { event.location.clone() };
         let place = |text: String| {
-            let said = if event.location.is_empty() { text } else if text.is_empty() { event.location.clone() } else { format!("{text} · {}", event.location) };
+            let said = if location.is_empty() { text } else if text.is_empty() { location.clone() } else { format!("{text} · {location}") };
             [said, money.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
         };
         // Its own alarms: set by you or the one who invited you. The alarm's
@@ -857,7 +859,7 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
             let told = due.max(stamp);
             let mut args = crate::i18n::args();
             args.set("time", if at(told).is_some_and(|t| t.date() == start.date()) { hm(event.start) } else { tr.date(&start, true) });
-            args.set("what", if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() });
+            args.set("what", event.outside(tr));
             args.set("in", in_text(tr, event.start - told));
             let ready = event.start - i64::from(event.margins.before) * 60;
             let margin = match event.margins.before {
@@ -871,16 +873,16 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
             };
             // An outing (a leg before it, or things to bring): the leaving reminder, in its
             // place, under its key: one per outing (composed tasks §7.3).
-            let (title, body) = match leaving(event, events, tasks, tr, &hm) {
+            let (title, body) = match leaving(event, events, tasks, tr, &hm).map(|said| if event.care { Vec::new() } else { said }) {
                 Some(said) => {
                     let mut leave = crate::i18n::args();
                     leave.set("in", in_text(tr, ready - told));
-                    leave.set("what", if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() });
+                    leave.set("what", event.outside(tr));
                     leave.set("time", if at(told).is_some_and(|t| t.date() == start.date()) { hm(event.start) } else { tr.date(&start, true) });
-                    (tr.text("reminder-leave", Some(&leave)), said.into_iter().chain([money.clone(), event.location.clone()]).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n"))
+                    (tr.text("reminder-leave", Some(&leave)), said.into_iter().chain([money.clone(), location.clone()]).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n"))
                 }
                 // A leg moved with it, its timetable not checked: said once, here (part E).
-                None => (tr.text("reminder-before", Some(&args)), [if event.legs_doubt { format!("{margin} {}", tr.text("reminder-legs-unconfirmed", None)).trim().to_string() } else { margin }, money.clone(), event.location.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")),
+                None => (tr.text("reminder-before", Some(&args)), [if event.legs_doubt { format!("{margin} {}", tr.text("reminder-legs-unconfirmed", None)).trim().to_string() } else { margin }, money.clone(), location.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")),
             };
             out.push(Reminder {
                 key: format!("before:{}:{}", event.uid, event.start),
@@ -908,7 +910,7 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 kind: Kind::Alarm,
                 at: due,
                 until: event.start.max(due) + 15 * 60,
-                title: event.summary.clone(),
+                title: if event.care { event.outside(tr) } else { event.summary.clone() },
                 body: place(when.clone()),
                 target: event.key.clone(),
                 // A work agenda's event follows the work hours: its reminders wait while work rests (`agendas`).
@@ -934,7 +936,7 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                     kind: Kind::Own,
                     at: due,
                     until,
-                    title: if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() },
+                    title: event.outside(tr),
                     body: place(when.clone()),
                     target: event.key.clone(),
                     work: event.work,
@@ -950,6 +952,21 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         // the agenda stays on the Porch and the widgets, never in the notifications.
     }
     out
+}
+
+/// The reminders of the tasks kept in a list that names the people you care
+/// for (`agendas::Care`), or whose words name such a task: what they are
+/// said without a name, "A task" and nothing of it; the events' say it
+/// already (`Occurrence::outside`).
+fn nameless(reminders: &mut [Reminder], tasks: &[Task], care: &crate::agendas::Care, tr: &Translator) {
+    if care.is_empty() {
+        return;
+    }
+    let theirs: std::collections::BTreeSet<String> = tasks.iter().filter(|t| care.holds(&t.key)).flat_map(|t| [crate::links::task_uri(&t.uid), format!("sioul:task/{}", t.uid)]).collect();
+    for r in reminders.iter_mut().filter(|r| theirs.contains(&r.target) || r.names.as_ref().is_some_and(|n| theirs.contains(n))) {
+        r.title = tr.text("agenda-care-task", None);
+        r.body = String::new();
+    }
 }
 
 /// What each task waits for, by the UID of the one that waits (the check of
@@ -1624,6 +1641,8 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     }
     // A feature off tells nothing of its own (docs/features.md): its files stay, told again once it is on.
     let reminders = told_with(reminders, &crate::features::Features::read(config));
+    let mut reminders = reminders;
+    nameless(&mut reminders, &tasks, &crate::agendas::Care::of(config), tr);
     let mut holds = Holds::of(config, &situation.mode, &blocks, stamp);
     // Each task's reminder for its task's own area, on the devices for it (review of phase 2, M6).
     // An asked date names its task as written, a wait by its address (`links::task_uri`): both read.
@@ -1655,6 +1674,7 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     if !needed.is_empty() {
         crate::tasks::mark_all_of(&mut needed, &crate::tasks::lists_in(&pass), &pass);
         reminders.extend(dependant_reminders(tr, now, &needed, &blocks, &Names::of(config)));
+        nameless(&mut reminders, &needed, &crate::agendas::Care::of(config), tr);
     }
     // The waits over, told at their end with Sioul away too, held as `gather` holds them: a work
     // task's wait by what now is for, each task's for its own area on the devices for it.
@@ -1663,6 +1683,7 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
         let projects = config.records_root().as_deref().and_then(|root| crate::projects::ProjectStore::load(root).ok()).map(|s| s.projects).unwrap_or_default();
         let situation = crate::quiet::Situation::now(config, &overrides, &blocks, now, tr, &projects, &crate::opening::Cards::default());
         reminders.extend(wait_reminders(config, tr, now, &waiting, |t| situation.quiet_tasks.keeps(t)));
+        nameless(&mut reminders, &waiting, &crate::agendas::Care::of(config), tr);
         holds.areas = waiting.iter().flat_map(|t| [(crate::links::task_uri(&t.uid), situation.quiet_tasks.areas.of(t)), (format!("sioul:task/{}", t.uid), situation.quiet_tasks.areas.of(t))]).collect();
     }
     (reminders, holds)
@@ -2902,6 +2923,41 @@ mod tests {
         assert_eq!(told.iter().map(|r| r.key.as_str()).collect::<std::collections::BTreeSet<_>>().len(), 3, "each its own, told once each");
         assert_eq!(told[1].title, "19:30 · Choir, earlier, in 30 minutes");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An agenda that names the people you care for: each of its events'
+    /// reminders (Sioul's, an alarm, one set by hand, an outing's) says "An
+    /// appointment" and its time, never its title nor its place; a task of
+    /// such a list, and a wait that names one, "A task" alone.
+    #[test]
+    fn a_reminder_names_nobody_you_care_for() {
+        let en = Translator::new("en");
+        let (config, now) = (config(), at("2026-10-07T08:00"));
+        let also: Vec<_> = crate::ownremind::Own::read("PT2H", None, None).into_iter().collect();
+        let visit = Occurrence { summary: "Marie Exemple".into(), location: "12 rue des Lilas".into(), care: true, also, ..event("visit", "2026-10-07T14:00", vec![-30 * 60, 0]) };
+        let told = befores(&config, &en, &now, std::slice::from_ref(&visit));
+        assert!(told.len() >= 2, "{told:#?}");
+        for r in &told {
+            let said = format!("{} {}", r.title, r.body);
+            assert!(!said.contains("Marie") && !said.contains("Lilas") && r.title.contains("An appointment"), "{r:#?}");
+        }
+        let plain = befores(&config, &en, &now, &[Occurrence { care: false, ..visit }]);
+        assert!(plain.iter().all(|r| r.title.contains("Marie Exemple")) && plain.iter().any(|r| r.body.contains("Lilas")), "{plain:#?}");
+        // The tasks', by the folder their list is in.
+        crate::config::stand_ins_only();
+        let list = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Care tasks", None, &["VTODO"]).unwrap();
+        let mut said = Config::default();
+        said.agenda.calendars.insert(crate::agendas::place(&list), crate::agendas::Said { care: Some("yes".into()), ..Default::default() });
+        let care = crate::agendas::Care::of(&said);
+        let task = |uid: &str, dir: &Path| Task { uid: uid.into(), key: dir.join(format!("{uid}.ics")).to_string_lossy().into_owned(), ..Task::default() };
+        let tasks = [task("letter", &list.dir), task("other", Path::new("/elsewhere"))];
+        let reminder = |uid: &str, names: Option<&str>| Reminder { target: crate::links::task_uri(uid), names: names.map(crate::links::task_uri), title: "Write to Marie Exemple".into(), body: "Today".into(), ..Default::default() };
+        let mut all = vec![reminder("letter", None), reminder("other", Some("letter")), reminder("other", None)];
+        nameless(&mut all, &tasks, &care, &en);
+        assert_eq!(all.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["A task", "A task", "Write to Marie Exemple"]);
+        assert!(all[0].body.is_empty() && all[1].body.is_empty() && !all[2].body.is_empty());
+        let _ = std::fs::remove_dir_all(&list.dir);
+        let _ = std::fs::remove_file(list.state_path());
     }
 
     /// Sioul's usual reminder is for what takes your time (24 November 2026):

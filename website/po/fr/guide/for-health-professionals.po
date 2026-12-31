@@ -70,8 +70,8 @@ msgstr "**Les agents d’IA**, si vous en connectez un : dans **Paramètres �
 
 #. item
 #: docs/guide/for-health-professionals.md:20
-msgid "**Your phone's screens**: in **Settings ▸ Display**, **Details on the home screen** off, so that Sioul's cards on the home screen name nothing. Another app that shows the same calendars (the phone's own calendar, DAVx⁵) has notices of its own: set them there. [Display](settings.md#display)"
-msgstr "**Les écrans de votre téléphone** : dans **Paramètres ▸ Affichage**, **Détails sur l’écran d’accueil** éteint, pour que les cartes de Sioul sur l’écran d’accueil ne nomment rien. Une autre application qui montre les mêmes agendas (l’agenda du téléphone, DAVx⁵) a ses propres avis : réglez-les là. [Affichage](settings.md#display)"
+msgid "**Your phone's screens**: on the agenda that holds your appointments, in Agenda ⚙ ▸ **Your agendas**, **It names the people I care for**: its reminders and the home screen then say \"An appointment\" and its time alone, and no agent nor rule reads it ([Several agendas](agenda.md#several-agendas)). In **Settings ▸ Display**, **Details on the home screen** off, so that Sioul's cards on the home screen name nothing. Another app that shows the same calendars (the phone's own calendar, DAVx⁵) has notices of its own: set them there. [Display](settings.md#display)"
+msgstr "**Les écrans de votre téléphone** : sur l’agenda qui contient vos rendez-vous, dans Agenda ⚙ ▸ **Vos agendas**, **Il nomme les personnes que je soigne** : ses rappels et l’écran d’accueil disent alors « Un rendez-vous » et son heure seulement, et aucun agent ni aucune règle ne le lit ([Plusieurs agendas](agenda.md#several-agendas)). Dans **Paramètres ▸ Affichage**, **Détails sur l’écran d’accueil** éteint, pour que les cartes de Sioul sur l’écran d’accueil ne nomment rien. Une autre application qui montre les mêmes agendas (l’agenda du téléphone, DAVx⁵) a ses propres avis : réglez-les là. [Affichage](settings.md#display)"
 
 #. item
 #: docs/guide/for-health-professionals.md:21

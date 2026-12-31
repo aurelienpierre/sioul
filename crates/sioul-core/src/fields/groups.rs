@@ -164,7 +164,7 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "calendar",
         &[
-            group("what", WHAT, &["display_name", "colour", "components", "area", "busy_time", "plan", "what_comes", "reaches", "kind"]),
+            group("what", WHAT, &["display_name", "colour", "components", "area", "busy_time", "plan", "what_comes", "care", "reaches", "kind"]),
             group("belonging", "Whose agenda it is.", &["whose", "role", "name", "person", "owner", "owner_from"]),
             group("child", "A child's agenda: the other parent and who takes what.", &["parent", "parent_address", "parent_answers", "parent_person", "holders"]),
             group("sharing", "Who sees it, what its server allows, and an agenda shared as availability.", &["access", "titles", "seen_by", "server_access"]),

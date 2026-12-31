@@ -77,6 +77,10 @@ pub struct Occurrence {
     /// usual reminder. False when unknown: the agenda's mark then counts.
     #[serde(skip)]
     pub authored: bool,
+    /// Its agenda names the people you care for (`agendas::Said::care`):
+    /// outside Sioul's window, `outside` says it.
+    #[serde(skip)]
+    pub care: bool,
     /// You declined it: the guest that is you (one of your accounts' addresses)
     /// answered PARTSTAT=DECLINED (`occurrences`, `mark_declined`). Shown as
     /// before; holds no time (`holds_time`).
@@ -234,6 +238,17 @@ pub struct Attendee {
 }
 
 impl Occurrence {
+    /// Its title as anything outside Sioul's window says it (a notification,
+    /// a phone's home card): its own, or "(no title)"; one of an agenda that
+    /// names the people you care for says "An appointment" alone.
+    pub fn outside(&self, tr: &crate::i18n::Translator) -> String {
+        match self.summary.trim() {
+            _ if self.care => tr.text("agenda-care-event", None),
+            "" => tr.text("agenda-untitled", None),
+            _ => self.summary.clone(),
+        }
+    }
+
     /// Whether it needs you, so that you would be in two places with another
     /// that does (research on several agendas, §5.2): an invitation once you
     /// accepted it, wherever it is; any other event of your own agendas.
@@ -969,7 +984,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
             }
         };
         let rid = if component.is_recurrent_or_override() { changed.get(&event.comp_id).cloned().unwrap_or_else(|| rid_of_start(start, all_day, zone)) } else { String::new() };
-        found.push(Occurrence { agenda: marks.id.clone(), theirs: marks.theirs, counted: marks.counted, busy, work: marks.work, outside_work: marks.outside_work, child: marks.child, other_person: marks.other_person, authored: marks.authored, stands_for: stands_for.clone(), opaque, own_opaque: transp.eq_ignore_ascii_case("OPAQUE"), rid, ..occurrence });
+        found.push(Occurrence { agenda: marks.id.clone(), theirs: marks.theirs, counted: marks.counted, busy, work: marks.work, outside_work: marks.outside_work, child: marks.child, other_person: marks.other_person, authored: marks.authored, care: marks.care, stands_for: stands_for.clone(), opaque, own_opaque: transp.eq_ignore_ascii_case("OPAQUE"), rid, ..occurrence });
     }
     found
 }

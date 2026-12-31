@@ -1584,13 +1584,14 @@ impl Persons {
     /// The agendas kept from AI agents for a person's sake (docs/persons.md),
     /// by place: a child's, a partner's or another parent's agenda whose
     /// person is not opened to agents, or that names nobody here. Yours and
-    /// those shared with you by anyone else follow their own consent.
+    /// those shared with you by anyone else follow their own consent; but one
+    /// that names the people you care for (`agendas::Said::care`) is always
+    /// kept, whosever it is.
     pub fn closed_agendas(&self, agendas: &[crate::agendas::Agenda]) -> BTreeSet<String> {
         use crate::agendas::Whose;
         agendas
             .iter()
-            .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
-            .filter(|a| a.person_id.is_empty() || self.get(&a.person_id).is_none_or(|p| !p.agents))
+            .filter(|a| a.care || (matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone) && (a.person_id.is_empty() || self.get(&a.person_id).is_none_or(|p| !p.agents))))
             .map(|a| a.id.clone())
             .collect()
     }

@@ -559,6 +559,27 @@ Item {
             closeCard(setup)
         }
 
+        // An agenda that names the people you care for: ticked it writes `care = "yes"`, unticked it
+        // takes the word back; never offered for a list of tasks alone.
+        function test_an_agenda_names_the_people_cared_for_from_its_card() {
+            const setup = make()
+            const home = care => Object.assign({}, root.view, { agendas: [Object.assign({}, root.row, { id: "local/home", name: "Home", events: true, tasks: false, care: care })] })
+            setup.view = home(false)
+            const box = shownIn(card(setup, "local/home"), "agendaCare")
+            compare(box.length, 1)
+            verify(!box[0].checked, "not unless said")
+            mock.calls = []
+            box[0].click()
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "care", "yes"]])
+            setup.view = home(true)
+            const on = shownIn(card(setup, "local/home"), "agendaCare")[0]
+            verify(on.checked, "said: ticked")
+            mock.calls = []
+            on.click()
+            compare(mock.calls.filter(c => c[0] === "field"), [["field", "local/home", "care", ""]])
+            closeCard(setup)
+        }
+
         // Someone else's: nothing to change, "Stop showing…" asked the same
         // way; its sharing read but not changed. This computer's: no server asked.
         function test_someone_elses_and_this_computers() {

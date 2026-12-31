@@ -732,7 +732,7 @@ fn overlap_lines_with(m: &Moment, input: &AgendaInput, notices: &sioul_core::ove
                 return None;
             }
             let from = day.to_zoned(zone.clone()).ok()?;
-            let title = |e: &Occurrence| if e.summary.trim().is_empty() { m.tr.text("agenda-untitled", None) } else { e.summary.trim().to_string() };
+            let title = |e: &Occurrence| e.outside(m.tr).trim().to_string();
             // At once only when their times overlap; else closer than the time you keep (22 October 2026).
             let line = match (m.details, o.at_once()) {
                 (true, true) => said(m.tr, "home-card-overlap", &[("first", title(&o.first)), ("second", title(&o.second))]),
@@ -1012,11 +1012,11 @@ fn agenda_lines(m: &Moment, input: &AgendaInput, tasks: &[sioul_core::tasks::Tas
         .into_iter()
         .take(EVENTS)
         .map(|e| {
-            let title = match e.summary.trim() {
-                _ if !m.details && !e.task.is_empty() => m.tr.text("home-card-task-plain", None),
-                _ if !m.details => m.tr.text("home-card-event-plain", None),
-                "" => m.tr.text("agenda-untitled", None),
-                title => title.to_string(),
+            // An agenda that names the people you care for says "An appointment" here (`outside`).
+            let title = match (m.details, e.task.is_empty()) {
+                (true, _) => e.outside(m.tr).trim().to_string(),
+                (false, false) => m.tr.text("home-card-task-plain", None),
+                (false, true) => m.tr.text("home-card-event-plain", None),
             };
             let (since, ongoing) = ongoing_of(m.tr, e, &title, &zone);
             Event {
@@ -1077,6 +1077,9 @@ fn date_lines(m: &Moment, dated: &[Dated], tasks: &[sioul_core::tasks::Task]) ->
     let Ok(last) = today.checked_add(Span::new().days(HORIZON_DAYS)) else { return Vec::new() };
     let midnight = |d: Date| d.to_zoned(zone.clone()).ok().map(|z| ms(&z));
     let errand = |uid: &str| tasks.iter().find(|t| t.uid == uid).is_some_and(|t| sioul_core::health::is_errand(t, &Default::default()));
+    // A task of a list that names the people you care for: its kind's words alone.
+    let care = sioul_core::agendas::Care::of(m.config);
+    let cared = |uid: &str| !care.is_empty() && tasks.iter().any(|t| t.uid == uid && care.holds(&t.key));
     let mut out = Vec::new();
     for d in dated.iter().filter(|d| !d.kind.is_health() && d.date >= today && d.date <= last).take(DATES) {
         let (Some(from), Some(until)) = (midnight(d.date), d.date.tomorrow().ok().and_then(midnight)) else { continue };
@@ -1112,7 +1115,7 @@ fn date_lines(m: &Moment, dated: &[Dated], tasks: &[sioul_core::tasks::Task]) ->
         } else {
             vec![Label { until: week_before, text: "○".into() }, Label { until: 0, text: "●".into() }]
         };
-        let hidden = !m.details || (d.kind == dated::Kind::Task && errand(&d.key));
+        let hidden = !m.details || (d.kind == dated::Kind::Task && (errand(&d.key) || cared(&d.key)));
         let title = if hidden { m.tr.text(plain_word(d.kind), None) } else { d.title.clone() };
         let opens = d.address.starts_with("sioul:task/") || d.address.starts_with("sioul:budget/") || d.address.starts_with("sioul:paper/") || d.address.starts_with("sioul:contract/");
         let open = if opens { format!("reminder/{}", d.address) } else { "agenda".to_string() };
@@ -1157,7 +1160,16 @@ fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned) -> Option<Ste
     let cx = taskview::Context { filter: &filter, offices: situation.offices.clone(), tasks: &input.loaded.tasks, plan: &input.plan, today: at.date(), tr: m.tr, projects: &input.loaded.projects, spent: &input.spent, stopped: &input.stopped, outings: &outings };
     let now = taskview::now(&cx, weather, &aside);
     let card = now.now?;
-    if m.details {
+    // A task of a list that names the people you care for, or a reason naming one of their
+    // appointments: said as with the details off.
+    let care = sioul_core::agendas::Care::of(m.config);
+    let named = !care.is_empty()
+        && (input.loaded.tasks.iter().any(|t| t.uid == card.uid && care.holds(&t.key))
+            || now.why.first().is_some_and(|why| {
+                let (events, tasks) = (input.loaded.events.iter().map(|e| (&e.key, &e.summary)), input.loaded.tasks.iter().map(|t| (&t.key, &t.title)));
+                events.chain(tasks).any(|(key, title)| !title.trim().is_empty() && care.holds(key) && why.contains(title.trim()))
+            }));
+    if m.details && !named {
         return Some(Step { title: card.title, why: now.why.first().cloned().unwrap_or_default(), uid: card.uid });
     }
     // Without its title, nor a reason that names another step: its date, else its length.
