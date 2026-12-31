@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 /// The built-in formats, by id.
 const FILES: &[(&str, &str)] = &[("fr", include_str!("../../data/letter-formats/fr.toml")), ("us", include_str!("../../data/letter-formats/us.toml"))];
 
+/// Those that are a file's variant (`[variant.<name>]`): their id, the file's, the variant's.
+const VARIANTS: &[(&str, &str, &str)] = &[("us-modified", "us", "modified")];
+
 /// Narrower than this beside the axis, an address starts at the window's own edge (mm).
 const NARROW: f32 = 60.0;
 
@@ -77,6 +80,14 @@ pub struct Envelope {
     pub zone: [f32; 4],
 }
 
+/// What another arrangement of a country's letter changes of its format.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+pub struct Variant {
+    pub name: String,
+    pub date: Spot,
+    pub signature_x: f32,
+}
+
 /// One country's format.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct Format {
@@ -108,6 +119,9 @@ pub struct Format {
     pub default_envelope: String,
     pub address: AddressRules,
     pub words: BTreeMap<String, Words>,
+    /// Its other arrangements (`VARIANTS`).
+    #[serde(default)]
+    pub variant: BTreeMap<String, Variant>,
     /// Its window envelopes (`[[envelope]]` in the file).
     #[serde(default, rename = "envelope")]
     pub envelopes: Vec<Envelope>,
@@ -115,12 +129,20 @@ pub struct Format {
 
 /// The ids of the built-in formats.
 pub fn ids() -> Vec<&'static str> {
-    FILES.iter().map(|(id, _)| *id).collect()
+    FILES.iter().map(|(id, _)| *id).chain(VARIANTS.iter().map(|(id, _, _)| *id)).collect()
 }
 
-/// The format of this id ("fr", "us"), read from its file; None for an id Sioul has no file for.
+/// The format of this id ("fr", "us", "us-modified"), read from its file; None for an id Sioul has no file for.
 pub fn get(id: &str) -> Option<Format> {
-    let (id, text) = FILES.iter().find(|(f, _)| *f == id.trim().to_lowercase())?;
+    let id = id.trim().to_lowercase();
+    if let Some((id, file, name)) = VARIANTS.iter().find(|(v, _, _)| *v == id) {
+        let mut format = get(file)?;
+        let variant = format.variant.remove(*name)?;
+        (format.name, format.date, format.signature_x) = (variant.name, variant.date, variant.signature_x);
+        format.id = id.to_string();
+        return Some(format);
+    }
+    let (id, text) = FILES.iter().find(|(f, _)| *f == id)?;
     parse(id, text).ok()
 }
 

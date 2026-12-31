@@ -5,6 +5,9 @@
 # docs/research.md ("Letters: window envelopes"). Lengths in millimetres
 # from the sheet's left and top edges (1 inch = 25.4 mm). Nothing here was
 # tried on paper yet.
+#
+# "us-modified", the modified block (`[variant.modified]` below): the date, the
+# closing and the signature from the sheet's centre, the rest the same.
 name = "United States"
 country = "US"
 paper = "letter"
@@ -25,6 +28,11 @@ signature_lines = 4
 # A blank line between paragraphs.
 paragraph_gap = 1.0
 default_envelope = "us10"
+
+[variant.modified]
+name = "United States, modified block"
+date = { x = 107.95, top = 50.8 }
+signature_x = 107.95
 
 [address]
 # Not a postal rule: the lines a #10 window holds at 9 pt, and the width

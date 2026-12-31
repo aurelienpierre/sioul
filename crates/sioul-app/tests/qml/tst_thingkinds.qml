@@ -69,7 +69,7 @@ Item {
         }
         // The table's entries (`work::add_offers`), as sioul_core::adding gives them for a
         // message from an unknown sender with an attachment, and for a task; the words made up.
-        readonly property var fromMail: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
+        readonly property var fromMail: ["task", "event", "letter", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
         readonly property var fromTask: ["event", "mail", "note", "contact", "person", "project", "paper", "contract", "movement", "budget", "supply", "bookmark", "site", "time"]
         readonly property var named_uses: ({ contact: "sender", paper: "attachment", client: "sender", invoice: "sender", movement: "message", task: "message", note: "message", contract: "message" })
         property var asked: []
@@ -273,7 +273,7 @@ Item {
             const fromMail = createTemporaryObject(menuComponent, root, { source: source("mail") })
             compare(fromMail.offered, mock.fromMail, "every kind the table makes from a message")
             verify(fromMail.offered.indexOf("mail") < 0, "no message: Reply does that")
-            for (const never of ["draft", "call", "text", "letter"])
+            for (const never of ["draft", "call", "text"])
                 verify(fromMail.offered.indexOf(never) < 0, "never made by Add: " + never)
             // No rule: it acts on mail to come, a message's ⋮ holds it (13 December 2026).
             verify(fromMail.offered.indexOf("rule") < 0, "a rule is ⋮'s")

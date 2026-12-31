@@ -1532,7 +1532,7 @@ pub struct LetterSettings {
     #[serde(default)]
     pub folder: Option<String>,
     /// A written letter's country format when it names none (Letters ▸ ⚙,
-    /// docs/letters.md): "fr", "us". Unset: France's. An older Sioul passes it over.
+    /// docs/letters.md): "fr", "us", "us-modified". Unset: France's. An older Sioul passes it over.
     #[serde(default)]
     pub format: Option<String>,
     /// A written letter's envelope when it names none: "dl", "c5", "us10",

@@ -6210,6 +6210,9 @@ struct AddFill {
     /// Someone's name and mail address: a sender, a contact.
     name: String,
     address: String,
+    /// A letter's recipient, when a card has their mail address: its address, and the card's first postal address.
+    contact: String,
+    postal: String,
     /// Which attachment of the message (its place), -1 for none.
     attachment: i32,
     /// A task's estimate, in minutes.
@@ -6261,6 +6264,19 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
                 }
             }
             fill.client = fill.address.clone();
+            // A letter to them: what their card says, as the letters' editor takes it when the card is picked.
+            if kind == "letter" {
+                let wanted = fill.address.trim().to_lowercase();
+                let all = sioul_core::contacts::all();
+                if let Some(card) = all.iter().find(|c| !wanted.is_empty() && c.emails.iter().any(|e| e.value.trim().to_lowercase() == wanted)) {
+                    fill.contact = links::contact_uri(&card.uid);
+                    fill.postal = card.addresses.iter().find(|a| !a.value.trim().is_empty()).map(|a| a.value.clone()).unwrap_or_default();
+                    let name = if card.name.trim().is_empty() { &card.org } else { &card.name };
+                    if !name.trim().is_empty() {
+                        fill.name = name.clone();
+                    }
+                }
+            }
         }
         Uses::Attachment => fill.attachment = 0,
         Uses::Contact => {
@@ -8199,6 +8215,9 @@ mod tests {
                 // Its source, as the payment's form writes it, read by the tie index ("Told by":
                 // sioul-core's `ties::tests::every_source_reads_from_both_ends`).
                 "movement" => continue,
+                // Its header names the message (`answers`), tied at each save of the letters' editor
+                // (`writing::tests::a_letter_answers_a_message`).
+                "letter" => continue,
                 // No address to tie to: a billing profile, found by its address; an invoice
                 // draft, tied by its client once issued.
                 "client" | "invoice" => continue,

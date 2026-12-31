@@ -126,7 +126,7 @@ Item {
         }
         // Add…'s entries for a message (`work::add_offers`), as sioul_core::adding gives
         // them for a sender not in your contacts with an attachment; the words made up.
-        readonly property var mailOffers: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
+        readonly property var mailOffers: ["task", "event", "letter", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
         function addOffers(source) {
             return JSON.parse(source).kind === "mail" ? JSON.stringify(mock.mailOffers.map(k => ({ kind: k, uses: "title", words: "add-" + k }))) : "[]"
         }

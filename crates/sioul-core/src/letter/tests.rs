@@ -208,7 +208,7 @@ fn the_address_lies_in_the_window_or_is_said() {
         &["Association des amis du Val", "Bâtiment C, escalier 2", "Résidence les Tilleuls", "12 rue des Tilleuls", "BP 12", "69003 Lyon"],
         &["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "1 rue A", "69001 Lyon"],
     ];
-    for (format_id, envelopes) in [("fr", vec!["dl", "c5"]), ("us", vec!["us10"])] {
+    for (format_id, envelopes) in [("fr", vec!["dl", "c5"]), ("us", vec!["us10"]), ("us-modified", vec!["us10"])] {
         let format = format::get(format_id).unwrap();
         for envelope_id in envelopes {
             let envelope = format.envelope(envelope_id).unwrap().clone();
@@ -252,7 +252,7 @@ fn a_line_of_38_capitals_shrinks_then_is_said() {
 /// it is said.
 #[test]
 fn nothing_else_lies_in_the_window_s_zone() {
-    for (format_id, envelope_id, lines) in [("fr", "dl", 8), ("fr", "c5", 8), ("us", "us10", 4)] {
+    for (format_id, envelope_id, lines) in [("fr", "dl", 8), ("fr", "c5", 8), ("us", "us10", 4), ("us-modified", "us10", 4)] {
         let mut h = Header { format: format_id.into(), envelope: envelope_id.into(), place: "Saint-Rémy-de-Provence-sur-le-Rhône".into(), date: "2026-09-30".into(), ..Header::default() };
         h.from = Sender { name: "Camille-Alexandrine Exemple de la Grande Maison".into(), address: (1..lines).map(|n| format!("Ligne {n} d'une adresse un peu longue")).collect::<Vec<_>>().join("\n"), ..Sender::default() };
         h.from_shows = Some(vec![]);
@@ -270,6 +270,21 @@ fn nothing_else_lies_in_the_window_s_zone() {
     h.to = vec![Recipient { name: "Pat Example".into(), address: "1 Main St\nSpringfield IL 62704".into(), ..Recipient::default() }];
     let laid = lay_out(&header::write(&h, "Body."), &context(&NoProfile)).unwrap();
     assert!(laid.remarks.iter().any(|r| matches!(r, Remark::IntoWindow { .. })), "{:?}", laid.remarks);
+}
+
+/// The modified block: the date, the closing and the signature from the sheet's centre, the rest as the block.
+#[test]
+fn the_modified_block_starts_from_the_centre() {
+    let of = |format: &str| lay_out(&letter(format, "us10", &["Pat Example", "1 Main St", "Springfield IL 62704"], "Body."), &context(&Invented)).unwrap();
+    let (block, modified) = (of("us"), of("us-modified"));
+    assert_eq!(modified.format, "us-modified");
+    let left = |laid: &Laid, part| placed(laid, part).first().map(|p| p.left).unwrap_or_else(|| panic!("{part:?} placed"));
+    for part in [Part::Date, Part::Closing, Part::Signature] {
+        assert!((left(&block, part) - 25.4).abs() < 0.01 && (left(&modified, part) - 107.95).abs() < 0.01, "{part:?}: {}", left(&modified, part));
+    }
+    for part in [Part::Sender, Part::Recipient, Part::Subject, Part::Opening, Part::Body] {
+        assert_eq!(placed(&block, part), placed(&modified, part), "{part:?}");
+    }
 }
 
 #[test]

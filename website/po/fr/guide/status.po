@@ -80,13 +80,13 @@ msgstr "**Votre signature** peut porter une photo, un logo et des liens ([Vos co
 
 #. item
 #: docs/guide/status.md:25
-msgid "**Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only."
-msgstr "**L’image de votre signature sur une lettre** : dessinée au-dessus de votre nom quand vous le demandez, lettre par lettre ; **Écrire une lettre**, à côté de l’adresse postale d’un contact, en ouvre une à son nom ; une lettre à laquelle vous avez répondu par lettre le dit ([Papiers et lettres](papers.md#writing-a-letter)). Essayé avec des doublures seulement."
+msgid "**Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so; **A letter to the sender** in an e-mail's **Add ▾** ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only."
+msgstr "**L’image de votre signature sur une lettre** : dessinée au-dessus de votre nom quand vous le demandez, lettre par lettre ; **Écrire une lettre**, à côté de l’adresse postale d’un contact, en ouvre une à son nom ; une lettre à laquelle vous avez répondu par lettre le dit ; **Une lettre à l’expéditeur** dans **Ajouter ▾** d’un courriel ([Papiers et lettres](papers.md#writing-a-letter)). Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:26
-msgid "**Your own envelopes** for written letters, measured once with a printed test sheet, and **one letter for several recipients**, a copy each in the same PDF ([Papers and letters](papers.md#your-own-envelopes)). Tried with stand-ins only, not yet on paper."
-msgstr "**Vos propres enveloppes** pour les lettres écrites, mesurées une fois avec une feuille d’essai imprimée, et **une lettre pour plusieurs destinataires**, un exemplaire chacun dans le même PDF ([Papiers et lettres](papers.md#your-own-envelopes)). Essayé avec des doublures seulement, pas encore sur papier."
+msgid "**Your own envelopes** for written letters, measured once with a printed test sheet, and **one letter for several recipients**, a copy each in the same PDF, and the United States' other arrangement, the date and the closing from the centre ([Papers and letters](papers.md#your-own-envelopes)). Tried with stand-ins only, not yet on paper."
+msgstr "**Vos propres enveloppes** pour les lettres écrites, mesurées une fois avec une feuille d’essai imprimée, et **une lettre pour plusieurs destinataires**, un exemplaire chacun dans le même PDF, et l’autre disposition des États-Unis, la date et la formule finale depuis le centre ([Papiers et lettres](papers.md#your-own-envelopes)). Essayé avec des doublures seulement, pas encore sur papier."
 
 #. item
 #: docs/guide/status.md:27

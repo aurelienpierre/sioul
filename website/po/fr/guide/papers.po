@@ -469,8 +469,8 @@ msgstr "Écrire une lettre"
 
 #. paragraph
 #: docs/guide/papers.md:134
-msgid "**New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours; the letter received then says that your answer is a draft, or the day you answered, so that you can press **Done, filed**. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them."
-msgstr "**Nouveau ▾ ▸ Une lettre papier ▸ Une lettre à écrire** ouvre l’éditeur ; **Répondre par lettre** sur la carte d’une lettre reçue l’ouvre avec l’expéditeur de cette lettre comme destinataire et sa référence comme la vôtre ; la lettre reçue dit alors que votre réponse est un brouillon, ou le jour où vous avez répondu, pour que vous pressiez **Fini, classé**. Sur un ordinateur, la lettre est à gauche et sa page à droite ; sur un téléphone, **Écrire** et **Page** passent de l’une à l’autre."
+msgid "**New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours; the letter received then says that your answer is a draft, or the day you answered, so that you can press **Done, filed**. From an e-mail, **Add ▾ ▸ A letter to the sender** opens it with the sender, their postal address when their contact has one, and the subject; the two are tied. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them."
+msgstr "**Nouveau ▾ ▸ Une lettre papier ▸ Une lettre à écrire** ouvre l’éditeur ; **Répondre par lettre** sur la carte d’une lettre reçue l’ouvre avec l’expéditeur de cette lettre comme destinataire et sa référence comme la vôtre ; la lettre reçue dit alors que votre réponse est un brouillon, ou le jour où vous avez répondu, pour que vous pressiez **Fini, classé**. Depuis un courriel, **Ajouter ▾ ▸ Une lettre à l’expéditeur** l’ouvre avec l’expéditeur, son adresse postale quand son contact en a une, et le sujet ; les deux sont liés. Sur un ordinateur, la lettre est à gauche et sa page à droite ; sur un téléphone, **Écrire** et **Page** passent de l’une à l’autre."
 
 #. item
 #: docs/guide/papers.md:136
@@ -489,8 +489,8 @@ msgstr "**Lettre** : l’objet, le lieu et la date (celle du jour si vide), vo
 
 #. item
 #: docs/guide/papers.md:139
-msgid "**Page**: the country format (France or the United States), the envelope (DL, C5, US #10, one [of your own](#your-own-envelopes), or none), and the size of the text, 8 to 12 points."
-msgstr "**Page** : le format du pays (France ou États-Unis), l’enveloppe (DL, C5, US #10, une [à vous](#your-own-envelopes), ou aucune) et la taille du texte, de 8 à 12 points."
+msgid "**Page**: the country format (France, the United States, or the United States with the date and the closing from the centre), the envelope (DL, C5, US #10, one [of your own](#your-own-envelopes), or none), and the size of the text, 8 to 12 points."
+msgstr "**Page** : le format du pays (France, États-Unis, ou États-Unis avec la date et la formule finale depuis le centre), l’enveloppe (DL, C5, US #10, une [à vous](#your-own-envelopes), ou aucune) et la taille du texte, de 8 à 12 points."
 
 #. paragraph
 #: docs/guide/papers.md:141

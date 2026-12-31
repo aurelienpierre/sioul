@@ -70,7 +70,7 @@ pub struct Header {
     /// "page": a page rather than a letter (`super::PAGE`); empty, or a word this Sioul does not
     /// know, a letter.
     pub shape: String,
-    /// The country format: "fr", "us".
+    /// The country format: "fr", "us", "us-modified".
     pub format: String,
     /// The language of the printed words: "fr", "en".
     pub language: String,

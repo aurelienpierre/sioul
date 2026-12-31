@@ -834,8 +834,8 @@ SafeDialog {
                             enabled: !editor.frozen
                             textRole: "label"
                             valueRole: "id"
-                            model: [{ id: "", label: editor.sioul.text("letter-editor-default") }, { id: "fr", label: editor.sioul.text("letter-editor-format-fr") }, { id: "us", label: editor.sioul.text("letter-editor-format-us") }]
-                            currentIndex: Math.max(0, ["", "fr", "us"].indexOf(editor.fields.format || ""))
+                            model: [{ id: "", label: editor.sioul.text("letter-editor-default") }, { id: "fr", label: editor.sioul.text("letter-editor-format-fr") }, { id: "us", label: editor.sioul.text("letter-editor-format-us") }, { id: "us-modified", label: editor.sioul.text("letter-editor-format-us-modified") }]
+                            currentIndex: Math.max(0, ["", "fr", "us", "us-modified"].indexOf(editor.fields.format || ""))
                             onActivated: editor.setField("format", currentValue)
                         }
                         Label {

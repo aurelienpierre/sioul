@@ -696,6 +696,10 @@ SioulWindow {
             window.writeTo(fill.name ? fill.name + " <" + fill.address + ">" : fill.address)
         } else if (kind === "mail" || kind === "note") {
             linked()
+        } else if (kind === "letter") {
+            // In the letters' editor, to the message's sender (their card's postal address when
+            // it has one); its header names the message it answers, tied at its first save.
+            window.writeLetterTo({ to_name: fill.name || "", to_address: fill.postal || "", to_contact: fill.contact || "", subject: fill.title || "", answers: fill.tie || "" })
         } else if (kind === "contact" && fill.uses === "sender") {
             sioul.addSender(fill.name, fill.address)
         } else if (kind === "contact") {

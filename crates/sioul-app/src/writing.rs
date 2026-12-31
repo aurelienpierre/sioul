@@ -77,7 +77,8 @@ pub(crate) fn header_with(mut h: Header, fields: &Value) -> Header {
         if at == h.to.len() {
             h.to.push(Recipient::default());
         }
-        for (key, field) in [("to_name", &mut h.to[at].name), ("to_attention", &mut h.to[at].attention), ("to_address", &mut h.to[at].address), ("to_contact", &mut h.to[at].contact)] {
+        let to = &mut h.to[at];
+        for (key, field) in [("to_name", &mut to.name), ("to_attention", &mut to.attention), ("to_address", &mut to.address), ("to_contact", &mut to.contact)] {
             if let Some(value) = text(key) {
                 *field = value.trim().to_string();
             }
@@ -377,14 +378,25 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
         let profile = sioul_core::persons::here();
         let ctx = context(&profile);
         let (letter, _) = Letters::try_change_at(&places, |all| if id.is_empty() { written::create(all, h.clone(), &body, folder, &ctx) } else { written::save(all, id, &h, &body, &ctx) })?;
-        // Tied to the letter it answers, whose card then says it is answered; kept once, and offered again at each save (one that failed is written then).
-        if sioul_core::links::kind_of(&h.answers) == sioul_core::links::Kind::Letter {
-            let edge = sioul_core::links::Edge { from: sioul_core::links::letter_uri(&sioul_core::links::id_of(&h.answers)), to: sioul_core::links::letter_uri(&letter.id), how: "link".into() };
+        // Tied to the letter or the message it answers (a letter's card then says it is answered); kept once, and offered again at each save (one that failed is written then).
+        if let Some(answered) = answered(&h.answers) {
+            let edge = sioul_core::links::Edge { from: answered, to: sioul_core::links::letter_uri(&letter.id), how: "link".into() };
             let _ = sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &[edge]);
         }
         Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "error": "" }))
     })();
     json(&result.unwrap_or_else(|e| json!({ "id": id, "pdf": "", "error": e })))
+}
+
+/// The address of what a letter answers (its header's `answers`): a letter
+/// ("Reply by letter") or a message (Add… ▸ "A letter to the sender").
+fn answered(answers: &str) -> Option<String> {
+    use sioul_core::links::{self, Kind};
+    match links::kind_of(answers) {
+        Kind::Letter => Some(links::letter_uri(&links::id_of(answers))),
+        Kind::Mail => Some(answers.trim().to_string()),
+        _ => None,
+    }
 }
 
 /// "Mark as sent": the day (ISO), how it went and its tracking number;
@@ -545,6 +557,17 @@ mod tests {
         let usual: Value = serde_json::from_str(&usual("us")).unwrap();
         assert_eq!(usual["envelopes"][0]["id"], "us10");
         assert!(usual["closings"].as_array().unwrap().iter().any(|c| c == "Sincerely,"));
+    }
+
+    /// A letter names what it answers: a letter or a message, kept in its header; anything else ties nothing.
+    #[test]
+    fn a_letter_answers_a_message() {
+        let mail = sioul_core::links::mail_uri("quote@example.org");
+        let source = compose("", &json!({ "to_name": "Lucie Exemple", "subject": "Devis", "answers": mail }).to_string(), "Corps.");
+        let (h, _) = letter::header::parse(&source).unwrap().unwrap();
+        assert_eq!(answered(&h.answers), Some(mail));
+        assert_eq!(answered("sioul:letter/l1"), Some(sioul_core::links::letter_uri("l1")));
+        assert_eq!((answered(""), answered("sioul:task/t")), (None, None));
     }
 
     /// The form carries the attachments both ways: listed, a turn kept to a

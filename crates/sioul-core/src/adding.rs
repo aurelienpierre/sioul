@@ -16,24 +16,21 @@ use crate::links::Kind;
 use serde::{Deserialize, Serialize};
 
 /// What Add… can make, in the menu's order: every kind of thing Sioul ties
-/// that a person makes (`links::object_kinds`, without drafts, calls, texts
-/// and paper letters, docs/tasks.md says why), and time spent. Never a rule:
+/// that a person makes (`links::object_kinds`, without drafts, calls and
+/// texts, docs/tasks.md says why), and time spent. Never a rule:
 /// a rule makes nothing from the thing open and is tied to nothing; it acts
 /// on what comes later, so a message's menu (⋮) offers it, "For future mail
 /// like this one…", beside what else acts on mail (docs/client.md, "A
 /// message's menus").
-pub const TARGETS: [&str; 17] = ["task", "event", "mail", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time"];
+pub const TARGETS: [&str; 18] = ["task", "event", "mail", "letter", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time"];
 
 /// The kinds Sioul ties that Add… never makes, and why (docs/tasks.md).
-pub const NEVER: [(Kind, &str); 4] = [
+pub const NEVER: [(Kind, &str); 3] = [
     // "A message" makes it: a draft is a message not sent yet.
     (Kind::Draft, "a message makes it"),
     // Calls and texts come from a phone's history, never from a form.
     (Kind::Call, "comes from a phone"),
     (Kind::Text, "comes from a phone"),
-    // A paper letter has its address once its scan is read, at a coming
-    // minute: no form can tie it as it is made ("Link to…" ties it then).
-    (Kind::Letter, "its address comes once its scan is read"),
 ];
 
 /// What a new thing is made from.
@@ -122,6 +119,7 @@ pub const TABLE: &[Row] = &[
     // From a message.
     row(Kind::Mail, "task", Uses::Message, When::Always, "add-task"),
     never(Kind::Mail, "mail"),
+    row(Kind::Mail, "letter", Uses::Sender, When::Sender, "add-letter-sender"),
     row(Kind::Mail, "note", Uses::Message, When::Always, "add-note"),
     row(Kind::Mail, "contact", Uses::Sender, When::SenderUnknown, "add-contact-sender"),
     row(Kind::Mail, "client", Uses::Sender, When::Sender, "add-client-sender"),
@@ -169,6 +167,10 @@ pub const TABLE: &[Row] = &[
     default("task", Some(Uses::Title)),
     default("event", Some(Uses::Title)),
     default("mail", Some(Uses::Title)),
+    // A letter to write is addressed to someone: made from a message's
+    // sender. One received has its address once its scan is read, at a
+    // coming minute: "Link to…" ties it then.
+    default("letter", None),
     default("note", Some(Uses::Title)),
     default("contact", Some(Uses::Tie)),
     default("person", Some(Uses::Tie)),
@@ -274,7 +276,7 @@ mod tests {
     fn a_message_offers_every_kind_but_a_reply() {
         let facts = Facts { sender: true, sender_known: false, attachment: true, ..Facts::default() };
         let offered = offers(Kind::Mail, &facts);
-        assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]);
+        assert_eq!(ids(&offered), vec!["task", "event", "letter", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]);
         let of = |kind: &str| offered.iter().find(|o| o.kind == kind).cloned().unwrap();
         assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Sender, "add-contact-sender"));
         assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Attachment, "add-paper-attachment"));
@@ -285,8 +287,8 @@ mod tests {
         let of = |kind: &str| plain.iter().find(|o| o.kind == kind).cloned().unwrap();
         assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Tie, "add-contact"));
         assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Title, "add-paper"));
-        // No sender: nobody to bill.
-        assert!(!ids(&offers(Kind::Mail, &Facts::default())).contains(&"invoice"));
+        // No sender: nobody to bill, nor to write a letter to.
+        assert!(!ids(&offers(Kind::Mail, &Facts::default())).iter().any(|k| ["invoice", "letter"].contains(k)));
     }
 
     /// A pair the table does not name takes its kind's default: the title
