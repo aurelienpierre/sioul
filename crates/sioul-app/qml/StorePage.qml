@@ -350,10 +350,7 @@ ColumnLayout {
             Layout.maximumWidth: implicitWidth
             visible: store.page.lost === true
             text: store.sioul.text("store-phone-start-again")
-            onClicked: {
-                store.sioul.startAgainHere()
-                store.look()
-            }
+            onClicked: againAsk.ask(store.sioul.text("store-phone-start-again-title"), store.sioul.text("store-phone-start-again-sentence"), store.sioul.text("store-gate-start-again-yes"))
         }
     }
 
@@ -712,6 +709,19 @@ ColumnLayout {
         theme: store.theme
         onConfirmed: {
             store.sioul.checkStore(true)
+            store.look()
+        }
+    }
+
+    // Starting again on a phone: nothing there opens what was set aside.
+    ConfirmDialog {
+        id: againAsk
+
+        objectName: "storeStartAgainAsk"
+        sioul: store.sioul
+        theme: store.theme
+        onConfirmed: {
+            store.sioul.startAgainHere()
             store.look()
         }
     }

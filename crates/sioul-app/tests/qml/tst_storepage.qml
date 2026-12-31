@@ -144,6 +144,7 @@ Item {
             mock.prepared = false
         }
         function startAgainHere() {
+            mock.note("again")
             return false
         }
         function openAgainHere(way, typed) {
@@ -427,6 +428,14 @@ Item {
             verify(kept.enabled, "written and read back")
             verify(!showing(inCard(card, "storeCodeMidst")), "nothing to type")
             compare(inCard(card, "storeCodeProve").text, "store-code-proven-file")
+            // Written again over it, and failed: no copy is known to be left.
+            mock.saved = { ok: false, said: "store-way-code-not-saved-why" }
+            data.pdf ? shown.printed(url) : shown.save(url)
+            verify(!kept.enabled && showing(inCard(card, "storeCodeMidst")), "asked back again")
+            compare(inCard(card, "storeCodeProve").text, "store-code-prove")
+            mock.saved = { ok: true, said: "store-way-code-saved" }
+            data.pdf ? shown.printed(url) : shown.save(url)
+            verify(kept.enabled, "written once more")
             inCard(card, "storeSealCodeMake").clicked()
             verify(!kept.enabled, "another code: that file holds the one before")
             card.close()
@@ -449,6 +458,24 @@ Item {
             card.close()
         }
 
+        // Starting again on a phone puts what is sealed out of reach: asked first.
+        function test_starting_again_is_asked_first() {
+            mock.phone = true
+            mock.lost = true
+            mock.calls = []
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeStartAgain").clicked()
+            const ask = named(page, "storeStartAgainAsk")
+            tryVerify(() => ask.opened, 2000)
+            compare(ask.sentence, "store-phone-start-again-sentence")
+            compare(mock.calls.indexOf("again"), -1, "nothing done before the answer")
+            ask.reject()
+            compare(mock.calls.indexOf("again"), -1, "nothing done when refused")
+            named(page, "storeStartAgain").clicked()
+            tryVerify(() => ask.opened, 2000)
+            ask.accept()
+            verify(mock.calls.indexOf("again") >= 0, "done once accepted")
+        }
         // Android lost the key: the code is typed on the page, whole in view, and a wrong one
         // stays there to be corrected; a passphrase only where one was kept.
         function test_a_way_back_is_typed_on_a_phone() {

@@ -1519,8 +1519,6 @@ ColumnLayout {
                             }
                         }
                         Button {
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: implicitWidth
                             visible: named.asking
                             text: field.sioul.text("set-task-categories-remove")
                             onClicked: field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.value)

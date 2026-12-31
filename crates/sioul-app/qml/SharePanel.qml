@@ -298,8 +298,6 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "shareNeverTravel"
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: implicitWidth
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     flat: true
                     // Its act waiting (an exchange runs): pressed once (review 97 R97-3).

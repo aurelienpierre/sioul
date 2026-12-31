@@ -55,14 +55,17 @@ ColumnLayout {
     function write(url, pdf, then) {
         const code = shown.code
         shown.said = ""
+        // Written over the same file, the copy before is no more.
+        shown.written = false
         acts.act("store-code-save", { url: String(url), code: code, pdf: pdf }, () => shown.sioul.saveRecoveryCode(String(url), code, pdf), answer => {
             // Another code was made meanwhile: that file holds the one before.
             if (shown.code !== code)
                 return
             shown.said = answer.said || shown.sioul.text("store-way-code-not-saved")
-            if (answer.ok !== true)
+            // Two writings at once: the last answer says it.
+            shown.written = answer.ok === true
+            if (!shown.written)
                 return
-            shown.written = true
             if (then)
                 then()
         })
@@ -179,7 +182,7 @@ ColumnLayout {
             id: last
 
             objectName: "storeCodeLast"
-            name: shown.sioul.text("store-code-prove-last")
+            name: shown.sioul.textCounted("store-code-prove-last", shown.groups.length)
             group: shown.groups.length - 1
         }
     }

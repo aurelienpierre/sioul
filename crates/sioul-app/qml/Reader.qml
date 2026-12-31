@@ -1416,8 +1416,6 @@ CardFrame {
                     }
                     // Encrypted to your security key: opened only when you ask, never because it is shown.
                     Button {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
                         visible: reader.reading !== null && !!reader.reading.protection && reader.reading.protection.security_key && !keyBand.active
                         text: reader.sioul.text("seckey-open-with")
                         onClicked: keyBand.start()
