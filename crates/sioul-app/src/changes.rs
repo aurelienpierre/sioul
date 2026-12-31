@@ -1729,7 +1729,7 @@ mod tests {
             (Kind::Topics, "topics/labels.rs", "pub fn append("),
             (Kind::Invoices, "invoice/mod.rs", "pub fn save_draft("),
             (Kind::Issued, "invoice/series.rs", "pub fn save("),
-            (Kind::Supplies, "supplies.rs", "pub fn change("),
+            (Kind::Supplies, "supplies.rs", "pub fn change_among("),
             (Kind::Rules, "wiring/store.rs", "pub fn change<R>("),
             (Kind::Clients, "clients/record.rs", "pub fn change("),
             (Kind::Mail, "maildir.rs", "pub fn store("),

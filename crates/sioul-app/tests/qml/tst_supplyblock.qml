@@ -343,7 +343,7 @@ Item {
             compare(JSON.stringify(acted("received")[3].args), JSON.stringify({ id: "stamps", quantity: "30", known: {} }))
             tryCompare(loose, "asking", "")
             loose.ask("received")
-            mouseClick(find(loose, "supplyBoxStarted"))
+            find(loose, "supplyBoxStarted").toggle(); find(loose, "supplyBoxStarted").toggled()
             verify(!find(loose, "supplyBoxWhich").visible, "what is missing is not offered")
             compare(find(loose, "supplyMovedAsk").text, "supplies-box-left")
             find(loose, "supplyMovedField").text = "7"
