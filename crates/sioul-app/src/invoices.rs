@@ -1167,10 +1167,10 @@ pub(crate) fn payment_reached(qt: &QtThread, shared: &Arc<Shared>, number: &str,
     if books.is_empty() {
         return tr().text("books-cli-same-currency", None);
     }
-    let at = jiff::Timestamp::now().as_millisecond();
-    if let Err(e) = sioul_core::books::book_payment(&folder, &projects::device(), payment, cents, at) {
-        return e;
-    }
+    let at = match sioul_core::books::book_payment(&folder, &projects::device(), payment, cents, jiff::Timestamp::now().as_millisecond()) {
+        Ok(at) => at,
+        Err(e) => return e,
+    };
     crate::backend::show(qt, shared);
     let said = invoice::lives::booked_id(payment, at);
     crate::mail::offer_back(qt, shared, say("invoices-reached-said", &[("number", number.to_string()), ("amount", money_in(cents, &books))]), move |qt, shared| {

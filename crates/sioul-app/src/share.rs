@@ -1939,7 +1939,7 @@ pub(crate) fn put_back_said(file: &str, stamp: &str) -> String {
 }
 
 /// Stops sharing here: the key forgotten, the folder left as it is for the others.
-pub(crate) fn stop(hours: &crate::hours::Hours) -> String {
+pub(crate) fn stop(hours: &crate::hours::Hours, issues: &sioul_core::issues::Issues) -> String {
     // Between two exchanges: one running never writes its memory back after.
     between_exchanges(|| {
         // The others count this device no more: said while its key is still known.
@@ -1982,6 +1982,7 @@ pub(crate) fn stop(hours: &crate::hours::Hours) -> String {
         // its files' part (an older Sioul's files.json, the base and its changes) and what the last
         // exchange wrote, noted (`share::journal`), all of this sharing alone; the memory last.
         share::forget_memory(&memory_path());
+        crate::issues::sharing_stopped(issues);
         here.save(&state).err().unwrap_or_default()
     })
 }
@@ -4777,7 +4778,7 @@ mod tests {
     #[test]
     fn stopping_the_sharing_forgets_its_memory() {
         let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
-        let body = source.split("pub(crate) fn stop(hours: &crate::hours::Hours) -> String {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let body = source.split("pub(crate) fn stop(hours: &crate::hours::Hours, issues: &sioul_core::issues::Issues) -> String {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         assert!(body.contains("share::forget_memory(&memory_path());"), "its files taken out: {body}");
     }
 

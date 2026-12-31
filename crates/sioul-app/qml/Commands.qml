@@ -170,6 +170,7 @@ Item {
 
             sequence: commands.held[modelData.id] || ""
             enabled: sequence !== "" && commands.can(modelData.id)
+            autoRepeat: modelData.id !== "refresh"
             onActivated: commands.run(modelData.id)
         }
     }

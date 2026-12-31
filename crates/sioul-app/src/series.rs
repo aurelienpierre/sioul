@@ -41,6 +41,14 @@ pub(crate) fn keep_paused(qt: &QtThread, shared: &Arc<Shared>, why: &str) {
     });
 }
 
+/// The files the last rounds after a save wrote again: each as the save left it, and as the round did.
+static REWRITTEN: std::sync::Mutex<Vec<(std::path::PathBuf, String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// What the round after a save made of the file `path`, which the save left as `after`.
+pub(crate) fn rewritten(path: &std::path::Path, after: &str) -> Option<String> {
+    REWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(p, saved, _)| p == path && saved == after).map(|(.., now)| now.clone())
+}
+
 /// What the pauses were last kept from, on this device: your vacations,
 /// your calendars of holidays as the settings say them, and the day.
 static KEPT_FROM: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
@@ -126,7 +134,19 @@ fn round(why: &str) -> usize {
             }
             let Some(new) = series::keep(&text, &days, from, to, &zone) else { continue };
             match vdir::write_item(&item, &new) {
-                Ok(()) => changed += 1,
+                Ok(()) => {
+                    changed += 1;
+                    if why == "saved" {
+                        let mut kept = REWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        kept.retain(|(path, ..)| *path != item);
+                        // An Undo is the last few saves': no more are held.
+                        if kept.len() >= 8 {
+                            kept.remove(0);
+                        }
+                        let after = crate::files::read_to_string(&item).unwrap_or(new);
+                        kept.push((item.clone(), text, after));
+                    }
+                }
                 // Said by its folder's place alone, and why it was refused (a calendar you only read).
                 Err(e) => eprintln!("series ({why}): {}: {e}", sioul_core::logline::file(&item)),
             }

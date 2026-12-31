@@ -365,6 +365,14 @@ pub fn hook_panics(recorder: Arc<Recorder>) {
     }));
 }
 
+/// The same where no report is kept (a phone's background, the command line): its words cleared.
+/// Never over a hook that keeps reports.
+pub fn hook_panics_said() {
+    if ARMED.get().is_none() {
+        std::panic::set_hook(Box::new(|info| crate::logline::said(format_args!("thread {} {info}", std::thread::current().name().unwrap_or("unnamed")))));
+    }
+}
+
 /// The recorder the crash handlers reach (`arm`).
 static ARMED: OnceLock<Arc<Recorder>> = OnceLock::new();
 

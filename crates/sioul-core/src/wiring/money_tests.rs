@@ -338,6 +338,43 @@ fn what_a_task_asks_follows_it_in_its_budget() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Undo puts a file back with its first stamp: the budget follows it back; a turn ended, undone, then
+/// ended again leaves one line for the next date, and a turn then skipped takes its own.
+#[test]
+fn what_is_undone_is_undone_in_the_budget() {
+    use crate::tasks::{Turn, TurnEnd};
+    let dir = scratch("follow-pay-undone");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let made = at("2026-11-23T08:00");
+    let rent = |sum: &str, due: &str, modified: i64, turn: Option<(TurnEnd, i64)>| crate::tasks::Task { uid: "rent".into(), title: "Rent".into(), created: made, modified, due: due.into(), repeat: "FREQ=MONTHLY".into(), projects: vec!["home".into()], to_pay: crate::pay::parse(sum).into_iter().collect(), turn: turn.map(|(how, at)| Turn { how, at, day: None }), ..crate::tasks::Task::default() };
+    let mut engine = engine(&dir, "desk", vec![rule("r-follow", "task", "pay-changes", Vec::new(), ("movement", "follow-pay"), Vec::new())]);
+    engine.store.as_mut().unwrap().projects[0].budget = Some("home".into());
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut lines = |task: crate::tasks::Task| {
+        // The acts written so far, as each pass of the window reads them.
+        engine.acts = Acts::read(&dir.join("desk-acts"));
+        engine.now = engine.now.checked_add(jiff::Span::new().minutes(1)).unwrap();
+        let out = pass(&engine, &[crate::wiring::objects::of_task(&task)], "task", &mut desk);
+        assert!(out.refused.is_empty(), "{:?}", out.refused);
+        let mut lines: Vec<_> = crate::budget::Ledger::load(&records(&dir)).unwrap().lines.iter().map(|l| (l.amount.cents(), l.date)).collect();
+        lines.sort_by_key(|l| l.1);
+        lines
+    };
+    let first = || rent("50 €", "2026-12-05", made, None);
+    let on = |cents: i64, date: &str| (-cents, day(date));
+    assert_eq!(lines(first()), [on(5_000, "2026-12-05")]);
+    assert_eq!(lines(rent("500 €", "2026-12-05", made + 60, None)), [on(50_000, "2026-12-05")]);
+    assert_eq!(lines(first()), [on(5_000, "2026-12-05")], "undone: the first sum again");
+    // Done, undone, done again.
+    assert_eq!(lines(rent("50 €", "2027-01-05", made + 120, Some((TurnEnd::Done, made + 120)))), [on(5_000, "2026-12-05"), on(5_000, "2027-01-05")]);
+    assert_eq!(lines(first()), [on(5_000, "2026-12-05")], "undone: the next date's goes");
+    assert_eq!(lines(rent("50 €", "2027-01-05", made + 180, Some((TurnEnd::Done, made + 180)))), [on(5_000, "2026-12-05"), on(5_000, "2027-01-05")]);
+    // Undone again, then skipped: its own line goes.
+    assert_eq!(lines(first()), [on(5_000, "2026-12-05")]);
+    assert_eq!(lines(rent("50 €", "2027-01-05", made + 240, Some((TurnEnd::Skipped, made + 240)))), [on(5_000, "2027-01-05")]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An event's sum is planned on its day in its project's budget, else in the one the rule names;
 /// cancelled, it goes; one that repeats, or with no budget to go in, plans nothing and says nothing.
 #[test]

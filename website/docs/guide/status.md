@@ -58,6 +58,10 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Several messages put in the trash** leave alone those that are there already, and in an open message the Delete key deletes nothing for good: its button alone does. Tried with stand-ins only.
 - **The keyboard stays where you type**: in a reply on the Porch as its messages change, in Mail's search as its list changes; two quick moves in the agenda are both kept, and a key given to one command leaves the other. Tried with stand-ins only.
 - **What an AI agent wrote** is undone whole or not at all, a page for someone with its PDF and its draft message included. Tried with stand-ins only.
+- **What you undo** is undone in the project's budget too: a payment taken back takes its planned line away. Tried with stand-ins only.
+- **A task's time in another agenda** no longer names the people you care for when the task's own list is marked so. Tried with stand-ins only.
+- **A settings file that can't be read for a moment** no longer makes your agendas forget whose they are. Tried with stand-ins only.
+- **Refresh** leaves alone a subscribed calendar whose server asked to come back later. Tried with stand-ins only.
 - **A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. Tried with made-up certificates only.
 - **A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself. Tried on messages signed by OpenSSL only.
 - **Two records joined for one client**: what each said stays, nothing typed is removed, and taking the joining back gives each its own. Tried with stand-ins only.

@@ -1267,8 +1267,15 @@ pub fn html(tr: &Translator, book: &Book, name: &str) -> String {
 
 /// What a payment in another currency came to in the books' (the euros
 /// that reached you), said in this `device`'s life: the books count it so.
-pub fn book_payment(dir: &Path, device: &str, payment: &str, amount: i64, at_ms: i64) -> Result<(), String> {
-    lives::change_own(dir, device, |book| book.booked.push(lives::Booked { id: lives::booked_id(payment, at_ms), payment: payment.to_string(), amount, at: at_ms }))
+/// The last said counts, whatever the devices' clocks say (`mark_declared`).
+/// When it is written as said (its id, `lives::booked_id`).
+pub fn book_payment(dir: &Path, device: &str, payment: &str, amount: i64, at_ms: i64) -> Result<i64, String> {
+    lives::change_own(dir, device, |book| {
+        let here = book.booked.iter().filter(|b| b.payment == payment).map(|b| b.at).max().unwrap_or(0);
+        let at = at_ms.max(lives::latest_booked(dir, payment).max(here).saturating_add(1));
+        book.booked.push(lives::Booked { id: lives::booked_id(payment, at), payment: payment.to_string(), amount, at });
+        at
+    })
 }
 
 /// The books' notices of `keys` marked told, on `day`, in this `device`'s

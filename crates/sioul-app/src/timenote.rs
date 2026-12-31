@@ -418,7 +418,8 @@ fn act_on_background(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) ->
             None => sioul_core::background::put_in(&dir, &stopped, &running.task, now, None, "").map_err(|e| eprintln!("Sioul: the time running: {e}")).is_ok(),
         };
     }
-    let Some(uid) = sioul_core::background::read().now_held(&|_| None).first().map(|(uid, _)| uid.to_string()) else { return false };
+    // The one the notification shows: a task ticked done elsewhere is not it.
+    let Some((uid, ..)) = held_now(window.map(|(_, shared)| shared), now).into_iter().next() else { return false };
     if action == "more" {
         let minutes = sioul_core::background::MORE_MINUTES;
         return match window {

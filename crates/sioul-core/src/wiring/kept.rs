@@ -1123,11 +1123,7 @@ pub fn run_keep_journey_time(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec
         if let Some((pair, metres)) = crate::ways::from_home(&place, &appointment.location, point, &e.config, &contacts, c.tr) {
             wrote = true;
             if c.mode != Mode::Preview {
-                let cards = contacts.iter().filter_map(|c| crate::contacts::card_key(&links::contact_uri(&c.uid))).collect();
-                let kept = crate::ways::Ways::change_in(&ways, |w| {
-                    w.learn(&pair, way, minutes, &journey.uid, metres);
-                    w.forget_gone(&cards);
-                });
+                let kept = crate::ways::Ways::change_in(&ways, |w| w.learn(&pair, way, minutes, &journey.uid, metres));
                 kept.map_err(|_| "rules-refused-write")?;
             }
         }

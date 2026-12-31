@@ -967,6 +967,13 @@ pub fn every(subscription: &Subscription, state: &Fetched) -> i64 {
     doubled.min(LATEST)
 }
 
+/// Whether its server asked to come back later than `now` (`Fetched::not_before`): "Refresh
+/// everything" passes over it too.
+pub fn told_to_wait(id: &str, subscription: &Subscription, now: i64) -> bool {
+    let state = Fetched::load(id);
+    state.address == address_of(&subscription.url) && now >= state.tried && now < state.not_before
+}
+
 /// Whether a calendar is to be read now: never read from this address
 /// here; when Sioul opens (`opening`), unless read in the last ten minutes;
 /// else once its time has come (`every`), and `at_least` seconds after the

@@ -529,6 +529,13 @@ pub(crate) fn closed_now(key: &str, holidays: &std::collections::BTreeSet<jiff::
     Some(opening::now_line(&followed, holidays, now, None, tr())).filter(|line| !line.is_empty())
 }
 
+/// Whether a task is a call to make now, of the person's own: one that comes back, one asked for a
+/// later day or given to someone is another call, never changed for this one.
+fn waits_for_this(t: &sioul_core::tasks::Task, today: &str) -> bool {
+    let by_today = |day: &str| day.get(..10).unwrap_or_default() <= today;
+    t.kind == "call" && t.status.is_open() && !t.read_only && !t.comes_back() && t.assigned_to.is_empty() && by_today(&t.start) && by_today(&t.due)
+}
+
 /// "Call back when it is open" on a call's row of the Porch: the call that waits for this card
 /// already (the rules make one of a missed call) comes forward when it answers, else the task
 /// "Call back…" makes (`call_back`).
@@ -537,7 +544,8 @@ fn call_when_open(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> String {
     let Some((_, contact)) = card(key) else { return fail(tr().text("contact-gone", None)) };
     let uri = sioul_core::links::contact_uri(contact.uid.trim());
     let zone = sioul_core::zone::current();
-    let waits = sioul_core::tasks::all(&zone).into_iter().find(|t| t.kind == "call" && t.status.is_open() && !t.read_only && t.contacts.iter().any(|c| c.uri == uri));
+    let today = sioul_core::zone::now().date().to_string();
+    let waits = sioul_core::tasks::all(&zone).into_iter().find(|t| t.contacts.iter().any(|c| c.uri == uri) && waits_for_this(t, &today));
     let Some(task) = waits else { return call_back(qt, shared, key) };
     if !task.office_hours {
         let edit = sioul_core::tasks::TaskEdit { office_hours: true, ..sioul_core::tasks::TaskEdit::of(&task) };

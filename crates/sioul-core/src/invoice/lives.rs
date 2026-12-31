@@ -525,6 +525,11 @@ pub fn latest_declared(dir: &Path, key: &str) -> i64 {
     read_books(dir).0.iter().flat_map(|b| &b.declared).filter(|d| d.key == key).map(|d| d.at).max().unwrap_or(0)
 }
 
+/// When what the payment came to was last said, on any device.
+pub fn latest_booked(dir: &Path, payment: &str) -> i64 {
+    read_books(dir).0.iter().flat_map(|b| &b.booked).filter(|b| b.payment == payment).map(|b| b.at).max().unwrap_or(0)
+}
+
 /// This device's own file changed by `change`, under its lock: read,
 /// changed, written whole (`write_whole`). No other device writes it; one
 /// a newer Sioul wrote is never written over.

@@ -930,6 +930,11 @@ fn the_books_write_in_the_invoices_life() {
     mark_told(&dir, "desk-1", &["books:franchise-services:2026:near".into()], day("2026-06-11")).unwrap();
     let lives = lives::Lives::load(&dir);
     assert_eq!(lives.booked.get("p-1"), Some(&92_000), "the last said");
+    // Corrected on a device whose clock is behind the other's: it counts, and its Undo gives the first back.
+    let at = book_payment(&dir, "desk-1", "p-1", 90_200, 1_500).unwrap();
+    assert_eq!(lives::Lives::load(&dir).booked.get("p-1"), Some(&90_200));
+    crate::invoice::life::take_back(&dir, "desk-1", &[lives::booked_id("p-1", at)]).unwrap();
+    assert_eq!(lives::Lives::load(&dir).booked.get("p-1"), Some(&92_000));
     assert!(lives.told.contains("books:franchise-services:2026:near"));
     let text = std::fs::read_to_string(dir.join("life").join("desk-1.toml")).unwrap();
     assert_eq!(text.matches("[[told]]").count(), 1, "{text}");

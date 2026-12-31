@@ -205,10 +205,23 @@ fn of_a_protocol(word: &str) -> bool {
 }
 
 /// `text` as two devices say it alike: small letters, single spaces, each
-/// run of digits one `#`, 120 characters.
+/// run of digits one `#`, a long word of letters and digits (a request's
+/// number, new at each answer) one `#` too, 120 characters.
 pub fn norm(text: &str) -> String {
     let mut out = String::new();
-    for c in one_line(text, 4000).to_lowercase().chars() {
+    let small = one_line(text, 4000).to_lowercase();
+    let in_word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    let mut folded = String::new();
+    for word in small.split_inclusive(|c| !in_word(c)) {
+        let bare = word.trim_end_matches(|c| !in_word(c));
+        if bare.chars().count() >= 8 && bare.contains(|c: char| c.is_ascii_digit()) && bare.contains(char::is_alphabetic) {
+            folded.push('#');
+            folded.push_str(&word[bare.len()..]);
+        } else {
+            folded.push_str(word);
+        }
+    }
+    for c in folded.chars() {
         let c = if c.is_ascii_digit() { '#' } else { c };
         if c == '#' && out.ends_with('#') {
             continue;

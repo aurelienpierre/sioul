@@ -162,16 +162,6 @@ impl Ways {
         self.tidy();
     }
 
-    /// The pairs of cards that are gone left out: `cards` are the keys of those there are
-    /// (`contacts::card_key`). With none read, nothing goes.
-    pub fn forget_gone(&mut self, cards: &BTreeSet<String>) {
-        if cards.is_empty() {
-            return;
-        }
-        let here = |key: &str| key.strip_prefix("card:").and_then(|rest| rest.rsplit_once(':')).is_none_or(|(card, _)| cards.contains(card));
-        self.pairs.retain(|pair, _| places(pair).is_none_or(|(a, b)| here(a) && here(b)));
-    }
-
     fn tidy(&mut self) {
         for ways in self.pairs.values_mut() {
             ways.retain(|_, t| t.own.is_some() || !t.journeys.is_empty() || !t.rest.is_empty());
@@ -267,9 +257,10 @@ mod tests {
         assert_eq!(ways.paced(&travel).speed.bike, Some(18));
     }
 
-    /// Written and read back whole, a later version's fields with them; a card's pairs go with it.
+    /// Written and read back whole, a later version's fields with them. A card this device does
+    /// not hold (another's address book) keeps its pairs: the table travels.
     #[test]
-    fn the_table_is_kept_and_a_gone_card_s_pairs_go() {
+    fn the_table_is_kept_whole() {
         let dir = std::env::temp_dir().join(format!("sioul-ways-{}", std::process::id()));
         let path = dir.join(FILE);
         let card = pair(HOME, "card:shop-1:work").unwrap();
@@ -281,12 +272,8 @@ mod tests {
         assert_eq!(Ways::load(&path), kept);
         let text = std::fs::read_to_string(&path).unwrap() + "engine = 12\n";
         std::fs::write(&path, &text).unwrap();
-        let mut ways = Ways::load(&path);
-        assert!(toml::to_string(&ways).unwrap().contains("engine = 12"), "{text}");
-        ways.forget_gone(&BTreeSet::new());
-        assert_eq!(ways.pairs.len(), 2);
-        ways.forget_gone(&["shop-2".to_string()].into());
-        assert_eq!(ways.pairs.keys().collect::<Vec<_>>(), [&at(1)]);
+        let ways = Ways::load(&path);
+        assert!(toml::to_string(&ways).unwrap().contains("engine = 12") && ways.pairs.len() == 2, "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

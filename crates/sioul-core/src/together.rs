@@ -526,7 +526,9 @@ pub fn owner_change<'a>(agenda: &crate::agendas::Agenda, address: Option<&str>, 
         (Owner::Program, None)
     } else if let Some(uid) = chosen.strip_prefix("sioul:contact/") {
         let card = contacts.iter().find(|c| !uid.is_empty() && c.uid == uid).ok_or(OwnerRefused::NoCard)?;
-        match persons.persons.iter().find(|p| p.id != crate::persons::ME && p.cards.iter().any(|u| *u == card.uid)) {
+        match persons.persons.iter().find(|p| p.cards.iter().any(|u| *u == card.uid)) {
+            // Your own card: yours.
+            Some(person) if person.id == crate::persons::ME => (Owner::Me, None),
             Some(person) => (Owner::Person(person.id.clone()), Some(card)),
             None => (Owner::Contact(card.name.clone()), Some(card)),
         }
@@ -1300,6 +1302,11 @@ mod tests {
         let address = "https://cloud.example.org/x/";
         let theirs = agenda("a/x", "");
         let change = |chosen: &str| owner_change(&theirs, Some(address), &contacts, &persons, chosen);
+        // Your own card, tied to you in the household: yours, not someone named like you.
+        let mut household = persons.clone();
+        household.persons.push(crate::persons::Person { id: crate::persons::ME.into(), cards: vec![contacts[0].uid.clone()], ..Default::default() });
+        household.persons.iter_mut().filter(|p| p.id != crate::persons::ME).for_each(|p| p.cards.retain(|c| *c != contacts[0].uid));
+        assert_eq!(owner_change(&theirs, Some(address), &contacts, &household, &format!("sioul:contact/{}", contacts[0].uid)).unwrap().owner, Owner::Me);
         for chosen in ["sioul:contact/c-sam", "sioul:person/sam"] {
             let change = change(chosen).unwrap();
             assert_eq!(change.owner, Owner::Person("sam".into()), "a card one of your people names is that person");

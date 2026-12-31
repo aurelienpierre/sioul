@@ -103,7 +103,7 @@ impl Which<'_> {
         match self {
             Which::Due { opening } => subscribed::due(id, subscription, now, opening, at_least()) && held.is_none_or(|next| now >= next),
             Which::One(one) => one == id,
-            Which::All => true,
+            Which::All => !subscribed::told_to_wait(id, subscription, now),
         }
     }
 }

@@ -1059,14 +1059,14 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
         let accounts = saved.accounts.clone();
         let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: saved.files };
         let was = was_at.unwrap_or_default();
-        mail::offer_back(qt, shared, line, move |qt, shared| match moved_back(&at, &from, &was, &said) {
+        mail::offer_back(qt, shared, line, move |qt, shared| match moved_back(&at, &from, &was, &with_pauses(&said, &at, &was)) {
             Ok(()) => undone(qt, shared, &accounts),
             Err(problem) => problem,
         });
     } else if !saved.files.is_empty() && saved.renamed.is_none() {
         let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: saved.files };
         let accounts = saved.accounts.clone();
-        mail::offer_back(qt, shared, line, move |qt, shared| if said.put_back() { undone(qt, shared, &accounts) } else { tr().text("undo-too-late", None) });
+        mail::offer_back(qt, shared, line, move |qt, shared| if with_pauses(&said, Path::new(""), Path::new("")).put_back() { undone(qt, shared, &accounts) } else { tr().text("undo-too-late", None) });
     } else {
         tell(qt, shared, line);
     }
@@ -1078,6 +1078,19 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
     crate::work::show_work(qt, shared);
     show_pim(qt, shared);
     Ok(saved.path)
+}
+
+/// What the save wrote, with the pauses its round added since (`series::REWRITTEN`): Undo takes them
+/// back with it. `at`: where the file named `was` is now, for an event that changed agenda.
+fn with_pauses(said: &sioul_core::agentwrites::Said, at: &Path, was: &Path) -> sioul_core::agentwrites::Said {
+    let mut said = said.clone();
+    for file in &mut said.files {
+        let now = if file.path == was { at } else { file.path.as_path() };
+        if let Some(rewritten) = file.after.as_deref().and_then(|after| crate::series::rewritten(now, after)) {
+            file.after = Some(rewritten);
+        }
+    }
+    said
 }
 
 /// The Undo of an event saved into another agenda: back in the one it came
@@ -1092,11 +1105,14 @@ fn moved_back(at: &Path, from: &Collection, was: &Path, said: &sioul_core::agent
     if own.as_ref().is_some_and(|f| f.after.as_deref() != Some(now.as_str())) {
         return Err(late());
     }
+    let rest = sioul_core::agentwrites::Said { files: rest, ..said.clone() };
+    if !rest.files.is_empty() && !rest.undoable() {
+        return Err(late());
+    }
     let back = move_event_file(at, from)?;
     if let Some(before) = own.and_then(|f| f.before).filter(|before| *before != now) {
         vdir::write_item(&back, &before)?;
     }
-    let rest = sioul_core::agentwrites::Said { files: rest, ..said.clone() };
     if rest.files.is_empty() || rest.put_back() { Ok(()) } else { Err(late()) }
 }
 

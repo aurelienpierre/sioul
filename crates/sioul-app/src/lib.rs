@@ -1376,6 +1376,8 @@ pub extern "C" fn sioul_app_run() -> i32 {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_android_init(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) -> bool {
+    // A panic outside the window too: its words cleared before any log.
+    sioul_core::crashlog::hook_panics_said();
     // Your security key held against the phone (NFC), through Java.
     nfc::start();
     // Each write of a file that moves what the notifications' listener holds, said to it

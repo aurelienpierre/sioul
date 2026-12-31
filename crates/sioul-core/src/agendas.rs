@@ -807,6 +807,19 @@ impl Care {
     pub fn is_empty(&self) -> bool {
         self.folders.is_empty()
     }
+
+    /// The time blocks of the tasks of these lists say no more than those tasks, whatever calendar
+    /// they are in (`Occurrence::care`).
+    pub(crate) fn mark_blocks(&self, events: &mut [crate::agenda::Occurrence], pass: &crate::files::Pass) {
+        if self.folders.is_empty() || events.iter().all(|e| e.task.is_empty()) {
+            return;
+        }
+        let uid = |text: &str| crate::lines::unfold(text).iter().find_map(|l| l.strip_prefix("UID:").map(|uid| uid.trim().to_string()));
+        let theirs: BTreeSet<String> = vdir::collections_in(Kind::Calendars, pass).into_iter().filter(|c| self.folders.contains(&c.dir) && c.holds("VTODO")).flat_map(|c| c.items_in(pass)).filter_map(|path| pass.read_to_string(&path).ok().and_then(|text| uid(&text))).collect();
+        for event in events.iter_mut().filter(|e| theirs.contains(&e.task)) {
+            event.care = true;
+        }
+    }
 }
 
 /// The places of the agendas left out of What comes by default
@@ -958,11 +971,15 @@ const APP_FOLDER_START: &str = "app-generated--";
 
 /// Whether a program of its server, not a person, makes this calendar's
 /// events, by its folder (`Collection::id`): Nextcloud's birthdays (made from
-/// the cards) and its apps' own calendars. Nobody's time unless you say whose
+/// the cards) and its apps' own calendars; Google's holidays and birthdays,
+/// and those added there by their address. Nobody's time unless you say whose
 /// it is (`Agenda::of`).
 pub fn made_by_a_program(folder: &str) -> bool {
-    folder == BIRTHDAYS_FOLDER || folder.starts_with(APP_FOLDER_START)
+    folder == BIRTHDAYS_FOLDER || folder.starts_with(APP_FOLDER_START) || GOOGLE_PROGRAMS.iter().any(|end| folder.ends_with(end))
 }
+
+/// The end of the ids of the calendars Google makes, or reads at an address.
+const GOOGLE_PROGRAMS: [&str; 2] = ["group.v.calendar.google.com", "import.calendar.google.com"];
 
 /// The extensions' agendas written into the calendar at `place`
 /// (`[extensions.calendars]`), as `"<extension>/<agenda>"`.
@@ -1047,6 +1064,9 @@ fn items_say_details(texts: impl Iterator<Item = String>) -> bool {
 pub fn read_config() -> Arc<Config> {
     type Kept = Option<(PathBuf, u64, Option<std::time::SystemTime>, Vec<u8>, Arc<Config>)>;
     static KEPT: Mutex<Kept> = Mutex::new(None);
+    // The settings as their file said when it last read (as the window's `config_parsed`).
+    static LAST: Mutex<Option<(PathBuf, Arc<Config>)>> = Mutex::new(None);
+    let last = |path: &Path| LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().filter(|(p, _)| p == path).map(|(_, config)| Arc::clone(config)).unwrap_or_default();
     let path = crate::config::default_path();
     let meta = crate::files::metadata(&path).ok();
     let (size, time) = (meta.as_ref().map_or(0, crate::files::Metadata::len), meta.as_ref().and_then(|m| m.modified().ok()));
@@ -1061,7 +1081,13 @@ pub fn read_config() -> Arc<Config> {
     {
         return Arc::clone(config);
     }
-    let bytes = crate::files::read(&path).unwrap_or_default();
+    // A file there that did not read this time (held by an antivirus, a lock refused) is no profile
+    // without settings: what it last said holds, and it is read again at the next ask.
+    let bytes = match crate::files::read(&path) {
+        Ok(bytes) => bytes,
+        Err(_) if meta.is_some() => return last(&path),
+        Err(_) => Vec::new(),
+    };
     {
         let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((p, _, _, b, config)) = kept.as_ref()
@@ -1073,17 +1099,19 @@ pub fn read_config() -> Arc<Config> {
             return config;
         }
     }
-    let config = Arc::new(
-        std::str::from_utf8(&bytes)
-            .ok()
-            .and_then(|text| toml::from_str::<Config>(text).ok())
-            .map(|mut config| {
-                // As `Config::load` makes it: sites apart, accounts switched off apart.
-                config.settle();
-                config
-            })
-            .unwrap_or_default(),
-    );
+    let read = std::str::from_utf8(&bytes).ok().and_then(|text| toml::from_str::<Config>(text).ok()).map(|mut config| {
+        // As `Config::load` makes it: sites apart, accounts switched off apart.
+        config.settle();
+        Arc::new(config)
+    });
+    // A text that does not parse (a mistake in a hand edit) forgets nothing either.
+    let config = match read {
+        Some(config) => {
+            *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((path.clone(), Arc::clone(&config)));
+            config
+        }
+        None => last(&path),
+    };
     *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((path, size, time, bytes, Arc::clone(&config)));
     config
 }
@@ -2176,6 +2204,20 @@ mod tests {
         assert!(!Care::of(&Config::load(&path).unwrap()).holds("/elsewhere/a.ics"));
         set_field(&path, &at, "care", "").unwrap();
         assert_eq!(read(), (false, false, false, false));
+        // A list of tasks that names them: a task's time block in another calendar says no more than the task.
+        let list = vdir::create_fresh(Kind::Calendars, vdir::LOCAL, "Care tasks", None, &["VTODO"]).unwrap();
+        std::fs::write(list.dir.join("visit.ics"), "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:visit-of-care\r\nSUMMARY:Visit\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
+        let blocks = || ["visit-of-care", "another-task", ""].map(|task| crate::agenda::Occurrence { task: task.into(), ..Default::default() });
+        let marked = |config: &Config| {
+            let mut blocks = blocks();
+            Care::of(config).mark_blocks(&mut blocks, &crate::files::Pass::new());
+            blocks.map(|b| b.care)
+        };
+        assert_eq!(marked(&Config::load(&path).unwrap()), [false, false, false]);
+        set_field(&path, &place(&list), "care", "yes").unwrap();
+        assert_eq!(marked(&Config::load(&path).unwrap()), [true, false, false]);
+        let _ = std::fs::remove_dir_all(&list.dir);
+        let _ = std::fs::remove_file(list.state_path());
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&practice.dir);
         let _ = std::fs::remove_file(practice.state_path());
@@ -2918,6 +2960,7 @@ mod tests {
         assert!(of("cloud", "child", Said { whose: Some("child".into()), ..Said::default() }, false).differs, "a child's opaque calendar still says it");
         assert!(of("cloud", "birthdays-of-the-club", Said::default(), false).counts, "only the folder's own name, never a word inside another");
         assert!(made_by_a_program("contact_birthdays") && made_by_a_program("app-generated--x") && !made_by_a_program("personal"));
+        assert!(made_by_a_program("en.french#holiday@group.v.calendar.google.com") && made_by_a_program("a1b2@import.calendar.google.com") && !made_by_a_program("a1b2@group.calendar.google.com"));
     }
 
     /// One owner, chosen in one place: a person's relation says whether it

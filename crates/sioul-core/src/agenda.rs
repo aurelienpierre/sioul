@@ -1215,6 +1215,7 @@ pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occu
     if all.iter().any(|e| !e.attendees.is_empty()) {
         mark_answers(&mut all, &own);
     }
+    crate::agendas::Care::of(&config).mark_blocks(&mut all, pass);
     // An appointment's time kept around it from its legs, while it has some (part E):
     // the plan, the day, quiet time, pauses, health, reach and the reminders all read it here.
     crate::anchors::mark(&mut all);

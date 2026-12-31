@@ -59,9 +59,30 @@ pub(crate) fn exchange(issues: &Issues, problems: &[String]) {
 
 /// Sioul's own link to the sharing folder's server, as its last steps left it.
 pub(crate) fn link(issues: &Issues, memory: &std::path::Path) {
-    for (op, scope, reports) in read::of_link(&sioul_sync::remote::State::load(memory), &sioul_sync::remote::Sending::load(memory)) {
+    let said = read::of_link(&sioul_sync::remote::State::load(memory), &sioul_sync::remote::Sending::load(memory));
+    link_is(issues, said.first().map_or("", |(_, scope, _)| scope.as_str()));
+    for (op, scope, reports) in said {
         issues.stated(Part::Sharing, &scope, op, reports);
     }
+}
+
+/// The link goes through `scope` (an account, a server; "" for none): what an earlier one's said closes.
+fn link_is(issues: &Issues, scope: &str) {
+    static LAST: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    if LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).replace(scope.to_string()).as_deref() == Some(scope) {
+        return;
+    }
+    for old in List::load(&List::path(&config::state_dir())).unwrap_or_default().issues {
+        if old.part == Part::Sharing && matches!(old.op.as_str(), "fetch" | "send") && old.state != State::Closed && old.scope() != scope {
+            issues.went(Part::Sharing, old.scope(), &old.op);
+        }
+    }
+}
+
+/// The sharing stopped here: nothing of it is wrong any more.
+pub(crate) fn sharing_stopped(issues: &Issues) {
+    exchange(issues, &[]);
+    link_is(issues, "");
 }
 
 /// An extension's refresh: its problem, none when it went.

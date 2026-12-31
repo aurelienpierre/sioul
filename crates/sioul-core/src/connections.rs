@@ -239,12 +239,41 @@ impl Log {
     }
 
     fn write_within(&self, line: Line, most: u64) {
-        let line = if crate::files::is_sealed(&self.0) { line } else { line.private() };
+        let sealed = crate::files::is_sealed(&self.0);
+        let line = if sealed { line } else { line.private() };
+        self.only_private(sealed);
         let Ok(text) = serde_json::to_string(&line) else { return };
         if crate::files::metadata(&self.0).is_ok_and(|m| m.len() > most) {
             self.turn(most);
         }
         let _ = self.append(&text);
+    }
+
+    /// The profile put back in clear: the lines written while it was sealed lose what they held.
+    /// Looked at once in a process, and again after each sealing.
+    fn only_private(&self, sealed: bool) {
+        static LOOKED: std::sync::Mutex<std::collections::BTreeSet<PathBuf>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+        {
+            let mut looked = LOOKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if sealed {
+                looked.remove(&self.0);
+                return;
+            }
+            if !looked.insert(self.0.clone()) {
+                return;
+            }
+        }
+        let _: Result<(), String> = crate::filelock::with_lock(&self.0, || {
+            for path in [self.0.clone(), self.older()] {
+                let Ok(text) = crate::files::read_to_string(&path) else { continue };
+                // A line that does not read, or of a later form, may hold anything: it goes.
+                let kept: String = text.lines().filter_map(|l| serde_json::from_str::<Line>(l).ok()).filter(|l| l.v == FORMAT).filter_map(|l| serde_json::to_string(&l.private()).ok()).map(|l| l + "\n").collect();
+                if kept != text {
+                    crate::filelock::replace(&path, kept.as_bytes()).map_err(|e| e.to_string())?;
+                }
+            }
+            Ok(())
+        });
     }
 
     /// The log set beside, in the place of the one before, unless another program just did.
@@ -613,6 +642,23 @@ mod tests {
         assert_eq!((rows.len(), line.part.as_str(), line.requests(), line.how["GET"], line.down), (3, "sharing", 3, 2, 30));
         drop(Round::begin(log.clone(), "sharing", "jane"));
         assert_eq!(log.rows(&all()).len(), 3, "a round that asked nothing says nothing");
+    }
+
+    /// Written while the profile was sealed, met once it no longer is: only what may stay in clear.
+    #[test]
+    fn a_log_put_back_in_clear_loses_its_details() {
+        let log = log("unsealed");
+        let whole = Line { sent: "clinic, 12 rue des Lilas".into(), whose: "jane@example.org".into(), names: vec!["bob.example".into()], ..weather(1) };
+        let text = serde_json::to_string(&whole).unwrap() + "\n";
+        std::fs::create_dir_all(log.0.parent().unwrap()).unwrap();
+        std::fs::write(&log.0, &text).unwrap();
+        std::fs::write(log.older(), &text).unwrap();
+        log.write(weather(2));
+        for path in [log.0.clone(), log.older()] {
+            let text = std::fs::read_to_string(path).unwrap();
+            assert!(!text.is_empty() && !text.contains("Lilas") && !text.contains("jane") && !text.contains("bob"), "{text}");
+        }
+        assert_eq!(std::fs::read_to_string(&log.0).unwrap().lines().count(), 2);
     }
 
     /// No secret: neither one given, nor an address an error quotes, whole.

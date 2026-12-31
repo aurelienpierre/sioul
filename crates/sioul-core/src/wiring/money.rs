@@ -317,9 +317,22 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
         }
         Ok(Doing { act: Act { act: "pay-unplanned".into(), result: uri.to_string(), wrote: true, was: kept_line(line), ..c.base.clone() }, ..Doing::default() })
     };
+    // A turn ended, then undone: the line planned for the turn after it goes, and this turn's counts again.
+    let when = |turn: &str| turn.parse::<i64>().unwrap_or(0);
+    let mut never_was: Vec<String> = ours.iter().filter(|a| a.act == "pay-planned" && a.result != uri(&id) && when(&a.was) > when(turn)).map(|a| a.result.clone()).collect();
+    never_was.sort();
+    never_was.dedup();
+    for theirs in &never_was {
+        if let Some(line) = line_of(theirs).filter(|l| as_left(l, theirs)) {
+            doings.push(take_out(line, theirs)?);
+        }
+    }
+    if !doings.is_empty() && line_of(&uri(&id)).is_some() && ours.iter().rev().find(|a| a.result == uri(&id)).is_some_and(|a| a.act == "pay-left") {
+        doings.push(Doing { act: Act { act: "pay-planned".into(), result: uri(&id), was: turn.to_string(), ..c.base.clone() }, ..Doing::default() });
+    }
     // The turn before this one: done, its line waits for the bank's; skipped, it goes.
     if !turn.is_empty()
-        && let Some(last) = ours.iter().rev().find(|a| !a.undone).filter(|a| a.act != "pay-left" && a.result != uri(&id))
+        && let Some(last) = ours.iter().rev().find(|a| !a.undone && !never_was.contains(&a.result)).filter(|a| a.act != "pay-left" && a.result != uri(&id))
     {
         match line_of(&last.result) {
             Some(line) if how != "DONE" && as_left(line, &last.result) => doings.push(take_out(line, &last.result)?),
@@ -358,7 +371,7 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
                 let origin = c.tr.text("budget-origin-rule", Some(&args));
                 wrote = movements::acts::make_as(&root, c.tr, &new, &id, &origin, today).map_err(|_| "rules-refused-write")?.is_some();
             }
-            doings.push(Doing { act: Act { act: "pay-planned".into(), result, wrote, digest: line_digest(&line), ..c.base.clone() }, ..Doing::default() });
+            doings.push(Doing { act: Act { act: "pay-planned".into(), result, wrote, digest: line_digest(&line), was: turn.to_string(), ..c.base.clone() }, ..Doing::default() });
         }
         (Some(w), Some(line)) => {
             let same = line.budget == w.budget && line.amount == w.net && line.date == w.day && line.label == w.label;

@@ -800,3 +800,18 @@ fn a_free_busy_document_reads_as_busy_times() {
     assert!(dated.contains("DTSTART:20270220T000000") && !dated.contains("not-a-date"), "{dated}");
     assert_eq!(dated.matches("UID:freebusy-20261222T090000Z-PT1H").count(), 1, "one event per period: {dated}");
 }
+
+/// "Refresh everything" passes over a calendar whose server asked to come back later, until that
+/// time; not over one asked at another address since, nor when the clock went back.
+#[test]
+fn a_server_that_asked_to_wait_is_left_alone_by_refresh_everything() {
+    crate::config::stand_ins_only();
+    let (id, plain) = ("told-to-wait", subscription("https://calendar.example.org/a.ics", None, None));
+    assert!(!told_to_wait(id, &plain, 100), "never asked");
+    let path = Fetched::path(id);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, toml::to_string(&Fetched { address: address_of(&plain.url), tried: 100, not_before: 200, ..Fetched::default() }).unwrap()).unwrap();
+    assert_eq!([99, 100, 199, 200].map(|now| told_to_wait(id, &plain, now)), [false, true, true, false]);
+    assert!(!told_to_wait(id, &subscription("https://calendar.example.org/b.ics", None, None), 150));
+    let _ = std::fs::remove_file(path);
+}

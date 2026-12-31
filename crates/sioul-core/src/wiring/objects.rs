@@ -1160,7 +1160,8 @@ fn changed_memo(item: &Item, before: Option<&Mark>, moment: &Moment, key: &str, 
     if was == now {
         return None;
     }
-    let at = change_stamp(item.modified, moment.now);
+    // An Undo puts a file back with the stamp it had before: a change of now, never the first one again.
+    let at = if item.modified < before?.modified { moment.now } else { change_stamp(item.modified, moment.now) };
     Some(Happening::of(event, at, moment_object(&item.address, event, &short_digest(format!("{now}@{at}").as_bytes()))))
 }
 
@@ -1407,6 +1408,10 @@ pub fn deleted(address: &str, digest: &str, moment: &Moment) -> Happening {
 
 // ---------------------------------------------------------------- the memory
 
+fn unstamped(at: &i64) -> bool {
+    *at == 0
+}
+
 /// What this device saw of one object.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mark {
@@ -1416,6 +1421,9 @@ pub struct Mark {
     /// Where it was kept (`Item::list`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub list: String,
+    /// Its file's own stamp of its last change (`Item::modified`); 0 unsaid.
+    #[serde(default, skip_serializing_if = "unstamped")]
+    pub modified: i64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub title: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1476,6 +1484,7 @@ impl Mark {
             kind: item.kind.to_string(),
             digest: item.digest(),
             list: item.list.clone(),
+            modified: item.modified,
             title: if whole { item.title.clone() } else { String::new() },
             projects: item.projects.clone(),
             contacts: item.contacts.clone(),

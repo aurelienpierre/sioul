@@ -31,7 +31,7 @@ Lines that follow each other and differ only by their time and sizes are shown a
 
 A password, a token, a key, a cookie, a header, a request's body, the path of an address nor its other parameters: a line is made from the server's name alone (`http::asked`, `Line::at_host`), so that a secret address (a subscribed calendar's, a picture's) never shows. A server's words lose the account's own secrets, and the addresses they quote are cut to their server's name (`Line::failed`). A map's tile says the tile server, never which tile, which would say the place.
 
-**Kept on this device alone**: `<state>/connections/connections.jsonl`, one JSON line each, sealed with the profile ([store.md](store.md)), in no part of the sharing. Past 4 MB (1 MB on a phone) it is set beside as `connections.old.jsonl`, in the place of the one before. **Where the profile is not sealed**, a line is kept in its private form (`Line::private`): without the login, the words typed, the names asked nor the server's words.
+**Kept on this device alone**: `<state>/connections/connections.jsonl`, one JSON line each, sealed with the profile ([store.md](store.md)), in no part of the sharing. Past 4 MB (1 MB on a phone) it is set beside as `connections.old.jsonl`, in the place of the one before. **Where the profile is not sealed**, a line is kept in its private form (`Line::private`): without the login, the words typed, the names asked nor the server's words; the lines written before the seal was taken off are brought to that form at the next line written.
 
 A line that cannot be written is dropped: no request waits for the log, nor fails by it. Each line is one write on a file opened to append, so the window, a phone's steps and `sioul sync` write to the same file.
 

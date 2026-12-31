@@ -6875,7 +6875,7 @@ fn share_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, args: &serde_j
         // One folder each, applied to the list as it is then (review 97 R97-1).
         "never-add" => crate::share::change_never(&text("folder"), true),
         "never-remove" => crate::share::change_never(&text("folder"), false),
-        "stop" => crate::share::stop(&shared.hours),
+        "stop" => crate::share::stop(&shared.hours, &shared.issues),
         "part" => crate::share::set_part(&shared.hours, &text("part"), flag("on")),
         "carried" => crate::share::set_notes_carried(&shared.hours, flag("carried")),
         "gone" => crate::share::confirm_gone(&text("store")),
@@ -8805,6 +8805,10 @@ impl qobject::Sioul {
     /// weather) read at once; everything of every server asked, both ways, on a
     /// thread of its own (`refresh::everything`), the button turning meanwhile.
     fn sync_now(mut self: Pin<&mut Self>) {
+        // One at a time: a key held down asks no server twice.
+        if *self.busy() {
+            return;
+        }
         let (qt, shared) = (self.qt_thread(), self.shared());
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
@@ -11620,7 +11624,8 @@ impl qobject::Sioul {
     }
 
     fn stop_sharing(self: Pin<&mut Self>) -> QString {
-        QString::from(&crate::share::stop(&self.shared().hours))
+        let shared = self.shared();
+        QString::from(&crate::share::stop(&shared.hours, &shared.issues))
     }
 
     fn share_candidates(&self) -> QString {

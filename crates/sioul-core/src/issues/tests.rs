@@ -439,3 +439,13 @@ fn two_processes_keep_one_list() {
     assert_ne!(list.issues.iter().find(|i| i.account == "perso").unwrap().state, State::Pending);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A request's number, new at each answer, makes no new problem; words that differ still do.
+#[test]
+fn a_request_s_number_is_folded() {
+    let said = |id: &str| words::norm(&format!("500: Internal Server Error, Request ID: {id}"));
+    assert_eq!(said("kJ3hQ9xTbZ"), said("Pr81MwC7lde"));
+    assert_eq!(said("4f3c9a10-77ab-4be0-9c1d-0a1b2c3d4e5f"), said("0d0d9a10-1111-4be0-9c1d-ffffffffff01"));
+    assert_ne!(words::norm("the calendar is read only"), words::norm("the calendar is full"));
+    assert_eq!(words::norm("HTTP 404 for item 12"), "http # for item #");
+}

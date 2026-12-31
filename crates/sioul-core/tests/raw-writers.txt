@@ -1599,6 +1599,7 @@ sioul-core/src/mailsign/mod.rs	tidy	1	crate::filelock::replace(unnamed, text.as_
 # sioul-core/src/connections.rs: the connection log, lines added to a file of this device (state), set beside when it is full: no item.
 sioul-core/src/connections.rs	turn	1	crate::files::rename(&self.0, self.older())
 sioul-core/src/connections.rs	append	1	crate::files::OpenOptions::new()
+sioul-core/src/connections.rs	only_private	1	crate::filelock::replace(&path, kept.as_bytes())
 
 # sioul-core/src/gestures.rs: the gestures of the day (data/health-gestures.toml): no item.
 sioul-core/src/gestures.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&all).map_err(|e| e.to_string())?)
