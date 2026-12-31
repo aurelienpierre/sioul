@@ -211,7 +211,11 @@ Item {
 
         function test_taken_away_and_given_back() {
             verify(!part("quit", "keysUsual").visible)
-            mouseClick(part("quit", "keysNone"))
+            const none = part("quit", "keysNone")
+            // Its row's places are given at the next polish: until then a click there meets nothing.
+            if (isPolishScheduled(none.parent))
+                verify(waitForItemPolished(none.parent))
+            mouseClick(none)
             compare(tab.written, [["keys.quit", "none"]])
             compare(part("quit", "keysKey").text, "keys-none")
             const back = part("quit", "keysUsual")
