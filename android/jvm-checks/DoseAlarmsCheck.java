@@ -230,6 +230,17 @@ public final class DoseAlarmsCheck
         hand(late, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + MIN);
         hand(late, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + 14 * MIN);
         expect("a repeat late, listed at its own time: its alarm kept, not given again", late.android + " " + late.armed, "{corvan@0800=" + h0815 + "} " + given);
+        // Later than the gap: Rust lists the slots after it, and the alarm Android still holds keeps its time, for an hour.
+        hand(late, steps, repeating(doses("corvan@0800", h0830), "corvan@0800"), h0830 + MIN);
+        hand(late, steps, repeating(doses("corvan@0800", h0800 + 60 * MIN), "corvan@0800"), h0800 + 61 * MIN);
+        expect("a repeat later than its gap: not moved on at each slot", late.android + " " + late.armed, "{corvan@0800=" + h0815 + "} " + given);
+        hand(late, steps, repeating(doses("corvan@0800", h0800 + 75 * MIN), "corvan@0800"), h0800 + 76 * MIN);
+        expect("an hour past and not rung: armed at the slot listed", late.android + " " + late.armed, "{corvan@0800=" + (h0800 + 75 * MIN) + "} " + (given + 1));
+        // Once rung, its decision over, the next one listed is armed as before.
+        rings(late, "corvan@0800", h0800 + 76 * MIN, steps);
+        shown(late, "corvan@0800", 0);
+        hand(late, steps, repeating(doses("corvan@0800", h0800 + 90 * MIN), "corvan@0800"), h0800 + 77 * MIN);
+        expect("rung late, shown: the next repeat", late.android, "{corvan@0800=" + (h0800 + 90 * MIN) + "}");
         // None armed for it here (reminded first by another device): armed for that past time, which rings at once.
         Phone unarmed = new Phone();
         hand(unarmed, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + 14 * MIN);

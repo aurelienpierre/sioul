@@ -354,7 +354,7 @@ fn a_take_past_midnight_follows_the_dinner_of_the_evening_before() {
     days.change(at(11, 0, 0).date(), "meal:2", |c| c.off = true);
     let off = read(std::slice::from_ref(&osteva), &extras, &needs, &days, &[], &now);
     let dose = on(&off, 12).remove(0);
-    assert_eq!((dose.key.clone(), seconds(&dose), dose.meal.as_ref().map(|m| m.off)), (tonight, stamp(12, 0, 45), Some(true)));
+    assert_eq!((dose.key.clone(), seconds(&dose), dose.meal.as_ref().map(|m| (m.off, m.day))), (tonight, stamp(12, 0, 45), Some((true, at(11, 0, 0).date()))), "its meal is the evening before's");
     // A take in the evening tied to the next morning's breakfast follows the day after's.
     let lumiel = medicine("lumiel", "1 tablet", &["23:30"]);
     (needs.meals[0].at, needs.meals[0].minutes) = ("00:30".into(), 20);

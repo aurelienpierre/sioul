@@ -287,20 +287,7 @@ fn leading_number(amount: &str) -> Option<(Qty, String)> {
     // No figure: a number in letters, up to ten, in English or in French (« deux comprimés », "two tablets").
     if number.is_empty() {
         let mut words = amount.split_whitespace();
-        let first: String = crate::text::fold(words.next().unwrap_or_default()).into_iter().collect::<String>().to_lowercase();
-        let said = [
-            (1, ["one", "un", "une", "a", "an"].as_slice()),
-            (2, ["two", "deux"].as_slice()),
-            (3, ["three", "trois"].as_slice()),
-            (4, ["four", "quatre"].as_slice()),
-            (5, ["five", "cinq"].as_slice()),
-            (6, ["six"].as_slice()),
-            (7, ["seven", "sept"].as_slice()),
-            (8, ["eight", "huit"].as_slice()),
-            (9, ["nine", "neuf"].as_slice()),
-            (10, ["ten", "dix"].as_slice()),
-        ];
-        let number = said.iter().find(|(_, words)| words.contains(&first.as_str())).map(|(number, _)| *number)?;
+        let number = number_in_letters(words.next().unwrap_or_default())?;
         return Some((Qty::whole(number), counted_word(words.next().unwrap_or_default())));
     }
     let word = counted_word(rest.split_whitespace().next().unwrap_or_default());
@@ -318,6 +305,83 @@ fn leading_number(amount: &str) -> Option<(Qty, String)> {
         }
     };
     value(number).filter(|q| *q > Qty::ZERO).map(|q| (q, word))
+}
+
+/// A word folded for comparing: no accent, no case, no punctuation around it.
+fn plain_word(word: &str) -> String {
+    let folded: String = crate::text::fold(word).into_iter().collect();
+    folded.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()).to_string()
+}
+
+/// A number in letters, up to ten, in English or in French. « à » is no "a".
+fn number_in_letters(word: &str) -> Option<i64> {
+    let plain = plain_word(word);
+    let said = [
+        (1, ["one", "un", "une", "a", "an"].as_slice()),
+        (2, ["two", "deux"].as_slice()),
+        (3, ["three", "trois"].as_slice()),
+        (4, ["four", "quatre"].as_slice()),
+        (5, ["five", "cinq"].as_slice()),
+        (6, ["six"].as_slice()),
+        (7, ["seven", "sept"].as_slice()),
+        (8, ["eight", "huit"].as_slice()),
+        (9, ["nine", "neuf"].as_slice()),
+        (10, ["ten", "dix"].as_slice()),
+    ];
+    let accented = plain == "a" && word.trim_matches(|c: char| c.is_ascii_punctuation()).to_lowercase() != "a";
+    said.iter().find(|(_, words)| !accented && words.contains(&plain.as_str())).map(|(number, _)| *number)
+}
+
+/// Whether an amount that starts with 1 says more than one of the thing
+/// after its number: « ou » or "or" right after it, or another number
+/// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm. What
+/// stands in brackets says what one is ("one spoon (5 ml)").
+fn says_another(amount: &str) -> bool {
+    let mut depth = 0;
+    let bare: String = amount
+        .chars()
+        .filter(|c| {
+            depth += i32::from(*c == '(');
+            let kept = depth <= 0;
+            depth -= i32::from(*c == ')');
+            kept
+        })
+        .collect();
+    let words: Vec<&str> = bare.split_whitespace().collect();
+    if words.get(1).is_some_and(|word| matches!(plain_word(word).as_str(), "ou" | "or")) {
+        return true;
+    }
+    // What a number may count beside the thing taken: a strength, a time of day, how often, how long.
+    let beside = |word: &str| is_strength(word) || matches!(plain_word(word).as_str(), "h" | "am" | "pm" | "min" | "fois" | "times" | "x" | "heure" | "heures" | "hour" | "hours" | "minutes" | "jour" | "jours" | "day" | "days" | "semaines" | "weeks" | "mois" | "months");
+    words.iter().enumerate().skip(1).any(|(i, word)| {
+        // The minutes of a time of day (« 8 h 30 »).
+        if plain_word(words[i - 1]) == "h" {
+            return false;
+        }
+        let next = words.get(i + 1).copied().unwrap_or_default();
+        let digits: String = word.trim_start_matches(|c: char| !c.is_alphanumeric()).chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '/')).collect();
+        if digits.starts_with(|c: char| c.is_ascii_digit()) {
+            let after = word.trim_start_matches(|c: char| !c.is_alphanumeric()).strip_prefix(digits.as_str()).unwrap_or_default();
+            let after = after.trim_end_matches([')', ';', '.']);
+            return if after.is_empty() { digits.trim_end_matches([',', '.']) != "1" && !beside(next) } else { !beside(after) && !after.starts_with([':', 'h']) };
+        }
+        number_in_letters(word).is_some_and(|number| number != 1) && !beside(next)
+    })
+}
+
+/// Whether an amount says a half beside its number (« un comprimé et demi »).
+fn says_a_half(amount: &str) -> bool {
+    amount.split_whitespace().skip(1).any(|word| matches!(plain_word(word).as_str(), "demi" | "demie" | "demis" | "half" | "halves"))
+}
+
+/// Whether a word after a number counts nothing: when, how, or a small word
+/// of the sentence (« une le matin », "one at noon").
+fn counts_nothing(word: &str) -> bool {
+    let plain = plain_word(word);
+    let known = [
+        "a", "to", "ou", "or", "et", "and", "le", "la", "les", "l", "au", "aux", "de", "du", "en", "par", "avec", "avant", "apres", "chaque", "the", "in", "at", "by", "per", "on", "with", "before", "after", "every", "each", "demi", "demie", "half", "fois", "times", "time", "matin", "midi", "soir", "jeun", "morning", "noon", "evening", "night", "seul", "seule", "only",
+    ];
+    known.contains(&plain.as_str()) || plain.starts_with("l'") || plain.starts_with("l’") || number_in_letters(word).is_some()
 }
 
 /// The word after an amount's number, as it counts: "comprimés/jour" and
@@ -351,12 +415,13 @@ fn is_strength(word: &str) -> bool {
 
 /// The word a medicine's own amount counts: "2 tablets" gives "tablets",
 /// "½ comprimé" gives "comprimé", "10 ml" gives "ml". None when its usual
-/// amount starts with no number, has no word after it, or says a strength.
+/// amount starts with no number, has no word after it, says a strength, or
+/// when that word counts nothing (« une le matin »).
 pub fn unit_of(medicine: &Medicine) -> Option<String> {
     let amount = if matches!(medicine.schedule, Schedule::Day { .. }) { medicine.usual() } else { medicine.dose.clone() };
     let (_, word) = leading_number(&amount)?;
     let word = word.trim_end_matches(['.', ',', ';', ':', ')']).trim_start_matches('(').to_string();
-    Some(word).filter(|word| !word.is_empty() && !is_strength(word) && word.chars().any(char::is_alphabetic))
+    Some(word).filter(|word| !word.is_empty() && !is_strength(word) && !counts_nothing(word) && word.chars().any(char::is_alphabetic))
 }
 
 /// What one take of `medicine` uses of `supply`, and whether Sioul
@@ -385,6 +450,8 @@ pub struct PerTake {
 ///   (« 2 comprimés/jour », "2 cp/j");
 /// - 1 for a strength (« 75 µg », « 5 mg/ml »), for no amount at all, and
 ///   for the number 1 followed by any word (« 1 gélule », "one spoon");
+/// - an amount that says more after its number (« un ou deux comprimés »,
+///   « 1 comprimé et demi ») is that number, **guessed**;
 /// - else the number itself, or 1 where no number reads (« matin et soir »),
 ///   **guessed**: never 1 in silence. Taking more
 ///   out than was swallowed ends the stock early, which is said and put
@@ -402,6 +469,8 @@ pub fn per_take(supply: &Supply, medicine: &Medicine, time: Option<Time>) -> Per
     };
     let known = |units: Qty| PerTake { units, guessed: false };
     match leading_number(&amount) {
+        // More than its first number says: that number at least, and asked.
+        Some((number, word)) if !is_strength(&word) && (says_a_half(&amount) || (number == Qty::whole(1) && says_another(&amount))) => PerTake { units: if number > Qty::whole(1) { number } else { Qty::whole(1) }, guessed: true },
         Some((number, word)) if word.is_empty() || (!supply.unit.trim().is_empty() && unit_word(&word) == unit_word(&supply.unit)) => known(number),
         Some((_, word)) if is_strength(&word) => known(Qty::whole(1)),
         Some((number, word)) if number == Qty::whole(1) && word.chars().next().is_some_and(char::is_alphabetic) => known(number),
@@ -547,16 +616,18 @@ fn same_day(a: i64, b: i64, zone: &jiff::tz::TimeZone) -> bool {
 pub struct Since {
     /// Unix seconds; 0 when no device noted a change.
     pub at: i64,
-    /// That change gave the day another number of takes (`supplies::Plan::renumbered`).
-    pub renumbered: bool,
+    /// The latest moment a change gave the day another number of takes
+    /// (`supplies::Plan::renumbered`), that change or one before it; 0 none.
+    pub renumbered: i64,
 }
 
 /// From when the doses of `supply`'s medicine may make a new line with no
 /// answer: the latest moment any device read here saw its plan change
-/// (`supplies::Plan::since`), and what that note says of the takes; 0 when
-/// none did.
+/// (`supplies::Plan::since`), and the latest one any of them saw its takes
+/// renumbered; 0 when none did.
 pub fn plan_since(plans: &[supplies::Plan], supply: &str) -> Since {
-    plans.iter().filter(|p| p.supply == supply && p.since > 0).max_by_key(|p| (p.since, p.renumbered)).map_or(Since::default(), |p| Since { at: p.since, renumbered: p.renumbered })
+    let latest = |of: fn(&supplies::Plan) -> i64| plans.iter().filter(|p| p.supply == supply).map(of).max().unwrap_or(0).max(0);
+    Since { at: latest(|p| p.since), renumbered: latest(|p| p.renumbered) }
 }
 
 /// When the health file was last written (Unix seconds), where it can be told.
@@ -570,13 +641,14 @@ fn health_file_time() -> Option<i64> {
 /// another device noted for this same plan after this device last looked
 /// (that device saw the change itself); else, when the medicine itself
 /// changed, the moment the health file was last written if that is after
-/// this device's note (`written`); else now. Never after now.
-fn plan_moment(plans: &[supplies::Plan], own: &str, mine: &supplies::Plan, print: &str, medicine: &Medicine, written: Option<i64>, now: i64) -> i64 {
+/// this device's note (`written`); else now. Never after now. And whether
+/// it is another device's.
+fn plan_moment(plans: &[supplies::Plan], own: &str, mine: &supplies::Plan, print: &str, medicine: &Medicine, written: Option<i64>, now: i64) -> (i64, bool) {
     let elsewhere = plans.iter().filter(|p| p.device != own && p.supply == mine.supply && p.print == print).map(|p| p.since).max();
     match elsewhere {
-        Some(seen) if seen > mine.since => seen.min(now),
-        _ if !mine.medicine.is_empty() && mine.medicine != plan_kept(medicine) => written.filter(|written| *written > mine.since).map_or(now, |written| written.min(now)),
-        _ => now,
+        Some(seen) if seen > mine.since => (seen.min(now), true),
+        _ if !mine.medicine.is_empty() && mine.medicine != plan_kept(medicine) => (written.filter(|written| *written > mine.since).map_or(now, |written| written.min(now)), false),
+        _ => (now, false),
     }
 }
 
@@ -684,7 +756,7 @@ pub fn plan_changed(root: &Path, device: &str, before: &Health, after: &Health, 
             since: stamp,
             medicine: plan_kept(&is),
             counts: Counts::word(counts).to_string(),
-            renumbered: was.as_ref().is_some_and(|was| renumbered(was, &is)) || noted.iter().any(|p| p.device == own && p.supply == supply.id && p.renumbered && same_day(p.since, stamp, now.time_zone())),
+            renumbered: if was.as_ref().is_some_and(|was| renumbered(was, &is)) { stamp } else { noted.iter().filter(|p| p.device == own && p.supply == supply.id).map(|p| p.renumbered).max().unwrap_or(0) },
             device: String::new(),
         };
         supplies::note_plan(root, device, &plan)?;
@@ -742,6 +814,8 @@ fn key_time(key: &str, medicine: &str) -> Option<i64> {
 ///    change gave the day another number of takes (`Since::renumbered`): a
 ///    line written before it is its own dose's, and a dose due after it
 ///    whose rank holds such a line gets a line of its own (`own_line_id`).
+///    A dose of another past day whose rank holds another take's line gets
+///    one on an answer only: a journey makes the keys fall so.
 /// 3. **A new line** is written only for a dose due after the tie
 ///    (`Supply::medicine_since`), whose day and rank have no line and whose
 ///    key no line holds: by the plan alone when it fell due after the plan
@@ -811,15 +885,17 @@ fn asked(health: &Health, state: &HealthState, records: &DoseRecords, supply: &S
                     }
                 }
                 // The day's takes were renumbered between the two doses: each is a dose of its own.
-                Some(there) if since.renumbered && due > since.at && key_time(&there.dose, &medicine.id).is_some_and(|was| was <= since.at) => {
+                Some(there) if since.renumbered > 0 && due > since.renumbered && key_time(&there.dose, &medicine.id).is_some_and(|was| was <= since.renumbered) => {
                     if new {
                         out.push(Asked { line: Move { id: own_line_id(&dose.key), ..line }, firm });
                     }
                 }
                 // Its day and rank hold the line of another take that the schedule still has (a take was
-                // removed before both, or added before this one): each is a dose of its own.
+                // removed before both, or added before this one): each is a dose of its own. By the plan alone,
+                // only today's or one of the day the takes were renumbered: after a journey the keys of the
+                // days past fall on other takes in the same way, and those days are counted already.
                 Some(there) if scheduled.contains(&there.dose) => {
-                    if new {
+                    if new && (firm || set.date() == today || same_day(due, since.renumbered, zone)) {
                         out.push(Asked { line: Move { id: own_line_id(&dose.key), ..line }, firm });
                     }
                 }
@@ -965,9 +1041,9 @@ pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, r
             let mut note = None;
             match &mine {
                 // A device that looks for the first time notes the plan with no moment (0): nothing says it changed.
-                None => note = Some((0, false)),
+                None => note = Some((0, 0)),
                 Some(mine) if mine.print != print => {
-                    let since = plan_moment(&moves.plans, own, mine, &print, medicine, health_file_time(), stamp);
+                    let (since, elsewhere) = plan_moment(&moves.plans, own, mine, &print, medicine, health_file_time(), stamp);
                     let was = kept_medicine(medicine, &mine.medicine);
                     // First the doses due until that moment under the plan as it was: the new plan makes no line for them.
                     if let Some(was) = &was
@@ -976,8 +1052,10 @@ pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, r
                         && let Ok(then) = jiff::Timestamp::from_second(since)
                     {
                         let before = Health { medicines: health.medicines.iter().map(|m| if m.id == was.id { was.clone() } else { m.clone() }).collect(), ..health.clone() };
-                        // Since when this device knew the plan as it was: its own note's moment, not the new plan's, which another device may have noted already.
-                        let known = Since { at: mine.since, renumbered: mine.renumbered };
+                        // Another device noted this plan: it wrote the lines of the doses due until then first, in
+                        // the same file, and knows what this one can't (a pause begun and ended in between).
+                        // Only an answer makes a line here then. Else, since this device's own note.
+                        let known = if elsewhere { plan_since(&moves.plans, &supply.id) } else { Since { at: mine.since, renumbered: mine.renumbered } };
                         let mut due = asked(&before, state, records, supply, counted, &latest, known, &early, &then.to_zoned(now.time_zone().clone()));
                         // Only the doses that have no line yet: a line written is read again by the run of
                         // now alone, whose clock says which answers are still kept.
@@ -987,10 +1065,12 @@ pub fn settle(root: &Path, device: &str, health: &Health, state: &HealthState, r
                         // On the disk before the new plan is noted: a run stopped between the two loses no dose.
                         supplies::record(root, device, &caught, &[])?;
                         written.extend(caught);
-                        early = moved_earlier(&before, health, &medicine.id, since, now.time_zone());
+                        if !elsewhere {
+                            early = moved_earlier(&before, health, &medicine.id, since, now.time_zone());
+                        }
                     }
-                    // A day whose takes were renumbered stays so, whatever else changes that day.
-                    note = Some((since, was.as_ref().is_some_and(|was| renumbered(was, medicine)) || (mine.renumbered && same_day(mine.since, since, now.time_zone()))));
+                    // The moment the takes were renumbered stays noted, whatever else changes after it.
+                    note = Some((since, if was.as_ref().is_some_and(|was| renumbered(was, medicine)) { since } else { mine.renumbered }));
                 }
                 // A note that keeps no plan (written before plans were kept): completed, its moment as it was.
                 Some(mine) if mine.medicine.is_empty() || mine.counts.is_empty() => note = Some((mine.since, mine.renumbered)),
@@ -1391,6 +1471,12 @@ pub fn stocks(health: &Health, list: &List, latest: &BTreeMap<String, Move>, now
         .collect()
 }
 
+/// The day an older Sioul's pharmacy errand says to go: two days before the
+/// prescription's medicines run out by its rhythm (`Health::errands`).
+const OLDER_BEFORE: i64 = 2;
+/// It makes that errand's task a week before that day.
+const OLDER_AHEAD: i64 = OLDER_BEFORE + 7;
+
 /// The pharmacy and the doctor, as errands, from the prescriptions' dates
 /// and the medicines' stocks: what the health minute makes tasks from, in
 /// place of `Health::errands`, which reads the dates alone.
@@ -1412,18 +1498,22 @@ pub fn stocks(health: &Health, list: &List, latest: &BTreeMap<String, Move>, now
 ///
 /// Keys, so that nothing is made twice: by date as ever (`refill:<p>:<day>`,
 /// `renew:<p>:<until>`); by stock `stock:<supply>:<when of its latest count
-/// or arrival>`, once per count or arrival. `made` says which keys have
-/// their task already (`HealthState::errands`): an errand by stock made
-/// already is left out, and what joins it later is an errand of its own;
-/// `Errand::also` holds the other keys one task stands for, to be recorded
-/// with it. A device on an older Sioul knows no stock and makes
-/// `refill:<p>:<day>` by the rhythm alone, a week before its day: where this
-/// device makes none by rhythm (every medicine counted) and that day is not
-/// past, it is the same visit as the one by stock, so the errand by stock is
-/// left out once that key is made, and records that key when it is made
-/// first. Pure. `extras` says which medicine needs a prescription and how
-/// many days ahead one bought freely is kept.
-pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets, made: &dyn Fn(&str) -> bool, today: Date) -> Vec<Errand> {
+/// or arrival>`, once per count or arrival. `record` holds the keys that
+/// have their task already, each with its task's UID
+/// (`HealthState::errands`): an errand by stock made already is left out,
+/// and what joins it later is an errand of its own; `Errand::also` holds the
+/// other keys one task stands for, to be recorded with it. A device on an
+/// older Sioul knows no stock and makes `refill:<p>:<day>` by the rhythm
+/// alone, once that day is `OLDER_AHEAD` days away or nearer. Where this
+/// device makes none by rhythm (every medicine counted), and within those
+/// days alone, an errand by stock records that key with its own, so that it
+/// is not made there too; and once the older device made it, a stock that
+/// lasts until that errand's day is left out. That key recorded beside an
+/// errand by stock (the same task) says nothing of the other stocks: each
+/// still makes its own. Pure. `extras` says which medicine needs a
+/// prescription and how many days ahead one bought freely is kept.
+pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets, record: &BTreeMap<String, String>, today: Date) -> Vec<Errand> {
+    let made = |key: &str| record.contains_key(key);
     let days = |n: i64| Span::new().days(n);
     let stock_of = |medicine: &str| stocks.iter().find(|s| s.medicine == medicine);
     let going = |m: &&Medicine| !m.paused && m.until.is_none_or(|until| until >= today);
@@ -1458,15 +1548,19 @@ pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &P
             rhythm_from = Some(day).filter(|_| out_of >= today || !made(&key));
             out.push(Errand { key, prescription: p.id.clone(), kind: ErrandKind::Refill, day, title: p.title.clone(), ..Errand::default() });
         }
-        // The errand an older Sioul makes for this prescription by its rhythm alone (0.7.1 knows no stock:
-        // `refill:<prescription>:<day>`, a week before its day), while this device makes none by rhythm
-        // and that day is not past: the same visit to the pharmacy as the one by stock. Made there, the
-        // one by stock is left out; the one by stock made here records its key too, so that it is not made there.
-        let older: Option<String> = match (by_rhythm, p.refill_days, p.last_refill) {
-            (false, Some(every), Some(last)) => last.checked_add(days(i64::from(every))).ok().filter(|out_of| *out_of >= today && p.until.is_none_or(|until| *out_of <= until)).map(|out_of| format!("refill:{}:{}", p.id, out_of)),
+        // The errand an older Sioul makes for this prescription by its rhythm alone (0.7.1 knows no
+        // stock), while this device makes none by rhythm: its key, and the day it says to go. Only from
+        // when that device makes it until its day: further off, it is another visit than the one by stock.
+        let older: Option<(String, Date)> = match (by_rhythm, p.refill_days, p.last_refill) {
+            (false, Some(every), Some(last)) => last
+                .checked_add(days(i64::from(every)))
+                .ok()
+                .filter(|out_of| *out_of >= today && *out_of <= today.checked_add(days(OLDER_AHEAD)).unwrap_or(today) && p.until.is_none_or(|until| *out_of <= until))
+                .map(|out_of| (format!("refill:{}:{}", p.id, out_of), out_of.checked_sub(days(OLDER_BEFORE)).unwrap_or(out_of))),
             _ => None,
         };
-        let older_made = older.as_deref().is_some_and(made);
+        // Made by that device: its task is no errand by stock's own, which records the key beside it.
+        let older_made: Option<Date> = older.as_ref().filter(|(key, _)| record.get(key).is_some_and(|task| !record.iter().any(|(k, uid)| k.starts_with("stock:") && uid == task))).map(|(_, day)| *day);
         // By stock: each counted medicine, its stock ending soon.
         let mut low: Vec<(Date, &Medicine, &StockOf, String)> = Vec::new();
         for m in &live {
@@ -1479,7 +1573,7 @@ pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &P
                 && ends <= today.checked_add(days(within)).unwrap_or(today)
             {
                 let key = format!("stock:{}:{counted}", stock.supply);
-                if !made(&key) && !older_made {
+                if !made(&key) && older_made.is_none_or(|day| ends < day) {
                     low.push((ends.checked_sub(days(within)).unwrap_or(ends), m, stock, key));
                 }
             } else if let (false, Some(within), Some(until)) = (valid, presets.renewal_by_stock, p.until)
@@ -1497,7 +1591,7 @@ pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &P
         low.sort_by(|a, b| (a.0, &a.3).cmp(&(b.0, &b.3)));
         if let Some((day, _, stock, key)) = low.first() {
             let note = if low.len() == 1 && tied.len() == 1 { stock.order.clone() } else { low.iter().map(|(_, m, stock, _)| note_of(m, stock)).collect::<Vec<_>>().join("\n") };
-            out.push(Errand { key: key.clone(), prescription: p.id.clone(), kind: ErrandKind::Refill, day: *day, title: p.title.clone(), note, supply: stock.supply.clone(), also: low.iter().skip(1).map(|l| l.3.clone()).chain(older.clone()).collect() });
+            out.push(Errand { key: key.clone(), prescription: p.id.clone(), kind: ErrandKind::Refill, day: *day, title: p.title.clone(), note, supply: stock.supply.clone(), also: low.iter().skip(1).map(|l| l.3.clone()).chain(older.iter().map(|(key, _)| key.clone())).collect() });
         }
     }
     // Bought freely, or on a prescription not kept here: by stock alone.

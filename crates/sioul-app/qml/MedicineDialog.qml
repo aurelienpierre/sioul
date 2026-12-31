@@ -52,9 +52,9 @@ SafeDialog {
     property var loaded: null
     // The last Save wrote the medicine and not its other settings: the next one sends them whole.
     property bool owed: false
-    // A medicine every few hours: its start as it came, and the time its field showed for it.
+    // A medicine every few hours: its start as it came, and whether its first time was typed since.
     property string start: ""
-    property string startText: ""
+    property bool startTyped: false
     // A medicine every few days whose take is tied to a meal: the tie, {meal, when, minutes, said}; null none.
     property var tie: null
     readonly property var everies: ["day", "days", "hours"]
@@ -95,7 +95,7 @@ SafeDialog {
         const start = schedule.every === "hours" ? new Date(schedule.from * 1000) : new Date()
         hourFrom.text = start.toTimeString().slice(0, 5)
         form.start = schedule.every === "hours" ? Qt.formatDateTime(start, "yyyy-MM-ddTHH:mm:ss") : ""
-        form.startText = hourFrom.text
+        form.startTyped = false
         form.tie = schedule.every === "days" && medicine.tie ? medicine.tie : null
         until.date = medicine && medicine.until ? medicine.until : ""
         link.currentIndex = medicine && medicine.prescription ? Math.max(0, form.prescriptions.findIndex(p => p.id === medicine.prescription) + 1) : 0
@@ -132,9 +132,9 @@ SafeDialog {
             days: everyDays.value,
             hours: everyHours.value,
             time: dayTime.text,
-            // Its first time left as it came: its start, never the same time today, which would
-            // move its rhythm or leave out the doses until then.
-            from: kind !== "hours" ? from.date : form.start !== "" && hourFrom.text === form.startText ? form.start : today + "T" + hourFrom.text,
+            // Its first time not typed: its start as it came, and Sioul sets the rhythm. Typed,
+            // even the same: that time today.
+            from: kind !== "hours" ? from.date : form.start !== "" && !form.startTyped ? form.start : today + "T" + hourFrom.text,
             until: until.date,
             prescription: link.currentIndex > 0 ? form.prescriptions[link.currentIndex - 1].id : "",
             paused: paused.checked
@@ -363,9 +363,11 @@ SafeDialog {
                 ClockField {
                     id: hourFrom
 
+                    objectName: "medicineHourFrom"
                     theme: form.theme
                     sioul: form.sioul
                     Accessible.name: form.sioul.text("health-field-from-time")
+                    onTextEdited: form.startTyped = true
                 }
             }
 

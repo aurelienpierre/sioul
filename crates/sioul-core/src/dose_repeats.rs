@@ -54,7 +54,7 @@ pub enum Stop {
     /// Porch), on any device read here: a notice of it still shown is taken away.
     Answered,
     /// The next dose of the same medicine fell due: that one is reminded, as
-    /// a first; this one's notice is taken away.
+    /// a first; this one's notice is taken away once it is (`next_told`).
     NextDose,
     /// Twelve hours after it fell due.
     Ceiling,
@@ -76,7 +76,9 @@ pub enum Stop {
 ///
 /// The slots are `first + n × every`: the one `now` is in is tried once
 /// (`last_here` before it), late if need be (the device was asleep, or
-/// closed), and the ones passed over meanwhile are not made up for.
+/// closed), and the ones passed over meanwhile are not made up for. A dose
+/// whose meal moved later after its reminder is not asked for before its new
+/// time: it waits for the later of its next repeat and `due`.
 #[allow(clippy::too_many_arguments)]
 pub fn decide(first: Option<i64>, every: u32, last_here: i64, due: i64, next_due: Option<i64>, answered: bool, in_schedule: bool, now: i64) -> Decision {
     if answered {
@@ -100,11 +102,14 @@ pub fn decide(first: Option<i64>, every: u32, last_here: i64, due: i64, next_due
     let step = i64::from(every) * 60;
     let passed = (now - first).div_euclid(step);
     if passed < 1 {
-        return Decision::Wait(first + step);
+        return Decision::Wait((first + step).max(due));
     }
     let slot = first + passed * step;
     if last_here >= slot {
-        return Decision::Wait(slot + step);
+        return Decision::Wait((slot + step).max(due));
+    }
+    if now < due {
+        return Decision::Wait(due);
     }
     Decision::Repeat
 }
@@ -142,17 +147,18 @@ pub fn again_at(decision: Decision, first: Option<i64>, every: u32, now: i64, mo
 
 /// The time a reminded dose is listed at for a phone's alarm clock, Unix seconds; none: not
 /// listed. Waiting: the repeat waited for. Its repeat due now and not tried on this device yet:
-/// that repeat's own time, already past, never the one after it. An alarm armed for it that
+/// that repeat's own time, already past, never the one after it, nor before `due`, when the dose
+/// falls due (its meal moved later). An alarm armed for it that
 /// Android delivers late is then kept as it is (`DoseAlarms.Plan`: same key, same time), where a
 /// list at the following repeat would move it on at every hand, so that it might never ring; with
 /// no alarm armed, it is armed for that past time and rings at once. Its answer notes the repeat
 /// tried (`Repeats::note`), and the next hand lists the one after.
-pub fn listed_at(decision: Decision, first: Option<i64>, every: u32, now: i64) -> Option<i64> {
+pub fn listed_at(decision: Decision, first: Option<i64>, every: u32, due: i64, now: i64) -> Option<i64> {
     match (decision, first, every) {
         (Decision::Over(_), _, _) => None,
         (Decision::Repeat, Some(first), 1..) if now >= first => {
             let step = i64::from(every) * 60;
-            Some(first + (now - first).div_euclid(step) * step)
+            Some((first + (now - first).div_euclid(step) * step).max(due))
         }
         _ => Some(again_at(decision, first, every, now, i64::MAX / 2)).filter(|at| *at > now),
     }
@@ -206,12 +212,23 @@ pub fn of_key(key: &str, health: &Health, state: &HealthState, records: &DoseRec
     Some(look(dose, &all, state, records, reminders, memory, health, now.timestamp().as_second()))
 }
 
+/// Whether a later dose of `dose`'s medicine, already due at `now`, was
+/// reminded or answered: the notice of `dose` may then go (`Stop::NextDose`).
+/// Due and neither, it is held (« Doses during sleep », a wait for the other
+/// devices' news), and the notice of `dose` is the only word of the medicine.
+pub fn next_told(dose: &Dose, health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, now: &Zoned) -> bool {
+    around(health, now)
+        .iter()
+        .filter(|d| d.medicine == dose.medicine && d.at > dose.at && d.at <= *now)
+        .any(|d| first_shown(&d.key, state, reminders).is_some() || !matches!(crate::doses::answered(&d.key, state, records), Answered::Open))
+}
+
 /// Every dose whose first reminder is known shown and that fell due within
 /// the last twelve hours and a day and a half, each with its decision at
 /// `now`: what a computer's minute goes through after its first reminders.
 /// `Repeat`: remind it again, once, then `Repeats::note`. `Over` for
-/// `Stop::Answered` or `Stop::NextDose`: take away a notice of it still
-/// shown. Those past the ceiling are listed as `Over(Stop::Ceiling)`.
+/// `Stop::Answered`, or `Stop::NextDose` once `next_told`: take away a notice
+/// of it still shown. Those past the ceiling are listed as `Over(Stop::Ceiling)`.
 pub fn reminded_around(health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, now: &Zoned) -> Vec<Look> {
     let all = around(health, now);
     let stamp = now.timestamp().as_second();
@@ -225,8 +242,7 @@ pub fn reminded_around(health: &Health, state: &HealthState, records: &DoseRecor
 /// another device reminded before it heard of the move), each with its
 /// decision at `now`. What a phone lists to keep its alarms: a dose left out
 /// of that list has its alarm cancelled, so one reminded and due later must
-/// be in it. A dose due later still follows its repeats from the first
-/// reminder (`decide` counts the slots from `first`, not from `due`), as
+/// be in it, at the later of its next repeat and its new time (`decide`), as
 /// `of_key` says of it.
 pub fn reminded_open_around(health: &Health, state: &HealthState, records: &DoseRecords, reminders: Option<&DoseReminders>, memory: &Repeats, now: &Zoned) -> Vec<Look> {
     let all = around(health, now);
@@ -251,6 +267,11 @@ pub fn body(tr: &crate::i18n::Translator, time: &str, first: &str, doubt: &str) 
     format!("{time}. {} {}", doubt.trim(), tr.text("dose-repeat-first", Some(&args)))
 }
 
+/// The repeats tried by this process whose note could not be written (a full
+/// disk), by file: `Repeats::load` adds them to what the file says, so that a
+/// slot is tried once all the same, not at every minute.
+static UNWRITTEN: std::sync::Mutex<BTreeMap<PathBuf, BTreeMap<String, i64>>> = std::sync::Mutex::new(BTreeMap::new());
+
 /// This device's last repeat of each dose, by the dose's key (Unix seconds).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Repeats {
@@ -265,9 +286,16 @@ impl Repeats {
     }
 
     /// The file as it reads; none there, or one that does not read: nothing
-    /// remembered, and each dose's current slot is tried once more.
+    /// remembered, and each dose's current slot is tried once more. With
+    /// those this process tried and could not write.
     pub fn load(path: &Path) -> Repeats {
-        crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
+        let mut all: Repeats = crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+        let unwritten = UNWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (key, at) in unwritten.get(path).into_iter().flatten() {
+            let last = all.last.entry(key.clone()).or_insert(*at);
+            *last = (*last).max(*at);
+        }
+        all
     }
 
     /// This device's last repeat of `key`; 0 for none.
@@ -277,7 +305,25 @@ impl Repeats {
 
     /// A repeat of `key` tried at `now`, shown or not, written at `path`
     /// under its lock: its slot is not tried again. Entries two days old go.
+    /// Not written: kept in this process's memory until a write goes through.
     pub fn note(path: &Path, key: &str, now: i64) -> Result<(), String> {
+        let written = Repeats::write(path, key, now);
+        let mut unwritten = UNWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match &written {
+            // The write held them too (`load`).
+            Ok(()) => {
+                unwritten.remove(path);
+            }
+            Err(_) => {
+                let kept = unwritten.entry(path.to_path_buf()).or_default();
+                kept.insert(key.to_string(), now);
+                kept.retain(|_, at| *at > now - KEPT);
+            }
+        }
+        written
+    }
+
+    fn write(path: &Path, key: &str, now: i64) -> Result<(), String> {
         crate::filelock::with_lock(path, || {
             let mut all = Repeats::load(path);
             all.last.insert(key.to_string(), now);

@@ -235,9 +235,9 @@ CardFrame {
             // What its stock holds, when a supply follows its medicine. No colour.
             Label {
                 objectName: "doseLeft"
-                visible: (dose.row.left || "") !== ""
+                visible: (dose.row.left || "") !== "" || dose.row.recount === true
                 Layout.fillWidth: true
-                text: visible ? card.sioul.textWith("dose-card-left", "left", dose.row.left) : ""
+                text: !visible ? "" : dose.row.recount === true ? card.sioul.text("dose-card-recount") : card.sioul.textWith("dose-card-left", "left", dose.row.left)
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: card.theme.muted

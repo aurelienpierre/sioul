@@ -122,7 +122,7 @@ fn the_new_parts_never_write_the_dose_files() {
     // The errands, from the dates and from the stocks.
     let list = crate::supplies::List::load(&root).unwrap();
     let stocks = healthsupplies::stocks(&health, &list, &latest, &now, &tr);
-    let made = healthsupplies::errands(&health, &extras, &stocks, &healthsupplies::Presets::shipped(), &|key| state.errands.contains_key(key), now.date());
+    let made = healthsupplies::errands(&health, &extras, &stocks, &healthsupplies::Presets::shipped(), &state.errands, now.date());
     // Dolvex, four a day and 29 left, is bought within the week; the prescription's one medicine was said to need none.
     assert_eq!(made.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["Dolvex"], "{made:?}");
     assert_eq!(bytes_of(&dir), before, "the dose files are byte for byte what they were");

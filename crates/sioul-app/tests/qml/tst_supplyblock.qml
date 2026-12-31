@@ -337,7 +337,7 @@ Item {
             mock.kept = { stamps: Object.assign(root.tablets(), { per_pack: "" }) }
             const loose = made()
             loose.ask("received")
-            compare(find(loose, "supplyMovedAsk").text, "supplies-received-ask")
+            compare(find(loose, "supplyMovedAsk").text, "supplies-received-units-ask", "units, never boxes")
             find(loose, "supplyMovedField").text = "30"
             loose.moved()
             compare(JSON.stringify(acted("received")[3].args), JSON.stringify({ id: "stamps", quantity: "30", known: {} }))

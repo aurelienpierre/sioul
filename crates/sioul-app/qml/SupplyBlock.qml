@@ -640,7 +640,8 @@ ColumnLayout {
             objectName: "supplyMovedAsk"
             visible: !startedWhich.visible
             Layout.fillWidth: true
-            text: block.asking === "count" ? block.sioul.text(block.boxed ? "supplies-count-boxes-ask" : "supplies-count-ask") : block.asking === "received" && block.started ? block.sioul.text("supplies-box-left") : block.sioul.text(block.asking === "received" && block.boxed ? "supplies-received-boxes-ask" : "supplies-received-ask")
+            // A medicine's whose full box is not said: its units, never its boxes.
+            text: block.asking === "count" ? block.sioul.text(block.boxed ? "supplies-count-boxes-ask" : block.health ? "supplies-count-units-ask" : "supplies-count-ask") : block.asking === "received" && block.started ? block.sioul.text("supplies-box-left") : block.sioul.text(block.asking !== "received" ? "supplies-received-ask" : block.boxed ? "supplies-received-boxes-ask" : block.health ? "supplies-received-units-ask" : "supplies-received-ask")
             wrapMode: Text.Wrap
             color: block.theme.muted
         }

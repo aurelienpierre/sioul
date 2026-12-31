@@ -1611,7 +1611,7 @@ sioul-core/src/gestures.rs	change_in	1	crate::files::rename(&temporary, path)
 sioul-core/src/medicine_extras.rs	change_in	1	crate::health::write_synced(path, text.as_bytes())
 sioul-core/src/medicine_extras.rs	keep_last_read	1	crate::filelock::replace(&copy, bytes)
 # sioul-core/src/dose_repeats.rs: this device's last repeat of each dose's reminder (state, its own, never shared): no item.
-sioul-core/src/dose_repeats.rs	note	1	crate::filelock::replace(path, text.as_bytes())
+sioul-core/src/dose_repeats.rs	write	1	crate::filelock::replace(path, text.as_bytes())
 # sioul-core/src/healthsupplies.rs: the health list of supplies, made empty at its first use (data/health-supplies/sioul-supplies.toml): no item.
 sioul-core/src/healthsupplies.rs	ensure	1	crate::filelock::replace(&file, format!("# The medicines' boxes (docs/health.md).\nversion = {}\n", supplies::VERSION).as_bytes())
 # sioul-core/src/ways.rs: the person's own times for a way (notes/sioul-ways.toml, its lock held): no item.

@@ -436,6 +436,8 @@ fn health_card(shelves: &Shelves, supply: &Supply, latest: &BTreeMap<String, sup
     let own = health.medicines.iter().find(|m| m.id == supply.medicine);
     let followed = if supply.medicine.is_empty() { None } else { Some(own.map_or_else(|| Followed { id: supply.medicine.clone(), name: supply.medicine.clone() }, named)) };
     let per_take_reckoned = match own {
+        // Only guessed: a field to fill, never the guess as its hint.
+        Some(medicine) if supply.per_take.is_none() && healthsupplies::per_take_asked(supply, medicine) => tr().text("supplies-per-take-empty", None),
         Some(medicine) if supply.per_take.is_none() => amount(healthsupplies::per_take_of(supply, medicine, None), &supply.unit),
         _ => String::new(),
     };
@@ -673,6 +675,10 @@ pub(crate) fn item_counted(qt: &QtThread, shared: &Arc<Shared>, supply: &str, it
     match supplies::count_item(&root, &device(), found, item, quantity, sioul_core::zone::now().timestamp().as_second()) {
         Ok(()) => {
             crate::work::show_work(qt, shared);
+            // A medicine's box: its line and its doses say the new stock.
+            if shelves().is_health(supply) {
+                crate::health::stock_changed(qt, shared);
+            }
             String::new()
         }
         Err(e) => e,
@@ -1055,10 +1061,22 @@ fn received(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::V
     String::new()
 }
 
+/// The full boxes typed in a recount of `supply`: none typed is no answer ("0" is), and boxes
+/// count nothing while the supply does not say how many units one holds.
+fn full_boxes(supply: &supplies::Supply, typed: &str) -> Result<i64, String> {
+    if typed.is_empty() {
+        return Err(tr().text("supplies-count-boxes-empty", None));
+    }
+    let full = typed.parse::<i64>().ok().filter(|n| *n >= 0).ok_or_else(|| say("supplies-number-unreadable", &[("what", typed.to_string())]))?;
+    if full > 0 && supply.per_pack.is_none() { Err(tr().text("supplies-count-no-size", None)) } else { Ok(full) }
+}
+
 /// « Recompter… » on a supply's card. A medicine's counted in boxes (`boxes`
 /// full ones and `loose` units, either may be ""): written as units, a count
 /// of the whole (`healthsupplies::recount`). Any other: `quantity`, as
-/// before (`moved`). Returns what went wrong, else "".
+/// before (`moved`). No boxes typed beside the loose units, or boxes while no
+/// size of a full one is said: refused, never counted as none. Returns what
+/// went wrong, else "".
 fn counted(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::Value, quantity: &str) -> String {
     let (boxes, loose) = (asked_text(asked, "boxes").trim().to_string(), asked_text(asked, "loose").trim().to_string());
     let shelves = shelves();
@@ -1070,8 +1088,10 @@ fn counted(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::Va
         }
         return problem;
     };
-    let full = if boxes.is_empty() { Some(0) } else { boxes.parse::<i64>().ok().filter(|n| *n >= 0) };
-    let Some(full) = full else { return say("supplies-number-unreadable", &[("what", boxes)]) };
+    let full = match full_boxes(supply, &boxes) {
+        Ok(full) => full,
+        Err(problem) => return problem,
+    };
     let loose = if loose.is_empty() { Ok(Qty::ZERO) } else { number(&loose) };
     let loose = match loose {
         Ok(loose) => loose,
@@ -2049,6 +2069,20 @@ mod tests {
 
     /// « Pas encore comptés » (the inventory): a count dated today counts; a count of another
     /// day, or a use today, does not.
+    #[test]
+    fn a_recount_asks_its_full_boxes() {
+        let supply = |per_pack: Option<i64>| supplies::Supply { per_pack: per_pack.map(Qty::whole), ..supplies::Supply::default() };
+        assert_eq!(full_boxes(&supply(Some(30)), ""), Err(tr().text("supplies-count-boxes-empty", None)), "not typed is not none");
+        assert_eq!(full_boxes(&supply(Some(30)), "0"), Ok(0));
+        assert_eq!(full_boxes(&supply(Some(30)), "3"), Ok(3));
+        assert_eq!(full_boxes(&supply(None), "3"), Err(tr().text("supplies-count-no-size", None)), "boxes of no size said");
+        assert!(full_boxes(&supply(Some(30)), "-1").is_err());
+        // The source: a box counted again by its row says the new stock in Health.
+        let source = include_str!("supplies.rs");
+        let counted = &source[source.find("pub(crate) fn item_counted(").unwrap()..];
+        assert!(counted[..counted.find("\n}\n").unwrap()].contains("crate::health::stock_changed(qt, shared)"));
+    }
+
     #[test]
     fn a_count_dated_today_is_counted_today() {
         let zone = jiff::tz::TimeZone::UTC;

@@ -133,6 +133,14 @@ Item {
             compare(takes.takes()[2].time, "23:40")
         }
 
+        // Five hours after a meal, as an agent may tie it: shown and kept.
+        function test_the_most_minutes_are_the_core_s() {
+            takes.load([{ time: "17:15", amount: "", meal: "1", when: "after", minutes: 300 }])
+            compare(named("takeMinutes")[0].value, 300)
+            compare(named("takeMinutes")[0].to, 360)
+            compare(takes.takes()[0].minutes, 300)
+        }
+
         // On a phone's width and a narrow form's, every take tied before a meal with a long
         // name: nothing ends past the editor's edge.
         function test_nothing_past_a_phone_s_edge() {

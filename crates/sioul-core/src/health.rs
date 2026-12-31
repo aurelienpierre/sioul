@@ -384,8 +384,10 @@ impl Medicine {
     /// The times and the amount are two things while every take has the same amount; one as soon
     /// as some take has its own, here, in the form or before it. The start of a medicine taken
     /// every few hours, which each take marked moves, is the form's only when the form changed
-    /// it: a longer or shorter interval is counted from where the file has it.
-    pub fn set_plan_from_form(&mut self, was: &Medicine, wanted: &Medicine) -> Result<(), ChangedMeanwhile> {
+    /// it. Its interval alone changed: the rhythm goes on from the last dose due until `now` (Unix
+    /// seconds), the next one a new interval after it (`Schedule::next_with`). `moved`: the
+    /// file's start is where a take still marked moved it (`HealthState::start_moved`).
+    pub fn set_plan_from_form(&mut self, was: &Medicine, wanted: &Medicine, now: i64, moved: bool) -> Result<(), ChangedMeanwhile> {
         let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
         let split = |m: &Medicine| matches!(&m.schedule, Schedule::Day { amounts, .. } if !amounts.is_empty());
         let one = [&*self, was, wanted].into_iter().any(split);
@@ -400,7 +402,10 @@ impl Medicine {
         };
         let start = |m: &Medicine| if let Schedule::Hours { from, .. } = m.schedule { Some(from) } else { None };
         let set = |slot: &mut Medicine| {
-            let kept = start(slot).filter(|_| start(wanted).is_some() && start(wanted) == start(was));
+            let kept = match wanted.schedule {
+                Schedule::Hours { hours, from } if start(was) == Some(from) => slot.schedule.next_with(hours, now, moved),
+                _ => None,
+            };
             slot.schedule = wanted.schedule.clone();
             if let (Some(kept), Schedule::Hours { from, .. }) = (kept, &mut slot.schedule) {
                 *from = kept;
@@ -436,6 +441,26 @@ impl Medicine {
             self.dose = wanted.dose.clone();
         }
         Ok(())
+    }
+}
+
+impl Schedule {
+    /// Where a medicine taken every few hours starts once its interval is `hours`: at its last dose
+    /// due until `now`, so that the next one comes a new interval after it. A start still to come
+    /// is a first dose, and stays; one a take moved there (`moved`) comes a new interval after
+    /// that take. The same interval: its start as it is. None for another kind of schedule.
+    pub fn next_with(&self, hours: u32, now: i64, moved: bool) -> Option<i64> {
+        let Schedule::Hours { hours: old, from } = *self else { return None };
+        let (step, new) = (i64::from(old.max(1)) * 3600, i64::from(hours.max(1)) * 3600);
+        Some(if step == new {
+            from
+        } else if from <= now {
+            from + (now - from).div_euclid(step) * step
+        } else if moved {
+            from - step + new
+        } else {
+            from
+        })
     }
 }
 
@@ -1123,6 +1148,15 @@ pub fn doubts_now(due: i64, now: i64, record_lost: Option<i64>, peers: &[Peer]) 
     doubts_at(due, due, now, record_lost, peers)
 }
 
+/// `doubts_now` for a dose whose take has the time `clock` on the clock and that its meal makes
+/// due at `due` (`Dose::clock`, `Dose::at`): a device that does not know its meal moved reminds at
+/// the clock's time, and may have taken the answer then; one that knows it, at its meal's.
+/// Known only when neither leaves a doubt. The same two times: `doubts_now`.
+pub fn doubts_tied(clock: i64, due: i64, now: i64, record_lost: Option<i64>, peers: &[Peer]) -> Vec<Doubt> {
+    let out = doubts_at(clock.min(due), due, now, record_lost, peers);
+    if out.is_empty() && clock < due { doubts_now(due, now, record_lost, peers) } else { out }
+}
+
 /// `doubts_now` for a dose that waited for `waking` (sleep or a pause held
 /// it: its time, else): what looks back counts from the dose's time (a
 /// record lost after it, a device apart closed before it, a line lost
@@ -1299,14 +1333,25 @@ pub fn known_from(due: i64, from: i64, until: i64, record_lost: Option<i64>, pee
     known_from_at(due, due, from, until, record_lost, peers)
 }
 
+/// `known_from` for a dose its meal makes due at another time than its take's (`doubts_tied`).
+pub fn known_from_tied(clock: i64, due: i64, from: i64, until: i64, record_lost: Option<i64>, peers: &[Peer]) -> Option<i64> {
+    known_when(due, from, until, peers, |at| doubts_tied(clock, due, at, record_lost, peers).is_empty())
+}
+
 /// `known_from` for a dose that waited for `waking` (`doubts_at`).
 pub fn known_from_at(due: i64, waking: i64, from: i64, until: i64, record_lost: Option<i64>, peers: &[Peer]) -> Option<i64> {
+    known_when(waking, from, until, peers, |at| doubts_at(due, waking, at, record_lost, peers).is_empty())
+}
+
+/// The first moment from `from` on, before `until`, `known`: at `from`, or once the news of an
+/// opening around `waking`, or by the alarm then, had the time to come.
+fn known_when(waking: i64, from: i64, until: i64, peers: &[Peer], known: impl Fn(i64) -> bool) -> Option<i64> {
     let phone = |p: &Peer| p.said.as_ref().is_some_and(|s| s.phone);
     let after_alarm = peers.iter().filter(|p| phone(p)).filter_map(|p| p.wake).map(|w| waking + ALARM_AFTER + w + SKEW);
     let mut moments: Vec<i64> = std::iter::once(from).chain(peers.iter().filter_map(|p| p.wake).map(|w| waking + w + SKEW)).chain(after_alarm).filter(|t| *t >= from && *t < until).collect();
     moments.sort_unstable();
     moments.dedup();
-    moments.into_iter().find(|t| doubts_at(due, waking, *t, record_lost, peers).is_empty())
+    moments.into_iter().find(|t| known(*t))
 }
 
 /// Until when a dose due at `due`, known not taken at `from` (`doubts_now`),
@@ -1314,7 +1359,12 @@ pub fn known_from_at(due: i64, waking: i64, from: i64, until: i64, record_lost: 
 /// `FRESH`): the first moment it is not, else `until`; 0 when it is not known
 /// at `from`. For what is shown ahead of time (a phone's home screen card).
 pub fn known_until(due: i64, from: i64, until: i64, record_lost: Option<i64>, peers: &[Peer]) -> i64 {
-    let doubted = |at: i64| !doubts_now(due, at, record_lost, peers).is_empty();
+    known_until_tied(due, due, from, until, record_lost, peers)
+}
+
+/// `known_until` for a dose its meal makes due at another time than its take's (`doubts_tied`).
+pub fn known_until_tied(clock: i64, due: i64, from: i64, until: i64, record_lost: Option<i64>, peers: &[Peer]) -> i64 {
+    let doubted = |at: i64| !doubts_tied(clock, due, at, record_lost, peers).is_empty();
     if doubted(from) {
         return 0;
     }
@@ -1327,7 +1377,7 @@ pub fn known_until(due: i64, from: i64, until: i64, record_lost: Option<i64>, pe
                 ends.push(said.exported + FRESH + margin + 1);
                 // A phone put away, opened by its alarm: unknown again from then.
                 if said.phone && peer.wake.is_some() {
-                    ends.push(due + ALARM_AFTER);
+                    ends.extend([clock.min(due) + ALARM_AFTER, due + ALARM_AFTER]);
                 }
             }
             None => ends.push(peer.known_until + FRESH + 1),
@@ -1738,6 +1788,28 @@ impl From<crate::filelock::LockRefused> for Problem {
 pub const ELSEWHERE: &str = "#elsewhere";
 
 impl HealthState {
+    /// The dose of the medicine `id` whose take, still marked, moved its start to `from`.
+    pub fn start_moved(&self, id: &str, from: i64) -> Option<&str> {
+        let mine = |key: &str| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id);
+        self.moved.iter().filter(|(key, [before, after])| mine(key) && *after == from && after != before && self.taken.contains_key(*key)).max_by_key(|(key, _)| self.taken.get(*key).copied()).map(|(key, _)| key.as_str())
+    }
+
+    /// The start of the medicine `id` set in its form, from `old` to `new`: the move its take made
+    /// ends at the new one, or `Health::mend_shifts` would put the old one back. `typed`: the first
+    /// time itself was typed, and no take marked before moves it, nor its mark taken back.
+    pub fn start_set(&mut self, id: &str, old: i64, new: i64, typed: bool) {
+        for (key, moved) in &mut self.moved {
+            if key.rsplit_once('@').is_none_or(|(medicine, _)| medicine != id) {
+                continue;
+            }
+            if typed {
+                *moved = [new, new];
+            } else if moved[1] == old && moved[0] != old {
+                moved[1] = new;
+            }
+        }
+    }
+
     pub fn default_path() -> PathBuf {
         crate::config::state_dir().join("health-state.toml")
     }
@@ -1872,7 +1944,9 @@ impl HealthState {
     /// The doses to remind now: due in the last `minutes`, not taken, not reminded yet
     /// (`reminded_now`). A take tied to a meal that something moved into the past, so that it went
     /// from « to come » to long past between two looks, is reminded at its clock time instead
-    /// (`Dose::remind_from`): never passed over in silence.
+    /// (`Dose::remind_from`). One put back to its usual time, more than `minutes` ago (a meal's
+    /// move taken back), is not among them: it is on the Porch and in the day's list, and among
+    /// those asked about afterwards (`unanswered`).
     pub fn to_remind(&self, health: &Health, now: &Zoned, minutes: i64) -> Vec<Dose> {
         let stamp = now.timestamp().as_second();
         let start = now.checked_sub(Span::new().minutes(minutes.max(TO_REMIND_BACK))).unwrap_or_else(|_| now.clone());
@@ -2167,6 +2241,28 @@ mod tests {
 
     fn the_phone() -> Named {
         Named { id: "phone-id".into(), name: "phone".into(), phone: true }
+    }
+
+    /// A take at noon that follows a lunch moved to 13:30: a device that does not know the move may
+    /// have taken its answer at noon, one that knows it may open for it at 13:30. Both doubts are said.
+    #[test]
+    fn a_dose_moved_by_its_meal_is_doubted_from_both_its_times() {
+        let (noon, lunch) = (DUE, DUE + 5_400);
+        let now = lunch + 1_200;
+        let closed = Said { started: noon - 3_600, closed: noon + 1_200, working: false, exported: noon + 1_195, ..Said::default() };
+        // A computer that does not share its doses, closed at 12:20.
+        let apart = Peer { id: "desk".into(), name: "desk".into(), complete: true, seen: noon + 1_230, heard: noon + 1_195, said: Some(Said { doses: false, ..closed.clone() }), ..Peer::default() };
+        assert!(doubts_now(lunch, now, None, std::slice::from_ref(&apart)).is_empty(), "from the meal's time alone, nothing is seen");
+        assert!(matches!(&doubts_tied(noon, lunch, now, None, std::slice::from_ref(&apart))[..], [Doubt::Apart { .. }]));
+        assert_eq!(known_from_tied(noon, lunch, now, now + 3_600, None, std::slice::from_ref(&apart)), None);
+        assert_eq!(known_until_tied(noon, lunch, now, now + 3_600, None, std::slice::from_ref(&apart)), 0);
+        // One that shares them, closed at 12:20, all read: noon is known, 13:30 only once an opening's news had the time to come.
+        let shares = Peer { wake: Some(240), ..Peer { said: Some(Said { doses: true, ..closed }), ..apart } };
+        let peers = std::slice::from_ref(&shares);
+        assert!(doubts_at(noon, lunch, lunch + 60, None, peers).is_empty());
+        assert_eq!(doubts_tied(noon, lunch, lunch + 60, None, peers).len(), 1);
+        assert_eq!(known_from_tied(noon, lunch, lunch, now, None, peers), Some(lunch + 240 + SKEW));
+        assert_eq!(doubts_tied(lunch, lunch, lunch + 60, None, peers), doubts_now(lunch, lunch + 60, None, peers), "one time: the same rule");
     }
 
     #[test]
@@ -3265,7 +3361,7 @@ mod tests {
         };
         let saved = |file: &Medicine, was: &Medicine, wanted: &Medicine| {
             let mut slot = file.clone();
-            slot.set_plan_from_form(was, wanted).map(|()| slot)
+            slot.set_plan_from_form(was, wanted, 40_000, false).map(|()| slot)
         };
         let was = daily("2 tablets", &[("08:00", "")]);
         // Lowered elsewhere, nothing of the plan touched here; or the time alone.
@@ -3285,13 +3381,56 @@ mod tests {
         // Every few hours: the start stays the file's, moved by a take since, unless the form changed it.
         let hours = |hours: u32, from: i64| Medicine { schedule: Schedule::Hours { hours, from }, ..was.clone() };
         assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(8, 0)).unwrap(), hours(8, 900));
-        assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(6, 0)).unwrap(), hours(6, 900));
+        assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(6, 0)).unwrap(), hours(6, 29_700), "from its last dose due");
         assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(8, 300)).unwrap(), hours(8, 300));
         assert_eq!(saved(&hours(8, 0), &hours(8, 0), &was).unwrap(), was, "another kind of schedule");
         // A file whose times do not read: the form's are given whole.
         let mut none = was.clone();
         none.schedule = Schedule::Day { times: vec!["morning".into()], amounts: BTreeMap::new() };
         assert_eq!(saved(&none, &was, &was).unwrap(), was);
+    }
+
+    /// The interval changed: the next dose comes a new interval after the last one due, or
+    /// after the take that moved it, never on a count from the old start.
+    #[test]
+    fn a_new_interval_counts_from_the_last_dose() {
+        let secs = |text: &str| at(text).timestamp().as_second();
+        let every = |hours: u32, from: i64| Schedule::Hours { hours, from };
+        let now = secs("2026-10-22T09:00[UTC]");
+        let next = |schedule: &Schedule, hours: u32, moved: bool| schedule.next_with(hours, now, moved).unwrap();
+        let old = every(8, secs("2026-10-03T08:00[UTC]"));
+        assert_eq!(next(&old, 10, false), secs("2026-10-22T08:00[UTC]"), "then at 18:00");
+        assert_eq!(next(&old, 6, false), secs("2026-10-22T08:00[UTC]"));
+        assert_eq!(next(&old, 8, false), secs("2026-10-03T08:00[UTC]"));
+        // Taken at 08:40, marked: the start moved to 16:40.
+        let moved = every(8, secs("2026-10-22T16:40[UTC]"));
+        assert_eq!(next(&moved, 10, true), secs("2026-10-22T18:40[UTC]"));
+        assert_eq!(next(&moved, 6, true), secs("2026-10-22T14:40[UTC]"));
+        assert_eq!(next(&moved, 10, false), secs("2026-10-22T16:40[UTC]"), "a first dose still to come");
+        // The record follows: neither the mend nor an older copy of the file puts the old start back.
+        let medicine = |schedule: &Schedule| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: schedule.clone(), prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let (before, after, new) = (secs("2026-10-22T08:00[UTC]"), secs("2026-10-22T16:40[UTC]"), secs("2026-10-22T14:40[UTC]"));
+        let key = format!("demo@{before}");
+        let mut state = HealthState::default();
+        state.taken.insert(key.clone(), secs("2026-10-22T08:40[UTC]"));
+        state.moved.insert(key.clone(), [before, after]);
+        assert_eq!(state.start_moved("demo", after), Some(key.as_str()));
+        assert_eq!(state.start_moved("demo", before), None);
+        state.start_set("demo", after, new, false);
+        assert_eq!(state.moved[&key], [before, new]);
+        let mut backs = crate::dose_backs::DoseBacks::default();
+        backs.restore(&key, new, after, now);
+        for from in [new, after] {
+            let mut health = Health { medicines: vec![medicine(&every(6, from))], ..Health::default() };
+            health.mend_shifts(&state, &backs);
+            assert_eq!(health.medicines[0].schedule, every(6, new));
+        }
+        // A first time typed, earlier than where the take moved it: it holds, and the mark taken back leaves it.
+        let typed = secs("2026-10-22T08:00[UTC]");
+        state.start_set("demo", new, typed, true);
+        let mut health = Health { medicines: vec![medicine(&every(6, typed))], ..Health::default() };
+        health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default());
+        assert_eq!(health.medicines[0].schedule, every(6, typed));
     }
 
     /// A take its meal put in the hours gone by, never reminded, is reminded at its clock time;

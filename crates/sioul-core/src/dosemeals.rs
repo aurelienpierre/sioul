@@ -79,6 +79,9 @@ pub struct DoseMeal {
     pub id: String,
     /// Its place's key that day ("meal:1"), as the day's blocks name it.
     pub key: String,
+    /// The meal's day: the evening before for a take past midnight that follows dinner.
+    #[serde(skip)]
+    pub day: Date,
     /// Its name as set; "" for the usual one.
     pub name: String,
     /// `medicine_extras::BEFORE`, `WITH` or `AFTER`.
@@ -177,7 +180,7 @@ impl MealsLaid {
             // Its usual time, whatever that day changed: a medicine is taken whether or not the meal is.
             _ => usually(date)?,
         };
-        Some(Due { at: due, meal: DoseMeal { id: tie.meal.clone(), key, name: block.name.clone(), when: tie.when.clone(), minutes: u32::try_from(tie.counted()).unwrap_or(0), off: there.is_none() } })
+        Some(Due { at: due, meal: DoseMeal { id: tie.meal.clone(), key, day: date, name: block.name.clone(), when: tie.when.clone(), minutes: u32::try_from(tie.counted()).unwrap_or(0), off: there.is_none() } })
     }
 
     /// A day's blocks: as its chain laid them when it is one of the days laid, else from its own changes.

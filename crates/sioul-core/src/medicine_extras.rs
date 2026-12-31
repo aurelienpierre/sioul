@@ -133,8 +133,14 @@ pub struct Edit {
     pub needs_prescription: Option<Option<bool>>,
     pub ahead_days: Option<u32>,
     /// Every take's tie, as the form has them: they replace the medicine's
-    /// ties whole, so that a tie to a time no longer there leaves.
+    /// ties, so that a tie to a time no longer there leaves.
     pub takes: Option<Vec<TakeEdit>>,
+    /// The ties as the form had them when it opened: a take tied as then
+    /// keeps the tie the file has now, changed on another device or not; one
+    /// changed here and there, not alike, is refused. None: `takes` whole.
+    pub loaded: Option<Vec<TakeEdit>>,
+    /// The form said that ties whose take is gone leave: a take added at such a time is as the form has it.
+    pub drop_lost: bool,
 }
 
 /// One take's tie, as a form or an agent says it.
@@ -150,9 +156,27 @@ pub struct TakeEdit {
     pub minutes: Option<u32>,
 }
 
+impl TakeEdit {
+    /// The minutes as they are kept.
+    fn kept_minutes(&self) -> u32 {
+        match self.when.as_str() {
+            WITH => 0,
+            BEFORE => self.minutes.unwrap_or(BEFORE_MIN).min(MINUTES_MOST),
+            _ => self.minutes.unwrap_or(0).min(MINUTES_MOST),
+        }
+    }
+
+    /// Its meal, its way and its minutes; none, untied.
+    fn tied(&self) -> Option<(&str, &str, u32)> {
+        Some(self.meal.trim()).filter(|meal| !meal.is_empty()).map(|meal| (meal, self.when.as_str(), self.kept_minutes()))
+    }
+}
+
 /// Why a change was not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
+    /// A take's tie changed in the form and on another device since it opened, not alike.
+    Elsewhere,
     /// Two takes of one medicine tied to the same meal the same way: they would be one moment.
     Twice,
     /// Not a meal of the settings.
@@ -171,6 +195,7 @@ impl Refused {
     /// The text that says it (`i18n`).
     pub fn said(&self, tr: &crate::i18n::Translator) -> String {
         match self {
+            Refused::Elsewhere => tr.text("health-medicine-changed", None),
             Refused::Twice => tr.text("takes-meal-twice", None),
             Refused::Meal => tr.text("takes-meal-gone", None),
             Refused::When => tr.text("take-meal-when-unknown", None),
@@ -398,11 +423,38 @@ impl Extras {
         if let Some(takes) = &edit.takes {
             let times = take_times(medicine);
             let mut ties: BTreeMap<String, TakeTie> = BTreeMap::new();
+            // The takes whose tie the form left as it found it, or never saw: the file's stands.
+            let mut left: Vec<&String> = Vec::new();
+            if let Some(loaded) = &edit.loaded {
+                let at = |list: &'_ [TakeEdit], time: &str| list.iter().find(|t| crate::health::hhmm(&t.time).as_deref() == Some(time)).cloned();
+                for time in one.take.iter().filter(|(_, tie)| tie.known()).map(|(time, _)| time).chain(times.iter().filter(|time| !one.take.contains_key(*time))) {
+                    let file = one.take.get(time).map(|tie| (tie.meal.as_str(), tie.when.as_str(), tie.minutes));
+                    let (was, said) = (at(loaded, time), at(takes, time));
+                    let there = times.contains(time);
+                    if was.is_none() && (edit.drop_lost || !there) {
+                        continue;
+                    }
+                    if there && said.is_none() {
+                        left.push(time);
+                        continue;
+                    }
+                    let was = was.as_ref().and_then(TakeEdit::tied);
+                    let said = said.as_ref().and_then(TakeEdit::tied);
+                    if there && said == was {
+                        left.push(time);
+                    } else if file != was && file != said {
+                        return Err(Refused::Elsewhere);
+                    }
+                }
+            }
             for take in takes.iter().filter(|t| !t.meal.trim().is_empty()) {
                 if matches!(medicine.schedule, Schedule::Hours { .. }) {
                     return Err(Refused::Hours);
                 }
                 let time = crate::health::hhmm(&take.time).filter(|t| times.contains(t)).ok_or_else(|| Refused::Time(take.time.trim().to_string()))?;
+                if left.contains(&&time) {
+                    continue;
+                }
                 if !WHENS.contains(&take.when.as_str()) {
                     return Err(Refused::When);
                 }
@@ -415,13 +467,17 @@ impl Extras {
                 if ties.values().any(|other| other.meal == meal && other.when == take.when) {
                     return Err(Refused::Twice);
                 }
-                let minutes = match take.when.as_str() {
-                    WITH => 0,
-                    BEFORE => take.minutes.unwrap_or(BEFORE_MIN).min(MINUTES_MOST),
-                    _ => take.minutes.unwrap_or(0).min(MINUTES_MOST),
-                };
+                let minutes = take.kept_minutes();
                 let other = was.map(|was| was.other.clone()).unwrap_or_default();
                 ties.insert(time, TakeTie { meal, when: take.when.clone(), minutes, other });
+            }
+            for time in left {
+                if let Some(tie) = one.take.get(time) {
+                    if ties.values().any(|other| other.meal == tie.meal && other.when == tie.when) {
+                        return Err(Refused::Twice);
+                    }
+                    ties.insert(time.clone(), tie.clone());
+                }
             }
             // A tie this version cannot follow (a later version's way) stays where its take still is.
             for (time, tie) in one.take.iter().filter(|(time, tie)| !tie.known() && times.contains(time)) {
@@ -687,5 +743,39 @@ mod tests {
         let weekly = Medicine { schedule: Schedule::Days { days: 7, time: "9:00".into(), from: jiff::civil::date(2030, 1, 1) }, ..medicine("osteva", &[]) };
         all.apply(&weekly, &takes(vec![tie("09:00", "0", WITH)]), &meals).unwrap();
         assert!(all.tie_of("osteva", "09:00").is_some() && all.any_tie());
+    }
+
+    /// A form left open while a tie changed elsewhere: a take tied as the form found it keeps
+    /// the file's tie; one changed here and there, not alike, is refused, nothing changed.
+    #[test]
+    fn a_tie_changed_elsewhere_stays_through_a_form() {
+        let meals: Vec<String> = vec!["0".into(), "1".into(), "2".into()];
+        let untied = |time: &str| tie(time, "", "");
+        let form = |loaded: Vec<TakeEdit>, takes: Vec<TakeEdit>| Edit { takes: Some(takes), loaded: Some(loaded), ..Edit::default() };
+        let said = |all: &Extras, time: &str| all.tie_of("thyrolan", time).map(|t| (t.meal.clone(), t.minutes));
+        let two = medicine("thyrolan", &["08:00", "20:00"]);
+        let mut file = Extras::default();
+        file.apply(&medicine("thyrolan", &["08:00"]), &Edit { takes: Some(vec![tie("08:00", "0", BEFORE)]), ..Edit::default() }, &meals).unwrap();
+        // Tied elsewhere to breakfast; a take added here.
+        let mut all = file.clone();
+        all.apply(&two, &form(vec![untied("08:00")], vec![untied("08:00"), tie("20:00", "2", WITH)]), &meals).unwrap();
+        assert_eq!((said(&all, "08:00"), said(&all, "20:00")), (Some(("0".into(), 30)), Some(("2".into(), 0))));
+        // Its minutes changed elsewhere, the form's tie as it found it.
+        all.apply(&two, &form(vec![TakeEdit { minutes: Some(10), ..tie("08:00", "0", BEFORE) }, tie("20:00", "2", WITH)], vec![TakeEdit { minutes: Some(10), ..tie("08:00", "0", BEFORE) }, untied("20:00")]), &meals).unwrap();
+        assert_eq!((said(&all, "08:00"), said(&all, "20:00")), (Some(("0".into(), 30)), None));
+        // The same tie changed in both, not alike: refused; alike: nothing to say.
+        let before = all.clone();
+        assert_eq!(all.apply(&two, &form(vec![untied("08:00"), untied("20:00")], vec![tie("08:00", "1", WITH), untied("20:00")]), &meals), Err(Refused::Elsewhere));
+        assert_eq!(all, before);
+        all.apply(&two, &form(vec![untied("08:00"), untied("20:00")], vec![tie("08:00", "0", BEFORE), untied("20:00")]), &meals).unwrap();
+        assert_eq!(all, before);
+        // A take taken out here whose tie changed elsewhere: refused too; untied here, as the file had it: untied.
+        assert_eq!(all.apply(&medicine("thyrolan", &["20:00"]), &form(vec![untied("08:00"), untied("20:00")], vec![untied("20:00")]), &meals), Err(Refused::Elsewhere));
+        all.apply(&two, &form(vec![tie("08:00", "0", BEFORE), untied("20:00")], vec![untied("08:00"), untied("20:00")]), &meals).unwrap();
+        assert_eq!(said(&all, "08:00"), None);
+        // A take the form never saw keeps its tie.
+        let mut all = file.clone();
+        all.apply(&two, &form(vec![untied("20:00")], vec![tie("20:00", "2", WITH)]), &meals).unwrap();
+        assert_eq!(said(&all, "08:00"), Some(("0".into(), 30)));
     }
 }

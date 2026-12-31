@@ -121,6 +121,22 @@ Item {
             compare(last().edit.loaded.from, "2026-10-03T06:10:20")
         }
 
+        // Its first time typed, even the same: that time today.
+        function test_a_first_time_typed_again_counts() {
+            const start = new Date(2026, 9, 3, 8, 0, 0)
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            const field = findChild(medicine.contentItem, "medicineHourFrom")
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const digit of "0800")
+                keyClick(digit)
+            compare(field.clock, "08:00")
+            const today = Qt.formatDate(new Date(), "yyyy-MM-dd")
+            medicine.save()
+            compare(last().edit.from, today + "T08:00")
+            compare(last().edit.loaded.from, "2026-10-03T08:00:00")
+        }
+
         function test_every_few_days_shows_and_keeps_its_meal() {
             const patch = { id: "patch", name: "Patch", schedule: { every: "days", days: 3, time: "07:00", from: "2026-10-01" }, tie: { meal: "0", when: "before", minutes: 30, said: "30 min before Breakfast" } }
             medicine.edit(patch, [], { meals: meals })

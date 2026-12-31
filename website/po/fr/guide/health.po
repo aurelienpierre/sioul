@@ -284,8 +284,8 @@ msgstr "**Pris en retard** : plus d’une demi-heure après son heure, **Pris�
 
 #. paragraph
 #: docs/guide/health.md:99
-msgid "**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back."
-msgstr "**Deux types de médicaments.** Ceux pris à heures fixes dans la journée gardent leurs heures. Ceux pris toutes les quelques heures gardent les heures entre deux fois, dont le corps a besoin pour éliminer l’une avant la suivante : chaque fois que vous marquez, à l’heure, en avance ou en retard, place la suivante autant d’heures après. Retirer la marque remet les suivantes à leur place."
+msgid "**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back. Change the hours, and the next dose comes that many hours after the last one."
+msgstr "**Deux types de médicaments.** Ceux pris à heures fixes dans la journée gardent leurs heures. Ceux pris toutes les quelques heures gardent les heures entre deux fois, dont le corps a besoin pour éliminer l’une avant la suivante : chaque fois que vous marquez, à l’heure, en avance ou en retard, place la suivante autant d’heures après. Retirer la marque remet les suivantes à leur place. Changez l’intervalle, et la suivante vient autant d’heures après la dernière."
 
 #. heading
 #: docs/guide/health.md:101

@@ -264,7 +264,8 @@ ColumnLayout {
                     objectName: "takeMinutes"
                     visible: row.tied && row.tie !== "with"
                     from: 0
-                    to: 240
+                    // The core's most (`medicine_extras::MINUTES_MOST`): fewer would show another number than the file's.
+                    to: 360
                     stepSize: 5
                     editable: true
                     value: row.minutes

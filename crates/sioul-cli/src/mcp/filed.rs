@@ -679,6 +679,10 @@ pub(super) fn each_box(count: i64, mut one: impl FnMut() -> Result<(), (bool, St
 
 /// What `supply_stock` answers when only some of the boxes could be recorded.
 pub(super) fn boxes_partly(done: i64, count: i64, amount: &str, why: &str) -> String {
+    // Every box is in: only what is known of the last (its day, its order) was refused.
+    if done >= count {
+        return format!("All {count} boxes were recorded ({amount}) and are in the window's line, with Undo; what was said of the last one (its day in, its order) could not be written: {why} Do not send them again: put it right through update_supply's items.");
+    }
     format!("{done} of {count} boxes were recorded ({amount}) and are in the window's line, with Undo; the next could not be: {why} Do not send all {count} again: {} left to record, or check with get_supply first.", count - done)
 }
 

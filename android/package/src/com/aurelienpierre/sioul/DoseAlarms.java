@@ -78,6 +78,8 @@ final class DoseAlarms
     private static final String RECORD_LOCK = "dose-alarms.lock";
     /** A dose past by more than this, never armed here: not armed now (it rang, or is not this device's to say). As Rust's GRACE_MINUTES. */
     static final long GRACE_MS = 30 * 60 * 1000L;
+    /** How late Android may deliver an inexact alarm: an hour (`setAndAllowWhileIdle`). */
+    static final long LATE_MS = 60 * 60 * 1000L;
     /** An entry asked again later by its receiver (sleep, a pause, news awaited): kept at that time while Rust still lists its dose. */
     static final String AGAIN = "again";
     /**
@@ -106,6 +108,8 @@ final class DoseAlarms
      * GRACE_MS, and kept at that time (the A4 check, #1).
      */
     static final String REPLACES = "replaces";
+    /** Rust's tag on a dose reminded already, listed at its next repeat. */
+    static final String REPEAT = "repeat";
     /** A reminder is known by its dose's key (its tag) and this number. */
     private static final int REMINDER = 1;
     /** "Taken at 08:03" stays half a day in the shade. */
@@ -370,7 +374,11 @@ final class DoseAlarms
      * its key still its dose's own time: by the rules above it is armed
      * there, never armed before or more than `GRACE_MS` past its own time,
      * since the time judged is the repeat's; kept later where its receiver
-     * asked (waking); and no rule reads the tag. This process's first hand arms again
+     * asked (waking). One rule reads the tag: a repeat's alarm whose time
+     * passed and that has not rung yet (Android delivers an inexact one up
+     * to an hour late) keeps its time when Rust lists the slot after it,
+     * for that hour (`LATE_MS`; this process's first hand, `GRACE_MS`):
+     * moved on at each slot, it might never ring. This process's first hand arms again
      * every one still to come or due within `GRACE_MS` (a force stop forgets
      * Android's alarms), but one whose alarm rang (`RANG`), whose decision may
      * still be running (the A4 check, #0 and #22).
@@ -407,6 +415,11 @@ final class DoseAlarms
                 } else if (replaces && at < now - GRACE_MS) {
                     // Past the half hour, replacing a dose whose reminder went: once, at once.
                     when = was != null && was.optBoolean(REPLACES) ? was.optLong("at") : now;
+                } else if (was != null && dose.optBoolean(REPEAT) && was.optLong(RANG) == 0 && was.optLong("at") < at && was.optLong("at") <= now
+                    && was.optLong("at") >= now - (armedHere ? LATE_MS : GRACE_MS)) {
+                    // Armed and not rung yet: Android is late with it, and rings it before another.
+                    when = was.optLong("at");
+                    again = was.optBoolean(AGAIN);
                 }
                 if (was == null && when < now - GRACE_MS)
                     continue;

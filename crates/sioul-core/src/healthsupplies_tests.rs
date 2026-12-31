@@ -132,12 +132,23 @@ fn what_a_take_uses() {
         assert_eq!(per_take(&supply, &taken, None), PerTake { units: q(units), guessed: false }, "{dose}");
         assert!(!per_take_asked(&supply, &taken), "{dose}");
     }
+    // More than its first number says: asked, never 1 in silence.
+    for (dose, units) in [("un ou deux comprimés", "1"), ("one or two comprimés", "1"), ("1 ou 2 comprimés", "1"), ("un à deux comprimés", "1"), ("à midi deux comprimés", "1"), ("A midi deux comprimés", "1"), ("à jeun", "1"), ("un comprimé et demi", "1"), ("1 comprimé et demi", "1"), ("2 comprimés et demi", "2"), ("un demi comprimé", "1")] {
+        assert_eq!(per_take(&supply, &medicine("thyrolan", dose, &["08:00"]), None), PerTake { units: q(units), guessed: true }, "{dose}");
+    }
+    // A strength, a time, a rhythm or a length beside the number: one all the same.
+    for dose in ["un comprimé de 75 µg", "1 comprimé de 75µg", "un comprimé à 8 h 30", "1 comprimé à 8h", "one comprimé at 8:00", "un comprimé 2 fois par jour", "one comprimé every six hours", "un comprimé pendant 7 jours", "une le matin", "1 comprimé à jeun"] {
+        assert_eq!(per_take(&supply, &medicine("thyrolan", dose, &["08:00"]), None), PerTake { units: q("1"), guessed: false }, "{dose}");
+    }
     // One take of several not understood: asked. « Per take » said: never asked.
     let mut mixed = medicine("thyrolan", "", &["08:00", "20:00"]);
     mixed.set_takes("1 comprimé", &[crate::health::Take { time: "08:00".into(), amount: String::new() }, crate::health::Take { time: "20:00".into(), amount: "2 cp".into() }]).unwrap();
     assert!(per_take_asked(&supply, &mixed) && !per_take_asked(&said, &mixed));
     // The word a medicine's amount counts: what a supply made for it takes as its unit.
     let unit = |dose: &str| unit_of(&medicine("thyrolan", dose, &["08:00"]));
+    for nothing in ["à jeun", "A jeun", "une le matin", "un demi comprimé", "un ou deux comprimés", "à midi deux comprimés", "1 à jeun", "2 le soir"] {
+        assert_eq!(unit(nothing), None, "{nothing}");
+    }
     assert_eq!((unit("2 comprimés"), unit("½ tablet"), unit("10 ml"), unit("1 sachet.")), (Some("comprimés".into()), Some("tablet".into()), Some("ml".into()), Some("sachet".into())));
     assert_eq!((unit("75 µg"), unit("500 mg"), unit("2"), unit("5 mg/ml"), unit(""), unit("2 %")), (None, None, None, None, None, None));
     // Review of step 3, 3. What follows a slash says how often, not what; a number in letters reads up to ten.
@@ -278,6 +289,18 @@ fn a_box_past_its_date_is_passed_over_and_a_new_box_owes_nothing() {
     // Two units, five doses marked taken (three past the last unit), two open ones forgiven: 30 less 3.
     assert_eq!((supplies::stock_of_followed(&lines).text(), total.text(), supplies::standing(&marked_supply, &latest, &BTreeMap::new()).stock.text()), ("27".into(), "27".into(), "27".into()));
     let _ = std::fs::remove_dir_all(&marked_root);
+    // Fourteen used by a task past the last unit came out of a box not entered yet: that box owes them.
+    let task_root = folder("below-nothing-task");
+    let task_id = Shelves::load(None, Some(&task_root)).unwrap().add_for(&thyrolan, "", "tablet", stamp(9, 0, 0)).unwrap();
+    supplies::change(&task_root, &task_id, &Change { per_pack: Some("30".into()), ..Change::default() }).unwrap();
+    let task_supply = List::load(&task_root).unwrap().get(&task_id).unwrap().clone();
+    supplies::record(&task_root, "desk", &[Move { task: "fill-the-week".into(), ..supplies::by_hand(&task_id, Kind::Used, q("14"), stamp(9, 9, 0)) }], &[]).unwrap();
+    receive(&task_root, "desk", &task_supply, &BoxIn::default(), stamp(9, 12, 0)).unwrap();
+    let latest = supplies::latest(&supplies::read_moves(&task_root, "desk").lines);
+    let lines = supplies::lines_of(&latest, &task_id);
+    let total: Qty = supplies::lots(&task_supply, &lines, false).iter().map(|l| l.quantity).sum();
+    assert_eq!((supplies::stock_of_followed(&lines).text(), total.text()), ("16".into(), "16".into()));
+    let _ = std::fs::remove_dir_all(&task_root);
     // A supply that follows no medicine is shared out as ever: the debt is taken from what comes in.
     let plain = Supply { medicine: String::new(), ..supply() };
     let latest = supplies::latest(&supplies::read_moves(&root, "desk").lines);
@@ -607,6 +630,21 @@ fn a_change_of_plan_never_rewrites_past_days() {
     assert_eq!(stock(&root, &id), "10");
     let _ = std::fs::remove_dir_all(&root);
 
+    // A journey whose hours fall on the takes' own (three takes six hours apart, six hours behind): the
+    // keys of the days past name other takes there; nothing more is taken out for those days.
+    let root = folder("plan-zone-takes");
+    let three = medicine("thyrolan", "1 tablet", &["08:00", "14:00", "20:00"]);
+    let supply = tied(&root, &three, stamp(1, 0, 0));
+    let followed = health(vec![three]);
+    for day in 1..=9 {
+        settle(&root, "desk", &followed, &HealthState::default(), &none, due, &at(day, 21, 0)).unwrap();
+    }
+    assert_eq!(stock(&root, &supply.id), "3");
+    let west = |day: i8, hour: i8| jiff::civil::date(2030, 3, day).at(hour, 0, 0, 0).to_zoned(TimeZone::fixed(jiff::tz::offset(-6))).unwrap();
+    assert!(settle(&root, "desk", &followed, &HealthState::default(), &none, due, &west(10, 1)).unwrap().is_empty());
+    assert_eq!(stock(&root, &supply.id), "3");
+    let _ = std::fs::remove_dir_all(&root);
+
     // Counted when taken, every dose marked: a time moved leaves the marked days taken out.
     let root = folder("plan-taken");
     tied(&root, &two, stamp(1, 0, 0));
@@ -735,18 +773,22 @@ fn the_catch_up_never_rewrites_a_line() {
     assert_eq!(mine.since, stamp(10, 12, 0), "the moment the other device noted");
     let _ = std::fs::remove_dir_all(&root);
 
-    // Counted when due, the desk closed from day 10 to day 15, the phone's change at noon on day 12:
-    // days 11 and 12 under the plan as it was (one tablet), days 13 to 15 under the new one (two).
+    // Counted when due, the desk closed from day 10. The phone goes on, pauses the medicine on day 12 and
+    // takes it up again at two tablets on day 14: its one note says the last plan alone, its lines the rest.
     let root = folder("catch-up-due");
     tied(&root, &thyrolan, stamp(1, 0, 0));
-    let due = Some(Counts::Due);
+    let (due, none) = (Some(Counts::Due), DoseRecords::default());
     let (state, id) = ten_days(&root, &health(vec![thyrolan.clone()]), Counts::Due, false);
-    let two = medicine("thyrolan", "2 tablets", &["08:00"]);
-    supplies::note_plan(&root, "phone", &supplies::Plan { supply: id.clone(), print: plan_print(&two, due), since: stamp(12, 12, 0), medicine: plan_kept(&two), counts: "due".into(), ..supplies::Plan::default() }).unwrap();
-    let written = settle(&root, "desk", &health(vec![two]), &state, &DoseRecords::default(), due, &at(15, 10, 0)).unwrap();
-    let mut quantities: Vec<(String, String)> = written.iter().map(|m| (m.dose.clone(), m.quantity.text())).collect();
-    quantities.sort();
-    assert_eq!(quantities, [(11, "1"), (12, "1"), (13, "2"), (14, "2"), (15, "2")].map(|(day, units)| (key("thyrolan", day, 8, 0), units.to_string())));
+    let going = health(vec![thyrolan.clone()]);
+    let paused = health(vec![Medicine { paused: true, ..thyrolan.clone() }]);
+    let two = health(vec![medicine("thyrolan", "2 tablets", &["08:00"])]);
+    settle(&root, "phone", &going, &state, &none, due, &at(10, 9, 0)).unwrap();
+    plan_changed(&root, "phone", &going, &paused, &state, &none, due, &at(12, 12, 0)).unwrap();
+    plan_changed(&root, "phone", &paused, &two, &state, &none, due, &at(14, 12, 0)).unwrap();
+    let before: i64 = stock(&root, &id).parse().unwrap();
+    let written = settle(&root, "desk", &two, &state, &none, due, &at(15, 10, 0)).unwrap();
+    assert_eq!(written.iter().map(|m| (m.dose.clone(), m.quantity.text())).collect::<Vec<_>>(), [(key("thyrolan", 15, 8, 0), "2".to_string())], "none for the days of the pause");
+    assert_eq!(stock(&root, &id), (before - 2).to_string());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -757,27 +799,27 @@ fn the_moment_a_plan_changed() {
     let one = medicine("thyrolan", "1 tablet", &["08:00"]);
     let two = medicine("thyrolan", "2 tablets", &["08:00"]);
     let due = Some(Counts::Due);
-    let note = |device: &str, medicine: &Medicine, counts: Option<Counts>, since: i64| supplies::Plan { supply: "s".into(), print: plan_print(medicine, counts), since, medicine: plan_kept(medicine), counts: Counts::word(counts).into(), renumbered: false, device: device.into() };
+    let note = |device: &str, medicine: &Medicine, counts: Option<Counts>, since: i64| supplies::Plan { supply: "s".into(), print: plan_print(medicine, counts), since, medicine: plan_kept(medicine), counts: Counts::word(counts).into(), renumbered: 0, device: device.into() };
     let mine = note("desk", &one, due, 100);
     let print = plan_print(&two, due);
     let moment = |plans: &[supplies::Plan], written: Option<i64>| plan_moment(plans, "desk", &mine, &print, &two, written, 1000);
     // Another device noted this same plan after this one last looked: its moment.
-    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 400)], Some(700)), 400);
+    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 400)], Some(700)), (400, true));
     // Its note is older than this device's (a plan that came back), or of another plan: not that one.
-    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 50)], None), 1000);
-    assert_eq!(moment(&[mine.clone(), note("phone", &one, due, 400)], None), 1000);
+    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 50)], None), (1000, false));
+    assert_eq!(moment(&[mine.clone(), note("phone", &one, due, 400)], None), (1000, false));
     // No other device says: when the health file was written, if after this device's note, never after now.
-    assert_eq!(moment(&[mine.clone()], Some(700)), 700);
-    assert_eq!(moment(&[mine.clone()], Some(60)), 1000);
-    assert_eq!(moment(&[mine.clone()], Some(5000)), 1000);
-    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 5000)], None), 1000);
-    assert_eq!(moment(&[mine.clone()], None), 1000);
+    assert_eq!(moment(&[mine.clone()], Some(700)), (700, false));
+    assert_eq!(moment(&[mine.clone()], Some(60)), (1000, false));
+    assert_eq!(moment(&[mine.clone()], Some(5000)), (1000, false));
+    assert_eq!(moment(&[mine.clone(), note("phone", &two, due, 5000)], None), (1000, true));
+    assert_eq!(moment(&[mine.clone()], None), (1000, false));
     // Only the way doses are counted changed: the health file's time says nothing of it.
     let print = plan_print(&one, Some(Counts::Taken));
-    assert_eq!(plan_moment(&[mine.clone()], "desk", &mine, &print, &one, Some(700), 1000), 1000);
+    assert_eq!(plan_moment(&[mine.clone()], "desk", &mine, &print, &one, Some(700), 1000), (1000, false));
     // A note that kept no plan: the file's time is not trusted either.
     let bare = supplies::Plan { medicine: String::new(), ..mine.clone() };
-    assert_eq!(plan_moment(&[bare.clone()], "desk", &bare, &plan_print(&two, due), &two, Some(700), 1000), 1000);
+    assert_eq!(plan_moment(&[bare.clone()], "desk", &bare, &plan_print(&two, due), &two, Some(700), 1000), (1000, false));
 
     // Such a note is completed at the next run, its moment kept, so that the next change finds a plan to go by.
     let root = folder("plan-completed");
@@ -931,6 +973,59 @@ fn a_take_removed_after_it_fell_due_keeps_its_line() {
     settle(&root, "desk", &evening, &open, &none, due, &at(10, 12, 5)).unwrap();
     settle(&root, "desk", &evening, &open, &none, due, &at(10, 20, 5)).unwrap();
     assert_eq!((stock(&root, &supply.id), uses(&root, &supply.id).len()), ("28".into(), 2));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A take added in the morning, then a take moved after it fell due: the
+/// moment the takes were renumbered stays the morning's, and the moved
+/// dose's line follows it, counted once.
+#[test]
+fn a_take_moved_after_another_was_added_counts_once() {
+    let (none, open, due) = (DoseRecords::default(), HealthState::default(), Some(Counts::Due));
+    for said in [false, true] {
+        let root = folder("added-then-moved");
+        let of = |times: &[&str]| health(vec![medicine("thyrolan", "1 tablet", times)]);
+        let supply = tied(&root, &medicine("thyrolan", "1 tablet", &["08:00"]), stamp(10, 0, 0));
+        let plans = [of(&["08:00", "20:00"]), of(&["08:00", "12:00", "20:00"]), of(&["08:00", "14:00", "20:00"])];
+        settle(&root, "desk", &plans[0], &open, &none, due, &at(10, 9, 0)).unwrap();
+        let change = |from: usize, hour: i8| {
+            if said {
+                plan_changed(&root, "desk", &plans[from], &plans[from + 1], &open, &none, due, &at(10, hour, 0)).unwrap();
+            } else {
+                settle(&root, "desk", &plans[from + 1], &open, &none, due, &at(10, hour, 0)).unwrap();
+            }
+        };
+        change(0, 10);
+        settle(&root, "desk", &plans[1], &open, &none, due, &at(10, 12, 0)).unwrap();
+        change(1, 13);
+        assert_eq!(plan_since(&supplies::read_moves(&root, "desk").plans, &supply.id), Since { at: stamp(10, 13, 0), renumbered: stamp(10, 10, 0) });
+        settle(&root, "desk", &plans[2], &open, &none, due, &at(10, 14, 5)).unwrap();
+        assert_eq!((stock(&root, &supply.id), uses(&root, &supply.id).len()), ("28".into(), 2), "said by the form: {said}");
+        settle(&root, "desk", &plans[2], &open, &none, due, &at(10, 20, 5)).unwrap();
+        assert_eq!(stock(&root, &supply.id), "27");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// A box whose movement cannot be written leaves nothing of itself in the
+/// list: the same box, its serial with it, goes in once the file is mended.
+#[test]
+fn a_box_not_written_whole_is_not_written() {
+    let root = folder("half-a-box");
+    let thyrolan = medicine("thyrolan", "1 tablet", &["08:00"]);
+    let id = Shelves::load(None, Some(&root)).unwrap().add_for(&thyrolan, "", "tablet", stamp(9, 0, 0)).unwrap();
+    supplies::change(&root, &id, &Change { per_pack: Some("30".into()), ..Change::default() }).unwrap();
+    let supply = || List::load(&root).unwrap().get(&id).unwrap().clone();
+    let file = supplies::moves_dir(&root).join(supplies::device_file("desk"));
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "[[move]\n").unwrap();
+    let list = std::fs::read(supplies::file_in(&root)).unwrap();
+    let came = BoxIn { serial: "71203984512345".into(), expiry: "2031-03-31".into(), ..BoxIn::default() };
+    assert!(receive(&root, "desk", &supply(), &came, stamp(9, 9, 0)).is_err());
+    assert_eq!(std::fs::read(supplies::file_in(&root)).unwrap(), list, "the list as before");
+    std::fs::remove_file(&file).unwrap();
+    receive(&root, "desk", &supply(), &came, stamp(9, 9, 5)).unwrap();
+    assert_eq!((stock(&root, &id), supply().items.len()), ("30".into(), 1));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1271,9 +1366,18 @@ fn prescription(id: &str, until: Option<Date>, rhythm: Option<(u32, Date)>) -> c
     crate::health::Prescription { id: id.into(), title: format!("Dr Example, {id}"), until, refill_days: rhythm.map(|r| r.0), last_refill: rhythm.map(|r| r.1), ..Default::default() }
 }
 
+/// The record of the errands made, each by a task of its own.
+fn recorded<K: AsRef<str>>(keys: impl IntoIterator<Item = K>) -> BTreeMap<String, String> {
+    keys.into_iter().map(|key| (key.as_ref().to_string(), format!("task of {}", key.as_ref()))).collect()
+}
+
+fn nothing() -> BTreeMap<String, String> {
+    BTreeMap::new()
+}
+
 /// (key, kind, day) of each errand, none made yet.
 fn made_of(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets) -> Vec<(String, ErrandKind, Date)> {
-    errands(health, extras, stocks, presets, &|_| false, today()).into_iter().map(|e| (e.key, e.kind, e.day)).collect()
+    errands(health, extras, stocks, presets, &nothing(), today()).into_iter().map(|e| (e.key, e.kind, e.day)).collect()
 }
 
 #[test]
@@ -1284,10 +1388,10 @@ fn without_prescription_the_errand_comes_by_stock_alone_with_its_days_ahead() {
     let presets = Presets::shipped();
     // Ten days of stock: nothing yet, a week being the notice.
     let ten = [a_stock("magnelia", 100, Some(day(3, 20)), "3 boxes")];
-    assert!(errands(&health_, &extras, &ten, &presets, &|_| false, today()).is_empty());
+    assert!(errands(&health_, &extras, &ten, &presets, &nothing(), today()).is_empty());
     // A week left: the pharmacy, at any time, the usual order in its note; never a renewal.
     let seven = [a_stock("magnelia", 100, Some(day(3, 17)), "3 boxes")];
-    let made = errands(&health_, &extras, &seven, &presets, &|_| false, today());
+    let made = errands(&health_, &extras, &seven, &presets, &nothing(), today());
     assert_eq!(made.len(), 1);
     assert_eq!((made[0].key.as_str(), made[0].kind, made[0].day, made[0].prescription.as_str()), ("stock:magnelia:100", ErrandKind::Refill, today(), ""));
     assert_eq!((made[0].title.as_str(), made[0].note.as_str(), made[0].supply.as_str()), ("magnelia", "3 boxes", "magnelia"));
@@ -1311,13 +1415,13 @@ fn without_prescription_the_errand_comes_by_stock_alone_with_its_days_ahead() {
 fn without_prescription_and_without_stock_nothing_is_made() {
     let health_ = health(vec![medicine("magnelia", "1 tablet", &["08:00"])]);
     let presets = Presets::shipped();
-    assert!(errands(&health_, &Extras::default(), &[], &presets, &|_| false, today()).is_empty(), "no supply");
+    assert!(errands(&health_, &Extras::default(), &[], &presets, &nothing(), today()).is_empty(), "no supply");
     let never = [StockOf { supply: "magnelia".into(), medicine: "magnelia".into(), counted: None, ends: None, order: String::new(), said_empty: false }];
-    assert!(errands(&health_, &Extras::default(), &never, &presets, &|_| false, today()).is_empty(), "a supply never counted");
+    assert!(errands(&health_, &Extras::default(), &never, &presets, &nothing(), today()).is_empty(), "a supply never counted");
     // Paused, or past its last day: nothing, whatever its stock.
     let low = [a_stock("magnelia", 100, Some(day(3, 11)), "")];
     for stopped in [Medicine { paused: true, ..medicine("magnelia", "1 tablet", &["08:00"]) }, Medicine { until: Some(day(3, 9)), ..medicine("magnelia", "1 tablet", &["08:00"]) }] {
-        assert!(errands(&health(vec![stopped]), &Extras::default(), &low, &presets, &|_| false, today()).is_empty());
+        assert!(errands(&health(vec![stopped]), &Extras::default(), &low, &presets, &nothing(), today()).is_empty());
     }
 }
 
@@ -1332,7 +1436,7 @@ fn with_prescription_the_errand_waits_for_a_valid_prescription() {
     assert_eq!(made_of(&health_, &extras, &far, &presets), [("renew:p:2030-06-30".to_string(), ErrandKind::Renew, day(6, 16))]);
     // Five days of stock, the prescription valid until then: the pharmacy, titled by the prescription.
     let low = [a_stock("corvan", 100, Some(day(3, 15)), "1 box")];
-    let made = errands(&health_, &extras, &low, &presets, &|_| false, today());
+    let made = errands(&health_, &extras, &low, &presets, &nothing(), today());
     assert_eq!(made.iter().map(|e| (e.key.as_str(), e.kind, e.day)).collect::<Vec<_>>(), [("stock:corvan:100", ErrandKind::Refill, day(3, 8)), ("renew:p:2030-06-30", ErrandKind::Renew, day(6, 16))]);
     assert_eq!((made[0].prescription.as_str(), made[0].title.as_str(), made[0].note.as_str()), ("p", "Dr Example, p", "1 box"));
     // The days ahead are not read for a medicine with prescription: the pharmacy gives its rhythm at a time.
@@ -1432,13 +1536,13 @@ fn a_stock_to_count_again_goes_by_date() {
     assert!(empty[0].said_empty);
     // That errand made, and no box entered since: the stock says nothing more, the date speaks again
     // (review of step 3, 1), this month and the next.
-    let made = errands(&health_, &Extras::default(), &empty, &Presets::shipped(), &|key| key == by_stock, today());
+    let made = errands(&health_, &Extras::default(), &empty, &Presets::shipped(), &recorded([&by_stock]), today());
     assert_eq!(made.iter().map(|e| (e.key.as_str(), e.day)).collect::<Vec<_>>(), [("refill:p:2030-03-12", day(3, 10))]);
     health_.prescriptions[0].last_refill = Some(day(3, 12));
     let later = at(28, 9, 0);
     let list = List::load(&root).unwrap();
     let still = stocks(&health_, &list, &supplies::latest(&supplies::read_moves(&root, "desk").lines), &later, &tr);
-    let made = errands(&health_, &Extras::default(), &still, &Presets::shipped(), &|key| key == by_stock || key == "refill:p:2030-03-12", later.date());
+    let made = errands(&health_, &Extras::default(), &still, &Presets::shipped(), &recorded([by_stock.as_str(), "refill:p:2030-03-12"]), later.date());
     assert_eq!(made.iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["refill:p:2030-04-11"]);
     // A stock said empty whose take is only guessed still ends today (review of step 3, 7).
     let guessed = health(vec![Medicine { dose: "2 cp".into(), ..corvan.clone() }]);
@@ -1495,15 +1599,15 @@ fn a_stale_last_fetched_date_does_not_silence_the_stock() {
     let rhythm = format!("refill:p:{out_of}");
     // Corvan is counted and ends in three days; lumiel is not counted.
     let stocks_ = [a_stock("corvan", 100, Some(day(3, 13)), "")];
-    let made = |key: &str| key == rhythm;
+    let made = recorded([&rhythm]);
     let got: Vec<String> = errands(&health_, &Extras::default(), &stocks_, &Presets::shipped(), &made, today()).into_iter().map(|e| e.key).collect();
     assert!(got.contains(&"stock:corvan:100".to_string()), "{got:?}");
     // Its errand still to be made (never recorded), or its day still to come: the rhythm speaks for the prescription, as before.
-    let fresh: Vec<String> = errands(&health_, &Extras::default(), &stocks_, &Presets::shipped(), &|_| false, today()).into_iter().map(|e| e.key).collect();
+    let fresh: Vec<String> = errands(&health_, &Extras::default(), &stocks_, &Presets::shipped(), &nothing(), today()).into_iter().map(|e| e.key).collect();
     assert_eq!(fresh, [rhythm.clone()]);
     let mut soon = health_.clone();
     soon.prescriptions[0].last_refill = Some(day(2, 12));
-    let coming: Vec<String> = errands(&soon, &Extras::default(), &stocks_, &Presets::shipped(), &|key| key.starts_with("refill:"), today()).into_iter().map(|e| e.key).collect();
+    let coming: Vec<String> = errands(&soon, &Extras::default(), &stocks_, &Presets::shipped(), &recorded(["refill:p:2030-03-14"]), today()).into_iter().map(|e| e.key).collect();
     assert_eq!(coming, ["refill:p:2030-03-14".to_string()], "the rhythm's day is the 12th, before the stock ends: it still speaks");
 }
 
@@ -1523,25 +1627,25 @@ fn once_per_count_or_arrival() {
     // Counted again at five tablets on the 10th: five days left, the pharmacy, its usual three boxes in the note.
     recount(&root, "desk", &supply, 0, q("5"), stamp(10, 8, 30)).unwrap();
     let now = at(10, 9, 0);
-    let made = errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date());
+    let made = errands(&health_, &extras, &read(&now), &presets, &recorded(done.iter()), now.date());
     let first = format!("stock:{}:{}", supply.id, stamp(10, 8, 30));
     assert_eq!(made.iter().map(|e| (e.key.clone(), e.note.clone())).collect::<Vec<_>>(), [(first.clone(), "3 boxes".to_string())]);
     // Its task made: nothing more for that count, the next day either.
     done.insert(first.clone());
-    assert!(errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date()).is_empty());
-    assert!(errands(&health_, &extras, &read(&at(11, 9, 0)), &presets, &|key| done.contains(key), day(3, 11)).is_empty());
+    assert!(errands(&health_, &extras, &read(&now), &presets, &recorded(done.iter()), now.date()).is_empty());
+    assert!(errands(&health_, &extras, &read(&at(11, 9, 0)), &presets, &recorded(done.iter()), day(3, 11)).is_empty());
     // A started box arrives on the 11th, one tablet left in it: still low, and a new arrival is a new turn.
     let list = List::load(&root).unwrap();
     receive(&root, "desk", list.get(&supply.id).unwrap(), &BoxIn { serial: "71203984519999".into(), left: Some(q("1")), ..BoxIn::default() }, stamp(11, 10, 0)).unwrap();
     let now = at(11, 10, 5);
-    let made = errands(&health_, &extras, &read(&now), &presets, &|key| done.contains(key), now.date());
+    let made = errands(&health_, &extras, &read(&now), &presets, &recorded(done.iter()), now.date());
     assert_eq!(made.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), [format!("stock:{}:{}", supply.id, stamp(11, 10, 0))]);
     // Three full boxes arrive: nothing to buy, and receiving them ticks no errand (`errands` writes nothing).
     for serial in ["71203984510001", "71203984510002", "71203984510003"] {
         let list = List::load(&root).unwrap();
         receive(&root, "desk", list.get(&supply.id).unwrap(), &BoxIn { serial: serial.into(), ..BoxIn::default() }, stamp(11, 11, 0)).unwrap();
     }
-    assert!(errands(&health_, &extras, &read(&at(11, 11, 5)), &presets, &|key| done.contains(key), day(3, 11)).is_empty());
+    assert!(errands(&health_, &extras, &read(&at(11, 11, 5)), &presets, &recorded(done.iter()), day(3, 11)).is_empty());
 }
 
 /// A device on an older Sioul (0.7.1) knows no stock and makes the pharmacy
@@ -1556,17 +1660,50 @@ fn an_older_device_s_errand_by_date_and_the_one_by_stock_are_one_visit() {
     let low = [a_stock("corvan", 100, Some(day(3, 14)), "1 box")];
     let older = "refill:p:2030-03-15";
     // Made nowhere yet: the one by stock, which records the older device's key with its own.
-    let made = errands(&health_, &extras, &low, &presets, &|_| false, today());
+    let made = errands(&health_, &extras, &low, &presets, &nothing(), today());
     assert_eq!(made.iter().map(|e| (e.key.as_str(), e.also.clone())).collect::<Vec<_>>(), [("stock:corvan:100", vec![older.to_string()])]);
     // Made by the older device already: none by stock while that day is not past.
-    assert!(errands(&health_, &extras, &low, &presets, &|key| key == older, today()).is_empty());
-    assert!(errands(&health_, &extras, &low, &presets, &|key| key == older, day(3, 15)).is_empty());
+    assert!(errands(&health_, &extras, &low, &presets, &recorded([older]), today()).is_empty());
+    assert!(errands(&health_, &extras, &low, &presets, &recorded([older]), day(3, 15)).is_empty());
     // Its day past and the stock still low: the errand by stock is made, with nothing else recorded.
-    let late = errands(&health_, &extras, &low, &presets, &|key| key == older, day(3, 16));
+    let late = errands(&health_, &extras, &low, &presets, &recorded([older]), day(3, 16));
     assert_eq!(late.iter().map(|e| (e.key.as_str(), e.also.len())).collect::<Vec<_>>(), [("stock:corvan:100", 0)]);
     // A prescription with no rhythm said: nothing of an older device's to record.
     health_.prescriptions[0] = prescription("p", None, None);
-    assert_eq!(errands(&health_, &extras, &low, &presets, &|_| false, today())[0].also.len(), 0);
+    assert_eq!(errands(&health_, &extras, &low, &presets, &nothing(), today())[0].also.len(), 0);
+}
+
+/// The older device's key, recorded beside an errand by stock, silences no
+/// other stock of the prescription; and it is recorded only near its day.
+#[test]
+fn an_errand_by_stock_silences_no_other_of_its_prescription() {
+    let mut health_ = health(vec![prescribed("corvan", "p"), prescribed("lumiel", "p")]);
+    let (presets, extras) = (Presets::shipped(), Extras::default());
+    let keys = |made: &[Errand]| made.iter().map(|e| (e.key.clone(), e.also.clone())).collect::<Vec<_>>();
+    let mut record = nothing();
+    let mut make = |health: &Health, stocks: &[StockOf], day: Date| {
+        let made = errands(health, &extras, stocks, &presets, &record, day);
+        for errand in &made {
+            for key in errand.also.iter().chain([&errand.key]) {
+                record.insert(key.clone(), format!("task {}", errand.key));
+            }
+        }
+        keys(&made)
+    };
+    // Its day is 26 days off: another visit, its key not recorded. The other medicine, low a week later, has its own.
+    health_.prescriptions.push(prescription("p", None, Some((30, day(3, 1)))));
+    let first = [a_stock("corvan", 100, Some(day(3, 12)), ""), a_stock("lumiel", 200, Some(day(3, 20)), "")];
+    assert_eq!(make(&health_, &first, day(3, 5)), [("stock:corvan:100".to_string(), vec![])]);
+    assert_eq!(make(&health_, &first, day(3, 13)), [("stock:lumiel:200".to_string(), vec![])]);
+    // Near its day: recorded with the first, and the second still has its own.
+    let near = [a_stock("corvan", 101, Some(day(3, 29)), ""), a_stock("lumiel", 201, Some(day(4, 1)), "")];
+    let older = "refill:p:2030-03-31".to_string();
+    assert_eq!(make(&health_, &near, day(3, 23)), [("stock:corvan:101".to_string(), vec![older.clone()])]);
+    assert_eq!(make(&health_, &near, day(3, 26)), [("stock:lumiel:201".to_string(), vec![older.clone()])]);
+    // Made by the older device: a stock that ends before that errand says to go has its own all the same.
+    let there = recorded([&older]);
+    let ending = [a_stock("corvan", 102, Some(day(3, 28)), ""), a_stock("lumiel", 202, Some(day(3, 30)), "")];
+    assert_eq!(keys(&errands(&health_, &extras, &ending, &presets, &there, day(3, 24))), [("stock:corvan:102".to_string(), vec![older])]);
 }
 
 #[test]
@@ -1575,16 +1712,16 @@ fn several_medicines_of_one_prescription_make_one_errand() {
     health_.prescriptions.push(prescription("p", None, None));
     let (extras, presets) = (Extras::default(), Presets::shipped());
     let low = [a_stock("lumiel", 200, Some(day(3, 16)), "2 boxes"), a_stock("corvan", 100, Some(day(3, 14)), ""), a_stock("osteva", 300, Some(day(5, 1)), "")];
-    let made = errands(&health_, &extras, &low, &presets, &|_| false, today());
+    let made = errands(&health_, &extras, &low, &presets, &nothing(), today());
     assert_eq!(made.len(), 1, "one visit to the pharmacy");
     assert_eq!((made[0].key.as_str(), made[0].also.clone(), made[0].day), ("stock:corvan:100", vec!["stock:lumiel:200".to_string()], day(3, 7)));
     assert_eq!((made[0].title.as_str(), made[0].note.as_str()), ("Dr Example, p", "corvan\nlumiel · 2 boxes"), "titled by the prescription, each medicine a line");
     // Made, its other key recorded with it: nothing again.
     let done = ["stock:corvan:100", "stock:lumiel:200"];
-    assert!(errands(&health_, &extras, &low, &presets, &|key| done.contains(&key), today()).is_empty());
+    assert!(errands(&health_, &extras, &low, &presets, &recorded(done), today()).is_empty());
     // One that runs low after the task was made is an errand of its own.
     let later = [low[0].clone(), low[1].clone(), a_stock("osteva", 300, Some(day(3, 17)), "")];
-    let made = errands(&health_, &extras, &later, &presets, &|key| done.contains(&key), today());
+    let made = errands(&health_, &extras, &later, &presets, &recorded(done), today());
     assert_eq!(made.iter().map(|e| (e.key.as_str(), e.note.as_str(), e.also.len())).collect::<Vec<_>>(), [("stock:osteva:300", "osteva", 0)]);
 }
 
@@ -1596,7 +1733,7 @@ fn each_preset_off_makes_nothing() {
     health_.prescriptions.extend([prescription("p", Some(day(3, 20)), None), prescription("q", None, Some((30, day(2, 10)))), prescription("r", None, None), prescription("s", Some(day(3, 12)), None)]);
     let low = [a_stock("lumiel", 1, Some(day(3, 14)), ""), a_stock("osteva", 2, Some(day(3, 15)), ""), a_stock("magnelia", 3, Some(day(3, 13)), "")];
     let extras = Extras::default();
-    let keys = |presets: &Presets| -> BTreeSet<String> { errands(&health_, &extras, &low, presets, &|_| false, today()).into_iter().map(|e| e.key).collect() };
+    let keys = |presets: &Presets| -> BTreeSet<String> { errands(&health_, &extras, &low, presets, &nothing(), today()).into_iter().map(|e| e.key).collect() };
     let all = keys(&Presets::shipped());
     let expected: BTreeSet<String> = ["renew:p:2030-03-20", "refill:q:2030-03-12", "stock:lumiel:1", "renew:s:2030-03-12", "stock:magnelia:3"].into_iter().map(String::from).collect();
     assert_eq!(all, expected);

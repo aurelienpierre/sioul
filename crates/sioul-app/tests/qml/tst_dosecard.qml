@@ -224,6 +224,10 @@ Item {
             compare([root.find(card, "doseMeal").visible, root.find(card, "doseMeal").text], [true, "30 min before breakfast"])
             compare([root.find(card, "doseRemindedAt").visible, root.find(card, "doseRemindedAt").text], [true, "dose-repeat-first:08:00"])
             compare([root.find(card, "doseLeft").visible, root.find(card, "doseLeft").text], [true, "dose-card-left:41 tablets"])
+            // A stock reckoned at nothing: to count again, no amount.
+            mock.doseCards = root.day([root.row("thyro@1", { meal: "30 min before breakfast", reminded_at: "08:00", recount: true })])
+            tryVerify(() => root.find(card, "doseLeft") !== null && root.find(card, "doseLeft").text === "dose-card-recount")
+            verify(root.find(card, "doseLeft").visible)
             verify(root.find(card, "doseAmount").y < root.find(card, "doseMeal").y && root.find(card, "doseMeal").y < root.find(card, "doseTake").parent.y, "under its amount, above its button")
             compare(root.all(card, k => typeof k.clicked === "function" && k.visible === true && String(k.objectName).indexOf("dose") === 0).map(k => k.objectName).join(" "), "doseTake", "no new button")
             // Taken: no reminder said any more; its meal and its stock stay.

@@ -376,6 +376,9 @@ fn boxes_recorded_before_a_failure_are_said() {
     assert_eq!(each_box(2, || Ok(()), thirty), (2, Qty::whole(60), None));
     let said = boxes_partly(3, 6, "90 tablets", "The disk is full.");
     assert!(said.starts_with("3 of 6 boxes were recorded (90 tablets)") && said.contains("The disk is full.") && said.contains("3 left to record"), "{said}");
+    // The last box is in, what was said of it is not: none is left to record.
+    let said = boxes_partly(6, 6, "180 tablets", "No.");
+    assert!(said.starts_with("All 6 boxes were recorded (180 tablets)") && !said.contains("next") && !said.contains("left to record"), "{said}");
 }
 
 /// `get_supply` on a medicine's boxes gives what came in and what was

@@ -200,11 +200,11 @@ fn a_repeat_says_when_it_was_first_reminded() {
 }
 
 #[test]
-fn a_take_its_meal_moved_later_keeps_its_repeats() {
+fn a_take_its_meal_moved_later_waits_for_its_new_time() {
     use crate::dosemeals::laid_around;
     use crate::medicine_extras::TakeEdit;
     use crate::needs::{ChainRules, Days, Needs};
-    // Reminded at 12:30 with lunch; at 12:40 lunch is moved to 13:15: the dose is open, its repeats go on from 12:30.
+    // Reminded at 12:30 with lunch; at 12:40 lunch is moved to 13:15: the dose is open, and asked for again at 13:15, never before.
     let needs = Needs { meals_on: true, ..Needs::default() };
     let thyrolan = medicine("thyrolan", "1 tablet", &["12:00"]);
     let mut extras = Extras::default();
@@ -217,13 +217,18 @@ fn a_take_its_meal_moved_later_keeps_its_repeats() {
     let mut state = HealthState::default();
     state.reminded.insert(key.clone(), stamp(12, 12, 30));
     let look = of_key(&key, &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap();
-    assert_eq!((look.first, look.every, look.decision), (Some(stamp(12, 12, 30)), 15, Decision::Repeat));
+    assert_eq!((look.first, look.every, look.decision), (Some(stamp(12, 12, 30)), 15, Decision::Wait(stamp(12, 13, 15))));
     // The list a phone keeps its alarms by: the dose, now due at 13:15, is in the one that
     // takes doses due later, with `of_key`'s own decision, and not in the minute's list.
     let records = DoseRecords::default();
     let open_ones = reminded_open_around(&health, &state, &records, None, &Repeats::default(), &now);
-    assert_eq!(open_ones.iter().map(|l| (l.dose.key.as_str(), l.dose.at.timestamp().as_second(), l.decision)).collect::<Vec<_>>(), [(key.as_str(), stamp(12, 13, 15), Decision::Repeat)]);
+    assert_eq!(open_ones.iter().map(|l| (l.dose.key.as_str(), l.dose.at.timestamp().as_second(), l.decision)).collect::<Vec<_>>(), [(key.as_str(), stamp(12, 13, 15), Decision::Wait(stamp(12, 13, 15)))]);
     assert!(reminded_around(&health, &state, &records, None, &Repeats::default(), &now).is_empty(), "due later: not in the minute's list");
+    // At its new time it is due, on both lists, and rings once.
+    let then = at(12, 13, 15);
+    for looks in [reminded_open_around(&health, &state, &records, None, &Repeats::default(), &then), reminded_around(&health, &state, &records, None, &Repeats::default(), &then)] {
+        assert_eq!(looks.iter().map(|l| l.decision).collect::<Vec<_>>(), [Decision::Repeat]);
+    }
     // A dose not reminded is in neither, due or not; one that fell due is in both.
     let mut two = health.clone();
     two.medicines.push(medicine("corvan", "1 tablet", &["12:10", "20:00"]));
@@ -235,12 +240,29 @@ fn a_take_its_meal_moved_later_keeps_its_repeats() {
     assert_eq!(keys(reminded_around(&two, &both, &records, None, &Repeats::default(), &now)), ["corvan"]);
 }
 
+/// Reminded, then its time moved an hour and a half later: every moment before it waits for it.
+#[test]
+fn a_dose_moved_later_is_listed_at_its_new_time() {
+    let due = DUE + 90 * MIN;
+    for (last_here, now) in [(0, DUE + MIN), (0, DUE + 15 * MIN), (DUE + 15 * MIN, DUE + 16 * MIN), (0, due - 1)] {
+        let decision = decide(Some(DUE), 15, last_here, due, None, false, true, now);
+        assert_eq!(decision, Decision::Wait(due), "{now}");
+        assert_eq!(listed_at(decision, Some(DUE), 15, due, now), Some(due));
+    }
+    // Between two repeats: the repeat passed is due at the new time, and listed there while not tried.
+    let due = DUE + 20 * MIN;
+    let decision = decide(Some(DUE), 15, 0, due, None, false, true, due + MIN);
+    assert_eq!((decision, listed_at(decision, Some(DUE), 15, due, due + MIN)), (Decision::Repeat, Some(due)));
+    // The new time before the next repeat: that repeat.
+    assert_eq!(decide(Some(DUE), 15, 0, DUE + 5 * MIN, None, false, true, DUE + MIN), Decision::Wait(DUE + 15 * MIN));
+}
+
 /// A repeat due now and not tried yet is listed at its own time, so that an alarm armed for it and
 /// delivered late is kept, not moved to the repeat after it at every hand; one waited for is listed
 /// at its time to come; one over, not at all.
 #[test]
 fn a_repeat_due_and_not_tried_is_listed_at_its_own_time() {
-    let list = |every: u32, last_here: i64, now: i64| listed_at(decide(Some(DUE), every, last_here, DUE, None, false, true, now), Some(DUE), every, now);
+    let list = |every: u32, last_here: i64, now: i64| listed_at(decide(Some(DUE), every, last_here, DUE, None, false, true, now), Some(DUE), every, DUE, now);
     let shown = DUE + 15 * MIN + 5;
     assert_eq!(list(15, shown, DUE + 26 * MIN), Some(DUE + 30 * MIN), "waited for");
     for late in [31, 35, 44] {
@@ -248,6 +270,28 @@ fn a_repeat_due_and_not_tried_is_listed_at_its_own_time() {
     }
     assert_eq!(list(15, DUE + 31 * MIN, DUE + 32 * MIN), Some(DUE + 45 * MIN), "tried: the one after");
     assert_eq!(list(30, 0, DUE + 59 * MIN), Some(DUE + 30 * MIN), "never more than the phone's half hour past");
-    assert_eq!(listed_at(Decision::Over(Stop::NextDose), Some(DUE), 15, DUE + 31 * MIN), None);
-    assert_eq!(listed_at(Decision::Wait(DUE - 60), Some(DUE), 15, DUE), None, "never a wait already past");
+    assert_eq!(listed_at(Decision::Over(Stop::NextDose), Some(DUE), 15, DUE, DUE + 31 * MIN), None);
+    assert_eq!(listed_at(Decision::Wait(DUE - 60), Some(DUE), 15, DUE, DUE), None, "never a wait already past");
+}
+
+/// The file that cannot be written (its folder is a file): the slot tried is remembered by the
+/// process all the same, and tried once; written again, the file has it.
+#[test]
+fn a_repeat_that_could_not_be_noted_is_not_tried_again() {
+    let dir = std::env::temp_dir().join(format!("sioul-repeats-unwritten-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("state").join(FILE);
+    std::fs::write(dir.join("state"), "").unwrap();
+    let now = DUE + 16 * MIN;
+    let ask = |now: i64| decide(Some(DUE), 15, Repeats::load(&path).last("corvan@1"), DUE, None, false, true, now);
+    assert_eq!(ask(now), Decision::Repeat);
+    assert!(Repeats::note(&path, "corvan@1", now).is_err());
+    assert_eq!(ask(now + MIN), Decision::Wait(DUE + 30 * MIN));
+    assert_eq!(ask(DUE + 31 * MIN), Decision::Repeat, "the slot after it is its own");
+    std::fs::remove_file(dir.join("state")).unwrap();
+    Repeats::note(&path, "lumiel@1", now + 2 * MIN).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("corvan@1") && text.contains("lumiel@1"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

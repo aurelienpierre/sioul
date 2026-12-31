@@ -1153,10 +1153,11 @@ pub struct Plan {
     pub medicine: String,
     /// How its doses left its stock then: "due", "taken", "off".
     pub counts: String,
-    /// The change at `since` gave the day another number of takes: a line
-    /// of that day written before it stays its own dose's, never passed to
+    /// When a change last gave the day another number of takes (Unix
+    /// seconds), at `since` or before it; 0: none known. A line of that day
+    /// whose dose fell due before it stays its own dose's, never passed to
     /// the take that has its rank now.
-    pub renumbered: bool,
+    pub renumbered: i64,
     /// The device whose file it was read from (not written).
     pub device: String,
 }
@@ -1226,7 +1227,12 @@ pub fn read_moves(root: &Path, device: &str) -> Moves {
                     since: plan.get("since").and_then(toml::Value::as_integer).unwrap_or(0),
                     medicine: plan.get("medicine").and_then(toml::Value::as_str).unwrap_or("").to_string(),
                     counts: text("counts"),
-                    renumbered: plan.get("renumbered").and_then(toml::Value::as_bool).unwrap_or(false),
+                    // `true`, as first written: at `since`.
+                    renumbered: match plan.get("renumbered") {
+                        Some(toml::Value::Integer(at)) => *at,
+                        Some(toml::Value::Boolean(true)) => plan.get("since").and_then(toml::Value::as_integer).unwrap_or(0),
+                        _ => 0,
+                    },
                     device: from.clone(),
                 });
             }
@@ -1380,8 +1386,8 @@ pub fn note_plan(root: &Path, device: &str, plan: &Plan) -> Result<(), String> {
         if !plan.counts.is_empty() {
             table.insert("counts", toml_edit::value(plan.counts.as_str()));
         }
-        if plan.renumbered {
-            table.insert("renumbered", toml_edit::value(true));
+        if plan.renumbered > 0 {
+            table.insert("renumbered", toml_edit::value(plan.renumbered));
         }
         list.push(table);
         write_whole(&file, &doc.to_string())?;
@@ -1452,7 +1458,7 @@ pub fn stock_of(lines: &[&Move]) -> Qty {
 /// stock reckoned below nothing forgives the doses the plan alone took out
 /// past the last unit (never marked taken: they had nothing to take, and
 /// are not owed by the next box); a dose marked taken past the last unit
-/// stays owed (`below_forgiven`). What its items' total is (`lots`), and
+/// or used by a task stays owed (`below_forgiven`). What its items' total is (`lots`), and
 /// what `standing` says.
 pub fn stock_of_followed(lines: &[&Move]) -> Qty {
     let count = lines.iter().rposition(|m| m.kind == Kind::Count);
@@ -1470,7 +1476,7 @@ pub fn stock_of_followed(lines: &[&Move]) -> Qty {
             }
             Kind::Used => {
                 stock = stock - line.quantity;
-                if line.said != "taken" {
+                if by_plan_alone(line) {
                     forgiven = forgiven + below_nothing(stock, line.quantity);
                 }
             }
@@ -1478,6 +1484,13 @@ pub fn stock_of_followed(lines: &[&Move]) -> Qty {
         }
     }
     stock
+}
+
+/// Whether a use was taken out by a medicine's plan alone: a dose that fell
+/// due and was never marked taken. A dose marked taken is a fact, and so is
+/// a use that is no dose's (a task's, a hand's).
+fn by_plan_alone(line: &Move) -> bool {
+    !line.dose.is_empty() && line.said != "taken"
 }
 
 /// How much of a use of `used` fell below nothing, the stock being `after` it.
@@ -1699,7 +1712,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                     }
                     None => take(&mut lots, line.quantity, day_of(when).as_deref()),
                 }
-                if line.said != "taken" {
+                if by_plan_alone(line) {
                     forgiven = forgiven + below_nothing(lots.iter().map(|l| l.quantity).sum::<Qty>(), line.quantity);
                 }
             }
@@ -1833,15 +1846,37 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
 
 /// A new item of `supply` come in: `quantity` received as it (its line's
 /// item, a new id), and what is known of it written when anything is.
-/// Returns its id.
+/// Returns its id. When its line cannot be written, what was known of it is
+/// taken out again: an item with no line would count nothing, and its serial
+/// would refuse the same box the next time.
 pub fn add_item(root: &Path, device: &str, supply: &str, item: &ItemChange, quantity: Qty, now: i64) -> Result<String, Refused> {
     let id = crate::ids::new();
     if !item.is_empty() {
         change_item(root, supply, &id, item)?;
     }
     let line = Move { item: id.clone(), ..by_hand(supply, Kind::Received, quantity, now) };
-    record(root, device, &[line], &[]).map_err(|e| Refused::new("supplies-unreadable", e))?;
+    if let Err(why) = record(root, device, &[line], &[]) {
+        if !item.is_empty()
+            && let Err(kept) = drop_item(root, supply, &id)
+        {
+            eprintln!("sioul: a box whose movement was not written stays in the list: {}", kept.word);
+        }
+        return Err(Refused::new("supplies-unreadable", why));
+    }
     Ok(id)
+}
+
+/// The item `id` of `supply` taken out of the list, the rest as it was; not there: nothing done.
+fn drop_item(root: &Path, supply: &str, id: &str) -> Result<(), Refused> {
+    edit_list(&file_in(root), |doc| {
+        let table = supply_table(doc, supply)?;
+        let Some(items) = table.get_mut("item").and_then(Node::as_array_of_tables_mut) else { return Ok(()) };
+        items.retain(|t| t.get("id").and_then(Node::as_str) != Some(id));
+        if items.is_empty() {
+            table.remove("item");
+        }
+        Ok(())
+    })
 }
 
 /// An item counted again: there are `quantity` in it now. Written as a count
