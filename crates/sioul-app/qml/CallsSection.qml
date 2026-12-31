@@ -41,6 +41,8 @@ ColumnLayout {
     // The voicemail being played: its line's first notice, and its sound's address.
     property string playing: ""
     property string playingUrl: ""
+    // What its « Call back when it is open » is answered by (`thingWritten`).
+    readonly property string whenOpen: "calls-when-open"
     // Lines whose "Why?" is open, by their first notice.
     property var whyShown: ({})
     readonly property bool onPhone: section.shown.phone === true
@@ -139,6 +141,9 @@ ColumnLayout {
             more.push({ id: "card", text: section.sioul.text("calls-open-card"), icon: "call-start" })
         if (line.dial !== "" && section.canText && section.canCall)
             more.push({ id: "call", text: section.callWord(line), icon: "call-start" })
+        // An office's number while it does not answer (`offices::closed_now`): its call waits for its hours.
+        if ((line.closed || "") !== "")
+            more.push({ id: "when-open", text: section.sioul.text("calls-back-when-open"), icon: "chronometer" })
         if (line.message && line.message.sound !== null && line.message.sound !== undefined)
             more.push({ id: "listen", text: section.sioul.text("calls-listen"), icon: "media-playback-start" })
         if (line.dial !== "" && !line.known)
@@ -170,6 +175,8 @@ ColumnLayout {
                     section.playing = key
                 }
             })
+        } else if (id === "when-open") {
+            section.sioul.hoursAct(section.whenOpen, "call-when-open", JSON.stringify({ key: line.card }))
         } else if (id === "contact") {
             // Android's own form on a phone; Sioul's in Contacts on a computer.
             if (section.onPhone)
@@ -205,6 +212,11 @@ ColumnLayout {
 
         function onPorchChanged() {
             section.reload()
+        }
+        // « Call back when it is open »: what was made is said in the status line, and what was not.
+        function onThingWritten(token, answer) {
+            if (token === section.whenOpen && (JSON.parse(answer).error || "") !== "")
+                section.sioul.status = JSON.parse(answer).error
         }
         function onAnswered(key, answer) {
             if (key === "calls-view ")
@@ -262,6 +274,17 @@ ColumnLayout {
                 visible: (line.modelData.again || "") !== ""
                 Layout.fillWidth: true
                 text: line.modelData.again || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: section.theme.muted
+            }
+            // An office that does not answer now, and when it does.
+            Label {
+                objectName: "callClosed"
+                visible: (line.modelData.closed || "") !== ""
+                Layout.fillWidth: true
+                text: line.modelData.closed || ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font.pixelSize: 13

@@ -118,7 +118,7 @@ fn choices(contact: &Contact) -> Vec<FoundView> {
 }
 
 /// The public holidays around now, as the tasks read them (`quiet::Situation::now`).
-fn holidays_now(now: &jiff::Zoned) -> std::collections::BTreeSet<jiff::civil::Date> {
+pub(crate) fn holidays_now(now: &jiff::Zoned) -> std::collections::BTreeSet<jiff::civil::Date> {
     let from = now.date().yesterday().unwrap_or(now.date());
     let until = now.date().checked_add(jiff::Span::new().days(20)).unwrap_or(now.date());
     opening::public_holidays(&load_config(), now.time_zone(), from, until)
@@ -408,7 +408,8 @@ fn saved(shared: &Shared, key: &str, typed: &str) -> Result<Written, String> {
 pub(crate) const MARKED: &str = "office";
 
 /// An act of an office's hours on its card (`hours_act`), on the forms' thread, never the
-/// window's: "mark" {key} (`mark_office`), "call-back" {key} (`call_back`), "pick" {key, found}
+/// window's: "mark" {key} (`mark_office`), "call-back" {key} (`call_back`),
+/// "call-when-open" {key} (`call_when_open`), "pick" {key, found}
 /// (`pick`, `found` one office as the lookup gave it), "add" {key, what, value} (`add_to_card`).
 /// Its answer: what the act gives, with {kind "hours", act, key}.
 pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
@@ -418,6 +419,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) ->
     let answer = match act {
         "mark" => mark_office(qt, shared, &key),
         "call-back" => call_back(qt, shared, &key),
+        "call-when-open" => call_when_open(qt, shared, &key),
         "pick" => pick(qt, shared, &key, &asked["found"].to_string()),
         "add" => add_to_card(qt, shared, &key, &text("what"), &text("value")),
         // The hours typed in its form (OpeningHoursForm.qml), as `typed` {open, phone, note, holidays_open}.
@@ -514,6 +516,37 @@ pub(crate) fn call_back(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> Strin
         }
         Err(e) => fail(e),
     }
+}
+
+/// What a call's row on the Porch says of an office that does not answer now ("Closed: opens
+/// Monday at 9:00"), by its card's key; None while it answers, and for a card whose hours say nothing.
+pub(crate) fn closed_now(key: &str, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> Option<String> {
+    let (_, contact) = card(key)?;
+    let followed = opening::Followed::of_phone(&contact.hours)?;
+    if followed.open_until(holidays, now).is_some() {
+        return None;
+    }
+    Some(opening::now_line(&followed, holidays, now, None, tr())).filter(|line| !line.is_empty())
+}
+
+/// "Call back when it is open" on a call's row of the Porch: the call that waits for this card
+/// already (the rules make one of a missed call) comes forward when it answers, else the task
+/// "Call back…" makes (`call_back`).
+fn call_when_open(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> String {
+    let fail = |e: String| serde_json::json!({ "error": e }).to_string();
+    let Some((_, contact)) = card(key) else { return fail(tr().text("contact-gone", None)) };
+    let uri = sioul_core::links::contact_uri(contact.uid.trim());
+    let zone = sioul_core::zone::current();
+    let waits = sioul_core::tasks::all(&zone).into_iter().find(|t| t.kind == "call" && t.status.is_open() && !t.read_only && t.contacts.iter().any(|c| c.uri == uri));
+    let Some(task) = waits else { return call_back(qt, shared, key) };
+    if !task.office_hours {
+        let edit = sioul_core::tasks::TaskEdit { office_hours: true, ..sioul_core::tasks::TaskEdit::of(&task) };
+        if let Err(e) = crate::work::change_task(qt, shared, &task.uid, |text| sioul_core::tasks::apply(text, &edit, &zone, &sioul_core::zone::now())) {
+            return fail(e);
+        }
+    }
+    tell(qt, shared, say("hours-call-back-waits", &[("title", task.title.clone())]));
+    serde_json::json!({ "uid": task.uid }).to_string()
 }
 
 /// What a lookup answers the window (`hours_found`): the offices found,

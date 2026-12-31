@@ -655,6 +655,12 @@ fn contact_of(senders: &Senders, key: &str, hidden: bool) -> Option<sioul_core::
     (!card.uid.trim().is_empty()).then(|| sioul_core::tasks::ContactRef { name: card.name.clone(), uri: sioul_core::links::contact_uri(card.uid.trim()) })
 }
 
+/// The file of the first card that holds a number (`contacts::Contact::key`).
+fn card_key(senders: &Senders, key: &str) -> Option<String> {
+    let number = sioul_core::porch::number_key(key, senders.region())?;
+    senders.contacts.cards_of_number(&number).first().and_then(|&i| senders.contacts.card(i)).map(|card| card.key.clone())
+}
+
 /// This phone's new calls (`fresh`, oldest first) given to the rules about
 /// calls (`sioul_core::wiring::call`: the presets "missed-call-task" and
 /// "call-closes-task" of the Rules page, and your own rules
@@ -1060,7 +1066,21 @@ pub(crate) fn view(hours: &crate::hours::Hours) -> String {
     let mut said = rules::lines(&held, &seen, &messages, &lister);
     said.extend(rules::history_lines(&calls, rules::threshold(&config), &lister));
     said.sort_by_key(|line| line.at);
-    let lines: Vec<serde_json::Value> = said.into_iter().map(|line| row_of(line, &notice_of)).collect();
+    let mut holidays = None;
+    let lines: Vec<serde_json::Value> = said
+        .into_iter()
+        .map(|line| {
+            // An office that does not answer now: said before it is called back for nothing.
+            let card = (line.known && !line.dial.is_empty()).then(|| card_key(&senders, &line.dial)).flatten();
+            let closed = card.and_then(|key| crate::offices::closed_now(&key, holidays.get_or_insert_with(|| crate::offices::holidays_now(&now)), &now).map(|said| (key, said)));
+            let mut row = row_of(line, &notice_of);
+            if let Some((key, said)) = closed {
+                row["closed"] = json!(said);
+                row["card"] = json!(key);
+            }
+            row
+        })
+        .collect();
     json!({ "lines": lines, "phone": cfg!(target_os = "android"), "links": { "tel": tel, "sms": sms } }).to_string()
 }
 

@@ -1013,6 +1013,13 @@ impl Followed {
         })
     }
 
+    /// The hours the phone is answered by (`CardHours::followed`), as a card gives them; None when
+    /// it says none that count.
+    pub fn of_phone(card: &CardHours) -> Option<Followed> {
+        let (hours, _) = card.followed(true)?;
+        Some(Followed { windows: hours.read().windows, holidays_off: hours.holidays_off(), closed: card.closed_with(hours), whose: Whose::Usual })
+    }
+
     /// Its spans on `date`, a public holiday and a day closed with none.
     pub fn spans_on(&self, holidays: &BTreeSet<Date>, date: Date, zone: &jiff::tz::TimeZone) -> Vec<(Zoned, Zoned)> {
         if self.shut_on(holidays, date) {

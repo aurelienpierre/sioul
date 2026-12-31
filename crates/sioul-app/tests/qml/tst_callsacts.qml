@@ -28,6 +28,7 @@ Item {
 
         signal callsActed(string token, string answer)
         signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
         signal porchChanged()
         property string status: ""
         property var asked: []
@@ -35,6 +36,10 @@ Item {
         property int doors: 0
         function callsAct(token, verb, json) {
             asynchronous.asked = asynchronous.asked.concat([{ token: token, verb: verb, args: JSON.parse(json) }])
+        }
+        property var offices: []
+        function hoursAct(token, act, json) {
+            asynchronous.offices = asynchronous.offices.concat([[token, act, JSON.parse(json).key]])
         }
         function callsAction(verb, json) {
             asynchronous.doors += 1
@@ -56,6 +61,7 @@ Item {
         id: synchronous
 
         signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
         signal porchChanged()
         property string status: ""
         property var doors: []
@@ -151,6 +157,23 @@ Item {
             compare(section.playing, "", "nothing plays before the sound is written out")
             asynchronous.callsActed(asynchronous.asked[0].token, JSON.stringify({ said: "", url: "file:///cache/voicemail.wav", shared: false }))
             compare([section.playing, section.playingUrl], ["call-1", "file:///cache/voicemail.wav"], "played once it is")
+        }
+
+        // An office that does not answer now: said on its row, its call offered for when it does.
+        function test_an_office_closed_is_called_back_when_open() {
+            const line = { ids: ["n1"], notice: { id: "n1", kind: "call", who: "Practice", what: "Missed call", when: "12:30" }, who: "Practice", what: "Missed call", dial: "+33199001234", number: "01 99 00 12 34", known: true, message: null, why: "", again: "", address: "", closed: "Closed: opens at 14:00", card: "/books/a.vcf" }
+            const offered = l => section.moreOf(l).some(m => m.id === "when-open")
+            verify(offered(line))
+            verify(!offered(Object.assign({}, line, { closed: undefined })), "open, or no hours known: nothing to wait for")
+            section.take(JSON.stringify({ lines: [line], phone: false, links: { tel: true, sms: true } }))
+            tryVerify(() => section.rowAt(0) !== null)
+            compare(findChild(section.rowAt(0), "callClosed").text, "Closed: opens at 14:00")
+            section.chosen("when-open", line, "n1")
+            compare(JSON.stringify(asynchronous.offices), JSON.stringify([["calls-when-open", "call-when-open", "/books/a.vcf"]]))
+            asynchronous.thingWritten("another", JSON.stringify({ error: "not this one" }))
+            compare(asynchronous.status, "")
+            asynchronous.thingWritten("calls-when-open", JSON.stringify({ error: "task-no-list-yet" }))
+            compare(asynchronous.status, "task-no-list-yet", "not made: why")
         }
 
         function test_a_number_blocked_reads_the_list_again_after_it() {

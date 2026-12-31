@@ -12200,6 +12200,8 @@ hours-saved-ticked = { $count ->
    *[other] Opening hours kept on the card. Its { $count } calls and outings now follow them.
 }
 hours-saved-same = The card says these hours already: nothing changed.
+calls-back-when-open = Call back when it is open
+hours-call-back-waits = “{ $title }” comes forward when the office answers.
 hours-call-back-made-plain = Task made: { $title }.
 hours-mark-office = This is an office, a shop or a practice
 hours-mark-why = Sioul looks hours up only for an office, a shop or a practice: a person's name is never sent anywhere.

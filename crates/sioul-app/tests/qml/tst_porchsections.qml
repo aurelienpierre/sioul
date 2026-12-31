@@ -165,6 +165,7 @@ Item {
         }
         // Answers made off the window's thread (`ask`, `answered`): given at once here.
         signal answered(string key, string answer)
+        signal thingWritten(string token, string json)
         // As Rust's `ask_said`: the answer said again a moment later, even when unchanged.
         function askSaid(kind, json) {
             const answer = mock.ask(kind, json)
