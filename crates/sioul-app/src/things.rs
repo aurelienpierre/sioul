@@ -1138,6 +1138,17 @@ pub(crate) fn base(sheet: &Sheet, now: &Value, fill: &Value) -> Value {
     record
 }
 
+/// A phone's new bookmark: a web address alone. No page is captured on a phone, and what its file
+/// chooser gives is not a path the store can read: neither is asked there.
+fn address_alone(table: &mut Value, record: &mut Value) {
+    if let Some(spots) = table["spots"].as_array_mut() {
+        spots.retain(|spot| !matches!(spot["field"].as_str().unwrap_or_default(), "file" | "capture"));
+    }
+    if let Some(fields) = record.as_object_mut() {
+        fields.remove("capture");
+    }
+}
+
 /// A new thing's card, by {kind, fill}: its record from `base` (its presets, a project's
 /// domain and switch for agents, what it was made from), and what came from now (`now`),
 /// which its make sends back. Made off the window's thread (`ask("new-thing")`).
@@ -1148,9 +1159,13 @@ pub(crate) fn new_card(shared: &Shared, asked: &str) -> String {
         // A new contact's book: the one Sioul chooses first (`pim::new_contact_book`), shown on
         // its pill and made there unless changed (card-unity step 13e).
         let now = if kind == "contact" { json!({ "book": crate::pim::new_contact_book(shared) }) } else { now_presets(kind) };
-        let record = base(sheet, &now, &asked["fill"]);
+        let mut record = base(sheet, &now, &asked["fill"]);
         let options = options(shared, sheet, &record);
-        json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "now": now, "options": options, "making": true })
+        let mut table = sheet.view(tr(), true);
+        if kind == "bookmark" && crate::work::ON_A_PHONE {
+            address_alone(&mut table, &mut record);
+        }
+        json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": table, "shown": shown(sheet, &record, &options), "record": record, "now": now, "options": options, "making": true })
     });
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "problem": problem })).to_string()
 }
@@ -2816,6 +2831,19 @@ mod tests {
         let take = include_str!("sites.rs").split("pub(crate) fn card_take(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(!take.contains("forget_line"), "never forgotten at Delete: {take}");
         assert!(later_of("project", "p1", &json!({})).is_none(), "a project's removal is whole at once");
+    }
+
+    /// A phone's new bookmark asks its address, its folder, its categories: no file, no capture.
+    #[test]
+    fn a_phone_s_new_bookmark_is_an_address_alone() {
+        let sheet = sheets::sheet("bookmark").unwrap();
+        let (mut table, mut record) = (sheet.view(tr(), true), base(sheet, &json!({}), &json!({ "folder": "Recipes" })));
+        assert_eq!(record["capture"], true, "a computer captures it at once unless unticked");
+        address_alone(&mut table, &mut record);
+        let fields: Vec<&str> = table["spots"].as_array().unwrap().iter().filter_map(|s| s["field"].as_str()).collect();
+        assert!(fields.contains(&"address") && fields.contains(&"folder"), "{fields:?}");
+        assert!(!fields.contains(&"file") && !fields.contains(&"capture"), "{fields:?}");
+        assert!(record.get("capture").is_none() && record["folder"] == "Recipes", "{record}");
     }
 
     /// A bookmark on the side card (card-unity step 12): its address is asked of a new one only,

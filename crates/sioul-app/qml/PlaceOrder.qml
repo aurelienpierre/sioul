@@ -71,7 +71,9 @@ QtObject {
         { page: 20, name: "ui-clients", iconName: "system-users" }
     ]
     // The places this device shows, in that order.
-    readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true) && order.hidden.indexOf(place.name) < 0)
+    // A phone in clear keeps no bookmarks: their place waits there for the features' word (`hidden`),
+    // so that it never shows for a moment as the window opens.
+    readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true || order.features !== "") && order.hidden.indexOf(place.name) < 0)
 
     // The key of the place at `index` among those shown: Ctrl+1 to Ctrl+9 (Ctrl+0 is Settings); "" past the ninth.
     function keyAt(index) {

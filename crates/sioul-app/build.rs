@@ -317,7 +317,7 @@ fn main() {
         "qml/ClientNoteDialog.qml",
         "qml/ClientTemplates.qml",
         "qml/ClientsCount.qml",
-        // Bookmarks (docs/bookmarks.md): the page and Sioul's view of a page, on computers only as the Sites page; the card and the capture bar.
+        // Bookmarks (docs/bookmarks.md): the page, Sioul's view of a web page (a computer's; a phone's own file gives it to the browser), the card and the capture bar.
         "qml/BookmarksPage.qml",
         "qml/BookmarkView.qml",
         "qml/BookmarkBlock.qml",
@@ -486,12 +486,12 @@ fn main() {
     // A phone has one window, the main one (docs/android.md, "One window"; tst_onewindow.qml): a draft,
     // the focus session and a routine played show in it (Compose.qml, FocusPanel.qml, RoutinePanel.qml),
     // never in the windows a computer gives them.
-    let desktop_only = ["qml/ComposeWindow.qml", "qml/FocusWindow.qml", "qml/RoutinePlayer.qml", "qml/SitesPage.qml", "qml/SitesWeb.qml", "qml/SiteDownloads.qml", "qml/SitePopup.qml", "qml/SiteRefusal.qml", "qml/WebAuthDialog.qml", "qml/PdfView.qml", "qml/SignInWindow.qml", "qml/SignInSite.qml", "qml/ColourEffect.qml", "qml/StoreGateWindow.qml", "qml/BookmarksPage.qml", "qml/BookmarkView.qml"];
+    let desktop_only = ["qml/ComposeWindow.qml", "qml/FocusWindow.qml", "qml/RoutinePlayer.qml", "qml/SitesPage.qml", "qml/SitesWeb.qml", "qml/SiteDownloads.qml", "qml/SitePopup.qml", "qml/SiteRefusal.qml", "qml/WebAuthDialog.qml", "qml/PdfView.qml", "qml/SignInWindow.qml", "qml/SignInSite.qml", "qml/ColourEffect.qml", "qml/StoreGateWindow.qml", "qml/BookmarkView.qml"];
     // The system tray (qml-desktop/Tray.qml), on desktops only, in a folder of its own: the
     // phone's build reads qml/ for the modules to carry (android/CMakeLists.txt,
     // QT_QML_ROOT_PATH), and Qt.labs.platform would bring Qt Widgets along.
     let pages: Vec<&str> = if android {
-        pages.into_iter().filter(|page| !desktop_only.contains(page)).chain(["qml/android/SitesPage.qml", "qml/android/PdfView.qml"]).collect()
+        pages.into_iter().filter(|page| !desktop_only.contains(page)).chain(["qml/android/SitesPage.qml", "qml/android/PdfView.qml", "qml/android/BookmarkView.qml"]).collect()
     } else {
         pages.into_iter().chain(["qml-desktop/Tray.qml"]).collect()
     };

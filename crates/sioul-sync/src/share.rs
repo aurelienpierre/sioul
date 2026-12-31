@@ -1590,7 +1590,7 @@ pub fn shared_by_default(part: &str, config: &Config) -> bool {
         sioul_core::phonemsgs::PART => false,
         // texts: read and sent through your phone, once you say so on each device.
         sioul_core::texts::PART => false,
-        // Bookmarks: their captures are heavy, and a phone has no page to show them on yet.
+        // Bookmarks: their captures are heavy, so a phone takes them once you say so there.
         BOOKMARKS_PART => !cfg!(target_os = "android"),
         // Clients' files: on like every part, since an invoice needs its client on every device.
         _ => true,

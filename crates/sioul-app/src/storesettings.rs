@@ -161,8 +161,9 @@ pub(crate) fn drop_prepared(held: &Held) {
 }
 
 /// "Seal now": refused while the code is not said kept; else the store made
-/// and every plain file moved in, on a thread, its progress on the page.
-pub(crate) fn seal_now(held: &Held) -> bool {
+/// and every plain file moved in, on a thread, its progress on the page; `then` once it is
+/// sealed (what a phone shows only with a store: `work::keeps_bookmarks`).
+pub(crate) fn seal_now(held: &Held, then: impl FnOnce() + Send + 'static) -> bool {
     let Some(ready) = prepared(held).take_if(|p| p.ready()) else { return false };
     if sealed() || !crate::phonestore::begin("sealing") {
         *prepared(held) = Some(ready);
@@ -173,6 +174,7 @@ pub(crate) fn seal_now(held: &Held) -> bool {
             // Stopped by the person ("Stop for now"): said with where it is; it goes on when asked, or at the next start.
             Ok((_, false)) => return crate::phonestore::end_stopped(),
             Ok((moved, true)) => {
+                then();
                 let mut said = tr().text("store-sealed-done", None);
                 if !moved.left.is_empty() {
                     said.push(' ');
@@ -517,13 +519,13 @@ mod tests {
     #[test]
     fn seal_now_waits_for_the_code_said_kept() {
         let held = Held::default();
-        assert!(!seal_now(&held), "nothing prepared");
+        assert!(!seal_now(&held, || ()), "nothing prepared");
         assert!(!confirm_code(&held), "no code to confirm");
         if !prepare(&held) {
             return; // a store already open in this test process: the page offers no sealing then
         }
         assert!(!prepared_code(&held).is_empty());
-        assert!(!seal_now(&held), "a code shown, not said kept");
+        assert!(!seal_now(&held, || ()), "a code shown, not said kept");
         assert!(prepared(&held).as_ref().is_some_and(|p| !p.ready()), "still prepared, nothing written");
         assert_eq!(prepared_passphrase(&held, "short", false), tr().text("store-way-passphrase-short", Some(&tr().counted(storekey::PASSPHRASE_CHARS))));
         drop_prepared(&held);

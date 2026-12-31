@@ -139,7 +139,8 @@ Item {
                 // to Ctrl+9 follow: Porch, Health, Projects, Mail, Texts…;
                 // Texts on a computer (TextsPage.qml, which says how to turn
                 // texts on when they are not read here yet), a phone having
-                // its own SMS app; Bookmarks on computers (BookmarksPage.qml).
+                // its own SMS app; Bookmarks on a phone once its files are sealed
+                // (backend.rs, `hide_what_has_no_page`).
                 model: placeOrder.shown
 
                 delegate: RailButton {

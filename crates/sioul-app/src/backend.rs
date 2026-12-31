@@ -6051,7 +6051,7 @@ fn features_json() -> String {
     use sioul_core::features::{self, Feature, Features};
     let config = load_config();
     let mut json = Features::read(&config).json(tr());
-    hide_kinds_without_a_page(&mut json, crate::work::ON_A_PHONE);
+    hide_what_has_no_page(&mut json, crate::work::ON_A_PHONE, crate::work::keeps_bookmarks());
     let profile = features::Profile::of(&config);
     let today = sioul_core::zone::now().date();
     let offer: Option<Feature> = features::offer_due(&config, &profile, today).filter(|f| features::offer(&config_path(), *f, today).is_ok());
@@ -6066,11 +6066,18 @@ fn features_json() -> String {
     json.to_string()
 }
 
-/// The kinds this device has no page for (`work::kinds_without_a_page`: a phone's bookmarks)
-/// added to the features' hidden kinds, which « Nouveau… » leaves out.
-pub(crate) fn hide_kinds_without_a_page(json: &mut serde_json::Value, phone: bool) {
+/// The kinds this device can't make (`work::kinds_without_a_page`) added to the features' hidden
+/// kinds, which « Nouveau… » leaves out, and the Bookmarks page to its hidden places on a phone
+/// that keeps none (`work::keeps_bookmarks`).
+pub(crate) fn hide_what_has_no_page(json: &mut serde_json::Value, phone: bool, bookmarks: bool) {
+    if phone
+        && !bookmarks
+        && let Some(places) = json["hidden"]["places"].as_array_mut()
+    {
+        places.push(serde_json::json!("ui-bookmarks"));
+    }
     if let Some(kinds) = json["hidden"]["kinds"].as_array_mut() {
-        kinds.extend(crate::work::kinds_without_a_page(phone).iter().map(|k| serde_json::json!(k)));
+        kinds.extend(crate::work::kinds_without_a_page(phone, bookmarks).iter().map(|k| serde_json::json!(k)));
     }
 }
 
@@ -14135,7 +14142,8 @@ impl qobject::Sioul {
     }
 
     fn seal_now(&self) -> bool {
-        crate::storesettings::seal_now(&self.shared().store_sealing)
+        let qt = self.qt_thread();
+        crate::storesettings::seal_now(&self.shared().store_sealing, move || features_now(&qt))
     }
 
     fn seal_drop(&self) {

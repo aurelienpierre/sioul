@@ -309,7 +309,7 @@ SioulWindow {
     // Each page's file, read the first time it is made (setSource, for their
     // required properties): what it imports (maps, PDFs, sites, sounds) is
     // loaded then, not as the window opens. Android has its own Sites page.
-    readonly property var pageFiles: ["PorchPage.qml", "TasksPage.qml", "MailPage.qml", Qt.platform.os === "android" ? "android/SitesPage.qml" : "SitesPage.qml", "AgendaPage.qml", "ContactsPage.qml", "NotesPage.qml", "ProjectsPage.qml", "TimePage.qml", "BudgetsPage.qml", "HealthPage.qml", "AccountsPage.qml", "ParametersPage.qml", "PapersPage.qml", "TextsPage.qml", "LettersPage.qml", "ChainPage.qml", "SuppliesPage.qml", Qt.platform.os === "android" ? "" : "BookmarksPage.qml", "RulesPage.qml", "ClientsPage.qml"]
+    readonly property var pageFiles: ["PorchPage.qml", "TasksPage.qml", "MailPage.qml", Qt.platform.os === "android" ? "android/SitesPage.qml" : "SitesPage.qml", "AgendaPage.qml", "ContactsPage.qml", "NotesPage.qml", "ProjectsPage.qml", "TimePage.qml", "BudgetsPage.qml", "HealthPage.qml", "AccountsPage.qml", "ParametersPage.qml", "PapersPage.qml", "TextsPage.qml", "LettersPage.qml", "ChainPage.qml", "SuppliesPage.qml", "BookmarksPage.qml", "RulesPage.qml", "ClientsPage.qml"]
     // The pages asked made and not yet (PageKeeper.qml's `makeAll`), each timed in the log.
     function makePages() {
         pageKeeper.makeAll()
@@ -349,7 +349,7 @@ SioulWindow {
     readonly property var chainPage: chainPageLoader.item
     // Supplies: what is used up or sold, and what is left of it (SuppliesPage.qml).
     readonly property var suppliesPage: suppliesPageLoader.item
-    // Bookmarks: knowledge about the world, captured web pages and files (BookmarksPage.qml), on computers.
+    // Bookmarks: knowledge about the world, captured web pages and files (BookmarksPage.qml).
     readonly property var bookmarksPage: bookmarksPageLoader.item
     // Rules: what Sioul does by itself when something happens, the last place (RulesPage.qml).
     readonly property var rulesPage: rulesPageLoader.item

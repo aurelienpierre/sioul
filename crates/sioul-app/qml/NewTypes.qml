@@ -13,10 +13,18 @@ QtObject {
     // The optional features as the backend says them (`sioul.features`, docs/features.md).
     property string features: ""
 
-    // Every type, in one order, each with its words and its icon (named `icon`,
+    // Every type that this device can make, its ways too: a way that is hidden (`hiddenKinds`: a
+    // phone's bookmark from a file) is left out, and a type left with one way is that way's own line.
+    readonly property var types: newTypes.every.map(t => {
+        const ways = (t.ways || []).filter(w => newTypes.hiddenKinds.indexOf(w.kind) < 0)
+        if (!t.ways || ways.length === t.ways.length)
+            return t
+        return Object.assign({ kind: t.kind, words: t.words, icon: t.icon }, ways.length > 1 ? { ways: ways } : {})
+    })
+    // Every type there is, in one order, each with its words and its icon (named `icon`,
     // as the test of the bundled icons reads them: crates/sioul-app/tests/icons.rs),
     // and its ways where it has several.
-    readonly property var types: [
+    readonly property var every: [
         { kind: "mail", words: "new-mail", icon: "mail-message-new" },
         { kind: "task", words: "new-task", icon: "view-task" },
         // A routine is a data object too (chores-routines §5.2): the tab « Routines », its offer open.

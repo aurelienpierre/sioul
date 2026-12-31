@@ -6191,23 +6191,34 @@ pub(crate) fn add_offers(shared: &Shared, source: &str) -> String {
         return "[]".to_string();
     }
     let facts = add_facts(shared, &source, kind);
-    let offers: Vec<AddOffer> = offered_here(sioul_core::adding::offers(kind, &facts), ON_A_PHONE).into_iter().map(|o| AddOffer { kind: o.kind, uses: o.uses, words: tr().text(&o.words, None) }).collect();
+    let offers: Vec<AddOffer> = offered_here(sioul_core::adding::offers(kind, &facts), ON_A_PHONE, keeps_bookmarks()).into_iter().map(|o| AddOffer { kind: o.kind, uses: o.uses, words: tr().text(&o.words, None) }).collect();
     crate::backend::json(&offers)
 }
 
 /// Whether this build is a phone's (Android).
 pub(crate) const ON_A_PHONE: bool = cfg!(target_os = "android");
 
-/// The kinds a device has no page for, never offered to be made there (Add…, « Nouveau… »): a
-/// phone has no Bookmarks page, and its bookmarks are not shared yet, so one made there would
-/// show nowhere (review 51–53 R5153-11). Offered again once the phone has the page.
-pub(crate) fn kinds_without_a_page(phone: bool) -> &'static [&'static str] {
-    if phone { &["bookmark"] } else { &[] }
+/// Whether this device can keep bookmarks: a computer always; a phone once its files are sealed,
+/// since bookmarks live in the store alone (one made without it would show nowhere: review 51–53
+/// R5153-11). A store there that is not open yet counts: it only waits.
+pub(crate) fn keeps_bookmarks() -> bool {
+    !ON_A_PHONE || !matches!(sioul_core::clients::door::opening(), sioul_core::clients::door::Opening::NoStore)
+}
+
+/// The kinds a device can't make, never offered there (Add…, « Nouveau… »): a phone without a
+/// store, no bookmark (`keeps_bookmarks`); a phone with one, none from a file (what its file
+/// chooser gives is not a path the store can read).
+pub(crate) fn kinds_without_a_page(phone: bool, bookmarks: bool) -> &'static [&'static str] {
+    match (phone, bookmarks) {
+        (false, _) => &[],
+        (true, false) => &["bookmark"],
+        (true, true) => &["bookmark-file"],
+    }
 }
 
 /// Add…'s offers that this device can show once made (`kinds_without_a_page`).
-fn offered_here(offers: Vec<sioul_core::adding::Offer>, phone: bool) -> Vec<sioul_core::adding::Offer> {
-    offers.into_iter().filter(|o| !kinds_without_a_page(phone).contains(&o.kind)).collect()
+fn offered_here(offers: Vec<sioul_core::adding::Offer>, phone: bool, bookmarks: bool) -> Vec<sioul_core::adding::Offer> {
+    offers.into_iter().filter(|o| !kinds_without_a_page(phone, bookmarks).contains(&o.kind)).collect()
 }
 
 /// What a new thing starts with (`add_fill`): the table's answer for the
@@ -6869,21 +6880,26 @@ mod tests {
         assert!(shown(&Task { meal: "meal@2".into(), meal_on: Some(now.date()), tie_by: "END".into(), ..step_of("dentist") }, std::slice::from_ref(&dentist)), "its own tie is the nearest");
     }
 
-    /// A phone has no Bookmarks page: Add… never offers a bookmark there, nor does « Nouveau… »
-    /// (the features' hidden kinds); a computer offers both (review 51–53 R5153-11).
+    /// A phone in clear keeps no bookmarks: Add… never offers one there, nor does « Nouveau… »
+    /// (the features' hidden kinds), and their place is hidden; a computer offers both, a sealed
+    /// phone all but a file's (review 51–53 R5153-11).
     #[test]
-    fn a_phone_is_never_offered_a_bookmark() {
+    fn a_phone_in_clear_is_never_offered_a_bookmark() {
         let facts = sioul_core::adding::Facts { sender: true, ..Default::default() };
-        let kinds = |phone| offered_here(sioul_core::adding::offers(sioul_core::links::Kind::Mail, &facts), phone).into_iter().map(|o| o.kind).collect::<Vec<_>>();
-        assert!(kinds(false).contains(&"bookmark") && kinds(false).contains(&"site"));
-        assert!(!kinds(true).contains(&"bookmark") && kinds(true).contains(&"site"), "{:?}", kinds(true));
-        assert_eq!(kinds(true).len() + 1, kinds(false).len(), "nothing else left out");
-        let mut features = serde_json::json!({ "hidden": { "kinds": ["supply"] } });
-        crate::backend::hide_kinds_without_a_page(&mut features, true);
-        assert_eq!(features["hidden"]["kinds"], serde_json::json!(["supply", "bookmark"]));
-        let mut computer = serde_json::json!({ "hidden": { "kinds": [] } });
-        crate::backend::hide_kinds_without_a_page(&mut computer, false);
-        assert_eq!(computer["hidden"]["kinds"], serde_json::json!([]));
+        let kinds = |phone, bookmarks| offered_here(sioul_core::adding::offers(sioul_core::links::Kind::Mail, &facts), phone, bookmarks).into_iter().map(|o| o.kind).collect::<Vec<_>>();
+        assert!(kinds(false, true).contains(&"bookmark") && kinds(false, true).contains(&"site"));
+        assert!(!kinds(true, false).contains(&"bookmark") && kinds(true, false).contains(&"site"), "{:?}", kinds(true, false));
+        assert_eq!(kinds(true, false).len() + 1, kinds(false, true).len(), "nothing else left out");
+        assert_eq!(kinds(true, true), kinds(false, true), "a sealed phone offers a bookmark");
+        let features = serde_json::json!({ "hidden": { "kinds": ["supply"], "places": ["ui-supplies"] } });
+        let hidden = |phone, bookmarks| {
+            let mut json = features.clone();
+            crate::backend::hide_what_has_no_page(&mut json, phone, bookmarks);
+            json["hidden"].clone()
+        };
+        assert_eq!(hidden(true, false), serde_json::json!({ "kinds": ["supply", "bookmark"], "places": ["ui-supplies", "ui-bookmarks"] }));
+        assert_eq!(hidden(true, true), serde_json::json!({ "kinds": ["supply", "bookmark-file"], "places": ["ui-supplies"] }));
+        assert_eq!(hidden(false, true), features["hidden"]);
     }
 
     /// Review 50, R50-2: a look at the notes asked while one runs (a phone's

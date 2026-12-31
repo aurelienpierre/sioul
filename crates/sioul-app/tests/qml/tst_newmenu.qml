@@ -146,6 +146,19 @@ Item {
             compare(budgets.slice(0, 4), ["new:invoice", "new:movement", "new:budget", "newFilet"], "the tab's type, then the page's two others")
         }
 
+        // A phone's bookmark: its way from a file is hidden (backend.rs, `hide_what_has_no_page`),
+        // so the type is its one line; every other type keeps its ways.
+        function test_a_way_hidden_leaves_the_type_its_one_line() {
+            const types = Qt.createComponent(Qt.resolvedUrl("../../qml/NewTypes.qml")).createObject(root, { features: JSON.stringify({ hidden: { kinds: ["bookmark-file"], places: [] } }) })
+            const mark = types.typeOf("bookmark")
+            compare([mark.kind, mark.words, mark.ways], ["bookmark", "new-bookmark", undefined])
+            verify(types.offered.indexOf(mark) >= 0, "offered still")
+            compare(types.typeOf("note").ways.length, 3)
+            types.features = JSON.stringify({ hidden: { kinds: ["bookmark"], places: [] } })
+            verify(!types.offered.some(t => t.kind === "bookmark"))
+            types.destroy()
+        }
+
         function test_a_type_with_ways_is_a_submenu_with_the_same_words() {
             const menu = made(["task"], false)
             let sub = null

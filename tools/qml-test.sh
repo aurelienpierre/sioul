@@ -40,7 +40,7 @@
 # only left out (its `desktop_only`), in a copy made for the run, the test file
 # beside it so that its `import "../../qml"` finds that copy. The files of
 # qml/android/ stay in that folder, as in the program: a page finds PdfView
-# there only through the window's module (`import com.aurelienpierre.sioul`),
+# or BookmarkView there only through the window's module (`import com.aurelienpierre.sioul`),
 # whose stand-in gives it for the run. A page that gives a property, or
 # names a type, that the phone's files lack is refused there as on the phone,
 # where the computer's files hide it (the Notes page, 3 to 26 November 2026;
@@ -210,7 +210,7 @@ CONF
 
 # One test file on the phone's set of files (above), offscreen; its runner's status.
 on_phone_set() {
-    local file=$1 run gone status
+    local file=$1 run gone status view
     gone=$(sed -n 's/^ *let desktop_only = \[\(.*\)\];$/\1/p' "$repo/crates/sioul-app/build.rs" | grep -o '"qml/[^"]*\.qml"' | tr -d '"' || true)
     if [[ -z "$gone" ]]; then
         echo "qml-test.sh: no one-line \`let desktop_only = [...];\` in crates/sioul-app/build.rs: the phone's set of files is not known." >&2
@@ -223,8 +223,10 @@ on_phone_set() {
     for path in $gone; do
         rm -f "${run:?}/$path"
     done
-    cp "$repo/crates/sioul-app/qml/android/PdfView.qml" "$run/stand-ins/com/aurelienpierre/sioul/"
-    echo "PdfView 1.0 PdfView.qml" >> "$run/stand-ins/com/aurelienpierre/sioul/qmldir"
+    for view in PdfView BookmarkView; do
+        cp "$repo/crates/sioul-app/qml/android/$view.qml" "$run/stand-ins/com/aurelienpierre/sioul/"
+        echo "$view 1.0 $view.qml" >> "$run/stand-ins/com/aurelienpierre/sioul/qmldir"
+    done
     cp "$file" "$run/tests/qml/"
     status=0
     env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \

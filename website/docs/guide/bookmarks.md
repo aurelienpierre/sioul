@@ -10,7 +10,7 @@ description: Bookmarks in Sioul - web pages and files you keep as knowledge abou
 
 **What goes here, and what does not.** Bookmarks hold knowledge about the world. What is about you (your papers, your letters, your money, your health) goes in [Papers and letters](papers.md). Sioul never guesses which is which and never moves one to the other: you choose, when you add it.
 
-On computers only.
+Pages are captured on computers. A phone whose files are sealed shows your bookmarks and what was captured ([On a phone](#on-a-phone)).
 
 ## Protected by default {#what-is-protected}
 
@@ -47,6 +47,14 @@ The end line says how many pages were kept and why it stopped. **Read** shows th
 ### What a capture keeps {#what-is-kept}
 
 For each page: the page as it was drawn once its scripts ran (its final HTML, compressed), its archive with its styles and pictures (MHTML, compressed), and its text with its links and **its tables kept as tables** (Markdown, plain). A web page is never printed to PDF. Each bookmark keeps its last three captures, plus every one you keep with **Keep this one**.
+
+## On a phone {#on-a-phone}
+
+The phone shows the Bookmarks page once its files are sealed (Settings ▸ Sealing). Your computers' bookmarks come to it once **Bookmarks** is on in Settings ▸ Sharing, on the phone itself: it is off there at first, because a captured website can be heavy.
+
+- Your folders fold above the list, behind one button that says where you are.
+- **Open** shows a web bookmark in the phone's browser. Its card shows what your computers captured, to read.
+- **New ▾ ▸ A bookmark** keeps a web address. Capturing a page, keeping a file, making a folder, bringing in a browser's bookmarks and writing yours out are done on a computer.
 
 ## With an AI agent {#with-an-ai-agent}
 
@@ -91,7 +99,7 @@ As of December 2026, from Nextcloud Bookmarks' own repository and documentation.
 1. The article's text, as Mozilla's Readability (PHP port) finds it, kept by the server.
 2. The server fetches each page itself, with a plain request and no script run; nobody is there to pass a check.
 3. The article's HTML may keep a table; its plain text does not.
-4. On your other computers, sealed; a phone has no Bookmarks page yet.
+4. On your other computers and on a phone, sealed; a phone captures nothing.
 5. Through clients made by others: browser extensions such as Floccus, apps for Android and iOS.
 
 **For technical readers**

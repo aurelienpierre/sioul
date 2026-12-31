@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Bookmarks (« Signets », docs/bookmarks.md), on a computer: knowledge about
+// Bookmarks (« Signets », docs/bookmarks.md): knowledge about
 // the world the person keeps, web pages and files. Calm first: the folders
 // on the left (FolderTree.qml, as Letters has them: each with how many it
 // holds, the one chosen kept on this device), the bookmarks of the folder
@@ -13,7 +13,9 @@
 // captures a block of it: BookmarkBlock.qml), where a web bookmark is made
 // too; a file's keeps this page's form. A web bookmark opens in Sioul's own
 // view with the capture bar (BookmarkView.qml). Everything lives in the
-// sealed store.
+// sealed store. On a phone (its files sealed): the folders folded above the
+// list, a web bookmark opened in the phone's browser (android/BookmarkView.qml),
+// nothing captured, no browser's file read in nor list written out.
 
 pragma ComponentBehavior: Bound
 
@@ -21,6 +23,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import com.aurelienpierre.sioul
 
 Item {
     id: page
@@ -28,6 +31,11 @@ Item {
     required property var sioul
     required property var theme
     required property var window
+
+    // Narrow, a phone or a small window: the folders fold above the list.
+    readonly property bool compact: page.window.compact === true || page.width < 640
+    // A phone, whose choosers give no path that Rust can read: nothing brought in nor written out.
+    property bool onPhone: Qt.platform.os === "android"
 
     property var shown: ({ store: "wait", problem: "", folders: [], bookmarks: [], categories: [], unread: 0 })
     // The folder chosen in the tree ("" for every bookmark), the words and category filtering.
@@ -275,14 +283,43 @@ Item {
         page.sioul.reloadViewDisplays()
     }
 
+    // The folders (FolderTree.qml, as Letters has them): every bookmark first, then
+    // each folder with how many it holds; the folder chosen is kept on this device.
+    // Beside the list (`sideSlot`), or folded above it (`foldSlot`).
+    FolderTree {
+        id: folderTree
+
+        objectName: "bookmarkFolders"
+        parent: page.compact ? foldSlot : sideSlot
+        Layout.fillWidth: true
+        Layout.fillHeight: !page.compact
+        sioul: page.sioul
+        theme: page.theme
+        all: page.sioul.text("bookmarks-all")
+        allIcon: "bookmarks-organize"
+        folders: page.shown.folders
+        items: page.shown.bookmarks
+        folderOf: b => b.folder
+        keptAs: "bookmarks-folder"
+        ready: page.shown.store === "open"
+        folds: page.compact
+        makes: !page.compact && page.shown.store === "open"
+        onAsked: (act, path) => page.folderAct(act, path)
+        // A folder dragged onto another: as « Déplacer vers… » there.
+        onMoved: (path, into) => folderAsk.acted("move", path, "", into)
+        // A bookmark dragged from the list onto a folder: its folder changed, as its card does.
+        takes: ["sioul-bookmark"]
+        onTook: (into, source) => page.fileInto(source.bookmarkId, into)
+    }
+
     // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
     // the folders between 160 and 400 points, kept on this device per size of the window.
     CardEdge {
         id: bookmarksTreeEdge
 
         objectName: "treeEdge"
-        visible: bookmarksColumns.visible && folderTree.visible && !page.window.compact
-        x: bookmarksColumns.x + folderTree.x + folderTree.width + bookmarksColumns.spacing / 2 - width / 2
+        visible: bookmarksColumns.visible && sideSlot.visible
+        x: bookmarksColumns.x + sideSlot.x + sideSlot.width + bookmarksColumns.spacing / 2 - width / 2
         y: bookmarksColumns.y
         height: bookmarksColumns.height
         sioul: page.sioul
@@ -299,6 +336,22 @@ Item {
         help: page.sioul.text("column-width-help")
     }
 
+    // ⋮: a browser's bookmarks read in, these written out in a folder.
+    Action {
+        id: importAction
+
+        text: page.sioul.text("bookmarks-import")
+        enabled: page.shown.store === "open"
+        onTriggered: importFile.open()
+    }
+    Action {
+        id: exportAction
+
+        text: page.sioul.text("bookmarks-export")
+        enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
+        onTriggered: exportFolder.open()
+    }
+
     // The list.
     RowLayout {
         id: bookmarksColumns
@@ -308,30 +361,14 @@ Item {
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
 
-        // The folders (FolderTree.qml, as Letters has them): every bookmark first, then
-        // each folder with how many it holds; the folder chosen is kept on this device.
-        FolderTree {
-            id: folderTree
+        // The folders' place beside the list.
+        ColumnLayout {
+            id: sideSlot
 
-            objectName: "bookmarkFolders"
+            visible: !page.compact
             Layout.preferredWidth: bookmarksTreeEdge.columnWidth
+            Layout.maximumWidth: bookmarksTreeEdge.columnWidth
             Layout.fillHeight: true
-            sioul: page.sioul
-            theme: page.theme
-            all: page.sioul.text("bookmarks-all")
-            allIcon: "bookmarks-organize"
-            folders: page.shown.folders
-            items: page.shown.bookmarks
-            folderOf: b => b.folder
-            keptAs: "bookmarks-folder"
-            ready: page.shown.store === "open"
-            makes: page.shown.store === "open"
-            onAsked: (act, path) => page.folderAct(act, path)
-            // A folder dragged onto another: as « Déplacer vers… » there.
-            onMoved: (path, into) => folderAsk.acted("move", path, "", into)
-            // A bookmark dragged from the list onto a folder: its folder changed, as its card does.
-            takes: ["sioul-bookmark"]
-            onTook: (into, source) => page.fileInto(source.bookmarkId, into)
         }
 
         // The bookmarks of the folder chosen.
@@ -359,18 +396,7 @@ Item {
                     page.categories = []
                     page.keepDisplay()
                 }
-                moreActions: [
-                    Action {
-                        text: page.sioul.text("bookmarks-import")
-                        enabled: page.shown.store === "open"
-                        onTriggered: importFile.open()
-                    },
-                    Action {
-                        text: page.sioul.text("bookmarks-export")
-                        enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
-                        onTriggered: exportFolder.open()
-                    }
-                ]
+                moreActions: page.onPhone ? [] : [importAction, exportAction]
                 // Its categories' icons and colours (`looks.bookmark`, docs/looks.md).
                 settings: SettingsButton {
                     id: bookmarksSettings
@@ -431,6 +457,36 @@ Item {
                     notes: [page.line === "" && page.shown.problem === "" ? { text: page.sioul.text("bookmarks-help") } : null]
                 }
             }
+            // On a phone with none: how its computers' come.
+            Label {
+                objectName: "bookmarksPhoneEmpty"
+                visible: page.onPhone && page.shown.store === "open" && page.shown.bookmarks.length === 0 && page.line === ""
+                Layout.fillWidth: true
+                text: page.sioul.text("bookmarks-phone-empty")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.muted
+            }
+            // On a phone: the folders, behind one button that says where you are; unfolded, half
+            // the page at most, scrolled there.
+            Flickable {
+                id: foldArea
+
+                visible: page.compact
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(foldSlot.implicitHeight, page.height / 2)
+                contentWidth: width
+                contentHeight: foldSlot.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                ColumnLayout {
+                    id: foldSlot
+
+                    width: foldArea.width
+                }
+            }
             ListView {
                 id: list
 
@@ -447,7 +503,7 @@ Item {
 
                     objectName: "bookmarkRow:" + row.modelData.id
                     width: list.width
-                    implicitHeight: rowColumn.implicitHeight + 16
+                    implicitHeight: rowLine.implicitHeight + 16
                     color: area.containsMouse ? page.theme.hover : page.theme.surface
                     border.color: page.theme.line
                     radius: 4
@@ -466,7 +522,7 @@ Item {
                             id: rowDrag
 
                             objectName: "bookmarkRowDrag"
-                            enabled: !(page.window && page.window.compact)
+                            enabled: !page.compact
                             target: null
                             onActiveChanged: {
                                 if (rowDrag.active) {
@@ -485,13 +541,13 @@ Item {
                         }
                     }
                     RowLayout {
+                        id: rowLine
+
                         anchors.fill: parent
                         anchors.margins: 8
                         spacing: 8
 
                         ColumnLayout {
-                            id: rowColumn
-
                             Layout.fillWidth: true
                             spacing: 2
 
@@ -551,7 +607,8 @@ Item {
         }
     }
 
-    // A web bookmark's page, in Sioul's view: made the first time one is opened (it starts Chromium).
+    // A web bookmark's page, in Sioul's view: made the first time one is opened (it starts Chromium;
+    // on a phone, given to its browser: android/BookmarkView.qml).
     Loader {
         id: viewLoader
 

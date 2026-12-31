@@ -787,8 +787,8 @@ msgstr "Signets"
 #. cell
 #: docs/guide/sharing.md:196
 msgctxt "column: What it carries"
-msgid "your [bookmarks](bookmarks.md), their folders, the files you kept and the pages you captured; sealed on each device's disk and in the folder, and only between devices whose own files are sealed; they start travelling once every device's Sioul knows them. A captured website can weigh hundreds of megabytes, in the folder too. On a computer from the start; off on a phone, which has no page for them yet; a file over 64 MB stays on its device"
-msgstr "vos [signets](bookmarks.md), leurs dossiers, les fichiers gardés et les pages capturées ; scellés sur le disque de chaque appareil et dans le dossier, et seulement entre appareils dont les propres fichiers sont scellés ; ils commencent à voyager une fois que Sioul les connaît sur tous vos appareils. Un site capturé peut peser des centaines de mégaoctets, dans le dossier aussi. Sur un ordinateur, dès le départ ; désactivés sur un téléphone, qui n’a pas encore de page pour eux ; un fichier de plus de 64 Mo reste sur son appareil"
+msgid "your [bookmarks](bookmarks.md), their folders, the files you kept and the pages you captured; sealed on each device's disk and in the folder, and only between devices whose own files are sealed; they start travelling once every device's Sioul knows them. A captured website can weigh hundreds of megabytes, in the folder too. On a computer from the start; off on a phone until you switch it on there; a file over 64 MB stays on its device"
+msgstr "vos [signets](bookmarks.md), leurs dossiers, les fichiers gardés et les pages capturées ; scellés sur le disque de chaque appareil et dans le dossier, et seulement entre appareils dont les propres fichiers sont scellés ; ils commencent à voyager une fois que Sioul les connaît sur tous vos appareils. Un site capturé peut peser des centaines de mégaoctets, dans le dossier aussi. Sur un ordinateur, dès le départ ; désactivés sur un téléphone, tant que vous ne les y activez pas ; un fichier de plus de 64 Mo reste sur son appareil"
 
 #. cell
 #: docs/guide/sharing.md:197
