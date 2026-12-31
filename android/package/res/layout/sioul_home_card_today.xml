@@ -4,7 +4,7 @@
      docs/android.md, "The card on the home screen"), in Sioul's colours, light
      or dark as the phone is, rounded as the launcher's cards. Today first: the
      date (the card's age beside it, once it is old), the weather now and the
-     next four hours on its row, the next morning, afternoon, evening and night, the next
+     next four hours on its row, the wind and the air under them, the next morning, afternoon, evening and night, the next
      seven days, the forecast's credit; then what the Porch has for you: a dose
      due, a code you asked for and its warning, reminders, the calls declined,
      two events at once, "not set up yet"; then Now: what now is for,
@@ -290,6 +290,33 @@
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
+        </LinearLayout>
+        <!-- The wind now, an arrow that shows where it goes and words that say where it comes from, and the air's word; what is left out first when the place is short: HomeCardToday.java, Cell.beneath. -->
+        <LinearLayout
+            android:id="@+id/sioul_home_card_beneath"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/sioul_home_card_wind_icon"
+                android:layout_width="14sp"
+                android:layout_height="14sp"
+                android:layout_marginTop="1sp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:tint="@color/sioul_home_card_text" />
+            <TextView
+                android:id="@+id/sioul_home_card_wind"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="4"
+                android:textColor="@color/sioul_home_card_text"
+                android:textSize="13sp" />
         </LinearLayout>
         <!-- The next morning, afternoon, evening and night, in order. -->
         <LinearLayout

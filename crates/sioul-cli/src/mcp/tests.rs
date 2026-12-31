@@ -1675,7 +1675,7 @@ fn an_agent_reads_the_weather_and_the_air() {
     let now = jiff::Timestamp::now().as_second();
     let first = now - now.rem_euclid(3600);
     let index = |i: i64| if i < 2 { 45.0 } else { 15.0 };
-    let forecast = Forecast { fetched: now - 60, hours: (0..30).map(|i| Hour { at: first + i * 3600, temperature: 6.0, rain: Some(30), code: 3, day: true, precipitation: None, gusts: None }).collect(), days: Vec::new() };
+    let forecast = Forecast { fetched: now - 60, hours: (0..30).map(|i| Hour { at: first + i * 3600, temperature: 6.0, rain: Some(30), code: 3, day: true, precipitation: None, gusts: None, wind: Some(22.0), wind_from: Some(270.0) }).collect(), days: Vec::new() };
     let kept_air = AirForecast {
         fetched: now - 60,
         hours: (0..30)
@@ -1717,7 +1717,7 @@ fn an_agent_reads_the_weather_and_the_air() {
     assert_eq!((hour["band"].as_str(), hour["main"].as_str(), hour["pm2_5"].as_f64(), hour["index"].as_f64()), (Some("moderate"), Some("pm2_5"), Some(18.0), Some(45.0)));
     assert_eq!(data["air"]["hours"].as_array().unwrap().len(), 30);
     // Every field of an hour of the forecast.
-    for field in ["at", "time", "temperature", "rain", "code", "day"] {
+    for field in ["at", "time", "temperature", "rain", "code", "day", "wind", "wind_from"] {
         assert!(!data["forecast"]["hours"][0][field].is_null(), "{field}: {}", data["forecast"]);
     }
     assert_eq!((hour["dust"].as_f64(), hour["grass_pollen"].as_f64()), (Some(2.0), Some(3.0)));
@@ -1725,8 +1725,10 @@ fn an_agent_reads_the_weather_and_the_air() {
     let line = "Outdoor effort: moderate air now.";
     assert_eq!(data["view"]["air"]["effort"].as_str(), Some(line), "{read}");
     assert_eq!((data["view"]["air"]["band"].as_str(), data["view"]["air"]["matters"].as_bool()), (Some("moderate"), Some(true)));
-    assert_eq!((data["view"]["now"]["air"].as_str(), data["view"]["now"]["air_band"].as_str()), (Some("Moderate air"), Some("moderate")));
-    assert!(text(&read).contains(&format!("Air: Moderate air. {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
+    assert_eq!((data["view"]["now"]["air"].as_str(), data["view"]["now"]["air_band"].as_str()), (Some("Air: moderate"), Some("moderate")));
+    assert_eq!((data["view"]["now"]["wind"]["said"].as_str(), data["view"]["now"]["wind"]["to"].as_u64()), (Some("Wind: 22\u{a0}km/h, from the west"), Some(90)));
+    assert!(text(&read).contains("Now: Overcast, 6°, rain 30 %. Wind: 22\u{a0}km/h, from the west. Air: moderate"), "{}", text(&read));
+    assert!(text(&read).contains(&format!("Air: moderate. {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
     // The switch: listed, read (unset: on), refused with a wrong value, written as the window writes it.
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "weather" }));
     assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k["key"] == "weather.air_quality" && k["access"] == "read and written"), "{listed}");

@@ -74,11 +74,11 @@ Item {
         function setAsideUnreadable(line) { setAside = setAside.concat([line]) }
     }
 
-    // The air moderate, a pollen high: the fullest pop-up, a level and a raindrop beside each hour, the line for effort under them.
-    readonly property var air: ({ band: "moderate", index: 45, short: "Moderate air", effort: "Outdoor effort: moderate air now, high grass pollen this evening.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026" })
+    // The air moderate, a pollen high: the fullest pop-up, the wind, the air and a raindrop with each hour, the line for effort under them.
+    readonly property var air: ({ band: "moderate", index: 45, short: "Air: moderate", effort: "Outdoor effort: moderate air now, high grass pollen this evening.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026" })
 
     function slot(label) {
-        return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: "20 %", rain_said: "Chance of rain: 20 %", words: "Overcast", air: "Moderate air", air_band: "moderate" }
+        return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: "20 %", rain_said: "Chance of rain: 20 %", words: "Overcast", wind: { text: "15 – 30 km/h, from the northwest", gusts: "gusts 60 km/h", said: "Wind", to: 135, calm: false }, air: "Air: moderate", air_band: "moderate" }
     }
 
     readonly property string forecast: JSON.stringify({
@@ -456,6 +456,33 @@ Item {
             } finally {
                 mock.status = ""
                 shell.moment = was
+            }
+        }
+
+        // The wind and good air take only the room left: a notice said lately takes it back from
+        // them first, the weather itself staying; the line never runs past its width.
+        function test_the_wind_gives_its_room_to_a_notice_before_the_weather_does() {
+            root.width = 1100
+            root.height = 600
+            shell.compact = false
+            const was = mock.forecast
+            const line = createTemporaryObject(lineComponent, root, { width: 1100, atTop: true })
+            line.height = line.implicitHeight
+            try {
+                verify(line.weatherApplet.windSaid && line.weatherApplet.airSaid, "nothing said: the wind and the air")
+                mock.status = "home: the server cannot be reached (connection refused by the host after three tries)."
+                tryVerify(() => !line.weatherApplet.windSaid, 2000, "the wind gives way")
+                verify(line.weatherApplet.visible && line.weatherApplet.airSaid, "the weather and moderate air stay")
+                line.statusFresh = false
+                tryVerify(() => line.weatherApplet.windSaid, 2000, "back after")
+                for (const width of [720, 800, 900, 1000]) {
+                    line.width = width
+                    waitForRendering(line)
+                    verify(line.weatherApplet.mapToItem(line, line.weatherApplet.width, 0).x <= line.tooMuch.mapToItem(line, 0, 0).x, "at " + width)
+                }
+            } finally {
+                mock.status = ""
+                mock.forecast = was
             }
         }
 

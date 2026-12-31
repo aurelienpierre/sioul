@@ -56,7 +56,7 @@ enum Shown {
 }
 
 impl Shown {
-    /// From its key: "note/<path>", "task/<uid>".
+    /// From its key: `note/<path>`, `task/<uid>`.
     fn of(key: &str) -> Option<Shown> {
         match key.split_once('/')? {
             ("note", path) => notes::normalize(path).filter(|p| notes::kind_of_file(p) == Some(notes::NoteKind::Text)).map(Shown::Note),

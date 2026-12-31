@@ -47,7 +47,7 @@
 //! ## The doors to the network
 //!
 //! - [`http`]: the one door of every HTTP request: each agent made there, with the system's check of certificates, each request written in the connection log.
-//! - [`passage`]: what the doors that are not HTTP write there: a mail server's session, a failure's reason.
+//! - `passage`: what the doors that are not HTTP write there: a mail server's session, a failure's reason.
 //! - [`tls`]: how every HTTP request checks a server's certificate: as mail does, the system's own way.
 //!
 //! ## Mail

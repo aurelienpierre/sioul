@@ -309,7 +309,7 @@ fn data_of(info: &Node) -> Option<Vec<u8>> {
     Some(wrapped.is(0xa0)?.parts.first()?.octets()?.into_owned())
 }
 
-/// The octets of a value whose tag is its field's ([0]), in one piece or several.
+/// The octets of a value whose tag is its field's (`[0]`), in one piece or several.
 fn implicit(node: &Node) -> Option<Vec<u8>> {
     match node.tag {
         0x80 => Some(node.body.to_vec()),

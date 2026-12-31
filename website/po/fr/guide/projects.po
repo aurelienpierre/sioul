@@ -279,8 +279,8 @@ msgstr "**La page** : ses mots, à lire avant que quoi que ce soit ne parte."
 
 #. paragraph
 #: docs/guide/projects.md:82
-msgid "Then **By mail…** makes a draft with the page, its PDF and the papers you ticked: you press Send. **A PDF…** opens the page in [Letters](letters.md), to correct, print or export it. **Copy the text** is for a text message or any other app. Nothing is sent by itself."
-msgstr "Ensuite, **Par courriel…** fait un brouillon avec la page, son PDF et les papiers cochés : c’est vous qui appuyez sur Envoyer. **Un PDF…** ouvre la page dans [Courrier](letters.md), pour la corriger, l’imprimer ou l’exporter. **Copier le texte** sert pour un SMS ou toute autre application. Rien ne part tout seul."
+msgid "Then **By mail…** makes a draft with the page, its PDF and the papers you ticked: you press Send. **A PDF…** opens the page in [Letters](papers.md#writing-a-letter), to correct, print or export it. **Copy the text** is for a text message or any other app. Nothing is sent by itself."
+msgstr "Ensuite, **Par courriel…** fait un brouillon avec la page, son PDF et les papiers cochés : c’est vous qui appuyez sur Envoyer. **Un PDF…** ouvre la page dans [Courrier](papers.md#writing-a-letter), pour la corriger, l’imprimer ou l’exporter. **Copier le texte** sert pour un SMS ou toute autre application. Rien ne part tout seul."
 
 #. paragraph
 #: docs/guide/projects.md:84

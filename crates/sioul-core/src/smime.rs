@@ -3,7 +3,7 @@
 
 //! S/MIME (RFC 8551), read and checked: who signed a message, and whether that is its
 //! sender. Your own certificates, which open what is encrypted to them, sign and encrypt, are
-//! in [`own`].
+//! in `own`.
 //!
 //! - **Nothing of the network**: no revocation list, no OCSP, no missing certificate fetched,
 //!   whatever address a certificate names. Whoever made the certificate chose those addresses.
@@ -13,12 +13,12 @@
 //! - **What is shown is what was signed**: for the inside form, the very bytes checked. A
 //!   detached signature that brings a content of its own is not counted, nor one without
 //!   signed attributes.
-//! - **Judged on the day it arrived** ([`arrival`]): a message does not turn bad when its
+//! - **Judged on the day it arrived** (`arrival`): a message does not turn bad when its
 //!   certificate expires.
-//! - **Within bounds**: strangers wrote these bytes ([`MAX_SIGNATURE`], [`MAX_CERTIFICATES`],
-//!   [`MAX_SIGNERS`], and [`ber`]'s depth and count).
+//! - **Within bounds**: strangers wrote these bytes (`MAX_SIGNATURE`, `MAX_CERTIFICATES`,
+//!   `MAX_SIGNERS`, and `ber`'s depth and count).
 //!
-//! The structures are read by the small reader below ([`ber`]), which takes BER as mail
+//! The structures are read by the small reader below (`ber`), which takes BER as mail
 //! programs stream it; the signatures and the chains are checked by `webpki` with `ring`, as
 //! every TLS connection of Sioul is.
 

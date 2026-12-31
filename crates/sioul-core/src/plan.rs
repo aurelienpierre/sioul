@@ -4563,7 +4563,7 @@ mod tests {
             .map(|k| {
                 let at = midnight + k * 3600;
                 let wet = at < midnight + 86_400;
-                crate::weather::Hour { at, temperature: 8.0, rain: Some(if wet { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0) }
+                crate::weather::Hour { at, temperature: 8.0, rain: Some(if wet { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }
             })
             .collect();
         let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: midnight, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: midnight };
@@ -4600,7 +4600,7 @@ mod tests {
         let zone = TimeZone::UTC;
         let start = 1_798_000_000 / 3600 * 3600;
         let rain = [80, 60, 20, 20, 50, 90];
-        let hours: Vec<crate::weather::Hour> = rain.iter().enumerate().map(|(k, r)| crate::weather::Hour { at: start + k as i64 * 3600, temperature: 8.0, rain: Some(*r), code: 61, day: true, precipitation: Some(1.0), gusts: Some(10.0) }).collect();
+        let hours: Vec<crate::weather::Hour> = rain.iter().enumerate().map(|(k, r)| crate::weather::Hour { at: start + k as i64 * 3600, temperature: 8.0, rain: Some(*r), code: 61, day: true, precipitation: Some(1.0), gusts: Some(10.0), wind: None, wind_from: None }).collect();
         let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: start, hours, days: Vec::new() }), ..crate::conditions::Sky::default() };
         let task = Task { dry: true, ..task("laundry", 45) };
         let free = [(start, start + 6 * 3600)];

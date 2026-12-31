@@ -2272,7 +2272,7 @@ mod tests {
         let dry = |s: &mut Settings| {
             let hours = (0..72).map(|k| {
                 let wet = k <= 24;
-                crate::weather::Hour { at: monday + k * 3600, temperature: 12.0, rain: Some(if wet { 80 } else { 5 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0) }
+                crate::weather::Hour { at: monday + k * 3600, temperature: 12.0, rain: Some(if wet { 80 } else { 5 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }
             });
             s.sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: monday, hours: hours.collect(), days: Vec::new() }), now: monday, ..Default::default() };
             s.trips_dry = true;

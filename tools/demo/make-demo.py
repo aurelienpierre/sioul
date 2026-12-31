@@ -3218,7 +3218,9 @@ def write_weather(p: Profile):
             code, rain = 61, 40
         elif 10 <= h <= 12:
             code, rain = 3, 15
-        hours.append({"at": unix(moment), "temperature": round(temperature, 1), "rain": rain, "code": code, "day": day})
+        hours.append({"at": unix(moment), "temperature": round(temperature, 1), "rain": rain, "code": code, "day": day,
+                      # A west wind that turns to the southwest and rises in the afternoon.
+                      "wind": round(9 + 14 * max(0.0, 1 - abs(h - 15) / 7), 1), "wind_from": 270 if h < 14 else 225})
     # The days, from today: an autumn week, rain on the third and the sixth.
     days = []
     for i in range(9):

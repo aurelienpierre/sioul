@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The air beside the weather (WeatherApplet.qml, AirLevel.qml;
-// docs/weather.md), on a stand-in for Sioul: in the status line, its two
-// words only from moderate on, never on a narrow window; in the pop-up, its
-// level as an icon beside each hour and part of a day, named for screen
-// readers and on hover; the chance of rain behind a raindrop that names it;
-// the line for effort outdoors only when something is high; no switch (it
+// The air and the wind beside the weather (WeatherApplet.qml;
+// docs/weather.md), on a stand-in for Sioul, both in words: in the status
+// line, what its room allows, the air from moderate on first, then the wind
+// with an arrow that shows where it goes, its gusts, then good or fair air;
+// in the pop-up, under each hour and part of a day; the chance of rain
+// behind a raindrop that names it; the line for effort outdoors only when
+// something is high; what sets the air's level and its scale; no switch (it
 // is Settings ▸ Display's); off, none of it. Run by tools/qml-test.sh.
 
 import QtQuick
@@ -38,11 +39,23 @@ Item {
 
     readonly property string credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026"
     // The air over the hour under way and the next four, and the line for effort over the rows, as weather.rs writes them.
-    readonly property var moderate: ({ band: "moderate", index: 45, short: "Moderate air", effort: "Outdoor effort: moderate air from 12:00.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: root.credit })
-    readonly property var pollen: ({ band: "fair", index: 30, short: "Fair air", effort: "Outdoor effort: high grass pollen this evening.", matters: false, mostly: "Mostly ozone (O₃).", main: "ozone", credit: root.credit })
-    readonly property var fine: ({ band: "fair", index: 30, short: "Fair air", effort: "", matters: false, mostly: "Mostly ozone (O₃).", main: "ozone", credit: root.credit })
+    readonly property var moderate: ({ band: "moderate", index: 45, short: "Air: moderate", effort: "Outdoor effort: moderate air from 12:00.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", leads: "What sets the air's level in the next hours: fine particles (PM2.5).", credit: root.credit })
+    readonly property var pollen: ({ band: "fair", index: 30, short: "Air: fair", effort: "Outdoor effort: high grass pollen this evening.", matters: false, mostly: "Mostly ozone (O₃).", main: "ozone", credit: root.credit })
+    readonly property var fine: ({ band: "fair", index: 30, short: "Air: fair", effort: "", matters: false, mostly: "Mostly ozone (O₃).", main: "ozone", credit: root.credit })
 
-    readonly property var names: ({ "good": "Good air", "fair": "Fair air", "moderate": "Moderate air", "poor": "Poor air", "very-poor": "Very poor air", "extremely-poor": "Extremely poor air" })
+    readonly property var names: ({ "good": "Air: good", "fair": "Air: fair", "moderate": "Air: moderate", "poor": "Air: poor", "very-poor": "Air: very poor", "extremely-poor": "Air: extremely poor" })
+
+    readonly property var west: ({ text: "22 km/h, from the west", gusts: "", said: "Wind: 22 km/h, from the west", to: 90, calm: false })
+    readonly property var stormy: ({ text: "38 km/h, from the southwest", gusts: "gusts 60 km/h", said: "Wind: 38 km/h, from the southwest, gusts 60 km/h", to: 45, calm: false })
+    readonly property var calm: ({ text: "Calm wind", gusts: "", said: "Calm wind", to: null, calm: true })
+
+    // `shown`'s JSON with these winds, now's first; an hour without one says none.
+    function windy(json, winds) {
+        const all = JSON.parse(json)
+        const rows = [all.view.now].concat(all.view.hours, all.view.parts)
+        winds.forEach((wind, i) => { if (wind) rows[i].wind = wind })
+        return JSON.stringify(all)
+    }
 
     function slot(label, band, rain) {
         return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: rain ? rain + " %" : "", rain_said: rain ? "Chance of rain: " + rain + " %" : "", words: "Overcast", air: band ? root.names[band] : "", air_band: band }
@@ -91,9 +104,9 @@ Item {
             return all(item, i => i.objectName === name)[0]
         }
 
-        function made(json, compact) {
+        function made(json, compact, below) {
             mock.forecast = json
-            const applet = createTemporaryObject(appletComponent, root, { compact: compact, below: true })
+            const applet = createTemporaryObject(appletComponent, root, { compact: compact, below: below !== false })
             verify(applet !== null)
             waitForRendering(applet)
             return applet
@@ -110,34 +123,91 @@ Item {
             const applet = made(root.shown(root.moderate, true, ["fair", "fair", "moderate", "moderate", "good", "moderate"]), false)
             const short = named(applet, "airShort")
             verify(short.visible)
-            compare(short.text, "Moderate air")
+            compare(short.text, "Air: moderate")
             // The line for effort in the tip and in the name screen readers say.
             verify(applet.tip.indexOf(root.moderate.effort) >= 0, applet.tip)
             verify(applet.name.indexOf(root.moderate.effort) >= 0, applet.name)
         }
 
-        function test_a_narrow_window_keeps_its_room() {
-            const applet = made(root.shown(root.moderate, true, ["moderate", "moderate", "fair", "fair", "good", "moderate"]), true)
-            verify(!named(applet, "airShort").visible)
+        // The room given, the least needed goes first: good air, the gusts, the wind; the air from
+        // moderate on stays. Never an arrow without its words, nor past the room.
+        function test_what_shows_in_the_line_follows_its_room() {
+            const fair = ["fair", "fair", "good", "good", "good", "fair"]
+            const parts = (applet) => ["airShort", "windWords", "windGusts", "windArrow"].map(n => named(applet, n).visible)
+            let applet = made(root.windy(root.shown(root.fine, true, fair), [root.stormy]), false)
+            compare(parts(applet).join(), "true,true,true,true")
+            compare(named(applet, "windWords").text + named(applet, "windGusts").text, "38 km/h, from the southwest, gusts 60 km/h")
+            compare(named(applet, "windArrow").rotation, 45, "it goes to the northeast")
+            const seen = []
+            for (let room = 500; room >= 40; room -= 1) {
+                applet.room = room
+                const now = parts(applet).join()
+                if (seen[seen.length - 1] !== now)
+                    seen.push(now)
+                // The layout follows at its next pass.
+                tryVerify(() => applet.implicitWidth <= Math.max(room, applet.leastWidth) + 1.5, 1000, room + ": " + applet.implicitWidth)
+            }
+            // Without the wind's place, good air has some of its own until that is gone too.
+            compare(seen.join(" "), "true,true,true,true false,true,true,true true,true,false,true false,true,false,true true,false,false,false false,false,false,false")
+            applet = made(root.windy(root.shown(root.moderate, true, fair), [root.stormy]), false)
+            applet.room = 40
+            compare(parts(applet).join(), "true,false,false,false", "moderate air whatever the room")
+            verify(Qt.colorEqual(named(applet, "airShort").color, testTheme.warm))
         }
 
-        // Each row: its level as an icon, named by its band, and no word beside it; no switch on the card.
-        function test_an_icon_per_row_named_by_its_band() {
+        // A phone's line: the air from moderate on beside the temperature, or under it, cut short
+        // rather than left out; good air only where it fits.
+        function test_a_phone_s_line_says_moderate_air_under_the_temperature() {
+            const applet = made(root.shown(root.moderate, true, ["moderate", "moderate", "fair", "fair", "good", "moderate"]), true, false)
+            verify(named(applet, "airShort").visible && !named(applet, "airUnder").visible)
+            applet.room = 90
+            verify(!named(applet, "airShort").visible && named(applet, "airUnder").visible)
+            compare(named(applet, "airUnder").text, "Air: moderate")
+            tryVerify(() => applet.implicitWidth <= 91)
+            verify(applet.implicitHeight <= 44)
+            const good = made(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), true, false)
+            good.room = 90
+            verify(!named(good, "airShort").visible && !named(good, "airUnder").visible)
+        }
+
+        // Screen readers hear both whole, whatever the line has room for.
+        function test_the_name_says_the_wind_and_the_air() {
+            const applet = made(root.windy(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), [root.stormy]), false)
+            applet.room = 40
+            compare(applet.Accessible.name, "Now: Overcast, 6°. Wind: 38 km/h, from the southwest, gusts 60 km/h. Air: fair")
+            verify(applet.tip.indexOf(root.stormy.said) >= 0 && applet.tip.indexOf("Air: fair") >= 0, applet.tip)
+        }
+
+        // Calm: nothing in the line, a word and no arrow in the pop-up. No wind known (a forecast
+        // an older Sioul kept): nothing at all.
+        function test_a_calm_wind_has_no_arrow_and_an_unknown_one_no_word() {
+            const applet = made(root.windy(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), [root.calm, root.west, null, root.stormy]), false)
+            verify(!named(applet, "windWords").visible && !named(applet, "windArrow").visible)
+            const content = opened(applet)
+            const words = all(content, i => i.objectName === "rowWind")
+            compare(words.map(w => w.text).join("|"), "Calm wind|22 km/h, from the west||38 km/h, from the southwest, gusts 60 km/h||")
+            compare(words[3].Accessible.name, root.stormy.said)
+            const arrows = all(content, i => i.objectName === "rowArrow")
+            compare(arrows.map(a => a.visible).join(), "false,true,false,true,false,false")
+            compare([arrows[1].rotation, arrows[3].rotation].join(), "90,45")
+        }
+
+        // Each row says its air in words, coloured from moderate on; no switch on the card.
+        function test_a_word_per_row() {
             const bands = ["good", "fair", "moderate", "poor", "very-poor", "extremely-poor"]
             const applet = made(root.shown(root.moderate, true, bands), false)
             const content = opened(applet)
-            const levels = all(content, i => i.objectName === "airLevel")
-            compare(levels.length, 6, "now, four hours, one part of a day")
-            verify(levels.every(l => l.visible))
-            compare(levels.map(l => l.band).join(","), bands.join(","))
-            compare(levels.map(l => l.Accessible.name).join(","), "Good air,Fair air,Moderate air,Poor air,Very poor air,Extremely poor air")
-            compare(levels.map(l => l.ToolTip.text).join(","), "Good air,Fair air,Moderate air,Poor air,Very poor air,Extremely poor air")
-            // One dot for good air, six for extremely poor: the look tells the level.
-            compare(levels.map(l => l.dots).join(","), "1,2,3,4,5,6")
-            // No word for the air in the rows, no switch, no explanation on the card.
-            compare(all(content, i => i.visible && (i.text === "moderate" || i.text === "Moderate air")).length, 0)
+            const said = all(content, i => i.objectName === "rowAir")
+            compare(said.length, 6, "now, four hours, one part of a day")
+            verify(said.every(l => l.visible))
+            compare(said.map(l => l.text).join(","), "Air: good,Air: fair,Air: moderate,Air: poor,Air: very poor,Air: extremely poor")
+            const colours = [testTheme.muted, testTheme.muted, testTheme.warm, testTheme.forged, testTheme.forged, testTheme.forged]
+            verify(said.every((l, i) => Qt.colorEqual(l.color, colours[i])))
+            // What sets it, and what the scale is.
+            compare(named(content, "airLeads").text, root.moderate.leads)
+            verify(named(content, "airScale").visible)
+            compare(named(content, "airScale").text, "air-scale")
             compare(all(content, i => i instanceof AbstractButton && i.checkable).length, 0, "the switch lives in Settings")
-            compare(all(content, i => i.text === "air-privacy" || i.text === "air-show").length, 0)
         }
 
         // The chance of rain behind a raindrop that names it; none where rain is unlikely.
@@ -154,7 +224,6 @@ Item {
 
         function test_no_effort_line_when_the_air_is_fine() {
             const applet = made(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), false)
-            verify(!named(applet, "airShort").visible)
             compare(applet.effort, "")
             const content = opened(applet)
             verify(!named(content, "effortLine").visible)
@@ -163,8 +232,7 @@ Item {
 
         function test_the_effort_line_when_pollen_is_high() {
             const applet = made(root.shown(root.pollen, true, ["fair", "fair", "good", "good", "good", "fair"]), false)
-            // Fair air: the status line keeps quiet; the pop-up says the pollen.
-            verify(!named(applet, "airShort").visible)
+            compare(named(applet, "airShort").text, "Air: fair")
             const content = opened(applet)
             const line = named(content, "effortLine")
             verify(line.visible)
@@ -175,15 +243,15 @@ Item {
             const applet = made(root.shown(null, false, ["", "", "", "", "", ""]), false)
             verify(!named(applet, "airShort").visible)
             const content = opened(applet)
-            verify(all(content, i => i.objectName === "airLevel").every(l => !l.visible))
+            verify(["rowAir", "airLeads", "airScale"].every(n => all(content, i => i.objectName === n).every(l => !l.visible)))
             verify(!named(content, "effortLine").visible)
         }
 
-        // A forecast an older Sioul kept (no band, no effort): no level, no line, nothing broken.
+        // A forecast an older Sioul kept (no band, no effort): no word, no line, nothing broken.
         function test_an_older_forecast() {
-            const applet = made(root.shown({ band: "fair", index: 30, short: "Fair air", matters: false, credit: root.credit }, true, ["", "", "", "", "", ""]), false)
+            const applet = made(root.shown({ band: "fair", index: 30, short: "Air: fair", matters: false, credit: root.credit }, true, ["", "", "", "", "", ""]), false)
             const content = opened(applet)
-            verify(all(content, i => i.objectName === "airLevel").every(l => !l.visible))
+            verify(all(content, i => i.objectName === "rowAir").every(l => !l.visible))
             verify(!named(content, "effortLine").visible)
         }
     }

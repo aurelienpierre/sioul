@@ -66,7 +66,7 @@ pub struct Visit {
     pub key: String,
     pub uri: String,
     pub tomorrow: bool,
-    /// The row written on it ("<kind>/<row>"), "" none.
+    /// The row written on it (`<kind>/<row>`), "" none.
     pub row: String,
 }
 
@@ -363,7 +363,7 @@ fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
     out
 }
 
-/// "<kind>/<row>" of a row's address, "" for anything else.
+/// `<kind>/<row>` of a row's address, "" for anything else.
 fn row_part(uri: &str) -> String {
     match super::address::Address::parse(uri) {
         Some(super::address::Address::Row { kind, row, .. }) => format!("{kind}/{row}"),

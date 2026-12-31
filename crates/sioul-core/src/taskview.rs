@@ -2666,7 +2666,7 @@ mod tests {
     fn now_says_until_when_the_sky_holds() {
         let first: i64 = "2026-12-23T00:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
         let at = |h: i64| first + h * 3600;
-        let hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 16 || i == 17 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 16 || i == 17 { 1.0 } else { 0.0 }), gusts: Some(10.0) }).collect();
+        let hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 16 || i == 17 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 16 || i == 17 { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }).collect();
         let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: first };
         let windows = Task { daylight: true, dry: true, estimate: 45, ..task("windows", "Clean the windows") };
         let tasks = vec![windows];
@@ -2687,7 +2687,7 @@ mod tests {
         let wet = now_at(15);
         assert!(wet.now.is_none() && wet.sky_note.starts_with("Steps in daylight or dry weather wait for it: "), "{wet:?}");
         // Review 20, R20-7: rain only tomorrow from 15:00: the day is said.
-        let tomorrow_hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 40 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 40 { 1.0 } else { 0.0 }), gusts: Some(10.0) }).collect();
+        let tomorrow_hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 40 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 40 { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }).collect();
         let later_sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours: tomorrow_hours, days: Vec::new() }), ..sky.clone() };
         let later = {
             let moment = jiff::Timestamp::from_second(at(10)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);

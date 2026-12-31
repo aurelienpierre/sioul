@@ -6,7 +6,7 @@
 //! December 2024 after the WHO's 2021 guidelines), the pollens and the
 //! desert dust, from Open-Meteo's Air Quality API (Copernicus Atmosphere
 //! Monitoring Service forecasts; no key; credited where shown), in one
-//! request. Each band as a level beside each hour, and one line for effort
+//! request. Each band as a word beside each hour, and one line for effort
 //! outdoors, said only when something is high: the air from moderate on, a
 //! pollen from its "high" class on, desert dust from 45 µg/m³ on, each with
 //! when it starts. It names what is high, never what to do: people map it to
@@ -360,7 +360,7 @@ pub fn word(band: Band, tr: &Translator) -> String {
     tr.text(&format!("air-word-{}", band.id()), None)
 }
 
-/// A band as a row's level icon and the status line name it: "Moderate air", « Air dégradé ».
+/// A band as a row and the status line say it: "Air: moderate", « Air : dégradé ».
 pub fn phrase(band: Band, tr: &Translator) -> String {
     tr.text(&format!("air-{}", band.id()), None)
 }
@@ -481,9 +481,9 @@ pub struct AirLine {
     pub band: Band,
     /// Its index, rounded.
     pub index: u16,
-    /// "Moderate air", for the status line.
+    /// "Air: moderate", for the status line.
     pub short: String,
-    /// From moderate on: said in the status line.
+    /// From moderate on: said in the status line whatever its room.
     pub matters: bool,
     /// The line for effort outdoors over the rows shown: "Outdoor effort:
     /// moderate air from 15:00, high grass pollen this afternoon."; "" when
@@ -491,6 +491,9 @@ pub struct AirLine {
     pub effort: String,
     /// "Mostly fine particles (PM2.5)."; "" when the answer did not say.
     pub mostly: String,
+    /// "What sets the air's level in the next hours: fine particles (PM2.5).",
+    /// under the pop-up's rows; "" with `mostly`.
+    pub leads: String,
     /// The pollutant that sets the index at the worst hour, Open-Meteo's name.
     pub main: Option<&'static str>,
     /// "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026".
@@ -505,20 +508,22 @@ pub fn line(air: &AirForecast, ats: &[i64], periods: &[Period], zone: &TimeZone,
     let worst = air.worst(ats)?;
     let band = worst.band();
     let main = worst.main();
-    let mostly = main
-        .map(|p| {
+    let of_main = |key: &str| {
+        main.map(|p| {
             let mut args = crate::i18n::args();
             args.set("pollutant", pollutant(p, tr));
-            tr.text("air-mostly", Some(&args))
+            tr.text(key, Some(&args))
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+    };
     Some(AirLine {
         band,
         index: worst.index.round().clamp(0.0, f32::from(u16::MAX)) as u16,
         short: phrase(band, tr),
         matters: band.matters(),
         effort: effort(air, periods, zone, tr),
-        mostly,
+        mostly: of_main("air-mostly"),
+        leads: of_main("air-leads"),
         main: main.map(Pollutant::id),
         credit: credit(air, zone, tr),
     })
@@ -704,13 +709,13 @@ mod tests {
         let periods: Vec<Period> = ats.iter().map(|at| Period { when: When::From(*at), ats: vec![*at] }).collect();
         let en = Translator::new("en");
         let calm = line(&air([10.0, 12.0, 25.0, 30.0, 18.0]), &ats, &periods, &zone, &en).unwrap();
-        assert_eq!((calm.band, calm.matters, calm.short.as_str(), calm.effort.as_str()), (Band::Fair, false, "Fair air", ""));
+        assert_eq!((calm.band, calm.matters, calm.short.as_str(), calm.effort.as_str()), (Band::Fair, false, "Air: fair", ""));
         let bad = line(&air([45.0, 50.0, 41.0, 55.0, 60.0]), &ats, &periods, &zone, &en).unwrap();
         assert_eq!((bad.band, bad.matters, bad.index, bad.effort.as_str()), (Band::Moderate, true, 60, "Outdoor effort: moderate air from 10:00."));
-        assert_eq!(line(&air([90.0; 5]), &ats, &periods, &zone, &Translator::new("fr")).unwrap().short, "Air très mauvais");
+        assert_eq!(line(&air([90.0; 5]), &ats, &periods, &zone, &Translator::new("fr")).unwrap().short, "Air\u{202f}: très mauvais");
         // Each band's word and phrase, in both languages.
         assert_eq!(Band::ALL.map(|b| word(b, &en)), ["good", "fair", "moderate", "poor", "very poor", "extremely poor"]);
-        assert_eq!(Band::ALL.map(|b| phrase(b, &Translator::new("fr"))), ["Air bon", "Air moyen", "Air dégradé", "Air mauvais", "Air très mauvais", "Air extrêmement mauvais"]);
+        assert_eq!(Band::ALL.map(|b| phrase(b, &Translator::new("fr"))), ["bon", "moyen", "dégradé", "mauvais", "très mauvais", "extrêmement mauvais"].map(|w| format!("Air\u{202f}: {w}")));
         // No hour of the forecast among those looked at: nothing said.
         assert!(line(&air([10.0; 5]), &[start + 30 * 3600], &[], &zone, &en).is_none());
     }
@@ -729,6 +734,7 @@ mod tests {
         let said = line(&air, &hours(16, 0), &[], &zone, &Translator::new("en")).unwrap();
         assert_eq!((said.index, said.main, said.mostly.as_str()), (47, Some("pm2_5"), "Mostly fine particles (PM2.5)."));
         assert_eq!(line(&air, &hours(16, 0), &[], &zone, &Translator::new("fr")).unwrap().mostly, "Surtout les particules fines (PM2,5).");
+        assert_eq!((said.leads.as_str(), morning.leads.as_str()), ("What sets the air's level in the next hours: fine particles (PM2.5).", "What sets the air's level in the next hours: nitrogen dioxide (NO₂)."));
         assert_eq!(said.credit, "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026");
         assert!(credit(&air, &zone, &Translator::new("fr")).contains("Copernicus") && credit(&air, &zone, &Translator::new("fr")).ends_with("2026"));
         assert_eq!(cache_in(Path::new("/state")), Path::new("/state/air.json"));

@@ -9,10 +9,12 @@
 //! where shown: <https://open-meteo.com/en/licence>), in monochrome icons.
 //! Beside each hour and part of a day, the air there when it is asked for
 //! (`air`, `[weather] air_quality`), and a line for effort outdoors over the
-//! rows shown, said only when something is high.
+//! rows shown, said only when something is high; and the wind (`wind`), its
+//! speed and where it comes from.
 
 use crate::air::{self, AirForecast, AirLine, Period, When};
 use crate::i18n::Translator;
+use crate::wind::{self, Wind};
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
@@ -49,6 +51,13 @@ pub struct Hour {
     /// The gusts at 10 m, km/h; none when unsaid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gusts: Option<f32>,
+    /// The wind at 10 m, km/h, at the stamp's instant; none when unsaid, or in
+    /// a forecast kept before it was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind: Option<f32>,
+    /// Where that wind comes from, degrees clockwise from the north; none when unsaid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_from: Option<f32>,
 }
 
 /// One day of forecast, at the place.
@@ -122,6 +131,10 @@ struct Hourly {
     precipitation: Vec<Option<f32>>,
     #[serde(default)]
     wind_gusts_10m: Vec<Option<f32>>,
+    #[serde(default)]
+    wind_speed_10m: Vec<Option<f32>>,
+    #[serde(default)]
+    wind_direction_10m: Vec<Option<f32>>,
 }
 
 /// The query for a place, times as Unix seconds: hourly, three days ahead
@@ -130,7 +143,7 @@ struct Hourly {
 /// days after (tomorrow's card still shows seven days to come).
 pub fn query(latitude: f64, longitude: f64) -> String {
     format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={latitude:.2}&longitude={longitude:.2}&hourly=temperature_2m,precipitation_probability,weather_code,is_day,precipitation,wind_gusts_10m&forecast_hours=72&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&timeformat=unixtime&timezone=auto"
+        "https://api.open-meteo.com/v1/forecast?latitude={latitude:.2}&longitude={longitude:.2}&hourly=temperature_2m,precipitation_probability,weather_code,is_day,precipitation,wind_gusts_10m,wind_speed_10m,wind_direction_10m&forecast_hours=72&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&timeformat=unixtime&timezone=auto"
     )
 }
 
@@ -152,6 +165,8 @@ pub fn parse(json: &str, now: i64) -> Result<Forecast, String> {
                 day: h.is_day.get(i).copied().flatten().is_none_or(|d| d == 1),
                 precipitation: h.precipitation.get(i).copied().flatten(),
                 gusts: h.wind_gusts_10m.get(i).copied().flatten(),
+                wind: h.wind_speed_10m.get(i).copied().flatten(),
+                wind_from: h.wind_direction_10m.get(i).copied().flatten(),
             })
         })
         .collect();
@@ -217,12 +232,14 @@ pub struct Slot {
     pub rain_said: String,
     /// "Light rain", for screen readers and tips.
     pub words: String,
-    /// The air then, named ("Moderate air"; over a part of a day, its worst
-    /// hour's): its level icon's name and tip; "" without the air quality or
-    /// its forecast for that time.
+    /// The air then, in words ("Air: moderate"; over a part of a day, its
+    /// worst hour's); "" without the air quality or its forecast for that time.
     pub air: String,
-    /// That band's id, which draws the icon ("moderate"); "" with `air`.
+    /// That band's id, for its colour ("moderate"); "" with `air`.
     pub air_band: String,
+    /// The wind then; none when the forecast does not say it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wind: Option<Wind>,
 }
 
 /// What the applet shows.
@@ -268,7 +285,7 @@ fn rain_said(chance: Option<u8>, tr: &Translator) -> String {
 /// An hour, as a line or a cell says it.
 fn hour_slot(label: String, h: &Hour, tr: &Translator) -> Slot {
     let (word, icon) = describe(h.code, h.day);
-    Slot { label, icon: icon.into(), temperature: degrees(h.temperature), rain: rain_words(h.rain, tr), rain_said: rain_said(h.rain, tr), words: tr.text(&format!("weather-{word}"), None), air: String::new(), air_band: String::new() }
+    Slot { label, icon: icon.into(), temperature: degrees(h.temperature), rain: rain_words(h.rain, tr), rain_said: rain_said(h.rain, tr), words: tr.text(&format!("weather-{word}"), None), air: String::new(), air_band: String::new(), wind: None }
 }
 
 /// The air over these hours: their worst band, named, and its id; "" when none is known.
@@ -277,16 +294,16 @@ fn air_of(air: Option<&AirForecast>, hours: &[&Hour], tr: &Translator) -> (Strin
     air.and_then(|a| a.worst(&ats)).map(|h| (air::phrase(h.band(), tr), h.band().id().to_string())).unwrap_or_default()
 }
 
-/// An hour's slot, with the air then.
-fn hour_with_air(label: String, h: &Hour, air: Option<&AirForecast>, tr: &Translator) -> Slot {
+/// An hour's slot, with the air and the wind then (`kept`: the forecast's hours).
+fn hour_whole(label: String, h: &Hour, kept: &[Hour], air: Option<&AirForecast>, tr: &Translator) -> Slot {
     let (air, air_band) = air_of(air, &[h], tr);
-    Slot { air, air_band, ..hour_slot(label, h, tr) }
+    Slot { air, air_band, wind: wind::over(kept, &[h], tr), ..hour_slot(label, h, tr) }
 }
 
-/// A part of a day's slot, with the air at its worst hour.
-fn part_with_air(label: String, hours: &[&Hour], air: Option<&AirForecast>, tr: &Translator) -> Slot {
+/// A part of a day's slot, with the air at its worst hour and the wind over it.
+fn part_whole(label: String, hours: &[&Hour], kept: &[Hour], air: Option<&AirForecast>, tr: &Translator) -> Slot {
     let (air, air_band) = air_of(air, hours, tr);
-    Slot { air, air_band, ..part_slot(label, hours, tr) }
+    Slot { air, air_band, wind: wind::over(kept, hours, tr), ..part_slot(label, hours, tr) }
 }
 
 /// The air over the hour under way and the next four (`hours`), and the line
@@ -321,7 +338,7 @@ fn part_slot(label: String, hours: &[&Hour], tr: &Translator) -> Slot {
     let (low, high) = hours.iter().fold((f32::MAX, f32::MIN), |(lo, hi), h| (lo.min(h.temperature), hi.max(h.temperature)));
     let temperature = if degrees(low) == degrees(high) { degrees(high) } else { format!("{} – {}", degrees(low), degrees(high)) };
     let rain = hours.iter().filter_map(|h| h.rain).max();
-    Slot { label, icon: icon.into(), temperature, rain: rain_words(rain, tr), rain_said: rain_said(rain, tr), words: tr.text(&format!("weather-{word}"), None), air: String::new(), air_band: String::new() }
+    Slot { label, icon: icon.into(), temperature, rain: rain_words(rain, tr), rain_said: rain_said(rain, tr), words: tr.text(&format!("weather-{word}"), None), air: String::new(), air_band: String::new(), wind: None }
 }
 
 /// The applet's lines, from the forecast and the time now; the air beside
@@ -330,7 +347,7 @@ pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Tr
     let zone = now.time_zone().clone();
     let this_hour = now.timestamp().as_second() - now.timestamp().as_second().rem_euclid(3600);
     let ahead: Vec<&Hour> = forecast.hours.iter().filter(|h| h.at >= this_hour).collect();
-    let slot = |label: String, h: &Hour| hour_with_air(label, h, air, tr);
+    let slot = |label: String, h: &Hour| hour_whole(label, h, &forecast.hours, air, tr);
     let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).ok();
     let now_slot = ahead.first().map(|h| slot(tr.text("weather-now", None), h));
     let hours: Vec<Slot> = ahead.iter().skip(1).take(4).filter_map(|h| Some(slot(local(h.at)?.strftime("%H:%M").to_string(), h))).collect();
@@ -352,7 +369,7 @@ pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Tr
     parts.retain(|(_, hours)| hours.len() >= 2);
     periods.extend(parts.iter().map(|(id, hours)| Period { when: When::Part(*id), ats: hours.iter().map(|h| h.at).collect() }));
     let line = air_line(air, &ahead, &periods, &zone, tr);
-    let parts = parts.into_iter().map(|(id, hours)| part_with_air(tr.text(&format!("weather-{id}"), None), &hours, air, tr)).collect();
+    let parts = parts.into_iter().map(|(id, hours)| part_whole(tr.text(&format!("weather-{id}"), None), &hours, &forecast.hours, air, tr)).collect();
     WeatherView { now: now_slot, hours, parts, air: line }
 }
 
@@ -378,7 +395,7 @@ pub fn card(forecast: &Forecast, air: Option<&AirForecast>, at: &Zoned, tr: &Tra
     let first = &forecast.hours[under_way];
     let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).ok();
     let rest: Vec<&Hour> = forecast.hours[under_way + 1..].iter().collect();
-    let hours = rest.iter().take(CARD_HOURS).filter_map(|h| Some(hour_with_air(local(h.at)?.strftime("%H:%M").to_string(), h, air, tr))).collect();
+    let hours = rest.iter().take(CARD_HOURS).filter_map(|h| Some(hour_whole(local(h.at)?.strftime("%H:%M").to_string(), h, &forecast.hours, air, tr))).collect();
     let mut parts: Vec<((Date, &'static str), Vec<&Hour>)> = Vec::new();
     for h in rest.iter().skip(CARD_HOURS) {
         let Some(when) = local(h.at) else { continue };
@@ -404,9 +421,9 @@ pub fn card(forecast: &Forecast, air: Option<&AirForecast>, at: &Zoned, tr: &Tra
         let hour = local(hours.first()?.at)?.hour();
         Some(Period { when: When::Part(part_id(hour, offset)?), ats: hours.iter().map(|h| h.at).collect() })
     }));
-    let parts = parts.into_iter().map(|((_, key), hours)| part_with_air(tr.text(key, None), &hours, air, tr)).collect();
+    let parts = parts.into_iter().map(|((_, key), hours)| part_whole(tr.text(key, None), &hours, &forecast.hours, air, tr)).collect();
     let window: Vec<&Hour> = forecast.hours[under_way..].iter().collect();
-    Some(WeatherView { now: Some(hour_with_air(tr.text("weather-now", None), first, air, tr)), hours, parts, air: air_line(air, &window, &periods, &zone, tr) })
+    Some(WeatherView { now: Some(hour_whole(tr.text("weather-now", None), first, &forecast.hours, air, tr)), hours, parts, air: air_line(air, &window, &periods, &zone, tr) })
 }
 
 /// A day of the forecast, as the card shows it among the days to come.
@@ -547,16 +564,16 @@ mod tests {
         let tr = Translator::new("en");
         let shown = view(&forecast, Some(&air), &now, &tr);
         let named: Vec<(&str, &str)> = shown.now.iter().chain(&shown.hours).map(|s| (s.air.as_str(), s.air_band.as_str())).collect();
-        assert_eq!(named, [("Fair air", "fair"), ("Fair air", "fair"), ("Moderate air", "moderate"), ("Moderate air", "moderate"), ("Good air", "good")]);
+        assert_eq!(named, [("Air: fair", "fair"), ("Air: fair", "fair"), ("Air: moderate", "moderate"), ("Air: moderate", "moderate"), ("Air: good", "good")]);
         // The rain at 11:00, named for its icon; none where unlikely.
         assert_eq!((shown.hours[0].rain.as_str(), shown.hours[0].rain_said.as_str()), ("40 %", "Chance of rain: 40 %"));
         assert_eq!((shown.hours[1].rain.as_str(), shown.hours[1].rain_said.as_str()), ("", ""));
         let line = shown.air.as_ref().unwrap();
-        assert_eq!((line.matters, line.short.as_str()), (true, "Moderate air"));
+        assert_eq!((line.matters, line.short.as_str()), (true, "Air: moderate"));
         assert_eq!(line.effort, "Outdoor effort: moderate air from 12:00, high grass pollen tomorrow afternoon.");
         // This evening holds 19:00: its worst hour's.
         let evening = shown.parts.iter().find(|p| p.label == "This evening").unwrap();
-        assert_eq!((evening.air.as_str(), evening.air_band.as_str()), ("Moderate air", "moderate"));
+        assert_eq!((evening.air.as_str(), evening.air_band.as_str()), ("Air: moderate", "moderate"));
         assert_eq!(shown.parts.iter().find(|p| p.label == "This afternoon").unwrap().air_band, "good");
         // Without the air: no level, no line.
         let plain = view(&forecast, None, &now, &tr);
@@ -564,7 +581,7 @@ mod tests {
         // The phone's card says the same over its own cells (tomorrow afternoon is past them).
         let card = card(&forecast, Some(&air), &now, &Translator::new("fr")).unwrap();
         assert_eq!(card.hours.iter().map(|s| s.air_band.as_str()).collect::<Vec<_>>(), ["fair", "moderate", "moderate", "good"]);
-        assert_eq!(card.hours[0].air, "Air moyen");
+        assert_eq!(card.hours[0].air, "Air\u{202f}: moyen");
         assert_eq!(card.air.unwrap().effort, "Effort dehors\u{202f}: air dégradé dès 12:00.");
         // Good air and no pollen: the line says nothing.
         let calm = AirForecast { fetched: first, hours: air.hours.iter().map(|h| crate::air::AirHour { index: 15.0, grass_pollen: Some(5.0), ..h.clone() }).collect() };
@@ -572,6 +589,41 @@ mod tests {
         // An air forecast that ended long ago says nothing.
         let old = AirForecast { fetched: 0, hours: vec![crate::air::AirHour { at: 0, ..air.hours[0].clone() }] };
         assert!(view(&forecast, Some(&old), &now, &tr).air.is_none());
+    }
+
+    /// The wind beside each hour and part of a day: the forecast's hour under
+    /// way for now, each hour's own after it; nothing in a forecast kept before
+    /// the wind was asked for, nor where the answer says null.
+    #[test]
+    fn the_wind_beside_the_hours() {
+        let now: Zoned = "2026-12-14T10:50[Europe/Paris]".parse().unwrap();
+        let first = "2026-12-14T09:00[Europe/Paris]".parse::<Zoned>().unwrap().timestamp().as_second();
+        let count = 30;
+        let json = serde_json::json!({
+            "hourly": {
+                "time": (0..count).map(|i| first + i * 3600).collect::<Vec<i64>>(), "temperature_2m": vec![6.0; 30], "weather_code": vec![3; 30],
+                "wind_gusts_10m": (0..count).map(|i| if i == 3 { 58.0 } else { 20.0 }).collect::<Vec<_>>(),
+                "wind_speed_10m": (0..count).map(|i| match i { 0 => Some(50.0), 1 => Some(22.0), 2 => Some(25.0), 3 => None, 4 => Some(3.0), _ => Some(15.0) }).collect::<Vec<_>>(),
+                "wind_direction_10m": (0..count).map(|i| if i < 5 { 270 } else { 45 }).collect::<Vec<_>>()
+            }
+        })
+        .to_string();
+        let forecast = parse(&json, first).unwrap();
+        let tr = Translator::new("en");
+        let words = |s: &Slot| s.wind.as_ref().map(|w| w.said.clone()).unwrap_or_default();
+        let shown = view(&forecast, None, &now, &tr);
+        // 10:50 is in the hour from 10:00; the gusts stamped 12:00 are those from 11:00.
+        assert_eq!(words(shown.now.as_ref().unwrap()), "Wind: 22\u{a0}km/h, from the west");
+        assert_eq!(shown.hours.iter().map(words).collect::<Vec<_>>(), ["Wind: 25\u{a0}km/h, from the west, gusts 58\u{a0}km/h", "", "Calm wind", "Wind: 15\u{a0}km/h, from the northeast"]);
+        assert_eq!(shown.parts[0].wind.as_ref().unwrap().to, Some(225));
+        assert_eq!(words(card(&forecast, None, &now, &tr).unwrap().now.as_ref().unwrap()), "Wind: 22\u{a0}km/h, from the west");
+        // The same file read back keeps it.
+        let kept: Forecast = serde_json::from_str(&serde_json::to_string(&forecast).unwrap()).unwrap();
+        assert_eq!(kept, forecast);
+        // Written before the wind was asked for: it reads, and says nothing of it.
+        let older: Forecast = serde_json::from_str(&format!(r#"{{"fetched": 1, "hours": [{{"at": {}, "temperature": 6.0, "rain": 10, "code": 3, "day": true, "gusts": 70.0}}]}}"#, first + 3600)).unwrap();
+        let slot = view(&older, None, &now, &tr).now.unwrap();
+        assert!(slot.wind.is_none() && !serde_json::to_string(&slot).unwrap().contains("wind"));
     }
 
     /// Open-Meteo's answer for Geneva, asked on Thursday 8 October 2026 at
@@ -633,7 +685,7 @@ mod tests {
         assert!(older.days.is_empty());
         // The query asks for both, enough of each.
         let asked = query(46.2, 6.15);
-        assert!(asked.contains("&forecast_hours=72&") && asked.contains("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&") && asked.contains(",precipitation,wind_gusts_10m&"));
+        assert!(asked.contains("&forecast_hours=72&") && asked.contains("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&") && asked.contains(",precipitation,wind_gusts_10m,wind_speed_10m,wind_direction_10m&"));
     }
 
     #[test]

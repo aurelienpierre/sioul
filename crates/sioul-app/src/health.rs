@@ -6911,7 +6911,7 @@ fn gestures_page(all: &sioul_core::gestures::Gestures, needs: &Needs) -> serde_j
 
 /// A gesture of the day changed as the settings ask (JSON: its `id`, "" for
 /// a new one, `remove`, and `gestures::Edit`; a meal as the moment
-/// "after-meal:<id>"), under the file's lock. Never on the window's thread.
+/// `after-meal:<id>`), under the file's lock. Never on the window's thread.
 /// Returns what went wrong, else "".
 fn save_gesture_at(path: &std::path::Path, needs: &Needs, asked: &str) -> String {
     use sioul_core::gestures::{Edit, Gestures};

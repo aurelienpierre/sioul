@@ -198,7 +198,9 @@ nav = [
       { "Do not disturb" = "dev/do-not-disturb.md" },
       { "The end of the day" = "dev/reviews.md" },
       { "Areas and hours" = "dev/areas.md" },
+      { "The day's page" = "dev/days.md" },
       { "Reminders" = "dev/reminders.md" },
+      { "Tags' looks" = "dev/looks.md" },
       { "Rules" = "dev/rules.md" },
       { "Projects, time, invoices" = "dev/projects.md" },
       { "Sounds" = "dev/sounds.md" },
@@ -206,6 +208,7 @@ nav = [
     { "Money and papers" = [
       { "Accounting" = "dev/accounting.md" },
       { "Papers" = "dev/papers.md" },
+      { "Written letters" = "dev/letters.md" },
       { "PDF forms and signatures" = "dev/pdf-forms.md" },
       { "Supplies" = "dev/supplies.md" },
     ] },
@@ -215,6 +218,7 @@ nav = [
       { "Extensions" = "dev/extensions.md" },
       { "Google" = "dev/google.md" },
       { "Microsoft" = "dev/microsoft.md" },
+      { "Yahoo and AOL" = "dev/yahoo.md" },
       { "GitHub" = "dev/github.md" },
       { "Sites" = "dev/sites.md" },
       { "Bookmarks" = "dev/bookmarks.md" },
@@ -229,6 +233,7 @@ nav = [
       { "The connection log" = "dev/connections.md" },
       # texts: SMS phase (b).
       { "Texts" = "dev/texts.md" },
+      { "Optional features" = "dev/features.md" },
       { "AI" = "dev/ai.md" },
       { "AI agents (MCP)" = "dev/mcp.md" },
     ] },

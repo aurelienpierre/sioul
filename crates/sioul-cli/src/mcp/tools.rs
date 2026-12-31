@@ -1253,7 +1253,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "weather",
         title: "The weather and the air",
-        description: "The weather and the air quality at the place the person chose for Sioul's weather, as the window last fetched them (every half hour while it runs; nothing is asked of Open-Meteo here): the forecast's hours and days, the air hour by hour (the European Air Quality Index, µg/m³; pollens in grains/m³ where CAMS's European model gives them), and the window's words, with the line for effort outdoors, said only when something is high (\"Outdoor effort: high grass pollen this afternoon.\"). Whether the air, pollens and dust are asked for is `[weather] air_quality`, read and changed with `edit_config`. Cheap, read-only.",
+        description: "The weather and the air quality at the place the person chose for Sioul's weather, as the window last fetched them (every half hour while it runs; nothing is asked of Open-Meteo here): the forecast's hours and days (`wind` in km/h at 10 m, `wind_from` where it comes from in degrees clockwise from the north, `gusts` those of the hour that ends at its stamp), the air hour by hour (the European Air Quality Index, µg/m³; pollens in grains/m³ where CAMS's European model gives them), and the window's words, with the line for effort outdoors, said only when something is high (\"Outdoor effort: high grass pollen this afternoon.\"). Whether the air, pollens and dust are asked for is `[weather] air_quality`, read and changed with `edit_config`. Cheap, read-only.",
         writes: false,
         idempotent: true,
         open_world: false,

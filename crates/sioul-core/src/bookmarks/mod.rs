@@ -535,7 +535,7 @@ struct TakenOut {
     paths: BTreeMap<String, i64>,
 }
 
-/// `paths` ("marks/<id>.toml", "captures/<id>/") noted as taken out on
+/// `paths` (`marks/<id>.toml`, `captures/<id>/`) noted as taken out on
 /// purpose. A failure stops nothing: the sharing then asks.
 fn say_taken_out(door: &dyn Door, paths: &[String]) {
     let file = format!("{FOLDER}/{TAKEN_OUT}");

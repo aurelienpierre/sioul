@@ -14,7 +14,8 @@
 //   the last act (How was it, Every day…): it gives way first. On a phone they
 //   show above the line for their ten seconds, never in the door's place;
 // - the work day or the day offered to close at its time; the keys;
-// - the sounds (a phone's are in the card) and the weather, now alone;
+// - the sounds (a phone's are in the card) and the weather, now alone, its
+//   wind and its air in words where there is room;
 // - at its end, apart, the same place every time, « C'est trop »: everything
 //   held on every device, the window covered; a gap and a thin line on each
 //   side, never flush against the window's buttons; the keyboard's Pause key
@@ -108,14 +109,19 @@ Item {
     // asks (implicit widths), never from what is shown: no loop.
     readonly property int sentenceLeast: 360
     readonly property real sentenceRoomBeside: row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0)
-        - (followUpsTop.item ? (followUpsTop.item as Item).implicitWidth + row.spacing : 0) - soundsApplet.implicitWidth - weatherApplet.implicitWidth - 3 * row.spacing
+        - (followUpsTop.item ? (followUpsTop.item as Item).implicitWidth + row.spacing : 0) - soundsApplet.implicitWidth - weatherApplet.leastWidth - 3 * row.spacing
     readonly property bool sentenceFirst: line.atTop && line.sentence !== "" && (line.sioul.undoLine !== "" || line.statusFresh)
         && line.sentenceRoomBeside < Math.min(sentenceLabel.implicitWidth, line.sentenceLeast)
     // For the documentation's pictures and the tests (main.qml's grabber): the door holds
     // the card, and the card the reach part that the bell's card was.
     readonly property alias weatherApplet: weatherApplet
-    // A phone's line: the room left for the weather beside the door, what is offered and the sounds.
-    readonly property real weatherRoom: row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0) - (soundsApplet.visible ? soundsApplet.implicitWidth + row.spacing : 0) - row.spacing
+    // What a computer's sentence keeps beside the weather: its room while it is said lately,
+    // its first words after.
+    readonly property real sentenceKept: line.sentence === "" ? 0 : Math.min(sentenceLabel.implicitWidth, line.sioul.undoLine !== "" || line.statusFresh ? line.sentenceLeast : 160)
+    // The room left for the weather beside the door, what is offered, the sounds and, on a
+    // computer, the sentence: the wind and good air show only within it (WeatherApplet.qml).
+    // Reckoned as above, never from what is shown.
+    readonly property real weatherRoom: line.atTop ? line.sentenceRoomBeside + weatherApplet.leastWidth - line.sentenceKept - row.spacing : row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0) - (soundsApplet.visible ? soundsApplet.implicitWidth + row.spacing : 0) - row.spacing
     readonly property alias nowDoor: door
     readonly property alias reachButton: door
     readonly property alias tooMuch: tooMuchButton
@@ -494,7 +500,8 @@ Item {
         WeatherApplet {
             id: weatherApplet
 
-            visible: (!line.compact || line.atTop || line.weatherRoom >= weatherApplet.implicitWidth) && !line.sentenceFirst
+            visible: (!line.compact || line.atTop || line.weatherRoom >= weatherApplet.leastWidth) && !line.sentenceFirst
+            room: line.weatherRoom
             sioul: line.sioul
             theme: line.theme
             compact: line.compact

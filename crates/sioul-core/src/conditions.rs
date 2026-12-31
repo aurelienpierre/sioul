@@ -308,7 +308,7 @@ mod tests {
     }
 
     fn hour(at: i64, rain: u8, mm: f32, temperature: f32, gusts: f32) -> Hour {
-        Hour { at, temperature, rain: Some(rain), code: 3, day: true, precipitation: Some(mm), gusts: Some(gusts) }
+        Hour { at, temperature, rain: Some(rain), code: 3, day: true, precipitation: Some(mm), gusts: Some(gusts), wind: None, wind_from: None }
     }
 
     /// Conditions §1.2 and §6 (the window-cleaning week): hour by hour within

@@ -76,7 +76,7 @@ fn said(project: &projects::Project) -> String {
 }
 
 /// The project of a letter that left waits for its answer
-/// (`project/set-waiting`): « <the helper>'s answer », to look at again a
+/// (`project/set-waiting`): `« <the helper>'s answer »`, to look at again a
 /// week after. Each written only where the project says nothing yet; a
 /// project closed or archived is left alone.
 pub fn run_project_waits(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {

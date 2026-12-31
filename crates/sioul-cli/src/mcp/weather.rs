@@ -4,7 +4,8 @@
 //! The weather and the air at the place chosen for Sioul's weather
 //! (`[weather]`), as the window last fetched them: read-only, and nothing is
 //! asked of Open-Meteo here. Every field kept is given: the forecast's hours
-//! and days, the air's hours with each pollutant's concentration and own
+//! and days (each hour's wind, km/h, and where it comes from, in degrees),
+//! the air's hours with each pollutant's concentration and own
 //! index, the desert dust and the six pollens, and the window's words (the hours and parts of days, the air's
 //! named beside each, the line for effort outdoors). Whether the air, the
 //! pollens and the dust are asked for is `[weather] air_quality`, which
@@ -66,8 +67,9 @@ pub(super) fn weather(s: &Session, _args: &Args) -> Result<Answer, String> {
         Some(v) => {
             for slot in v.now.iter().chain(&v.hours).chain(&v.parts) {
                 let rain = if slot.rain.is_empty() { String::new() } else { format!(", rain {}", slot.rain) };
-                let air = if slot.air.is_empty() { String::new() } else { format!(", air {}", slot.air) };
-                lines.push(format!("  {}: {}, {}{rain}{air}", slot.label, slot.words, slot.temperature));
+                let wind = slot.wind.as_ref().map(|w| format!(". {}", w.said)).unwrap_or_default();
+                let air = if slot.air.is_empty() { String::new() } else { format!(". {}", slot.air) };
+                lines.push(format!("  {}: {}, {}{rain}{wind}{air}", slot.label, slot.words, slot.temperature));
             }
         }
         None => lines.push("No forecast kept yet: Sioul's window fetches one every half hour while it runs.".into()),
@@ -76,7 +78,7 @@ pub(super) fn weather(s: &Session, _args: &Args) -> Result<Answer, String> {
         _ if !air_on => lines.push("The air quality is off ([weather] air_quality = false): neither asked for nor shown.".into()),
         Some(said) => {
             let effort = if said.effort.is_empty() { "Nothing high for effort outdoors." } else { said.effort.as_str() };
-            lines.push(format!("Air: {}. {effort}{}", said.short, if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) }));
+            lines.push(format!("{}. {effort}{}", said.short, if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) }));
         }
         None => lines.push("No air quality forecast kept yet.".into()),
     }

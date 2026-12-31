@@ -171,9 +171,11 @@ struct WeatherLines {
 struct WeatherHour {
     from: i64,
     until: i64,
-    /// "Now": its icon, "14°", "70 %".
+    /// "Now": its icon, "14°", "70 %"; its wind and its air, the line under
+    /// the weather (an older Java skips the wind).
     now: Slot,
-    /// The next four hours, on the same row as now.
+    /// The next four hours, on the same row as now; their wind is left out, the
+    /// card showing now's alone.
     next: Vec<Slot>,
     /// The next morning, afternoon, evening and night, in order.
     parts: Vec<Slot>,
@@ -658,7 +660,8 @@ fn today_lines(m: &Moment, weather: &WeatherInput, end: i64) -> TodayLines {
             let at = Timestamp::from_second(h.at).ok()?.to_zoned(zone.clone());
             let view = forecast::card(kept, weather.air.as_ref(), &at, m.tr)?;
             let air = view.air.map(|a| a.effort).unwrap_or_default();
-            Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: view.hours, parts: view.parts, air })
+            let no_wind = |slots: Vec<Slot>| slots.into_iter().map(|s| Slot { wind: None, ..s }).collect();
+            Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: no_wind(view.hours), parts: no_wind(view.parts), air })
         })
         .collect();
     let days = forecast::days(kept, m.tr)
@@ -3148,7 +3151,10 @@ mod tests {
         let blocks = blocks(&now);
         let overrides = Overrides::default();
         let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
-        let forecast = forecast_at(&now);
+        let mut forecast = forecast_at(&now);
+        for hour in &mut forecast.hours {
+            (hour.wind, hour.wind_from) = (Some(22.0), Some(270.0));
+        }
         // Moderate at 09:00 and 10:00, good from 11:00.
         let eleven = at("2026-10-08T11:00[Europe/Paris]").timestamp().as_second();
         // Birch pollen high at 13:00 alone.
@@ -3180,6 +3186,10 @@ mod tests {
         // Written for Java as "air" on each hour.
         let json = serde_json::to_value(&weather).unwrap();
         assert_eq!(json["hours"][0]["air"], "Outdoor effort: moderate air now, high birch pollen from 13:00.");
+        // Now's own air and wind, for the line under the weather; the next hours' wind left out.
+        assert_eq!((json["hours"][0]["now"]["air"].as_str(), json["hours"][0]["now"]["air_band"].as_str()), (Some("Air: moderate"), Some("moderate")));
+        assert_eq!((json["hours"][0]["now"]["wind"]["text"].as_str(), json["hours"][0]["now"]["wind"]["to"].as_u64()), (Some("22\u{a0}km/h, from the west"), Some(90)));
+        assert!(json["hours"][0]["next"][0].get("wind").is_none() && json["hours"][0]["parts"][0].get("wind").is_none());
         // No air forecast (the air quality off): nothing said, no word.
         let without = card(None);
         assert!(without.hours.iter().all(|h| h.air.is_empty() && h.next.iter().all(|s| s.air.is_empty())));

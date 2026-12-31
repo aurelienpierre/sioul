@@ -79,7 +79,7 @@ When someone helps you with a project, telling them where it stands is a task in
 - **What the page holds**: when it is done, where it stands, the dates, the steps, the people and references, the papers. Untick what is not their business. You can also hide account, card and social security numbers; a paper you attach stays as it is.
 - **The page**: its words, to read before anything goes.
 
-Then **By mail…** makes a draft with the page, its PDF and the papers you ticked: you press Send. **A PDF…** opens the page in [Letters](letters.md), to correct, print or export it. **Copy the text** is for a text message or any other app. Nothing is sent by itself.
+Then **By mail…** makes a draft with the page, its PDF and the papers you ticked: you press Send. **A PDF…** opens the page in [Letters](papers.md#writing-a-letter), to correct, print or export it. **Copy the text** is for a text message or any other app. Nothing is sent by itself.
 
 Once your message left, the page is marked sent, and the project waits for the answer: it asks you to look again a week later. What the project says already stays. Two rules do it, for any letter you wrote and sent by mail too; each can be turned off in [Rules](rules.md).
 

@@ -1028,7 +1028,7 @@ pub(crate) fn choices(shared: &Shared) -> String {
 }
 
 /// The models with what each holds, the general ones and each project's own
-/// ("<project>/<model>"), for the rule editor's fold to open one again
+/// (`<project>/<model>`), for the rule editor's fold to open one again
 /// (`RuleEditor.qml`, `ruleNewModel`): every field the fold shows, its id, and
 /// whether it may be changed here (a general one a newer Sioul wrote may not).
 fn model_records(models: &[store::ModelRef]) -> Vec<serde_json::Value> {
@@ -1750,7 +1750,7 @@ pub(crate) fn migrate(qt: &QtThread, shared: &Arc<Shared>) {
 /// kept with the rules: a new one without an id; with its id, what the fold
 /// sends set over the stored model under the list's lock, so a field the
 /// fold does not show (its project) is never lost (`Rules::put_model_over`).
-/// A project's own ("<project>/<model>") is changed in its project's file the
+/// A project's own (`<project>/<model>`) is changed in its project's file the
 /// same way (`projects::put_model_over`).
 /// {id, error}. Written by the settings' writer, never on the window's
 /// thread (`backend::write_setting`, `RULE_MODEL_SAVE`).

@@ -17,6 +17,8 @@ import java.nio.file.Paths;
  * - today: the date's wording, the weather's hour for now (now, the next four
  *   hours, the parts of the day, the line for effort when something is high), the
  *   seven days after today, the credit;
+ * - the wind and the air under the weather now, what is left out first when
+ *   the place is short, and a card without them;
  * - the Porch's lines: a dose, a code and its warning, the reminders the
  *   frame shows from their time (the same words once), the calls, two events
  *   at once; Now's: the status line, the step, where you stopped; where each
@@ -47,6 +49,18 @@ public final class CardCheck
     static JSONObject slot(String label, String temperature, String rain) throws Exception
     {
         return new JSONObject().put("label", label).put("icon", "weather-clouds-symbolic").put("temperature", temperature).put("rain", rain).put("words", "Partly cloudy");
+    }
+
+    /** A slot's wind, as wind.rs writes it. */
+    static JSONObject wind(String text, String gusts, Object to) throws Exception
+    {
+        return new JSONObject().put("text", text).put("gusts", gusts).put("said", "Wind: " + text + (gusts.isEmpty() ? "" : ", " + gusts)).put("to", to).put("calm", false);
+    }
+
+    /** What the wind and the air say at a width, each character one wide. */
+    static String beneath(JSONObject slot, int width)
+    {
+        return HomeCardToday.Cell.of(slot).beneath(width, 2, String::length);
     }
 
     static JSONObject day(int offset, String label, String high, String low) throws Exception
@@ -128,6 +142,30 @@ public final class CardCheck
         expect("overlap", lines.texts[HomeCardToday.OVERLAP], "Today, two events at once: Dentist and School meeting.");
         expect("step", lines.texts[HomeCardToday.STEP] + " → " + lines.opens[HomeCardToday.STEP], "Call the CAF about the housing aid → now/form");
         expect("stopped", lines.texts[HomeCardToday.STOPPED] + " → " + lines.opens[HomeCardToday.STOPPED], "Where you stopped: halfway through the form → now");
+        // The wind and the air under the weather now: nothing in a card without them (an older Sioul's).
+        expect("no wind, no air", lines.texts[HomeCardToday.WIND] + "|" + lines.now.to, "|-1");
+        JSONObject blown = card();
+        JSONObject slot = blown.getJSONObject("today").getJSONObject("weather").getJSONArray("hours").getJSONObject(0).getJSONObject("now");
+        slot.put("wind", wind("22\u00a0km/h, d’ouest", "", 90)).put("air", "Air\u202f: bon").put("air_band", "good");
+        lines = HomeCardToday.Lines.of(blown, at);
+        expect("the wind and the air", lines.texts[HomeCardToday.WIND], "22\u00a0km/h, d’ouest · Air\u202f: bon");
+        expect("its arrow", HomeCardToday.arrow(lines.now.to) == R.drawable.sioul_wind_to_90 && HomeCardToday.arrow(0) == R.drawable.sioul_wind_to_0
+               && HomeCardToday.arrow(315) == R.drawable.sioul_wind_to_315 && HomeCardToday.arrow(360) == R.drawable.sioul_wind_to_0, true);
+        slot.put("wind", wind("Calm wind", "", JSONObject.NULL));
+        expect("calm: no arrow", HomeCardToday.Lines.of(blown, at).now.to, -1);
+        // The place short: good air goes first, then the gusts; the wind, and the air from moderate on, stay.
+        slot.put("wind", wind("22\u00a0km/h, du nord-ouest", "rafales 55\u00a0km/h", 135));
+        expect("all of it", beneath(slot, 60), "22\u00a0km/h, du nord-ouest · rafales 55\u00a0km/h · Air\u202f: bon");
+        expect("without good air", beneath(slot, 26), "22\u00a0km/h, du nord-ouest · rafales 55\u00a0km/h");
+        expect("without the gusts", beneath(slot, 14), "22\u00a0km/h, du nord-ouest");
+        slot.put("air", "Air\u202f: extrêmement mauvais").put("air_band", "extremely-poor");
+        expect("the worst air instead of the gusts", beneath(slot, 26), "22\u00a0km/h, du nord-ouest · Air\u202f: extrêmement mauvais");
+        expect("the worst air at any width", beneath(slot, 10), "22\u00a0km/h, du nord-ouest · Air\u202f: extrêmement mauvais");
+        slot.remove("wind");
+        slot.put("air", "Air\u202f: bon").put("air_band", "good");
+        expect("the air alone", beneath(slot, 3), "Air\u202f: bon");
+        expect("wrapped", HomeCardToday.wrapped("aaa bbb ccc", 7, String::length) + " " + HomeCardToday.wrapped("", 7, String::length) + " " + HomeCardToday.wrapped("aa bbbbbbbbbb", 5, String::length), "2 0 3");
+        lines = HomeCardToday.Lines.of(card(), at);
         // Drawn again when the code expires (09:28), the first change ahead.
         expect("next drawing", lines.next, DAY + 9 * HOUR + 28 * 60_000);
         // At 09:45: the code gone, the dose no longer known as not marked elsewhere; the age said.

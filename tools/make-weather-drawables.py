@@ -13,6 +13,10 @@ card's layout tints them in its text colour, light or dark as the phone is
 (HomeCardToday.java). Run again after changing the icons; the results are
 committed.
 
+And sioul_wind_to_*.xml, the wind's arrow (Sioul's own sioul-wind.svg) turned
+to each of the eight directions it goes, in degrees clockwise from up
+(wind.rs, `Wind::to`): a widget cannot turn a picture itself.
+
 Only what those icons use is read: paths, circles and rectangles, their
 groups' fill and stroke, and `<use>` of an element moved or turned
 (translate, rotate).
@@ -135,19 +139,22 @@ def drawn(el, inherited, ids, depth=0):
     return [f"{pad}<path " + f"\n{pad}    ".join(attributes) + " />"]
 
 
-def convert(name):
-    path = ICONS / f"{name}.svg"
+def convert(name, path=None, android_name=None, turned=0):
+    path = path or ICONS / f"{name}.svg"
     root = ET.parse(path).getroot()
     ids = {el.get("id"): el for el in root.iter() if el.get("id")}
     view = (root.get("viewBox") or f"0 0 {root.get('width', '48')} {root.get('height', '48')}").split()
     width, height = view[2], view[3]
     lines = drawn(root, {}, ids)
-    android_name = "sioul_" + name.removesuffix("-symbolic").replace("-", "_")
+    if turned:
+        lines = [f'    <group android:rotation="{turned}" android:pivotX="{fmt(float(width) / 2)}" android:pivotY="{fmt(float(height) / 2)}">', *(f"    {line}".replace("\n", "\n    ") for line in lines), "    </group>"]
+    whose = "Breeze's" if android_name is None else "Sioul's"
+    android_name = android_name or "sioul_" + name.removesuffix("-symbolic").replace("-", "_")
     text = "\n".join(
         [
             '<?xml version="1.0" encoding="utf-8"?>',
             "<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->",
-            f"<!-- Breeze's {name} (crates/sioul-app/icons/COPYING-ICONS), made by",
+            f"<!-- {whose} {name} (crates/sioul-app/icons/COPYING-ICONS), made by",
             "     tools/make-weather-drawables.py for the card on the home screen: white,",
             "     tinted by the card's layout in its text colour. -->",
             '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
@@ -166,6 +173,8 @@ def convert(name):
 
 def main():
     made = [convert(name) for name in names()]
+    arrow = ICONS.parent / "22" / "sioul-wind.svg"
+    made += [convert("sioul-wind", arrow, f"sioul_wind_to_{to}", to) for to in range(0, 360, 45)]
     print(f"make-weather-drawables: {len(made)} drawings in {OUT.relative_to(ROOT)}")
 
 

@@ -112,6 +112,7 @@
     <file>sioul/16/sioul-trust-3.svg</file>
     <file>sioul/16/sioul-trust-failed.svg</file>
     <file>sioul/16/sioul-web.svg</file>
+    <file>sioul/16/sioul-wind.svg</file>
     <file>sioul/16/smiley-add.svg</file>
     <file>sioul/16/system-search.svg</file>
     <file>sioul/16/system-users.svg</file>
@@ -271,6 +272,7 @@
     <file>sioul/22/sioul-trust-3.svg</file>
     <file>sioul/22/sioul-trust-failed.svg</file>
     <file>sioul/22/sioul-web.svg</file>
+    <file>sioul/22/sioul-wind.svg</file>
     <file>sioul/22/smiley-add.svg</file>
     <file>sioul/22/system-search.svg</file>
     <file>sioul/22/system-suspend.svg</file>
@@ -380,6 +382,7 @@
     <file>sioul/32/sioul-trust-3.svg</file>
     <file>sioul/32/sioul-trust-failed.svg</file>
     <file>sioul/32/sioul-web.svg</file>
+    <file>sioul/32/sioul-wind.svg</file>
     <file>sioul/32/system-search.svg</file>
     <file>sioul/32/system-suspend.svg</file>
     <file>sioul/32/system-users.svg</file>
@@ -535,6 +538,7 @@
     <file>sioul-dark/16/sioul-trust-3.svg</file>
     <file>sioul-dark/16/sioul-trust-failed.svg</file>
     <file>sioul-dark/16/sioul-web.svg</file>
+    <file>sioul-dark/16/sioul-wind.svg</file>
     <file>sioul-dark/16/smiley-add.svg</file>
     <file>sioul-dark/16/system-search.svg</file>
     <file>sioul-dark/16/system-users.svg</file>
@@ -694,6 +698,7 @@
     <file>sioul-dark/22/sioul-trust-3.svg</file>
     <file>sioul-dark/22/sioul-trust-failed.svg</file>
     <file>sioul-dark/22/sioul-web.svg</file>
+    <file>sioul-dark/22/sioul-wind.svg</file>
     <file>sioul-dark/22/smiley-add.svg</file>
     <file>sioul-dark/22/system-search.svg</file>
     <file>sioul-dark/22/system-suspend.svg</file>
@@ -803,6 +808,7 @@
     <file>sioul-dark/32/sioul-trust-3.svg</file>
     <file>sioul-dark/32/sioul-trust-failed.svg</file>
     <file>sioul-dark/32/sioul-web.svg</file>
+    <file>sioul-dark/32/sioul-wind.svg</file>
     <file>sioul-dark/32/system-search.svg</file>
     <file>sioul-dark/32/system-suspend.svg</file>
     <file>sioul-dark/32/system-users.svg</file>

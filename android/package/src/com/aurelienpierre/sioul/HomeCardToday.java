@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Sioul's full card on the home screen (HomeCard draws it; docs/android.md,
@@ -26,7 +27,7 @@ import java.util.List;
  * homecard.rs). Today first: the date, the line for effort when something is high,
  * the weather now and the next four hours
  * on its row (the farthest left out first when they do not fit, never
- * wrapped), the next morning, afternoon, evening and night, the next seven days, and
+ * wrapped), the wind now and the air under them, in words, the next morning, afternoon, evening and night, the next seven days, and
  * Open-Meteo's credit. Then what the Porch has for you: a dose due, a code you
  * asked for and its warning, reminders, the calls declined, two events at
  * once. Then Now: what now is for, do-not-disturb, the next step, where you
@@ -35,18 +36,19 @@ import java.util.List;
  * As the card shrinks, its parts are left out, the least needed first, today
  * kept longest: where you stopped, the step, two events at once, the calls,
  * the reminders, do-not-disturb, the code, the dose, then the seven days and
- * the parts of the day; the date, the weather now and what now is for stay.
- * Lines.of is the pure part (org.json alone), checked on a computer's JVM
+ * the parts of the day, then the wind and the air; the date, the weather now
+ * and what now is for stay. Lines.of is the pure part (org.json alone), checked on a computer's JVM
  * (android/jvm-checks/CardCheck.java); views draws it.
  */
 final class HomeCardToday
 {
     /** The text lines, each a view of the layout. */
     static final int DATE = 0, WEATHER_LINE = 1, CREDIT = 2, DOSE = 3, CODE = 4, WARNING = 5,
-                     REMINDER = 6, CALL = 9, OVERLAP = 11, NOTE = 12, STATUS = 13, DND = 14, STEP = 15, STOPPED = 16;
+                     REMINDER = 6, CALL = 9, OVERLAP = 11, NOTE = 12, STATUS = 13, DND = 14, STEP = 15, STOPPED = 16,
+                     WIND = 17;
     /** Three reminders and two calls at most: the card is no list. */
     static final int REMINDERS = 3, CALLS = 2;
-    private static final int LINES = 17;
+    private static final int LINES = 18;
     private static final int[] VIEWS = {
         R.id.sioul_home_card_date, R.id.sioul_home_card_weather_line, R.id.sioul_home_card_credit,
         R.id.sioul_home_card_dose, R.id.sioul_home_card_code, R.id.sioul_home_card_warning,
@@ -54,21 +56,22 @@ final class HomeCardToday
         R.id.sioul_home_card_call0, R.id.sioul_home_card_call1, R.id.sioul_home_card_overlap,
         R.id.sioul_home_card_note, R.id.sioul_home_card_status, R.id.sioul_home_card_dnd,
         R.id.sioul_home_card_step, R.id.sioul_home_card_stopped,
+        R.id.sioul_home_card_wind,
     };
     /** Each line's text size (sp) and its most lines, as the layout has them. */
-    private static final float[] SIZES = { 16, 13, 10, 13, 13, 12, 13, 13, 13, 13, 13, 13, 13, 14, 13, 14, 13 };
-    private static final int[] MOST = { 1, 2, 1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2 };
+    private static final float[] SIZES = { 16, 13, 10, 13, 13, 12, 13, 13, 13, 13, 13, 13, 13, 14, 13, 14, 13, 13 };
+    private static final int[] MOST = { 1, 2, 1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 4 };
     /** The space above each line (dp), as the layout has it. */
-    private static final float[] ABOVE = { 0, 4, 2, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2 };
+    private static final float[] ABOVE = { 0, 4, 2, 0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2 };
     /**
      * Kept while the card shrinks, the lowest first: today (the date, the
      * weather now or the line said instead, what now is for) always; then
-     * the dose, a "not set up yet", the code, do-not-disturb, the reminders,
+     * the wind and the air (rank 1); then the dose, a "not set up yet", the code, do-not-disturb, the reminders,
      * the calls, two events at once, the step, where you stopped. The parts
-     * of the day and the seven days come before the dose (ranks 1 and 2).
+     * of the day and the seven days come before the dose (ranks 2 and 3).
      */
-    private static final int[] RANKS = { 0, 0, 0, 3, 4, 4, 6, 6, 6, 7, 7, 8, 3, 0, 5, 9, 10 };
-    private static final int PARTS_RANK = 1, DAYS_RANK = 2, LAST_RANK = 10;
+    private static final int[] RANKS = { 0, 0, 0, 4, 5, 5, 7, 7, 7, 8, 8, 9, 4, 0, 6, 10, 11, 1 };
+    private static final int PARTS_RANK = 2, DAYS_RANK = 3, LAST_RANK = 11;
 
     /** The next hours beside the weather now, four at most (weather.rs, CARD_HOURS). */
     static final int HOURS_SHOWN = 4;
@@ -114,6 +117,16 @@ final class HomeCardToday
         R.drawable.sioul_weather_storm_day, R.drawable.sioul_weather_storm_night, R.drawable.sioul_weather_hail, R.drawable.sioul_weather_none_available,
     };
 
+    /** The wind's arrow, by where the wind goes: degrees clockwise from up, by 45 (wind.rs, Wind::to). */
+    private static final int[] WIND_TO = {
+        R.drawable.sioul_wind_to_0, R.drawable.sioul_wind_to_45, R.drawable.sioul_wind_to_90, R.drawable.sioul_wind_to_135,
+        R.drawable.sioul_wind_to_180, R.drawable.sioul_wind_to_225, R.drawable.sioul_wind_to_270, R.drawable.sioul_wind_to_315,
+    };
+    /** The arrow's side (sp, as the layout has it) and the space after it (dp). */
+    private static final float ARROW_SP = 14, ARROW_GAP_DP = 6;
+    /** The lines the wind and the air take before their least needed parts are left out. */
+    private static final int WIND_LINES = 2;
+
     private HomeCardToday()
     {
     }
@@ -122,6 +135,11 @@ final class HomeCardToday
     static final class Cell
     {
         String label = "", icon = "", temperature = "", low = "", rain = "", words = "";
+        /** The wind: "22 km/h, from the west", "gusts 55 km/h" when they matter, both for screen readers; where it goes, -1 with no arrow. */
+        String wind = "", gusts = "", windSaid = "";
+        int to = -1;
+        /** The air: "Air: moderate", and its band's id. */
+        String air = "", band = "";
 
         static Cell of(JSONObject slot)
         {
@@ -135,8 +153,62 @@ final class HomeCardToday
             cell.low = slot.optString("low");
             cell.rain = slot.optString("rain");
             cell.words = slot.optString("words");
+            cell.air = slot.optString("air");
+            cell.band = slot.optString("air_band");
+            // None in a card an older Sioul wrote, and when the forecast does not say it.
+            JSONObject wind = slot.optJSONObject("wind");
+            if (wind != null) {
+                cell.wind = wind.optString("text");
+                cell.gusts = wind.optString("gusts");
+                cell.windSaid = wind.optString("said");
+                cell.to = wind.optInt("to", -1);
+            }
             return cell;
         }
+
+        /** Whether its air is moderate or worse (air.rs, Band::matters): never left out for good air's reasons. */
+        private boolean airMatters()
+        {
+            return !air.isEmpty() && !band.equals("good") && !band.equals("fair");
+        }
+
+        /**
+         * The wind and the air in one text, on `most` lines of `width` at best: when longer,
+         * good or fair air is left out first, then the gusts; the wind itself and the air
+         * from moderate on never are.
+         */
+        String beneath(double width, int most, ToDoubleFunction<String> measure)
+        {
+            String text = joined(" · ", wind, gusts, air);
+            if (wrapped(text, width, measure) > most && !airMatters())
+                text = joined(" · ", wind, gusts);
+            if (wrapped(text, width, measure) > most)
+                text = joined(" · ", wind, airMatters() ? air : "");
+            // The air alone (no wind known) is said however it wraps.
+            return text.isEmpty() ? air : text;
+        }
+    }
+
+    /** The lines a text takes in a width, broken at its spaces alone (a number stays with its unit). */
+    static int wrapped(String text, double width, ToDoubleFunction<String> measure)
+    {
+        if (text.isEmpty() || width <= 0)
+            return text.isEmpty() ? 0 : 1;
+        int lines = 1;
+        String line = "";
+        for (String word : text.split(" ")) {
+            String longer = line.isEmpty() ? word : line + " " + word;
+            if (measure.applyAsDouble(longer) <= width) {
+                line = longer;
+                continue;
+            }
+            if (!line.isEmpty())
+                lines++;
+            // A word wider than the line is cut across several.
+            lines += Math.max(0, (int) Math.ceil(measure.applyAsDouble(word) / width) - 1);
+            line = word;
+        }
+        return lines;
     }
 
     /** What the full card says now, and when that changes next: the pure part. */
@@ -235,6 +307,7 @@ final class HomeCardToday
                 this.now = Cell.of(hour.optJSONObject("now"));
                 // The line for effort over this hour's cells, when something is high; "" otherwise (a card an older Sioul wrote has none).
                 texts[WEATHER_LINE] = hour.optString("air");
+                texts[WIND] = joined(" · ", this.now.wind, this.now.gusts, this.now.air);
                 add(hours, hour.optJSONArray("next"), HOURS_SHOWN);
                 add(parts, hour.optJSONArray("parts"), 4);
             }
@@ -403,6 +476,12 @@ final class HomeCardToday
         return R.drawable.sioul_weather_none_available;
     }
 
+    /** The wind's arrow for where it goes, in degrees clockwise from up. */
+    static int arrow(int to)
+    {
+        return WIND_TO[Math.floorMod(Math.round(to / 45f), WIND_TO.length)];
+    }
+
     // ---------------------------------------------------------------- drawn
 
     /**
@@ -426,7 +505,7 @@ final class HomeCardToday
 
         for (int i = 0; i < LINES; i++) {
             boolean shown = fit.kept[i];
-            views.setTextViewText(VIEWS[i], shown ? lines.texts[i] : "");
+            views.setTextViewText(VIEWS[i], !shown ? "" : i == WIND ? fit.wind : lines.texts[i]);
             views.setViewVisibility(VIEWS[i], shown ? View.VISIBLE : View.GONE);
             if (shown && !lines.opens[i].isEmpty())
                 views.setOnClickPendingIntent(VIEWS[i], HomeCard.opener(context, lines.opens[i]));
@@ -438,7 +517,7 @@ final class HomeCardToday
         views.setViewVisibility(R.id.sioul_home_card_now, lines.now == null ? View.GONE : View.VISIBLE);
         if (lines.now != null) {
             views.setImageViewResource(R.id.sioul_home_card_now_icon, icon(lines.now.icon));
-            views.setContentDescription(R.id.sioul_home_card_now, join(lines.now.words, lines.now.temperature, lines.now.rain));
+            views.setContentDescription(R.id.sioul_home_card_now, joined(", ", lines.now.words, lines.now.temperature, lines.now.rain));
             views.setTextViewText(R.id.sioul_home_card_now_temp, lines.now.temperature);
             // The chance of rain alone under it, as the hours have it: its words would push them off the row.
             views.setTextViewText(R.id.sioul_home_card_now_rain, lines.now.rain);
@@ -449,6 +528,15 @@ final class HomeCardToday
                 if (shown)
                     cell(views, HOURS[i], lines.hours.get(i), false);
             }
+        }
+        // The wind now, its arrow and its words, and the air; whole for screen readers, whatever fits.
+        views.setViewVisibility(R.id.sioul_home_card_beneath, fit.kept[WIND] ? View.VISIBLE : View.GONE);
+        if (fit.kept[WIND]) {
+            boolean arrow = lines.now.to >= 0;
+            views.setViewVisibility(R.id.sioul_home_card_wind_icon, arrow ? View.VISIBLE : View.GONE);
+            if (arrow)
+                views.setImageViewResource(R.id.sioul_home_card_wind_icon, arrow(lines.now.to));
+            views.setContentDescription(R.id.sioul_home_card_wind, joined(". ", lines.now.windSaid, lines.now.air));
         }
         views.setViewVisibility(R.id.sioul_home_card_parts, fit.parts ? View.VISIBLE : View.GONE);
         for (int i = 0; i < PARTS.length; i++) {
@@ -488,15 +576,15 @@ final class HomeCardToday
         }
     }
 
-    /** Some words for screen readers, the empty ones left out: "Rain, 16°, 98 %". */
-    private static String join(String... parts)
+    /** Some words one after the other, the empty ones left out: "Rain, 16°, 98 %". */
+    static String joined(String between, String... parts)
     {
         StringBuilder said = new StringBuilder();
         for (String part : parts) {
             if (part.isEmpty())
                 continue;
             if (said.length() > 0)
-                said.append(", ");
+                said.append(between);
             said.append(part);
         }
         return said.toString();
@@ -509,6 +597,8 @@ final class HomeCardToday
         boolean parts;
         /** The next hours shown beside the weather now; the days shown. */
         int hours, days;
+        /** The wind and the air, as much of them as is worth its lines. */
+        String wind = "";
 
         Fit(Lines lines, DisplayMetrics metrics, int widthDp, int heightDp)
         {
@@ -553,7 +643,7 @@ final class HomeCardToday
                     // The warning goes with its code.
                     if (i == WARNING && !kept[CODE])
                         continue;
-                    float height = lines(lines.texts[i], i, metrics, width) + ABOVE[i] * density;
+                    float height = ABOVE[i] * density + (i == WIND ? beneath(lines, metrics, width, room - used - ABOVE[i] * density) : lines(lines.texts[i], i, metrics, width));
                     boolean porch = i >= DOSE && i <= NOTE;
                     if (porch && !porchGap)
                         height += 10 * density;
@@ -565,6 +655,33 @@ final class HomeCardToday
                     porchGap |= porch;
                 }
             }
+        }
+
+        /**
+         * The wind and the air beside the arrow: what is said of them (`wind`), and its height.
+         * Higher than the room left, without what can go (Cell.beneath); then, where the line
+         * for effort says the air already, the wind alone.
+         */
+        private float beneath(Lines lines, DisplayMetrics metrics, float width, float left)
+        {
+            Cell now = lines.now;
+            float beside = now.to < 0 ? 0 : TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, ARROW_SP, metrics) + ARROW_GAP_DP * metrics.density;
+            TextPaint paint = paint(SIZES[WIND], metrics);
+            String[] said = {
+                now.beneath(width - beside, WIND_LINES, paint::measureText),
+                now.beneath(width - beside, 1, paint::measureText),
+                lines.texts[WEATHER_LINE].isEmpty() ? "" : now.wind,
+            };
+            float height = 0;
+            for (String text : said) {
+                if (text.isEmpty())
+                    continue;
+                wind = text;
+                height = paint.getFontSpacing() * Math.max(1, Math.min(MOST[WIND], wrapped(text, width - beside, paint::measureText)));
+                if (height <= left)
+                    break;
+            }
+            return height;
         }
 
         /** A line's height, its text wrapped on its most lines. */

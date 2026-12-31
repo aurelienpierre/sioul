@@ -151,7 +151,7 @@ pub struct Project {
     /// device; shown first on its page. Its other files are `files`.
     #[serde(default, deserialize_with = "text_of")]
     pub record: Option<String>,
-    /// Who helps with it (`helper`): a card's address ("sioul:contact/<UID>"),
+    /// Who helps with it (`helper`): a card's address (`sioul:contact/<UID>`),
     /// kept when a page is made for them (`dossier`).
     #[serde(default, deserialize_with = "text_of")]
     pub helper: Option<String>,

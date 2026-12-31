@@ -135,6 +135,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Check and mend…** mends every record your devices share, calls, texts and notices as well as your rules', on files that are not sealed too; its damaged copies now go after 30 days. A damaged record is no longer cut short by the daily clearing of old lines, and lost lines are looked for again while the sharing folder does not read, for an hour at most ([Settings](settings.md)). Tried with stand-ins only.
 - **A folder of bookmarks deleted, then its parent renamed** or the same name made again within ten seconds: the deletion is finished first, so nothing comes back and the new folder stays. Tried with stand-ins only.
 - **A new agenda, a subscription and a saved choice of agendas** can be for your household too ([Agenda](agenda.md)); **When it repeats**, chosen on a movement that does not repeat, is asked about instead of dropped ([Budgets](budgets.md)). Tried with stand-ins only.
+- **The wind and the air in words**, in the status line, in the weather's pop-up and on the phone's card: the wind's speed and where it comes from, with an arrow, hour by hour; "Air: good" to "Air: extremely poor" instead of an icon ([The weather and the air](weather.md#the-wind)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

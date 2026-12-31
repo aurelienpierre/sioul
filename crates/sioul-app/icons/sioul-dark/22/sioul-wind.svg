@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
+  <!-- Where the wind goes: an arrow drawn upwards, turned by what shows it (WeatherApplet.qml; the phone's card, tools/make-weather-drawables.py), its words always beside it. A line drawing to be tinted. Drawn for Sioul in Breeze's line style (LGPL-3.0-or-later, as the Breeze icons beside it). -->
+  <g fill="none" stroke="#fcfcfc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 19.25V2.75"/>
+    <path d="M4.8125 8.9375L11 2.75L17.1875 8.9375"/>
+  </g>
+</svg>
