@@ -12793,6 +12793,7 @@ supplies-box-left = il reste
 supplies-box-missing = il manque
 supplies-doses-left = { $doses } prises · jusqu’au { $day }
 supplies-to-recount = à recompter
+supplies-per-take-ask = dites ce qu’utilise une prise, dans « Par prise »
 supplies-box-which = Cette boîte est :
 supplies-medicine-tied = « { $what } » est déjà le stock de ce médicament : un médicament a une seule fiche, et le code d’une autre boîte la rejoint.
 supplies-medicine-not-health = Seule une fiche de la liste des médicaments peut suivre un médicament.

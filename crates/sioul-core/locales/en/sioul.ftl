@@ -12299,6 +12299,7 @@ supplies-box-left = left in it
 supplies-box-missing = missing
 supplies-doses-left = { $doses } doses · until { $day }
 supplies-to-recount = to count again
+supplies-per-take-ask = say what one take uses, in “Per take”
 supplies-box-which = This box is:
 supplies-medicine-tied = “{ $what }” is this medicine's stock already: a medicine has one card, and another box's code joins it.
 supplies-medicine-not-health = Only a supply of the medicines' list can follow a medicine.
