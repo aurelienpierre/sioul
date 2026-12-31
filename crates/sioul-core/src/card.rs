@@ -131,16 +131,39 @@ impl Card {
     /// a number in a block or a cell of its own never stuck to its
     /// neighbours. Read again from disk; `excerpt` itself, which the spam
     /// filter's model counts its words from, stays as it is.
+    ///
+    /// `maildir::read_with_words` gives a card and these words from one reading.
     pub fn words_start(&self) -> String {
-        // A message all in plain text has no other reading.
-        let kind = self.headers.first("Content-Type").map(|v| v.trim().to_ascii_lowercase());
-        if kind.is_none_or(|k| k.starts_with("text/plain")) {
+        if self.all_plain() {
             return self.excerpt.clone();
         }
         let Some(raw) = self.path.as_ref().and_then(|path| crate::files::read(path).ok()) else { return self.excerpt.clone() };
         let raw = crate::smime::plain(&raw);
+        crate::maildir::parsed_once();
         let Some(message) = MessageParser::default().parse(&*raw) else { return self.excerpt.clone() };
-        start_of(&crate::reading::text_of(&message).unwrap_or_default(), || message.body_html(0).map(|html| crate::reading::words_of(&html)))
+        self.words_in(&message)
+    }
+
+    /// A raw message's card and its `words_start`, parsed once.
+    pub fn with_words(raw: &[u8]) -> Option<(Card, String)> {
+        let raw = &*crate::smime::plain(raw);
+        let message = MessageParser::default().parse(raw)?;
+        let card = Card::from_parsed(raw, &message);
+        let words = card.words_in(&message);
+        Some((card, words))
+    }
+
+    /// `words_start`, from the message parsed already.
+    fn words_in(&self, message: &mail_parser::Message<'_>) -> String {
+        if self.all_plain() {
+            return self.excerpt.clone();
+        }
+        start_of(&crate::reading::text_of(message).unwrap_or_default(), || message.body_html(0).map(|html| crate::reading::words_of(&html)))
+    }
+
+    /// Whether the message is all in plain text: its excerpt is its only reading.
+    fn all_plain(&self) -> bool {
+        self.headers.first("Content-Type").is_none_or(|v| v.trim().to_ascii_lowercase().starts_with("text/plain"))
     }
 }
 

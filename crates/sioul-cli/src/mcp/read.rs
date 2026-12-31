@@ -163,7 +163,7 @@ pub(super) fn mail_shown(s: &Session, shield: Option<&Shield>, key: &Path, subje
     if shield.is_some_and(|sh| sh.hides(key)) {
         return (s.tr.text("hostile-subject", None), String::new());
     }
-    let excerpt = maildir::read_one(key).map(|card| card.words_start()).unwrap_or_default();
+    let excerpt = maildir::read_with_words(key).map(|(_, words)| words).unwrap_or_default();
     (mask::message_as(&sioul_core::words::Words::of(&s.config), subject, &excerpt, mask::of(s)).0, detail.to_string())
 }
 
@@ -353,12 +353,13 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
             return true;
         }
         let header = holds(&format!("{} {} {}", m.subject, m.from, m.address), &words);
-        let text = in_text && maildir::read_one(&m.path).is_some_and(|card| holds(&format!("{} {}", card.subject, card.words_start()), &words));
+        // Read once, when its text is asked for or its header holds the words.
+        let read = (in_text || header).then(|| maildir::read_with_words(&m.path)).flatten();
+        let text = in_text && read.as_ref().is_some_and(|(card, start)| holds(&format!("{} {start}", card.subject), &words));
         if !(header || text) || shield.as_ref().is_some_and(|sh| sh.hides(&m.path)) {
             return false;
         }
-        let card = maildir::read_one(&m.path);
-        let (subject, excerpt) = mask::message_as(&looked, &m.subject, &card.map(|c| c.words_start()).unwrap_or_default(), mask::of(s));
+        let (subject, excerpt) = mask::message_as(&looked, &m.subject, &read.map(|(_, start)| start).unwrap_or_default(), mask::of(s));
         holds(&format!("{subject} {} {}", m.from, m.address), &words) || (in_text && holds(&format!("{subject} {excerpt}"), &words))
     };
     // Mail kept from agents is never searched: left out of the scope first

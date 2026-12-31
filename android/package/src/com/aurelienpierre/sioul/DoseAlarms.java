@@ -103,6 +103,12 @@ final class DoseAlarms
     static final String RANG = "rang";
     static final String RANG_BY = "rangBy";
     static final String RANG_BOOT = "rangBoot";
+    /**
+     * On an entry that rang: its decision ended, its process there still. No
+     * hand arms it again for that (as `RANG` says), and nothing is to replace
+     * its reminder to check in Sioul any more: gone from the list, that goes.
+     */
+    static final String DECIDED = "decided";
 
     /** Whether the process that decides a dose, by its pid and the boot it ran in, is there still. */
     interface Deciders
@@ -115,6 +121,12 @@ final class DoseAlarms
      * GRACE_MS, and kept at that time (the A4 check, #1).
      */
     static final String REPLACES = "replaces";
+    /**
+     * Rust's tag on a dose no longer in the schedule for one reason, the
+     * phone's zone that changed since its time came: nothing to arm, and its
+     * reminder to check in Sioul stays, since no other alarm asks for it.
+     */
+    static final String ZONED = "zoned";
     /** Rust's tag on a dose reminded already, listed at its next repeat. */
     static final String REPEAT = "repeat";
     /** A reminder is known by its dose's key (its tag) and this number. */
@@ -312,6 +324,20 @@ final class DoseAlarms
         }
     }
 
+    /** A dose's decision ended without a reminder shown (DoseReceiver): noted in the record, under its lock (`DECIDED`). */
+    static synchronized void ended(Context context, String key)
+    {
+        FileLock held = null;
+        try {
+            held = lockRecord(context);
+            keepRecord(context, Plan.decidedIn(record(context), key));
+        } catch (IOException e) {
+            Log.e(TAG, "Doses: the alarms' record could not be held; the end of a decision not noted. " + Plain.kind(e));
+        } finally {
+            release(held);
+        }
+    }
+
     /** This boot of the phone (Android's own count of them; -1 when it gives none). */
     static int boot(Context context)
     {
@@ -397,8 +423,9 @@ final class DoseAlarms
      * half a day past, reminded and not to remind again): cancelled; its
      * reminder to check in Sioul said for nothing (`gone`), unless its
      * decision still runs (reminded a moment before its reminder shows: the
-     * decision replaces that notice or takes it away) or it is only half a
-     * day past, not answered (that notice ends by itself). A dose reminded
+     * decision replaces that notice or takes it away), it is only half a
+     * day past, not answered (that notice ends by itself), or it went with the
+     * phone's earlier zone (`ZONED`). A dose reminded
      * that Rust still lists, to remind again until it is answered,
      * comes with the time of its next repeat as its time (`"repeat": true`),
      * its key still its dose's own time: by the rules above it is armed
@@ -430,10 +457,15 @@ final class DoseAlarms
                     before.put(key(dose), dose);
             }
             Set<String> listed = new HashSet<>();
+            Set<String> zoned = new HashSet<>();
             for (int i = 0; i < doses.length(); i++) {
                 JSONObject dose = doses.optJSONObject(i);
                 String key = key(dose);
                 long at = dose == null ? 0 : dose.optLong("at");
+                if (dose != null && dose.optBoolean(ZONED)) {
+                    zoned.add(key);
+                    continue;
+                }
                 if (key.isEmpty() || at <= 0 || !listed.add(key))
                     continue;
                 JSONObject was = before.get(key);
@@ -470,6 +502,8 @@ final class DoseAlarms
                     put(entry, RANG, rangAt);
                     put(entry, RANG_BY, was.optInt(RANG_BY, -1));
                     put(entry, RANG_BOOT, was.optInt(RANG_BOOT, -1));
+                    if (was.optBoolean(DECIDED))
+                        put(entry, DECIDED, true);
                 }
                 plan.record.put(entry);
                 // A process's first hand arms again what is to come and what
@@ -487,8 +521,8 @@ final class DoseAlarms
                 if (listed.contains(key))
                     continue;
                 plan.cancel.add(key);
-                boolean deciding = was.optLong(RANG) > 0 && deciders.alive(was.optInt(RANG_BY, -1), was.optInt(RANG_BOOT, -1));
-                if (!deciding && now - due(key, now) < WAITS_MS)
+                boolean deciding = was.optLong(RANG) > 0 && !was.optBoolean(DECIDED) && deciders.alive(was.optInt(RANG_BY, -1), was.optInt(RANG_BOOT, -1));
+                if (!deciding && !zoned.contains(key) && now - due(key, now) < WAITS_MS)
                     plan.gone.add(key);
             }
             return plan;
@@ -514,7 +548,22 @@ final class DoseAlarms
                     put(dose, RANG, now);
                     put(dose, RANG_BY, pid);
                     put(dose, RANG_BOOT, boot);
+                    dose.remove(DECIDED);
                 }
+                if (dose != null)
+                    out.put(dose);
+            }
+            return out;
+        }
+
+        /** The record with the decision of a dose that rang noted as ended (`DECIDED`). */
+        static JSONArray decidedIn(JSONArray kept, String key)
+        {
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < kept.length(); i++) {
+                JSONObject dose = kept.optJSONObject(i);
+                if (dose != null && key.equals(key(dose)) && dose.optLong(RANG) > 0)
+                    put(dose, DECIDED, true);
                 if (dose != null)
                     out.put(dose);
             }
@@ -534,6 +583,7 @@ final class DoseAlarms
                     dose.remove(RANG);
                     dose.remove(RANG_BY);
                     dose.remove(RANG_BOOT);
+                    dose.remove(DECIDED);
                     found = true;
                 }
                 if (dose != null)

@@ -143,6 +143,24 @@ fn read_one_as(path: &Path, meta: Option<&crate::files::Metadata>, pass: Option<
     Some(card)
 }
 
+/// `read_one`, with the start of the message's words (`Card::words_start`):
+/// its file read and parsed once for both.
+pub fn read_with_words(path: &Path) -> Option<(Card, String)> {
+    // Within a look, the card may be read already.
+    if KEPT.with(|kept| kept.borrow().is_some()) {
+        return read_one(path).map(|card| {
+            let words = card.words_start();
+            (card, words)
+        });
+    }
+    let raw = crate::files::read(path).ok()?;
+    parsed_once();
+    let (mut card, words) = Card::with_words(&raw)?;
+    card.path = Some(path.to_path_buf());
+    card.origin = origin_of(path);
+    Some((card, words))
+}
+
 /// A message file's bytes as its card, its path and origin set: `read_one`
 /// without the reading, for bytes read on a pool's thread (`porch`'s cards
 /// read in parallel). Pure: nothing kept, nothing counted.
@@ -692,6 +710,27 @@ mod tests {
         let count = parsed();
         assert_eq!(read_one(&path).unwrap().subject, "Lunch on Monday", "parsed again, not the card kept");
         assert_eq!(parsed() - count, 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A message's card and the start of its words come from one parse, the same as read apart.
+    #[test]
+    fn a_card_and_its_words_are_read_from_one_parse() {
+        let dir = std::env::temp_dir().join(format!("sioul-cards-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cur")).unwrap();
+        for (n, kind, body) in [(1, "text/html", "<table><tr><td>Code</td><td>482913</td></tr></table>"), (2, "text/plain", "Hello, a long enough line")] {
+            let path = dir.join("cur").join(format!("175940000{n}.U1700000000-{n}.sioul{INFO}2,S"));
+            std::fs::write(&path, format!("From: a@example.org\r\nSubject: Hello {n}\r\nContent-Type: {kind}\r\n\r\n{body}\r\n")).unwrap();
+            let apart = read_one(&path).unwrap();
+            let before = parses();
+            let (card, words) = read_with_words(&path).unwrap();
+            assert_eq!(parses() - before, 1);
+            assert_eq!((&card.subject, &card.path, card.origin, &words), (&apart.subject, &apart.path, apart.origin, &apart.words_start()));
+            assert!(n == 2 || words.starts_with("Code 482913"), "{words}");
+            let _look = CardsKept::begin();
+            assert_eq!(read_with_words(&path).unwrap().1, words, "the same within a look");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

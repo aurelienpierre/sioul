@@ -3096,6 +3096,10 @@ fn named(dose: &sioul_core::health::Dose) -> String {
 /// (`"replaces"`: the gone key), so that Android rings it once at once even
 /// past the half hour (`DoseAlarms.Plan`; the A4 check, #1 and #8: a
 /// correction typed at 14:50 moving 14:00 to 14:10 rang nowhere).
+/// A dose keyed in a zone in force before, its time come before that zone
+/// ended, not answered, is listed with `"zoned": true` and no time: Android
+/// arms nothing for it, and leaves its reminder to check in Sioul, never
+/// noted reminded, where it is (`gone_with_zone` does so for a reminder).
 /// A dose reminded and still open is listed again while its repeats go on
 /// (docs/health.md, "Reminded again"): under its own key, at its next
 /// repeat, with `"repeat": true`.
@@ -3162,6 +3166,12 @@ pub(crate) fn alarms_coming() -> Option<String> {
             rows.push(serde_json::json!({ "key": look.dose.key, "at": at * 1000, "title": named(&look.dose), "repeat": true }));
         }
     }
+    let past = |key: &str, until: i64| due_of(key).is_some_and(|due| due >= from && due < until);
+    let mut left: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for (keys, until) in &zoned {
+        left.extend(keys.iter().map(String::as_str).filter(|key| past(key, *until) && !scheduled.contains(key) && !answered(key)));
+    }
+    rows.extend(left.into_iter().map(|key| serde_json::json!({ "key": key, "zoned": true })));
     Some(serde_json::Value::Array(rows).to_string())
 }
 
@@ -8281,6 +8291,33 @@ mod tests {
         let now = Timestamp::from_second(stamp).unwrap().to_zoned(tokyo);
         let in_tokyo = load().doses(&now, &now.checked_add(Span::new().hours(24)).unwrap()).into_iter().find(|d| d.key.starts_with("lumiel@") && d.at.strftime("%H:%M").to_string() == later.strftime("%H:%M").to_string()).unwrap().key;
         assert!(coming.iter().any(|(key, _)| *key == in_tokyo) && !coming.iter().any(|(key, _)| *key == format!("lumiel@{}", later.timestamp().as_second())), "{coming:?}");
+    }
+
+    /// A dose due before the zone changed and never noted reminded (its decision died): listed as
+    /// gone with the zone, at no time, so that its reminder to check in Sioul stays; not once it is
+    /// answered, nor one whose time had not come.
+    #[test]
+    fn a_dose_gone_with_the_zone_is_said_so_until_it_is_answered() {
+        let _files = health_files();
+        let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
+        let stamp = Timestamp::now().as_second();
+        std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
+        let due = Timestamp::from_second(stamp - 2 * 3600 - stamp % 60).unwrap().to_zoned(TimeZone::get("Europe/Paris").unwrap());
+        let later = due.checked_add(Span::new().hours(12)).unwrap();
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"lumiel\"\nname = \"Lumiel\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"{}\", \"{}\"]\n", due.strftime("%H:%M"), later.strftime("%H:%M"))).unwrap();
+        let in_paris = format!("lumiel@{}", due.timestamp().as_second());
+        let zoned = || -> Vec<String> {
+            let coming: Vec<serde_json::Value> = serde_json::from_str(&alarms_coming().unwrap()).unwrap();
+            coming.iter().filter(|a| a["zoned"] == true).inspect(|a| assert!(a.get("at").is_none(), "{a}")).map(|a| a["key"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(zoned(), Vec::<String>::new(), "no change of zone");
+        crate::alarms::ZONE_SAID.with(|said| *said.borrow_mut() = Some(crate::alarms::ZoneSaid { zone: "Asia/Tokyo".into(), said: stamp - 60, earlier: vec![crate::alarms::EarlierZone { zone: "Europe/Paris".into(), until: stamp - 60 }] }));
+        assert_eq!(zoned(), vec![in_paris.clone()]);
+        HealthState::update(&state_path, stamp, |state| {
+            state.taken.insert(in_paris.clone(), stamp);
+        })
+        .unwrap();
+        assert_eq!(zoned(), Vec::<String>::new(), "answered");
     }
 
     /// The A6 check, L4: a set-time dose reminded in Paris, then a stop at

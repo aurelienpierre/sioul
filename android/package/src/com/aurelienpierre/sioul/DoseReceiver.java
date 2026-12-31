@@ -131,6 +131,7 @@ public final class DoseReceiver extends BroadcastReceiver
         if (said == null) {
             if (!DoseAlarms.showing(context, key))
                 DoseAlarms.fallback(context, key);
+            DoseAlarms.ended(context, key);
             return;
         }
         if (said.optBoolean("show")) {

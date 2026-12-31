@@ -101,6 +101,14 @@ pub fn detect_text(words: &Codes, text: &str) -> Option<OneTimeCode> {
     read(words, "", text, false)
 }
 
+/// Whether a text holds any word or phrase beside which `detect_text` finds a
+/// code: without one, no number in it nor in a part of it is a code.
+pub fn names_a_code(words: &Codes, text: &str) -> bool {
+    let folded = Indexed::new(fold(&crate::text::readable(text)).into_iter().map(|c| if c == '\n' { ' ' } else { c }).collect());
+    // `Codes::owned_after` ("482913 is your…") counts with the word for a code after it alone.
+    [&words.code, &words.giving, &words.noun, &words.pointing].into_iter().flatten().any(|phrase| folded.find(phrase, 0).is_some())
+}
+
 /// Finds a short-lived secret in a message read from mail. Bulk headers
 /// (`Card::is_list`: `List-Unsubscribe`, `List-Id`, `Precedence: bulk`) are
 /// how many sites send codes and links too, so they never rule one out: they

@@ -164,12 +164,12 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
             break;
         }
         // Read whole: a project's route on its text counts too; and its subject masked as search masks it.
-        let card = sioul_core::maildir::read_one(std::path::Path::new(&row.key));
+        let read = sioul_core::maildir::read_with_words(std::path::Path::new(&row.key));
         let id = row.uri.strip_prefix("mid:");
-        if !consent.allows_mail(id, card.as_ref()) {
+        if !consent.allows_mail(id, read.as_ref().map(|(card, _)| card)) {
             continue;
         }
-        let subject = if row.hostile { row.subject.clone() } else { mask::message_as(&words, &row.subject, &card.as_ref().map(|c| c.words_start()).unwrap_or_default(), mask::of(s)).0 };
+        let subject = if row.hostile { row.subject.clone() } else { mask::message_as(&words, &row.subject, &read.map(|(_, words)| words).unwrap_or_default(), mask::of(s)).0 };
         let addresses: Vec<String> = row.marks.iter().map(|m| m.account.clone()).collect();
         let addresses = if addresses.is_empty() { vec![row.account.clone()] } else { addresses };
         let unread_here = row.kinds.contains(&"received") && !row.read;

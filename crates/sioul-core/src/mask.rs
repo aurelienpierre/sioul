@@ -222,12 +222,39 @@ impl Carried {
 }
 
 /// Whether a page's words show a number or a link the masks hide, the numbers
-/// its tags cut in pieces too; its links are looked at whole, first.
+/// its tags cut in pieces too, but in its tables of figures, whose rows and
+/// columns make a card's number by chance; its links are looked at whole, first.
 fn shows_a_number(read: &str) -> bool {
     text(read) != read || {
-        let plain = without_links(read);
-        [digits_joined(&plain), singles_joined(&plain), plain.split_whitespace().collect(), plain].iter().any(|text| holds_a_number(text))
+        let plain = read.lines().map(without_links).collect::<Vec<_>>().join("\n");
+        let pieces = without_tables(&plain);
+        [digits_joined(&pieces), singles_joined(&pieces), pieces.split_whitespace().collect(), plain].iter().any(|text| holds_a_number(text))
     }
+}
+
+/// A text's lines, less those of its tables of figures: two lines or more of
+/// three numbers of two digits or more, one below the other, or five lines or
+/// more of one such number alone.
+fn without_tables(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let figures = |line: &str| line.split_whitespace().filter(|w| w.len() >= 2 && w.bytes().all(|b| b.is_ascii_digit())).count();
+    let kind = |line: &str| match figures(line) {
+        3.. => 3,
+        1 if line.split_whitespace().nth(1).is_none() => 1,
+        _ => 0,
+    };
+    let mut kept = Vec::new();
+    for block in lines.chunk_by(|a, b| kind(a) == kind(b)) {
+        let table = match kind(block[0]) {
+            3 => block.len() >= 2,
+            1 => block.len() >= 5,
+            _ => false,
+        };
+        if !table {
+            kept.extend_from_slice(block);
+        }
+    }
+    kept.join("\n")
 }
 
 /// A text's words on one line, its links left out.
@@ -239,8 +266,10 @@ fn without_links(text: &str) -> String {
 /// agent gets it: as it is, unless a code or a number is still read once the
 /// tags or the marks are out ("<b>482</b><b>913</b>", "**482****913**"). Its
 /// words alone are given then, masked: they always hold one of the masks'
-/// marks, so that they are never written back (`mark_in`). `subject`, masked
-/// already; `raw`, the text before any mask.
+/// marks, so that they are never written back (`mark_in`). When its words say
+/// a phrase alone (an address to confirm, a reset, a sign-in link), with no
+/// link, it is given as it is, its tags' own links hidden: the phrase is no
+/// secret. `subject`, masked already; `raw`, the text before any mask.
 fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, mask: Mask) -> String {
     if mask == Mask::NONE || hidden == PASSWORD {
         return hidden;
@@ -252,7 +281,17 @@ fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, m
     if crate::htmlwords::tagged(&hidden) {
         // What the text says as it is written is hidden already, or open to agents.
         let known = secrets(words, subject, raw).kinds;
-        if crate::htmlwords::readings(&hidden).iter().any(|read| shows_through(words, subject, read, &known, mask)) {
+        let shows = |text: &str, known: &[CodeKind]| crate::htmlwords::readings(text).iter().any(|read| shows_through(words, subject, read, known, mask));
+        if shows(&hidden, &known) {
+            // Its links as its words show them: one that a tag cuts is hidden whole, or the words alone are given.
+            let shown: Vec<String> = crate::htmlwords::readings(&hidden).iter().map(|read| hide_links(read)).collect();
+            let unlinked = if mask.numbers { hide_links(&hidden) } else { hidden };
+            let whole = crate::htmlwords::readings(&unlinked) == shown;
+            // What a phrase about a link says is hidden with the links; a password's never is.
+            let linked: Vec<CodeKind> = known.into_iter().chain([CodeKind::PasswordReset, CodeKind::SignInLink, CodeKind::Confirmation]).collect();
+            if !shows(&unlinked, &linked) && (!mask.numbers || whole) {
+                return unlinked;
+            }
             return masked(&crate::htmlwords::words(raw));
         }
     }
@@ -521,6 +560,8 @@ fn secrets_in(words: &Words, subject: &str, body: &str, first: bool) -> Secrets 
 /// of a piece ("never share your code… your code: 482913").
 const BEFORE: [usize; 4] = [250, 170, 90, 30];
 const AFTER: usize = 170;
+/// The places asked about together whether a phrase stands near them (`codes::names_a_code`).
+const STRETCH: usize = 400;
 
 /// A stretch of a text as `codes::detect_text` is given it: cut inside a
 /// line, it starts after "… ", so that a label the cut left at its start is
@@ -535,7 +576,18 @@ fn piece_of(chars: &[char], start: usize, end: usize) -> String {
 fn codes_in(words: &Words, chars: &[char], first: bool) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     let mut known = Codes::default();
+    // Whether a stretch of the text, with what is read around each of its places, holds a phrase
+    // that hands a code over: asked once for all its numbers.
+    let mut stretch = (usize::MAX, false);
     for at in (0..chars.len()).filter(|&i| could_be_code(chars, i)) {
+        if stretch.0 != at / STRETCH {
+            let from = at - at % STRETCH;
+            let around: String = chars[from.saturating_sub(BEFORE[0])..(from + STRETCH + AFTER).min(chars.len())].iter().collect();
+            stretch = (at / STRETCH, codes::names_a_code(&words.codes, &around));
+        }
+        if !stretch.1 {
+            continue;
+        }
         let end = (at + AFTER).min(chars.len());
         // No word near it (a page of figures): no phrase that makes it a code.
         if !chars[at.saturating_sub(BEFORE[0])..end].iter().any(|c| c.is_alphabetic()) {
@@ -615,7 +667,8 @@ fn apart(c: char) -> bool {
 }
 
 /// A text as it shows: without the signs that show nothing, each run of
-/// blanks as one, a line's end when it holds one.
+/// blanks as one, a line's end when it holds one; a hyphen in a cell of its
+/// own joined to the short groups it stands between ("482 - 913").
 fn seen(chars: &[char]) -> Vec<char> {
     let mut out: Vec<char> = Vec::with_capacity(chars.len());
     let mut run = 0;
@@ -626,6 +679,33 @@ fn seen(chars: &[char]) -> Vec<char> {
             _ => out.push(if c.is_whitespace() && !apart(c) { ' ' } else { c }),
         }
     }
+    hyphens_joined(&out)
+}
+
+/// A text whose hyphens lose the blank on each side of them, where they stand
+/// between two groups of one to four capitals and figures.
+fn hyphens_joined(chars: &[char]) -> Vec<char> {
+    let coded = |c: &&char| c.is_ascii_uppercase() || c.is_ascii_digit();
+    let group = |run: usize, next: Option<&char>| (1..=4).contains(&run) && next.is_none_or(|c| !c.is_alphanumeric());
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let hyphen = if chars[i] == '-' { i } else { i + 1 };
+        let after = if chars.get(hyphen + 1).is_some_and(|c| c.is_whitespace()) { hyphen + 2 } else { hyphen + 1 };
+        // A hyphen from here, a blank before it or not, one beside it at least.
+        let spaced = chars.get(hyphen) == Some(&'-') && (hyphen == i || chars[i].is_whitespace()) && after - i > 1;
+        if spaced {
+            let before = out.iter().rev().take(5).take_while(coded).count();
+            let next = chars[after.min(chars.len())..].iter().take(5).take_while(coded).count();
+            if group(before, out.len().checked_sub(before + 1).map(|at| &out[at])) && group(next, chars.get(after + next)) {
+                out.push('-');
+                i = after;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
     out
 }
 
@@ -633,13 +713,18 @@ fn seen(chars: &[char]) -> Vec<char> {
 /// to eight ("4 8 2 9 1 3", "48 29 13", "482 913"): a code printed in boxes,
 /// or by a table turned into text, read as one. A longer series (a phone
 /// number) stays as it is. So is a code of letters and digits printed one
-/// character a cell ("F 7 G 2 K").
+/// character a cell ("F 7 G 2 K") or in groups that each hold both ("K7Q 2M9").
 fn squeezed(chars: &[char]) -> Vec<char> {
     let mut out = Vec::with_capacity(chars.len());
     let mut i = 0;
     while i < chars.len() {
         if let Some((end, run)) = singles_at(chars, i, 10).filter(|(_, run)| run.iter().any(char::is_ascii_uppercase)) {
             out.extend(run);
+            i = end;
+            continue;
+        }
+        if let Some(end) = mixed_groups_at(chars, i) {
+            out.extend(chars[i..end].iter().filter(|c| c.is_ascii_alphanumeric()));
             i = end;
             continue;
         }
@@ -671,6 +756,24 @@ fn squeezed(chars: &[char]) -> Vec<char> {
         i = end;
     }
     out
+}
+
+/// Where two or three groups of two to four capitals and figures end, both in
+/// each, one sign apart (`apart`), that together make a code's length.
+fn mixed_groups_at(chars: &[char], start: usize) -> Option<usize> {
+    let group = |at: usize| {
+        let run = chars[at.min(chars.len())..].iter().take(5).take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit()).count();
+        let both = |run: &[char]| run.iter().any(char::is_ascii_digit) && run.iter().any(char::is_ascii_uppercase);
+        ((2..=4).contains(&run) && both(&chars[at..at + run]) && chars.get(at + run).is_none_or(|c| !c.is_alphanumeric())).then_some(at + run)
+    };
+    if start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '-') {
+        return None;
+    }
+    let (mut end, mut groups) = (group(start)?, 1);
+    while groups < 3 && chars.get(end).is_some_and(|c| apart(*c)) && let Some(next) = group(end + 1) {
+        (end, groups) = (next, groups + 1);
+    }
+    (groups > 1 && end - start - (groups - 1) <= 10).then_some(end)
 }
 
 /// `text`, while `mask` keeps the numbers masked; as written once the
@@ -1265,6 +1368,189 @@ mod carried_tests {
             "41111\n11111\n111111",
         ] {
             assert_eq!(message(words, "Figures", text).1, text);
+        }
+    }
+
+    /// Figures drawn from a seed, the same at each run.
+    struct Drawn(u64);
+
+    impl Drawn {
+        fn below(&mut self, most: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 11) % most
+        }
+
+        fn digits(&mut self, length: usize) -> String {
+            (0..length).map(|_| char::from(b'0' + self.below(10) as u8)).collect()
+        }
+
+        fn iban(&mut self) -> String {
+            let countries = [("FR", 23), ("IT", 23), ("ES", 20), ("BE", 12), ("NO", 11), ("DE", 18), ("NL", 14), ("CH", 17), ("GB", 18)];
+            let (country, length) = countries[self.below(9) as usize];
+            iban(country, &self.digits(length))
+        }
+
+        fn card(&mut self) -> String {
+            let start = format!("4{}", self.digits(14));
+            card(&start)
+        }
+
+        fn nir(&mut self) -> String {
+            let number = format!("1{}{:02}{:02}{}", self.digits(2), 1 + self.below(12), 1 + self.below(95), self.digits(6));
+            let key = 97 - number.parse::<u64>().unwrap() % 97;
+            format!("{number}{key:02}")
+        }
+    }
+
+    fn cut(number: &str, sizes: &[usize]) -> Vec<String> {
+        let mut rest = number;
+        let mut pieces = Vec::new();
+        for size in sizes {
+            let (piece, after) = rest.split_at((*size).min(rest.len()));
+            pieces.push(piece.to_string());
+            rest = after;
+        }
+        pieces.push(rest.to_string());
+        pieces.retain(|piece| !piece.is_empty());
+        pieces
+    }
+
+    /// Whether five characters of `number` in a row can be read outside the masks' marks.
+    fn read_in(shown: &str, number: &str) -> bool {
+        let outside: String = shown.split('[').enumerate().map(|(n, part)| if n == 0 { part } else { part.split_once(']').map_or(part, |(_, after)| after) }).collect::<Vec<_>>().join("#");
+        let left: String = outside.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '#').collect();
+        number.as_bytes().windows(5).any(|part| left.contains(std::str::from_utf8(part).unwrap()))
+    }
+
+    /// Of two numbers one after the other, on a line each or on one, neither is taken for a part of
+    /// the other: both are hidden, an account by its country's length first.
+    #[test]
+    fn a_number_never_shows_for_the_one_before_it() {
+        let mut drawn = Drawn(20_261_231);
+        let spaced = |number: &str| cut(number, &[4; 9]).join(" ");
+        for n in 0..3_000 {
+            let first = drawn.iban();
+            let (second, printed) = match n % 4 {
+                0 => {
+                    let number = drawn.card();
+                    let printed = spaced(&number);
+                    (number, printed)
+                }
+                1 => {
+                    let number = drawn.nir();
+                    let printed = cut(&number, &[1, 2, 2, 2, 3, 3]).join(" ");
+                    (number, printed)
+                }
+                _ => {
+                    let number = drawn.iban();
+                    let printed = spaced(&number);
+                    (number, printed)
+                }
+            };
+            let line = ["\n", "\r\n", " "][n % 3];
+            for text in [format!("{}{line}{printed}\nThanks", spaced(&first)), format!("Ref AB{} {}\n{}", drawn.digits(2), drawn.digits(4), spaced(&first))] {
+                let shown = crate::masking::text(&text);
+                assert!(!read_in(&shown, &first) && (!text.contains(&printed) || !read_in(&shown, &second)), "{text:?}: {shown:?}");
+            }
+            let shown = crate::masking::text(&format!("{}\n{printed}", spaced(&first)));
+            assert!(shown.starts_with(&format!("[IBAN …{}]", &first[first.len() - 4..])), "its own last four: {shown}");
+        }
+    }
+
+    /// A hyphen in a cell of its own, or at a cell's end, parts the pieces of a code or of a card as
+    /// one between them does, in the text and in the page; between hours or years it is a range's.
+    #[test]
+    fn a_hyphen_set_apart_shows_no_code_and_no_card() {
+        let words = Words::builtin_ref();
+        let pages = |pieces: &[&str]| {
+            let cells = |between: &str| format!("<table><tr>{}</tr></table>", pieces.iter().map(|p| format!("<td>{p}</td>")).collect::<Vec<_>>().join(between));
+            [cells("<td>-</td>"), cells("<td> - </td>\n"), format!("<p>{}</p>", pieces.iter().map(|p| format!("<span style=\"display:inline-block\">{p}</span>")).collect::<Vec<_>>().join("-")), cells("").replace("</td><td>", "-</td><td>")]
+        };
+        let mut drawn = Drawn(7);
+        for _ in 0..8 {
+            let digits = format!("4{}", drawn.digits(5));
+            let halves = format!("{} - {}", &digits[..3], &digits[3..]);
+            let boxes = digits.chars().map(String::from).collect::<Vec<_>>();
+            let mut said: Vec<(String, String)> = pages(&[&digits[..3], &digits[3..]]).into_iter().map(|page| (format!("<p>Your security code is</p>{page}"), digits.clone())).collect();
+            said.push((format!("<p>Your security code is {halves}</p>"), digits.clone()));
+            let row = |boxes: &[String]| boxes.iter().map(|b| format!("<td>{b}</td>")).collect::<String>();
+            said.push((format!("<p>Your security code is</p><table><tr>{}<td>-</td>{}</tr></table>", row(&boxes[..3]), row(&boxes[3..])), digits.clone()));
+            said.extend(pages(&["K7Q", "2M9"]).into_iter().map(|page| (format!("<p>Your code is</p>{page}"), "K7Q2M9".to_string())));
+            let number = drawn.card();
+            let four = cut(&number, &[4; 3]);
+            said.extend(pages(&four.iter().map(String::as_str).collect::<Vec<_>>()).into_iter().map(|page| (format!("<p>Card</p>{page}"), number.clone())));
+            for (html, secret) in said {
+                let read = crate::htmlwords::words(&html);
+                let shown = message(words, "", &read).1;
+                assert!(!read_in(&shown, &secret) && mark_in(&shown).is_some(), "{read:?}: {shown:?}");
+                assert_eq!(carried(words, "", &[&read]).html_as(&html, Mask::ALL), None, "{html}");
+            }
+        }
+        for text in ["Open 1200 - 1400, 1500 - 1700", "2019 - 2020\n2021 - 2022", "Rooms 4 - 12, floor B - 2"] {
+            assert_eq!(message(words, "Hours", text).1, text);
+        }
+    }
+
+    /// A card in blocks, cut as no card is printed too, and cards one below the other in fours, are
+    /// hidden; a list's or a table's figures are not, in the text nor in the page.
+    #[test]
+    fn a_card_in_blocks_is_hidden_and_a_list_of_figures_is_not() {
+        let words = Words::builtin_ref();
+        let mut drawn = Drawn(99);
+        let blocks = |pieces: &[String], tag: &str| pieces.iter().map(|p| format!("<{tag}>{p}</{tag}>")).collect::<String>();
+        for _ in 0..200 {
+            let number = drawn.card();
+            let amex = card(&format!("37{}", drawn.digits(12)));
+            let account = drawn.iban();
+            for (number, sizes) in [(&number, &[4, 4, 4][..]), (&number, &[8]), (&number, &[6]), (&number, &[1; 15]), (&amex, &[4, 6]), (&amex, &[7]), (&account, &[9]), (&account, &[4; 8])] {
+                for tag in ["div", "li"] {
+                    let read = crate::htmlwords::words(&format!("<div>Number</div>{}<div>Thanks</div>", blocks(&cut(number, sizes), tag)));
+                    let shown = crate::masking::text(&read);
+                    assert!(!read_in(&shown, number), "{read:?}: {shown:?}");
+                }
+            }
+            let two = [cut(&number, &[4; 3]), cut(&card(&format!("53{}", drawn.digits(13))), &[4; 3])].concat();
+            let shown = crate::masking::text(&two.join("\n"));
+            assert!(shown.chars().filter(char::is_ascii_digit).count() == 8, "{shown}");
+        }
+        for _ in 0..40 {
+            let mut figure = |least: u64| (least + drawn.below(10_000 - least)).to_string();
+            let column = (0..31).map(|_| figure(1_000)).collect::<Vec<_>>();
+            let short = (0..7).map(|_| figure(2_000)).collect::<Vec<_>>();
+            let rows = (0..8).map(|_| (0..5).map(|_| figure(1_000)).collect::<Vec<_>>()).collect::<Vec<_>>();
+            for text in [column.join("\n"), format!("Steps\n{}\nThanks", short.join("\n")), rows.iter().map(|row| row.join(" ")).collect::<Vec<_>>().join("\n")] {
+                assert_eq!(crate::masking::text(&text), text);
+            }
+            let cells = |row: &[String]| format!("<tr>{}</tr>", row.iter().map(|c| format!("<td>{c}</td>")).collect::<String>());
+            let page = format!("<table>{}</table>", rows.iter().map(|row| cells(row)).collect::<String>());
+            assert_eq!(carried(words, "Figures", &[]).html_as(&page, Mask::ALL).as_deref(), Some(&*page));
+        }
+    }
+
+    /// A phrase that a tag cuts, with no link beside it, is no secret: the text stays as it is; with
+    /// a link, in its words or in a tag alone, the link is hidden.
+    #[test]
+    fn a_phrase_cut_by_a_tag_hides_its_links_alone() {
+        let words = Words::builtin_ref();
+        let notes = "<p>Please confirm <b>your account</b> at the desk. Room 4, bring the forms.</p>";
+        assert_eq!(message(words, "Meeting", notes).1, notes);
+        assert_eq!(carried(words, "Meeting", &[notes]).hide(notes), notes);
+        let linked = message(words, "Meeting", "<p>Please confirm <b>your account</b> <a href=\"https://shop.example/c/9\">here</a>, room 4.</p>").1;
+        assert!(!linked.contains("shop.example") && linked.contains(LINK) && linked.contains("room 4"), "{linked}");
+        let shown = message(words, "Meeting", "<p>Please confirm <b>your account</b>: shop.example/<b>c/9</b>, room 4.</p>").1;
+        assert!(!shown.contains("shop.example") && !shown.contains("c/9"), "{shown}");
+    }
+
+    /// Whatever a line's length, and however many figures stand near no phrase: about the length, never its square.
+    #[test]
+    fn a_long_line_and_many_figures_cost_their_length() {
+        let words = Words::builtin_ref();
+        for text in ["4111  1111  1111  1111 ".repeat(18_000), "rent 4210 3388 ".repeat(8_000), "rent 4210 3388 5120\n".repeat(2_000)] {
+            let began = std::time::Instant::now();
+            let _ = message(words, "News", &text);
+            assert!(began.elapsed() < std::time::Duration::from_secs(20), "{}: {:?}", &text[..20], began.elapsed());
         }
     }
 

@@ -347,7 +347,9 @@ public final class DoseAlarmsCheck
      * The reminder to check in Sioul goes with a dose gone from the list, but
      * not while its dose is still decided (noted reminded, so no longer
      * listed, a moment before its reminder shows), nor when its dose is only
-     * half a day past.
+     * half a day past, nor when it is gone with the phone's earlier zone. A
+     * decision that ended without an answer decides no more, its process there
+     * still.
      */
     static void theReminderToCheckStaysWhileItsDoseIsDecided() throws Exception
     {
@@ -364,6 +366,22 @@ public final class DoseAlarmsCheck
         expect("never rung, no longer listed: it goes", DoseAlarms.Plan.of(new JSONArray(held), doses(), due + MIN, true, deciders).gone, "[" + key + "]");
         expect("half a day past, shown at waking: it stays", DoseAlarms.Plan.of(new JSONArray(held), doses(), due + 12 * 60 * MIN + MIN, true, deciders).gone, "[]");
         expect("still listed: it stays", DoseAlarms.Plan.of(rung, doses(key, due), due + MIN, true, deciders).gone, "[]");
+
+        // The phone's zone changed: Rust lists its dose as gone with it, at no time.
+        JSONArray zoned = new JSONArray().put(new JSONObject().put("key", key).put("zoned", true));
+        DoseAlarms.Plan moved = DoseAlarms.Plan.of(rung, zoned, due + MIN, true, deciders);
+        expect("gone with the zone: its alarm cancelled, not armed, its reminder to check kept", moved.cancel + " " + moved.arm + " " + moved.record + " " + moved.gone, "[" + key + "] [] [] []");
+
+        // An answer that does not read: the decision ended, its process there still.
+        Process there = new Process();
+        JSONArray ended = DoseAlarms.Plan.decidedIn(DoseAlarms.Plan.rangIn(new JSONArray(held), key, due, there.pid, 1), key);
+        DoseAlarms.Plan listed = DoseAlarms.Plan.of(ended, doses(key, due), due + MIN, false, deciders);
+        expect("decided without an answer, still listed: not armed again, its reminder to check kept", listed.arm + " " + listed.gone, "[] []");
+        expect("then no longer listed: it goes", DoseAlarms.Plan.of(listed.record, doses(), due + 2 * MIN, true, deciders).gone, "[" + key + "]");
+        JSONArray again = DoseAlarms.Plan.rangIn(ended, key, due + 5 * MIN, there.pid, 1);
+        expect("rung again: decided anew", DoseAlarms.Plan.of(again, doses(), due + 6 * MIN, true, deciders).gone, "[]");
+        String receiver = read(java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul", "DoseReceiver.java"));
+        expect("source: an answer that does not read ends the decision", body(receiver, "private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)").contains("DoseAlarms.ended(context, key);\n            return;"), true);
     }
 
     public static void main(String[] args) throws Exception

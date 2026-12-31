@@ -348,12 +348,14 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let page = sioul_core::moneyindex::history(&s.config, &o.books, &crate::mail_rules(&o.books.ledger), &store, &ignored, &query, MAIL_FILL);
     // A message reaches the agent as mail does (its account, its projects), and its movement's budgets as money does.
+    // Each with the start of its words, its file read once.
     let allowed = |row: &sioul_core::moneyindex::MailRow| {
         let id = links::id_of(&row.key);
-        let card = sioul_core::maildir::read_one(&row.path);
-        o.consent.allows_mail(Some(&id), card.as_ref()) && row.budgets.iter().all(|b| o.open.contains(b))
+        let read = sioul_core::maildir::read_with_words(&row.path);
+        let open = o.consent.allows_mail(Some(&id), read.as_ref().map(|(card, _)| card)) && row.budgets.iter().all(|b| o.open.contains(b));
+        (open, read.map(|(_, words)| words).unwrap_or_default())
     };
-    let (rows, kept): (Vec<_>, Vec<_>) = page.rows.into_iter().partition(|r| allowed(r));
+    let (rows, kept): (Vec<_>, Vec<_>) = page.rows.into_iter().map(|row| (allowed(&row), row)).partition(|((open, _), _)| *open);
     // Each subject as mail gives it to agents (`mask::message`, with what its text says): a code in it hidden,
     // and a row found only by the digits of what is hidden left out, as `search_mail` finds nothing by them.
     let looked = sioul_core::words::Words::of(&s.config);
@@ -361,8 +363,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let asked: Vec<String> = query.text.split_whitespace().map(fold).collect();
     let rows: Vec<sioul_core::moneyindex::MailRow> = rows
         .into_iter()
-        .map(|r| {
-            let excerpt = sioul_core::maildir::read_one(&r.path).map(|card| card.words_start()).unwrap_or_default();
+        .map(|((_, excerpt), r)| {
             let subject = mask::message_as(&looked, &r.subject, &excerpt, mask::of(s)).0;
             sioul_core::moneyindex::MailRow { subject, ..r }
         })

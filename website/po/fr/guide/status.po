@@ -620,8 +620,8 @@ msgstr "**Le rappel d’un médicament sur le téléphone reste** quand vous le 
 
 #. item
 #: docs/guide/status.md:133
-msgid "**A code, an account or a card number in an HTML e-mail** is hidden from your AI agents however the page cuts it: cell by cell, block by block, with wide or invisible blanks between its pieces, or in an e-mail with no text version ([AI agents](ai-agent.md)). Tried with stand-ins only."
-msgstr "**Un code, un numéro de compte ou de carte dans un courriel en HTML** est caché à vos agents d’IA, de quelque façon que la page le coupe : case par case, bloc par bloc, avec des blancs larges ou invisibles entre ses morceaux, ou dans un courriel sans version texte ([Agents d’IA](ai-agent.md)). Essayé avec des doublures seulement."
+msgid "**A code, an account or a card number in an HTML e-mail** is hidden from your AI agents however the page cuts it: cell by cell, block by block, with wide or invisible blanks or hyphens between its pieces, or in an e-mail with no text version ([AI agents](ai-agent.md)). Tried with stand-ins only."
+msgstr "**Un code, un numéro de compte ou de carte dans un courriel en HTML** est caché à vos agents d’IA, de quelque façon que la page le coupe : case par case, bloc par bloc, avec des blancs larges ou invisibles ou des traits d’union entre ses morceaux, ou dans un courriel sans version texte ([Agents d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:134
