@@ -361,7 +361,7 @@ public final class Attachments
                 return said("path", path, "name", name, "saved", false);
             if (source == null || !source.isFile())
                 return said("path", path, "name", name, "saved", false, "problem", "gone");
-            try (InputStream in = new FileInputStream(source); OutputStream out = context.getContentResolver().openOutputStream(target, "w")) {
+            try (InputStream in = new FileInputStream(source); OutputStream out = context.getContentResolver().openOutputStream(target, "wt")) {
                 if (out == null)
                     throw new IOException("no stream");
                 byte[] buffer = new byte[64 * 1024];

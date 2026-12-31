@@ -308,8 +308,6 @@ ColumnLayout {
                 color: setup.theme.text
             }
             Button {
-                Layout.fillWidth: true
-                Layout.maximumWidth: implicitWidth
                 text: setup.sioul.text(setup.shown.link.linked ? "appnotes-give-sound" : "appnotes-open-app")
                 onClicked: setup.shown.link.linked
                     ? setup.act("set", { key: "app." + quieted.modelData.package + ".sound", value: "keep" })

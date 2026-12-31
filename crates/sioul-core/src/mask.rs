@@ -234,7 +234,7 @@ fn shows_a_number(read: &str) -> bool {
 
 /// A text's lines, less those of its tables of figures: two lines or more of
 /// three numbers of two digits or more, one below the other, or five lines or
-/// more of one such number alone.
+/// more of one such number alone, unless together they are one card's.
 fn without_tables(text: &str) -> String {
     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     let figures = |line: &str| line.split_whitespace().filter(|w| w.len() >= 2 && w.bytes().all(|b| b.is_ascii_digit())).count();
@@ -247,7 +247,7 @@ fn without_tables(text: &str) -> String {
     for block in lines.chunk_by(|a, b| kind(a) == kind(b)) {
         let table = match kind(block[0]) {
             3 => block.len() >= 2,
-            1 => block.len() >= 5,
+            1 => block.len() >= 5 && !(block.len() <= 9 && holds_a_number(&block.iter().map(|l| l.trim()).collect::<String>())),
             _ => false,
         };
         if !table {
@@ -1526,6 +1526,44 @@ mod carried_tests {
             let cells = |row: &[String]| format!("<tr>{}</tr>", row.iter().map(|c| format!("<td>{c}</td>")).collect::<String>());
             let page = format!("<table>{}</table>", rows.iter().map(|row| cells(row)).collect::<String>());
             assert_eq!(carried(words, "Figures", &[]).html_as(&page, Mask::ALL).as_deref(), Some(&*page));
+        }
+    }
+
+    /// A card that its line names, or whose expiry or a date stands beside it, is hidden whatever
+    /// figures are around; an account too, wherever its line is cut.
+    #[test]
+    fn figures_around_a_card_never_show_it() {
+        let words = Words::builtin_ref();
+        let mut drawn = Drawn(7);
+        for _ in 0..200 {
+            let number = drawn.card();
+            let fours = cut(&number, &[4; 3]);
+            let printed = fours.join(" ");
+            let mut row = |name: &str| format!("{name} {} {} {} {}", 1000 + drawn.below(900), 1000 + drawn.below(900), 1000 + drawn.below(900), 1000 + drawn.below(900));
+            let lines = fours.iter().map(|four| format!("<div>{four}</div>")).collect::<String>();
+            for text in [
+                format!("{}\n{}\nPaid with card {printed}\nThanks", row("2023"), row("2024")),
+                format!("{}\n{}\n{}\n\nVisa {printed} 09/30", row(""), row(""), row("")),
+                format!("Visa {printed}\n{}\n{}", row("Fidelity"), row("Library")),
+                format!("<p>Paid on 31/12/2026</p>{lines}"),
+                format!("<p>Card</p>{lines}<div>0930</div>"),
+                format!("<p>Card</p>{lines}<div>2030</div><p>Thanks</p>"),
+                format!("<p>Card</p>{}<p>Thanks</p>", cut(&number, &[2; 7]).iter().map(|two| format!("<div>{two}</div>")).collect::<String>()),
+                format!("<table><tr>{}</tr></table>", format!("{number}0000000").chars().map(|c| format!("<td>{c}</td>")).collect::<String>()),
+            ] {
+                let shown = message(words, "Receipt", &text).1;
+                // By its mark: figures of its own around it may hold five of the number's by chance.
+                assert!(shown == CODE || (shown.contains("[card …") && !shown.contains(&printed) && !shown.contains(&fours[..3].join("\n"))), "{text:?}: {shown:?}");
+                let page = carried(words, "Receipt", &[]).html_as(&text, Mask::ALL);
+                assert!(page.as_ref().is_none_or(|page| page == CODE || page.contains("[card …")), "{text:?}: {page:?}");
+            }
+            let account = iban("FR", &drawn.digits(23));
+            let groups = cut(&account, &[4, 5, 5, 11]);
+            for wrapped in 1..groups.len() {
+                let text = format!("Merci de virer sur le compte IBAN : {}\n{} avant vendredi", groups[..wrapped].join(" "), groups[wrapped..].join(" "));
+                let shown = message(words, "Account", &text).1;
+                assert!(!read_in(&shown, &account), "{text:?}: {shown:?}");
+            }
         }
     }
 

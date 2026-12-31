@@ -55,6 +55,8 @@ ColumnLayout {
     function write(url, pdf, then) {
         const code = shown.code
         shown.said = ""
+        // Written over the same file, the copy before is no more.
+        shown.written = false
         acts.act("store-code-save", { url: String(url), code: code, pdf: pdf }, () => shown.sioul.saveRecoveryCode(String(url), code, pdf), answer => {
             // Another code was made meanwhile: that file holds the one before.
             if (shown.code !== code)
@@ -179,7 +181,7 @@ ColumnLayout {
             id: last
 
             objectName: "storeCodeLast"
-            name: shown.sioul.text("store-code-prove-last")
+            name: shown.sioul.textCounted("store-code-prove-last", shown.groups.length)
             group: shown.groups.length - 1
         }
     }

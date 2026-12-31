@@ -130,8 +130,6 @@ ColumnLayout {
             color: section.theme.text
         }
         Button {
-            Layout.fillWidth: true
-            Layout.maximumWidth: implicitWidth
             enabled: section.shown.store
             text: section.sioul.text("bank-account-new")
             icon.name: "list-add"
