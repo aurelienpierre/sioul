@@ -1477,8 +1477,9 @@ pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, mes
     message.write_to_vec().map(Some).map_err(|e| e.to_string())
 }
 
-/// How a message is protected with OpenPGP: signed with your key, encrypted
-/// to these keys (the recipients' and yours, to read it in Sent).
+/// How a message is protected, with one of two standards: OpenPGP, signed with your key,
+/// encrypted to these keys (the recipients' and yours, to read it in Sent); or S/MIME.
+#[derive(Default)]
 pub struct Protection<'a> {
     /// Your key's signer: a key here, opened with its passphrase
     /// (`pgp::here_signer`), or a security key's (`securitykey::CardSigner`).
@@ -1489,6 +1490,47 @@ pub struct Protection<'a> {
     /// to (theirs and yours), when the message is encrypted: never among
     /// `encrypt_to`, which every recipient can read.
     pub bcc: Vec<(String, Vec<&'a sequoia_openpgp::Cert>)>,
+    /// With certificates instead: the rest is then empty.
+    pub smime: Option<crate::smime::own::Sealing<'a>>,
+}
+
+/// The bodies of a message protected with S/MIME (RFC 8551), `entity` its content: one for To
+/// and Cc, when any certificate is theirs or yours, then one for each Bcc recipient; or one, signed.
+fn smime_bodies(entity: Vec<u8>, sealing: &crate::smime::own::Sealing, date: i64) -> Result<Vec<mail_builder::mime::MimePart<'static>>, String> {
+    use crate::smime::own;
+    use mail_builder::headers::content_type::ContentType;
+    use mail_builder::mime::MimePart;
+    let encrypted = !sealing.encrypt_to.is_empty() || !sealing.bcc.is_empty();
+    let signed = match &sealing.sign {
+        None => None,
+        Some((yours, key)) => {
+            let signature = own::sign(&entity, yours, key, date).ok_or("the certificate did not sign")?;
+            Some(MimePart::new(
+                ContentType::new("multipart/signed").attribute("protocol", "application/pkcs7-signature").attribute("micalg", "sha-256"),
+                vec![MimePart::raw(entity.clone()), MimePart::new(ContentType::new("application/pkcs7-signature").attribute("name", "smime.p7s"), signature).attachment("smime.p7s")],
+            ))
+        }
+    };
+    if !encrypted {
+        return Ok(vec![signed.ok_or("no certificate to sign with")?]);
+    }
+    let content = match signed {
+        None => entity,
+        Some(part) => {
+            let mut written = Vec::new();
+            part.write_part(&mut written);
+            written
+        }
+    };
+    let to_and_cc = (!sealing.encrypt_to.is_empty()).then_some(&sealing.encrypt_to);
+    to_and_cc
+        .into_iter()
+        .chain(sealing.bcc.iter().map(|(_, certificates)| certificates))
+        .map(|certificates| {
+            let (sealed, kind) = own::encrypt(&content, certificates, sealing.gcm).ok_or("a certificate did not take the message")?;
+            Ok(MimePart::new(ContentType::new("application/pkcs7-mime").attribute("smime-type", kind).attribute("name", "smime.p7m"), sealed).attachment("smime.p7m"))
+        })
+        .collect()
 }
 
 /// The message as it goes out, protected when asked: PGP/MIME (RFC 3156),
@@ -1564,7 +1606,7 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     let mut bcc_to: Vec<String> = Vec::new();
     let mut to_and_cc_go = true;
     let bodies: Vec<MimePart> = match protection {
-        Some(protection) if !protection.encrypt_to.is_empty() || !protection.bcc.is_empty() || protection.sign.is_some() => {
+        Some(protection) if !protection.encrypt_to.is_empty() || !protection.bcc.is_empty() || protection.sign.is_some() || protection.smime.is_some() => {
             let mut entity = Vec::new();
             inner.write_part(&mut entity);
             // The line break before the next boundary belongs to the boundary (RFC 2046 §5.1.1):
@@ -1572,7 +1614,13 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
             if entity.ends_with(b"\r\n") {
                 entity.truncate(entity.len() - 2);
             }
-            if !protection.encrypt_to.is_empty() || !protection.bcc.is_empty() {
+            if let Some(sealing) = &protection.smime {
+                if !sealing.encrypt_to.is_empty() || !sealing.bcc.is_empty() {
+                    to_and_cc_go = !sealing.encrypt_to.is_empty();
+                    bcc_to.extend(sealing.bcc.iter().map(|(address, _)| address.clone()));
+                }
+                smime_bodies(entity, sealing, date)?
+            } else if !protection.encrypt_to.is_empty() || !protection.bcc.is_empty() {
                 let mut groups = Vec::new();
                 // No key for To, Cc and you (none of them, no key of yours): the Bcc copies alone.
                 to_and_cc_go = !protection.encrypt_to.is_empty();
@@ -2304,13 +2352,13 @@ mod tests {
         draft.body = "Hello,\nhere it is.\n\n-- \nMe".into();
         let tr = Translator::new("en");
         let mut signer = crate::pgp::here_signer(&me, "").unwrap();
-        let signed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None, None).unwrap();
+        let signed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![], smime: None }), None, None, None).unwrap();
         let keys = crate::pgp::Keys { others: vec![me.clone().strip_secret_key_material()], ..crate::pgp::Keys::default() };
         let none = |_: &sequoia_openpgp::Fingerprint| None;
         let sessions = crate::pgp::SessionKeys::new();
         let (_, view) = crate::pgp::open(&signed.raw, &keys, &crate::pgp::Unlock::new(&none, &sessions)).unwrap();
         assert!(!view.encrypted && view.signatures.len() == 1 && view.signatures[0].good, "{view:?}");
-        let sealed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![&jane, &me], bcc: vec![] }), Some("addr=me@example.net; keydata=AAAA"), None, None).unwrap();
+        let sealed = build_with(&draft, ("Me", "me@example.net"), &tr, 1_790_000_000, Some(&mut Protection { sign: Some(&mut signer), encrypt_to: vec![&jane, &me], bcc: vec![], smime: None }), Some("addr=me@example.net; keydata=AAAA"), None, None).unwrap();
         let text = String::from_utf8_lossy(&sealed.raw).to_string();
         assert!(text.contains("multipart/encrypted") && !text.contains("here it is") && text.contains("Autocrypt: addr=me@example.net"), "{text}");
         let jane_keys = crate::pgp::Keys { own: vec![jane.clone()], others: vec![me.clone().strip_secret_key_material()], ..crate::pgp::Keys::default() };

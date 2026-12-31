@@ -793,7 +793,7 @@ A copy Sioul encrypts again itself is written beside the old one, under a hidden
 
 ### S/MIME
 
-`crates/sioul-core/src/smime.rs`: signatures checked and shown; nothing signed, encrypted nor decrypted with a certificate yet.
+`crates/sioul-core/src/smime.rs`: signatures checked and shown. `smime/own.rs`: the person's own certificates, from a `.p12` file, which sign, encrypt and open.
 
 - **The reader** is Sioul's own, about a hundred lines (`smime::ber`): BER as mail programs stream it, bounded in depth and in parts. The signatures and the chains are checked by `rustls-webpki` with `ring`, already built for TLS. The crates `cms` and `x509-cert` were left out: the first is a release candidate, and both would add a second stack of cryptography to read a few fields.
 - **What counts**: the message's root is `multipart/signed` with exactly two parts, or `application/pkcs7-mime` that holds signed data; one signature over the whole message, with signed attributes (`content-type` data, `message-digest`), SHA-256 or better, an RSA key of 2048 bits or more. A detached signature that carries a content of its own, a third part beside the signed one or a signed part under another layer proves nothing (« Johnny, you are fired! », USENIX Security 2019). OpenPGP's `multipart/signed` asks for exactly two parts as well.
@@ -804,7 +804,12 @@ A copy Sioul encrypts again itself is written beside the old one, under a hidden
 - **Nothing of the network**: no OCSP, no revocation list, no missing certificate fetched. Their addresses are written in the certificate, by whoever made it.
 - **Agents** read what the signature proves in `read_message` (`signature`). No tool imports a certificate or an authority: an agent could make a stranger's mail read as confirmed.
 - **Tests**: messages signed by OpenSSL, each good one checked by OpenSSL too (`tools/smime-fixtures.py`).
-- **Next**: the person's own certificate, to sign, encrypt and open; a key on a security key; an authority that limits its addresses.
+- **Own certificates** (`<data>/smime-own/<fingerprint>.toml`): read from a `.p12` or `.pfx` file with its password (PBES2, and the older RC2 and triple DES kinds; its MAC checked first), the key written again under a random passphrase the keyring keeps, with a copy beside it on a sealed profile only, as for `pgp/own`. Set aside, a certificate goes to `smime-own/removed/`. Never shared between devices, as `pgp/own`.
+- **Which standard a message uses** (`Mine::takes`): OpenPGP when it does all that is ticked, S/MIME when it alone does; never both on one message.
+- **Signed**: `multipart/signed`, SHA-256, attributes signed, the authorities' certificates between with it. Inside an encrypted message the signature is detached too. The headers stay outside, as with OpenPGP.
+- **Encrypted**: AES-256, in GCM (`AuthEnvelopedData`) only when the last signed message of every recipient announced it, else CBC. The key goes by RSA PKCS#1 v1.5 or ECDH (P-256, P-384). Each Bcc recipient gets a copy of their own. The person's own certificate always gets one.
+- **Opened**: AES-128, 192 and 256 (CBC, GCM), triple DES; RSA PKCS#1 v1.5 and OAEP. A wrong RSA padding goes on with a random key, so the error never says which step failed. CBC proves nothing about its content: the text opened passes through the same reader as any message, which fetches nothing.
+- **Next**: a certificate whose key is on a security key (PIV); an authority that limits its addresses.
 
 ### Your keys on a security key
 An OpenPGP card (a YubiKey, a Nitrokey: OpenPGP card specification 3.4) holds the private keys and never gives them out. Sioul hands it a digest to sign or a wrapped session key to open, after its PIN, and the key may wait for a touch. Sioul keeps what is public, above all the certificate, which a card does not hold.

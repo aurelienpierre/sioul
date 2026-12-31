@@ -139,6 +139,22 @@ Item {
             return item.contentItem && item.contentItem !== item ? find(item.contentItem, name) : null
         }
 
+        // Signed or encrypted with S/MIME, it is said under the boxes, and only when one is ticked.
+        function test_a_message_that_goes_with_smime_says_so() {
+            const line = find(compose, "withSmime")
+            verify(line && !line.visible)
+            const read = smime => mock.draftWritten("d1", "protection", JSON.stringify({ can_sign: true, can_encrypt: true, missing: [], smime: smime }), false)
+            read("Protected with S/MIME.")
+            verify(!line.visible)
+            const kept = compose.draft
+            compose.draft = Object.assign({}, kept, { sign: true })
+            tryVerify(() => line.visible)
+            compare(line.text, "Protected with S/MIME.")
+            read("")
+            tryVerify(() => !line.visible)
+            compose.draft = kept
+        }
+
         function test_from_swaps_the_signature_and_keeps_what_was_typed() {
             const from = find(compose, "composeFrom")
             const body = find(compose, "composeBody")

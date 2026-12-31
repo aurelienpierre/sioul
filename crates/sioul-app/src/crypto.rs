@@ -100,6 +100,8 @@ pub(crate) struct DraftProtection {
     /// keys it was encrypted to, theirs too (review of 19 October 2026, F13:
     /// said before Send; a message of their own for each, later); else "".
     pub bcc_seen: String,
+    /// Signed or encrypted as ticked, it goes with S/MIME: said; else "", with OpenPGP.
+    pub smime: String,
 }
 
 /// The message a draft answers or forwards, as this device can read it. Its
@@ -141,7 +143,31 @@ pub(crate) fn answered(raw: Option<&[u8]>) -> Answered {
 pub(crate) fn draft_protection(draft: &Draft) -> DraftProtection {
     let config = load_config();
     let Some(address) = config.account(&draft.account).and_then(|a| a.address.clone()) else { return DraftProtection::default() };
-    protection_with(&Keys::load(), &address, draft, sioul_sync::securitykey::usable_here())
+    let (keys, card_here) = (Keys::load(), sioul_sync::securitykey::usable_here());
+    with_certificates(protection_with(&keys, &address, draft, card_here), &smime::own::Mine::load(), &keys, &address, draft, card_here)
+}
+
+/// What OpenPGP can do of a draft (`read`), and what your S/MIME certificates add to it.
+fn with_certificates(mut read: DraftProtection, mine: &smime::own::Mine, keys: &Keys, address: &str, draft: &Draft, card_here: bool) -> DraftProtection {
+    let now = jiff::Timestamp::now().as_second();
+    let encrypts = mine.serves(draft, address, draft.sign, true, now);
+    read.can_sign |= mine.serves(draft, address, true, draft.encrypt, now);
+    read.can_encrypt |= encrypts;
+    if encrypts {
+        read.missing.clear();
+    }
+    if mine.takes(draft, address, keys, card_here, now) {
+        read.smime = tr().text("smime-goes", None);
+        read.expired.clear();
+        read.sign_not_here.clear();
+        read.self_copy = if mine.reads_for(address, now).is_none() { tr().text("smime-self-copy-none", None) } else { String::new() };
+    }
+    read
+}
+
+/// Whether `draft`, from `address`, goes out with S/MIME: no security key is then asked to sign it.
+pub(crate) fn goes_with_smime(draft: &Draft, address: &str, keys: &Keys) -> bool {
+    smime::own::Mine::load().takes(draft, address, keys, sioul_sync::securitykey::usable_here(), jiff::Timestamp::now().as_second())
 }
 
 /// [`draft_protection`] with `keys`, for `address`; `card_here`: whether this
@@ -173,7 +199,7 @@ fn protection_with(keys: &Keys, address: &str, draft: &Draft, card_here: bool) -
         (true, _) => tr().text("pgp-quote-left-out", None),
     };
     let bcc_seen = if draft.bcc.iter().any(|b| !b.trim().is_empty()) { tr().text("pgp-bcc-seen", None) } else { String::new() };
-    DraftProtection { can_sign: can_sign && (card_here || !card_signs), can_encrypt: !draft.recipients().is_empty() && missing.is_empty(), missing, expired, sign_not_here, self_copy, sealed_quote, bcc_seen }
+    DraftProtection { can_sign: can_sign && (card_here || !card_signs), can_encrypt: !draft.recipients().is_empty() && missing.is_empty(), missing, expired, sign_not_here, self_copy, sealed_quote, bcc_seen, smime: String::new() }
 }
 
 /// Why an encrypted message would go without a copy for you, for

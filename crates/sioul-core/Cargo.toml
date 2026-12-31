@@ -34,8 +34,8 @@ pki-types = { package = "rustls-pki-types", version = "1", features = ["std"] }
 # only `rc2` is new, for the older `.p12` files that authorities still deliver.
 ring = "0.17"
 rsa = "0.9"
-p256 = { version = "0.13", features = ["ecdh"] }
-p384 = { version = "0.13", features = ["ecdh"] }
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+p384 = { version = "0.13", features = ["ecdh", "ecdsa"] }
 aes = "0.8"
 aes-gcm = "0.10"
 cbc = { version = "0.1", features = ["std", "block-padding"] }

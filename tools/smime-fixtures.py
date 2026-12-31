@@ -55,7 +55,7 @@ def make(name, subject, private, issuer, *, email=None, legacy=None, usage=Exten
     build = x509.CertificateBuilder().subject_name(x509.Name(subject)).issuer_name(issuer[0].subject if issuer else x509.Name(subject))
     build = build.public_key(private.public_key()).serial_number(x509.random_serial_number()).not_valid_before(day(start)).not_valid_after(day(end))
     build = build.add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
-    build = build.add_extension(x509.KeyUsage(digital_signature=not ca, content_commitment=not ca, key_encipherment=False, data_encipherment=False, key_agreement=False, key_cert_sign=ca, crl_sign=ca, encipher_only=False, decipher_only=False), critical=True)
+    build = build.add_extension(x509.KeyUsage(digital_signature=not ca, content_commitment=not ca, key_encipherment=not ca and isinstance(private, rsa.RSAPrivateKey), data_encipherment=False, key_agreement=not ca and not isinstance(private, rsa.RSAPrivateKey), key_cert_sign=ca, crl_sign=ca, encipher_only=False, decipher_only=False), critical=True)
     if not ca:
         build = build.add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
         # Where a program could be made to call: never asked by Sioul when a message opens.
@@ -207,6 +207,8 @@ def own():
     p12("p256", "noa-p256")
     p12("p384", "noa-p384")
     p12("no-address", "nobody")
+    # Another's, for what Sioul encrypts to two people.
+    p12("paul", "paul")
     encrypted("aes128", ["noa"], "-aes128")
     encrypted("aes256", ["paul", "noa"], "-aes256")
     encrypted("des3", ["noa"], "-des3")

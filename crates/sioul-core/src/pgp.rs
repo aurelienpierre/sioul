@@ -1856,7 +1856,8 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
     })
 }
 
-/// Whether a message is encrypted with OpenPGP, as a whole: PGP/MIME (RFC
+/// Whether a message is encrypted, as a whole: with S/MIME ([`crate::smime::is_encrypted`]);
+/// or with OpenPGP: PGP/MIME (RFC
 /// 3156, the shape [`seal_message`] writes), or an inline message whose whole
 /// first text part is one armored message. Never a text that quotes one
 /// among its words (review of 19 October 2026, F7: a decrypted copy quoting
@@ -1865,7 +1866,7 @@ pub fn is_encrypted(raw: &[u8]) -> bool {
     let Some(message) = mail_parser::MessageParser::default().parse(raw) else { return false };
     let Some(root) = message.parts.first() else { return false };
     let (kind, protocol) = kind_of(root);
-    if kind == "multipart/encrypted" && protocol == "application/pgp-encrypted" {
+    if kind == "multipart/encrypted" && protocol == "application/pgp-encrypted" || crate::smime::is_encrypted(raw) {
         return true;
     }
     message.body_text(0).is_some_and(|text| {

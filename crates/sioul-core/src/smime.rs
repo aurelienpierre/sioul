@@ -2,8 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! S/MIME (RFC 8551), read and checked: who signed a message, and whether that is its
-//! sender. What is encrypted to your own certificates is opened by [`own`]; nothing is
-//! signed nor encrypted with one yet.
+//! sender. Your own certificates, which open what is encrypted to them, sign and encrypt, are
+//! in [`own`].
 //!
 //! - **Nothing of the network**: no revocation list, no OCSP, no missing certificate fetched,
 //!   whatever address a certificate names. Whoever made the certificate chose those addresses.
@@ -55,6 +55,9 @@ mod oid {
     pub const CONTENT_TYPE: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 9, 3];
     pub const MESSAGE_DIGEST: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 9, 4];
     pub const EMAIL_ADDRESS: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 9, 1];
+    pub const SIGNING_TIME: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 9, 5];
+    pub const CAPABILITIES: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 9, 15];
+    pub const AES256_GCM: &[u8] = &[0x60, 0x86, 0x48, 1, 0x65, 3, 4, 1, 46];
     pub const MD5: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 2, 5];
     pub const SHA1: &[u8] = &[0x2b, 14, 3, 2, 26];
     pub const SHA256: &[u8] = &[0x60, 0x86, 0x48, 1, 0x65, 3, 4, 2, 1];
@@ -231,6 +234,9 @@ pub struct Certificate {
     pub ca: bool,
     #[serde(skip)]
     signs: bool,
+    /// Its key may be given a message's key (keyEncipherment, keyAgreement).
+    #[serde(skip)]
+    enciphers: bool,
     /// Its authority made it for e-mail (emailProtection).
     #[serde(skip)]
     for_email: bool,
@@ -270,6 +276,7 @@ impl Certificate {
             from: moment(from)?,
             until: moment(until)?,
             signs: true,
+            enciphers: true,
             rsa: rsa_bits(key),
             issuer_der: issuer.whole.to_vec(),
             subject_der: subject.whole.to_vec(),
@@ -284,7 +291,10 @@ impl Certificate {
             match id.body {
                 oid::SUBJECT_NAMES => read.addresses.extend(value.parts.iter().filter(|n| n.tag == 0x81).filter_map(|n| address(n.body))),
                 oid::KEY_IDENTIFIER => read.key = value.body.to_vec(),
-                oid::KEY_USAGE => read.signs = value.body.get(1).is_some_and(|bits| bits & 0xc0 != 0),
+                oid::KEY_USAGE => {
+                    let bits = value.body.get(1).copied().unwrap_or_default();
+                    (read.signs, read.enciphers) = (bits & 0xc0 != 0, bits & 0x28 != 0);
+                }
                 oid::USES => read.for_email = value.parts.iter().any(|u| u.body == oid::FOR_EMAIL),
                 oid::BASIC_CONSTRAINTS => read.ca = value.parts.first().is_some_and(|p| p.tag == 1 && p.body.first().is_some_and(|b| *b != 0)),
                 oid::POLICIES => {
@@ -408,6 +418,9 @@ pub struct Signature {
     pub recognised: bool,
     /// The day the certificate was kept, "" when it is not.
     pub kept: String,
+    /// The signer's program reads AES-GCM, as the signature announces.
+    #[serde(skip)]
+    gcm: bool,
 }
 
 /// What S/MIME says of a message.
@@ -426,6 +439,18 @@ pub struct Seen {
 /// before anything is read.
 pub fn looks_protected(raw: &[u8]) -> bool {
     raw[..crate::pgp::header_end(raw)].windows(5).any(|w| w.eq_ignore_ascii_case(b"pkcs7"))
+}
+
+/// Whether a message is encrypted with S/MIME, at its root. Nothing is opened.
+pub fn is_encrypted(raw: &[u8]) -> bool {
+    let encrypted = || {
+        let message = mail_parser::MessageParser::default().parse(raw)?;
+        let root = message.parts.first()?;
+        matches!(kind_of(root).0.as_str(), "application/pkcs7-mime" | "application/x-pkcs7-mime").then_some(())?;
+        let kind = ber::read(root.contents())?.is(ber::SEQUENCE)?.parts.first()?.body.to_vec();
+        Some(kind == oid::ENVELOPED || kind == oid::AUTH_ENVELOPED)
+    };
+    looks_protected(raw) && encrypted().unwrap_or(false)
 }
 
 /// Opens an S/MIME message, `certificates` known: the message as it reads, when its text is
@@ -654,8 +679,10 @@ impl Judge<'_> {
             (true, true) => Found::Signed,
             (true, false) => Found::Other,
         };
+        // What the signer's program reads (RFC 8551, SMIMECapabilities).
+        let gcm = one(oid::CAPABILITIES).is_some_and(|list| list.parts.iter().filter_map(|c| c.parts.first()).any(|c| c.body == oid::AES256_GCM));
         let author = found == Found::Signed && self.sole.as_deref().is_some_and(speaks);
-        Some(Signature { found, author, recognised, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()) })
+        Some(Signature { found, author, recognised, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()), gcm })
     }
 
     /// Whether an authority trusted for e-mail vouches for the certificate, on the day the
@@ -722,6 +749,9 @@ struct Record {
     /// The message that brought it, as its mark; "" when the person chose it.
     #[serde(default)]
     message: String,
+    /// Its holder's program reads AES-GCM.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    gcm: bool,
     /// The certificate, in PEM.
     certificate: String,
 }
@@ -742,6 +772,8 @@ pub struct Kept {
     pub since: String,
     /// Chosen by the person, not brought by a message.
     pub chosen: bool,
+    #[serde(skip)]
+    gcm: bool,
     #[serde(skip)]
     message: String,
 }
@@ -837,16 +869,23 @@ fn kept_at(path: &Path) -> Option<Kept> {
     let certificate = Certificate::read(pems(record.certificate.as_bytes()).first()?)?;
     path.file_stem().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(&certificate.fingerprint)).then_some(())?;
     let serves = record.addresses.into_iter().filter(|a| certificate.names(a)).collect();
-    Some(Kept { serves, role: record.role, since: record.since, chosen: record.message.is_empty(), message: record.message, certificate })
+    Some(Kept { serves, role: record.role, since: record.since, chosen: record.message.is_empty(), gcm: record.gcm, message: record.message, certificate })
 }
 
-fn keep(root: &Path, certificate: &Certificate, role: Role, addresses: Vec<String>, since: &str, message: &str) -> Result<(), String> {
+fn keep(root: &Path, certificate: &Certificate, role: Role, addresses: Vec<String>, since: &str, message: &str, gcm: Option<bool>) -> Result<(), String> {
     let path = root.join(format!("{}.toml", certificate.fingerprint));
-    let mut record = Record { format: FORMAT, role, addresses, since: since.to_string(), message: message.to_string(), certificate: pem(&certificate.der) };
+    let mut record = Record { format: FORMAT, role, addresses, since: since.to_string(), message: message.to_string(), gcm: gcm.unwrap_or_default(), certificate: pem(&certificate.der) };
     if let Some(known) = kept_at(&path) {
         // Known already: it keeps its first day and its message; chosen since, it is chosen.
         if known.role == role && (known.chosen || !message.is_empty()) && record.addresses.iter().all(|a| known.serves(a)) {
-            return Ok(());
+            if gcm.is_none_or(|gcm| gcm == known.gcm) {
+                return Ok(());
+            }
+            // Its holder's program changed: all else stays as it was kept.
+            (record.addresses, record.since, record.message) = (known.serves.clone(), known.since.clone(), known.message.clone());
+        }
+        if gcm.is_none() {
+            record.gcm = known.gcm;
         }
         // An address more, from a message: the message counts for the new address only, so that
         // the certificate proves nothing by the message that brought it.
@@ -885,13 +924,13 @@ fn learn_at(root: &Path, raw: &[u8], seen: &Seen, today: &str) {
     for signature in &seen.signatures {
         let Some(certificate) = signature.certificate.as_ref().filter(|c| c.names(&sender)) else { continue };
         if matches!(signature.found, Found::Signed | Found::Unknown | Found::Other) {
-            let _ = keep(root, certificate, Role::Sender, vec![sender.to_ascii_lowercase()], today, &mark);
+            let _ = keep(root, certificate, Role::Sender, vec![sender.to_ascii_lowercase()], today, &mark, Some(signature.gcm));
         }
     }
     let known = all_in(root).into_iter().filter(|k| k.role == Role::Between).count();
     for certificate in seen.carried.iter().take(MOST_BETWEEN.saturating_sub(known)).filter_map(|der| Certificate::read(der)) {
         if !root.join(format!("{}.toml", certificate.fingerprint)).present_file() {
-            let _ = keep(root, &certificate, Role::Between, Vec::new(), today, &mark);
+            let _ = keep(root, &certificate, Role::Between, Vec::new(), today, &mark, None);
         }
     }
 }
@@ -916,7 +955,7 @@ fn import_at(root: &Path, bytes: &[u8], today: &str) -> Result<Vec<Certificate>,
             true => Role::Between,
         };
         let addresses = if role == Role::Sender { certificate.addresses.clone() } else { Vec::new() };
-        keep(root, &certificate, role, addresses, today, "")?;
+        keep(root, &certificate, role, addresses, today, "", None)?;
         if role != Role::Between {
             kept.push(certificate);
         }

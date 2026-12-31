@@ -2019,12 +2019,6 @@ msgstr "S/MIME"
 
 #. cell
 #: docs/guide/privacy-security.md:362
-msgctxt "column: Sioul"
-msgid "partly"
-msgstr "en partie"
-
-#. cell
-#: docs/guide/privacy-security.md:362
 msgctxt "column: Google"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
@@ -2623,6 +2617,10 @@ msgstr "**Ce qui a été essayé** : l’antivirus sous Windows (AMSI, le serv
 #: docs/guide/privacy-security.md:481
 msgid "**The code** is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet."
 msgstr "**Le code** est un logiciel libre, sous licence GPL-3.0-or-later, pour que tout cela puisse être vérifié : [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). Le paquet Android est signé avec la propre clé de Sioul ; l’installateur Windows n’est pas encore signé, et l’image macOS pas encore notariée."
+
+#~ msgctxt "column: Sioul"
+#~ msgid "partly"
+#~ msgstr "en partie"
 
 #~ msgctxt "column: To"
 #~ msgid "data.gouv.fr, the ANSM's open data"

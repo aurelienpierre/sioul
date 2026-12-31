@@ -63,6 +63,8 @@ Item {
     readonly property string sealedQuote: compose.protection.sealed_quote || ""
     // Encrypted with Bcc recipients: every recipient sees which keys it was encrypted to.
     readonly property string bccSeen: compose.protection.bcc_seen || ""
+    // Signed or encrypted with S/MIME rather than OpenPGP: said under the boxes.
+    readonly property string withSmime: compose.protection.smime || ""
     // At Send, the security key signs (else it only opens the encrypted message answered, for its quote).
     property bool keySigns: true
     // Send pressed, its answer not come yet (the drafts' line: after the draft's own writes).
@@ -917,6 +919,16 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: encrypt.checked ? compose.theme.warm : compose.theme.muted
+                font.pixelSize: 13
+            }
+            Label {
+                objectName: "withSmime"
+                visible: (sign.checked || encrypt.checked) && compose.withSmime !== ""
+                Layout.fillWidth: true
+                text: compose.withSmime
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: compose.theme.muted
                 font.pixelSize: 13
             }
             // This device cannot sign with your security key yet (a phone): said under the boxes.

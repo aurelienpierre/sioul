@@ -388,10 +388,10 @@ fn a_protected_message_protects_its_pictures() {
     let me = CertBuilder::general_purpose(Some("Me <me@example.net>")).set_cipher_suite(CipherSuite::Cv25519).generate().unwrap().0;
     let mut signer = crate::pgp::here_signer(&me, "").unwrap();
     let from = ("Me", "me@example.net");
-    let signed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![] }), None, None, Some(&block())).unwrap().raw;
+    let signed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![], bcc: vec![], smime: None }), None, None, Some(&block())).unwrap().raw;
     travels(&signed);
     assert!(tree(&MessageParser::default().parse(&signed).unwrap(), 0).starts_with("multipart/signed(multipart/alternative(text/plain,multipart/related("));
-    let sealed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![&me], bcc: vec![] }), None, None, Some(&block())).unwrap().raw;
+    let sealed = compose::build_with(&draft(DraftKind::New), from, &tr, AT, Some(&mut compose::Protection { sign: Some(&mut signer), encrypt_to: vec![&me], bcc: vec![], smime: None }), None, None, Some(&block())).unwrap().raw;
     let outside = String::from_utf8_lossy(&sealed).to_string();
     assert!(outside.contains("multipart/encrypted") && !outside.contains("image/") && !outside.contains("instagram"), "{outside}");
     let keys = crate::pgp::Keys { own: vec![me.clone()], ..crate::pgp::Keys::default() };

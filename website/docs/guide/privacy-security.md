@@ -359,7 +359,7 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
     | OpenPGP built in | ✓⁶ | ✓⁷ | ✗ | ✗ | ✓ | partly⁸ |
     | Security keys and passkeys to sign in | partly⁹ | ✓¹⁰ | ✓¹¹ | ✓ | ✓¹² | ✓¹³ |
     | Password manager | ✓¹⁴ | ✓ | ✓ | ✓ | ✓¹⁵ | partly¹⁶ |
-    | S/MIME | partly | ✓ | partly¹⁷ | ✓ | ✗ | ✓ |
+    | S/MIME | ✓ | ✓ | partly¹⁷ | ✓ | ✗ | ✓ |
     | Stored mail unreadable to the provider | partly¹⁸ | partly¹⁸ | partly¹⁹ | partly²⁰ | ✓²¹ | partly¹⁸ |
 
     1. Sioul: an OpenPGP card (YubiKey, Nitrokey) signs and opens, its PIN held in memory only, never written or logged; on computers, and on phones and tablets held against them (NFC) or plugged in (USB-C), where the PIN is typed for each use; tried with a real key, a YubiKey 5, on Linux (8 October 2026), on Android against a stand-in card only.

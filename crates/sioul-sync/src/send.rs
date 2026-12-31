@@ -27,6 +27,7 @@ use sioul_core::folders::Role;
 use sioul_core::i18n::Translator;
 use sioul_core::pgp::{self, Place};
 use sioul_core::securitykey::{self, CardAccess, CardError, CardSigner, Purpose};
+use sioul_core::smime::own::{self as smime_own, Mine};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -183,7 +184,8 @@ impl BuildError {
 /// The message a draft makes, protected as it asks: signed with your key
 /// (here, its passphrase from the keyring; on your security key, through
 /// `card`), encrypted to every recipient's key and to yours, your key handed
-/// to whom you write by an Autocrypt header. Nothing goes on the network.
+/// to whom you write by an Autocrypt header. With certificates instead (S/MIME) when they
+/// alone can do all it asks (`smime::own::Mine::takes`). Nothing goes on the network.
 pub fn build_draft(account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>) -> Result<Outgoing, BuildError> {
     build_draft_with(&pgp::Keys::load(), account, draft, tr, card, &[])
 }
@@ -194,6 +196,12 @@ pub fn build_draft(account: &Account, draft: &Draft, tr: &Translator, card: Opti
 /// (RFC 6047 §3; the event form's From, 10 December 2026). Every other
 /// message goes from the account's own address.
 fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>, sends_as: &[String]) -> Result<Outgoing, BuildError> {
+    build_draft_either(keys, &Mine::load(), &crate::secret::smime_passphrase, account, draft, tr, card, sends_as)
+}
+
+/// `build_draft_with`, your certificates `mine` given, their keys opened by what `unlock_smime` gives.
+#[allow(clippy::too_many_arguments)]
+fn build_draft_either(keys: &pgp::Keys, mine: &Mine, unlock_smime: &smime_own::Passphrase, account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>, sends_as: &[String]) -> Result<Outgoing, BuildError> {
     // The account's name, else the one you go by on your page (docs/persons.md, "Defaults").
     let name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
     let address = account.address.clone().unwrap_or_default();
@@ -210,6 +218,7 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
     // it) reads what is encrypted to you, and Autocrypt hands it to whom you write.
     let own = keys.own_for(&address);
     let yours = keys.self_cert_for(&address);
+    let with_smime = mine.takes(draft, &address, keys, crate::securitykey::usable_here(), date);
     let autocrypt = yours.and_then(|cert| pgp::autocrypt_header(cert, &address));
     let say = |id: &str, pairs: &[(&str, String)]| {
         let mut args = sioul_core::i18n::args();
@@ -239,6 +248,12 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
                     return Err(say("pgp-forward-needs-encryption", &[]));
                 }
                 None
+            } else if let Some((opened, _)) = sioul_core::smime::open_with(&raw, &mine.certificates, &mine.own, unlock_smime) {
+                // With your certificate; one that is not here: as a key that is not.
+                if opened.is_none() && draft.kind == DraftKind::Forward {
+                    return Err(say("pgp-forward-locked", &[]));
+                }
+                opened
             } else {
                 let passphrase = |fingerprint: &pgp::Fingerprint| crate::secret::pgp_passphrase(&fingerprint.to_hex());
                 let unlock = pgp::Unlock::new(&passphrase, pgp::SessionKeys::global());
@@ -267,7 +282,7 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
     // The signer: your key here, opened with its passphrase; or your security key.
     let mut here = None;
     let mut on_card = None;
-    if draft.sign {
+    if draft.sign && !with_smime {
         match &own {
             Some(pgp::Own { cert, place: Place::Here }) => {
                 let passphrase = crate::secret::pgp_passphrase(&cert.fingerprint().to_hex()).unwrap_or_default();
@@ -298,7 +313,10 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
         (_, Some(signer)) => Some(signer),
         _ => None,
     };
-    let mut protection = if draft.sign || draft.encrypt {
+    let mut protection = if with_smime {
+        let smime = Some(sealing(mine, unlock_smime, &address, draft, date).map_err(|(id, address)| say(id, &[("address", address)]))?);
+        Some(compose::Protection { smime, ..compose::Protection::default() })
+    } else if draft.sign || draft.encrypt {
         let mut encrypt_to = Vec::new();
         let mut bcc = Vec::new();
         if draft.encrypt {
@@ -332,7 +350,7 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
                 encrypt_to.push(cert);
             }
         }
-        Some(compose::Protection { sign: signer, encrypt_to, bcc })
+        Some(compose::Protection { sign: signer, encrypt_to, bcc, smime: None })
     } else {
         None
     };
@@ -340,6 +358,44 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
         Some(failure) => BuildError::Card(failure),
         None => BuildError::Other(SyncError::Message(e)),
     })
+}
+
+/// What S/MIME does of `draft`, from `address`: your certificate that signs, those of the
+/// recipients and yours, each Bcc recipient apart. The words of what stops it, and the address.
+fn sealing<'a>(mine: &'a Mine, unlock: &smime_own::Passphrase, address: &str, draft: &Draft, now: i64) -> Result<smime_own::Sealing<'a>, (&'static str, String)> {
+    let mut sealing = smime_own::Sealing { sign: None, encrypt_to: Vec::new(), bcc: Vec::new(), gcm: true };
+    if draft.sign {
+        let yours = mine.signs_for(address, now).ok_or(("smime-no-certificate", address.to_string()))?;
+        let key = unlock(&yours.certificate.fingerprint).and_then(|p| yours.key(&p)).ok_or(("smime-key-locked", address.to_string()))?;
+        sealing.sign = Some((yours, key));
+    }
+    if draft.encrypt {
+        let me = mine.reads_for(address, now);
+        let addresses = |list: &[String]| -> Vec<String> { list.iter().filter_map(|r| compose::address_of(r)).collect() };
+        let mut named: Vec<String> = Vec::new();
+        for (recipient, apart) in addresses(&draft.to).into_iter().chain(addresses(&draft.cc)).map(|r| (r, false)).chain(addresses(&draft.bcc).into_iter().map(|r| (r, true))) {
+            if named.contains(&recipient.to_lowercase()) {
+                continue;
+            }
+            named.push(recipient.to_lowercase());
+            let (certificate, gcm) = mine.for_address(&recipient, now).ok_or(("smime-no-certificate", recipient.clone()))?;
+            sealing.gcm &= gcm;
+            if apart {
+                let mut group = vec![certificate];
+                group.extend(me.filter(|me| me.fingerprint != certificate.fingerprint));
+                sealing.bcc.push((recipient, group));
+            } else if !sealing.encrypt_to.iter().any(|c| c.fingerprint == certificate.fingerprint) {
+                sealing.encrypt_to.push(certificate);
+            }
+        }
+        // Yours too, to read it again in Sent.
+        if let Some(me) = me
+            && !sealing.encrypt_to.iter().any(|c| c.fingerprint == me.fingerprint)
+        {
+            sealing.encrypt_to.push(me);
+        }
+    }
+    Ok(sealing)
 }
 
 /// The account with its sending server: its own, or, when it names none,
@@ -990,6 +1046,37 @@ mod tests {
         assert_eq!(readers.card("0006:12345678", |c| c.operations), Some(1));
         // The CLI and the end of the ten seconds say where to send it from.
         assert!(BuildError::CardNeeded("x".into()).into_sync(&tr).detail().contains("window"));
+    }
+
+    /// With certificates when they alone can do what is asked: signed and encrypted, read by
+    /// both, and a locked key said, nothing made.
+    #[test]
+    fn a_draft_goes_out_with_your_certificate() {
+        // Writes Sioul's files where it reads them: never the person's own.
+        crate::dav::stand_in::home();
+        sioul_core::config::stand_ins_only();
+        let import = |bytes: &[u8]| smime_own::import(bytes, "porte bleue é 9", &mut |_| Ok("lock".to_string())).unwrap();
+        let noa = import(include_bytes!("../../sioul-core/tests/fixtures/smime/own/rsa.p12"));
+        let paul = import(include_bytes!("../../sioul-core/tests/fixtures/smime/own/paul.p12"));
+        let mine = Mine::load();
+        let account: Account = toml::from_str("id = \"me\"\naddress = \"noa@example.net\"\nname = \"Noa Petit\"\n").unwrap();
+        let mut draft = Draft::new("me");
+        draft.to = vec!["Paul <paul@example.org>".into()];
+        draft.bcc = vec!["noa@example.net".into()];
+        draft.subject = "With a certificate".into();
+        draft.body = "Hello Paul.".into();
+        (draft.sign, draft.encrypt) = (true, true);
+        let tr = Translator::new("en");
+        let unlock = |_: &str| Some("lock".to_string());
+        let outgoing = build_draft_either(&Keys::default(), &mine, &unlock, &account, &draft, &tr, None, &[]).unwrap();
+        let (opened, seen) = sioul_core::smime::open_with(&outgoing.raw, &mine.certificates, &mine.own, &unlock).unwrap();
+        assert!(String::from_utf8_lossy(&opened.unwrap()).contains("Hello Paul.") && seen.encrypted && seen.signatures.len() == 1);
+        assert_eq!((outgoing.recipients.as_slice(), outgoing.apart.len()), (&["paul@example.org".to_string()][..], 1));
+        let locked = build_draft_either(&Keys::default(), &mine, &|_| None, &account, &draft, &tr, None, &[]);
+        assert!(matches!(locked, Err(BuildError::Other(SyncError::Message(said))) if said.contains("keyring")));
+        for one in noa.iter().chain(&paul) {
+            smime_own::remove(&one.fingerprint).unwrap();
+        }
     }
 
     /// Batch A (18 October 2026): a phone that knows your security key only

@@ -204,3 +204,122 @@ fn an_older_certificate_still_opens_its_mail() {
     remove_at(&folder.0, &rsa).unwrap();
     assert!(load_at(&folder.0).iter().all(|o| o.certificate.fingerprint != rsa) && folder.0.join("removed").join(format!("{rsa}.toml")).is_file());
 }
+
+const NOW: i64 = 1_790_000_000;
+
+/// Noa's certificates, and Paul's, kept as others' are.
+fn mine(folder: &Folder, files: &[&[u8]]) -> Mine {
+    let own = with(folder, files);
+    // Inside `folder`, which takes it away with itself.
+    let theirs = std::mem::ManuallyDrop::new(Folder(folder.0.join("paul")));
+    let paul = with(&theirs, &[file!("paul")]);
+    let kept = folder.0.join("others");
+    super::super::import_at(&kept, pem(&paul[0].certificate.der).as_bytes(), "2026-09-30").unwrap();
+    let mut certificates = Certificates::load_at(&kept);
+    certificates.authorities = anchors(&pems(ROOT));
+    Mine { certificates, own }
+}
+
+fn draft(to: &[&str]) -> crate::compose::Draft {
+    let mut draft = crate::compose::Draft::new("me");
+    draft.to = to.iter().map(|t| t.to_string()).collect();
+    draft.subject = "Rendez-vous".into();
+    draft.body = "Le rendez-vous est à 14:00. \n\n-- \nNoa".into();
+    draft
+}
+
+fn sent(draft: &crate::compose::Draft, sealing: Sealing) -> crate::compose::Outgoing {
+    let tr = crate::i18n::Translator::new("fr");
+    let mut protection = crate::compose::Protection { smime: Some(sealing), ..Default::default() };
+    crate::compose::build_with(draft, ("Noa Petit", "noa@example.net"), &tr, NOW, Some(&mut protection), None, None, None).unwrap()
+}
+
+/// Signed with each kind of key: read again as confirmed, and not once a word changed.
+#[test]
+fn what_you_sign_confirms_you() {
+    for (name, bytes) in [("sign-rsa", file!("rsa")), ("sign-p256", file!("p256")), ("sign-p384", file!("p384"))] {
+        let folder = root(name);
+        let mine = mine(&folder, &[bytes]);
+        let yours = mine.signs_for("NOA@example.net", NOW).unwrap();
+        let key = yours.key(&unlock(&yours.certificate.fingerprint).unwrap()).unwrap();
+        let out = sent(&draft(&["paul@example.org"]), Sealing { sign: Some((yours, key)), encrypt_to: vec![], bcc: vec![], gcm: false });
+        let (_, seen) = open(&out.raw, &known()).unwrap();
+        assert!(seen.signatures.len() == 1 && seen.signatures[0].found == Found::Signed && seen.signatures[0].author && !seen.encrypted, "{name}: {seen:?}");
+        let changed = String::from_utf8(out.raw.clone()).unwrap().replace("14:00", "15:00").into_bytes();
+        assert_eq!(open(&changed, &known()).unwrap().1.signatures[0].found, Found::Bad, "{name}");
+        if let Ok(folder) = std::env::var("SIOUL_SMIME_OUT") {
+            std::fs::write(Path::new(&folder).join(format!("{name}.eml")), &out.raw).unwrap();
+        }
+    }
+}
+
+/// Encrypted to someone and to you, each way: both read it, nobody else; Bcc has a copy of
+/// its own, which names nobody.
+#[test]
+fn what_you_encrypt_opens_for_both() {
+    for (name, bytes, gcm) in [("seal-rsa", file!("rsa"), false), ("seal-rsa-gcm", file!("rsa"), true), ("seal-p256", file!("p256"), false), ("seal-p384", file!("p384"), true)] {
+        let folder = root(name);
+        let mine = mine(&folder, &[bytes]);
+        let paul = load_at(&folder.0.join("paul"));
+        let yours = mine.signs_for("noa@example.net", NOW).unwrap();
+        let key = yours.key(&unlock(&yours.certificate.fingerprint).unwrap()).unwrap();
+        let (theirs, _) = mine.for_address("Paul@example.org", NOW).unwrap();
+        let me = mine.reads_for("noa@example.net", NOW).unwrap();
+        let mut draft = draft(&["Paul <paul@example.org>"]);
+        draft.bcc = vec!["noa@example.net".into()];
+        let out = sent(&draft, Sealing { sign: Some((yours, key)), encrypt_to: vec![theirs, me], bcc: vec![("noa@example.net".into(), vec![me])], gcm });
+        assert!(super::super::is_encrypted(&out.raw) && crate::pgp::is_encrypted(&out.raw), "{name}");
+        assert!(!String::from_utf8_lossy(&out.raw).contains("noa@example.net\r\nBcc"));
+        for (who, own) in [("paul", &paul), ("noa", &mine.own)] {
+            let (opened, seen) = open_with(&out.raw, &known(), own, &unlock).unwrap();
+            assert!(opened.is_some(), "{name} {who}: {seen:?}");
+            assert!(text(&opened.unwrap()).starts_with("Le rendez-vous est à 14:00."), "{name} {who}");
+            assert!(seen.encrypted && seen.signatures[0].author, "{name} {who}: {seen:?}");
+        }
+        assert_eq!(out.apart.len(), 1);
+        assert_eq!(open_with(&out.apart[0].raw, &known(), &paul, &unlock).unwrap().1.closed, Closed::NoCertificate);
+        assert!(open_with(&out.apart[0].raw, &known(), &mine.own, &unlock).unwrap().0.is_some());
+        if let Ok(folder) = std::env::var("SIOUL_SMIME_OUT") {
+            std::fs::write(Path::new(&folder).join(format!("{name}.eml")), &out.raw).unwrap();
+        }
+    }
+}
+
+/// OpenPGP first; S/MIME when it alone can do all that is asked.
+#[test]
+fn one_protection_openpgp_first() {
+    let folder = root("choice");
+    let mine = mine(&folder, &[file!("rsa")]);
+    let none = crate::pgp::Keys::default();
+    let mut draft = draft(&["paul@example.org"]);
+    assert!(!mine.takes(&draft, "noa@example.net", &none, true, NOW), "nothing asked");
+    (draft.sign, draft.encrypt) = (true, true);
+    assert!(mine.takes(&draft, "noa@example.net", &none, true, NOW));
+    assert!(!mine.takes(&draft, "other@example.net", &none, true, NOW), "no certificate signs for it");
+    let keys = |addresses: &[&str]| crate::pgp::Keys { own: addresses.iter().map(|a| sequoia_openpgp::cert::CertBuilder::general_purpose(Some(format!("X <{a}>"))).generate().unwrap().0).collect(), ..Default::default() };
+    assert!(mine.takes(&draft, "noa@example.net", &keys(&["noa@example.net"]), true, NOW), "no key for Paul");
+    assert!(!mine.takes(&draft, "noa@example.net", &keys(&["noa@example.net", "paul@example.org"]), true, NOW));
+    draft.to.push("someone@example.org".into());
+    assert!(!mine.takes(&draft, "noa@example.net", &none, true, NOW), "no certificate for one of them");
+    // Past its last day, a certificate signs nothing more.
+    assert!(mine.signs_for("noa@example.net", 9_000_000_000).is_none() && mine.for_address("paul@example.org", 9_000_000_000).is_none());
+}
+
+/// AES-GCM only once a program announced it, and its certificate otherwise as it was kept.
+#[test]
+fn what_a_program_reads_is_kept_with_its_certificate() {
+    let folder = root("gcm");
+    let mine = mine(&folder, &[file!("rsa")]);
+    assert!(!mine.for_address("paul@example.org", NOW).unwrap().1);
+    let paul = load_at(&folder.0.join("paul"));
+    let key = paul[0].key(&unlock(&paul[0].certificate.fingerprint).unwrap()).unwrap();
+    let tr = crate::i18n::Translator::new("en");
+    let mut protection = crate::compose::Protection { smime: Some(Sealing { sign: Some((&paul[0], key)), encrypt_to: vec![], bcc: vec![], gcm: false }), ..Default::default() };
+    let raw = crate::compose::build_with(&draft(&["noa@example.net"]), ("Paul Petit", "paul@example.org"), &tr, NOW, Some(&mut protection), None, None, None).unwrap().raw;
+    let (_, seen) = open(&raw, &known()).unwrap();
+    let kept = folder.0.join("others");
+    super::super::learn_at(&kept, &raw, &seen, "2026-10-02");
+    let after = Certificates::load_at(&kept);
+    let one = &after.kept[0];
+    assert!(one.gcm && one.since == "2026-09-30" && one.chosen, "{one:?}");
+}

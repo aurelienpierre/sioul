@@ -16,6 +16,9 @@
 //!   given by RSA (PKCS #1 v1.5, OAEP) or by ECDH on P-256 and P-384 (RFC 5753), the text in
 //!   AES (CBC, GCM) or triple DES. A wrong RSA padding gives another key at random, never an
 //!   answer of its own (RFC 3218): every failure is said the same way.
+//! - What is written: a detached signature in SHA-256 with those above the certificate, and
+//!   AES-256 (GCM when every recipient's program announced it, else CBC), its key given by
+//!   RSA (PKCS #1 v1.5, which every program reads) or by ECDH with a key made for the message.
 
 use super::ber::{self, Node};
 use super::{Certificate, MAX_CERTIFICATES, folder, oid, pem, pems, today};
@@ -461,14 +464,14 @@ fn aes_id(last: u8) -> Vec<u8> {
 
 // ---- DER, as little as is written here ----
 
-pub(super) fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
     let mut out = vec![tag];
     ber::length(&mut out, body.len());
     out.extend_from_slice(body);
     out
 }
 
-pub(super) fn seq(parts: &[Vec<u8>]) -> Vec<u8> {
+fn seq(parts: &[Vec<u8>]) -> Vec<u8> {
     tlv(ber::SEQUENCE, &parts.concat())
 }
 
@@ -535,18 +538,24 @@ impl Key {
     }
 }
 
+/// The key a certificate holds: its kind, its curve, its bits.
+fn key_in<'a>(certificate: &Node<'a>) -> Option<(&'a [u8], Option<&'a [u8]>, &'a [u8])> {
+    let fields = &certificate.parts.first()?.parts;
+    // After the number, the method, the issuer, the dates and the holder.
+    let key = fields.get(if fields.first()?.tag == 0xa0 { 6 } else { 5 })?;
+    let method = &key.parts.first()?.parts;
+    Some((method.first()?.body, method.get(1).map(|c| c.body), key.parts.get(1)?.is(ber::BITS)?.body.get(1..)?))
+}
+
 /// The public key of the certificate `der`; a point written whole, as [`Key::public`] writes it.
 fn public_of(der: &[u8]) -> Option<Public> {
     let tree = ber::read(der)?;
-    let fields = &tree.parts.first()?.parts;
-    // After the number, the method, the issuer, the dates and the holder.
-    let key = fields.get(if fields.first()?.tag == 0xa0 { 6 } else { 5 })?;
-    let bits = key.parts.get(1)?.is(ber::BITS)?.body.get(1..)?;
-    if key.parts.first()?.parts.first()?.body == oid::RSA {
+    let (kind, curve, bits) = key_in(&tree)?;
+    if kind == oid::RSA {
         let modulus = ber::read(bits)?.parts.first()?.body.iter().skip_while(|b| **b == 0).copied().collect();
         return Some(Public::Rsa(modulus));
     }
-    let whole = match key.parts.first()?.parts.get(1)?.body {
+    let whole = match curve? {
         id::P256 => p256::PublicKey::from_sec1_bytes(bits).ok()?.to_sec1_bytes().to_vec(),
         id::P384 => p384::PublicKey::from_sec1_bytes(bits).ok()?.to_sec1_bytes().to_vec(),
         _ => return None,
@@ -775,11 +784,7 @@ impl Given<'_, '_> {
                     _ => return None,
                 };
                 let shared = key.agreed(self.point?)?;
-                // What the two keys' secret is mixed with (RFC 5753, ECC-CMS-SharedInfo).
-                let mut info = vec![wrap.whole.to_vec()];
-                info.extend(self.mixed.as_ref().map(|m| tlv(0xa0, &tlv(ber::OCTETS, m))));
-                info.push(tlv(0xa2, &tlv(ber::OCTETS, &bits.to_be_bytes())));
-                let info = seq(&info);
+                let info = mixing(wrap.whole, self.mixed.as_deref(), bits);
                 let with = if method == id::ECDH_SHA1 {
                     stretched::<sha1::Sha1>(&shared, &info, size)
                 } else {
@@ -827,6 +832,238 @@ fn stretched<D: Digest>(secret: &[u8], info: &[u8], length: usize) -> Vec<u8> {
     }
     out.truncate(length);
     out
+}
+
+// ---- What you sign and encrypt ----
+
+/// What S/MIME has here: others' certificates, and yours.
+#[derive(Default)]
+pub struct Mine {
+    pub certificates: super::Certificates,
+    pub own: Vec<Own>,
+}
+
+impl Mine {
+    pub fn load() -> Mine {
+        Mine { certificates: super::Certificates::load(), own: load() }
+    }
+
+    /// Your certificate that signs for `address` at `now`, the newest.
+    pub fn signs_for(&self, address: &str, now: i64) -> Option<&Own> {
+        self.own.iter().find(|o| o.certificate.signs && o.certificate.names(address) && o.certificate.valid_at(now))
+    }
+
+    /// Your certificate that reads what is encrypted to `address`, the newest.
+    pub fn reads_for(&self, address: &str, now: i64) -> Option<&Certificate> {
+        self.own.iter().map(|o| &o.certificate).find(|c| c.names(address) && takes(c, now))
+    }
+
+    /// The certificate to encrypt to `address` with, yours for an address of yours, and
+    /// whether its holder's program reads AES-GCM.
+    pub fn for_address(&self, address: &str, now: i64) -> Option<(&Certificate, bool)> {
+        let mut kept: Vec<_> = self.certificates.kept.iter().filter(|k| k.serves(address) && takes(&k.certificate, now)).collect();
+        kept.sort_by_key(|k| std::cmp::Reverse(k.certificate.from));
+        self.reads_for(address, now).map(|c| (c, true)).or_else(|| kept.first().map(|k| (&k.certificate, k.gcm)))
+    }
+
+    /// Whether `draft`, from `address`, can go signed (`sign`) and encrypted (`encrypt`) with S/MIME.
+    pub fn serves(&self, draft: &crate::compose::Draft, address: &str, sign: bool, encrypt: bool, now: i64) -> bool {
+        let recipients = draft.recipients();
+        (!sign || self.signs_for(address, now).is_some()) && (!encrypt || (!recipients.is_empty() && recipients.iter().all(|r| self.for_address(r, now).is_some())))
+    }
+
+    /// Whether `draft` goes out with S/MIME: a message has one protection, OpenPGP's when it
+    /// can do all that is asked, S/MIME's when it alone can. `card_here`: whether this device
+    /// signs with a security key.
+    pub fn takes(&self, draft: &crate::compose::Draft, address: &str, keys: &crate::pgp::Keys, card_here: bool, now: i64) -> bool {
+        let signs = keys.own_for(address).is_some_and(|own| card_here || own.place == crate::pgp::Place::Here);
+        let openpgp = (!draft.sign || signs) && (!draft.encrypt || draft.recipients().iter().all(|r| keys.for_address(r).is_some()));
+        (draft.sign || draft.encrypt) && !openpgp && self.serves(draft, address, draft.sign, draft.encrypt, now)
+    }
+}
+
+/// Whether a message's key may be given to this certificate now.
+fn takes(certificate: &Certificate, now: i64) -> bool {
+    certificate.enciphers && certificate.valid_at(now) && to_encrypt(certificate).is_some()
+}
+
+/// How a message goes out with S/MIME: signed, encrypted, or both, signed first.
+pub struct Sealing<'a> {
+    pub sign: Option<(&'a Own, Key)>,
+    /// To's and Cc's certificates, and yours: the message that goes to them and to Sent.
+    pub encrypt_to: Vec<&'a Certificate>,
+    /// Each Bcc recipient's address, and the certificates of its own copy (theirs and yours).
+    pub bcc: Vec<(String, Vec<&'a Certificate>)>,
+    /// AES-GCM, which every program that receives it announced; else AES-CBC.
+    pub gcm: bool,
+}
+
+/// `entity` signed (CMS, detached): its signed attributes say its type, the moment `when`,
+/// its digest, and the ciphers Sioul reads.
+pub fn sign(entity: &[u8], own: &Own, key: &Key, when: i64) -> Option<Vec<u8>> {
+    let sha256 = seq(&[tlv(ber::OID, oid::SHA256)]);
+    let time = jiff::Timestamp::from_second(when).ok()?.to_zoned(jiff::tz::TimeZone::UTC).strftime("%y%m%d%H%M%SZ").to_string();
+    let reads: Vec<Vec<u8>> = [46, 42, 6, 2].iter().map(|last| seq(&[tlv(ber::OID, &aes_id(*last))])).collect();
+    let attribute = |id: &[u8], value: Vec<u8>| seq(&[tlv(ber::OID, id), tlv(ber::SET, &value)]);
+    let attributes = set(vec![
+        attribute(oid::CONTENT_TYPE, tlv(ber::OID, oid::DATA)),
+        attribute(oid::SIGNING_TIME, tlv(0x17, time.as_bytes())),
+        attribute(oid::MESSAGE_DIGEST, tlv(ber::OCTETS, &sha2::Sha256::digest(entity))),
+        attribute(oid::CAPABILITIES, seq(&reads)),
+    ]);
+    let (method, signature) = signature_of(key, &sha2::Sha256::digest(tlv(ber::SET, &attributes)))?;
+    let certificates: Vec<u8> = std::iter::once(&own.certificate.der).chain(&own.chain).flatten().copied().collect();
+    let signer = seq(&[integer(1), named(&own.certificate), sha256.clone(), tlv(0xa0, &attributes), method, tlv(ber::OCTETS, &signature)]);
+    let signed = seq(&[integer(1), tlv(ber::SET, &sha256), seq(&[tlv(ber::OID, oid::DATA)]), tlv(0xa0, &certificates), tlv(ber::SET, &signer)]);
+    Some(seq(&[tlv(ber::OID, oid::SIGNED), tlv(0xa0, &signed)]))
+}
+
+/// A signature of `digest` (SHA-256) by `key`, and the name of its method.
+fn signature_of(key: &Key, digest: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    use p256::ecdsa::signature::hazmat::PrehashSigner;
+    let curve = || seq(&[tlv(ber::OID, oid::ECDSA_SHA256)]);
+    Some(match key {
+        Key::Rsa(key) => {
+            // SHA-256's name before the digest (RFC 8017, §9.2).
+            let prefix = [&[0x30, 0x31, 0x30, 0x0d, 0x06, 0x09][..], oid::SHA256, &[5, 0, 4, 32]].concat();
+            let padding = rsa::Pkcs1v15Sign { hash_len: Some(32), prefix: prefix.into() };
+            (seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), key.sign_with_rng(&mut rsa::rand_core::OsRng, padding, digest).ok()?)
+        }
+        Key::P256(key) => {
+            let signature: p256::ecdsa::Signature = p256::ecdsa::SigningKey::from(key).sign_prehash(digest).ok()?;
+            (curve(), signature.to_der().as_bytes().to_vec())
+        }
+        Key::P384(key) => {
+            let signature: p384::ecdsa::Signature = p384::ecdsa::SigningKey::from(key).sign_prehash(digest).ok()?;
+            (curve(), signature.to_der().as_bytes().to_vec())
+        }
+    })
+}
+
+/// A certificate as a message names it: its issuer and its number.
+fn named(certificate: &Certificate) -> Vec<u8> {
+    seq(&[certificate.issuer_der.clone(), tlv(ber::INTEGER, &certificate.serial)])
+}
+
+/// The parts of a set, in the order DER wants.
+fn set(mut parts: Vec<Vec<u8>>) -> Vec<u8> {
+    parts.sort();
+    parts.concat()
+}
+
+/// Someone's public key, a message's key to be given to it.
+enum Theirs {
+    Rsa(Box<rsa::RsaPublicKey>),
+    P256(p256::PublicKey),
+    P384(p384::PublicKey),
+}
+
+/// The public key a message can be encrypted to; none for a kind Sioul does not write, or
+/// an RSA key too short.
+fn to_encrypt(certificate: &Certificate) -> Option<Theirs> {
+    if certificate.rsa.is_some_and(|bits| bits < 2048) {
+        return None;
+    }
+    let tree = ber::read(&certificate.der)?;
+    let (kind, curve, bits) = key_in(&tree)?;
+    if kind == oid::RSA {
+        let tree = ber::read(bits)?;
+        let part = |at: usize| Some(rsa::BigUint::from_bytes_be(tree.parts.get(at)?.is(ber::INTEGER)?.body));
+        return Some(Theirs::Rsa(Box::new(rsa::RsaPublicKey::new(part(0)?, part(1)?).ok()?)));
+    }
+    match curve? {
+        id::P256 => Some(Theirs::P256(p256::PublicKey::from_sec1_bytes(bits).ok()?)),
+        id::P384 => Some(Theirs::P384(p384::PublicKey::from_sec1_bytes(bits).ok()?)),
+        _ => None,
+    }
+}
+
+/// `entity` encrypted to each of `to`, its text once: AES-256, in GCM or in CBC. The
+/// `ContentInfo`, and its `smime-type`.
+pub fn encrypt(entity: &[u8], to: &[&Certificate], gcm: bool) -> Option<(Vec<u8>, &'static str)> {
+    let mut session = [0u8; 32];
+    random(&mut session)?;
+    let mut given = Vec::new();
+    let mut agreed = false;
+    for certificate in to {
+        let public = to_encrypt(certificate)?;
+        agreed |= !matches!(public, Theirs::Rsa(_));
+        given.push(give(&session, certificate, &public)?);
+    }
+    if given.is_empty() {
+        return None;
+    }
+    let recipients = tlv(ber::SET, &set(given));
+    let text = |method: Vec<u8>, sealed: &[u8]| seq(&[tlv(ber::OID, oid::DATA), method, tlv(0x80, sealed)]);
+    let (kind, name, inner) = if gcm {
+        use aes_gcm::aead::Aead;
+        let mut nonce = [0u8; 12];
+        random(&mut nonce)?;
+        let mut sealed = aes_gcm::Aes256Gcm::new_from_slice(&session).ok()?.encrypt(GenericArray::from_slice(&nonce), entity).ok()?;
+        let tag = sealed.split_off(sealed.len() - 16);
+        let method = seq(&[tlv(ber::OID, &aes_id(46)), seq(&[tlv(ber::OCTETS, &nonce), integer(16)])]);
+        (oid::AUTH_ENVELOPED, "authEnveloped-data", seq(&[integer(0), recipients, text(method, &sealed), tlv(ber::OCTETS, &tag)]))
+    } else {
+        let mut iv = [0u8; 16];
+        random(&mut iv)?;
+        let sealed = cbc::Encryptor::<aes::Aes256>::new_from_slices(&session, &iv).ok()?.encrypt_padded_vec_mut::<Pkcs7>(entity);
+        let method = seq(&[tlv(ber::OID, &aes_id(42)), tlv(ber::OCTETS, &iv)]);
+        (oid::ENVELOPED, "enveloped-data", seq(&[integer(if agreed { 2 } else { 0 }), recipients, text(method, &sealed)]))
+    };
+    Some((seq(&[tlv(ber::OID, kind), tlv(0xa0, &inner)]), name))
+}
+
+/// The message's key given to one certificate (RFC 5652, RecipientInfo).
+fn give(session: &[u8], certificate: &Certificate, public: &Theirs) -> Option<Vec<u8>> {
+    let mut rng = rsa::rand_core::OsRng;
+    // The sender's key for this message alone, and what it agrees on with theirs.
+    let (point, shared) = match public {
+        Theirs::Rsa(key) => {
+            let text = key.encrypt(&mut rng, rsa::Pkcs1v15Encrypt, session).ok()?;
+            return Some(seq(&[integer(0), named(certificate), seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), tlv(ber::OCTETS, &text)]));
+        }
+        Theirs::P256(key) => {
+            let mine = p256::ecdh::EphemeralSecret::random(&mut rng);
+            (mine.public_key().to_sec1_bytes().to_vec(), mine.diffie_hellman(key).raw_secret_bytes().to_vec())
+        }
+        Theirs::P384(key) => {
+            let mine = p384::ecdh::EphemeralSecret::random(&mut rng);
+            (mine.public_key().to_sec1_bytes().to_vec(), mine.diffie_hellman(key).raw_secret_bytes().to_vec())
+        }
+    };
+    let wrap = seq(&[tlv(ber::OID, &aes_id(45))]);
+    let with = stretched::<sha2::Sha256>(&shared, &mixing(&wrap, None, 256), 32);
+    let method = seq(&[tlv(ber::OID, &[id::ECDH_SHA2, &[1]].concat()), wrap]);
+    let sender = tlv(0xa0, &tlv(0xa1, &[seq(&[tlv(ber::OID, oid::EC_KEY)]), tlv(ber::BITS, &[&[0][..], &point].concat())].concat()));
+    let each = seq(&[seq(&[named(certificate), tlv(ber::OCTETS, &wrapped(&with, session)?)])]);
+    Some(tlv(0xa1, &[integer(3), sender, method, each].concat()))
+}
+
+/// What two keys' secret is mixed with (RFC 5753, ECC-CMS-SharedInfo).
+fn mixing(wrap: &[u8], beside: Option<&[u8]>, bits: u32) -> Vec<u8> {
+    let mut info = vec![wrap.to_vec()];
+    info.extend(beside.map(|b| tlv(0xa0, &tlv(ber::OCTETS, b))));
+    info.push(tlv(0xa2, &tlv(ber::OCTETS, &bits.to_be_bytes())));
+    seq(&info)
+}
+
+/// AES-256's key wrap (RFC 3394).
+fn wrapped(with: &[u8], key: &[u8]) -> Option<Vec<u8>> {
+    use aes::cipher::BlockEncrypt;
+    let cipher = aes::Aes256::new_from_slice(with).ok()?;
+    let (mut first, mut rest) = ([0xa6u8; 8], key.to_vec());
+    let count = rest.len() / 8;
+    for turn in 0..6 {
+        for at in 0..count {
+            let mut block = [0u8; 16];
+            block[..8].copy_from_slice(&first);
+            block[8..].copy_from_slice(&rest[at * 8..at * 8 + 8]);
+            cipher.encrypt_block(GenericArray::from_mut_slice(&mut block));
+            first = (u64::from_be_bytes(block[..8].try_into().ok()?) ^ (count * turn + at + 1) as u64).to_be_bytes();
+            rest[at * 8..at * 8 + 8].copy_from_slice(&block[8..]);
+        }
+    }
+    Some([&first[..], &rest].concat())
 }
 
 #[cfg(test)]

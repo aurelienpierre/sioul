@@ -766,12 +766,6 @@ msgstr "Certificats S/MIME"
 
 #. cell
 #: docs/guide/accounts.md:236
-msgctxt "column: Sioul"
-msgid "partly"
-msgstr "en partie"
-
-#. cell
-#: docs/guide/accounts.md:236
 msgctxt "column: Gmail"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
@@ -1137,8 +1131,8 @@ msgstr "**OpenPGP** : RFC 9580, avec Sequoia-PGP et sa cryptographie en Rust p
 
 #. item
 #: docs/guide/accounts.md:308
-msgid "**S/MIME certificates**: others' are kept from the signed mail they send, or imported (PEM, DER, `.p7c`), and serve to check their signatures. Sioul does not sign nor decrypt with one of yours yet ([Mail signed with a certificate](mail.md#s-mime))."
-msgstr "**Certificats S/MIME** : ceux des autres sont gardés à partir des courriels signés qu’ils envoient, ou importés (PEM, DER, `.p7c`), et servent à vérifier leurs signatures. Sioul ne signe ni ne déchiffre pas encore avec un certificat à vous ([Les courriels signés avec un certificat](mail.md#s-mime))."
+msgid "**S/MIME certificates**: others' are kept from the signed mail they send, or imported (PEM, DER, `.p7c`), and serve to check their signatures and to encrypt to them. Yours comes from a `.p12` or `.pfx` file, whose password is asked once: it signs, encrypts, and opens what is encrypted for you ([Mail signed with a certificate](mail.md#s-mime))."
+msgstr "**Certificats S/MIME** : ceux des autres sont gardés à partir des courriels signés qu’ils envoient, ou importés (PEM, DER, `.p7c`), et servent à vérifier leurs signatures et à chiffrer pour eux. Le vôtre vient d’un fichier `.p12` ou `.pfx`, dont le mot de passe est demandé une fois : il signe, chiffre, et ouvre ce qui est chiffré pour vous ([Les courriels signés avec un certificat](mail.md#s-mime))."
 
 #. item
 #: docs/guide/accounts.md:309
@@ -1154,6 +1148,10 @@ msgstr "**GnuPG** : son service de cartes à puce garde la clé pour lui aprè
 #: docs/guide/accounts.md:311
 msgid "**Bitwarden from this page**: the vault opens as from the Sites page. On a computer, the window holds the sites' web profile and Bitwarden's own page that asks a security key, unseen, made the first time one is needed, for the dialogs of both pages; on Android, which has no web engine for it, the master password and a second step other than a key. How the vault is read: [Sites, for technical readers](sites.md#for-technical-readers)."
 msgstr "**Bitwarden depuis cette page** : le coffre s’ouvre comme depuis la page Sites. Sur un ordinateur, la fenêtre tient le profil web des sites et la page de Bitwarden elle-même qui demande une clé de sécurité, invisible, faits la première fois qu’il en faut un, pour les boîtes de dialogue des deux pages ; sur Android, qui n’a pas de moteur web pour cela, le mot de passe principal et une deuxième étape autre qu’une clé. Comment le coffre est lu : [Sites, côté technique](sites.md#for-technical-readers)."
+
+#~ msgctxt "column: Sioul"
+#~ msgid "partly"
+#~ msgstr "en partie"
 
 #~ msgid "**Name and signature…**: your name, as recipients see it, and your signature: its words (a name, a trade, a phone number; Markdown works there), then, under **Photo, logo and links**, a **Photo** and a **Logo** (**Choose…**, ✕ to take one out) and **Links**, each a label and an address, **+ Add a link** (the label is proposed from the address, \"Instagram\", and stays yours to change); **Pictures in replies too**, off; and a preview. A picture is copied into Sioul, written anew from its pixels (nothing of where a photo was taken), scaled (a photo 96 pixels at most, a logo 200 by 72), and travels with your settings; PNG, JPEG, WebP and GIF are taken, an SVG or a PDF is refused, with a sentence saying to export it as PNG. The links leave as words, each address written out in the plain version ([Writing](mail.md#writing))."
 #~ msgstr "**Nom et signature…** : votre nom, tel que les destinataires le voient, et votre signature : ses mots (un nom, un métier, un numéro de téléphone ; Markdown y marche), puis, sous **Photo, logo et liens**, une **Photo** et un **Logo** (**Choisir…**, ✕ pour en retirer un) et des **Liens**, chacun un libellé et une adresse, **+ Ajouter un lien** (le libellé est proposé d’après l’adresse, « Instagram », et reste à vous) ; **Images aussi dans les réponses**, éteint ; et un aperçu. Une image est copiée dans Sioul, réécrite à partir de ses seuls pixels (rien de l’endroit où une photo a été prise), mise à l’échelle (une photo de 96 pixels au plus, un logo de 200 sur 72), et voyage avec vos réglages ; PNG, JPEG, WebP et GIF sont pris, un SVG ou un PDF est refusé, avec une phrase qui dit de l’exporter en PNG. Les liens partent en mots, chaque adresse écrite en entier dans la version texte ([Écrire](mail.md#writing))."

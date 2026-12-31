@@ -298,7 +298,8 @@ pub(crate) fn for_draft(id: &str) -> String {
     // The message answered, encrypted, opened at Send in the same band that signs.
     let opens = quote_card(&draft, &keys);
     let label = |ident: &str| keys.all_cards().find(|c| c.ident == ident).map(|c| c.label(tr())).unwrap_or_default();
-    match draft.sign.then(|| keys.own_for(&address)) {
+    let signs = draft.sign && !crate::crypto::goes_with_smime(&draft, &address, &keys);
+    match signs.then(|| keys.own_for(&address)) {
         // A phone, until it can use the key: said, nothing sent.
         Some(Some(pgp::Own { place: Place::Card { .. }, .. })) if !here => cannot("seckey-sign-not-here"),
         Some(Some(pgp::Own { place: Place::Card { ident }, .. })) => json(&serde_json::json!({ "ident": ident, "label": label(&ident), "signs": true })),
@@ -550,7 +551,9 @@ fn sign_now(qt: &QtThread, shared: &Arc<Shared>, id: &str, typed: Option<Passwor
     // Signed with your security key, or its quote opened with it (the copy of
     // the message answered is encrypted, and no session key opens it now): one band, one
     // PIN, both done with the same access.
-    let signs = match draft.sign.then(|| keys.own_for(account.address.as_deref().unwrap_or_default())).flatten() {
+    let address = account.address.as_deref().unwrap_or_default();
+    let by_key = draft.sign && !crate::crypto::goes_with_smime(&draft, address, &keys);
+    let signs = match by_key.then(|| keys.own_for(address)).flatten() {
         Some(pgp::Own { place: Place::Card { ident }, .. }) => Some(ident),
         _ => None,
     };
