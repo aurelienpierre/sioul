@@ -119,6 +119,9 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Archive a client by itself**, in Clients ▸ ⚙: the clients you have not seen for the years you choose leave the list, their files kept ([Clients and their files](client-files.md#the-page)). Tried with stand-ins only.
 - **AI agents** can no longer change the folder where scans arrive, and read of a file attached to a letter its name, never where it is on the disk ([Using an AI agent](ai-agent.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
+- **A medicine's form left open** no longer writes old times over what changed meanwhile on another device; a medicine every few hours keeps its rhythm when you save its form; a new medicine is never made twice ([Health](health.md)). Tried with stand-ins only.
+- **A waking your watch measures too early** no longer moves breakfast and the medicines tied to it; a reading you correct always wins over the watch's ([Health](health.md#your-watch)). Tried with stand-ins only.
+- **On the phone, an earlier dose's reminder goes** when the next dose of the same medicine is reminded, and a meal, a tie or a repeat changed on your computer reaches the phone's alarms at its next exchange ([Health](health.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

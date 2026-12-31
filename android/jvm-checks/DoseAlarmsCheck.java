@@ -220,6 +220,20 @@ public final class DoseAlarmsCheck
         hand(asleep, steps, repeating(doses("lumiel@2300", h2300 + 30 * MIN), "lumiel@2300"), h2300 + 16 * MIN);
         hand(asleep, new Process(), repeating(doses("lumiel@2300", h2300 + 45 * MIN), "lumiel@2300"), h2300 + 31 * MIN);
         expect("asleep: kept at waking, whatever repeat is listed", asleep.android, "{lumiel@2300=" + h0700 + "}");
+        // A repeat due and not delivered yet (exact alarms not allowed: Android brings it late): Rust lists it
+        // at its own time, already past, at every hand until it rings: kept as it is, never given again nor moved on.
+        Phone late = new Phone();
+        hand(late, steps, doses("corvan@0800", h0800), h0755);
+        rings(late, "corvan@0800", h0800, steps);
+        shown(late, "corvan@0800", h0815);
+        int given = late.armed;
+        hand(late, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + MIN);
+        hand(late, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + 14 * MIN);
+        expect("a repeat late, listed at its own time: its alarm kept, not given again", late.android + " " + late.armed, "{corvan@0800=" + h0815 + "} " + given);
+        // None armed for it here (reminded first by another device): armed for that past time, which rings at once.
+        Phone unarmed = new Phone();
+        hand(unarmed, steps, repeating(doses("corvan@0800", h0815), "corvan@0800"), h0815 + 14 * MIN);
+        expect("a repeat due, no alarm armed: armed at its own time", unarmed.android, "{corvan@0800=" + h0815 + "}");
     }
 
     /** A dose no longer listed is cancelled as before: answered, its next dose due, half a day past, its repeats switched off. */

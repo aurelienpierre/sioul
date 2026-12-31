@@ -262,6 +262,11 @@ pub struct Take {
     pub amount: String,
 }
 
+/// A medicine's times or amounts changed in a form and, not alike, in the file while the form was
+/// open (`Medicine::set_plan_from_form`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangedMeanwhile;
+
 /// Why takes could not be set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TakeProblem {
@@ -366,6 +371,69 @@ impl Medicine {
             let amounts = times.iter().zip(&set).filter(|(_, (_, amount))| !amount.is_empty()).map(|(time, (_, amount))| (time.clone(), amount.clone())).collect();
             self.schedule = Schedule::Day { times, amounts };
             self.dose = self.takes_line();
+        }
+        Ok(())
+    }
+
+    /// The schedule and the amounts of a form set over this medicine, the file's as it is now:
+    /// `was` is the form as it was filled when it opened, `wanted` as it is saved. What the form
+    /// left as found stays as the file has it, changed meanwhile on another device or not; what the
+    /// form alone changed is set. **Both changed, and not alike: refused** (`ChangedMeanwhile`),
+    /// nothing set: neither word is dropped in silence.
+    ///
+    /// The times and the amount are two things while every take has the same amount; one as soon
+    /// as some take has its own, here, in the form or before it. The start of a medicine taken
+    /// every few hours, which each take marked moves, is the form's only when the form changed
+    /// it: a longer or shorter interval is counted from where the file has it.
+    pub fn set_plan_from_form(&mut self, was: &Medicine, wanted: &Medicine) -> Result<(), ChangedMeanwhile> {
+        let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let split = |m: &Medicine| matches!(&m.schedule, Schedule::Day { amounts, .. } if !amounts.is_empty());
+        let one = [&*self, was, wanted].into_iter().any(split);
+        let times = |m: &Medicine| match &m.schedule {
+            Schedule::Day { .. } => format!("day {}", m.takes().into_iter().map(|t| t.time).collect::<Vec<_>>().join(" ")),
+            Schedule::Days { days, time, from } => format!("days {days} {from} {}", hhmm(time).unwrap_or_else(|| words(time))),
+            Schedule::Hours { hours, .. } => format!("hours {hours}"),
+        };
+        let amounts = |m: &Medicine| match &m.schedule {
+            Schedule::Day { .. } if one => m.takes().into_iter().map(|t| words(&t.amount)).collect(),
+            _ => vec![words(&m.dose)],
+        };
+        let start = |m: &Medicine| if let Schedule::Hours { from, .. } = m.schedule { Some(from) } else { None };
+        let set = |slot: &mut Medicine| {
+            let kept = start(slot).filter(|_| start(wanted).is_some() && start(wanted) == start(was));
+            slot.schedule = wanted.schedule.clone();
+            if let (Some(kept), Schedule::Hours { from, .. }) = (kept, &mut slot.schedule) {
+                *from = kept;
+            }
+        };
+        // No time that reads in the file: the form showed one, and gives it whole.
+        if matches!(self.schedule, Schedule::Day { .. }) && self.takes().is_empty() {
+            self.dose = wanted.dose.clone();
+            set(self);
+            return Ok(());
+        }
+        let (form_times, form_amounts) = (times(wanted) != times(was) || start(wanted) != start(was), amounts(wanted) != amounts(was));
+        let (file_times, file_amounts) = (times(self) != times(was), amounts(self) != amounts(was));
+        let (same_times, same_amounts) = (times(self) == times(wanted), amounts(self) == amounts(wanted));
+        if one {
+            if !(form_times || form_amounts) || (same_times && same_amounts) {
+                return Ok(());
+            }
+            if file_times || file_amounts {
+                return Err(ChangedMeanwhile);
+            }
+            self.dose = wanted.dose.clone();
+            set(self);
+            return Ok(());
+        }
+        if (form_times && file_times && !same_times) || (form_amounts && file_amounts && !same_amounts) {
+            return Err(ChangedMeanwhile);
+        }
+        if form_times {
+            set(self);
+        }
+        if form_amounts {
+            self.dose = wanted.dose.clone();
         }
         Ok(())
     }
@@ -1387,7 +1455,18 @@ pub struct Dose {
     pub meal: Option<crate::dosemeals::DoseMeal>,
 }
 
+/// How many minutes back a dose its meal made due is looked for, to be reminded at its clock
+/// time (`HealthState::to_remind`): twelve hours, the span the Porch keeps a dose in view.
+const TO_REMIND_BACK: i64 = 12 * 60;
+
 impl Dose {
+    /// The moment its first reminder counts from at `now` (Unix seconds): when it falls due; or
+    /// its take's time on the clock, once come, when its meal put it more than `minutes` before now.
+    pub fn remind_from(&self, now: i64, minutes: i64) -> i64 {
+        let at = self.at.timestamp().as_second();
+        if at < now - minutes * 60 && self.clock() > at && self.clock() <= now { self.clock() } else { at }
+    }
+
     /// Its take's time on the clock (Unix seconds): the one in its key, its
     /// record's `due`, whatever its meal made of `at`.
     pub fn clock(&self) -> i64 {
@@ -1790,11 +1869,16 @@ impl HealthState {
         self.reminded.get(key).is_some_and(|at| self.taken_away.get(key) != Some(at))
     }
 
-    /// The doses to remind now: due in the last `minutes`, not taken, not reminded yet (`reminded_now`).
+    /// The doses to remind now: due in the last `minutes`, not taken, not reminded yet
+    /// (`reminded_now`). A take tied to a meal that something moved into the past, so that it went
+    /// from « to come » to long past between two looks, is reminded at its clock time instead
+    /// (`Dose::remind_from`): never passed over in silence.
     pub fn to_remind(&self, health: &Health, now: &Zoned, minutes: i64) -> Vec<Dose> {
-        let start = now.checked_sub(Span::new().minutes(minutes)).unwrap_or_else(|_| now.clone());
+        let stamp = now.timestamp().as_second();
+        let start = now.checked_sub(Span::new().minutes(minutes.max(TO_REMIND_BACK))).unwrap_or_else(|_| now.clone());
         let end = now.checked_add(Span::new().seconds(1)).unwrap_or_else(|_| now.clone());
-        health.doses(&start, &end).into_iter().filter(|d| !self.taken.contains_key(&d.key) && !self.reminded_now(&d.key)).collect()
+        let lately = |d: &Dose| d.remind_from(stamp, minutes) >= stamp - minutes * 60;
+        health.doses(&start, &end).into_iter().filter(|d| lately(d) && !self.taken.contains_key(&d.key) && !self.reminded_now(&d.key)).collect()
     }
 
     /// The doses of the last `hours`, past their time by `grace` minutes,
@@ -3168,5 +3252,60 @@ mod tests {
         let mut health = Health { medicines: vec![medicine], ..Health::default() };
         assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == start + 8 * 3600 + 45 * 60 + 8 * 3600), "the latest mark's move, whatever its key");
+    }
+
+    /// A form open while another device changes the medicine: what it left as found stays the
+    /// file's, what it alone changed is set, and what both changed is refused, nothing set.
+    #[test]
+    fn a_form_sets_only_what_it_changed_of_the_plan() {
+        let daily = |dose: &str, takes: &[(&str, &str)]| {
+            let mut m = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+            m.set_takes(dose, &takes.iter().map(|(time, amount)| Take { time: (*time).into(), amount: (*amount).into() }).collect::<Vec<_>>()).unwrap();
+            m
+        };
+        let saved = |file: &Medicine, was: &Medicine, wanted: &Medicine| {
+            let mut slot = file.clone();
+            slot.set_plan_from_form(was, wanted).map(|()| slot)
+        };
+        let was = daily("2 tablets", &[("08:00", "")]);
+        // Lowered elsewhere, nothing of the plan touched here; or the time alone.
+        let lowered = daily("1 tablet", &[("08:00", "")]);
+        assert_eq!(saved(&lowered, &was, &was).unwrap(), lowered);
+        assert_eq!(saved(&lowered, &was, &daily("2 tablets", &[("09:00", "")])).unwrap(), daily("1 tablet", &[("09:00", "")]));
+        assert_eq!(saved(&daily("2 tablets", &[("09:00", "")]), &was, &lowered).unwrap(), daily("1 tablet", &[("09:00", "")]));
+        // The same thing changed twice: refused when not alike.
+        assert_eq!(saved(&lowered, &was, &daily("3 tablets", &[("08:00", "")])), Err(ChangedMeanwhile));
+        assert_eq!(saved(&lowered, &was, &lowered).unwrap(), lowered);
+        // Takes of their own amounts: times and amounts are one thing.
+        let split = daily("1 tablet", &[("08:00", ""), ("20:00", "2 tablets")]);
+        assert_eq!(saved(&split, &was, &was).unwrap(), split);
+        assert_eq!(saved(&split, &was, &daily("2 tablets", &[("09:00", "")])), Err(ChangedMeanwhile));
+        assert_eq!(saved(&split, &split, &was).unwrap(), was, "the form alone changed them");
+        assert_eq!(saved(&was, &was, &split).unwrap(), split);
+        // Every few hours: the start stays the file's, moved by a take since, unless the form changed it.
+        let hours = |hours: u32, from: i64| Medicine { schedule: Schedule::Hours { hours, from }, ..was.clone() };
+        assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(8, 0)).unwrap(), hours(8, 900));
+        assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(6, 0)).unwrap(), hours(6, 900));
+        assert_eq!(saved(&hours(8, 900), &hours(8, 0), &hours(8, 300)).unwrap(), hours(8, 300));
+        assert_eq!(saved(&hours(8, 0), &hours(8, 0), &was).unwrap(), was, "another kind of schedule");
+        // A file whose times do not read: the form's are given whole.
+        let mut none = was.clone();
+        none.schedule = Schedule::Day { times: vec!["morning".into()], amounts: BTreeMap::new() };
+        assert_eq!(saved(&none, &was, &was).unwrap(), was);
+    }
+
+    /// A take its meal put in the hours gone by, never reminded, is reminded at its clock time;
+    /// one its meal put later waits for its meal.
+    #[test]
+    fn a_dose_moved_into_the_past_is_reminded_at_its_clock_time() {
+        let now = at("2026-10-03T07:35[Europe/Paris]");
+        let clock = at("2026-10-03T07:30[Europe/Paris]").timestamp().as_second();
+        let dose = |due: &str| Dose { key: format!("demo@{clock}"), medicine: "demo".into(), name: "Demo".into(), dose: String::new(), at: at(due), set: Some(clock), meal: None };
+        let stamp = now.timestamp().as_second();
+        assert_eq!(dose("2026-10-03T06:00[Europe/Paris]").remind_from(stamp, 30), clock);
+        assert_eq!(dose("2026-10-03T06:00[Europe/Paris]").remind_from(clock - 60, 30), clock - 90 * 60, "its clock time not come: long past, not reminded yet");
+        assert_eq!(dose("2026-10-03T07:20[Europe/Paris]").remind_from(stamp, 30), clock - 600);
+        let later = dose("2026-10-03T08:30[Europe/Paris]");
+        assert_eq!(later.remind_from(stamp, 30), later.at.timestamp().as_second());
     }
 }

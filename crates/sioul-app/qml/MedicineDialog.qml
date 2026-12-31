@@ -46,6 +46,17 @@ SafeDialog {
     readonly property bool needs: form.needsTouched ? form.needsOwn : form.needsSaid ? form.needsRead : link.currentIndex > 0
     property string medicineId: ""
     property string problem: ""
+    // The form as it was filled when it opened (`said`), for a medicine that exists: sent with it,
+    // so that only what was changed here is written over what another device wrote meanwhile
+    // (`health::apply_medicine`); null for a new one.
+    property var loaded: null
+    // The last Save wrote the medicine and not its other settings: the next one sends them whole.
+    property bool owed: false
+    // A medicine every few hours: its start as it came, and the time its field showed for it.
+    property string start: ""
+    property string startText: ""
+    // A medicine every few days whose take is tied to a meal: the tie, {meal, when, minutes, said}; null none.
+    property var tie: null
     readonly property var everies: ["day", "days", "hours"]
     readonly property var dateLocale: Qt.locale(form.sioul.text("qt-locale"))
 
@@ -83,20 +94,32 @@ SafeDialog {
         from.date = schedule.every === "days" ? schedule.from : Qt.formatDate(new Date(), "yyyy-MM-dd")
         const start = schedule.every === "hours" ? new Date(schedule.from * 1000) : new Date()
         hourFrom.text = start.toTimeString().slice(0, 5)
+        form.start = schedule.every === "hours" ? Qt.formatDateTime(start, "yyyy-MM-ddTHH:mm:ss") : ""
+        form.startText = hourFrom.text
+        form.tie = schedule.every === "days" && medicine.tie ? medicine.tie : null
         until.date = medicine && medicine.until ? medicine.until : ""
         link.currentIndex = medicine && medicine.prescription ? Math.max(0, form.prescriptions.findIndex(p => p.id === medicine.prescription) + 1) : 0
         paused.checked = medicine ? medicine.paused === true : false
+        form.owed = false
+        form.loaded = medicine ? form.said() : null
         form.open()
         medicineName.forceActiveFocus()
     }
 
-    function save() {
+    // The takes' ties as the schedule chosen has them: each take's, every day; the one tie shown,
+    // every few days; none every few hours, nor from the takes' rows while they are hidden.
+    function takesSaid(kind) {
+        if (kind === "day")
+            return takes.takes()
+        if (kind === "days" && form.tie !== null)
+            return [{ time: dayTime.text, amount: "", meal: form.tie.meal, when: form.tie.when, minutes: form.tie.minutes }]
+        const time = kind === "days" ? dayTime.text : "00:00"
+        return form.meals !== null || form.tie !== null ? [{ time: time, amount: "", meal: "", when: "", minutes: 0 }] : []
+    }
+
+    // What the form says now (`health::MedicineEdit`, `health::extras_edit`).
+    function said() {
         const kind = form.everies[every.currentIndex]
-        // Two takes tied the same way to one meal: said under the takes, nothing saved.
-        if (kind === "day" && takes.refused !== "") {
-            form.problem = takes.refused
-            return
-        }
         const today = Qt.formatDate(new Date(), "yyyy-MM-dd")
         const edit = {
             name: medicineName.text,
@@ -105,11 +128,13 @@ SafeDialog {
             since: since.date,
             dose: medicineDose.text,
             every: kind,
-            takes: takes.takes(),
+            takes: form.takesSaid(kind),
             days: everyDays.value,
             hours: everyHours.value,
             time: dayTime.text,
-            from: kind === "hours" ? today + "T" + hourFrom.text : from.date,
+            // Its first time left as it came: its start, never the same time today, which would
+            // move its rhythm or leave out the doses until then.
+            from: kind !== "hours" ? from.date : form.start !== "" && hourFrom.text === form.startText ? form.start : today + "T" + hourFrom.text,
             until: until.date,
             prescription: link.currentIndex > 0 ? form.prescriptions[link.currentIndex - 1].id : "",
             paused: paused.checked
@@ -122,9 +147,33 @@ SafeDialog {
             if (form.needsTouched || form.needsSaid)
                 edit.needs_prescription = needsBox.checked
         }
+        return edit
+    }
+
+    function save() {
+        // Two takes tied the same way to one meal: said under the takes, nothing saved.
+        if (every.currentIndex === 0 && takes.refused !== "") {
+            form.problem = takes.refused
+            return
+        }
+        const edit = form.said()
+        // Ties whose take is gone leave with this save, as the form says.
+        if (every.currentIndex === 0 && takes.lost.length > 0)
+            edit.drop_lost = true
+        if (form.loaded !== null)
+            edit.loaded = form.loaded
+        if (form.owed)
+            edit.owed = true
         const answer = JSON.parse(form.sioul.saveMedicine(form.medicineId, JSON.stringify(edit)))
         if (answer.error) {
             form.problem = answer.error
+            // Written, but for its other settings: this medicine from now on, never made again.
+            if (answer.id) {
+                form.medicineId = answer.id
+                form.loaded = form.said()
+                form.owed = true
+                form.saved()
+            }
             return
         }
         form.close()
@@ -251,7 +300,7 @@ SafeDialog {
                     editable: true
                 }
                 Label {
-                    text: form.sioul.text("health-field-at")
+                    text: form.sioul.text(form.tie !== null ? "take-meal-else" : "health-field-at")
                     color: form.theme.muted
                 }
                 ClockField {
@@ -261,6 +310,22 @@ SafeDialog {
                     sioul: form.sioul
                     Accessible.name: form.sioul.text("health-field-at")
                 }
+            }
+            // Its take tied to a meal: said; its time is then the fallback, as in the takes' rows.
+            Item {
+                visible: grid.columns > 1 && dayTie.visible
+                Layout.preferredHeight: 1
+            }
+            Label {
+                id: dayTie
+
+                objectName: "medicineDaysTie"
+                visible: every.currentIndex === 1 && form.tie !== null
+                Layout.fillWidth: true
+                text: form.tie !== null ? form.tie.said : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: form.theme.muted
             }
             Label {
                 visible: every.currentIndex === 1

@@ -631,6 +631,10 @@ pub struct DayBlock {
     /// as planned ends later than it (its waking moved on another device), `woke` is not read.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub woke_past: String,
+    /// `woke` is a waking the person corrected (`readings::Stored::kept`): no reading that nobody
+    /// corrected takes its place, on any device.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub woke_kept: bool,
     /// The question « no room left » was given for that block that day, on
     /// some device: no other device gives it again (design §7.3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1146,10 +1150,12 @@ fn ways_out(blocked: &[(i64, i64)], wall: i64, tonight: Option<i64>, length: i64
 pub const NOT_WOKEN: &str = "none";
 
 /// The waking a watch measured for the night `change` is of, which ends at `planned` (Unix
-/// seconds) as planned: none when there is none, or when it was written before the planned end.
+/// seconds) as planned: none when there is none, when it was written before the planned end, or
+/// when it is before that end: learnt once the waking is past, it would lay the first meal, and
+/// the doses tied to it, in the hours gone by.
 pub fn measured_end(change: &DayBlock, planned: i64) -> Option<i64> {
     let at = |when: &str| when.parse::<jiff::Timestamp>().ok().map(|t| t.as_second());
-    at(&change.woke_past).filter(|past| planned <= *past).and_then(|_| at(&change.woke))
+    at(&change.woke_past).filter(|past| planned <= *past).and_then(|_| at(&change.woke)).filter(|woke| *woke >= planned)
 }
 
 /// `text` ("01:30") as the first such time after `after` (or at it, when
@@ -1350,7 +1356,7 @@ impl Needs {
     /// getting up »), else to the expected waking, the later of the waking
     /// that day has and the bedtime said plus the usual night's length, never
     /// later than an alarm ringing that morning (the morning's first event:
-    /// `chain_on`). Nothing said: to the waking a watch measured (`woke`), else as planned. What sleep, do-not-disturb, the
+    /// `chain_on`). Nothing said: to the waking a watch measured (`woke`), never before the planned one, else as planned. What sleep, do-not-disturb, the
     /// bar and the plan read; the alarm reads the night as planned
     /// (`night_planned`).
     fn night_of(&self, night: Date, zone: &TimeZone, days: &Days, shift: i64) -> Option<Kept> {

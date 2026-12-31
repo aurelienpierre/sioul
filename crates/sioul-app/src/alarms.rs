@@ -27,21 +27,27 @@ unsafe extern "C" {
     fn sioul_android_remove_reminder(key: *const c_char);
 }
 
-/// Doses marked whose reminder was taken away already, in this process,
-/// each with when it had been reminded then (`HealthState::reminded`, 0
-/// none): reminded again since (taken back, then reminded anew), it is taken
-/// away again once marked, whichever process took the first away (the A3
-/// dose model: a dose taken, taken back, reminded and taken again kept its
-/// reminder on the phone).
-static REMOVED: std::sync::Mutex<std::collections::BTreeMap<String, i64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+/// Doses whose reminder was taken away already, in this process, each
+/// with when it had been reminded then (`HealthState::reminded`, 0 none)
+/// and this device's last repeat of it then (`dose_repeats::Repeats`, the
+/// device's own file, which both of its processes read; 0 none): reminded
+/// again since (taken back, then reminded anew), or repeated since by either
+/// process, it is taken away again once marked, whichever process took the
+/// first away (the A3 dose model: a dose taken, taken back, reminded and
+/// taken again kept its reminder on the phone; a repeat changes no reminded
+/// stamp, hence the second). Taken away once, not
+/// at every hand: the line that says a dose was taken stands under the same
+/// notice (`DoseAlarms.confirm`).
+static REMOVED: std::sync::Mutex<std::collections::BTreeMap<String, (i64, i64)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// The reminder shown for a dose taken away: once it is marked, here or on
 /// another device, a reminder left on the phone would say it is still to take.
 pub(crate) fn remove_reminder(key: &str) {
-    remove_reminder_of(key, crate::health::reminded_at(key));
+    let memory = sioul_core::dose_repeats::Repeats::load(&sioul_core::dose_repeats::Repeats::default_path());
+    remove_reminder_of(key, (crate::health::reminded_at(key), memory.last(key)));
 }
 
-fn remove_reminder_of(key: &str, reminded: i64) {
+fn remove_reminder_of(key: &str, shown: (i64, i64)) {
     let Ok(text) = CString::new(key) else { return };
     #[cfg(target_os = "android")]
     // SAFETY: android/main.cpp's; `text` is a C string alive until the call returns, and it copies it.
@@ -50,8 +56,16 @@ fn remove_reminder_of(key: &str, reminded: i64) {
     };
     let _ = text;
     if let Ok(mut removed) = REMOVED.lock() {
-        removed.insert(key.to_string(), reminded);
+        removed.insert(key.to_string(), shown);
     }
+}
+
+/// Of `doses` (each with when it was reminded), those whose reminder is to
+/// be taken away now, each with what `REMOVED` then holds of it: never taken
+/// away by this process, or shown again since it was, by a first reminder
+/// (another reminded stamp) or by a repeat on this device (`memory`).
+fn to_take_away(removed: &std::collections::BTreeMap<String, (i64, i64)>, doses: Vec<(String, i64)>, memory: &sioul_core::dose_repeats::Repeats) -> Vec<(String, (i64, i64))> {
+    doses.into_iter().map(|(key, reminded)| (reminded, memory.last(&key), key)).filter(|(reminded, repeated, key)| removed.get(key) != Some(&(*reminded, *repeated))).map(|(reminded, repeated, key)| (key, (reminded, repeated))).collect()
 }
 
 /// The phone's time zone as Android last said it (`sioul_dose_zone`), kept
@@ -244,12 +258,15 @@ pub(crate) fn exact() -> bool {
 }
 
 /// Whether an exchange wrote the doses' files here (the medicines, the
-/// marks, the moves taken back), or the configuration, where Health is
+/// marks, the moves taken back), the medicines' settings (a take tied to a
+/// meal, how often a dose is reminded again) or the days' file (a meal moved
+/// that day: a tied take falls due with it), or the
+/// configuration, where Health is
 /// switched on or off (review 16 R16-2: turned on again from another device,
 /// the phone rang nothing until it was opened): what Android is to ring may
 /// have changed. Handing again costs little: `alarms_coming` reads the keys first.
 pub(crate) fn health_written(outcome: &sioul_sync::share::Outcome) -> bool {
-    ["data/health.toml", "state/health-state.toml", "state/health-back.toml", "config/config.toml"].iter().any(|file| outcome.written.contains(*file))
+    ["data/health.toml", "state/health-state.toml", "state/health-back.toml", "config/config.toml", sioul_sync::share::MEDICINE_EXTRAS, sioul_sync::share::DAYS].iter().any(|file| outcome.written.contains(*file))
 }
 
 /// The coming doses given to Android's alarm clock: at each minute of the
@@ -279,10 +296,16 @@ pub(crate) fn schedule(hours: &crate::hours::Hours) {
     // The zone in force written down when it never was (an update with no change of zone since).
     seed_zone(&zone_path(), &system_zone());
     crate::wake::schedule(hours);
-    // The reminders of doses marked since (here, or come from another device) taken away.
-    let gone: Vec<(String, i64)> = crate::health::marked_lately().into_iter().filter(|(key, reminded)| REMOVED.lock().is_ok_and(|removed| removed.get(key) != Some(reminded))).collect();
-    for (key, reminded) in gone {
-        remove_reminder_of(&key, reminded);
+    // The reminders of doses marked since (here, or come from another device) taken away; and
+    // those of doses still open whose repeats ended because the next dose of their medicine
+    // fell due, or because their answers differ (`health::reminded_passed`):
+    // two notices of one medicine, each with its Taken, never stand side by side.
+    let memory = sioul_core::dose_repeats::Repeats::load(&sioul_core::dose_repeats::Repeats::default_path());
+    let mut passed = crate::health::marked_lately();
+    passed.extend(crate::health::reminded_passed());
+    let gone = REMOVED.lock().map(|removed| to_take_away(&removed, passed, &memory)).unwrap_or_default();
+    for (key, shown) in gone {
+        remove_reminder_of(&key, shown);
     }
     // The reminders of doses the schedule no longer holds (moved away, their
     // medicine changed, taken out or paused) taken away too: every hand
@@ -293,10 +316,9 @@ pub(crate) fn schedule(hours: &crate::hours::Hours) {
     // dose that replaced it rings once even past the half hour (the A4
     // check, #1 and #8).
     let taken_away = crate::health::reminded_gone().unwrap_or_default();
-    for (key, reminded) in &taken_away {
-        if REMOVED.lock().is_ok_and(|removed| removed.get(key) != Some(reminded)) {
-            remove_reminder_of(key, *reminded);
-        }
+    let gone = REMOVED.lock().map(|removed| to_take_away(&removed, taken_away.clone(), &memory)).unwrap_or_default();
+    for (key, shown) in gone {
+        remove_reminder_of(&key, shown);
     }
     crate::health::note_taken_away(hours, &taken_away);
     // Nothing reads here, the health file nor its last read: Android keeps the alarms it has.
@@ -412,6 +434,55 @@ mod tests {
         assert!(!super::health_written(&outcome), "notes alone: nothing to hand");
         outcome.written.insert("config/config.toml".to_string());
         assert!(super::health_written(&outcome), "the configuration: Health may have been switched");
+    }
+
+    /// A take tied to a meal, a repeat turned off, or a meal
+    /// moved that day on another device, received by an exchange, hands the dose alarms again.
+    #[test]
+    fn the_medicines_settings_or_the_days_written_hand_the_doses_again() {
+        for file in ["data/health-medicines.toml", "data/health-days.toml"] {
+            let mut outcome = sioul_sync::share::Outcome::default();
+            outcome.written.insert(file.to_string());
+            assert!(super::health_written(&outcome), "{file}");
+        }
+        assert_eq!(sioul_sync::share::MEDICINE_EXTRAS, "data/health-medicines.toml");
+        assert_eq!(sioul_sync::share::DAYS, "data/health-days.toml");
+    }
+
+    /// Taken, taken back, a repeat, then Taken in the window. The notice a
+    /// repeat showed again is taken away at the second mark, in the process that showed it
+    /// and in the phone's other process alike: a repeat changes no reminded stamp, so what
+    /// tells the two apart is this device's last repeat of the dose.
+    #[test]
+    fn a_dose_marked_again_after_a_repeat_has_its_notice_taken_away_again() {
+        use sioul_core::dose_repeats::Repeats;
+        let key = "corvan@1800000000".to_string();
+        let reminded = 1_800_000_600;
+        let marked = || vec![(key.clone(), reminded)];
+        let mut removed = std::collections::BTreeMap::new();
+        let mut memory = Repeats::default();
+        // Marked: its notice is taken away, once.
+        let first = super::to_take_away(&removed, marked(), &memory);
+        assert_eq!(first, vec![(key.clone(), (reminded, 0))]);
+        removed.extend(first);
+        assert!(super::to_take_away(&removed, marked(), &memory).is_empty(), "once: the line that says it was taken stands under the same notice");
+        // Taken back (no longer listed as marked), then repeated a quarter of an hour on, by either process.
+        assert!(super::to_take_away(&removed, Vec::new(), &memory).is_empty());
+        memory.last.insert(key.clone(), reminded + 900);
+        // Marked again: taken away the second time, the reminded stamp unchanged.
+        let second = super::to_take_away(&removed, marked(), &memory);
+        assert_eq!(second, vec![(key.clone(), (reminded, reminded + 900))], "the notice the repeat showed goes");
+        removed.extend(second);
+        assert!(super::to_take_away(&removed, marked(), &memory).is_empty());
+        // Reminded anew (taken back, a first reminder again): as before the repeats.
+        assert_eq!(super::to_take_away(&removed, vec![(key.clone(), reminded + 3600)], &memory).len(), 1);
+        // The source: a repeat about to show forgets what this process took away, the note
+        // of the repeat comes before it, and the marks are read again last.
+        let health = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let branch = &health[health.find("fn alarm_again_reminded").unwrap()..];
+        let branch = &branch[branch.find("Decision::Repeat => {").unwrap()..branch.find("\n/// A reminder the phone's alarm shows").unwrap()];
+        let (note, forget, fresh, show) = (branch.find("Repeats::note(").unwrap(), branch.find("crate::alarms::forget_removed(key)").unwrap(), branch.find("if marked_meanwhile(hours, key)").unwrap(), branch.find("\"show\": true").unwrap());
+        assert!(note < forget && forget < fresh && fresh < show, "noted, forgotten, read again, then shown");
     }
 
     /// The A4 check, #2: just after a change of zone, the doses are keyed in

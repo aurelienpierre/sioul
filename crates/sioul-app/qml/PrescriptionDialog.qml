@@ -29,6 +29,12 @@ SafeDialog {
     required property var theme
     property string prescriptionId: ""
     property string problem: ""
+    // The form as it was filled when it opened (`said`), for a prescription that exists: sent with
+    // it, so that only what was changed here is written over what another device wrote meanwhile
+    // (`health::apply_prescription`); null for a new one.
+    property var loaded: null
+    // The last Save wrote the medicines and not their ties to meals: the next one sends them whole.
+    property bool owed: false
     // A row just added: its name field takes the focus once it is made.
     property bool focusNew: false
     readonly property var dateLocale: Qt.locale(form.sioul.text("qt-locale"))
@@ -66,6 +72,8 @@ SafeDialog {
         medicines.clear()
         for (const m of (prescription && prescription.medicines ? prescription.medicines : []))
             medicines.append({ medicineId: m.id, name: m.name, generic: m.generic || "", strength: m.strength || "", dose: m.usual !== undefined ? m.usual : m.dose || "", every: m.schedule.every, when: m.when || "", removed: false, takes: JSON.stringify(m.takes || []), lost: JSON.stringify(m.ties_lost || []), refused: "" })
+        form.owed = false
+        form.loaded = prescription ? form.said() : null
         form.open()
         what.forceActiveFocus()
     }
@@ -76,10 +84,36 @@ SafeDialog {
         medicines.append({ medicineId: "", name: "", generic: "", strength: "", dose: "", every: "day", when: "", removed: false, takes: "[]", lost: "[]", refused: "" })
     }
 
+    // The rows as they were written: those taken out leave the form, those just added get the
+    // ids their medicines were made with ([{id, name}], in the rows' order).
+    function known(made) {
+        const free = made.slice()
+        for (let i = medicines.count - 1; i >= 0; i--)
+            if (medicines.get(i).removed)
+                medicines.remove(i)
+        for (let i = 0; i < medicines.count; i++) {
+            const m = medicines.get(i)
+            if (m.medicineId !== "")
+                continue
+            const at = free.findIndex(one => one.name === (m.name.trim() !== "" ? m.name.trim() : m.generic.trim()))
+            if (at >= 0)
+                medicines.setProperty(i, "medicineId", free.splice(at, 1)[0].id)
+        }
+    }
+
     // The rows as the form gives them (`health::PrescribedEdit`): each row writes
     // what is typed into the list as it is typed.
-    function save() {
+    function said() {
         const rowsNow = []
+        for (let i = 0; i < medicines.count; i++) {
+            const m = medicines.get(i)
+            rowsNow.push({ id: m.medicineId, name: m.name, generic: m.generic, strength: m.strength, dose: m.dose, takes: m.every === "day" ? JSON.parse(m.takes) : [], removed: m.removed })
+        }
+        const paper = paperChoice.currentIndex >= 0 && paperChoice.currentIndex < form.papers.length ? form.papers[paperChoice.currentIndex].id : ""
+        return { title: what.text, prescriber: prescriber.text, until: validUntil.date, refill_days: refillDays.value, last_refill: lastRefill.date, note: note.text, paper: paper, medicines: rowsNow }
+    }
+
+    function save() {
         for (let i = 0; i < medicines.count; i++) {
             const m = medicines.get(i)
             // Two takes tied the same way to one meal (said in its row): nothing saved.
@@ -87,13 +121,27 @@ SafeDialog {
                 form.problem = m.refused
                 return
             }
-            rowsNow.push({ id: m.medicineId, name: m.name, generic: m.generic, strength: m.strength, dose: m.dose, takes: m.every === "day" ? JSON.parse(m.takes) : [], removed: m.removed })
         }
-        const paper = paperChoice.currentIndex >= 0 && paperChoice.currentIndex < form.papers.length ? form.papers[paperChoice.currentIndex].id : ""
-        const edit = { title: what.text, prescriber: prescriber.text, until: validUntil.date, refill_days: refillDays.value, last_refill: lastRefill.date, note: note.text, paper: paper, medicines: rowsNow }
+        const edit = form.said()
+        // Ties whose take is gone leave with this save, as their rows say.
+        for (let i = 0; i < medicines.count; i++)
+            if (medicines.get(i).every === "day" && JSON.parse(medicines.get(i).lost).length > 0)
+                edit.medicines[i].drop_lost = true
+        if (form.loaded !== null)
+            edit.loaded = form.loaded
+        if (form.owed)
+            edit.owed = true
         const answer = JSON.parse(form.sioul.savePrescription(form.prescriptionId, JSON.stringify(edit)))
         if (answer.error) {
             form.problem = answer.error
+            // Written, but for the ties: this prescription and these medicines from now on, never made again.
+            if (answer.id) {
+                form.prescriptionId = answer.id
+                form.known(answer.made || [])
+                form.loaded = form.said()
+                form.owed = true
+                form.saved()
+            }
             return
         }
         form.close()

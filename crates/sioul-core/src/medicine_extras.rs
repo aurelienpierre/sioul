@@ -271,6 +271,18 @@ impl Extras {
         Extras::load(&Extras::default_path())
     }
 
+    /// The settings a change would be made to (`change_in`), or why none can be, in the words
+    /// `filelock::is_not_written` knows: what a form asks before it writes a medicine whose
+    /// settings go with it. Takes no lock.
+    pub fn to_change(path: &Path) -> Result<Extras, String> {
+        match Extras::read(path) {
+            Ok(all) => Ok(all),
+            Err(Unsound::Lost) => Extras::last_read(path).ok_or_else(|| crate::filelock::not_written(path, "it holds no bytes")),
+            // In the reader's own words, with what does not read in it.
+            Err(Unsound::Unreadable) => crate::filelock::read_to_write::<Extras>(path, crate::filelock::Form::Toml)?.ok_or_else(|| crate::filelock::not_written(path, "it cannot be read")),
+        }
+    }
+
     /// `change` made to the settings at `path` and written, under the file's
     /// lock, which the sharing takes too; nothing changed, nothing written.
     /// With the health file as it reads now (`health`), the entries of
@@ -288,12 +300,7 @@ impl Extras {
     pub fn change_in(path: &Path, health: Option<&Health>, change: impl FnOnce(&mut Extras) -> Result<(), Refused>) -> Result<Extras, Refused> {
         let mut refused = None;
         let written = crate::filelock::with_lock(path, || {
-            let mut all = match Extras::read(path) {
-                Ok(all) => all,
-                Err(Unsound::Lost) => Extras::last_read(path).ok_or_else(|| crate::filelock::not_written(path, "it holds no bytes"))?,
-                // In the reader's own words, with what does not read in it.
-                Err(Unsound::Unreadable) => crate::filelock::read_to_write::<Extras>(path, crate::filelock::Form::Toml)?.ok_or_else(|| crate::filelock::not_written(path, "it cannot be read"))?,
-            };
+            let mut all = Extras::to_change(path)?;
             let before = all.clone();
             if let Err(why) = change(&mut all) {
                 refused = Some(why);

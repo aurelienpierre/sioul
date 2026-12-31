@@ -140,6 +140,24 @@ pub fn again_at(decision: Decision, first: Option<i64>, every: u32, now: i64, mo
     }
 }
 
+/// The time a reminded dose is listed at for a phone's alarm clock, Unix seconds; none: not
+/// listed. Waiting: the repeat waited for. Its repeat due now and not tried on this device yet:
+/// that repeat's own time, already past, never the one after it. An alarm armed for it that
+/// Android delivers late is then kept as it is (`DoseAlarms.Plan`: same key, same time), where a
+/// list at the following repeat would move it on at every hand, so that it might never ring; with
+/// no alarm armed, it is armed for that past time and rings at once. Its answer notes the repeat
+/// tried (`Repeats::note`), and the next hand lists the one after.
+pub fn listed_at(decision: Decision, first: Option<i64>, every: u32, now: i64) -> Option<i64> {
+    match (decision, first, every) {
+        (Decision::Over(_), _, _) => None,
+        (Decision::Repeat, Some(first), 1..) if now >= first => {
+            let step = i64::from(every) * 60;
+            Some(first + (now - first).div_euclid(step) * step)
+        }
+        _ => Some(again_at(decision, first, every, now, i64::MAX / 2)).filter(|at| *at > now),
+    }
+}
+
 /// When the first reminder of the dose `key` was shown, on any device read
 /// here: as the doses' state says (`HealthState::reminded`, which travels,
 /// while that reminder stands), else the earliest a device recorded shown

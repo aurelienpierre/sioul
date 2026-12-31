@@ -410,7 +410,7 @@ fn a_routine_s_turn_goes_with_its_meal() {
 #[test]
 fn safety_1_a_meal_has_no_optional_state() {
     let Block { id: _, name: _, at: _, minutes: _, before: _, after: _, days: _, on: _, notices: _, alarm: _, other: _ } = Needs::default().meals[0].clone();
-    let DayBlock { kind: _, name: _, at: _, wake: _, minutes: _, before: _, after: _, quiet: _, off: _, no_alarm: _, alarm: _, taken: _, down: _, up: _, woke: _, woke_past: _, told: _, other: _ } = DayBlock::default();
+    let DayBlock { kind: _, name: _, at: _, wake: _, minutes: _, before: _, after: _, quiet: _, off: _, no_alarm: _, alarm: _, taken: _, down: _, up: _, woke: _, woke_past: _, woke_kept: _, told: _, other: _ } = DayBlock::default();
     let Sleep { bed: _, wake: _, wind_down: _, notices: _, alarm: _, vibrate: _ } = Sleep::default();
     let crate::for_you::ForYou { id: _, name: _, from: _, to: _, days: _, before: _, opening: _, open: _ } = crate::for_you::ForYou::default();
     let task = gratin(30);

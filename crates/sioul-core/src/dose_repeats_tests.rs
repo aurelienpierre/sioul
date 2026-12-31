@@ -234,3 +234,20 @@ fn a_take_its_meal_moved_later_keeps_its_repeats() {
     assert_eq!(keys(reminded_open_around(&two, &both, &records, None, &Repeats::default(), &now)), ["corvan", "thyrolan"]);
     assert_eq!(keys(reminded_around(&two, &both, &records, None, &Repeats::default(), &now)), ["corvan"]);
 }
+
+/// A repeat due now and not tried yet is listed at its own time, so that an alarm armed for it and
+/// delivered late is kept, not moved to the repeat after it at every hand; one waited for is listed
+/// at its time to come; one over, not at all.
+#[test]
+fn a_repeat_due_and_not_tried_is_listed_at_its_own_time() {
+    let list = |every: u32, last_here: i64, now: i64| listed_at(decide(Some(DUE), every, last_here, DUE, None, false, true, now), Some(DUE), every, now);
+    let shown = DUE + 15 * MIN + 5;
+    assert_eq!(list(15, shown, DUE + 26 * MIN), Some(DUE + 30 * MIN), "waited for");
+    for late in [31, 35, 44] {
+        assert_eq!(list(15, shown, DUE + late * MIN), Some(DUE + 30 * MIN), "{late} minutes in: its own time, not the one after");
+    }
+    assert_eq!(list(15, DUE + 31 * MIN, DUE + 32 * MIN), Some(DUE + 45 * MIN), "tried: the one after");
+    assert_eq!(list(30, 0, DUE + 59 * MIN), Some(DUE + 30 * MIN), "never more than the phone's half hour past");
+    assert_eq!(listed_at(Decision::Over(Stop::NextDose), Some(DUE), 15, DUE + 31 * MIN), None);
+    assert_eq!(listed_at(Decision::Wait(DUE - 60), Some(DUE), 15, DUE), None, "never a wait already past");
+}
