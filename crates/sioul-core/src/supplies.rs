@@ -822,6 +822,18 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
 /// and the health one), since a task's line and an address name a supply by
 /// its id alone.
 pub fn change_among(root: &Path, id: &str, change: &Change, elsewhere: &[String]) -> Result<String, Refused> {
+    change_as(root, id, change, elsewhere, None)
+}
+
+/// A new supply made under the id `id` rather than one made from its name
+/// (`healthsupplies::Shelves::add`: a medicine's supply, whose id says
+/// nothing of its name); were it taken, here or in `elsewhere`, a number is
+/// added to it as to any other. Returns its id.
+pub fn add_as(root: &Path, id: &str, change: &Change, elsewhere: &[String]) -> Result<String, Refused> {
+    change_as(root, "", change, elsewhere, Some(id))
+}
+
+fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given: Option<&str>) -> Result<String, Refused> {
     let file = file_in(root);
     crate::filelock::with_lock(&file, || {
         let text = match crate::files::read_list(&file) {
@@ -839,7 +851,7 @@ pub fn change_among(root: &Path, id: &str, change: &Change, elsewhere: &[String]
                 return Err(Refused::new("supplies-name-needed", ""));
             }
             let taken: Vec<&str> = read.supplies.iter().map(|s| s.id.as_str()).chain(elsewhere.iter().map(String::as_str)).collect();
-            id_for(name, &taken)
+            id_for(given.map(str::trim).filter(|given| !given.is_empty()).unwrap_or(name), &taken)
         } else {
             id.trim().to_string()
         };
@@ -1437,24 +1449,63 @@ pub fn stock_of(lines: &[&Move]) -> Qty {
 
 /// The stock of a medicine's supply (`Supply::medicine` said), from its
 /// lines in the order they happened: as `stock_of`, but an arrival on a
-/// stock reckoned below nothing starts from nothing (the doses that went on
-/// past the last unit are not owed by the next box). What its items' total
-/// is (`lots`).
+/// stock reckoned below nothing forgives the doses the plan alone took out
+/// past the last unit (never marked taken: they had nothing to take, and
+/// are not owed by the next box); a dose marked taken past the last unit
+/// stays owed (`below_forgiven`). What its items' total is (`lots`), and
+/// what `standing` says.
 pub fn stock_of_followed(lines: &[&Move]) -> Qty {
     let count = lines.iter().rposition(|m| m.kind == Kind::Count);
     let (mut stock, from) = count.map_or((Qty::ZERO, None), |i| (lines[i].quantity, Some((i, lines[i].when()))));
+    let mut forgiven = Qty::ZERO;
     for (at, line) in lines.iter().enumerate() {
         // After the latest count, by when each happened: what follows it in the same second is passed over, as in `stock_of`.
         if from.is_some_and(|(count, when)| at <= count || line.when() <= when) {
             continue;
         }
         match line.kind {
-            Kind::Received => stock = if stock < Qty::ZERO { line.quantity } else { stock + line.quantity },
-            Kind::Used => stock = stock - line.quantity,
+            Kind::Received => {
+                stock = stock + below_forgiven(stock, forgiven) + line.quantity;
+                forgiven = Qty::ZERO;
+            }
+            Kind::Used => {
+                stock = stock - line.quantity;
+                if line.said != "taken" {
+                    forgiven = forgiven + below_nothing(stock, line.quantity);
+                }
+            }
             Kind::Count => {}
         }
     }
     stock
+}
+
+/// How much of a use of `used` fell below nothing, the stock being `after` it.
+fn below_nothing(after: Qty, used: Qty) -> Qty {
+    let below = Qty::ZERO - after;
+    if below <= Qty::ZERO {
+        Qty::ZERO
+    } else if below < used {
+        below
+    } else {
+        used
+    }
+}
+
+/// What an arrival forgives of a medicine's stock reckoned below nothing
+/// (`stock`): the part the plan alone took out (`forgivable`: doses that
+/// fell due with nothing left and were never marked taken, so nothing says
+/// they were swallowed). A dose marked taken past the last unit came out of
+/// a box not entered yet: it stays owed by the box that comes in.
+fn below_forgiven(stock: Qty, forgivable: Qty) -> Qty {
+    let owed = Qty::ZERO - stock;
+    if owed <= Qty::ZERO {
+        Qty::ZERO
+    } else if forgivable < owed {
+        forgivable
+    } else {
+        owed
+    }
 }
 
 /// What the open tasks plan to use of each supply, of the person's stock
@@ -1485,7 +1536,9 @@ pub struct Standing {
 
 /// Where `supply` stands, from the latest lines and the open tasks' plans.
 pub fn standing(supply: &Supply, latest: &BTreeMap<String, Move>, planned: &BTreeMap<String, Qty>) -> Standing {
-    let stock = stock_of(&lines_of(latest, &supply.id));
+    let lines = lines_of(latest, &supply.id);
+    // A medicine's supply by its own reckoning, as its items' total (`lots`).
+    let stock = if supply.medicine.is_empty() { stock_of(&lines) } else { stock_of_followed(&lines) };
     let planned = planned.get(&supply.id).copied().unwrap_or_default();
     let free = stock - planned;
     let none_left = free <= Qty::ZERO;
@@ -1540,8 +1593,9 @@ impl Lot {
 /// no older Sioul receives) differs in two ways, since its doses are taken
 /// out by the calendar: a use passes over a box past its date on the day of
 /// the use while another box holds something; and an arrival on a stock
-/// reckoned below nothing starts from nothing. Its total is then
-/// `stock_of_followed`'s, not `stock_of`'s.
+/// reckoned below nothing forgives what the plan alone took out past the
+/// last unit, never a dose marked taken (`below_forgiven`). Its total is
+/// then `stock_of_followed`'s, not `stock_of`'s.
 pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     let mut lots: Vec<Lot> = Vec::new();
     let opening = opening_id(&supply.id);
@@ -1597,6 +1651,8 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     let day_of = |when: i64| jiff::Timestamp::from_second(when).ok().map(|t| t.to_zoned(day_zone.clone()).date().to_string());
     // The latest count, as `stock_of` finds it: the last in this order.
     let latest = lines.iter().rposition(|m| m.kind == Kind::Count).map(|i| (i, lines[i].when()));
+    // What the plan alone took out below nothing since the stock last held something (`below_forgiven`).
+    let mut forgiven = Qty::ZERO;
     // The opening item's day in: its latest count's, else its first line's.
     let mut opening_came: Option<i64> = None;
     for (at, line) in lines.iter().enumerate() {
@@ -1610,12 +1666,17 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
         }
         match line.kind {
             Kind::Received => {
-                // A medicine's stock reckoned below nothing (doses went on past the last unit): what
-                // comes in starts from nothing, the doses that had nothing to take are not owed by the new box.
-                if followed && lots.iter().map(|l| l.quantity).sum::<Qty>() < Qty::ZERO {
+                // A medicine's stock reckoned below nothing (doses went on past the last unit): the doses
+                // that had nothing to take and were never marked taken are not owed by the new box.
+                if followed {
+                    let mut forgive = below_forgiven(lots.iter().map(|l| l.quantity).sum::<Qty>(), forgiven);
                     for lot in lots.iter_mut().filter(|l| l.quantity < Qty::ZERO) {
-                        lot.quantity = Qty::ZERO;
+                        let owed = Qty::ZERO - lot.quantity;
+                        let given = if forgive < owed { forgive } else { owed };
+                        lot.quantity = lot.quantity + given;
+                        forgive = forgive - given;
                     }
+                    forgiven = Qty::ZERO;
                 }
                 let id = if !line.item.is_empty() {
                     line.item.clone()
@@ -1627,6 +1688,21 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                 let i = index(&mut lots, &id, || lot_of(&id, when));
                 lots[i].quantity = lots[i].quantity + line.quantity;
             }
+            Kind::Used if followed => {
+                // Taken as below, then: how much of it fell below nothing by the plan alone.
+                match lots.iter().position(|l| !line.item.is_empty() && l.item.id == line.item) {
+                    Some(i) => lots[i].quantity = lots[i].quantity - line.quantity,
+                    None if lots.is_empty() => {
+                        let id = if before_opening { opening.clone() } else { line.id.clone() };
+                        let i = index(&mut lots, &id, || lot_of(&id, when));
+                        lots[i].quantity = lots[i].quantity - line.quantity;
+                    }
+                    None => take(&mut lots, line.quantity, day_of(when).as_deref()),
+                }
+                if line.said != "taken" {
+                    forgiven = forgiven + below_nothing(lots.iter().map(|l| l.quantity).sum::<Qty>(), line.quantity);
+                }
+            }
             Kind::Used => match lots.iter().position(|l| !line.item.is_empty() && l.item.id == line.item) {
                 Some(i) => lots[i].quantity = lots[i].quantity - line.quantity,
                 None if lots.is_empty() => {
@@ -1634,9 +1710,10 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                     let i = index(&mut lots, &id, || lot_of(&id, when));
                     lots[i].quantity = lots[i].quantity - line.quantity;
                 }
-                None => take(&mut lots, line.quantity, day_of(when).filter(|_| followed).as_deref()),
+                None => take(&mut lots, line.quantity, None),
             },
             Kind::Count => {
+                forgiven = Qty::ZERO;
                 let total: Qty = lots.iter().map(|l| l.quantity).sum();
                 let difference = line.quantity - total;
                 if !line.item.is_empty() {

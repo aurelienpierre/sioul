@@ -12297,7 +12297,10 @@ supplies-count-ask = How many are there now?
 supplies-box-started = Box already started
 supplies-box-left = left in it
 supplies-box-missing = missing
-supplies-doses-left = { $doses } doses · until { $day }
+supplies-doses-left = { $doses ->
+    [one] 1 dose · until { $day }
+   *[other] { $doses } doses · until { $day }
+}
 supplies-to-recount = to count again
 supplies-per-take-ask = say what one take uses, in “Per take”
 supplies-box-which = This box is:
@@ -12318,10 +12321,22 @@ supplies-boxes-expired = { $boxes ->
     [one] 1 box past its date
    *[other] { $boxes } boxes past their date
 }
-supplies-doses-only = { $doses } doses
-supplies-doses-paused = { $doses } doses · paused
-supplies-doses-about = about { $doses } doses · until about { $day }
-supplies-doses-about-only = about { $doses } doses
+supplies-doses-only = { $doses ->
+    [one] 1 dose
+   *[other] { $doses } doses
+}
+supplies-doses-paused = { $doses ->
+    [one] 1 dose · paused
+   *[other] { $doses } doses · paused
+}
+supplies-doses-about = { $doses ->
+    [one] about 1 dose · until about { $day }
+   *[other] about { $doses } doses · until about { $day }
+}
+supplies-doses-about-only = { $doses ->
+    [one] about 1 dose
+   *[other] about { $doses } doses
+}
 supplies-lowers-at-marks = goes down at each take marked
 supplies-box-of = { $left } of { $full }
 supplies-box-expires = expires on { $day }

@@ -12791,7 +12791,10 @@ supplies-count-ask = Combien y en a-t-il maintenant ?
 supplies-box-started = Boîte entamée
 supplies-box-left = il reste
 supplies-box-missing = il manque
-supplies-doses-left = { $doses } prises · jusqu’au { $day }
+supplies-doses-left = { $doses ->
+    [one] { $doses } prise · jusqu’au { $day }
+   *[other] { $doses } prises · jusqu’au { $day }
+}
 supplies-to-recount = à recompter
 supplies-per-take-ask = dites ce qu’utilise une prise, dans « Par prise »
 supplies-box-which = Cette boîte est :
@@ -12812,10 +12815,22 @@ supplies-boxes-expired = { $boxes ->
     [one] 1 boîte périmée
    *[other] { $boxes } boîtes périmées
 }
-supplies-doses-only = { $doses } prises
-supplies-doses-paused = { $doses } prises · en pause
-supplies-doses-about = environ { $doses } prises · jusque vers le { $day }
-supplies-doses-about-only = environ { $doses } prises
+supplies-doses-only = { $doses ->
+    [one] { $doses } prise
+   *[other] { $doses } prises
+}
+supplies-doses-paused = { $doses ->
+    [one] { $doses } prise · en pause
+   *[other] { $doses } prises · en pause
+}
+supplies-doses-about = { $doses ->
+    [one] environ { $doses } prise · jusque vers le { $day }
+   *[other] environ { $doses } prises · jusque vers le { $day }
+}
+supplies-doses-about-only = { $doses ->
+    [one] environ { $doses } prise
+   *[other] environ { $doses } prises
+}
 supplies-lowers-at-marks = baisse à chaque prise notée
 supplies-box-of = { $left } sur { $full }
 supplies-box-expires = périme le { $day }

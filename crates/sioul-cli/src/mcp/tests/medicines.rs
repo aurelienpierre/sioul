@@ -310,21 +310,30 @@ fn update_medicine_never_writes_health_toml() {
     let frozen = dose_files();
     let before = bytes_of(&frozen);
     assert!(before[0].is_some(), "the health file is there");
+    let mut made_supply = String::new();
     for (tool, arguments) in [
         ("update_medicine", json!({ "id": "solvanil", "repeat": 30, "needs_prescription": false, "ahead_days": 5, "takes": [{ "time": "09:15", "meal": "meal:0", "when": "with" }], "person_asked": true })),
         ("update_medicine", json!({ "repeat": 30, "person_asked": true })),
         ("update_medicine", json!({ "id": "solvanil", "takes": [{ "time": "09:15", "meal": "" }], "person_asked": true })),
         ("add_supply", json!({ "fields": { "name": "Solvanil 20 mg", "unit": "tablet", "medicine": "solvanil", "per_pack": 30 } })),
-        ("supply_stock", json!({ "supply": "solvanil-20-mg", "kind": "received", "boxes": 2 })),
-        ("supply_stock", json!({ "supply": "solvanil-20-mg", "kind": "received", "left": 4 })),
-        ("supply_stock", json!({ "supply": "solvanil-20-mg", "kind": "count", "boxes": 1, "quantity": 3 })),
-        ("update_supply", json!({ "supply": "solvanil-20-mg", "fields": { "per_take": 2, "medicine": "" } })),
-        ("get_supply", json!({ "supply": "solvanil-20-mg" })),
+        ("supply_stock", json!({ "kind": "received", "boxes": 2 })),
+        ("supply_stock", json!({ "kind": "received", "left": 4 })),
+        ("supply_stock", json!({ "kind": "count", "boxes": 1, "quantity": 3 })),
+        ("update_supply", json!({ "fields": { "per_take": 2, "medicine": "" } })),
+        ("get_supply", json!({})),
         ("supplies", json!({})),
         ("health", json!({})),
     ] {
+        // The supply just made, by the address `add_supply` gave (its id is drawn, not made from its name).
+        let mut arguments = arguments;
+        if tool.contains("supply") && tool != "add_supply" {
+            arguments["supply"] = json!(made_supply);
+        }
         let answer = call(&mut server, tool, arguments.clone());
         assert_ne!(answer["isError"], true, "{tool} {arguments}: {answer}");
+        if tool == "add_supply" {
+            made_supply = answer["structuredContent"]["supply"].as_str().unwrap_or_else(|| panic!("{answer}")).to_string();
+        }
     }
     // An Undo too: it puts the list of boxes back, never a dose file.
     let _ = said_about("Solvanil 20 mg").put_back();
@@ -333,48 +342,143 @@ fn update_medicine_never_writes_health_toml() {
     assert!(kept.contains("[medicine.solvanil]") && kept.contains("repeat = 30"), "the settings are in their own file: {kept}");
 }
 
-/// While the person's own health is closed to agents (Settings ▸ AI agents,
-/// "Your own health"), a medicine's supply is left out of `supplies` and
-/// counted there, refused by its address by every tool as kept, and nothing
-/// of it is written; a supply cannot be made a medicine's; `update_medicine`
-/// is neither listed nor answered. The plain list is given as before.
+/// Boxes that come in one after the other: when one cannot be written, the
+/// answer says how many are in, so that asking again does not record them
+/// twice (review 07, 5).
 #[test]
-fn a_medicine_s_supply_is_left_out_while_own_health_is_closed() {
+fn boxes_recorded_before_a_failure_are_said() {
+    use super::super::filed::{boxes_partly, each_box};
+    use sioul_core::supplies::Qty;
+    let thirty = Qty::whole(30);
+    let mut calls = 0;
+    // Six boxes, the fourth fails before anything of it is written: three are in.
+    let (done, units, failed) = each_box(
+        6,
+        || {
+            calls += 1;
+            if calls == 4 { Err((false, "The disk is full.".to_string())) } else { Ok(()) }
+        },
+        thirty,
+    );
+    assert_eq!((done, units, failed.as_deref(), calls), (3, Qty::whole(90), Some("The disk is full."), 4));
+    // The second is written, then what is said of it refused: two are in.
+    let mut calls = 0;
+    let (done, units, failed) = each_box(
+        6,
+        || {
+            calls += 1;
+            if calls == 2 { Err((true, "No.".to_string())) } else { Ok(()) }
+        },
+        thirty,
+    );
+    assert_eq!((done, units, failed.is_some(), calls), (2, Qty::whole(60), true, 2));
+    // All written.
+    assert_eq!(each_box(2, || Ok(()), thirty), (2, Qty::whole(60), None));
+    let said = boxes_partly(3, 6, "90 tablets", "The disk is full.");
+    assert!(said.starts_with("3 of 6 boxes were recorded (90 tablets)") && said.contains("The disk is full.") && said.contains("3 left to record"), "{said}");
+}
+
+/// `get_supply` on a medicine's boxes gives what came in and what was
+/// counted, never the doses' lines: each says when a dose fell due or was
+/// marked taken, which `health` never gives (review 05, 11).
+#[test]
+fn a_medicine_s_supply_gives_no_dose_s_line() {
+    use sioul_core::healthsupplies::Counts;
+    let _home = home_lock();
+    let _persons = persons_lock();
+    let _back = health_of_its_own(true);
+    let mut server = server();
+    let added = call(&mut server, "add_supply", json!({ "fields": { "name": "Solvanil 20 mg", "unit": "tablet", "medicine": "solvanil", "per_pack": 30 } }));
+    let supply = added["structuredContent"]["supply"].as_str().unwrap_or_else(|| panic!("{added}")).to_string();
+    let id = sioul_core::links::id_of(&supply);
+    // Tied since two days ago, a box received then, as if its doses had been followed since: each dose due since has its line.
+    let root = healthsupplies::default_root();
+    let now = jiff::Zoned::now();
+    let since = now.checked_sub(jiff::Span::new().hours(48)).unwrap();
+    sioul_core::supplies::change(&root, &id, &sioul_core::supplies::Change { medicine: Some("solvanil".into()), medicine_since: Some(since.timestamp().as_second()), ..Default::default() }).unwrap();
+    let tied = sioul_core::supplies::List::load(&root).unwrap().get(&id).unwrap().clone();
+    healthsupplies::receive(&root, "another-device", &tied, &healthsupplies::BoxIn::default(), since.timestamp().as_second()).unwrap();
+    let health = Health::read(&Health::default_path()).unwrap();
+    let due: Vec<String> = health.doses(&since, &now).into_iter().filter(|d| d.medicine == "solvanil").map(|d| d.key).collect();
+    assert!(due.len() >= 3, "twice a day for two days: {due:?}");
+    let marked = now.timestamp().as_second() - 4321;
+    let mut state = sioul_core::health::HealthState::default();
+    state.taken.insert(due[0].clone(), marked);
+    state.not_taken.insert(due[1].clone(), marked + 1);
+    let written = healthsupplies::settle(&root, "another-device", &health, &state, &sioul_core::doses::DoseRecords::default(), Some(Counts::Due), &now).unwrap();
+    assert_eq!(written.len(), due.len(), "one line a dose: {written:?}");
+    let got = call(&mut server, "get_supply", json!({ "supply": supply }));
+    let fields = &got["structuredContent"]["fields"];
+    assert_eq!(fields["stock"].as_i64(), Some(30 - (due.len() as i64 - 1)), "the stock holds the doses, the one said not taken given back: {got}");
+    let moves = fields["moves"].as_array().unwrap_or_else(|| panic!("{got}"));
+    assert_eq!(moves.iter().map(|m| m["kind"].as_str().unwrap_or_default()).collect::<Vec<_>>(), ["received"], "what came in, no dose's line: {got}");
+    let all = got.to_string();
+    assert!(!all.contains(&marked.to_string()) && !all.contains(&(marked + 1).to_string()), "no moment a dose was answered at: {got}");
+    assert!(due.iter().all(|key| !all.contains(key.as_str())) && !all.contains("\"dose\"") && !all.contains("\"said\""), "no dose's key: {got}");
+    // The same after a count through the tool, which answers with the record.
+    let counted = call(&mut server, "supply_stock", json!({ "supply": supply, "kind": "count", "quantity": 20 }));
+    let kinds: Vec<&str> = counted["structuredContent"]["fields"]["moves"].as_array().unwrap().iter().map(|m| m["kind"].as_str().unwrap_or_default()).collect();
+    assert!(kinds.iter().all(|kind| *kind != "used") && kinds.contains(&"count"), "{counted}");
+    assert!(!counted.to_string().contains(&marked.to_string()), "{counted}");
+}
+
+/// While the person's own health is closed to agents (Settings ▸ AI agents,
+/// "Your own health"), a medicine's supply is as one that is not there:
+/// every answer is the same with it and without it (review 05, 12). It is
+/// left out of `supplies` and not counted there, its address is answered as
+/// an address nothing is at, a plain supply of its name gets the id it would
+/// get without it, its code is not said to be taken; nothing of it is
+/// written. A supply cannot be made a medicine's; `update_medicine` is
+/// neither listed nor answered. The plain list is given as before.
+#[test]
+fn a_medicine_s_supply_is_as_not_there_while_own_health_is_closed() {
     let _home = home_lock();
     let _persons = persons_lock();
     let _back = health_of_its_own(false);
     let mut server = server();
-    let kept_before = call(&mut server, "supplies", json!({ "archived": true }))["structuredContent"]["kept_from_agents"].as_u64().unwrap_or_default();
-    // A medicine's box, made as the window makes it.
+    let plain_root = super::session().config.records_root().unwrap();
     let root = healthsupplies::default_root();
-    let shelves = healthsupplies::Shelves::load(super::session().config.records_root().as_deref(), Some(&root)).unwrap();
+    let file = root.join("sioul-supplies.toml");
+    // What an agent can ask, and every answer it gets, the ids made taken out again each time.
+    let asked = |server: &mut super::super::protocol::Server, id: &str| -> Vec<String> {
+        let supply = format!("sioul:supply/{id}");
+        let mut answers = Vec::new();
+        answers.push(call(server, "supplies", json!({ "archived": true })).to_string());
+        for (tool, arguments) in [
+            ("get_supply", json!({ "supply": supply })),
+            ("update_supply", json!({ "supply": supply, "fields": { "per_pack": 30 } })),
+            ("supply_stock", json!({ "supply": supply, "kind": "received", "left": 3 })),
+            ("supply_stock", json!({ "supply": id, "kind": "count", "quantity": 3 })),
+        ] {
+            let refused = call(server, tool, arguments.clone());
+            assert!(refused["isError"] == true && text(&refused).contains("No supply is at") && !refused.to_string().contains("Solvanil"), "{tool} {arguments}: {refused}");
+            answers.push(refused.to_string());
+        }
+        // A plain supply of the medicine's name, then given the medicine's box's code.
+        let plain = call(server, "add_supply", json!({ "fields": { "name": "Solvanil" } }));
+        let plain_id = plain["structuredContent"]["fields"]["id"].as_str().unwrap_or_else(|| panic!("{plain}")).to_string();
+        let coded = call(server, "update_supply", json!({ "supply": plain_id, "fields": { "ean_also": ["3400930000120"] } }));
+        answers.extend([plain_id.clone(), text(&plain), coded["isError"].to_string(), text(&coded)]);
+        let _ = said_about("Solvanil");
+        sioul_core::supplies::take_supply(&plain_root, &plain_id).unwrap();
+        answers
+    };
+    // A medicine's box, made as the window makes it.
+    let shelves = healthsupplies::Shelves::load(Some(&plain_root), Some(&root)).unwrap();
     let health = Health::read(&Health::default_path()).unwrap();
     let id = shelves.add_for(&health.medicines[0], "3400930000120", "tablet", jiff::Timestamp::now().as_second()).unwrap();
-    let file = root.join("sioul-supplies.toml");
+    assert!(id.starts_with("box-") && !id.contains("solvanil"), "its id says nothing of its name: {id}");
     let before = std::fs::read(&file).unwrap();
-    let listed = call(&mut server, "supplies", json!({ "archived": true }));
-    assert!(!listed.to_string().contains("Solvanil") && !listed.to_string().contains(&id), "left out: {listed}");
-    assert_eq!(listed["structuredContent"]["kept_from_agents"].as_u64(), Some(kept_before + 1), "counted: {listed}");
-    let supply = format!("sioul:supply/{id}");
-    for (tool, arguments) in [
-        ("get_supply", json!({ "supply": supply })),
-        ("update_supply", json!({ "supply": supply, "fields": { "per_pack": 30 } })),
-        ("supply_stock", json!({ "supply": supply, "kind": "received", "left": 3 })),
-        ("supply_stock", json!({ "supply": id, "kind": "count", "quantity": 3 })),
-    ] {
-        let refused = call(&mut server, tool, arguments.clone());
-        assert!(refused["isError"] == true && text(&refused).contains("kept from agents") && !refused.to_string().contains("Solvanil"), "{tool} {arguments}: {refused}");
-    }
-    let made = call(&mut server, "add_supply", json!({ "fields": { "name": "Zz medicines closed", "medicine": "meadowmint" } }));
-    assert!(made["isError"] == true && text(&made).contains("Your own health"), "{made}");
-    // Its id stays taken: a plain supply of the same name gets another.
-    let plain = call(&mut server, "add_supply", json!({ "fields": { "name": "Solvanil" } }));
-    let plain_id = plain["structuredContent"]["fields"]["id"].as_str().unwrap_or_else(|| panic!("{plain}")).to_string();
-    assert_ne!(plain_id, id, "ids are unique across both lists");
-    let _ = said_about("Solvanil");
-    sioul_core::supplies::take_supply(&super::session().config.records_root().unwrap(), &plain_id).unwrap();
+    let with = asked(&mut server, &id);
+    assert!(with.iter().all(|answer| !answer.contains(&id) || answer.contains("No supply is at")), "its id is given nowhere: {with:?}");
+    assert!(with.contains(&"solvanil".to_string()) && with.contains(&"false".to_string()), "the plain supply has its name's id, and takes the code: {with:?}");
     assert_eq!(std::fs::read(&file).unwrap(), before, "nothing written in the health list");
     assert!(!root.join("sioul-supplies-moves").exists(), "no movement written");
+    // Without it: the same answers, word for word.
+    sioul_core::supplies::take_supply(&root, &id).unwrap();
+    assert_eq!(asked(&mut server, &id), with);
+    let made = call(&mut server, "add_supply", json!({ "fields": { "name": "Zz medicines closed", "medicine": "meadowmint" } }));
+    assert!(made["isError"] == true && text(&made).contains("Your own health"), "{made}");
     // The medicines' own tool: not listed, refused by its gate, with the person's word too.
     let tools = ask(&mut server, "tools/list", json!({}));
     assert!(!tools["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "update_medicine"), "not listed while closed");
