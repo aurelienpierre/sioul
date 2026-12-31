@@ -1500,6 +1500,8 @@ fn smime_bodies(entity: Vec<u8>, sealing: &crate::smime::own::Sealing, date: i64
     use crate::smime::own;
     use mail_builder::headers::content_type::ContentType;
     use mail_builder::mime::MimePart;
+    // What the CMS holds, as the header names it (RFC 8551 §3.2.2).
+    const KIND: &str = "smime-type";
     let encrypted = !sealing.encrypt_to.is_empty() || !sealing.bcc.is_empty();
     let signed = match &sealing.sign {
         None => None,
@@ -1528,7 +1530,7 @@ fn smime_bodies(entity: Vec<u8>, sealing: &crate::smime::own::Sealing, date: i64
         .chain(sealing.bcc.iter().map(|(_, certificates)| certificates))
         .map(|certificates| {
             let (sealed, kind) = own::encrypt(&content, certificates, sealing.gcm).ok_or("a certificate did not take the message")?;
-            Ok(MimePart::new(ContentType::new("application/pkcs7-mime").attribute("smime-type", kind).attribute("name", "smime.p7m"), sealed).attachment("smime.p7m"))
+            Ok(MimePart::new(ContentType::new("application/pkcs7-mime").attribute(KIND, kind).attribute("name", "smime.p7m"), sealed).attachment("smime.p7m"))
         })
         .collect()
 }
