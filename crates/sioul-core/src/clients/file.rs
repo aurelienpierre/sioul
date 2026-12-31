@@ -111,6 +111,8 @@ fn undoable(path: &str) -> bool {
     use super::address::valid_id;
     let Some(rest) = path.strip_prefix(&format!("{}/", super::record::ROOT)) else { return false };
     match rest.split('/').collect::<Vec<_>>().as_slice() {
+        // The questions of Count kept by a name: every client's, beside them.
+        [_] => path == super::count::QUESTIONS,
         [client, "description.md"] => valid_id(client),
         [client, "notes", note] => valid_id(client) && note.strip_suffix(".md").is_some_and(valid_id),
         [client, "db", kind, row] => valid_id(client) && valid_id(kind) && row.strip_suffix(".toml").is_some_and(valid_id),

@@ -136,11 +136,25 @@ The place **Clients** (`ui-clients`, page 20, the last of the column; its name i
 | `client-row` `{client, kind, id}` or `{client, kind, start}` | a record as its form reads it, or a blank one |
 | `client-note` `{client, id}` | a note, with the generation it was read at |
 | `clients-search` `{words}` | one search over every file, read in memory each time; never an index on the disk |
+| `clients-count-form` | the kinds, fields and choices a question is built from, and the questions kept |
+| `clients-count` `{question}` | `count::Answer` |
+| `clients-count-behind` `{question, key}` | the records behind a line, `key` null for the whole |
 | `clients-templates` | the folders, kinds, fields, and the starts by trade |
 
-**Acts** (`Sioul::client_act(token, act, json)`, on the forms' thread, answered by `thingWritten`): `description`, `note`, `row`, `remove`, `attach`, `move` (an attachment to another folder, `file::move_attachment`), `open`, `save-as`, `archive`, `join` (**Same client as…**: the other found by a part of its name, asked first by both names; the answer is the one kept), `erase-asks`, `erase`, `export`, `tie`, `start`, `template`. A write is offered back by Undo through `file::put_part_back`, which never writes over a later change; a removal waits Undo's seconds (`mail::offer_back_then`), left out of the page meanwhile, so that Undo loses neither the thing nor its ties. A form sends only the fields that were changed; a description and a note go with the generation they were read at (as a text: a number of 64 bits is more than JavaScript holds), and one changed elsewhere meanwhile is refused, what was typed staying in the form. An attachment opens through a copy in clear in the session's folder (`storegate::openable_bytes`), never a program. An export goes into a new folder named by the day alone.
+**Acts** (`Sioul::client_act(token, act, json)`, on the forms' thread, answered by `thingWritten`): `description`, `note`, `row`, `remove`, `attach`, `move` (an attachment to another folder, `file::move_attachment`), `open`, `save-as`, `archive`, `join` (**Same client as…**: the other found by a part of its name, asked first by both names; the answer is the one kept), `erase-asks`, `erase`, `export`, `tie`, `start`, `template`, `question-keep`, `question-forget`, `count-export`. A write is offered back by Undo through `file::put_part_back`, which never writes over a later change; a removal waits Undo's seconds (`mail::offer_back_then`), left out of the page meanwhile, so that Undo loses neither the thing nor its ties. A form sends only the fields that were changed; a description and a note go with the generation they were read at (as a text: a number of 64 bits is more than JavaScript holds), and one changed elsewhere meanwhile is refused, what was typed staying in the form. An attachment opens through a copy in clear in the session's folder (`storegate::openable_bytes`), never a program. An export goes into a new folder named by the day alone.
 
-Not built: counting across the databases, a conflict's other version shown, `kept_years` in the window.
+Not built: a conflict's other version shown, `kept_years` in the window.
+
+## Count
+
+« Compter » (`clients::count`; `qml/ClientsCount.qml`, the Clients page's third tab, there once a kind of record is): a question over every client's records of one kind, archived clients included, built from choices, never typed as a query.
+
+- **The question** (`count::Question`): the kind; the time (ever, this month or year, the last one, from a day to another, by the record's day: a record without a day is in no time asked); conditions that must all hold (`Where`: a choice or a yes or no `is`, a text `holds` words, a number, an amount or a duration `at-least` or `at-most`); the lines (none, a month, a year, a client, a field of a choice, several, a yes or no, a line); the measure (records, clients, or the sum, average, lowest, highest or median of a number, an amount or a duration).
+- **The answer** (`count::answer`): a line per group in its order (days forward, the template's choices, names), the whole over the records themselves: a record with several choices is in several lines and once in the whole. A record that says nothing of what groups is in the line « Non dit »; one that says no number is left out of the measure and counted; one that does not open is counted, never taken for none. **`behind`** lists the records of a line, each a press away.
+- **Read in memory at each question**: no index, no engine, nothing on the disk (its cost on a large base is not measured).
+- **For a spreadsheet** (`count::csv`): the lines and the whole, durations in hours; the clients' names, or a number in place of each, the same along the file. In clear, where the person chose.
+- **Kept by a name** (`count::keep`): `data/clients/questions.toml`, sealed and shared as the clients' files are, a table per question; one of the same name is written over. An older Sioul keeps the file as it is and reads nothing of it.
+- Agents do not reach it.
 
 ## Moving what exists
 

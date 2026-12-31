@@ -1282,7 +1282,7 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
             let place = collection.map(|c| c.place_said(&config, tr())).unwrap_or_else(|| tr().text("collection-here", None));
             let subscription = crate::subscriptions::row(&config, &a.id);
             let synced = collection.map(|c| crate::busytime::synced(c, said, &subscription)).unwrap_or_default();
-            serde_json::json!({
+            let mut row = serde_json::json!({
                 "id": a.id,
                 "name": a.name,
                 "colour": a.colour,
@@ -1300,9 +1300,6 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "in_plan": a.in_plan,
                 // Its events in What comes, unless left out of it (`agendas::Said::what_comes`).
                 "in_what_comes": a.in_what_comes,
-                // It names the people you care for (`agendas::Said::care`), and whether a server holds it.
-                "care": a.care,
-                "care_on_server": a.account != sioul_core::vdir::LOCAL && a.account != sioul_core::vdir::SUBSCRIBED,
                 "whose": a.whose.id(),
                 "person": a.person,
                 // Whose it is as its menu says it (`together::choose_owner`), where that comes from,
@@ -1357,7 +1354,12 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 // A calendar of busy blocks Sioul keeps for your availability (Agenda ⚙ ▸ Your availability), and for which.
                 "mirror": a.mirror,
                 "kept_for": if a.mirror { config.agenda.availabilities.iter().find(|x| x.mirrors.iter().any(|m| format!("{}/{}", m.account, m.calendar) == a.id)).map(|x| x.name.clone()).unwrap_or_default() } else { String::new() },
-            })
+            });
+            // It names the people you care for (`agendas::Said::care`), and whether a server holds it
+            // (apart: the macro above takes no more fields).
+            row["care"] = serde_json::json!(a.care);
+            row["care_on_server"] = serde_json::json!(a.account != sioul_core::vdir::LOCAL && a.account != sioul_core::vdir::SUBSCRIBED);
+            row
         })
         .collect();
     // Children's events (part 3): the kinds, where your stand-ins of each go, the follow-ups.

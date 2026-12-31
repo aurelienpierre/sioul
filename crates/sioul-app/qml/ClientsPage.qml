@@ -26,7 +26,7 @@ Item {
     required property var window
 
     property var shown: ({ state: "open", problem: "", word: "", visits: [], clients: [], archived: [] })
-    // The clients of today and tomorrow ("today"), or every client ("all").
+    // The clients of today and tomorrow ("today"), every client ("all"), or a question over their records ("count").
     property string tab: "today"
     property string query: ""
     // What the search found over every file; null until its answer.
@@ -64,13 +64,15 @@ Item {
     // form is open; made again as it was, held in the keeper's memory (never written).
     readonly property bool keepMade: Object.keys(page.pending).length > 0 || rowDialog.visible || noteDialog.visible || joinDialog.visible || templates.visible || fileView.writing
     function keptState() {
-        return { tab: page.tab, query: page.query, archived: page.archivedShown, open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
+        return { tab: page.tab, query: page.query, question: countView.question, archived: page.archivedShown, open: page.openId, list: listScroll.place(), detail: page.openId !== "" ? detailScroll.place() : 0 }
     }
     function restoreState(state) {
         if (!state)
             return
         page.tab = state.tab || "today"
         page.query = state.query || ""
+        if (state.question)
+            countView.take(state.question)
         page.archivedShown = state.archived === true
         if (state.open) {
             page.open(state.open)
@@ -138,6 +140,8 @@ Item {
             page.fileAsk.again()
         if (page.searching)
             page.searchAsk.again()
+        if (countView.active)
+            countView.reload()
     }
 
     // The words typed, searched a moment after the last letter: every file is read at each search.
@@ -520,7 +524,7 @@ Item {
                     objectName: "clientsTabs"
                     theme: page.theme
                     name: page.called
-                    model: [{ id: "today", text: page.sioul.text("clients-tab-today") }, { id: "all", text: page.sioul.text("clients-tab-all") }]
+                    model: [{ id: "today", text: page.sioul.text("clients-tab-today") }, { id: "all", text: page.sioul.text("clients-tab-all") }].concat(page.shown.counts === true || page.tab === "count" ? [{ id: "count", text: page.sioul.text("clients-tab-count") }] : [])
                     current: page.tab
                     onChosen: id => page.tab = id
                 }
@@ -590,6 +594,19 @@ Item {
 
                             delegate: VisitLine {}
                         }
+                    }
+
+                    // « Compter »: once a kind of record is there.
+                    ClientsCount {
+                        id: countView
+
+                        objectName: "clientsCount"
+                        visible: page.tab === "count"
+                        active: page.tab === "count" && page.visible
+                        Layout.fillWidth: true
+                        page: page
+                        sioul: page.sioul
+                        theme: page.theme
                     }
 
                     // « Tous », and what the words typed were found in.

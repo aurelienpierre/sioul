@@ -35,6 +35,8 @@ Item {
         property var calls: []
         property string word: ""
         property string refuses: ""
+        property bool counts: true
+        property var kept: []
         property bool used: true
         property string status: ""
 
@@ -42,7 +44,7 @@ Item {
             return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", tomorrow: false, row: "" }, more)
         }
         function page() {
-            return { state: "open", problem: "", word: mock.word, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }
+            return { state: "open", problem: "", word: mock.word, counts: mock.counts, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }
         }
         function file(id) {
             const blank = { id: id, uri: "sioul:client/" + id, name: id === "c-1" ? "Marie Exemple" : "Paul Exemple", archived: false, line: "Client since March 2025", cards: [{ uid: "u", name: "Marie Exemple", line: "marie@example.org", key: "card" }], billing: ["Marie Exemple", "1 rue Exemple"], session: null, session_kind: "treatment", session_name: "Treatment", tied: [{ title: "Invoice 12", detail: "", date: "3 November", when: 5, kind: "invoice", uri: "sioul:invoice/12", key: "12" }], used: false, elsewhere: false, description: "", description_generation: "", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [] }], history: [], damaged: 0 }
@@ -65,6 +67,12 @@ Item {
                 return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: "", generation: "7" }
             if (kind === "clients-search")
                 return { words: asked.words, found: asked.words === "nothing" ? [] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
+            if (kind === "clients-count-form")
+                return { kinds: [{ id: "treatment", name: "Treatment", fields: [{ id: "price", name: "Price", type: "amount", unit: "€", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", choices: [{ id: "dry", name: "Dry" }, { id: "calm", name: "Calm" }] }, { id: "photo", name: "Photo", type: "attachment", unit: "", choices: [] }] }, { id: "visit", name: "Visit", fields: [] }], kept: mock.kept, problem: "" }
+            if (kind === "clients-count")
+                return { lines: asked.question.by === "month" ? [{ key: "2026-11", name: "November 2026", words: "1", part: 0.5 }, { key: "2026-12", name: "December 2026", words: "2", part: 1 }] : [], total: "3", records: 3, unsaid: asked.question.measure === "sum" ? 1 : 0, damaged: 0, problem: "" }
+            if (kind === "clients-count-behind")
+                return { rows: [{ client: "c-1", name: "Marie Exemple", kind: "treatment", id: "r-1", line: "3 November · " + asked.key }], problem: "" }
             if (kind === "clients-templates")
                 return { folders: [{ id: "consents", name: "Consents", parent: "", removed: false }], kinds: [{ id: "treatment", name: "Treatment", removed: false, appointments: true, fields: [{ id: "services", name: "Services", type: "line", type_words: "A line", removed: false, choices: [] }] }], starts: [{ id: "beauty", name: "Beauty care", about: "Treatments and consents" }], types: [{ id: "line", name: "A line" }, { id: "choice", name: "One choice" }] }
             return {}
@@ -144,6 +152,8 @@ Item {
             mock.word = ""
             mock.refuses = ""
             mock.used = true
+            mock.counts = true
+            mock.kept = []
             shell.opened = []
             shell.billed = []
             shell.compact = false
@@ -226,6 +236,80 @@ Item {
             compare(all(fields()[0], "clientFieldLine")[0].text, "Peeling")
             page.search("nothing")
             one(page, "clientsNoneFound")
+        }
+
+        // « Compter »: a question built from choices, its lines, the records behind one, kept by a name.
+        function choose(box, words) {
+            const at = box.model.indexOf(words)
+            verify(at >= 0, words + " among " + box.model.join(" / "))
+            box.currentIndex = at
+            box.activated(at)
+        }
+        function test_a_question_is_built_answered_and_kept() {
+            const page = made()
+            page.tab = "count"
+            const count = one(page, "clientsCount")
+            compare(one(page, "countWhole").words, "3")
+            compare(all(page, "countLine").length, 0)
+            choose(one(page, "countBy"), "clients-count-month")
+            tryVerify(() => all(page, "countLine").length === 2, 2000, "a line for each month")
+            compare(all(page, "countLine")[1].words, "2")
+            choose(one(page, "countWhat"), "Price: clients-count-sum")
+            compare(count.question.of, "price")
+            one(page, "countUnsaid")
+            verify(one(page, "countWhat").model.length === 7, "records, clients, and five of the one amount")
+            tap(one(page, "countWhereAdd"))
+            compare(count.question.where.length, 1)
+            compare(count.question.where[0].op, "at-least")
+            const typed = one(page, "countTyped")
+            typed.text = "50"
+            typed.editingFinished()
+            compare(count.question.where[0].value, "50")
+            choose(one(page, "countField"), "Skin")
+            compare(JSON.stringify(count.question.where[0]), JSON.stringify({ field: "skin", op: "is", value: "dry" }))
+            choose(one(page, "countValue"), "Calm")
+            compare(count.question.where[0].value, "calm")
+            tap(all(page, "countLine")[0])
+            const behind = one(page, "countBehind")
+            verify(behind.Accessible.name.indexOf("2026-11") >= 0, "of the line pressed")
+            tap(behind)
+            fields()
+            pressed("dialogCancel")
+            const name = one(page, "countName")
+            name.text = "Calm by month"
+            tap(one(page, "countKeep"))
+            const kept = mock.calls[mock.calls.length - 1]
+            compare(kept.act, "question-keep")
+            compare(kept.args.question.by, "month")
+        }
+        function test_a_kept_question_is_asked_again_and_let_go() {
+            mock.kept = [{ id: "q-1", name: "By month", question: { kind: "treatment", by: "month" } }]
+            const page = made()
+            page.tab = "count"
+            compare(all(page, "countForget").length, 0)
+            tap(one(page, "countKeptOne"))
+            compare(one(page, "clientsCount").question.by, "month")
+            tap(one(page, "countForget"))
+            compare(mock.calls[0].act, "question-forget")
+            compare(mock.calls[0].args.id, "q-1")
+        }
+        function test_nothing_to_count_shows_no_tab() {
+            mock.counts = false
+            const page = made()
+            compare(one(page, "clientsTabs").model.length, 2)
+            mock.counts = true
+            page.reload()
+            tryVerify(() => one(page, "clientsTabs").model.length === 3, 2000)
+        }
+        function test_another_kind_lets_go_of_the_fields_named() {
+            const page = made()
+            page.tab = "count"
+            const count = one(page, "clientsCount")
+            tryVerify(() => count.question.kind === "treatment", 2000)
+            choose(one(page, "countWhat"), "Price: clients-count-average")
+            choose(one(page, "countOver"), "Visit")
+            compare(count.question.measure, "")
+            compare(count.question.of, "")
         }
 
         function test_a_client_with_nothing_kept_has_one_inviting_line() {

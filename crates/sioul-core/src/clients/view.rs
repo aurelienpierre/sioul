@@ -256,7 +256,7 @@ impl Base<'_> {
 }
 
 /// A day, and a time when one is written: "2026-11-03T14:00:00+01:00", "2026-11-03".
-fn day_and_time(when: &str, zone: &TimeZone) -> (Option<Date>, String) {
+pub(super) fn day_and_time(when: &str, zone: &TimeZone) -> (Option<Date>, String) {
     if let Ok(at) = when.trim().parse::<jiff::Timestamp>() {
         let at = at.to_zoned(zone.clone());
         return (Some(at.date()), at.strftime("%H:%M").to_string());
@@ -403,7 +403,7 @@ pub fn search(base: &Base, words: &str) -> Result<Search, Error> {
 }
 
 /// A field's value in words; "" for none.
-fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDef>, files: &BTreeMap<String, String>) -> String {
+pub(super) fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDef>, files: &BTreeMap<String, String>) -> String {
     use file::Value;
     let choice = |id: &String| def.and_then(|d| d.choice.get(id)).map_or(id.clone(), |c| c.name.clone());
     match value {
@@ -424,7 +424,7 @@ fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDef>, files: 
 /// A row's line: its kind's words with the fields in their place
 /// ("{services} · {price}"), else the fields shown; empty parts leave no
 /// separator behind.
-fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> String {
+pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> String {
     let Some(def) = def else { return String::new() };
     let one = |id: &str| value_words(base, &row.value(Some(def), id), def.field.get(id), files).lines().next().unwrap_or_default().trim().to_string();
     if !def.line.trim().is_empty() {

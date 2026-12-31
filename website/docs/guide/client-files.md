@@ -43,6 +43,19 @@ When another device changed the same thing while you were writing, Sioul says so
 - **Export for them…**, on a computer: their whole file, readable without Sioul, in a new folder where you choose. This is what you give someone who asks for what you keep about them. The copy is not sealed.
 - **Erase…** says what goes and what stays, then asks. Their file goes for good, on your other devices too at their next exchange. The invoices you issued stay, as the law asks.
 
+## Count {#count}
+
+**Count**, beside **All**, answers a question about every client's records: how many sessions this year, how much each month, which treatment comes back most. It is there once you have a kind of record, and its answer follows each of your choices:
+
+- **Count**: records, clients, or a figure of yours (a price, a duration): its sum, average, lowest, highest or median.
+- **When**: since the beginning, this month or year, the last one, or from a day to another.
+- **For each**: a month, a year, a client, or one of your fields. Each line has its figure; press it to see the records behind it, and open one.
+- **Only those where…**: a choice, a word, at least or at most a figure. Several of them must all be true.
+
+A record with no figure where you ask for one is not counted, and Sioul says how many there are. **Keep this question…** gives it a name, and it comes back with one press, on your other devices too. **Export for a spreadsheet…**, on a computer, writes the lines in a file; for a line per client, **Without your clients' names** puts a number in place of each. That file is not sealed.
+
+A figure about your patients or your clients is for you. Publishing it, or using it for research, has rules of its own where you work.
+
 ## Folders and records {#folders-and-records}
 
 **Folders and records…**, on a client's page, says what every file offers. **Start from a trade** gives a first set (beauty care, a care practice, consulting, a craft), which is then yours to change:
@@ -54,5 +67,4 @@ Rename anything at any time. Removing a field, a kind or a folder hides it from 
 
 ## Not there yet {#not-there-yet}
 
-- Counting across your clients' records (how many treatments this year, by whom).
 - Taking a photo straight into a file.

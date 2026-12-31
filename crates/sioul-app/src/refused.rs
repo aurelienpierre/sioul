@@ -14,7 +14,7 @@
 use crate::backend::{QtThread, Shared, json, load_config, say, tell, tr};
 use sioul_core::agendamoves::{self, Held};
 use sioul_core::config::Config;
-use sioul_core::refused::{self, Cause, Entry, Place, Tried, Way};
+use sioul_core::refused::{self, Entry, Place, Tried, Way};
 use sioul_core::vdir::{self, Collection, Kind};
 use sioul_sync::unsent::{self, Refused};
 use std::path::PathBuf;

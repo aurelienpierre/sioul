@@ -1580,8 +1580,9 @@ sioul-sync/src/hours.rs	save	1	crate::files::write(Self::path(state), text)
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(path, &temporary, text)
 sioul-sync/src/bound.rs	save	1	crate::files::write_whole(&mark, &mark.with_extension("new")
 
-# sioul-app/src/clientsview.rs: a client's file exported in clear, or one attachment saved elsewhere, on the person's ask, where they chose: no item.
+# sioul-app/src/clientsview.rs: a client's file exported in clear, one attachment saved elsewhere, or a count's figures, on the person's ask, where they chose: no item.
 sioul-app/src/clientsview.rs	save_as	1	sioul_core::filelock::replace(path, &bytes)
+sioul-app/src/clientsview.rs	export_count	1	sioul_core::filelock::replace(path, &bytes)
 sioul-app/src/clientsview.rs	export	1	crate::files::write(&to, bytes)
 
 # sioul-core/src/mailsign/mod.rs: a signature's picture, by its content's name, kept or let go (data/signatures): no item.

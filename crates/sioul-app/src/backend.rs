@@ -4347,7 +4347,9 @@ pub mod qobject {
         /// The Clients page's (`clientsview`): "clients-view" (its lists), "client-file" (one
         /// client's page: {id}), "client-row" and "client-note" (a record or a note as its form
         /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
-        /// folders and records every file offers).
+        /// folders and records every file offers), "clients-count-form" (what « Compter » is built
+        /// from), "clients-count" (a question answered: {question}), "clients-count-behind" (the
+        /// records behind a line of it: {question, key}).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -13867,6 +13869,15 @@ impl qobject::Sioul {
             "clients-search" => {
                 let (asked, shared) = (json.clone(), self.shared());
                 Arc::new(move || crate::clientsview::found(&shared, &asked))
+            }
+            "clients-count-form" => Arc::new(crate::clientsview::count_form),
+            "clients-count" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::counted(&shared, &asked))
+            }
+            "clients-count-behind" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::counted_behind(&shared, &asked))
             }
             "clients-templates" => Arc::new(crate::clientsview::templates),
             "papers-view" => {

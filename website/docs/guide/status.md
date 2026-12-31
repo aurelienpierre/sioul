@@ -97,6 +97,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A code by mail at night** makes a sound only when its sender is proven and you already deal with them; the others wait on the Porch ([The Porch](porch.md#codes-and-links-come-at-once)). Tried with stand-ins only.
 - **An agenda, a task list or an address book on this device only**: chosen when it is made, it stays on that device, and the sharing never takes it to the others ([Agenda](agenda.md#agendas-on-their-servers)). Tried with stand-ins only.
 - **It names the people I care for**, a switch on an agenda for a care practice's appointments: outside Sioul's window they are "An appointment" and its time, and neither AI agents nor rules read them ([Several agendas](agenda.md#several-agendas)). Tried with stand-ins only.
+- **Count**, in Clients: figures over every client's records, by month, by client or by choice, kept by a name or written for a spreadsheet ([Count](client-files.md#count)). Tried with stand-ins only.
 - **Archive a client by itself**, in Clients ▸ ⚙: the clients you have not seen for the years you choose leave the list, their files kept ([Clients and their files](client-files.md#the-page)). Tried with stand-ins only.
 - **AI agents** can no longer change the folder where scans arrive, and read of a file attached to a letter its name, never where it is on the disk ([Using an AI agent](ai-agent.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.

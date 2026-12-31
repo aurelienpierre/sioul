@@ -15,7 +15,7 @@ use sioul_core::clients::address::Address;
 use sioul_core::clients::door::{Door, Opening};
 use sioul_core::clients::ties::{Index, Said, Sources};
 use sioul_core::clients::view::{self, Base};
-use sioul_core::clients::{self, Clients, ClientRecord, Error, file, keep, record, template, ties};
+use sioul_core::clients::{self, Clients, ClientRecord, Error, count, file, keep, record, template, ties};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ fn profile_rows(shared: &Shared, listed: &[ClientRecord]) -> Vec<Value> {
 /// device: the billing profiles alone) or "wait" (its store not open yet).
 pub(crate) fn view(shared: &Shared) -> String {
     let config = load_config();
-    let mut out = json!({ "state": "open", "problem": "", "word": config.clients.word.trim(), "visits": [], "clients": [], "archived": [] });
+    let mut out = json!({ "state": "open", "problem": "", "word": config.clients.word.trim(), "visits": [], "clients": [], "archived": [], "counts": config.clients.kind.values().any(|k| k.archived == 0) });
     match clients::door::opening() {
         Opening::Open(door) => match with_base(shared, door.as_ref(), |base, _, occurrences| Ok((view::page(base, occurrences), profile_rows(shared, base.clients)))) {
             Ok((page, rows)) => {
@@ -187,6 +187,63 @@ pub(crate) fn found(shared: &Shared, asked: &str) -> String {
     }
 }
 
+/// What « Compter » is built from (`ask("clients-count-form")`): the kinds of
+/// record, their fields and choices, and the questions kept by a name.
+pub(crate) fn count_form() -> String {
+    let settings = load_config().clients;
+    let kinds: Vec<Value> = settings
+        .kinds()
+        .into_iter()
+        .filter(|(_, k)| k.archived == 0)
+        .map(|(id, k)| {
+            let mut fields: Vec<_> = k.field.iter().filter(|(_, f)| f.removed == 0).collect();
+            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
+            let fields: Vec<Value> = fields
+                .into_iter()
+                .map(|(id, f)| {
+                    let mut choices: Vec<_> = f.choice.iter().collect();
+                    choices.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
+                    let unit = if f.kind == template::FieldType::Duration { "min" } else { f.unit.as_str() };
+                    json!({ "id": id, "name": f.name, "type": f.kind.id(), "unit": unit, "choices": choices.into_iter().map(|(id, c)| json!({ "id": id, "name": c.name })).collect::<Vec<_>>() })
+                })
+                .collect();
+            json!({ "id": id, "name": k.name, "fields": fields })
+        })
+        .collect();
+    let (kept, problem) = match door().and_then(|door| count::kept(door.as_ref()).map_err(|e| words(&e))) {
+        Ok(kept) => (kept, String::new()),
+        Err(e) => (Vec::new(), e),
+    };
+    json!({ "kinds": kinds, "kept": kept, "problem": problem }).to_string()
+}
+
+fn question(asked: &Value) -> Result<count::Question, String> {
+    serde_json::from_value(asked["question"].clone()).map_err(|_| words(&Error::Refused("question")))
+}
+
+/// A question answered, by {question} (`ask("clients-count")`): `count::Answer`, or `{problem}`.
+pub(crate) fn counted(shared: &Shared, asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    match question(&asked).and_then(|q| with_base(shared, door()?.as_ref(), |base, _, _| count::answer(base, &q))) {
+        Ok(answer) => {
+            let mut out = json!(answer);
+            out["problem"] = json!("");
+            out.to_string()
+        }
+        Err(e) => json!({ "problem": e, "lines": [], "total": "", "records": 0, "unsaid": 0, "damaged": 0 }).to_string(),
+    }
+}
+
+/// The records behind a line of an answer, by {question, key}, `key` null for
+/// the whole (`ask("clients-count-behind")`).
+pub(crate) fn counted_behind(shared: &Shared, asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    match question(&asked).and_then(|q| with_base(shared, door()?.as_ref(), |base, _, _| count::behind(base, &q, asked["key"].as_str()))) {
+        Ok(rows) => json!({ "rows": rows, "problem": "" }).to_string(),
+        Err(e) => json!({ "rows": [], "problem": e }).to_string(),
+    }
+}
+
 /// The templates as « Dossiers et fiches… » shows them (`ask("clients-templates")`):
 /// the folders, the kinds and their fields, the starts by trade, the types a field can be.
 pub(crate) fn templates() -> String {
@@ -239,6 +296,9 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "open" => open(&asked),
         "save-as" => save_as(&asked),
         "archive" => archive(qt, shared, &asked),
+        "question-keep" => keep_question(qt, shared, &asked),
+        "question-forget" => forget_question(qt, shared, &asked),
+        "count-export" => export_count(shared, &asked),
         "erase-asks" => erase_asks(shared, &asked),
         "erase" => erase(shared, &asked),
         "export" => export(shared, &asked),
@@ -508,6 +568,41 @@ fn archive(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
         }
     });
     Ok((id, Value::Null))
+}
+
+/// A question of « Compter » kept by its name, with « Annuler ».
+fn keep_question(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let q = question(asked)?;
+    let name = text(asked, "name");
+    let before = file::part_text(door.as_ref(), count::QUESTIONS).map_err(|e| words(&e))?;
+    let id = count::keep(door.as_ref(), &name, &q).map_err(|e| words(&e))?;
+    write_part(qt, shared, count::QUESTIONS, before, tr().text("clients-said-question", None), |_| {})?;
+    Ok((id, Value::Null))
+}
+
+fn forget_question(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let id = text(asked, "id");
+    let before = file::part_text(door.as_ref(), count::QUESTIONS).map_err(|e| words(&e))?;
+    if !count::forget(door.as_ref(), &id).map_err(|e| words(&e))? {
+        return Err(words(&Error::NotFound));
+    }
+    write_part(qt, shared, count::QUESTIONS, before, tr().text("clients-said-question-gone", None), |_| {})?;
+    Ok((id, Value::Null))
+}
+
+/// An answer in a file for a spreadsheet, where the person chose: {question, names, to}.
+fn export_count(shared: &Shared, asked: &Value) -> Made {
+    let q = question(asked)?;
+    let door = door()?;
+    let names = asked["names"].as_bool().unwrap_or(true);
+    let file = with_base(shared, door.as_ref(), |base, _, _| count::csv(base, &q, names))?;
+    // Its mark first, so that a spreadsheet reads the accents as they are.
+    let bytes = [&b"\xEF\xBB\xBF"[..], file.as_bytes()].concat();
+    let name = format!("{}.csv", say("clients-count-file", &[("day", today().to_string())]));
+    let saved = crate::chosen::save(&text(asked, "to"), &name, &bytes, |path| sioul_core::filelock::replace(path, &bytes).map_err(|e| e.to_string()))?;
+    Ok((String::new(), json!({ "said": saved })))
 }
 
 /// What erasing says before it is confirmed: what goes and when, what stays
