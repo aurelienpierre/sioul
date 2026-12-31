@@ -375,6 +375,9 @@ pub struct Entry {
     pub attrs: BTreeMap<String, String>,
     /// Its current copy was found damaged.
     pub damaged: bool,
+    /// Written while its current copy was damaged: the generation of the earlier
+    /// version it was read as (`u64::MAX`: none), until `Store::settle_over`; 0: no.
+    pub over: u64,
 }
 
 /// An earlier version of a file.

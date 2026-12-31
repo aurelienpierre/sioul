@@ -140,6 +140,7 @@ Line 0 holds what piece 0 of a blob holds. The file's text is its lines 1, 2, 3â
 | `k` | 1 for a file of lines (role 4), else nothing |
 | `tw`, `th`, `tz` | a second copy exists (copy 1), its hash and size |
 | `rm` | removed: it is no longer a file, its earlier versions alone are kept |
+| `b` | the generation of the earlier version the file was read as when this content was written over a damaged current copy; the largest number when none opened; left out otherwise. The sharing takes it off once it has asked the other devices for what that version lacked. A Sioul that does not know it ignores it |
 | `v` | the earlier versions, the newest first, each with `g`, `s`, `z`, `h`, `t`, `o` |
 | `a` | attributes (a message's flags) |
 | `d` | generations found damaged |

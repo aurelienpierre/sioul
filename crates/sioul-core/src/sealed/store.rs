@@ -887,6 +887,7 @@ impl Store {
             versions: rec.v.len(),
             attrs: rec.a.clone(),
             damaged: rec.d.contains(&rec.g),
+            over: rec.b,
         }
     }
 
@@ -1119,10 +1120,10 @@ impl Store {
             }
             versions.extend(old.v.iter().filter(|v| !old.d.contains(&v.g)).cloned());
             after.aside.extend(old.v.iter().filter(|v| old.d.contains(&v.g)).map(|v| (v.g, 0)));
-            for beyond in versions.split_off(n.min(versions.len())) {
-                after.gone.push(self.blob_place(path, Role::File, beyond.g, 0));
-            }
-            rec.v = versions;
+            rec.b = old.over();
+            let (kept, beyond) = rec.keep(versions, n);
+            after.gone.extend(beyond.iter().map(|v| self.blob_place(path, Role::File, v.g, 0)));
+            rec.v = kept;
         }
         (rec, after)
     }
@@ -1149,10 +1150,13 @@ impl Store {
         let target = self.aside_place(path, Role::File, generation, copy);
         if let Some(dir) = target.parent()
             && disk::private_dir(dir).is_ok()
-            && disk::rename_over(&place, &target).is_ok()
         {
-            // Its time set aside, which `collect` counts its 30 days from.
-            let _ = std::fs::File::options().append(true).open(&target).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            // Its time first, which its 30 days are counted from: moved with the
+            // time it was written, a sweep meanwhile could take it at once.
+            let _ = std::fs::File::options().append(true).open(&place).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            #[cfg(test)]
+            ASIDE_MOVED.with(|seen| seen.set(std::fs::metadata(&place).and_then(|m| m.modified()).ok()));
+            let _ = disk::rename_over(&place, &target);
         }
     }
 
@@ -1373,6 +1377,22 @@ impl Store {
         Ok(out)
     }
 
+    /// How many files read as an earlier version of themselves, their current
+    /// copy found damaged and no second one there (`Entry::damaged`): what the
+    /// check mends. From the lists alone: a damage nothing read yet is not in them.
+    pub fn behind(&self) -> Result<usize, Error> {
+        let mut count = 0;
+        for root in Root::ALL {
+            let root = LogicalPath::new(root.name())?;
+            let mut folders: BTreeSet<LogicalPath> = self.folders(&root)?.into_iter().collect();
+            folders.insert(root);
+            for folder in folders {
+                count += self.folder_now(&folder)?.entries.values().filter(|rec| !rec.rm && !rec.tw && rec.d.contains(&rec.g) && rec.v.iter().any(|v| !rec.d.contains(&v.g))).count();
+            }
+        }
+        Ok(count)
+    }
+
     pub fn read_version(&self, path: &LogicalPath, generation: u64) -> Result<Opened, Error> {
         Store::file_path(path)?;
         let (_held, state) = self.read_folder(&path.folder())?;
@@ -1424,6 +1444,18 @@ impl Store {
         let version = rec.v.iter().find(|v| v.g == generation).cloned().ok_or(Error::Absent)?;
         let how = How { only_here: rec.tw, expect: Expect::Any, unversioned: rec.nv, uncompressed: rec.nc };
         self.write_locked(path, state, &mut &bytes[..], bytes.len() as u64, how, Some(&version))
+    }
+
+    /// The mark of a file written while its current copy was damaged (`Entry::over`)
+    /// taken off, once the sharing has asked for what it lacked: only when it is
+    /// still `mark`. The file, its generation and its stamp stay.
+    pub fn settle_over(&self, path: &LogicalPath, mark: u64) -> Result<(), Error> {
+        Store::file_path(path)?;
+        let folder = path.folder();
+        let (_profile, _held, mut state) = self.change_folder(&folder)?;
+        let Some(mut rec) = state.entries.get(path.file_name()).cloned().filter(|rec| !rec.rm && rec.b == mark && mark != 0) else { return Ok(()) };
+        rec.b = 0;
+        self.record(&folder, &mut state, Op::P(path.file_name().to_string(), rec))
     }
 
     /// The twin goes: the caller knows that generation has travelled.
@@ -2000,8 +2032,8 @@ impl Store {
                 versions.push(old.as_version());
             }
             versions.extend(old.v.iter().filter(|v| !old.d.contains(&v.g)).cloned());
-            versions.truncate(keep);
-            rec.v = versions;
+            rec.b = old.over();
+            rec.v = rec.keep(versions, keep).0;
         }
         self.record(folder, state, Op::P(name.to_string(), rec))?;
         Ok(true)
@@ -2108,7 +2140,7 @@ impl Store {
                     let keep = if rec.nv { 0 } else { n };
                     // A file's last good copy stays: the newest version not damaged, while its current copy is.
                     let protect = (!rec.rm && rec.d.contains(&rec.g)).then(|| rec.v.iter().find(|v| !rec.d.contains(&v.g)).map(|v| v.g)).flatten();
-                    let (kept, beyond): (Vec<(usize, Ver)>, Vec<(usize, Ver)>) = rec.v.iter().cloned().enumerate().partition(|(i, v)| *i < keep || Some(v.g) == protect);
+                    let (kept, beyond): (Vec<(usize, Ver)>, Vec<(usize, Ver)>) = rec.v.iter().cloned().enumerate().partition(|(i, v)| *i < keep || Some(v.g) == protect || v.g == rec.b);
                     if beyond.is_empty() {
                         continue;
                     }
@@ -2187,7 +2219,7 @@ impl Store {
                     let protect = (!rec.rm && rec.d.contains(&rec.g)).then(|| rec.v.iter().find(|v| !rec.d.contains(&v.g)).map(|v| v.g)).flatten();
                     for v in &rec.v {
                         total += v.z;
-                        if Some(v.g) != protect {
+                        if Some(v.g) != protect && v.g != rec.b {
                             candidates.push((v.t, folder_name.clone(), name.clone(), v.g, v.z));
                         }
                     }
@@ -2280,4 +2312,6 @@ fn sweep_old(dir: &std::path::Path, now: i64, age: i64, temporaries: bool) -> us
 thread_local! {
     /// Tests only: the folders of a root's list `Store::folders` looked at, on this thread.
     pub(crate) static FOLDERS_LOOKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Tests only: the time of the damaged copy last set aside by a write, as it was moved.
+    pub(crate) static ASIDE_MOVED: std::cell::Cell<Option<std::time::SystemTime>> = const { std::cell::Cell::new(None) };
 }

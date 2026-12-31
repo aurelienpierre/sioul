@@ -571,8 +571,9 @@ pub(crate) fn before_exchange(hours: &crate::hours::Hours) {
     let now = jiff::Timestamp::now().as_millisecond();
     let due = TRIMMED.lock().map(|mut last| a_day_since(&mut last, now)).unwrap_or(false);
     if due {
-        let done = rules::adopt_older_seen(&root, &here, now).and_then(|()| rules::trim_own(&root, &here, now)).and_then(|_| rules::trim_others(&root, &here, now));
-        if let Err(e) = done {
+        // An older seen file that does not read stays where it is, and holds back no trim.
+        let done = rules::trim_own(&root, &here, now).and_then(|_| rules::trim_others(&root, &here, now)).map(drop);
+        for e in [rules::adopt_older_seen(&root, &here, now), done].into_iter().filter_map(Result::err) {
             eprintln!("sioul: calls: {e}");
         }
     }

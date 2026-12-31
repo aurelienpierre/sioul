@@ -40,8 +40,8 @@ msgstr "Une ligne pour l’effort dehors n’apparaît que quand quelque chose e
 
 #. item
 #: docs/guide/weather.md:12
-msgid "The air is said in a word, from \"Air: good\" to \"Air: extremely poor\". The status line says it whenever it is moderate or worse; good or fair, only where there is room."
-msgstr "L’air se dit en un mot, de « Air : bon » à « Air : extrêmement mauvais ». La ligne d’état le dit dès qu’il est dégradé ou pire ; bon ou moyen, seulement là où il y a la place."
+msgid "The air is said in a word, from \"Air: good\" to \"Air: extremely poor\". The status line says the air now, or the worse air to come with its hour, \"Air: moderate from 12:00\"; good or fair air shows only where there is room."
+msgstr "L’air se dit en un mot, de « Air : bon » à « Air : extrêmement mauvais ». La ligne d’état dit l’air de maintenant, ou l’air pire à venir avec son heure, « Air : dégradé dès 12:00 » ; un air bon ou moyen, seulement là où il y a la place."
 
 #. item
 #: docs/guide/weather.md:13
@@ -90,8 +90,8 @@ msgstr "**Changer de lieu**."
 
 #. paragraph
 #: docs/guide/weather.md:27
-msgid "The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round."
-msgstr "La prévision est redemandée quand elle a une demi-heure, tant que Sioul tourne ; l’air, les pollens et les poussières avec elle, dans le même passage."
+msgid "The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round. After some hours without a network, the pop-up says when it was fetched; after a day, the status line no longer says its wind."
+msgstr "La prévision est redemandée quand elle a une demi-heure, tant que Sioul tourne ; l’air, les pollens et les poussières avec elle, dans le même passage. Après quelques heures sans réseau, le panneau dit quand elle a été reçue ; après un jour, la ligne d’état ne dit plus son vent."
 
 #. heading
 #: docs/guide/weather.md:29
@@ -115,8 +115,8 @@ msgstr "**Les rafales** ne sont dites que quand elles comptent : à partir de 
 
 #. item
 #: docs/guide/weather.md:35
-msgid "**Over a part of a day**, the lowest and highest speeds, and the direction the wind keeps; \"changing direction\" when it turns by a quarter or more."
-msgstr "**Sur un moment de la journée**, la vitesse la plus basse et la plus haute, et la direction que le vent garde ; « de direction changeante » quand il tourne d’un quart de tour ou plus."
+msgid "**Over a part of a day**, the lowest and highest speeds, and the direction the wind keeps; \"changing direction\" when one of its hours comes from an eighth of a turn or more away from it."
+msgstr "**Sur un moment de la journée**, la vitesse la plus basse et la plus haute, et la direction que le vent garde ; « de direction changeante » quand, à l’une de ses heures, il vient d’un huitième de tour ou plus à côté."
 
 #. item
 #: docs/guide/weather.md:36
@@ -224,8 +224,8 @@ msgstr "Air : extrêmement mauvais"
 
 #. paragraph
 #: docs/guide/weather.md:53
-msgid "From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the worst of the hour under way and the next four, always from moderate on, and good or fair air only where it has room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it; on the narrowest ones it is in the pop-up and on the phone's card."
-msgstr "À partir de « dégradé », le mot est coloré, d’une teinte plus chaude à partir de « mauvais » : la couleur n’est qu’une aide, le mot dit tout. La ligne d’état dit le pire de l’heure en cours et des quatre suivantes, toujours à partir de « dégradé », et un air bon ou moyen seulement là où elle a la place. Sur la ligne d’un téléphone, un air dégradé ou pire passe sous la température quand il ne tient pas à côté ; sur les plus étroites, il est dans le panneau et sur la carte du téléphone."
+msgid "From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the air of the hour under way; when one of the next four hours is worse, and moderate or more, it says that one with its hour, \"Air: moderate from 12:00\". Good or fair air shows only where there is room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it; on the narrowest ones it is in the pop-up and on the phone's card."
+msgstr "À partir de « dégradé », le mot est coloré, d’une teinte plus chaude à partir de « mauvais » : la couleur n’est qu’une aide, le mot dit tout. La ligne d’état dit l’air de l’heure en cours ; quand l’une des quatre heures suivantes est pire, et dégradée ou plus, elle dit celle-là avec son heure, « Air : dégradé dès 12:00 ». Un air bon ou moyen ne se dit que là où il y a la place. Sur la ligne d’un téléphone, un air dégradé ou pire passe sous la température quand il ne tient pas à côté ; sur les plus étroites, il est dans le panneau et sur la carte du téléphone."
 
 #. heading
 #: docs/guide/weather.md:55
@@ -287,8 +287,8 @@ msgstr "45 µg/m³"
 
 #. paragraph
 #: docs/guide/weather.md:65
-msgid "\"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon.\" It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone."
-msgstr "« Effort dehors : air dégradé dès 15:00, pollens de graminées élevés cet après-midi. » Elle dit ce qui est élevé et quand, rien de plus : vous savez ce qu’un effort dehors vous coûte, et quand le déplacer. Les pollens ne sont mesurés qu’en Europe, à leur saison ; ailleurs la ligne ne parle que de l’air et des poussières."
+msgid "\"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon.\" When the air gets worse later, both are said: \"moderate air now, poor air from 13:00\". It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone."
+msgstr "« Effort dehors : air dégradé dès 15:00, pollens de graminées élevés cet après-midi. » Quand l’air empire plus tard, les deux sont dits : « air dégradé maintenant, air mauvais dès 13:00 ». Elle dit ce qui est élevé et quand, rien de plus : vous savez ce qu’un effort dehors vous coûte, et quand le déplacer. Les pollens ne sont mesurés qu’en Europe, à leur saison ; ailleurs la ligne ne parle que de l’air et des poussières."
 
 #. paragraph
 #: docs/guide/weather.md:67

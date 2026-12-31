@@ -421,17 +421,49 @@ fn highs(air: &AirForecast, ats: &[i64]) -> Vec<High> {
     out
 }
 
+/// "now", "from 15:00", "this afternoon".
+fn when_said(when: When, zone: &TimeZone, tr: &Translator) -> String {
+    match when {
+        When::Now => tr.text("effort-when-now", None),
+        When::From(at) => {
+            let mut args = crate::i18n::args();
+            args.set("time", Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default());
+            tr.text("effort-when-from", Some(&args))
+        }
+        When::Part(id) => tr.text(&format!("effort-when-{id}"), None),
+    }
+}
+
+/// The air beside now's weather in the status line: now's ("Air: good"), or,
+/// when a later hour looked at is worse and matters, the worst with the hour
+/// it begins ("Air: moderate from 12:00"). "" when now's is not known and
+/// nothing ahead matters.
+fn short(air: &AirForecast, ats: &[i64], worst: Band, zone: &TimeZone, tr: &Translator) -> String {
+    let band = |at: &i64| air.near(*at).map(AirHour::band);
+    let now = ats.first().and_then(band);
+    let from = ats.iter().skip(1).find(|at| band(at) == Some(worst));
+    match (now, from) {
+        (now, Some(at)) if worst.matters() && now.is_none_or(|n| n < worst) => format!("{} {}", phrase(worst, tr), when_said(When::From(*at), zone, tr)),
+        (Some(now), _) => phrase(now, tr),
+        (None, _) => String::new(),
+    }
+}
+
 /// The line for effort outdoors over these periods, in their order: each
 /// thing high, said once, with the first period it is high in; "" when
-/// nothing is ("Outdoor effort: high grass pollen this afternoon."). Dust
-/// high from the same period as the air stands for it: it is what makes the
-/// air bad then.
+/// nothing is ("Outdoor effort: high grass pollen this afternoon."). The air
+/// once more for each worse band it reaches later ("moderate air now, poor
+/// air from 13:00"). Dust high from the same period as the air stands for it:
+/// it is what makes the air bad then.
 pub fn effort(air: &AirForecast, periods: &[Period], zone: &TimeZone, tr: &Translator) -> String {
     let mut found: Vec<(High, When)> = Vec::new();
     for period in periods {
         for high in highs(air, &period.ats) {
-            let same = |h: &High| matches!((h, high), (High::Air(_), High::Air(_))) || *h == high;
-            if !found.iter().any(|(h, _)| same(h)) {
+            let said = |h: &High| match (h, high) {
+                (High::Air(said), High::Air(band)) => band <= *said,
+                _ => *h == high,
+            };
+            if !found.iter().any(|(h, _)| said(h)) {
                 found.push((high, period.when));
             }
         }
@@ -441,20 +473,11 @@ pub fn effort(air: &AirForecast, periods: &[Period], zone: &TimeZone, tr: &Trans
     if found.is_empty() {
         return String::new();
     }
-    let when = |w: When| match w {
-        When::Now => tr.text("effort-when-now", None),
-        When::From(at) => {
-            let mut args = crate::i18n::args();
-            args.set("time", Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default());
-            tr.text("effort-when-from", Some(&args))
-        }
-        When::Part(id) => tr.text(&format!("effort-when-{id}"), None),
-    };
     let items: Vec<String> = found
         .iter()
         .map(|(high, w)| {
             let mut args = crate::i18n::args();
-            args.set("when", when(*w));
+            args.set("when", when_said(*w, zone, tr));
             match high {
                 High::Air(band) => {
                     args.set("band", word(*band, tr));
@@ -481,7 +504,8 @@ pub struct AirLine {
     pub band: Band,
     /// Its index, rounded.
     pub index: u16,
-    /// "Air: moderate", for the status line.
+    /// For the status line: now's air, "Air: good", or the worst ahead with
+    /// its hour when it is worse and matters, "Air: moderate from 12:00".
     pub short: String,
     /// From moderate on: said in the status line whatever its room.
     pub matters: bool,
@@ -501,7 +525,7 @@ pub struct AirLine {
 }
 
 /// The air over the hours `ats` (the hour under way first, then the next
-/// ones): the worst of them for the status line, and the line for effort
+/// ones): what the status line says, their worst band, and the line for effort
 /// over `periods` (the rows shown). None when the forecast holds none of
 /// these hours.
 pub fn line(air: &AirForecast, ats: &[i64], periods: &[Period], zone: &TimeZone, tr: &Translator) -> Option<AirLine> {
@@ -519,7 +543,7 @@ pub fn line(air: &AirForecast, ats: &[i64], periods: &[Period], zone: &TimeZone,
     Some(AirLine {
         band,
         index: worst.index.round().clamp(0.0, f32::from(u16::MAX)) as u16,
-        short: phrase(band, tr),
+        short: short(air, ats, band, zone, tr),
         matters: band.matters(),
         effort: effort(air, periods, zone, tr),
         mostly: of_main("air-mostly"),
@@ -692,6 +716,10 @@ mod tests {
                 assert!(said.contains(&tr.text(&format!("effort-pollen-{}", p.id()), None)), "{said}");
             }
         }
+        // A worse air later is said too, a better one is not.
+        let worse = air(&|i, h| h.index = if i >= 3 { 70.0 } else { 45.0 });
+        assert_eq!(effort(&worse, &periods, &zone, &en), "Outdoor effort: moderate air now, poor air this afternoon.");
+        assert_eq!(effort(&worse, &periods, &zone, &fr), "Effort dehors\u{202f}: air dégradé maintenant, air mauvais cet après-midi.");
         for id in ["this-morning", "this-afternoon", "this-evening", "tonight", "tomorrow-morning", "tomorrow-afternoon", "tomorrow-evening", "tomorrow-night"] {
             let part = [Period { when: When::Part(id), ats: vec![start] }];
             let said = effort(&poor, &part, &zone, &fr);
@@ -709,10 +737,19 @@ mod tests {
         let periods: Vec<Period> = ats.iter().map(|at| Period { when: When::From(*at), ats: vec![*at] }).collect();
         let en = Translator::new("en");
         let calm = line(&air([10.0, 12.0, 25.0, 30.0, 18.0]), &ats, &periods, &zone, &en).unwrap();
-        assert_eq!((calm.band, calm.matters, calm.short.as_str(), calm.effort.as_str()), (Band::Fair, false, "Air: fair", ""));
+        assert_eq!((calm.band, calm.matters, calm.short.as_str(), calm.effort.as_str()), (Band::Fair, false, "Air: good", ""));
         let bad = line(&air([45.0, 50.0, 41.0, 55.0, 60.0]), &ats, &periods, &zone, &en).unwrap();
         assert_eq!((bad.band, bad.matters, bad.index, bad.effort.as_str()), (Band::Moderate, true, 60, "Outdoor effort: moderate air from 10:00."));
         assert_eq!(line(&air([90.0; 5]), &ats, &periods, &zone, &Translator::new("fr")).unwrap().short, "Air\u{202f}: très mauvais");
+        // Now's air, unless a later hour is worse and matters: that one, with its hour.
+        let said = |indices: [f32; 5], tr: &Translator| line(&air(indices), &ats, &periods, &zone, tr).unwrap().short;
+        assert_eq!(said([15.0, 15.0, 45.0, 45.0, 15.0], &en), "Air: moderate from 12:00");
+        assert_eq!(said([15.0, 15.0, 45.0, 45.0, 15.0], &Translator::new("fr")), "Air\u{202f}: dégradé dès 12:00");
+        assert_eq!(said([45.0, 15.0, 15.0, 45.0, 15.0], &en), "Air: moderate");
+        assert_eq!(said([45.0, 45.0, 45.0, 70.0, 70.0], &en), "Air: poor from 13:00");
+        assert_eq!(said([15.0, 45.0, 70.0, 45.0, 15.0], &en), "Air: poor from 12:00");
+        assert_eq!(said([70.0, 45.0, 15.0, 15.0, 15.0], &en), "Air: poor");
+        assert_eq!(said([15.0, 30.0, 30.0, 30.0, 30.0], &en), "Air: good");
         // Each band's word and phrase, in both languages.
         assert_eq!(Band::ALL.map(|b| word(b, &en)), ["good", "fair", "moderate", "poor", "very poor", "extremely poor"]);
         assert_eq!(Band::ALL.map(|b| phrase(b, &Translator::new("fr"))), ["bon", "moyen", "dégradé", "mauvais", "très mauvais", "extrêmement mauvais"].map(|w| format!("Air\u{202f}: {w}")));

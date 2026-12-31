@@ -5,6 +5,7 @@
 
 use super::disk::{CRASH, FULL_AFTER, ROOM, Step};
 use super::manifest::Rec;
+use super::store::ASIDE_MOVED;
 use super::*;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -238,6 +239,105 @@ fn a_flipped_bit_reads_the_newest_good_version_said_once() {
     assert_eq!((read.from, read.bytes), (Source::Current, "version 2\n".repeat(100).into_bytes()));
     let report = store.check(false).unwrap();
     assert!(report.folders.iter().all(|f| f.thin.is_empty() && f.lost.is_empty()), "{report:?}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The current copy of `path`, generation `generation`, damaged, then read: the damage noted.
+fn damage_current(store: &Store, path: &str, generation: u64) {
+    let place = blob(store, path, generation, 0);
+    let mut bytes = std::fs::read(&place).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0x10;
+    std::fs::write(&place, &bytes).unwrap();
+    let _ = store.read(&p(path));
+}
+
+/// What is written while a file reads as its earlier version names that
+/// version, in the write itself, and keeps it whatever is written or swept
+/// meanwhile, until the mark is taken off.
+#[test]
+fn a_file_written_while_its_current_copy_is_damaged_says_what_it_was_read_as() {
+    let (base, store) = made("over");
+    let path = "config/mail/screened.txt";
+    let over = |store: &Store| store.stat(&p(path)).unwrap().unwrap().over;
+    let write = |content: &str| store.write(&p(path), content.as_bytes(), How::default()).unwrap().generation;
+    write("a\n");
+    let base_version = write("a\nb\n");
+    let last = write("a\nb\nc\n");
+    assert_eq!(over(&store), 0);
+    damage_current(&store, path, last);
+    assert_eq!(over(&store), 0, "damaged, and written by nobody yet");
+    assert_eq!(store.behind().unwrap(), 1);
+    write("a\nb\nd\n");
+    assert_eq!(over(&store), base_version);
+    // Four more writes, the last over a copy damaged in turn, and the collection: the version named stays.
+    for n in 0..3 {
+        write(&format!("a\nb\nd\n{n}\n"));
+    }
+    let last = write("a\nb\nd\n4\n");
+    damage_current(&store, path, last);
+    write("a\nb\nd\n5\n");
+    store.collect().unwrap();
+    store.collect_versions(Root::Config, None, &|_| false).unwrap();
+    assert_eq!(over(&store), base_version, "the first one, which the others were written from");
+    assert_eq!(store.read_version(&p(path), base_version).unwrap().bytes, b"a\nb\n");
+    // Opened again: said by the store, not remembered by the process.
+    let store = Store::open(&store.folders, &RootKey::test(), Options::default()).unwrap();
+    assert_eq!(over(&store), base_version);
+    let before = store.stat(&p(path)).unwrap().unwrap();
+    store.settle_over(&p(path), 1).unwrap();
+    assert_eq!(over(&store), base_version, "another mark is left alone");
+    store.settle_over(&p(path), base_version).unwrap();
+    let after = store.stat(&p(path)).unwrap().unwrap();
+    assert_eq!((after.over, after.generation, after.written_ms), (0, before.generation, before.written_ms));
+    write("a\n");
+    write("a\ne\n");
+    assert_eq!(store.read_version(&p(path), base_version).unwrap_err(), Error::Absent, "kept no longer than asked");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The check that puts the newest good version back, the person who does, and
+/// a write over a file no copy of which opens leave the mark too.
+#[test]
+fn a_version_put_back_over_a_damaged_copy_says_so_too() {
+    let (base, store) = made("over-back");
+    for (path, back) in [("data/health.toml", "check"), ("data/books.toml", "person"), ("data/lost.toml", "lost")] {
+        let first = store.write(&p(path), b"a = 1\n", How::default()).unwrap().generation;
+        let last = store.write(&p(path), b"a = 1\nb = 2\n", How::default()).unwrap().generation;
+        damage_current(&store, path, last);
+        assert_eq!(store.behind().unwrap(), 1);
+        match back {
+            "check" => drop(store.check(true).unwrap()),
+            "person" => drop(store.restore(&p(path), first).unwrap()),
+            _ => {
+                std::fs::write(blob(&store, path, first, 0), b"garbage").unwrap();
+                assert!(store.read(&p(path)).is_err());
+                store.write(&p(path), b"c = 3\n", How::default()).unwrap();
+            }
+        }
+        assert_eq!(store.behind().unwrap(), 0, "{back}");
+        assert_eq!(store.stat(&p(path)).unwrap().unwrap().over, if back == "lost" { u64::MAX } else { first }, "{back}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A damaged copy written forty days ago and set aside by a write now stays its thirty days.
+#[test]
+fn a_damaged_copy_set_aside_is_dated_from_then() {
+    let (base, store) = made("aside-dated");
+    let path = "data/health.toml";
+    store.write(&p(path), b"a = 1\n", How::default()).unwrap();
+    let last = store.write(&p(path), b"a = 2\n", How::default()).unwrap().generation;
+    damage_current(&store, path, last);
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 86_400);
+    std::fs::File::options().append(true).open(blob(&store, path, last, 0)).unwrap().set_modified(old).unwrap();
+    // Dated before it is moved: a cut between the two leaves no old copy in the folder swept.
+    ASIDE_MOVED.with(|seen| seen.set(None));
+    store.write(&p(path), b"a = 3\n", How::default()).unwrap();
+    let dated = ASIDE_MOVED.with(std::cell::Cell::get).expect("set aside");
+    assert!(dated.elapsed().unwrap() < std::time::Duration::from_secs(3600), "its time was still the one it was written at");
+    assert_eq!(store.sweep_aside(super::now_ms()), 0);
+    assert_eq!(store.sweep_aside(super::now_ms() + 31 * 86_400_000), 1);
     let _ = std::fs::remove_dir_all(&base);
 }
 

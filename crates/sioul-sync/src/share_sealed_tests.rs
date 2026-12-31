@@ -606,6 +606,31 @@ fn the_wait_for_lines_lost_ends_once_they_are_back() {
     assert!(!acts_back(&memory, &folder), "a line waits to be written");
 }
 
+/// The desk's current copy of `file` damaged on its disk, so that the file reads as `earlier`, the version before it.
+fn read_as_earlier(pair: &mut Pair, file: &str, earlier: &str) {
+    let root = pair.base.join("desk");
+    let reopened = |pair: &mut Pair| {
+        let store = Arc::new(Store::open(&Folders::under(&root), &RootKey::from_bytes([21; 32]), Options::default()).unwrap());
+        drop(pair._mounted.remove(0));
+        pair._mounted.insert(0, files::mount(store.clone()));
+        pair.sealed[0] = store;
+    };
+    let size = entry_in(&pair.sealed[0], file).sealed_size;
+    for blob in plain_files(&root).into_iter().map(|file| root.join(file)).filter(|blob| std::fs::metadata(blob).is_ok_and(|m| m.len() == size)) {
+        let bytes = std::fs::read(&blob).unwrap();
+        let mut flipped = bytes.clone();
+        *flipped.last_mut().unwrap() ^= 1;
+        std::fs::write(&blob, flipped).unwrap();
+        reopened(pair);
+        if files::read_to_string(pair.desk.path(file)).is_ok_and(|read| read == earlier) {
+            return;
+        }
+        std::fs::write(&blob, bytes).unwrap();
+        reopened(pair);
+    }
+    panic!("{file}: read as its earlier version");
+}
+
 /// Logs an earlier Sioul sealed whole, whose current copies no longer open:
 /// their earlier versions read in their place, and the lines these lack are
 /// not taken out anywhere. Mended before the store's check puts those versions
@@ -621,34 +646,11 @@ fn a_log_read_as_its_earlier_version_takes_nothing_out() {
         files::write(pair.desk.path(&log_in(store)), text(&[1, 2])).unwrap();
     }
     pair.settle();
-    let root = pair.base.join("desk");
-    let reopened = |pair: &mut Pair| {
-        let store = Arc::new(Store::open(&Folders::under(&root), &RootKey::from_bytes([21; 32]), Options::default()).unwrap());
-        drop(pair._mounted.remove(0));
-        pair._mounted.insert(0, files::mount(store.clone()));
-        pair.sealed[0] = store;
-    };
     for store in APPENDED {
-        let log = log_in(store);
-        let size = entry_in(&pair.sealed[0], &log).sealed_size;
-        let mut damaged = false;
-        for blob in plain_files(&root).into_iter().map(|file| root.join(file)).filter(|blob| std::fs::metadata(blob).is_ok_and(|m| m.len() == size)) {
-            let bytes = std::fs::read(&blob).unwrap();
-            let mut flipped = bytes.clone();
-            *flipped.last_mut().unwrap() ^= 1;
-            std::fs::write(&blob, flipped).unwrap();
-            reopened(&mut pair);
-            if files::read_to_string(pair.desk.path(&log)).is_ok_and(|read| read == text(&[1])) {
-                damaged = true;
-                break;
-            }
-            std::fs::write(&blob, bytes).unwrap();
-            reopened(&mut pair);
-        }
-        assert!(damaged, "{store}: read as its earlier version");
+        read_as_earlier(&mut pair, &log_in(store), &text(&[1]));
     }
     for store in APPENDED {
-        assert!(text_to_write(&pair.desk.path(&log_in(store)), true).is_err(), "{store}: a line taken out elsewhere is never written over it");
+        assert!(text_to_write(&pair.desk.path(&log_in(store))).is_err(), "{store}: a line taken out elsewhere is never written over it");
     }
     // As after a start: what this process held of the logs forgotten, the memory on the disk kept.
     let (here, stores) = desk_here(&pair);
@@ -688,19 +690,40 @@ fn hide_round(pair: &Pair, computer: &str, round: u32) -> impl Fn() + use<> {
     }
 }
 
+/// A round's record damaged, the `from_end`th from its end: it no longer opens, those after it do.
+fn damage_record(pair: &Pair, computer: &str, round: u32, from_end: usize) {
+    let file = round_file(&pair.folder, computer, round);
+    let whole = std::fs::read_to_string(&file).unwrap();
+    let mut rows: Vec<String> = whole.lines().map(str::to_string).collect();
+    let at = rows.len() - from_end;
+    let mut damaged: serde_json::Value = serde_json::from_str(&rows[at]).unwrap();
+    let sealed = damaged["s"].as_str().expect("its sealed part").to_string();
+    let turned = if sealed.starts_with('A') { "B" } else { "A" };
+    damaged["s"] = format!("{turned}{}", &sealed[1..]).into();
+    rows[at] = damaged.to_string();
+    std::fs::write(&file, rows.join("\n") + "\n").unwrap();
+}
+
 /// The desk's own records in two rounds, its log of acts mended without its
 /// line 2, which the first round holds.
 fn mended_with_two_rounds(name: &str) -> Pair {
-    let log = log_in(RULES_ACTS);
+    log_mended_with_two_rounds(name, RULES_ACTS, NOTICES)
+}
+
+/// The same of any log, `filler`'s lines filling the first round.
+fn log_mended_with_two_rounds(name: &str, store: &str, filler: &str) -> Pair {
+    let log = log_in(store);
+    let filled = log_in(filler);
     let pair = Pair::new(name, true);
+    files::write(pair.phone.path(BLOCKED), "one@example.org\n").unwrap();
     sioul_core::calls::append_log(&pair.desk.path(&log), &text(&[1, 2])).unwrap();
     pair.settle();
     // Records past `SEGMENT`: the ones after them go into a round of their own.
-    let filler: String = (100..900).map(|n| line(n) + "\n").collect();
-    sioul_core::calls::append_log(&pair.desk.path(&log_in(NOTICES)), &filler).unwrap();
-    pair.settle();
-    sioul_core::calls::append_log(&pair.desk.path(&log_in(NOTICES)), &text(&[901])).unwrap();
-    pair.settle();
+    let lines: String = (100..900).map(|n| line(n) + "\n").collect();
+    for more in [lines, text(&[901]), text(&[904])] {
+        sioul_core::calls::append_log(&pair.desk.path(&filled), &more).unwrap();
+        pair.settle();
+    }
     assert_eq!(rounds_with(&pair.folder)[&pair.desk.id], [1, 2]);
     add_and_damage_the_line_before(&pair.desk, &log, &line(3));
     let (here, stores) = desk_here(&pair);
@@ -710,8 +733,8 @@ fn mended_with_two_rounds(name: &str) -> Pair {
 }
 
 /// A round that may hold the lines lost and does not open for a while (a sync
-/// app holds it) keeps the wait, and no full round leaves meanwhile, which
-/// would let it go; once it opens, the lines are back and the wait ends.
+/// app holds it) keeps the wait; once it opens, the lines are back and the
+/// wait ends.
 #[test]
 fn a_round_that_does_not_open_keeps_the_wait_for_the_lines_lost() {
     use sioul_core::wiring::acts;
@@ -732,6 +755,120 @@ fn a_round_that_does_not_open_keeps_the_wait_for_the_lines_lost() {
     assert_eq!(lines, [line(1), line(2), line(3)].into());
     pair.settle();
     assert_eq!(read(&pair.phone, &log).lines().map(str::to_string).collect::<BTreeSet<_>>(), lines, "nothing taken out there");
+}
+
+/// A round that is not in the folder, or whose older, shorter copy came back,
+/// was not read either, though nothing in it fails to open: this device's own
+/// first round, its last one cut by a line, the other device's rounds all
+/// gone. The wait stands until the file is back whole.
+#[test]
+fn a_round_absent_or_cut_short_keeps_the_wait_too() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    for what in ["first absent", "last cut", "the other's absent"] {
+        let pair = mended_with_two_rounds(&format!("wait-{}", what.replace([' ', '\''], "-")));
+        let folder = pair.desk.path(RULES_ACTS);
+        let others = rounds_with(&pair.folder).get(&pair.phone.id).cloned().unwrap_or_default();
+        assert!(!others.is_empty(), "the phone wrote its own records");
+        let files: Vec<PathBuf> = match what {
+            "first absent" => vec![round_file(&pair.folder, &pair.desk.id, 1)],
+            "last cut" => vec![round_file(&pair.folder, &pair.desk.id, 2)],
+            _ => others.iter().map(|round| round_file(&pair.folder, &pair.phone.id, *round)).collect(),
+        };
+        let whole: Vec<Vec<u8>> = files.iter().map(|file| std::fs::read(file).unwrap()).collect();
+        for (file, bytes) in files.iter().zip(&whole) {
+            if what == "last cut" {
+                let end = bytes[..bytes.len() - 1].iter().rposition(|b| *b == b'\n').unwrap() + 1;
+                std::fs::write(file, &bytes[..end]).unwrap();
+            } else {
+                std::fs::remove_file(file).unwrap();
+            }
+        }
+        for look in 1..=3 {
+            let desk = pair.exchange(&pair.desk);
+            assert!(acts::awaited(&folder) && !acts::Acts::read(&folder).whole(), "{what}, look {look}: {:?}", desk.problems);
+            assert!(!desk.problems.contains(&"share-rules-lines-lost".to_string()));
+        }
+        for (file, bytes) in files.iter().zip(&whole) {
+            std::fs::write(file, bytes).unwrap();
+        }
+        pair.exchange(&pair.desk);
+        assert!(acts::Acts::read(&folder).whole(), "{what}: back");
+        pair.settle();
+        for device in [&pair.desk, &pair.phone] {
+            let lines: BTreeSet<String> = read(device, &log).lines().map(str::to_string).collect();
+            assert_eq!(lines, [line(1), line(2), line(3)].into(), "{what}: {}", device.id);
+        }
+    }
+}
+
+/// The other logs wait as the rules' record does, in words of their own at
+/// the end, no rule being held for them.
+#[test]
+fn the_lines_of_any_log_are_waited_for() {
+    use sioul_core::wiring::acts;
+    let log = log_in(NOTICES);
+    for comes_back in [true, false] {
+        let pair = log_mended_with_two_rounds(if comes_back { "wait-notices" } else { "wait-notices-lost" }, NOTICES, RULES_ACTS);
+        let back = hide_round(&pair, &pair.desk.id, 1);
+        for _ in 0..3 {
+            assert!(!pair.exchange(&pair.desk).problems.iter().any(|p| p.contains("lines-lost")));
+            assert!(acts::Acts::read(&pair.desk.path(RULES_ACTS)).whole(), "the rules act");
+        }
+        if comes_back {
+            back();
+            pair.settle();
+            for device in [&pair.desk, &pair.phone] {
+                assert_eq!(read(device, &log).lines().map(str::to_string).collect::<BTreeSet<_>>(), [line(1), line(2), line(3)].into(), "{}", device.id);
+            }
+            continue;
+        }
+        let mut said = Vec::new();
+        for _ in 0..20 {
+            pair.now.set(pair.now.get() + 4 * MINUTE);
+            said.extend(pair.exchange(&pair.desk).problems.into_iter().filter(|p| p.contains("lines-lost")));
+        }
+        assert_eq!(said, ["share-lines-lost"], "said once, in its own words");
+    }
+}
+
+/// While lines are looked for, a full round another device asks for goes all
+/// the same, and the rounds that may hold them stay in the folder.
+#[test]
+fn a_full_round_asked_for_goes_while_lines_are_looked_for() {
+    use sioul_core::wiring::acts;
+    let log = log_in(RULES_ACTS);
+    let pair = mended_with_two_rounds("wait-asked");
+    let folder = pair.desk.path(RULES_ACTS);
+    let back = hide_round(&pair, &pair.desk.id, 1);
+    pair.exchange(&pair.desk);
+    // A record of the desk's comes damaged to the phone, which asks for a full round.
+    let notices = pair.desk.path(&log_in(NOTICES));
+    sioul_core::calls::append_log(&notices, &text(&[902])).unwrap();
+    pair.exchange(&pair.desk);
+    damage_record(&pair, &pair.desk.id, 2, 1);
+    sioul_core::calls::append_log(&notices, &text(&[903])).unwrap();
+    pair.exchange(&pair.desk);
+    for _ in 0..2 {
+        pair.exchange(&pair.phone);
+    }
+    assert_eq!(rounds_with(&pair.folder)[&pair.desk.id], [1, 2]);
+    pair.exchange(&pair.desk);
+    assert_eq!(rounds_with(&pair.folder)[&pair.desk.id], [1, 2, 3], "within one exchange");
+    for _ in 0..3 {
+        pair.exchange(&pair.phone);
+        pair.exchange(&pair.desk);
+    }
+    assert!(read(&pair.phone, &log_in(NOTICES)).contains(&line(902)), "restated");
+    assert!(acts::awaited(&folder));
+    assert_eq!(rounds_with(&pair.folder)[&pair.desk.id][0], 1, "kept while looked for");
+    back();
+    pair.exchange(&pair.desk);
+    assert!(acts::Acts::read(&folder).whole());
+    pair.settle();
+    for device in [&pair.desk, &pair.phone] {
+        assert_eq!(read(device, &log).lines().map(str::to_string).collect::<BTreeSet<_>>(), [line(1), line(2), line(3)].into(), "{}", device.id);
+    }
 }
 
 /// A round damaged for good never holds the rules for ever: after an hour of
@@ -774,17 +911,7 @@ fn a_damaged_line_of_ones_own_records_hides_none_after_it() {
     let (here, stores) = desk_here(&pair);
     assert_eq!(mend_logs(&pair.desk.memory, &here, &stores, &|_| true).0.len(), 1);
     // The record before the last, which holds the line 2.
-    let file = round_file(&pair.folder, &pair.desk.id, 1);
-    let whole = std::fs::read_to_string(&file).unwrap();
-    let rows: Vec<&str> = whole.lines().collect();
-    let at = rows.len() - 2;
-    let mut damaged: serde_json::Value = serde_json::from_str(rows[at]).unwrap();
-    let sealed = damaged["s"].as_str().expect("its sealed part").to_string();
-    let turned = if sealed.starts_with('A') { "B" } else { "A" };
-    damaged["s"] = format!("{turned}{}", &sealed[1..]).into();
-    let mut with: Vec<String> = rows.iter().map(|r| r.to_string()).collect();
-    with[at] = damaged.to_string();
-    std::fs::write(&file, with.join("\n") + "\n").unwrap();
+    damage_record(&pair, &pair.desk.id, 1, 2);
     pair.exchange(&pair.desk);
     assert!(read(&pair.desk, &log).contains(&line(2)), "after the damaged one");
     assert!(acts::awaited(&pair.desk.path(RULES_ACTS)), "what the damaged one held is not known");
@@ -826,4 +953,176 @@ fn in_a_clear_profile_what_comes_is_written_as_before() {
         assert_ne!(inode(&log_in(store)), *before, "{store}: written whole beside, then renamed");
     }
     pair.settle();
+}
+
+// Any other shared file whose current copy no longer opens.
+
+const BLOCKED: &str = "config/blocked-senders.txt";
+const MEDICINES: &str = "data/health.toml";
+const ADDRESSES: &str = "data/contacts/local/book/one.vcf";
+const PAGE: &str = "data/bookmarks/0123456789abcdef.md";
+
+fn medicine(id: &str, dose: &str) -> String {
+    format!("[[medicine]]\nid = \"{id}\"\nname = \"{id}\"\ndose = \"{dose}\"\n\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n")
+}
+
+fn both_hold(pair: &Pair, file: &str, held: &[&str], not: &[&str], when: &str) {
+    for device in [&pair.desk, &pair.phone] {
+        let text = read(device, file);
+        for one in held {
+            assert!(text.contains(one), "{when}: {file} on {}: {one:?} is not in {text:?}", if device.id == pair.desk.id { "the desk" } else { "the phone" });
+        }
+        for one in not {
+            assert!(!text.contains(one), "{when}: {file} on {}: {one:?} is in {text:?}", if device.id == pair.desk.id { "the desk" } else { "the phone" });
+        }
+    }
+}
+
+/// A list and a settings file whose current copies no longer open on the
+/// desk, and that read as the version before: nothing they lack is taken out
+/// anywhere, and no older value goes out, whatever happens next: an exchange,
+/// a change that comes, an edit made here over that version, the check that
+/// puts it back. All comes back from the other device, and the edit stays.
+#[test]
+fn a_shared_file_read_as_its_earlier_version_loses_nothing() {
+    let (old, new) = (medicine("iron", "one"), medicine("iron", "two") + &medicine("zinc", "one"));
+    for what in ["exchange", "comes", "edit", "edit after the check", "taken out here"] {
+        let mut pair = Pair::new(&format!("behind-{}", what.replace(' ', "-")), true);
+        files::write(pair.desk.path(BLOCKED), "one@example.org\ntwo@example.org\n").unwrap();
+        files::write(pair.desk.path(BLOCKED), "one@example.org\ntwo@example.org\nthree@example.org\n").unwrap();
+        files::write(pair.desk.path(MEDICINES), &old).unwrap();
+        files::write(pair.desk.path(MEDICINES), &new).unwrap();
+        pair.settle();
+        read_as_earlier(&mut pair, BLOCKED, "one@example.org\ntwo@example.org\n");
+        read_as_earlier(&mut pair, MEDICINES, &old);
+        // As after a start: what this process held forgotten, the memory on the disk kept.
+        let (_, stores) = desk_here(&pair);
+        forget_held(&pair.desk.memory, &stores);
+        let mut more: Vec<(&str, &str)> = Vec::new();
+        let mut gone: Vec<(&str, &str)> = vec![(MEDICINES, "generic")];
+        let edit = |pair: &Pair| {
+            for (file, added) in [(BLOCKED, "four@example.org\n".to_string()), (MEDICINES, medicine("magnesium", "one"))] {
+                files::write(pair.desk.path(file), read(&pair.desk, file) + &added).unwrap();
+            }
+        };
+        match what {
+            "comes" => {
+                files::write(pair.phone.path(BLOCKED), read(&pair.phone, BLOCKED) + "five@example.org\n").unwrap();
+                files::write(pair.phone.path(MEDICINES), read(&pair.phone, MEDICINES) + &medicine("calcium", "one")).unwrap();
+                pair.exchange(&pair.phone);
+                more.extend([(BLOCKED, "five@example.org"), (MEDICINES, "calcium")]);
+            }
+            "edit" => {
+                edit(&pair);
+                more.extend([(BLOCKED, "four@example.org"), (MEDICINES, "magnesium")]);
+            }
+            "taken out here" => {
+                files::write(pair.desk.path(BLOCKED), "two@example.org\n").unwrap();
+                gone.push((BLOCKED, "one@example.org"));
+            }
+            _ => {}
+        }
+        let waits = matches!(what, "exchange" | "comes" | "edit after the check");
+        for _ in 0..2 {
+            let desk = pair.exchange(&pair.desk);
+            for file in [BLOCKED, MEDICINES] {
+                let written = !waits && (file == BLOCKED || what == "edit");
+                assert_eq!(desk.problems.contains(&format!("share-behind:{file}")), !written, "{what}: said while it waits: {:?}", desk.problems);
+            }
+            if waits {
+                assert_eq!((desk.sent, desk.received), (0, 0), "{what}: {:?}", desk.problems);
+                assert!(!desk.problems.iter().any(|p| p.starts_with("share-unreadable")), "{what}: once, in its own words");
+            }
+            pair.exchange(&pair.phone);
+        }
+        pair.sealed[0].check(true).unwrap();
+        if what == "edit after the check" {
+            edit(&pair);
+            more.extend([(BLOCKED, "four@example.org"), (MEDICINES, "magnesium")]);
+        }
+        pair.settle();
+        both_hold(&pair, BLOCKED, &["two@example.org", "three@example.org"], &[], what);
+        both_hold(&pair, MEDICINES, &["iron", "\"two\"", "zinc"], &[], what);
+        for (file, one) in more {
+            both_hold(&pair, file, &[one], &[], what);
+        }
+        for (file, one) in gone {
+            both_hold(&pair, file, &[], &[one], what);
+        }
+        for file in [BLOCKED, MEDICINES] {
+            assert_eq!(entry_in(&pair.sealed[0], file).over, 0, "{what}: {file}: asked for, once");
+        }
+        assert!(pair.exchange(&pair.desk).problems.is_empty());
+    }
+}
+
+/// A file carried whole and one sealed apart, put back by the check as their
+/// versions before: the later ones come back from the other device, no copy
+/// kept beside. One of them edited meanwhile: the whole one goes as written,
+/// the one sealed apart is kept beside the version that comes back.
+#[test]
+fn a_file_carried_whole_read_as_its_earlier_version_comes_back() {
+    for edited in [false, true] {
+        let mut pair = Pair::new(if edited { "behind-whole-edited" } else { "behind-whole" }, true);
+        // The bookmarks travel once both devices say they read them.
+        for device in [&pair.desk, &pair.phone] {
+            crate::devices::change(&crate::devices::own_path(&device.roots.state), Some((&pair.folder, &pair.key)), |entry| {
+                entry.reads.insert(BOOKMARKS_READS.to_string(), BOOKMARKS_SHARED);
+            })
+            .unwrap();
+        }
+        let page = |title: &str| format!("---\ntitle: {title}\naddress: https://example.org/\n---\n");
+        for (file, first, second) in [(ADDRESSES, "FN:First\n".to_string(), "FN:Second\n".to_string()), (PAGE, page("First"), page("Second"))] {
+            for text in [first.clone(), second] {
+                let path = pair.desk.path(file);
+                files::create_dir_all(path.parent().unwrap()).unwrap();
+                files::write(&path, text).unwrap();
+                pair.settle();
+            }
+            both_hold(&pair, file, &["Second"], &["First"], "shared");
+            read_as_earlier(&mut pair, file, &first);
+        }
+        let (_, stores) = desk_here(&pair);
+        forget_held(&pair.desk.memory, &stores);
+        let desk = pair.exchange(&pair.desk);
+        assert_eq!(desk.sent, 0, "{:?}", desk.problems);
+        // Each under the name it travels by, the bookmark's its own.
+        assert!([ADDRESSES, "files/bookmarks/0123456789abcdef.md"].iter().all(|file| desk.problems.contains(&format!("share-behind:{file}"))), "{:?}", desk.problems);
+        pair.sealed[0].check(true).unwrap();
+        if edited {
+            files::write(pair.desk.path(ADDRESSES), "FN:Edited\n").unwrap();
+            files::write(pair.desk.path(PAGE), page("Edited")).unwrap();
+        }
+        pair.settle();
+        both_hold(&pair, ADDRESSES, &[if edited { "Edited" } else { "Second" }], &["First"], "whole");
+        both_hold(&pair, PAGE, &["Second"], &["First", "Edited"], "sealed apart");
+        let beside: Vec<String> = files::read_dir(pair.desk.path(PAGE).parent().unwrap()).unwrap().flatten().map(|e| files::read_to_string(e.path()).unwrap_or_default()).filter(|text| !text.contains("Second")).collect();
+        assert_eq!(beside.len(), usize::from(edited), "{beside:?}");
+        assert!(beside.iter().all(|text| text.contains("Edited")));
+    }
+}
+
+/// While a record that may hold what the earlier version lacks is not read,
+/// that version's values wait: sent, they would beat the later ones.
+#[test]
+fn an_earlier_version_s_values_wait_for_a_round_not_read() {
+    let mut pair = Pair::new("behind-round-away", true);
+    let (old, new) = (medicine("iron", "one"), medicine("iron", "two"));
+    files::write(pair.desk.path(MEDICINES), &old).unwrap();
+    pair.settle();
+    files::write(pair.phone.path(MEDICINES), &new).unwrap();
+    pair.settle();
+    read_as_earlier(&mut pair, MEDICINES, &old);
+    let (_, stores) = desk_here(&pair);
+    forget_held(&pair.desk.memory, &stores);
+    pair.sealed[0].check(true).unwrap();
+    let back = hide_round(&pair, &pair.phone.id, 1);
+    for _ in 0..3 {
+        assert_eq!(pair.exchange(&pair.desk).sent, 0, "an older value never goes out");
+        pair.exchange(&pair.phone);
+    }
+    assert!(read(&pair.phone, MEDICINES).contains("\"two\""));
+    back();
+    pair.settle();
+    both_hold(&pair, MEDICINES, &["\"two\""], &["\"one\""], "back");
 }

@@ -941,6 +941,15 @@ pub fn read_whole_with(path: &Path) -> std::io::Result<(Vec<u8>, Metadata)> {
     read_through(path, &mut |path| std::fs::File::open(path)).map(|(bytes, meta)| (bytes, Metadata::from(meta)))
 }
 
+/// [`read_whole_with`], and never an earlier version in the file's place
+/// (`files::read_current_with_metadata`).
+pub fn read_whole_current_with(path: &Path) -> std::io::Result<(Vec<u8>, Metadata)> {
+    if files::is_sealed(path) {
+        return files::read_current_with_metadata(path);
+    }
+    read_whole_with(path)
+}
+
 /// [`read_whole_with`], each file opened by `open` (a test replaces the file
 /// between its opening and its reading).
 fn read_through(path: &Path, open: &mut dyn FnMut(&Path) -> std::io::Result<std::fs::File>) -> std::io::Result<(Vec<u8>, std::fs::Metadata)> {

@@ -9,7 +9,7 @@
 // Without a place, a quiet icon that offers to choose one.
 // The air and the wind beside it (docs/weather.md), each in words. In the
 // line, what its room allows (`room`, StatusLine.qml), in this order: the air
-// from moderate on ("Air: moderate"), the wind now (an arrow that shows where
+// from moderate on, now or ahead ("Air: moderate", "Air: moderate from 12:00"), the wind now (an arrow that shows where
 // it goes, and where it comes from in words; nothing when calm), its gusts
 // when they matter, then good or fair air. A phone's line, 44 points high,
 // says the air from moderate on under the temperature when it does not fit
@@ -42,8 +42,11 @@ LineButton {
     readonly property bool airOn: applet.shown === null || applet.shown.air_on !== false
     // The air over the hour under way and the next four; null without it.
     readonly property var air: applet.airOn && applet.shown && applet.shown.view.air ? applet.shown.view.air : null
-    // The wind now, as wind.rs says it; null when the forecast does not.
-    readonly property var wind: applet.now && applet.now.wind ? applet.now.wind : null
+    // The wind now, as wind.rs says it; null when the forecast does not, or is a day old: an old
+    // hour's wind is not now's (the pop-up's rows keep it, with when it was fetched).
+    readonly property var wind: applet.now && applet.now.wind && applet.shown.view.aged !== true ? applet.now.wind : null
+    // When a forecast some hours old was fetched, in words; "" before.
+    readonly property string fetched: applet.shown && applet.shown.view.fetched ? applet.shown.view.fetched : ""
     // The width the line can give it (StatusLine.qml): the rest shows only within it.
     property real room: 10000
     // Reckoned from what each part asks, whole pixels as the layout gives them, never from what
@@ -51,12 +54,15 @@ LineButton {
     // moderate on, but on a phone's line, where they too wait for room.
     readonly property real bareWidth: applet.leftPadding + applet.rightPadding + 16 + (applet.text !== "" ? 4 + Math.ceil(temperature.implicitWidth) : 0)
     readonly property real airWidth: 12 + Math.ceil(airShort.implicitWidth)
+    // A phone's line, at the window's bottom; a computer's narrow window keeps its line at the top.
+    readonly property bool phoneLine: applet.compact && !applet.below
     readonly property bool airMatters: applet.air !== null && applet.air.matters === true
-    readonly property real leastWidth: applet.bareWidth + (applet.airMatters && !applet.compact ? applet.airWidth : 0)
-    readonly property bool airFirst: applet.airMatters && (!applet.compact || applet.room >= applet.bareWidth + applet.airWidth)
+    readonly property real leastWidth: applet.bareWidth + (applet.airMatters && !applet.phoneLine ? applet.airWidth : 0)
+    readonly property bool airFirst: applet.airMatters && (!applet.phoneLine || applet.room >= applet.bareWidth + applet.airWidth)
     // On a phone's line, under the temperature, cut short at the end past the room; its name whole.
-    readonly property bool airUnder: applet.airMatters && !applet.airFirst && !applet.below && applet.room >= applet.leastUnder
-    readonly property real leastUnder: 80
+    // The worse air ahead only whole: without its hour, it would read as now's.
+    readonly property bool airUnder: applet.airMatters && !applet.airFirst && applet.phoneLine && applet.room >= applet.leastUnder
+    readonly property real leastUnder: applet.airMatters && applet.now !== null && applet.now.air !== applet.air.short ? applet.leftPadding + applet.rightPadding + Math.ceil(airShort.implicitWidth) : 80
     readonly property real windNeeds: applet.bareWidth + (applet.airFirst ? applet.airWidth : 0) + 12 + 14 + 4 + Math.ceil(windWords.implicitWidth)
     // Said in the line: the wind, unless calm; its gusts; the air.
     readonly property bool windSaid: applet.wind !== null && !applet.wind.calm && applet.room >= applet.windNeeds
@@ -90,8 +96,8 @@ LineButton {
     }
 
     // What the line says of now beyond the sky, whole whatever its room: the wind, the air, the
-    // line for effort. For screen readers and the tip.
-    readonly property var also: [applet.wind ? applet.wind.said : "", applet.air ? applet.air.short : "", applet.effort].filter(s => s !== "")
+    // line for effort, when an old forecast was fetched. For screen readers and the tip.
+    readonly property var also: [applet.wind ? applet.wind.said : "", applet.air ? applet.air.short : "", applet.effort, applet.fetched].filter(s => s !== "")
 
     // Its icon and the temperature, narrow too.
     display: AbstractButton.TextBesideIcon
@@ -252,6 +258,15 @@ LineButton {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.weight: Font.DemiBold
+                    color: applet.theme.text
+                }
+                Label {
+                    objectName: "weatherFetched"
+                    visible: applet.fetched !== ""
+                    Layout.fillWidth: true
+                    text: applet.fetched
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
                     color: applet.theme.text
                 }
                 Repeater {

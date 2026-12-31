@@ -143,6 +143,13 @@ fn read(html: &str) -> (Vec<Link>, Vec<String>) {
     (links, folders)
 }
 
+/// What a browser's file would touch here (`import`): each web address with
+/// its folder, and its folders.
+pub fn places(html: &str) -> (HashSet<(String, String)>, Vec<String>) {
+    let (links, folders) = read(html);
+    (links.into_iter().filter(|link| web_address(&link.address)).map(|link| (link.address, link.folder)).collect(), folders)
+}
+
 /// A browser's bookmarks file read into the bookmarks: its folders, each
 /// address once a folder (one already here in the same folder is left as it
 /// is, so that the same file twice adds nothing), its title, its note, its

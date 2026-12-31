@@ -1855,11 +1855,6 @@ pub struct Seen {
 }
 
 impl Seen {
-    /// This phone's file from before Seen was shared (`SEEN`).
-    pub fn load(path: &Path) -> Seen {
-        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
-    }
-
     /// Those calls marked seen; ids older than the list forgotten (`now` in ms).
     pub fn add(&mut self, ids: &[String], now: i64) {
         self.seen.extend(ids.iter().cloned());
@@ -1899,13 +1894,16 @@ pub fn unmark_seen(root: &Path, device: &str, at: i64) -> Result<bool, String> {
 }
 
 /// This phone's calls seen before Seen was shared (`SEEN`): one line of its
-/// own seen log, then the older file goes. Nothing to do once it is gone.
+/// own seen log, then the older file goes. Nothing to do once it is gone. One
+/// that does not read stays: it is never an empty one.
 pub fn adopt_older_seen(root: &Path, device: &str, now_ms: i64) -> Result<(), String> {
     let older = root.join(SEEN);
     if !older.present() {
         return Ok(());
     }
-    let ids: Vec<String> = Seen::load(&older).seen.into_iter().collect();
+    let not_read = |e: String| format!("{}: {e}", older.display());
+    let text = crate::files::read_to_string(&older).map_err(|e| not_read(e.to_string()))?;
+    let ids: Vec<String> = toml::from_str::<Seen>(&text).map_err(|e| not_read(e.message().to_string()))?.seen.into_iter().collect();
     if !ids.is_empty() {
         mark_seen(root, device, &ids, now_ms)?;
     }
@@ -4202,6 +4200,13 @@ mod tests {
         assert_eq!(read_seen(&root).seen, [a].into());
         adopt_older_seen(&root, "phone-a", 4_000).unwrap();
         assert_eq!(std::fs::read_to_string(own_file(&root, SEEN_LOG, "phone-a")).unwrap().lines().count(), 1, "nothing twice");
+        // One that does not read is never taken for an empty one, nor removed.
+        for broken in [&b"seen = [\"17913462"[..], &b"seen = [\"\xff\"]\n"[..]] {
+            std::fs::write(root.join(SEEN), broken).unwrap();
+            assert!(adopt_older_seen(&root, "phone-a", 5_000).is_err());
+            assert_eq!(std::fs::read(root.join(SEEN)).unwrap(), broken);
+        }
+        std::fs::remove_file(root.join(SEEN)).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

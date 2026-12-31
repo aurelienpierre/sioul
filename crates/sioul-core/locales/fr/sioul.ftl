@@ -4640,6 +4640,7 @@ weather-change = Changer de lieu
 weather-search = Une ville, un village
 weather-privacy = Demande à Open-Meteo, avec les seules coordonnées de ce lieu.
 weather-none = Pas encore de prévision.
+weather-fetched = Prévisions reçues le { $when }.
 weather-tip = Le temps qu’il fait à { $place }. Cliquez pour les heures et les jours à venir, et pour changer de lieu.
 weather-tip-hours = Le temps à { $place } : maintenant, puis heure par heure pour les deux prochaines heures. Cliquez pour les heures et les jours à venir, et pour changer de lieu.
 air-good = Air : bon
@@ -5627,6 +5628,8 @@ share-other-gap = Des enregistrements d’un autre appareil manquent ici : ce 
 share-other-cut = L’application de synchronisation a remis une copie plus ancienne des enregistrements d’un autre appareil : ils sont relus.
 share-other-line = Une ligne des enregistrements d’un autre appareil n’a pas pu être lue ici : ce qu’elle contenait n’est pas connu (un médicament affiche le doute).
 share-rules-lines-lost = Des lignes perdues du registre de vos règles ne sont pas revenues : le dossier de partage ne se lit plus là où elles étaient. Les règles agissent de nouveau sur cet appareil, et l’une peut agir une seconde fois.
+share-lines-lost = Des entrées perdues sur cet appareil (appels, SMS, notifications, une liste ou un réglage) ne sont pas revenues : le dossier de partage ne se lit plus là où elles étaient. Vos autres appareils gardent celles qu’ils avaient.
+share-behind = Les derniers changements de { $file } ne s’ouvrent plus ici : la version d’avant est montrée, et rien n’en est envoyé. Paramètres ▸ Scellement ▸ Vérifier et réparer… répare le fichier, et vos autres appareils rendent ces changements.
 share-unreadable = { $file } n’a pas pu être lu : ce qui est venu pour lui attend qu’il puisse l’être.
 share-days-unreadable = Vos repas, siestes et nuits de chaque jour ne se lisent pas ici : vos autres appareils les gardent.
 share-days-refused = Le changement d’une journée venu d’un autre appareil ne se lit pas ici : il attend qu’on mette Sioul à jour là-bas ou ici.
@@ -14964,10 +14967,14 @@ store-copy-inside = Ce dossier est dans les propres dossiers de Sioul : choisi
 store-copy-not-empty = { $folder } contient déjà des fichiers : choisissez un dossier vide.
 store-check-title = Vérification
 store-check-help = Sioul ouvre chaque morceau de chaque fichier qu’il garde, avec ses versions précédentes, et dit combien sont entiers. Réparer met de côté les copies abîmées et remet une copie entière là où il y en a une.
+store-behind = { $count ->
+    [one] 1 fichier ne s’ouvre plus ici tel qu’il a été écrit en dernier : Sioul montre la version d’avant, sans ses derniers changements. Paramètres ▸ Scellement ▸ Vérifier et réparer… le répare.
+   *[other] { $count } fichiers ne s’ouvrent plus ici tels qu’ils ont été écrits en dernier : Sioul montre les versions d’avant, sans leurs derniers changements. Paramètres ▸ Scellement ▸ Vérifier et réparer… les répare.
+}
 store-check-now = Vérifier maintenant
 store-check-repair = Vérifier et réparer…
 store-check-repair-title = Vérifier et réparer
-store-check-repair-sentence = Sioul répare ce qu’il peut : une copie abîmée est mise de côté pendant 30 jours et une copie entière prend sa place. Ce qu’un registre partagé a perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.
+store-check-repair-sentence = Sioul répare ce qu’il peut : une copie abîmée est mise de côté pendant 30 jours et une copie entière prend sa place. Ce qu’un fichier partagé a perdu revient de vos autres appareils ; sans partage, cela reste perdu, et une règle peut agir de nouveau.
 store-check-repair-go = Vérifier et réparer
 store-mend-help = Des lignes d’un registre que vos appareils partagent (appels, SMS, notifications, actes de vos règles) ne se lisent plus : il n’est plus partagé, et aucune règle n’agit tant que le leur est abîmé. Réparer garde les lignes qui se lisent.
 store-mend-sentence = Les lignes qui se lisent sont gardées, et une copie du fichier abîmé reste à côté pendant 30 jours. Ce qui a été perdu revient de vos autres appareils ; sans partage, il reste perdu, et une règle peut agir de nouveau.

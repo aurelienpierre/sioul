@@ -92,7 +92,7 @@ pub(crate) fn page_json(held: &Held) -> String {
     let versions = sioul_core::sealed::opened().map_or(sioul_core::sealed::VERSIONS, |s| s.versions_kept());
     let prepared = prepared(held);
     let prepared = prepared.as_ref().map(|p| serde_json::json!({ "ready": p.ready(), "ways": p.ways() }));
-    let (mend, looking) = if busy.is_empty() { mend_in_clear(has_store) } else { (false, false) };
+    let (mend, behind, looking) = if busy.is_empty() { damage_here(has_store) } else { (false, 0, false) };
     serde_json::json!({
         "sealed": sealed,
         "phone": cfg!(target_os = "android"),
@@ -107,6 +107,8 @@ pub(crate) fn page_json(held: &Held) -> String {
         "sharing": crate::share::here().folder_path().is_some(),
         "versions": versions,
         "mend": mend,
+        // How many files read as an earlier version of themselves (`Store::behind`), in words; "" none.
+        "behind": if behind > 0 { say("store-behind", &[("count", behind.to_string())]) } else { String::new() },
         "looking": looking,
         "prepared": prepared,
         "busy": busy,
@@ -450,17 +452,20 @@ pub(crate) fn export(url: &str, clients: bool) -> bool {
     true
 }
 
-/// Whether a log the devices share lost lines here, as last looked at (`mend_in_clear`).
+/// What no longer reads whole here, as last looked at (`damage_here`).
 #[derive(Default)]
 struct Damage {
+    /// In clear: a log the devices share lost lines.
     lost: bool,
+    /// Sealed: how many files read as an earlier version of themselves.
+    behind: usize,
     looking: bool,
     /// When it was last looked at; none: not yet, or something was mended since.
     at: Option<std::time::Instant>,
 }
 
-static DAMAGE: Mutex<Damage> = Mutex::new(Damage { lost: false, looking: false, at: None });
-/// The logs are looked at again at most this often: the page reads its state twice a second while it waits.
+static DAMAGE: Mutex<Damage> = Mutex::new(Damage { lost: false, behind: 0, looking: false, at: None });
+/// Looked at again at most this often: the page reads its state twice a second while it waits.
 const DAMAGE_HOLDS: std::time::Duration = std::time::Duration::from_secs(10);
 
 fn damage() -> std::sync::MutexGuard<'static, Damage> {
@@ -469,21 +474,37 @@ fn damage() -> std::sync::MutexGuard<'static, Damage> {
 
 /// Whether nothing here is sealed and a log the devices share lost lines (`calls::any_log_damaged`):
 /// it is no longer shared, no rule acts while it is the rules' own, and the page offers the mending
-/// alone (`check`), there being no store to check. The logs are read on a thread of their own: what
-/// the last reading said, and whether one runs, for the page to ask again.
-fn mend_in_clear(has_store: bool) -> (bool, bool) {
-    if has_store {
-        return (false, false);
+/// alone (`check`), there being no store to check. Sealed, how many files read as an earlier version
+/// of themselves: shared or not, this is where a person learns it, beside the check that mends them.
+/// Read on a thread of its own: what the last reading said, and whether one runs, for the page to ask again.
+fn damage_here(has_store: bool) -> (bool, usize, bool) {
+    let store = sioul_core::sealed::opened().ok();
+    if has_store && store.is_none() {
+        return (false, 0, false);
     }
     let mut now = damage();
     if !now.looking && now.at.is_none_or(|at| at.elapsed() > DAMAGE_HOLDS) {
         now.looking = true;
-        crate::spawn_named("storesettings", || {
-            let lost = sioul_core::calls::any_log_damaged(&sioul_core::calls::log_folders());
-            *damage() = Damage { lost, looking: false, at: Some(std::time::Instant::now()) };
+        crate::spawn_named("storesettings", move || {
+            let (lost, behind) = match store {
+                Some(store) => (false, store.behind().unwrap_or_default()),
+                None => (sioul_core::calls::any_log_damaged(&sioul_core::calls::log_folders()), 0),
+            };
+            *damage() = Damage { lost, behind, looking: false, at: Some(std::time::Instant::now()) };
         });
     }
-    (now.lost, now.looking)
+    (now.lost && !has_store, now.behind, now.looking)
+}
+
+/// The files that read as an earlier version of themselves (`Store::behind`),
+/// in the list of problems, closed once none does: at the start, then once a
+/// day, and after a check.
+pub(crate) fn say_behind(issues: &sioul_core::issues::Issues) {
+    use sioul_core::issues::{Part, Report, Severity};
+    let Ok(store) = sioul_core::sealed::opened() else { return };
+    let Ok(behind) = store.behind() else { return };
+    let report = Report { part: Part::Sioul, code: "store-behind".into(), op: "read".into(), severity: Severity::Error, touches_count: behind as u64, ..Report::default() };
+    issues.stated(Part::Sioul, "", "read", if behind > 0 { vec![report] } else { Vec::new() });
 }
 
 /// What could not be mended, a line each.
@@ -528,6 +549,8 @@ pub(crate) fn check(repair: bool) -> bool {
         } else {
             store.check(false).map(|report| summary(&report))
         };
+        damage().at = None;
+        crate::issues::during("check", say_behind);
         finish(said.map_err(|e| KeyError::Other(e.to_string())));
     });
     true

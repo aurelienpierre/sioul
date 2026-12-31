@@ -8167,13 +8167,15 @@ pub(crate) fn forget_opened_attachments() {
 /// `forget_opened_attachments` now and every hour, in a thread of its own:
 /// never on the window's thread, where each file overwritten and flushed
 /// would hold its first frame. Once a day, the damaged copies put aside for
-/// their days go too (`calls::forget_put_aside`).
-fn keep_forgetting_opened_attachments() {
-    crate::spawn_named("attach-forget", || {
+/// their days go too (`calls::forget_put_aside`), and what reads as an
+/// earlier version of itself is said in the list of problems, sharing or not.
+fn keep_forgetting_opened_attachments(issues: sioul_core::issues::Issues) {
+    crate::spawn_named("attach-forget", move || {
         for hour in 0u64.. {
             forget_opened_attachments();
             if hour % 24 == 0 {
                 sioul_core::calls::forget_put_aside(jiff::Timestamp::now().as_millisecond());
+                crate::storesettings::say_behind(&issues);
             }
             std::thread::sleep(std::time::Duration::from_secs(3600));
         }
@@ -8769,7 +8771,7 @@ impl qobject::Sioul {
             });
         }
         // Attachments opened a day ago or more (decrypted ones too) leave the cache, every hour.
-        keep_forgetting_opened_attachments();
+        keep_forgetting_opened_attachments(self.shared().issues.clone());
         // Reminders with the window closed: their watcher started again if it ended (remind.rs).
         crate::remind::keep_watching();
         // The languages your mail is written in: decided once, a new one offered (languages.rs).

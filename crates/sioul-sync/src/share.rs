@@ -2208,6 +2208,11 @@ struct Found {
     /// Large notes and papers found changed since they were last read, not
     /// read yet: since when (`Sealed::changing`).
     changing: BTreeMap<String, i64>,
+    /// Files whose current copy does not open here and that read as an earlier
+    /// version (`files::Metadata::is_behind`): unknown, said (`share-behind`).
+    behind: BTreeSet<String>,
+    /// Files written while they were so, each with its mark (`files::Metadata::over`).
+    over: BTreeMap<String, u64>,
 }
 
 /// A file as last read: its size, when it changed (nanoseconds), its entries'
@@ -2943,13 +2948,29 @@ fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, St
 #[allow(clippy::too_many_arguments)]
 fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass, listed: Option<&crate::files::Metadata>) {
     let meta = match listed {
-        Some(meta) => Ok(meta.clone()),
-        None => pass.metadata(path),
+        // A sealed file is asked itself: a listing does not say whether its current copy opens.
+        Some(meta) if meta.identity().is_none() => Ok(meta.clone()),
+        _ => pass.metadata(path),
     };
     let Ok(meta) = meta else {
         found.unknown.insert(file.to_string());
         return;
     };
+    if meta.over() != 0 {
+        found.over.insert(file.to_string(), meta.over());
+    }
+    // Its current copy does not open: what it reads as is an earlier version,
+    // never its content. The logs that grow have their own words and mending.
+    let behind = |meta: &crate::files::Metadata| !store.appended && meta.is_behind();
+    let not_read = |found: &mut Found| {
+        found.unknown.insert(file.to_string());
+        if crate::files::metadata(path).is_ok_and(|now| behind(&now)) {
+            found.behind.insert(file.to_string());
+        }
+    };
+    if behind(&meta) {
+        return not_read(found);
+    }
     let sealed_apart = matches!(store.shape, Shape::Files);
     #[cfg(test)]
     if sealed_apart {
@@ -3005,6 +3026,10 @@ fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String,
             }
             return;
         };
+        // Read through as an earlier version: found damaged by that reading.
+        if meta.identity().is_some() && crate::files::metadata(path).is_ok_and(|now| behind(&now)) {
+            return not_read(found);
+        }
         note_stamp(path, stamp, look.clock, look.clock, true);
         let key = format!("{file}#");
         found.hashes.insert(key.clone(), h.clone());
@@ -3015,9 +3040,8 @@ fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String,
     if lines {
         // A log of lines: its lines as this process last read them, while the
         // file is that one (`LINES`), else read now and kept.
-        let Some(lines) = lines_of(path, &meta, look.clock, store.appended) else {
-            found.unknown.insert(file.to_string());
-            return;
+        let Some(lines) = lines_of(path, &meta, look.clock) else {
+            return not_read(found);
         };
         let h = hash("");
         for line in lines.iter() {
@@ -3029,16 +3053,16 @@ fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String,
         found.files.insert(file.to_string(), Stat { size: meta.len(), modified, entries: Vec::new(), seen: 0 });
         return;
     }
-    // Read whole, as one version held it (`filelock::read_whole_with`): never
-    // a file replaced while it was read, whose old bytes may be zeros by the
+    // Read whole, as one version held it (`filelock::read_whole_current_with`): never
+    // an earlier version in its place, whose missing entries would be taken for
+    // entries taken out; never a file replaced while it was read, whose old bytes may be zeros by the
     // end (a copy beside a draft encrypted again, `draftcopies`, which takes
     // its place under the exchange lock this exchange holds, so this is a
     // last guard). What is recorded, the size, the time and each entry's
     // hash, is that version's own, from the descriptor that read it: what
     // goes out is always bytes read whole from a file that had its name.
-    let Some((entries, held)) = sioul_core::filelock::read_whole_with(path).ok().and_then(|(bytes, held)| Some((entries_of(store, &bytes)?, held))) else {
-        found.unknown.insert(file.to_string());
-        return;
+    let Some((entries, held)) = sioul_core::filelock::read_whole_current_with(path).ok().and_then(|(bytes, held)| Some((entries_of(store, &bytes)?, held))) else {
+        return not_read(found);
     };
     note_stamp(path, file_stamp(path, &held), look.clock, look.clock, true);
     let mut stat = Stat { size: held.len(), modified: modified_ns(&held), entries: Vec::with_capacity(entries.len()), seen: look.clock };
@@ -3063,16 +3087,15 @@ static LINES: std::sync::Mutex<Lines> = std::sync::Mutex::new(BTreeMap::new());
 
 /// A log's lines, as `entries_of` reads them: from `LINES` while the file is
 /// the one read there, else read now (`clock`: this computer's, milliseconds) and kept.
-/// One of the logs that grow (`appended`: `Store::appended`) is never read as an earlier
-/// version of itself (`files::read_current`): the last lines it lost would be taken for
-/// lines taken out, on every device.
-fn lines_of(path: &Path, meta: &crate::files::Metadata, clock: i64, appended: bool) -> Option<std::sync::Arc<Vec<String>>> {
+/// Never an earlier version of the file (`files::read_current`): the last
+/// lines it lost would be taken for lines taken out, on every device.
+fn lines_of(path: &Path, meta: &crate::files::Metadata, clock: i64) -> Option<std::sync::Arc<Vec<String>>> {
     let stamp = file_stamp(path, meta);
     let settled = |read: i64| (stamp.modified.max(stamp.changed) / 1_000_000) as i64 + settling_ms() < read;
     if let Some((_, _, lines)) = keeping().then(|| LINES.lock().ok().and_then(|all| all.get(path).filter(|(was, read, _)| *was == stamp && settled(*read)).cloned())).flatten() {
         return Some(lines);
     }
-    let bytes = if appended { crate::files::read_current(path) } else { crate::files::read(path) }.ok()?;
+    let bytes = crate::files::read_current(path).ok()?;
     #[cfg(test)]
     LINES_READ.with(|n| n.set(n.get() + 1));
     // Not text (a list kept by another tool in another encoding): unknown, left as it is.
@@ -3164,7 +3187,7 @@ fn born_again(store: &Store, path: &Path, memory: &Memory) -> bool {
     if known < SETTINGS_KNOWN_AT_LEAST {
         return false;
     }
-    crate::files::read(path).ok().and_then(|bytes| entries_of(store, &bytes)).is_some_and(|here| here.len().saturating_mul(4) < known)
+    crate::files::read_current(path).ok().and_then(|bytes| entries_of(store, &bytes)).is_some_and(|here| here.len().saturating_mul(4) < known)
 }
 
 /// Whether a file is one of the stores guarded so (`guarded_lists`).
@@ -3183,7 +3206,7 @@ fn blank(path: &Path) -> bool {
     match crate::files::metadata(path) {
         Ok(meta) if meta.len() == 0 => true,
         Ok(meta) if meta.len() > 64 * 1024 => false,
-        Ok(_) => crate::files::read(path).is_ok_and(|bytes| bytes.iter().all(u8::is_ascii_whitespace)),
+        Ok(_) => crate::files::read_current(path).is_ok_and(|bytes| bytes.iter().all(u8::is_ascii_whitespace)),
         Err(_) => false,
     }
 }
@@ -3232,6 +3255,50 @@ fn list_removals_held<'a>(store: &Store, path: &Path, changes: &[(&'a str, Optio
         held.extend(removals);
     }
     held
+}
+
+/// A file written while it read as an earlier version of itself (`written_since`), entry by entry.
+#[derive(Default)]
+struct Since {
+    /// Changed since over that version: changes made here.
+    edited: BTreeSet<String>,
+    /// As that version had them, where the memory knows another value: what the damaged copy held is lost here.
+    lacked: BTreeSet<String>,
+    /// For a file sealed apart, the content of that version.
+    read_as: BTreeMap<String, String>,
+}
+
+/// What was changed in `file` since it was read as an earlier version of
+/// itself, `earlier` (its bytes; none when it opens no more: nothing is then
+/// known as changed), and what that version lacked of what the memory knows.
+/// A file sealed apart is one content: the records' comes back, and one
+/// changed since is kept beside it as any other device's is (`receive`).
+fn written_since(store: &Store, file: &str, earlier: Option<&[u8]>, memory: &Memory, now: &BTreeMap<String, String>) -> Since {
+    let mut since = Since::default();
+    let apart = matches!(store.shape, Shape::Files);
+    let before: Option<BTreeMap<String, String>> = if apart {
+        since.read_as.extend(earlier.map(|bytes| (format!("{file}#"), sha256(bytes))));
+        None
+    } else {
+        earlier.and_then(|bytes| entries_of(store, bytes)).map(|entries| entries.into_iter().map(|(entry, value)| (format!("{file}#{entry}"), hash(&value))).collect())
+    };
+    let prefix = format!("{file}#");
+    let of_now = now.range(prefix.clone()..).take_while(|(key, _)| key.starts_with(&prefix)).map(|(key, _)| key);
+    let of_memory = memory.entries.range(prefix.clone()..).take_while(|(key, _)| key.starts_with(&prefix)).map(|(key, _)| key);
+    let keys: BTreeSet<&String> = of_now.chain(of_memory).filter(|key| file_of(key) == file && !memory.pending.contains_key(*key) && !memory.waiting.contains_key(*key)).collect();
+    for key in keys {
+        let here = now.get(key);
+        let known = memory.entries.get(key);
+        if known.map_or(here.is_none(), |known| known.h.as_str() == here.map_or("", String::as_str)) {
+            continue;
+        }
+        if before.as_ref().is_some_and(|before| before.get(key) != here) {
+            since.edited.insert(key.clone());
+        } else {
+            since.lacked.insert(key.clone());
+        }
+    }
+    since
 }
 
 /// Whether a health file's bytes read as its reader reads them
@@ -3323,26 +3390,28 @@ pub fn release_medicines(memory: &Path, computer: &str, file: &str) -> Result<()
 /// A list's or a settings file's text, to write entries into: none there yet
 /// is an empty one; one that cannot be read, or is not text, is an error, and
 /// what came for it waits (never the incoming entries alone written in its place).
-/// One of the logs that grow (`appended`: `Store::appended`) is never read as an
-/// earlier version of itself: written back, it would lose its last lines.
-fn text_to_write(path: &Path, appended: bool) -> Result<String, String> {
-    match if appended { crate::files::read_current(path) } else { crate::files::read(path) } {
+/// Never an earlier version of it: written back, it would lose its last entries.
+fn text_to_write(path: &Path) -> Result<String, String> {
+    match crate::files::read_current(path) {
         Ok(bytes) => String::from_utf8(bytes).map_err(|_| format!("share-unreadable:{}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(e) => Err(format!("share-unreadable:{}: {e}", path.display())),
     }
 }
 
-/// An entry's value, read from its file now.
+/// An entry's value, read from its file now; none while the file reads as an earlier version of itself.
 fn value_of(stores: &[Store], key: &str) -> Option<String> {
     let (file, entry) = (file_of(key), entry_of(key));
     let (store, path) = locate(stores, file)?;
     if matches!(store.shape, Shape::Files) {
         let meta = crate::files::metadata(&path).ok()?;
         let (h, size) = crate::blobs::hash_file(&path).ok()?;
+        if meta.identity().is_some() && crate::files::metadata(&path).ok()?.is_behind() {
+            return None;
+        }
         return entry.is_empty().then(|| reference(&h, size, modified_ns(&meta)));
     }
-    let bytes = sioul_core::filelock::read_whole(&path).ok()?;
+    let (bytes, _) = sioul_core::filelock::read_whole_current_with(&path).ok()?;
     entries_of(store, &bytes)?.into_iter().find(|(e, _)| e == entry).map(|(_, value)| value)
 }
 
@@ -3667,7 +3736,8 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
         // What the file holds once written, entry by entry, by hash: what the next look compares with.
         let written: BTreeMap<String, String> = new.as_deref().and_then(|bytes| entries_of(store, bytes)).unwrap_or_default().into_iter().map(|(entry, value)| (entry, hash(&value))).collect();
         _step = sioul_core::stages::enter("share: the file as it was read");
-        let old = crate::files::read(path).ok();
+        // An earlier version in its place is not it: the same content is written over the damaged copy.
+        let old = crate::files::read_current(path).ok();
         if old == new {
             return Ok(written);
         }
@@ -3747,12 +3817,12 @@ fn lines_to_append<'a>(store: &Store, path: &Path, changes: &[(&'a str, Option<&
         return Ok(None);
     }
     let known = match crate::files::metadata(path) {
-        Ok(meta) => match lines_of(path, &meta, clock_ms(), true) {
+        Ok(meta) => match lines_of(path, &meta, clock_ms()) {
             Some(lines) => lines,
             // It does not read: said as every file that does not.
             None => {
                 crate::files::read_current(path).map_err(|e| format!("share-unreadable:{}: {e}", path.display()))?;
-                return text_to_write(path, true).map(|_| None);
+                return text_to_write(path).map(|_| None);
             }
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::sync::Arc::default(),
@@ -3803,11 +3873,11 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
         }
         Shape::Files => Err(format!("{}: sealed apart", path.display())),
         Shape::Lines => {
-            let text = text_to_write(path, store.appended)?;
+            let text = text_to_write(path)?;
             Ok(Some(lines_written(&text, changes, store.appended).into_bytes()))
         }
         Shape::Toml(rules) => {
-            let text = text_to_write(path, store.appended)?;
+            let text = text_to_write(path)?;
             // A file here under another name than its record's (the projects'
             // file renamed): a list new to it takes its other name.
             let renamed = path.file_name() != Path::new(&store.name).file_name();
@@ -4878,12 +4948,18 @@ struct Memory {
     /// out as changes made here (review of 15 October 2026, RF-J).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     rejoin: BTreeSet<String>,
-    /// The rules' record mended here waits for lines it lost, and a record of
-    /// the folder that may hold them was not read (a round that does not
-    /// open, a damaged line): how long it waited, exchanges running. Read
-    /// again at each exchange, up to `AWAITED`. Missing: nothing waits so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    acts_sought: Option<Awaited>,
+    /// A log mended here, or a file written over an earlier version of itself
+    /// (`Found::over`), waits for what it lost, and a record of the folder that
+    /// may hold it was not read (a round absent, cut or that does not open, a
+    /// damaged line). Read again at each exchange, up to `AWAITED`. Missing:
+    /// nothing waits so.
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "acts_sought")]
+    sought: Option<Sought>,
+    /// The full round this device's rounds are kept from, while what was lost
+    /// here is looked for in them (`sought`) and until a full round made
+    /// after that restates it. 0: none.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    keeps_from: u32,
     /// Of the files set aside and written again from every device's records
     /// (`set_aside_and_rebuild`: the days' file), when each was last set
     /// aside here and when the exchange that rebuilt it ran (milliseconds; 0:
@@ -7129,6 +7205,21 @@ fn is_zero_u64(n: &u64) -> bool {
 struct Awaited {
     /// The round waiting.
     round: u32,
+    /// How long it waited, the exchanges' time counted (`AWAIT_STEP`), in milliseconds.
+    waited: i64,
+    /// The last exchange that counted it (milliseconds).
+    last: i64,
+}
+
+/// How long what was lost here is looked for (`Memory::sought`).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct Sought {
+    /// Where this device's own records ended when it was lost: its round and
+    /// number. A round it wrote since cannot hold it, nor restate it.
+    #[serde(default)]
+    round: u32,
+    #[serde(default)]
+    seq: u64,
     /// How long it waited, the exchanges' time counted (`AWAIT_STEP`), in milliseconds.
     waited: i64,
     /// The last exchange that counted it (milliseconds).
@@ -9528,6 +9619,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let mut changing = std::mem::take(&mut found.changing);
     changing.extend(memory.sealed.changing.iter().filter(|(file, _)| locate(stores, file).is_some_and(|(store, _)| !reads(store))).map(|(file, since)| (file.clone(), *since)));
     memory.sealed.changing = changing;
+    outcome.problems.extend(found.behind.iter().map(|file| format!("share-behind:{file}")));
     outcome.problems.extend(found.too_big.iter().map(|file| format!("share-too-big:{file}")));
     outcome.problems.append(&mut found.said);
     outcome.problems.extend(found.emptied.iter().map(|(folder, held)| format!("share-vanished:{folder}:{held}")));
@@ -9597,6 +9689,41 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             && blank(&path)
         {
             found.hashes.remove(&format!("{file}#"));
+        }
+    }
+    // Files written while their current copy was damaged (`Found::over`): by an
+    // edit made here, by the check or the person putting the earlier version
+    // back. What that version lacked is neither a change nor a take-out made
+    // here: forgotten, and read again from every device's records, first. What
+    // was changed over it (`written_since`) goes out as any change.
+    let mut edited: BTreeSet<String> = BTreeSet::new();
+    let mut lacked: BTreeSet<String> = BTreeSet::new();
+    let mut read_as: BTreeMap<String, String> = BTreeMap::new();
+    if memory.joined {
+        for (file, mark) in &found.over {
+            let Some((store, path)) = locate(stores, file) else { continue };
+            if joining.contains(&store.name) || table_key(&format!("{file}#")) {
+                continue;
+            }
+            if holds(&format!("{file}#")) {
+                // Its part is in a newer format: judged once it is read here.
+                found.hashes.retain(|key, _| file_of(key) != file.as_str());
+                found.unknown.insert(file.clone());
+                continue;
+            }
+            let since = written_since(store, file, crate::files::written_over(&path, *mark).as_deref(), &memory, &found.hashes);
+            edited.extend(since.edited);
+            read_as.extend(since.read_as);
+            if since.lacked.is_empty() {
+                continue;
+            }
+            memory.entries.retain(|key, _| !since.lacked.contains(key));
+            lacked.extend(since.lacked);
+            memory.rebuild.insert(file.clone());
+            // Read again from their start once: what is waited for keeps its place (`sought`).
+            if memory.rejoin.insert(file.clone()) {
+                memory.read.clear();
+            }
         }
     }
     // Files rebuilt without being set aside (`rebuild`, `Memory::rejoin`)
@@ -9783,7 +9910,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let mut older: Vec<String> = Vec::new();
     if memory.joined {
         for (key, h) in &found.hashes {
-            if memory.entries.get(key).is_some_and(|k| k.h == *h) || joins(key) {
+            if memory.entries.get(key).is_some_and(|k| k.h == *h) || (joins(key) && !edited.contains(key)) {
                 memory.held.remove(key);
                 continue;
             }
@@ -10020,6 +10147,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // an older version, not a change of its own (`receive`).
     let mut bases: BTreeMap<String, String> = std::mem::take(&mut memory.sealed.bases).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
     let mut named: BTreeMap<String, BTreeSet<String>> = std::mem::take(&mut memory.sealed.named).into_iter().filter(|(key, _)| winners.contains_key(key)).collect();
+    // The earlier version a file sealed apart was read as (`Found::over`): no change of its own.
+    for (key, h) in read_as {
+        named.entry(key).or_default().insert(h);
+    }
     // What each version of a file that merges replaced, as the records read here say (`agreed`).
     let mut replaced: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for (key, (value, _, _)) in winners.iter().filter(|(key, _)| merges(key)) {
@@ -10044,22 +10175,32 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         }
     }
     memory.retaken.retain(|_, retaken| wall - retaken.set_aside_at < DAY);
-    // The rules' logs mended here (`mend_logs`), whose lost lines are looked for in the
-    // records: the computers of which a record that may hold them could not be read.
-    let sought: BTreeSet<String> = match &acts_here {
-        Some(acts) if stores.iter().any(|s| s.name == RULES_ACTS) && sioul_core::wiring::acts::awaited(acts) => rebuilding.iter().filter(|file| file.starts_with(RULES_ACTS)).cloned().collect(),
-        _ => BTreeSet::new(),
-    };
+    // The logs mended here (`mend_logs`) and the files written over an earlier
+    // version of themselves, whose lost entries are looked for in the records:
+    // the computers of which a record that may hold them could not be read.
+    let sought: BTreeSet<String> = rebuilding.iter().filter(|file| !file.ends_with('/') && locate(stores, file).is_some_and(|(store, _)| store.appended)).cloned().chain(lacked.iter().map(|key| file_of(key).to_string())).collect();
     let mut not_read: BTreeSet<String> = BTreeSet::new();
-    if !sought.is_empty() && !all.contains_key(sharing.computer) && (memory.round, memory.seq) > (1, 0) {
-        not_read.insert(sharing.computer.to_string());
+    let own_end = memory.sought.filter(|s| s.round > 0).map_or((memory.round, memory.seq), |s| (s.round, s.seq));
+    if !sought.is_empty() {
+        if !all.contains_key(sharing.computer) && own_end > (1, 0) {
+            not_read.insert(sharing.computer.to_string());
+        }
+        // Met here before, and none of its rounds is in the folder now, unless you removed its files.
+        not_read.extend(memory.met.keys().filter(|c| *c != sharing.computer && !all.contains_key(*c) && !memory.read.contains_key(*c) && !memory.removed_devices.contains_key(*c)).cloned());
     }
     for (computer, their_rounds) in all.iter().filter(|(c, _)| *c != sharing.computer || !rebuilding.is_empty()) {
         let own = computer == sharing.computer;
-        // Whether a record not read in this round may hold a line lost here: this device's own,
-        // or one met here before; a later full round restates what it held.
-        let met_before = memory.met.get(computer).or_else(|| memory.read_n.get(computer)).copied();
-        let missed = |round: u32| !sought.is_empty() && (own || met_before.is_some_and(|(met, _)| round <= met)) && later_full(sharing, computer, their_rounds, round).is_none();
+        // Whether a record not read in this round may hold what was lost here: this device's own
+        // from before it was lost, or one met here before. A later full round restates what it
+        // held; of this device's own, only one from before too (`Memory::sought`).
+        let met_before = if own { Some(own_end) } else { memory.met.get(computer).or_else(|| memory.read_n.get(computer)).copied() };
+        let restating: Vec<u32> = their_rounds.iter().copied().filter(|r| !own || *r <= own_end.0).collect();
+        let missed = |round: u32| !sought.is_empty() && met_before.is_some_and(|(met, _)| round <= met) && later_full(sharing, computer, &restating, round).is_none();
+        // A line of it that does not open: not once what that computer had written is read past.
+        let line_missed = |round: u32, reached: Option<(u32, u64)>| missed(round) && reached.is_none_or(|at| met_before.is_some_and(|met| at < met));
+        // Read from its start: how far it goes now is held against how far it went (`met_before`).
+        let from_start = own || !memory.read.contains_key(computer);
+        let mut reached: Option<(u32, u64)> = None;
         let (mut start, mut skip) = if own { (0, 0) } else { memory.read.get(computer).copied().unwrap_or((0, 0)) };
         if !their_rounds.contains(&start) {
             // Not begun, or that round was removed: the oldest kept starts with all that counts.
@@ -10115,7 +10256,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 let Some(record) = record_of(&line) else {
                     // Never passed over in silence: it may have been a dose marked taken.
                     offset += length;
-                    if missed(round) {
+                    if line_missed(round, reached) {
                         not_read.insert(computer.clone());
                     }
                     if !own {
@@ -10132,7 +10273,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     if !outcome.problems.contains(&said) {
                         outcome.problems.push(said);
                     }
-                    if missed(round) {
+                    if line_missed(round, reached) {
                         not_read.insert(computer.clone());
                     }
                     // This device's own records, read again whole: the lines after it all the same.
@@ -10202,6 +10343,15 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 }
                 if !own && record.n == 1 {
                     memory.waiting_for.remove(computer);
+                }
+                // The round it continues is absent, or ends before the line it says: what is
+                // missing there may hold what was lost here.
+                if from_start && record.n == 1 && turn.p > 0 && turn.p != UNKNOWN_TURN && reached.is_none_or(|at| at < (round.saturating_sub(1), turn.p)) && missed(round.saturating_sub(1)) {
+                    not_read.insert(computer.clone());
+                }
+                // This device's own rounds written since what was lost restate none of it.
+                if !own || round <= own_end.0 {
+                    reached = reached.max(Some((round, record.n)));
                 }
                 offset += length;
                 good = Some((record.n, Some(record.c)));
@@ -10425,28 +10575,51 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 }
             }
             // Its end not read (the disk's error).
-            if lines.failed && missed(round) {
+            if lines.failed && line_missed(round, reached) {
                 not_read.insert(computer.clone());
             }
             if !own {
                 memory.read.insert(computer.clone(), (round, offset));
             }
         }
+        // It ends before where it ended (a round absent, an older copy put back).
+        if from_start && met_before.is_some_and(|met| met.1 > 0 && reached.is_none_or(|at| at < met) && missed(met.0)) {
+            not_read.insert(computer.clone());
+        }
     }
-    // Lines the rules' record lost may be in what was not read: looked for again at the next
-    // exchange, `AWAITED` of exchanges at most, a record damaged for good never holding the
-    // rules for ever; then said.
-    memory.acts_sought = if not_read.is_empty() {
+    // What was lost may be in what was not read: looked for again at the next exchange,
+    // `AWAITED` of exchanges at most, a record damaged for good never holding the rules for
+    // ever; then said. This device's rounds are kept meanwhile (`Memory::keeps_from`).
+    let sought_before = memory.sought;
+    memory.sought = if not_read.is_empty() {
         None
     } else {
-        let mut wait = memory.acts_sought.unwrap_or(Awaited { last: now_ms, ..Awaited::default() });
+        let mut wait = memory.sought.unwrap_or(Sought { round: own_end.0, seq: own_end.1, last: now_ms, ..Sought::default() });
         wait.waited += (now_ms - wait.last).clamp(0, AWAIT_STEP);
         wait.last = now_ms;
         if wait.waited >= AWAITED {
-            outcome.problems.push("share-rules-lines-lost".into());
+            // The rules' record in its own words: no rule acted meanwhile.
+            let of_rules = |file: &String| file.starts_with(RULES_ACTS);
+            if sought.iter().any(of_rules) {
+                outcome.problems.push("share-rules-lines-lost".into());
+            }
+            if !sought.iter().all(of_rules) {
+                outcome.problems.push("share-lines-lost".into());
+            }
         }
         (wait.waited < AWAITED).then_some(wait)
     };
+    if memory.sought.is_some() && memory.keeps_from == 0 {
+        memory.keeps_from = memory.full_round.max(1);
+    } else if memory.sought.is_none() && memory.keeps_from > 0 {
+        // What came back is this device's word in part, and no full round
+        // made meanwhile restates it: one is owed.
+        if memory.full_round.max(1) > memory.keeps_from && sought_before.is_some() {
+            memory.owed = true;
+        } else if !memory.owed {
+            memory.keeps_from = 0;
+        }
+    }
 
     // An older format's changes, in format 2's names (`translate`), then as any other.
     let mut again: Vec<(String, String)> = Vec::new();
@@ -10731,8 +10904,9 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         }
         if found.unknown.contains(file) && !matches!(store.shape, Shape::Whole) && path.present() {
             // Half written, or written by hand and broken: left as it is. The days' file is said
-            // in its own words, a change coming or not (`share-days-unreadable`, below).
-            if file != DAYS {
+            // in its own words, a change coming or not (`share-days-unreadable`, below); one that
+            // reads as an earlier version too (`share-behind`, above).
+            if file != DAYS && !found.behind.contains(file) {
                 outcome.problems.push(format!("share-unreadable:{}", path.display()));
             }
             continue;
@@ -11001,6 +11175,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             }
             if known_part(file_of(key)).is_some_and(|part| behind.contains(part)) {
                 rejoin_later.insert(file_of(key).to_string());
+                continue;
+            }
+            // An earlier version's value, while a record that may hold a later one was not read:
+            // never sent, at a clock later than that record's (`Found::over`).
+            if memory.sought.is_some() && lacked.contains(key) {
                 continue;
             }
             if table_key(key) && !table_goes(&tables, None, None) {
@@ -11311,8 +11490,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // a megabyte at least (`full_round_after`): then the rounds before it can
     // go. Waits while the connection is metered or slow, and while a bulk
     // import goes on (`set_importing`).
-    // Nor while lines of the rules' record are looked for in these rounds (`acts_sought`).
-    let waits = memory.acts_sought.is_some() || if importing(sharing.memory) { memory.grown <= IMPORT_ROUND_SIZE } else { frugal(sharing.memory) && memory.grown <= FRUGAL_ROUND_SIZE };
+    let waits = if importing(sharing.memory) { memory.grown <= IMPORT_ROUND_SIZE } else { frugal(sharing.memory) && memory.grown <= FRUGAL_ROUND_SIZE };
     // Another device asks for one (it lost some of this computer's records:
     // `Seen::full`): owed.
     if !memory.owed && asked_for_full(sharing, &memory, now_ms) {
@@ -11412,7 +11590,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // content it says elsewhere (`take_out_own_copies`).
     if looked_after {
         _stage = sioul_core::stages::enter("share: where it stands written: own copies taken out");
-        take_out_own_copies(sharing.folder, sharing.computer, memory.round, memory.full_round);
+        take_out_own_copies(sharing.folder, sharing.computer, memory.round, kept_from(memory.full_round, memory.keeps_from));
     }
     // On a phone, once: the old spam tables its sync app kept (`sweep_old_tables`).
     if joined_before && looked_after && memory.old_tables < OLD_TABLES_SWEPT && crate::devices::own(&sharing.memory.with_file_name("device.toml")).kind == crate::devices::PHONE {
@@ -11439,7 +11617,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // these stay so while nothing changes, and are said again (`Quiet::problems`).
     let standing_so = |problem: &String| sharing.files && (problem.starts_with("share-name-clash:") || problem.starts_with("share-too-big:"));
     let clashes: BTreeSet<&str> = outcome.problems.iter().filter_map(|p| p.strip_prefix("share-name-clash:")).collect();
-    if memory.acts_sought.is_some() {
+    if memory.sought.is_some() {
         memory.rebuild.extend(sought.iter().cloned());
         memory.rejoin.extend(sought.iter().cloned());
         for computer in &not_read {
@@ -11459,7 +11637,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         && memory.sealed.failing.is_empty()
         && memory.sealed.missing.is_empty()
         && memory.waiting_for.is_empty()
-        && memory.acts_sought.is_none()
+        && memory.sought.is_none()
         && !memory.owed
         && memory.pending.keys().all(|key| clashes.contains(file_of(key)) || locate(stores, file_of(key)).is_some_and(|(store, _)| !reads(store)));
     // Nothing new until a device that counts turns silent, at the latest:
@@ -11501,6 +11679,16 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     }
     _stage = sioul_core::stages::enter("share: where it stands written: memory saved");
     memory.save(sharing.memory)?;
+    // The files written over an earlier version of themselves, once nothing of them waits:
+    // what that version lacked was asked for, and the memory that says so is on the disk.
+    for (file, mark) in &found.over {
+        let of = |key: &String| file_of(key) == file.as_str();
+        let waits = memory.rejoin.contains(file) || memory.pending.keys().chain(memory.waiting.keys()).chain(memory.held.keys()).any(of) || holds(&format!("{file}#"));
+        if let Some((_, path)) = locate(stores, file).filter(|_| !waits) {
+            // Not taken off (a full disk): asked again at the next exchange, which changes nothing.
+            let _ = crate::files::settle_over(&path, *mark);
+        }
+    }
     // The rules' record mended here (`mend_logs`): the rules act again once what it lost is back
     // (`acts_back`), or when the record does not travel yet (`rules_shared`): nothing of it would come.
     if let Some(acts) = acts_here
@@ -13020,8 +13208,7 @@ fn last_of(path: &Path) -> Option<(u64, u64)> {
 /// that left) is passed over, as it always was: it stops no round from
 /// being full (review of 10 October 2026, S2-B).
 fn restatement(sharing: &Sharing, memory: &Memory, stores: &[Store], found: &Found) -> (Vec<(String, Option<String>, u64, String)>, usize) {
-    // The rules' record waits for lines it lost, which it cannot restate (`acts_sought`).
-    let mut omitted = usize::from(memory.acts_sought.is_some());
+    let mut omitted = 0;
     let mut ours: Vec<(String, Option<String>, u64, String)> = memory
         .entries
         .iter()
@@ -13099,6 +13286,10 @@ fn new_round(sharing: &Sharing, memory: &mut Memory, stores: &[Store], found: &F
         memory.continues = 0;
         memory.owed = false;
         (memory.owed_waited, memory.owed_last) = (0, 0);
+        // Made while nothing is looked for in the rounds before (`Memory::sought`): they may go.
+        if memory.sought.is_none() {
+            memory.keeps_from = 0;
+        }
     } else {
         memory.continues = if previous > 0 { previous } else { UNKNOWN_TURN };
         memory.owed |= cut;
@@ -13278,7 +13469,7 @@ fn rebuild_with<T>(memory: &Path, computer: &str, files: &[&str], rejoin: bool, 
 
 /// Whether what the rules' record mended here lost is back, as this exchange
 /// leaves it: nothing of it is still to be read from the records (one that
-/// could not be read is read again: `Memory::acts_sought`), nor waits
+/// could not be read is read again: `Memory::sought`), nor waits
 /// to be written here (a full disk; a format this device does not take yet),
 /// and every log of it reads whole.
 fn acts_back(memory: &Memory, acts: &Path) -> bool {
@@ -13360,7 +13551,9 @@ fn mend_logs_that(memory: &Path, here: &Here, stores: &[Store], shares: &dyn Fn(
             state.rebuild.insert(file.clone());
             state.rejoin.insert(file.clone());
         }
-        state.acts_sought = None;
+        // What is lost now is waited for its whole time; where this device's records ended when
+        // something was first lost stays, while that is still looked for.
+        state.sought = state.sought.map(|before| Sought { waited: 0, last: clock_ms(), ..before });
         // The records read again from their oldest kept round.
         state.read.clear();
         if let Err(e) = state.save(memory) {
@@ -14358,7 +14551,7 @@ fn read_seen(folder: &Path, computer: &str) -> Option<Seen> {
 /// of the server by the sending (`remote`).
 fn remove_old_rounds(sharing: &Sharing, memory: &Memory, readers: &BTreeSet<String>) {
     let all = rounds(sharing.folder);
-    let below = past_below(sharing.folder, sharing.computer, memory.round, memory.full_round, readers);
+    let below = past_below(sharing.folder, sharing.computer, memory.round, kept_from(memory.full_round, memory.keeps_from), readers);
     for round in all.get(sharing.computer).into_iter().flatten().filter(|r| **r < below) {
         let _ = crate::files::remove_file(round_file(sharing.folder, sharing.computer, *round));
     }
@@ -14475,6 +14668,12 @@ fn past_below(folder: &Path, computer: &str, round: u32, full_round: u32, reader
     full.min(read_up_to)
 }
 
+/// The full round this device's rounds are kept from: its last one, or the one
+/// before what it lost, looked for in them (`Memory::keeps_from`).
+fn kept_from(full_round: u32, keeps_from: u32) -> u32 {
+    if keeps_from > 0 { full_round.min(keeps_from) } else { full_round }
+}
+
 /// Every other computer whose plain notes were heard within `days`: the
 /// readers as the rule was until 16 October 2026 (`SILENT_DAYS`), for a
 /// memory that does not say who counts yet (`Memory::counting`: one saved by
@@ -14503,6 +14702,8 @@ pub fn rounds_past(folder: &Path, memory: &Path, computer: &str, now_ms: i64) ->
         #[serde(default)]
         full_round: u32,
         #[serde(default)]
+        keeps_from: u32,
+        #[serde(default)]
         counting: Option<BTreeSet<String>>,
         #[serde(default)]
         uncounted: BTreeSet<String>,
@@ -14518,7 +14719,7 @@ pub fn rounds_past(folder: &Path, memory: &Path, computer: &str, now_ms: i64) ->
         }
         None => readers_by_notes(folder, computer, now_ms, SILENT_DAYS),
     };
-    Some(past_below(folder, computer, part.round, part.full_round, &readers))
+    Some(past_below(folder, computer, part.round, kept_from(part.full_round, part.keeps_from), &readers))
 }
 
 /// The past rounds of the devices that no longer count by a sealed fact
@@ -14662,9 +14863,12 @@ fn device_small_files(folder: &Path, id: &str, entry: bool, notes: bool) -> Vec<
 /// A small file's content, by its hash (SHA-256): a copy brought back is the
 /// same bytes; one written since never is, whatever its size.
 fn content_hash(path: &Path) -> Option<String> {
+    crate::files::read(path).ok().map(|bytes| sha256(&bytes))
+}
+
+fn sha256(bytes: &[u8]) -> String {
     use sha2::Digest;
-    let bytes = crate::files::read(path).ok()?;
-    Some(sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
+    sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The same, each with its place in the folder (`leases/health/<id>.lease`).

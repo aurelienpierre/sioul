@@ -28,6 +28,10 @@ pub const GUSTS_ABOVE: i32 = 10;
 /// length of the mean of its winds over the mean of their lengths. Two halves
 /// at right angles make 0.71.
 const STEADY: f32 = 0.75;
+/// How far from the mean direction one hour's felt wind may come and the part
+/// still have one direction, degrees: an eighth of a turn. A slow turn keeps
+/// a long mean and is caught here.
+const OFF_MEAN: f32 = 45.0;
 
 /// The eight directions a wind comes from, clockwise from the north, in the
 /// words' keys (`wind-from-<id>`).
@@ -87,8 +91,14 @@ pub fn over(kept: &[Hour], hours: &[&Hour], tr: &Translator) -> Option<Wind> {
         north += speed * from.to_radians().cos();
         whole += speed;
     }
-    let steady = whole > 0.0 && east.hypot(north) / whole >= STEADY;
-    let from = (high >= FELT && steady).then(|| eighth(east.atan2(north).to_degrees()));
+    let mean = east.atan2(north).to_degrees();
+    let off = |from: f32| {
+        let turned = (from - mean).rem_euclid(360.0);
+        turned.min(360.0 - turned).round()
+    };
+    let turns = blown.iter().any(|(speed, from)| speed.round() as i32 >= FELT && from.is_some_and(|d| off(d) >= OFF_MEAN));
+    let steady = whole > 0.0 && east.hypot(north) / whole >= STEADY && !turns;
+    let from = (high >= FELT && steady).then(|| eighth(mean));
     let direction = match from {
         Some(at) => tr.text(&format!("wind-from-{}", FROM[at]), None),
         None if high >= FELT && whole > 0.0 => tr.text("wind-turning", None),
@@ -167,5 +177,13 @@ mod tests {
         assert_eq!((turned.text.as_str(), turned.to), ("18 – 20\u{a0}km/h, changing direction", None));
         assert_eq!(part(&[(20.0, 180.0), (20.0, 270.0)]).to, None, "a quarter turn");
         assert_eq!(part(&[(2.0, 0.0), (5.0, 180.0)]).text, "Calm wind");
+        // A slow turn, a front passing, whose mean stays long.
+        let front = part(&[(20.0, 200.0), (20.0, 220.0), (20.0, 240.0), (20.0, 260.0), (20.0, 280.0), (20.0, 300.0)]);
+        assert_eq!((front.text.as_str(), front.to), ("20\u{a0}km/h, changing direction", None));
+        // Its last hour alone a quarter off.
+        assert_eq!(part(&[(20.0, 270.0), (20.0, 270.0), (20.0, 270.0), (20.0, 270.0), (20.0, 270.0), (20.0, 0.0)]).to, None);
+        // Within an eighth, or an hour too light to be felt: one direction.
+        assert_eq!(part(&[(20.0, 230.0), (20.0, 270.0), (20.0, 305.0)]).to, Some(90));
+        assert_eq!(part(&[(20.0, 270.0), (20.0, 270.0), (5.0, 90.0)]).to, Some(90));
     }
 }

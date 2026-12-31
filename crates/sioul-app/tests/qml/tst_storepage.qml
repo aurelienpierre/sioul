@@ -39,6 +39,7 @@ Item {
         property bool sealed: false
         // In clear, a log of the rules' acts that lost lines.
         property bool mend: false
+        property string behind: ""
         // How many more readings of the page find the logs still looked at.
         property int looks: 0
         property bool phone: false
@@ -92,6 +93,7 @@ Item {
                 sharing: true,
                 versions: 2,
                 mend: mock.mend && !looking,
+                behind: mock.behind,
                 looking: looking,
                 prepared: mock.prepared ? { ready: mock.kept, ways: ["code"] } : null,
                 busy: mock.busy,
@@ -299,6 +301,7 @@ Item {
             mock.kept = false
             mock.stopped = false
             mock.mend = false
+            mock.behind = ""
             mock.lost = false
             mock.saved = { ok: true, said: "store-way-code-saved" }
         }
@@ -692,6 +695,19 @@ Item {
             tryVerify(() => ask.opened, 2000)
             ask.accept()
             compare(mock.calls, ["check:false", "check:true"])
+        }
+
+        // Files read as an earlier version: said above the check's own words, which stay.
+        function test_files_read_as_an_earlier_version_are_said() {
+            mock.sealed = true
+            mock.behind = "2 files are read as an earlier version."
+            const page = createTemporaryObject(computerPage, root)
+            const said = () => named(page, "storeCheck").notes.filter(n => n).map(n => n.text)
+            compare(said()[0], mock.behind)
+            compare(said().length, 2)
+            mock.behind = ""
+            const plain = createTemporaryObject(computerPage, root)
+            compare(named(plain, "storeCheck").notes.filter(n => n).length, 1)
         }
 
         // In clear, while the rules' record lost lines: the mending alone, behind its own

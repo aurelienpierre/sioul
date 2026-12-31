@@ -78,7 +78,8 @@ pub(super) fn weather(s: &Session, _args: &Args) -> Result<Answer, String> {
         _ if !air_on => lines.push("The air quality is off ([weather] air_quality = false): neither asked for nor shown.".into()),
         Some(said) => {
             let effort = if said.effort.is_empty() { "Nothing high for effort outdoors." } else { said.effort.as_str() };
-            lines.push(format!("{}. {effort}{}", said.short, if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) }));
+            let now = if said.short.is_empty() { String::new() } else { format!("{}. ", said.short) };
+            lines.push(format!("{now}{effort}{}", if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) }));
         }
         None => lines.push("No air quality forecast kept yet.".into()),
     }

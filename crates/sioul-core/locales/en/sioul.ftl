@@ -4612,6 +4612,7 @@ weather-change = Change the place
 weather-search = A town, a village
 weather-privacy = Asks Open-Meteo, with this place's coordinates only.
 weather-none = No forecast yet.
+weather-fetched = Forecast fetched on { $when }.
 weather-tip = The weather now at { $place }. Click for the hours and days to come, and to change the place.
 weather-tip-hours = The weather at { $place }: now, then hour by hour for the next two hours. Click for the hours and days to come, and to change the place.
 air-good = Air: good
@@ -5601,6 +5602,8 @@ share-other-gap = Some records of another device are missing here: what it did m
 share-other-cut = The sync app put back an older copy of another device's records: they are read again.
 share-other-line = A line of another device's records could not be read here: what it held is not known (a dose shows the doubt).
 share-rules-lines-lost = Lines the record of your rules had lost did not come back: the sharing folder no longer reads where they were. Rules act again on this device, and one may act a second time.
+share-lines-lost = Entries lost on this device (calls, texts, notices, a list or a setting) did not come back: the sharing folder no longer reads where they were. Your other devices keep those they had.
+share-behind = The last changes to { $file } no longer open here: the version before is shown, and nothing of it is sent. Settings ▸ Sealing ▸ Check and mend… mends it, and your other devices give those changes back.
 share-unreadable = { $file } could not be read: what came for it waits until it can be.
 share-days-unreadable = Your meals, naps and nights of each day do not read here: your other devices keep them.
 share-days-refused = A day's change from another device does not read here: it waits until Sioul is updated there or here.
@@ -14474,10 +14477,14 @@ store-copy-inside = This folder lies inside Sioul's own folders: choose one outs
 store-copy-not-empty = { $folder } holds files already: choose an empty folder.
 store-check-title = Check
 store-check-help = Sioul opens every piece of every file it keeps, with its earlier versions, and says how many are whole. Mending sets damaged copies aside and puts back a whole one where there is one.
+store-behind = { $count ->
+    [one] 1 file no longer opens here as last written: Sioul shows the version before, without its last changes. Settings ▸ Sealing ▸ Check and mend… mends it.
+   *[other] { $count } files no longer open here as last written: Sioul shows the versions before, without their last changes. Settings ▸ Sealing ▸ Check and mend… mends them.
+}
 store-check-now = Check now
 store-check-repair = Check and mend…
 store-check-repair-title = Check and mend
-store-check-repair-sentence = Sioul mends what it can: a damaged copy is set aside for 30 days and a whole one takes its place. What a shared record lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
+store-check-repair-sentence = Sioul mends what it can: a damaged copy is set aside for 30 days and a whole one takes its place. What a shared file lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.
 store-check-repair-go = Check and mend
 store-mend-help = Some lines of a record your devices share (calls, texts, notices, what your rules did) no longer read: it is no longer shared, and no rule acts while its own record is damaged. Mending keeps the lines that read.
 store-mend-sentence = The lines that read are kept, and a copy of the damaged file stays beside it for 30 days. What was lost comes back from your other devices; without sharing, it stays lost, and a rule may act again.

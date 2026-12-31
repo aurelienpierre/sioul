@@ -95,6 +95,12 @@ pub(crate) struct Rec {
     /// A file that only grows: the number of its last line, so that a cut at a line's end is seen.
     #[serde(default, skip_serializing_if = "is_zero64")]
     pub lc: u64,
+    /// Written while its current copy was damaged: the generation of the earlier
+    /// version it was read as meanwhile (`u64::MAX`: none opened), kept until
+    /// the sharing has asked the other devices for what that version lacked
+    /// (`Store::settle_over`). 0: nothing to ask.
+    #[serde(default, skip_serializing_if = "is_zero64")]
+    pub b: u64,
     /// Fields a later Sioul added, carried through unread: a fold by this one never drops them (docs/store.md, "Formats").
     #[serde(flatten)]
     pub rest: BTreeMap<String, serde_json::Value>,
@@ -123,6 +129,24 @@ impl Rec {
     /// The current copy as an earlier version.
     pub fn as_version(&self) -> Ver {
         Ver { g: self.g, s: self.s, z: self.z, h: self.h.clone(), t: self.t, o: self.o.clone(), rest: BTreeMap::new() }
+    }
+
+    /// The mark (`b`) of what is written over it: the one it has, else, its
+    /// current copy damaged, the version it reads as.
+    pub fn over(&self) -> u64 {
+        if self.rm {
+            0
+        } else if self.b == 0 && self.d.contains(&self.g) {
+            self.v.iter().find(|v| !self.d.contains(&v.g)).map_or(u64::MAX, |v| v.g)
+        } else {
+            self.b
+        }
+    }
+
+    /// The versions that stay of `versions`, `n` and the one its mark names, and those that go.
+    pub fn keep(&self, versions: Vec<Ver>, n: usize) -> (Vec<Ver>, Vec<Ver>) {
+        let (kept, beyond): (Vec<_>, Vec<_>) = versions.into_iter().enumerate().partition(|(i, v)| *i < n || v.g == self.b);
+        (kept.into_iter().map(|(_, v)| v).collect(), beyond.into_iter().map(|(_, v)| v).collect())
     }
 
     /// The highest generation it names.

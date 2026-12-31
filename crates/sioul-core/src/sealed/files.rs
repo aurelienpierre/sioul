@@ -711,6 +711,26 @@ pub fn read_current(path: &Path) -> io::Result<Vec<u8>> {
     })
 }
 
+/// What a file written while its current copy was damaged was read as
+/// meanwhile (`Metadata::over`, its mark `mark`): the earlier version's
+/// bytes; `None` when there is none, or it opens no more.
+pub fn written_over(path: &Path, mark: u64) -> Option<Vec<u8>> {
+    let Route::Sealed(store, logical) = route(path) else { return None };
+    if mark == u64::MAX {
+        return None;
+    }
+    store.read_version(&logical, mark).ok().map(|opened| opened.bytes)
+}
+
+/// The mark taken off, when it is still `mark` (`Store::settle_over`).
+pub fn settle_over(path: &Path, mark: u64) -> io::Result<()> {
+    match route(path) {
+        Route::Sealed(store, logical) => settle_then(&store, &logical).settle_over(&logical, mark).map_err(io_error),
+        Route::Closed => Err(closed()),
+        _ => Ok(()),
+    }
+}
+
 /// The file as it lies on the disk copied aside, before it is written again
 /// without what does not open: in a store, its current sealed copies in
 /// `sealed/.aside/`, for 30 days (`Store::copy_aside`); in clear, a hidden
@@ -757,15 +777,29 @@ pub fn read_with(store: &Arc<Store>, path: &Path) -> io::Result<Vec<u8>> {
 /// a file of lines, which grows without changing its generation, its size
 /// too: never the lines read and the stamp of a line more).
 pub fn read_with_metadata<P: AsRef<Path>>(path: P) -> io::Result<(Vec<u8>, Metadata)> {
-    let path = path.as_ref();
+    read_stamped(path.as_ref(), false)
+}
+
+/// [`read_with_metadata`], and never an earlier version in the file's place
+/// (`InvalidData`, as [`read_current`]): for who compares a file with what it
+/// was, or writes it again with a change, to whom what that version lacks
+/// would read as taken out.
+pub fn read_current_with_metadata(path: &Path) -> io::Result<(Vec<u8>, Metadata)> {
+    read_stamped(path, true)
+}
+
+fn read_stamped(path: &Path, current: bool) -> io::Result<(Vec<u8>, Metadata)> {
     match route(path) {
         Route::Sealed(store, logical) => {
             settle_under(&store, Some(&logical));
             for _ in 0..8 {
                 let Some(opened) = store.read(&logical).map_err(io_error)? else { return Err(not_found(path)) };
+                if current && matches!(opened.from, super::Source::Earlier { .. }) {
+                    return Err(io_error(Error::Damaged { path: logical.to_string(), what: "its current copy does not open".to_string() }));
+                }
                 let entry = store.stat(&logical).map_err(io_error)?.ok_or_else(|| not_found(path))?;
                 if entry.generation == opened.generation && (entry.kind == Kind::File || entry.size == opened.bytes.len() as u64) {
-                    return Ok((opened.bytes, Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })));
+                    return Ok((opened.bytes, Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation, state: State::of(&entry) })));
                 }
             }
             Err(io::Error::new(io::ErrorKind::Interrupted, format!("{}: replaced each time it was read", path.display())))
@@ -1434,7 +1468,22 @@ pub struct Metadata(Meta);
 #[derive(Clone, Debug)]
 enum Meta {
     Plain(std::fs::Metadata),
-    Sealed { len: u64, written_ms: i64, dir: bool, generation: u64 },
+    Sealed { len: u64, written_ms: i64, dir: bool, generation: u64, state: State },
+}
+
+/// What a store knows of a file's current copy, asked of the file itself: a listing leaves it out.
+#[derive(Clone, Copy, Debug, Default)]
+struct State {
+    /// It does not open, nor a second one: the file reads as an earlier version, or not at all.
+    behind: bool,
+    /// `sealed::Entry::over`.
+    over: u64,
+}
+
+impl State {
+    fn of(entry: &super::Entry) -> State {
+        State { behind: entry.damaged && !entry.twin, over: entry.over }
+    }
 }
 
 /// Whether it is a file, a folder or a link.
@@ -1531,6 +1580,18 @@ impl Metadata {
         match &self.0 {
             Meta::Plain(_) => None,
             Meta::Sealed { generation, written_ms, .. } => Some((*generation, i128::from(*written_ms) * 1_000_000)),
+        }
+    }
+    /// Its current copy does not open: it reads as an earlier version, or not at all.
+    /// Known once it was read, and to a file's own `metadata`, never to a listing.
+    pub fn is_behind(&self) -> bool {
+        matches!(&self.0, Meta::Sealed { state, .. } if state.behind)
+    }
+    /// The mark of a file written while its current copy was damaged ([`written_over`]); 0: none.
+    pub fn over(&self) -> u64 {
+        match &self.0 {
+            Meta::Sealed { state, .. } => state.over,
+            Meta::Plain(_) => 0,
         }
     }
     /// The file's number on its disk (Unix's `ino`); in a store, its generation, which changes at every write.
@@ -1646,8 +1707,8 @@ fn metadata_in(path: &Path, via: Via<'_>) -> io::Result<Metadata> {
             std::fs::metadata(p).map(|m| Metadata(Meta::Plain(m)))
         }
         Route::Sealed(store, logical) => match settle_then(&store, &logical).stat_in(&logical, via).map_err(io_error)? {
-            Some(entry) => Ok(Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })),
-            None if dir_exists_in(&store, &logical, via) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms_in(&logical, via), dir: true, generation: 0 })),
+            Some(entry) => Ok(Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation, state: State::of(&entry) })),
+            None if dir_exists_in(&store, &logical, via) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms_in(&logical, via), dir: true, generation: 0, state: State::default() })),
             None => Err(not_found(path)),
         },
         Route::Top(_, top) => {
@@ -1883,7 +1944,7 @@ fn read_dir_in(path: &Path, via: Via<'_>) -> io::Result<ReadDir> {
     for folder in &roots {
         for (name, len, written_ms, generation) in store.stamps_in(folder, via).map_err(io_error)? {
             if names.insert(OsString::from(&name)) {
-                let meta = Metadata(Meta::Sealed { len, written_ms, dir: false, generation });
+                let meta = Metadata(Meta::Sealed { len, written_ms, dir: false, generation, state: State::default() });
                 out.push(Ok(DirEntry(Entry::Listed { path: path.join(&name), meta: Some(meta) })));
             }
         }
@@ -1906,7 +1967,7 @@ fn read_dir_in(path: &Path, via: Via<'_>) -> io::Result<ReadDir> {
         for child in children {
             if names.insert(OsString::from(&child)) {
                 let changed = LogicalPath::new(&format!("{}/{child}", folder.as_str())).map_or(0, |f| store.folder_changed_ms_in(&f, via));
-                out.push(Ok(DirEntry(Entry::Listed { path: path.join(&child), meta: Some(Metadata(Meta::Sealed { len: 0, written_ms: changed, dir: true, generation: 0 })) })));
+                out.push(Ok(DirEntry(Entry::Listed { path: path.join(&child), meta: Some(Metadata(Meta::Sealed { len: 0, written_ms: changed, dir: true, generation: 0, state: State::default() })) })));
             }
         }
     }
@@ -2233,7 +2294,7 @@ impl File {
             FileInner::Plain(file) => file.metadata().map(|m| Metadata(Meta::Plain(m))),
             FileInner::Sealed(held) => {
                 let held = held.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                Ok(Metadata(Meta::Sealed { len: held.content.get_ref().len() as u64, written_ms: super::now_ms(), dir: false, generation: held.generation.unwrap_or(0) }))
+                Ok(Metadata(Meta::Sealed { len: held.content.get_ref().len() as u64, written_ms: super::now_ms(), dir: false, generation: held.generation.unwrap_or(0), state: State::default() }))
             }
         }
     }

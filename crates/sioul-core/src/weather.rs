@@ -252,7 +252,18 @@ pub struct WeatherView {
     /// line's), and the line for effort over the rows; none without the air
     /// quality or its forecast.
     pub air: Option<AirLine>,
+    /// "Forecast fetched on Tue 13 Oct 08:12." from `FETCHED_SAID` on; "" before.
+    pub fetched: String,
+    /// From `WIND_KEPT` on: now's wind is left out of the status line.
+    pub aged: bool,
 }
+
+/// The age from which a forecast says when it was fetched, in seconds: it is
+/// asked for again every half hour while there is a network.
+pub const FETCHED_SAID: i64 = 3 * 3600;
+/// The age from which a forecast's hour no longer says now's wind in the
+/// status line, as the phone's card leaves it, in seconds.
+pub const WIND_KEPT: i64 = 24 * 3600;
 
 /// Rain worth saying: a chance from 20 %.
 fn rain_words(chance: Option<u8>, tr: &Translator) -> String {
@@ -345,8 +356,9 @@ fn part_slot(label: String, hours: &[&Hour], tr: &Translator) -> Slot {
 /// each, and its line, when `air` is given.
 pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Translator) -> WeatherView {
     let zone = now.time_zone().clone();
-    let this_hour = now.timestamp().as_second() - now.timestamp().as_second().rem_euclid(3600);
-    let ahead: Vec<&Hour> = forecast.hours.iter().filter(|h| h.at >= this_hour).collect();
+    let stamp = now.timestamp().as_second();
+    // The hour under way first, by the forecast's own hours: a zone half an hour off keeps them.
+    let ahead: Vec<&Hour> = forecast.hours.iter().filter(|h| stamp < h.at + 3600).collect();
     let slot = |label: String, h: &Hour| hour_whole(label, h, &forecast.hours, air, tr);
     let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).ok();
     let now_slot = ahead.first().map(|h| slot(tr.text("weather-now", None), h));
@@ -370,7 +382,13 @@ pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Tr
     periods.extend(parts.iter().map(|(id, hours)| Period { when: When::Part(*id), ats: hours.iter().map(|h| h.at).collect() }));
     let line = air_line(air, &ahead, &periods, &zone, tr);
     let parts = parts.into_iter().map(|(id, hours)| part_whole(tr.text(&format!("weather-{id}"), None), &hours, &forecast.hours, air, tr)).collect();
-    WeatherView { now: now_slot, hours, parts, air: line }
+    let age = stamp - forecast.fetched;
+    let fetched = local(forecast.fetched).filter(|_| age >= FETCHED_SAID).map(|at| {
+        let mut args = crate::i18n::args();
+        args.set("when", tr.date(&at, true));
+        tr.text("weather-fetched", Some(&args))
+    });
+    WeatherView { now: now_slot, hours, parts, air: line, fetched: fetched.unwrap_or_default(), aged: age >= WIND_KEPT }
 }
 
 /// The hours the card shows one by one after the hour under way, on the
@@ -423,7 +441,7 @@ pub fn card(forecast: &Forecast, air: Option<&AirForecast>, at: &Zoned, tr: &Tra
     }));
     let parts = parts.into_iter().map(|((_, key), hours)| part_whole(tr.text(key, None), &hours, &forecast.hours, air, tr)).collect();
     let window: Vec<&Hour> = forecast.hours[under_way..].iter().collect();
-    Some(WeatherView { now: Some(hour_whole(tr.text("weather-now", None), first, &forecast.hours, air, tr)), hours, parts, air: air_line(air, &window, &periods, &zone, tr) })
+    Some(WeatherView { now: Some(hour_whole(tr.text("weather-now", None), first, &forecast.hours, air, tr)), hours, parts, air: air_line(air, &window, &periods, &zone, tr), fetched: String::new(), aged: false })
 }
 
 /// A day of the forecast, as the card shows it among the days to come.
@@ -569,7 +587,7 @@ mod tests {
         assert_eq!((shown.hours[0].rain.as_str(), shown.hours[0].rain_said.as_str()), ("40 %", "Chance of rain: 40 %"));
         assert_eq!((shown.hours[1].rain.as_str(), shown.hours[1].rain_said.as_str()), ("", ""));
         let line = shown.air.as_ref().unwrap();
-        assert_eq!((line.matters, line.short.as_str()), (true, "Air: moderate"));
+        assert_eq!((line.matters, line.short.as_str()), (true, "Air: moderate from 12:00"));
         assert_eq!(line.effort, "Outdoor effort: moderate air from 12:00, high grass pollen tomorrow afternoon.");
         // This evening holds 19:00: its worst hour's.
         let evening = shown.parts.iter().find(|p| p.label == "This evening").unwrap();
@@ -624,6 +642,35 @@ mod tests {
         let older: Forecast = serde_json::from_str(&format!(r#"{{"fetched": 1, "hours": [{{"at": {}, "temperature": 6.0, "rain": 10, "code": 3, "day": true, "gusts": 70.0}}]}}"#, first + 3600)).unwrap();
         let slot = view(&older, None, &now, &tr).now.unwrap();
         assert!(slot.wind.is_none() && !serde_json::to_string(&slot).unwrap().contains("wind"));
+    }
+
+    /// In a zone half an hour off, whose forecast is stamped at the place's
+    /// hours, now is the hour under way there, in the window as on the card.
+    #[test]
+    fn now_is_the_hour_under_way_in_a_zone_half_an_hour_off() {
+        let now: Zoned = "2026-12-14T10:50[Asia/Kolkata]".parse().unwrap();
+        let first = "2026-12-14T09:00[Asia/Kolkata]".parse::<Zoned>().unwrap().timestamp().as_second();
+        let hour = |i: i64| Hour { at: first + i * 3600, temperature: i as f32, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: Some(10.0 + i as f32), wind_from: Some(270.0) };
+        let forecast = Forecast { fetched: first, hours: (0..30).map(hour).collect(), days: Vec::new() };
+        let tr = Translator::new("en");
+        let shown = view(&forecast, None, &now, &tr);
+        assert_eq!((shown.now.as_ref().unwrap().temperature.as_str(), shown.hours[0].label.as_str()), ("1°", "11:00"));
+        assert_eq!(card(&forecast, None, &now, &tr).unwrap().now, shown.now);
+    }
+
+    /// An old forecast says when it was fetched, and past a day no longer
+    /// gives now's wind to the status line; its rows stay.
+    #[test]
+    fn an_old_forecast_says_when_it_was_fetched() {
+        let now: Zoned = "2026-12-17T18:20[Europe/Paris]".parse().unwrap();
+        let stamp = now.timestamp().as_second();
+        let hour = |i: i64| Hour { at: stamp - 1200 + i * 3600, temperature: 6.0, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: Some(38.0), wind_from: Some(225.0) };
+        let shown = |age: i64, language: &str| view(&Forecast { fetched: stamp - age, hours: (0..10).map(hour).collect(), days: Vec::new() }, None, &now, &Translator::new(language));
+        assert_eq!((shown(1800, "en").fetched, shown(1800, "en").aged), (String::new(), false));
+        let few = shown(4 * 3600, "en");
+        assert!(few.fetched.contains("14:20") && !few.aged, "{}", few.fetched);
+        let old = shown(30 * 3600, "fr");
+        assert!(old.fetched.contains("16") && old.fetched.contains("12:20") && old.aged && old.now.unwrap().wind.is_some(), "{}", old.fetched);
     }
 
     /// Open-Meteo's answer for Geneva, asked on Thursday 8 October 2026 at

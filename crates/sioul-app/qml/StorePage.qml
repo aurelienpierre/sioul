@@ -679,7 +679,7 @@ ColumnLayout {
         theme: store.theme
         title: store.sioul.text("store-check-title")
         sioul: store.sioul
-        notes: [{ text: store.sioul.text(store.page.sealed === true ? "store-check-help" : "store-mend-help") }]
+        notes: (store.page.behind ? [{ text: store.page.behind }] : []).concat([{ text: store.sioul.text(store.page.sealed === true ? "store-check-help" : "store-mend-help") }])
         body.spacing: 8
 
         Flow {

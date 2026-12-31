@@ -999,6 +999,7 @@ fn problem_text(code: &str) -> String {
         Some(("share-other-seal", _)) => tr().text("share-other-seal", None),
         // Another device's records, by its name in the sharing (an id that says nothing to you).
         Some((other @ ("share-other-gap" | "share-other-cut" | "share-other-line"), _)) => tr().text(other, None),
+        Some(("share-behind", name)) => say("share-behind", &[("file", file(name))]),
         Some(("share-unreadable", path)) => say("share-unreadable", &[("file", path.to_string())]),
         // The days' file, said in its own words, never its place on the disk (format-4 design §6.3).
         Some((code @ ("share-days-unreadable" | "share-days-refused"), _)) => tr().text(code, None),
@@ -1032,15 +1033,15 @@ fn problem_text(code: &str) -> String {
             say("share-host-behind", &[("left", bytes(left)), ("behind", bytes(behind))])
         }
         None if code == "share-files-unreadable" => tr().text("share-files-unreadable", None),
-        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown" | "share-rules-lines-lost") => tr().text(code, None),
+        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown" | "share-rules-lines-lost" | "share-lines-lost") => tr().text(code, None),
         _ => code.to_string(),
     }
 }
 
 /// What is said for a day, not only until the next exchange: files two devices changed, an older
-/// copy put back by hand, lines of the rules' record that did not come back.
+/// copy put back by hand, lines lost here that did not come back.
 fn kept_a_day(code: &str) -> bool {
-    code.starts_with("share-conflict") || code.starts_with("share-older-copy") || code == "share-rules-lines-lost"
+    code.starts_with("share-conflict") || code.starts_with("share-older-copy") || matches!(code, "share-rules-lines-lost" | "share-lines-lost")
 }
 
 /// `share-vanished:<folder>:<count>`, said with a button: the folder of notes or papers it is in, and the sentence.
@@ -2111,12 +2112,12 @@ pub(crate) fn words_read(exchanged: Option<&Result<share::Outcome, String>>) -> 
 /// (`share-busy`); another device's records sealed otherwise, put back
 /// older, with a gap or a line that does not read (`share-other-seal`,
 /// `share-other-cut`, `share-other-gap`, `share-other-line`); a file that
-/// does not read or came damaged (`share-unreadable`, `share-damaged`); a part
+/// does not read or came damaged (`share-unreadable`, `share-behind`, `share-damaged`); a part
 /// in a form newer than this Sioul reads (`share-newer`). What is not sent,
 /// or notes and papers left unread (Android's "All files access"), leaves
 /// the words read.
 pub(crate) fn others_unread(problems: &[String]) -> bool {
-    const UNREAD: [&str; 10] = ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal", "share-other-cut", "share-other-gap", "share-other-line", "share-unreadable", "share-damaged", "share-newer"];
+    const UNREAD: [&str; 11] = ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal", "share-other-cut", "share-other-gap", "share-other-line", "share-unreadable", "share-behind", "share-damaged", "share-newer"];
     problems.iter().any(|p| UNREAD.iter().any(|u| p == u || p.strip_prefix(u).is_some_and(|rest| rest.starts_with(':'))))
 }
 
@@ -4923,7 +4924,7 @@ mod tests {
         assert!(words_read(None), "sharing off");
         assert!(words_read(met(&[]).as_ref()));
         assert!(words_read(met(&["share-files-unreadable", "share-host-full", "share-too-big:notes/a.md"]).as_ref()), "what is not sent, notes unread");
-        for unread in ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal:desk", "share-other-cut:phone", "share-other-gap:phone", "share-other-line:phone", "share-unreadable:/x", "share-damaged:files/notes/a.md", "share-newer:spam"] {
+        for unread in ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal:desk", "share-other-cut:phone", "share-other-gap:phone", "share-other-line:phone", "share-unreadable:/x", "share-behind:config/links.toml", "share-damaged:files/notes/a.md", "share-newer:spam"] {
             assert!(!words_read(met(&["share-host-full", unread]).as_ref()), "{unread}");
         }
         assert!(!others_unread(&["share-busyness".to_string()]), "a code by its whole name");

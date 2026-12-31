@@ -9,7 +9,7 @@ description: The weather, the wind and the air quality in Sioul's status line - 
 - The status line shows the weather now at a place you choose and, where the window has room, the wind and the air in words. A click shows the next four hours and the parts of the days to come.
 - The wind says its speed and where it comes from, "22 km/h, from the west", and an arrow shows where it goes: enough to see whether a ride out, and the way back, meet it in the face.
 - One line for effort outdoors appears only when something is high, and says what and from when: "Outdoor effort: high grass pollen this afternoon." Nothing high, no line.
-- The air is said in a word, from "Air: good" to "Air: extremely poor". The status line says it whenever it is moderate or worse; good or fair, only where there is room.
+- The air is said in a word, from "Air: good" to "Air: extremely poor". The status line says the air now, or the worse air to come with its hour, "Air: moderate from 12:00"; good or fair air shows only where there is room.
 - **Settings ▸ Display ▸ Weather ▸ Show the air quality, pollen and desert dust** turns the air off, and stops asking for it.
 
 ## Choosing a place {#choosing-a-place}
@@ -24,7 +24,7 @@ Click the weather in the status line (on a phone, tap it): without a place, it o
 - **Where the data comes from**: Open-Meteo for the weather; Open-Meteo and the Copernicus Atmosphere Monitoring Service for the air.
 - **Change the place**.
 
-The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round.
+The forecast is fetched again when it is half an hour old, while Sioul runs; the air, pollens and dust with it, in the same round. After some hours without a network, the pop-up says when it was fetched; after a day, the status line no longer says its wind.
 
 ## The wind {#the-wind}
 
@@ -32,7 +32,7 @@ The forecast is fetched again when it is half an hour old, while Sioul runs; the
 
 - **Calm wind**: under 6 km/h, no direction is given.
 - **Gusts** are said only when they matter: from 40 km/h, and at least 10 km/h above the wind itself.
-- **Over a part of a day**, the lowest and highest speeds, and the direction the wind keeps; "changing direction" when it turns by a quarter or more.
+- **Over a part of a day**, the lowest and highest speeds, and the direction the wind keeps; "changing direction" when one of its hours comes from an eighth of a turn or more away from it.
 - **In the status line**, the wind of the hour under way shows where the window has room, unless it is calm. The pop-up always has it, and a screen reader hears it on the weather's button.
 
 Sioul's plan does not use it: the travel times you set stay as they are.
@@ -50,7 +50,7 @@ The air is the European Air Quality Index, hour by hour: six bands, from the cle
 | up to 100 | Air: very poor |
 | beyond 100 | Air: extremely poor |
 
-From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the worst of the hour under way and the next four, always from moderate on, and good or fair air only where it has room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it; on the narrowest ones it is in the pop-up and on the phone's card.
+From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the air of the hour under way; when one of the next four hours is worse, and moderate or more, it says that one with its hour, "Air: moderate from 12:00". Good or fair air shows only where there is room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it; on the narrowest ones it is in the pop-up and on the phone's card.
 
 ## The line for effort outdoors {#effort-outdoors}
 
@@ -62,7 +62,7 @@ It looks at the rows the pop-up shows, and names each thing that is high, with t
 | A pollen (alder, birch, grass, mugwort, olive, ragweed) | its "high" level, over the row (a part of a day: its mean) |
 | Desert dust | 45 µg/m³ |
 
-"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon." It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone.
+"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon." When the air gets worse later, both are said: "moderate air now, poor air from 13:00". It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone.
 
 **On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours. Under the weather, one line says the wind now and the air: "22 km/h, from the west · Air: good". When the card is small, good air leaves it first, then the gusts.
 

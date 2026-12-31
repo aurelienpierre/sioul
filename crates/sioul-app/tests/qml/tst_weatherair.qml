@@ -165,9 +165,47 @@ Item {
             compare(named(applet, "airUnder").text, "Air: moderate")
             tryVerify(() => applet.implicitWidth <= 91)
             verify(applet.implicitHeight <= 44)
+            // The worse air ahead whole or not at all, never without its hour.
+            const ahead = made(root.shown(Object.assign({}, root.moderate, { short: "Air: moderate from 12:00" }), true, ["good", "good", "moderate", "fair", "good", "moderate"]), true, false)
+            const under = named(ahead, "airUnder")
+            for (let room = 300; room >= 40; room -= 5) {
+                ahead.room = room
+                tryVerify(() => !under.visible || !under.truncated, 1000, "at " + room)
+            }
+            verify(!under.visible && ahead.tip.indexOf("Air: moderate from 12:00") >= 0)
             const good = made(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), true, false)
             good.room = 90
             verify(!named(good, "airShort").visible && !named(good, "airUnder").visible)
+        }
+
+        // A computer's narrow window, its line at the top: moderate air whatever the room.
+        function test_a_narrow_computer_s_line_keeps_moderate_air() {
+            const applet = made(root.shown(root.moderate, true, ["moderate", "moderate", "fair", "fair", "good", "moderate"]), true, true)
+            applet.room = 40
+            verify(named(applet, "airShort").visible && !named(applet, "airUnder").visible)
+            verify(applet.leastWidth >= applet.bareWidth + applet.airWidth)
+        }
+
+        // A forecast some hours old says when it was fetched, in the pop-up, the tip and the
+        // name; past a day its wind leaves the line, not the rows.
+        function test_an_old_forecast_says_its_age() {
+            const aged = (fetched, old) => {
+                const all = JSON.parse(root.windy(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), [root.west]))
+                all.view.fetched = fetched
+                all.view.aged = old
+                return JSON.stringify(all)
+            }
+            const few = made(aged("Forecast fetched on Mon 14 Dec 06:12.", false), false)
+            verify(named(few, "windWords").visible)
+            const fresh = made(aged("", false), false)
+            verify(!named(opened(fresh), "weatherFetched").visible)
+            fresh.popup.close()
+            const old = made(aged("Forecast fetched on Mon 14 Dec 06:12.", true), false)
+            verify(!named(old, "windWords").visible && !named(old, "windArrow").visible)
+            compare(old.Accessible.name, "Now: Overcast, 6°. Air: fair. Forecast fetched on Mon 14 Dec 06:12.")
+            const content = opened(old)
+            verify(named(content, "weatherFetched").visible)
+            compare(all(content, i => i.objectName === "rowWind")[0].text, root.west.text, "the rows keep it")
         }
 
         // Screen readers hear both whole, whatever the line has room for.

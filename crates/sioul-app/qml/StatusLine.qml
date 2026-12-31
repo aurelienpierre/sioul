@@ -116,8 +116,8 @@ Item {
     // the card, and the card the reach part that the bell's card was.
     readonly property alias weatherApplet: weatherApplet
     // What a computer's sentence keeps beside the weather: its room while it is said lately,
-    // its first words after.
-    readonly property real sentenceKept: line.sentence === "" ? 0 : Math.min(sentenceLabel.implicitWidth, line.sioul.undoLine !== "" || line.statusFresh ? line.sentenceLeast : 160)
+    // its first words after; nothing said, the line of what can be closed now, where it fits whole.
+    readonly property real sentenceKept: line.sentence === "" ? (line.offer.line !== "" && offerLine.implicitWidth <= line.sentenceRoomBeside ? offerLine.implicitWidth : 0) : Math.min(sentenceLabel.implicitWidth, line.sioul.undoLine !== "" || line.statusFresh ? line.sentenceLeast : 160)
     // The room left for the weather beside the door, what is offered, the sounds and, on a
     // computer, the sentence: the wind and good air show only within it (WeatherApplet.qml).
     // Reckoned as above, never from what is shown.
@@ -435,6 +435,9 @@ Item {
             // When nothing else is said, what can be closed now (DayReview.qml): whole or
             // not at all, and out of the layout, which it never widens.
             Label {
+                id: offerLine
+
+                objectName: "offerLine"
                 anchors.fill: parent
                 visible: parent.text === "" && line.offer.line !== "" && parent.width >= implicitWidth
                 text: line.offer.line

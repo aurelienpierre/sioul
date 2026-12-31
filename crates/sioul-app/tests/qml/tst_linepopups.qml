@@ -98,7 +98,7 @@ Item {
 
         property bool compact: true
         property var moment: ({ quiet: false, time: "work", reason: "working", line: "", meal: { offered: false, choices: [] }, dnd: { on: false, state: "usual", reachable: null, paused: false, details: [] }, dnd_short: "", now: { short: "Work until 12:30", then: "Work until 12:30, then lunch", kind: "work", by_you: false, next: "Meal until 13:15", work: [], lengths: false, free: true, free_after: "", done: true, back: "", eat_until: "", everywhere: true } })
-        readonly property var offer: ({ kind: "", line: "", button: "" })
+        property var offer: ({ kind: "", line: "", button: "" })
         readonly property var pauses: ({ nothing: false, usual_end: "", moved_end: "", can_keep: false })
         property var undoMore: null
         property var everyDay: null
@@ -456,6 +456,36 @@ Item {
             } finally {
                 mock.status = ""
                 shell.moment = was
+            }
+        }
+
+        // Nothing said: the line of the day that can be closed keeps its room before the wind,
+        // and leaves it where it would not fit anyway.
+        function test_the_wind_leaves_its_room_to_the_day_to_close() {
+            root.width = 1800
+            root.height = 600
+            shell.compact = false
+            const was = shell.offer
+            shell.offer = { kind: "day", line: "The work day is over: close it when you are ready.", button: "Close the day" }
+            const line = createTemporaryObject(lineComponent, root, { width: 1800, atTop: true })
+            line.height = line.implicitHeight
+            const find = item => item.objectName === "offerLine" ? item : (item.children || []).reduce((found, kid) => found || find(kid), null)
+            try {
+                const offered = find(line)
+                waitForRendering(line)
+                verify(offered.visible && line.weatherApplet.windSaid, "a wide line: both")
+                let alone = 0
+                for (let width = 1780; width >= 700; width -= 40) {
+                    line.width = width
+                    waitForRendering(line)
+                    const fits = offered.implicitWidth <= line.sentenceRoomBeside
+                    tryCompare(offered, "visible", fits, 1000, "at " + width)
+                    if (fits && !line.weatherApplet.windSaid)
+                        alone++
+                }
+                verify(alone > 0, "some widths have room for the offer without the wind")
+            } finally {
+                shell.offer = was
             }
         }
 

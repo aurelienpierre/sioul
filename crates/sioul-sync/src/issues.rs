@@ -156,7 +156,7 @@ pub fn of_exchange(problems: &[String]) -> Vec<Report> {
         let report = all.entry((part, code.to_string())).or_insert_with(|| Report {
             part,
             code: code.to_string(),
-            severity: if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-other-seal" | "share-unreadable" | "share-host-full" | "share-refused") { Severity::Error } else { Severity::Warning },
+            severity: if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-other-seal" | "share-unreadable" | "share-behind" | "share-host-full" | "share-refused") { Severity::Error } else { Severity::Warning },
             patience: if matches!(code, "share-missing" | "share-missing-server" | "share-other-gap" | "share-other-cut" | "share-other-line" | "share-damaged") { Patience::Network } else { Patience::None },
             retries: true,
             ..Report::default()

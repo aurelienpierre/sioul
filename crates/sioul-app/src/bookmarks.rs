@@ -386,7 +386,11 @@ fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
     let text = |name: &str| args[name].as_str().unwrap_or_default().trim().trim_matches('/').to_string();
     let (action, path, to, with) = (text("action"), text("path"), text("to"), args["with"].as_bool().unwrap_or(false));
     let going = |qt: &QtThread, shared: &Arc<Shared>, folder: &str| crate::mail::finish_hiding(qt, shared, &format!("{FOLDER_GOING}{folder}"));
-    finish_crossed(&folders_going(shared), &[&path, &to], &|folder| going(qt, shared, folder));
+    match door().and_then(|door| folder_acts(door.as_ref(), &folders_going(shared), &action, &path, &to, with)) {
+        Ok(true) => finish_crossed(&folders_going(shared), &[&path, &to], &|folder| going(qt, shared, folder)),
+        Ok(false) => {}
+        Err(e) => return words(&e),
+    }
     let undo = match door().and_then(|door| folder_act(door.as_ref(), &action, &path, &to, with)) {
         Ok(Some(undo)) => undo,
         Ok(None) => return String::new(),
@@ -420,10 +424,19 @@ fn folder_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String
 
 /// A browser's bookmarks file (`file`, a path or a file:// address) read into
 /// the bookmarks, said in the status line with Undo when it added some
-/// (`browser::take_back`), else on the page. "" or the page's line.
+/// (`browser::take_back`), else on the page. "" or the page's line. The
+/// removals that wait and that the file crosses are finished first
+/// (`import_crosses`).
 fn import_undone_by(qt: &QtThread, shared: &Arc<Shared>, args: &Value) -> String {
     let file = crate::backend::local_path(args["file"].as_str().unwrap_or_default());
-    let done = match bookmarks::browser::text_of(&file).and_then(|text| bookmarks::browser::import(door()?.as_ref(), &text)) {
+    let read = bookmarks::browser::text_of(&file).and_then(|text| {
+        let door = door()?;
+        for hides in import_crosses(&crate::mail::hidden_later(shared), &bookmarks::list(door.as_ref())?.bookmarks, &text) {
+            crate::mail::finish_hiding(qt, shared, &hides);
+        }
+        bookmarks::browser::import(door.as_ref(), &text)
+    });
+    let done = match read {
         Ok(done) => done,
         Err(e) => return words(&e),
     };
@@ -457,6 +470,41 @@ fn finish_crossed(going: &[String], paths: &[&str], finish: &dyn Fn(&str)) {
     for folder in going.iter().filter(|folder| paths.iter().any(|path| bookmarks::under(folder, path) || bookmarks::under(path, folder))) {
         finish(folder);
     }
+}
+
+/// Whether an act on a folder will do something, so that the removals it
+/// crosses are finished first: refused, or a folder made that is there
+/// already (but one whose removal waits, or one in it), it does nothing, and
+/// what waits keeps its Undo.
+fn folder_acts(door: &dyn Door, going: &[String], action: &str, path: &str, to: &str, with: bool) -> Result<bool, Error> {
+    let (path, to) = (bookmarks::clean_folder(path), bookmarks::clean_folder(to));
+    let gone = |folder: &str| going.iter().any(|waits| bookmarks::under(folder, waits));
+    Ok(match action {
+        "add" => !path.is_empty() && (gone(&path) || !bookmarks::list(door)?.folders.contains(&path)),
+        "rename" => !path.is_empty() && !to.is_empty() && !bookmarks::under(&to, &path),
+        // Refused while it holds a bookmark that stays.
+        "remove" => with || !bookmarks::list(door)?.bookmarks.iter().any(|mark| bookmarks::under(&mark.folder, &path) && !gone(&mark.folder)),
+        _ => false,
+    })
+}
+
+/// The removals that wait (`hidden`, `mail::hidden_later`) and that a
+/// browser's file crosses: a folder it puts something in, a bookmark it
+/// holds in the same folder. Not finished before the file is read, they would
+/// take what it brings: a bookmark still there is « already here » to it, and
+/// its removal then goes on.
+fn import_crosses(hidden: &std::collections::BTreeSet<String>, listed: &[bookmarks::Bookmark], html: &str) -> Vec<String> {
+    let (links, folders) = bookmarks::browser::places(html);
+    let brought = |mark: &bookmarks::Bookmark| mark.address.clone().is_some_and(|address| links.contains(&(address, mark.folder.clone())));
+    let into = |waits: &str| folders.iter().chain(links.iter().map(|(_, folder)| folder)).any(|folder| bookmarks::under(folder, waits));
+    hidden
+        .iter()
+        .filter(|hides| match hides.strip_prefix(FOLDER_GOING) {
+            Some(folder) => into(folder),
+            None => listed.iter().any(|mark| mark.uri() == **hides && brought(mark)),
+        })
+        .cloned()
+        .collect()
 }
 
 /// A folder removed for good with the bookmarks it held when it was asked (`ids`), once its
@@ -917,15 +965,23 @@ mod tests {
         };
         let act = |waits: &(String, Vec<String>), action: &str, path: &str, to: &str| {
             let done = std::cell::Cell::new(false);
-            finish_crossed(std::slice::from_ref(&waits.0), &[path, to], &|folder| {
-                assert_eq!(folder_removed(&door, folder, &waits.1, &take), None);
-                done.set(true);
-            });
-            (done.get(), folder_act(&door, action, path, to, false).unwrap())
+            if folder_acts(&door, std::slice::from_ref(&waits.0), action, path, to, false).unwrap() {
+                finish_crossed(std::slice::from_ref(&waits.0), &[path, to], &|folder| {
+                    assert_eq!(folder_removed(&door, folder, &waits.1, &take), None);
+                    done.set(true);
+                });
+            }
+            (done.get(), folder_act(&door, action, path, to, false).unwrap_or_default())
         };
         // The folder above renamed.
         let (inside, beside) = (mark("inside", "P/A"), mark("beside", "P"));
         let waits = removal("P/A");
+        // What is refused, or does nothing, takes nothing: a name that is none, a place inside
+        // itself, a folder there already, one that holds a bookmark which stays.
+        for (action, path, to) in [("rename", "P", "P/X"), ("rename", "P", " / "), ("add", "P", ""), ("add", "", ""), ("remove", "P", "")] {
+            assert_eq!(act(&waits, action, path, to), (false, None), "{action} {path} {to}");
+            assert!(bookmarks::get(&door, &inside).is_ok(), "{action} {path} {to}: its removal waits still");
+        }
         assert!(act(&waits, "rename", "P", "Q").0);
         assert!(bookmarks::get(&door, &inside).is_err(), "gone, as said");
         assert_eq!(bookmarks::get(&door, &beside).unwrap().folder, "Q");
@@ -949,6 +1005,29 @@ mod tests {
         let source = include_str!("bookmarks.rs");
         let body = source.split("fn folder_undone_by(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert_eq!(body.matches("finish_crossed(&folders_going(shared)").count(), 2);
+    }
+
+    /// A browser's file that holds a bookmark whose removal waits, alone or
+    /// with its folder: that removal is finished first, and the file brings
+    /// it again. Read before, it would be « already here », then go.
+    #[test]
+    fn an_import_finishes_the_removals_it_crosses() {
+        let door = sioul_core::clients::door::Memory::new();
+        let mark = |name: &str, folder: &str| bookmarks::add(&door, New { address: Some(format!("https://{name}.example.org/")), folder: folder.into(), ..New::default() }).unwrap();
+        let (tax, alone, other) = (mark("tax", "Taxes"), mark("alone", ""), mark("other", "Rent"));
+        let html = "<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><A HREF=\"https://alone.example.org/\">Alone</A><DT><H3>Taxes</H3><DL><p><DT><A HREF=\"https://tax.example.org/\">Tax</A></DL><p></DL><p>";
+        let hidden: std::collections::BTreeSet<String> = [format!("{FOLDER_GOING}Taxes"), format!("{FOLDER_GOING}Rent"), alone.uri(), other.uri(), "sioul:note/1".into()].into();
+        let crossed = import_crosses(&hidden, &bookmarks::list(&door).unwrap().bookmarks, html);
+        assert_eq!(crossed.iter().cloned().collect::<std::collections::BTreeSet<_>>(), [format!("{FOLDER_GOING}Taxes"), alone.uri()].into());
+        // Those two finished, then the file read: both are there, and stay.
+        let take = |id: &str| bookmarks::remove(&door, id).err().map(|e| e.to_string());
+        assert_eq!(folder_removed(&door, "Taxes", std::slice::from_ref(&tax.id), &take), None);
+        assert_eq!(take(&alone.id), None);
+        assert_eq!(bookmarks::browser::import(&door, html).unwrap().added.len(), 2);
+        // The page's import goes through it, before it reads the file.
+        let source = include_str!("bookmarks.rs");
+        let body = source.split("fn import_undone_by(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.find("import_crosses(").unwrap() < body.find("browser::import(").unwrap());
     }
 
     /// A bookmark's side card (card-unity step 12): a new one's address takes « https:// » when
