@@ -40,12 +40,13 @@ archived = false       # kept with its history, out of the page's lists
 **Stocks ▸ Inventaire** (`SuppliesTable.qml`, side cards §3): the same supplies as a table, one row each, one cell per field, every cell changed in place.
 
 - **Columns**: every field of a supply that agents write is a column to tick, the person's own as `fields.<id>`, « Compté » for the count; the name always first. As it opens: name, category, counted, low_at, packaging, unit, ean, buy, buy_vat. Kept on this device in `view-display.toml` (`columns` of the view `supplies`), set by agents through `view_display`.
+- **A code read or typed** in a cell (12 to 14 digits, the last its check digit) goes to its supply's row; one no supply has begins the last row. **« Pas encore comptés »** (Catégorie) keeps the supplies with no count dated today.
 - **« Compté »** shows in pale what Sioul expects (`stock_text`); a number typed is a count (`kind = "count"`, as « Recompter… » writes); nothing typed writes nothing.
 - **One row is one change** (`changeRow`, `things::change_row` on the forms' thread, `supplies::row_written`): the cells changed, then the count. Its « Annuler » (`row_taken_back`) takes the count's line out of this device's file (`supplies::unrecord`), puts its fields back, and takes out a supply the row made.
 - **The last row makes a supply**, its « Compté » its first count, its category and unit those of the row above until others are typed.
 - **Keys**: Tab and Shift+Tab the next cell and the one before; ↑ ↓ the row above or under, in the same column; Enter writes the row and goes down in the column where the row was begun; Escape gives a cell back its value. No letter is a key.
 - **A phone** stacks the cells two by two, each under its name.
-- **Not done yet**: a code read or typed in a cell going to its row, ↶ at a row's end, « Pas encore comptés », and one line for the tasks to resupply that counts made, said when the tab is left.
+- **Not done yet**: ↶ at a row's end, and one line for the tasks to resupply that counts made, said when the tab is left.
 
 ## Products and items
 
