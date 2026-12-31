@@ -177,6 +177,7 @@ sioul-app/src/outbox.rs	with_memory	1	sioul_core::filelock::replace(&path, text.
 sioul-app/src/outbox.rs	unclaim	1	crate::files::rename(sending_path(&draft.id), draft.path())
 sioul-app/src/outbox.rs	finished	1	crate::files::remove_file(sending_path(id))
 sioul-app/src/outbox.rs	send_due	1	crate::files::rename(draft.path(), sending_path(&draft.id))
+sioul-app/src/outbox.rs	send_due	1	crate::files::remove_file(sending_path(&draft.id))
 sioul-app/src/outbox.rs	send_again	1	crate::files::remove_file(sending_path(&draft.id))
 # sioul-app/src/outside.rs: the outside listener's socket: no item.
 sioul-app/src/outside.rs	stop_listening	1	crate::files::remove_file(path)
@@ -752,7 +753,7 @@ sioul-core/src/persons.rs	save	1	crate::files::rename(&fresh, path)
 sioul-core/src/persons.rs	save	1	crate::files::remove_file(&fresh)
 
 # sioul-core/src/smime.rs: others' certificates: no item.
-sioul-core/src/smime.rs	remove_at	1	crate::files::remove_file(root.join(format!("{}.toml", fingerprint.to_ascii_lowercase())))
+sioul-core/src/smime.rs	remove_at	1	crate::files::remove_file(&path)
 # sioul-core/src/smime/own.rs: your S/MIME certificates and their passphrases' copies: no item.
 sioul-core/src/smime/own.rs	remove_at	1	crate::files::rename(root.join(&name), aside.join(&name))
 sioul-core/src/smime/own.rs	keep_passphrase_copy	1	crate::files::write(&path, passphrase)

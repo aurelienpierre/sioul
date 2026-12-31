@@ -106,9 +106,11 @@ pub struct Renewing {
 /// longer), and every device's claim as they read then. Its marks go with
 /// each write, never forcing one.
 pub fn renew(folder: &Path, key: &[u8; 32], device: &str, renewing: &Renewing) -> Result<Vec<Claim>, String> {
-    let before = lease::claims(folder, key, PART).into_iter().find(|c| c.computer == device && !c.closed).map(|c| c.accounts);
+    let said = lease::claims(folder, key, PART);
+    let follows = renewing.syncing.iter().filter(|account| sorter(&said, account, renewing.now).is_some_and(|c| c.computer != device)).cloned().collect();
+    let before = said.into_iter().find(|c| c.computer == device && !c.closed).map(|c| c.accounts);
     let accounts = listed(&renewing.syncing, &renewing.able, before.as_ref());
-    let renewal = Renewal { now: renewing.now, active: renewing.active, rule: Rule::PhoneFirst, phone: renewing.phone, accounts: Some(accounts), sorted: Some(renewing.sorted.clone()), ..Renewal::default() };
+    let renewal = Renewal { now: renewing.now, active: renewing.active, rule: Rule::PhoneFirst, phone: renewing.phone, accounts: Some(accounts), sorted: Some(renewing.sorted.clone()), follows: Some(follows), ..Renewal::default() };
     lease::renew_and_read(folder, key, PART, device, renewal)
 }
 
@@ -275,10 +277,11 @@ pub fn decide(looked: &Looked, stored: impl Fn(&Path) -> i64) -> Decision {
     // What this fetch brought, unless another device's mark says it was sorted there already: one
     // above this device's own mark (its claim come first), or that of a device that stopped
     // sorting. At or below its own, it is a message the server gave late, which the mark passed
-    // when a newer one came first; the live devices that follow this one only repeat its mark. One sorted elsewhere all the same is
-    // acted on once: its server carries the mark of it (`$SioulFiltered`).
+    // when a newer one came first; the devices that follow this one, live or gone, only repeat its
+    // mark (`Claim::follows`). One sorted elsewhere all the same is acted on once: its server
+    // carries the mark of it (`$SioulFiltered`).
     let mine = own.filter(|(v, _)| *v == validity).map_or(0, |(_, uid)| uid);
-    let sorted_there = |uid: u32| claims.iter().filter(|c| c.computer != device && (uid > mine || c.until <= now)).filter_map(|c| c.sorted.get(account)).any(|(v, last)| *v == validity && uid <= *last);
+    let sorted_there = |uid: u32| claims.iter().filter(|c| c.computer != device && (uid > mine || (c.until <= now && !c.follows.contains(account)))).filter_map(|c| c.sorted.get(account)).any(|(v, last)| *v == validity && uid <= *last);
     files.extend(new.iter().filter(|f| Kept::of(f).is_none_or(|k| k.validity != validity || !sorted_there(k.uid))).cloned());
     Decision { sorts, elsewhere, files, mark }
 }

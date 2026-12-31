@@ -247,6 +247,9 @@ pub struct Certificate {
     /// Its authority made it for e-mail (emailProtection).
     #[serde(skip)]
     for_email: bool,
+    /// Its address stands in its holder's name alone, where no authority's limits are looked at.
+    #[serde(skip)]
+    named_alone: bool,
     /// The bits of its RSA key; none for another kind.
     #[serde(skip)]
     rsa: Option<usize>,
@@ -311,8 +314,9 @@ impl Certificate {
                 _ => {}
             }
         }
-        // The older way, the address in the holder's name.
+        // The older way, the address in the holder's name: no authority's limits are checked on it.
         if read.addresses.is_empty() {
+            read.named_alone = true;
             read.addresses.extend(value_of(subject, oid::EMAIL_ADDRESS).and_then(|n| address(n.body)));
         }
         if read.addresses.iter().any(|a| a.eq_ignore_ascii_case(read.name.trim())) {
@@ -428,6 +432,8 @@ pub struct Signature {
     /// The signer's program reads AES-GCM, as the signature announces.
     #[serde(skip)]
     gcm: bool,
+    /// When it was made (seconds since 1970), when that is long before or after the message arrived.
+    pub made: Option<i64>,
 }
 
 /// What S/MIME says of a message.
@@ -530,10 +536,10 @@ fn signed(raw: &[u8], mark: &str, certificates: &Certificates) -> Option<(Option
     None
 }
 
-/// Whether its name says it signs a document: a name with an extension of its own before « .p7s ».
+/// Whether its name says it signs a document: « contract.pdf.p7s ». Any other name is only what the sender called it.
 fn of_document(part: &mail_parser::MessagePart<'_>) -> bool {
     use mail_parser::MimeHeaders;
-    part.attachment_name().and_then(|name| name.rsplit_once('.')).is_some_and(|(stem, _)| Path::new(stem).extension().is_some())
+    part.attachment_name().and_then(|name| name.rsplit_once('.')).is_some_and(|(stem, last)| last.eq_ignore_ascii_case("p7s") && Path::new(stem).extension().is_some())
 }
 
 fn is_signature(part: &mail_parser::MessagePart<'_>) -> bool {
@@ -574,11 +580,13 @@ pub fn plain(raw: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 /// The message's own headers, then what was inside with its content's headers alone: a sender
 /// or a check's result written inside is no header of the message.
 fn as_it_reads(raw: &[u8], body: usize, content: &[u8]) -> Vec<u8> {
-    let content = canonical(content);
-    let end = if content.starts_with(b"\r\n") { 0 } else { content.windows(4).position(|w| w == b"\r\n\r\n").map_or(content.len(), |at| at + 2) };
+    // The head's line ends made whole; the body as it came: a binary part in it may hold any byte.
+    let blank = |at: usize| content[at..].starts_with(b"\n") || content[at..].starts_with(b"\r\n");
+    let end = if blank(0) { 0 } else { content.iter().enumerate().find(|(at, b)| **b == b'\n' && blank(at + 1)).map_or(content.len(), |(at, _)| at + 1) };
+    let head = canonical(&content[..end]);
     let mut out = outer_headers(raw, body);
     let mut keep = false;
-    for line in content[..end].split_inclusive(|b| *b == b'\n') {
+    for line in head.split_inclusive(|b| *b == b'\n') {
         if !line.starts_with(b" ") && !line.starts_with(b"\t") {
             keep = line.get(..8).is_some_and(|name| name.eq_ignore_ascii_case(b"content-"));
         }
@@ -586,14 +594,18 @@ fn as_it_reads(raw: &[u8], body: usize, content: &[u8]) -> Vec<u8> {
             out.extend_from_slice(line);
         }
     }
-    out.extend_from_slice(if end == content.len() { b"\r\n" } else { &content[end..] });
+    out.extend_from_slice(b"\r\n");
+    let rest = &content[end..];
+    out.extend_from_slice(rest.strip_prefix(b"\r\n").or_else(|| rest.strip_prefix(b"\n")).unwrap_or(rest));
     out
 }
 
 /// The day a message arrived: its provider's own line at the top, else the day it says it was
 /// written, else now.
 fn arrival(message: &mail_parser::Message<'_>) -> i64 {
-    let received = message.header_raw("Received").and_then(|line| line.rsplit(';').next()).and_then(|date| mail_parser::DateTime::parse_rfc822(date.trim())).map(|d| d.to_timestamp());
+    // The first line of the head: `mail-parser` would give the last, which the sender may have written.
+    let head = crate::headers::RawHeaders::parse(message.raw_message());
+    let received = head.first("Received").and_then(|line| line.rsplit(';').next()).and_then(|date| mail_parser::DateTime::parse_rfc822(date.trim())).map(|d| d.to_timestamp());
     received.or_else(|| message.date().map(mail_parser::DateTime::to_timestamp)).unwrap_or_else(|| jiff::Timestamp::now().as_second())
 }
 
@@ -648,7 +660,11 @@ impl Judge<'_> {
             return Seen { signatures: vec![Signature::default()], ..Seen::default() };
         }
         let carried: Vec<Certificate> = signed.certificates.iter().filter_map(|der| Certificate::read(der)).collect();
-        let signatures: Vec<Signature> = signed.signers.iter().map(|signer| self.signature(signer, &carried, ways).unwrap_or_default()).collect();
+        let mut signatures: Vec<Signature> = signed.signers.iter().map(|signer| self.signature(signer, &carried, ways).unwrap_or_default()).collect();
+        // Signed by nobody: said as a signature not checked, never as nothing.
+        if signatures.is_empty() {
+            signatures.push(Signature::default());
+        }
         // The certificates between a recognised signer and its authority, for a later message without them.
         let carried = if signatures.iter().any(|s| s.recognised) { carried.into_iter().filter(|c| c.ca && c.issuer_der != c.subject_der).map(|c| c.der).collect() } else { Vec::new() };
         Seen { signatures, carried, ..Seen::default() }
@@ -696,7 +712,7 @@ impl Judge<'_> {
         if !certificate.valid_at(self.when) {
             return Some(said(Found::NotValid));
         }
-        let recognised = certificate.for_email && self.recognised(&end, carried);
+        let recognised = certificate.for_email && !certificate.named_alone && self.recognised(&end, carried);
         let kept = self.certificates.kept.iter().find(|k| k.certificate.der == certificate.der);
         // Kept from another message than this one, or chosen: the same as before, for the
         // addresses it was kept for alone.
@@ -710,8 +726,12 @@ impl Judge<'_> {
         };
         // What the signer's program reads (RFC 8551, SMIMECapabilities).
         let gcm = one(oid::CAPABILITIES).is_some_and(|list| list.parts.iter().filter_map(|c| c.parts.first()).any(|c| c.body == oid::AES256_GCM));
-        let author = found == Found::Signed && self.sole.as_deref().is_some_and(speaks);
-        Some(Signature { found, author, recognised, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()), gcm })
+        // A signature made long before the message arrived was made for another message: its text may
+        // be sent again by anyone, under any subject.
+        let made = one(oid::SIGNING_TIME).and_then(moment);
+        let sent_again = made.is_some_and(|made| (self.when - made).abs() > SIGNED_LONG_BEFORE);
+        let author = found == Found::Signed && !sent_again && self.sole.as_deref().is_some_and(speaks);
+        Some(Signature { found, author, recognised, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()), gcm, made: made.filter(|_| sent_again) })
     }
 
     /// Whether an authority trusted for e-mail vouches for the certificate, on the day the
@@ -752,6 +772,9 @@ fn methods(method: &[u8], digest: &[u8]) -> Option<Vec<&'static dyn SignatureVer
     })
 }
 
+/// A signature made further than this from the day its message arrived (seconds) says nothing of who sent it.
+const SIGNED_LONG_BEFORE: i64 = 7 * 86_400;
+
 /// How a certificate came to be kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -762,6 +785,8 @@ pub enum Role {
     Authority,
     /// An authority's, between a signer and an authority: it completes later messages.
     Between,
+    /// One the person stopped keeping: no message brings it back, only its file chosen again.
+    Refused,
 }
 
 /// A certificate's file (`smime/<fingerprint>.toml`).
@@ -821,6 +846,8 @@ pub struct Certificates {
     /// Others' certificates, kept for their addresses.
     pub kept: Vec<Kept>,
     between: Vec<Vec<u8>>,
+    /// Those the person stopped keeping, by fingerprint.
+    refused: Vec<String>,
 }
 
 fn today() -> String {
@@ -872,6 +899,7 @@ impl Certificates {
                 Role::Sender => read.kept.push(kept),
                 Role::Between => read.between.push(kept.certificate.der),
                 Role::Authority => read.authorities.extend(anchors(&[kept.certificate.der])),
+                Role::Refused => read.refused.push(kept.certificate.fingerprint),
             }
         }
         read
@@ -880,7 +908,7 @@ impl Certificates {
 
 /// Every certificate kept, by its holder's name; those between left out.
 pub fn list() -> Vec<Kept> {
-    let mut kept: Vec<Kept> = all_in(&folder()).into_iter().filter(|k| k.role != Role::Between).collect();
+    let mut kept: Vec<Kept> = all_in(&folder()).into_iter().filter(|k| !matches!(k.role, Role::Between | Role::Refused)).collect();
     kept.sort_by_cached_key(|k| (k.role == Role::Authority, k.certificate.holder().to_lowercase(), k.certificate.from));
     kept
 }
@@ -904,7 +932,11 @@ fn kept_at(path: &Path) -> Option<Kept> {
 fn keep(root: &Path, certificate: &Certificate, role: Role, addresses: Vec<String>, since: &str, message: &str, gcm: Option<bool>) -> Result<(), String> {
     let path = root.join(format!("{}.toml", certificate.fingerprint));
     let mut record = Record { format: FORMAT, role, addresses, since: since.to_string(), message: message.to_string(), gcm: gcm.unwrap_or_default(), certificate: pem(&certificate.der) };
-    if let Some(known) = kept_at(&path) {
+    let known = kept_at(&path);
+    if known.as_ref().is_some_and(|k| k.role == Role::Refused) && !message.is_empty() {
+        return Ok(());
+    }
+    if let Some(known) = known.filter(|k| k.role != Role::Refused) {
         // Known already: it keeps its first day and its message; chosen since, it is chosen.
         if known.role == role && (known.chosen || !message.is_empty()) && record.addresses.iter().all(|a| known.serves(a)) {
             if gcm.is_none_or(|gcm| gcm == known.gcm) {
@@ -987,7 +1019,9 @@ pub fn import(bytes: &[u8], authorities: bool) -> Result<Vec<Certificate>, NotKe
 fn import_at(root: &Path, bytes: &[u8], authorities: bool, today: &str) -> Result<Vec<Certificate>, NotKept> {
     let read: Vec<Certificate> = in_file(bytes).iter().filter_map(|der| Certificate::read(der)).collect();
     let own = |c: &Certificate| c.issuer_der == c.subject_der;
-    let someone = |c: &Certificate| !c.addresses.is_empty() && (!c.ca || own(c));
+    // One that vouches for itself and may vouch for others is someone's only when it signs mail
+    // itself; else an authority with an address in its name, and the person is asked.
+    let someone = |c: &Certificate| !c.addresses.is_empty() && (!c.ca || own(c) && c.for_email && !c.named_alone);
     let someones = read.iter().any(someone);
     let only_between = read.iter().all(|c| c.ca && !own(c));
     if !someones && !authorities {
@@ -1037,7 +1071,12 @@ fn remove_at(root: &Path, fingerprint: &str) -> Result<(), String> {
     if fingerprint.len() != 64 || !fingerprint.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(format!("not a certificate's fingerprint: {fingerprint}"));
     }
-    crate::files::remove_file(root.join(format!("{}.toml", fingerprint.to_ascii_lowercase()))).map_err(|e| e.to_string())
+    let path = root.join(format!("{}.toml", fingerprint.to_ascii_lowercase()));
+    let Some(kept) = kept_at(&path) else { return crate::files::remove_file(&path).map_err(|e| e.to_string()) };
+    // Written, not taken away: the next message it signs would bring it back.
+    let record = Record { format: FORMAT, role: Role::Refused, addresses: Vec::new(), since: today(), message: String::new(), gcm: kept.gcm, certificate: pem(&kept.certificate.der) };
+    let text = format!("# Sioul: a certificate no longer kept, so that no message brings it back (docs/client.md, \"S/MIME\").\n{}", toml::to_string(&record).map_err(|e| e.to_string())?);
+    write_key(&path, text.as_bytes())
 }
 
 #[cfg(test)]

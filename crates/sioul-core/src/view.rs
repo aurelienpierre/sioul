@@ -1924,6 +1924,12 @@ pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> Protecti
             Found::Unread => "smime-signature-unread",
         };
         parts.push(tr.text(id, Some(&args)));
+        if let Some(made) = signature.made {
+            fine = false;
+            let mut args = i18n::args();
+            args.set("date", crate::securitykey::full_date(tr, made));
+            parts.push(tr.text("smime-signed-another-day", Some(&args)));
+        }
     }
     let certificates = seen
         .signatures

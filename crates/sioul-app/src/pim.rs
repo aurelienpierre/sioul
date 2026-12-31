@@ -2744,7 +2744,7 @@ pub(crate) fn invitation_of(shared: &Shared, key: &str) -> String {
 }
 
 /// The event file with this UID, in any calendar.
-fn find_uid(uid: &str) -> Option<PathBuf> {
+pub(crate) fn find_uid(uid: &str) -> Option<PathBuf> {
     if uid.is_empty() {
         return None;
     }

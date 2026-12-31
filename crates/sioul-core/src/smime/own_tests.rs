@@ -118,6 +118,35 @@ fn what_is_encrypted_to_you_opens() {
     }
 }
 
+/// A message that names one of your certificates two thousand times: its key is opened once.
+#[test]
+fn a_certificate_named_many_times_opens_its_key_once() {
+    fn wrap(tag: u8, body: &[u8]) -> Vec<u8> {
+        let length = u32::try_from(body.len()).unwrap().to_be_bytes();
+        [&[tag, 0x84][..], &length, body].concat()
+    }
+    let folder = root("many");
+    let own = with(&folder, &[file!("rsa")]);
+    let message = mail_parser::MessageParser::default().parse(mail!("aes256")).unwrap();
+    let der = message.parts[0].contents().to_vec();
+    let tree = ber::read(&der).unwrap();
+    let parts = &tree.parts[1].parts[0].parts;
+    let at = parts.iter().position(|p| p.tag == ber::SET).unwrap();
+    let mine = parts[at].parts.iter().find(|r| given_to(r, &own[0].certificate).is_some()).unwrap().whole;
+    // Every entry but its key's bytes: none opens it.
+    let mut wrong = mine.to_vec();
+    *wrong.last_mut().unwrap() ^= 1;
+    let body: Vec<u8> = parts.iter().enumerate().flat_map(|(i, p)| if i == at { wrap(ber::SET, &wrong.repeat(2_000)) } else { p.whole.to_vec() }).collect();
+    let many = wrap(0x30, &[tree.parts[0].whole.to_vec(), wrap(0xa0, &wrap(0x30, &body))].concat());
+    let asked = std::cell::Cell::new(0);
+    let answer = opened(&ber::read(&many).unwrap(), &own, &|f| {
+        asked.set(asked.get() + 1);
+        unlock(f)
+    });
+    assert!(!answer.is_ok_and(|text| String::from_utf8_lossy(&text).contains("rendez-vous")));
+    assert_eq!(asked.get(), 1);
+}
+
 /// Signed under its encryption: both are said, and the author confirmed as for any signature.
 #[test]
 fn a_signature_under_the_encryption_counts() {

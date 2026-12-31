@@ -70,7 +70,7 @@ fn file_used(door: &dyn Door, id: &str, settings: &Settings) -> Result<(), Error
 
 /// Where client `id`'s parts are written: its own folder, or that of the
 /// client it was joined into (Same as…), for a form still open on it.
-fn written_on(door: &dyn Door, id: &str) -> Result<String, Error> {
+pub fn written_on(door: &dyn Door, id: &str) -> Result<String, Error> {
     super::record::find(door, id)?.map(|c| c.id).ok_or(Error::NotFound)
 }
 
@@ -88,6 +88,17 @@ pub fn description(door: &dyn Door, id: &str) -> Result<Option<Description>, Err
     Ok(door.read_text(&description_path(id))?.map(|(text, generation)| Description { text, generation }))
 }
 
+/// `text` added below the description of client `id`, once.
+pub(super) fn say_below(door: &dyn Door, id: &str, text: &str) -> Result<bool, Error> {
+    door.update(&description_path(id), &mut |now| {
+        let mine = now.map(|b| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
+        if mine.contains(text.trim()) {
+            return Ok(None);
+        }
+        Ok(Some(if mine.trim().is_empty() { text.to_string() } else { format!("{}\n\n---\n\n{text}", mine.trim_end()) }.into_bytes()))
+    })
+}
+
 /// The description written (`expect`: the generation read, so that a change
 /// made elsewhere meanwhile is `Error::Changed`, never written over); an
 /// empty text takes it out.
@@ -99,6 +110,15 @@ pub fn write_description(door: &dyn Door, id: &str, text: &str, expect: Option<u
         return Err(Error::Changed);
     }
     let path = description_path(id);
+    // The form had read none there: what this client says already is not its to replace nor to take out.
+    if joined {
+        if !text.trim().is_empty() {
+            say_below(door, id, text)?;
+            file_used(door, id, settings)?;
+            crate::changes::said(crate::changes::Kind::Clients);
+        }
+        return Ok(door.read(&path)?.map_or(0, |o| o.generation));
+    }
     if text.trim().is_empty() {
         door.remove(&path)?;
         crate::changes::said(crate::changes::Kind::Clients);

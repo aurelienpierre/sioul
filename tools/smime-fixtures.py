@@ -75,7 +75,9 @@ def make(name, subject, private, issuer, *, email=None, legacy=None, usage=Exten
 
 
 def openssl(*args, data=None):
-    done = subprocess.run(["openssl", *args], input=data, capture_output=True, check=False)
+    # Signed the day the message says (faketime, https://github.com/wolfcw/libfaketime): a signature
+    # made long before or after its message confirms nobody.
+    done = subprocess.run(["faketime", "2026-09-30 08:58:00", "openssl", *args], input=data, capture_output=True, check=False)
     if done.returncode:
         raise SystemExit(f"openssl {' '.join(args)}\n{done.stderr.decode()}")
     return done.stdout

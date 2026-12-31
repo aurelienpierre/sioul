@@ -62,6 +62,10 @@ impl FileChange {
         if let Some((wanted, from)) = self.moved_from() {
             return digest(&self.path).as_deref() == Some(wanted) && !from.present();
         }
+        // Made again from its source by whoever renders it: its source tells whether it changed.
+        if self.after.as_deref() == Some(RENDERED) {
+            return true;
+        }
         match self.after.as_deref().and_then(|a| a.strip_prefix(DIGEST)) {
             Some(wanted) => digest(&self.path).as_deref() == Some(wanted),
             None => crate::files::read_to_string(&self.path).ok() == self.after,
@@ -83,6 +87,11 @@ impl FileChange {
         (collection.account == crate::vdir::LOCAL).then(|| FileChange { path: collection.state_path(), before: None, after: Some(MADE_COLLECTION.to_string()) })
     }
 
+    /// A file this change rendered from a source it made too (`RENDERED`).
+    pub fn rendered(path: &Path) -> FileChange {
+        FileChange { path: path.to_path_buf(), before: None, after: Some(RENDERED.to_string()) }
+    }
+
     /// Whether it is the mark of a collection the change made, not a file.
     fn marks_collection(&self) -> bool {
         self.after.as_deref() == Some(MADE_COLLECTION)
@@ -92,6 +101,10 @@ impl FileChange {
 /// What a change's `after` starts with for a file that is no text, its
 /// SHA-256 following: a text never starts with a NUL.
 pub const DIGEST: &str = "\u{0}sha256:";
+
+/// What a change's `after` is for a file rendered from a source the same change made (a draft
+/// letter's PDF): Undo takes it away with its source, however often it was rendered since.
+pub const RENDERED: &str = "\u{0}rendered";
 
 /// What a change's `after` starts with for a file it moved, its SHA-256
 /// following, then ":" and where it was.
@@ -126,7 +139,8 @@ impl Said {
         let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
         if !clients.is_empty() {
             let Ok(door) = crate::clients::door::opened() else { return false };
-            let as_left = clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
+            // Every file looked at first, those that are no record too: undone whole or not at all.
+            let as_left = self.undoable() && clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
             if !as_left {
                 return false;
             }
@@ -192,6 +206,11 @@ impl Said {
         }
         // The files moved, back where they were, before the list that names them there: one that
         // cannot go back sends the others again where the change left them, and nothing is put back.
+        let store_again = || {
+            for f in self.files.iter().filter(|f| store(f)) {
+                let _ = crate::meeting_lines::put_back(&f.path, f.after.as_deref(), f.before.as_deref());
+            }
+        };
         let moved: Vec<(&Path, &Path)> = self.files.iter().filter_map(|f| f.moved_from().map(|(_, from)| (from, f.path.as_path()))).collect();
         for (at, (from, to)) in moved.iter().enumerate() {
             let made = from.parent().is_none_or(|folder| crate::files::create_dir_all(folder).is_ok());
@@ -199,13 +218,14 @@ impl Said {
                 for (from, to) in &moved[..at] {
                     let _ = crate::filelock::move_whole(from, to);
                 }
+                store_again();
                 return false;
             }
         }
         // One text that cannot be put back: those before it as the change left them again, and the
         // files moved too, so that nothing is half undone. Files that are no text, made by the
         // change, go last: nothing could bring their bytes back.
-        let no_text = |f: &FileChange| f.after.as_deref().is_some_and(|a| a.starts_with(DIGEST));
+        let no_text = |f: &FileChange| f.after.as_deref().is_some_and(|a| a.starts_with(DIGEST) || a == RENDERED);
         let texts: Vec<&FileChange> = self.files.iter().filter(|f| !store(f) && f.moved_from().is_none() && !no_text(f)).collect();
         let write = |f: &FileChange, text: Option<&str>| -> Result<(), String> {
             if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
@@ -240,6 +260,7 @@ impl Said {
                 for (from, to) in &moved {
                     let _ = crate::filelock::move_whole(from, to);
                 }
+                store_again();
                 return false;
             }
         }

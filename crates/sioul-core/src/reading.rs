@@ -1294,6 +1294,16 @@ pub fn attachment(path: &Path, index: u32) -> Option<(String, Vec<u8>)> {
     attachment_from(&crate::files::read(path).ok()?, index)
 }
 
+/// A message sent as an attachment, as it reads: whom it is from, its subject, its text (its HTML
+/// version's words when it has no other). Its own bytes may hide them (base64).
+pub fn attached_words(raw: &[u8]) -> Option<String> {
+    let raw = &*crate::smime::plain(raw);
+    let message = MessageParser::default().parse(raw)?;
+    let from = people(message.from()).iter().map(|p| [p.name.clone().unwrap_or_default(), p.address.clone().map(|a| format!("<{a}>")).unwrap_or_default()].join(" ").trim().to_string()).collect::<Vec<_>>().join(", ");
+    let text = message.body_text(0).unwrap_or_default();
+    Some(format!("From: {from}\nSubject: {}\n\n{text}", message.subject().unwrap_or_default()))
+}
+
 /// An attachment from a message's bytes: its name and content.
 pub fn attachment_from(raw: &[u8], index: u32) -> Option<(String, Vec<u8>)> {
     let raw = &*crate::smime::plain(raw);
@@ -2109,5 +2119,12 @@ mod tests {
         // A line of links: each looked for "http://" over the rest of the line.
         let links = "https://example.org/a ".repeat(40_000);
         assert_eq!(timed("a line of links", || linkify(&links)).matches("<a href=").count(), 40_000);
+    }
+
+    /// A message attached reads as its words, whatever encoding its bytes hide them in.
+    #[test]
+    fn a_message_attached_is_read_by_its_words() {
+        let raw = b"From: Jane <jane@example.org>\r\nSubject: Signing in\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\nWW91ciBzZWN1cml0eSBjb2RlIGlzIDQ4MjkxMw==\r\n";
+        assert_eq!(attached_words(raw).as_deref().map(str::trim_end), Some("From: Jane <jane@example.org>\nSubject: Signing in\n\nYour security code is 482913"));
     }
 }

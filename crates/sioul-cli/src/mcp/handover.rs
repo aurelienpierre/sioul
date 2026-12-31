@@ -79,7 +79,7 @@ pub fn draft_dossier(s: &Session, args: &Args) -> Result<Answer, String> {
         Ok(draft)
     });
     let mut undo: Vec<FileChange> = [(manifest, letters_before), (file, projects_before), (places.letters.path_of(&letter.markdown), None)].into_iter().map(|(path, before)| FileChange::of(&path, before)).collect();
-    undo.push(FileChange::made(&places.letters.path_of(&letter.file)));
+    undo.push(FileChange::rendered(&places.letters.path_of(&letter.file)));
     if let Some(Ok(draft)) = &mail {
         undo.push(FileChange::of(&draft.path(), None));
         undo.extend(draft.attachments.iter().map(|file| FileChange::made(file)));

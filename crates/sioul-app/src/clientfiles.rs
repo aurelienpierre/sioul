@@ -80,7 +80,7 @@ pub(crate) fn at_start(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let held = sioul_sync::share::client_files_held_in(&crate::share::memory_path(), &crate::share::here().id);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, true));
+    crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, !crate::share::configured()));
 }
 
 /// Whether every device of the sharing holds clients' files (the gate), as this device's

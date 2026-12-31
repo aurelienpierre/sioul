@@ -7824,6 +7824,26 @@ fn tiny_png(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
+/// A draft letter changed by the agent, both undone: nothing of it stays, though its PDF was
+/// rendered again since.
+#[test]
+fn a_draft_letter_rendered_again_is_undone_whole() {
+    let _home = home_lock();
+    let store = home().root.join("store");
+    let mut server = server();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office of Undone Letters", "address": "1 rue A\n69001 Lyon" }], "subject": "One", "body": "First words.", "date": "2026-12-14" }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    let made = said_about("Office of Undone Letters");
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": data["letter"], "body": "Other words, in two lines.\n\nThe second." }));
+    assert_ne!(changed["isError"], true, "{changed}");
+    let change = said_about("Office of Undone Letters");
+    assert_ne!(made.line, change.line);
+    assert!(change.put_back(), "the change");
+    assert!(made.put_back(), "the draft");
+    assert!(!store.join(data["source"].as_str().unwrap()).exists() && !store.join(data["pdf"].as_str().unwrap()).exists());
+}
+
 /// A draft's attachments through `draft_letter`, `update_letter_draft` and
 /// `render_letter` (docs/mcp.md, "Written letters"): a PDF's chosen page
 /// resized and a picture packed and turned, copied beside the draft and read

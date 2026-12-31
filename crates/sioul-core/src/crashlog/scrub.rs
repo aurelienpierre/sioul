@@ -187,17 +187,31 @@ fn word(word: &str) -> String {
 }
 
 /// Each word cleared (`word`), and the words after a folder's path taken for
-/// the rest of its name, to the one that ends with ":".
+/// the rest of its name, to the last of its line that ends with ":" (a name
+/// may hold such a word: "Divorce: convention.pdf: Permission denied").
 fn whole_paths(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
-    let mut words = text.split(' ');
-    while let Some(w) = words.next() {
+    let words: Vec<&str> = text.split(' ').collect();
+    let mut at = 0;
+    while at < words.len() {
+        let w = words[at];
+        at += 1;
         let kept = word(w);
         // A link holds no space, but a file's as Qt writes it.
         let hidden = kept != w && !kept.contains("crates/") && !kept.contains("<crates>") && (links(w) == w || w.contains("file:"));
         out.push(kept);
-        if hidden && !w.ends_with(':') && words.by_ref().any(|rest| rest.ends_with(':')) {
-            out.last_mut().expect("just pushed").push(':');
+        let line = if w.contains('\n') { 0 } else { words[at..].iter().take_while(|w| !w.contains('\n')).count() };
+        if !hidden {
+            continue;
+        }
+        if let Some(last) = words[at..at + line].iter().rposition(|rest| rest.ends_with(':')) {
+            at += last + 1;
+            let named = out.last_mut().expect("just pushed");
+            if !named.ends_with(':') {
+                named.push(':');
+            }
+        } else if !w.ends_with(':') {
+            at += line;
         }
     }
     out.join(" ")

@@ -613,10 +613,19 @@ async fn send_each<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(clie
         deliver(client, &outgoing.from, &to, &outgoing.raw, TAKEN).await?;
         went = true;
     }
-    let mut missed: Vec<(String, SyncError)> = Vec::new();
+    let (mut missed, mut unsure): (Vec<(String, SyncError)>, String) = (Vec::new(), String::new());
     for copy in &outgoing.apart {
+        // After an answer that never came, this connection's next one may be that one, late: nothing more goes on it.
+        if !unsure.is_empty() {
+            missed.push((copy.recipient.clone(), SyncError::Refused(String::new())));
+            continue;
+        }
         match deliver(client, &outgoing.from, &[&copy.recipient], &copy.raw, TAKEN).await {
             Ok(()) => went = true,
+            Err(e) if e.may_have_left() => {
+                unsure.clone_from(&copy.recipient);
+                missed.push((copy.recipient.clone(), e));
+            }
             Err(e) => {
                 // The transaction left half-done is dropped before the next copy.
                 let _ = client.rset().await;
@@ -626,12 +635,15 @@ async fn send_each<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(clie
     }
     match (went, missed.is_empty()) {
         (_, true) => Ok(()),
+        // Perhaps one did: said so, never « not sent ».
+        (false, false) if !unsure.is_empty() => Err(SyncError::Said(crate::said::UNSURE, String::new())),
         // Nothing went: the first refusal, as a message alone would say it.
         (false, false) => Err(missed.swap_remove(0).1),
         (true, false) => Err(SyncError::PartlySent {
-            detail: missed.iter().map(|(to, e)| format!("{to}: {}", e.detail())).collect::<Vec<_>>().join("; "),
+            detail: missed.iter().map(|(to, e)| if e.detail().is_empty() { to.clone() } else { format!("{to}: {}", e.detail()) }).collect::<Vec<_>>().join("; "),
             missed: missed.into_iter().map(|(to, _)| to).collect(),
             filed: true,
+            unsure,
         }),
     }
 }
@@ -1316,9 +1328,62 @@ mod tests {
                     assert!(matches!(sent, Err(SyncError::Refused(_))), "{sent:?}");
                     assert!(delivered.is_empty(), "{delivered:?}");
                 } else {
-                    assert!(matches!(&sent, Err(SyncError::PartlySent { detail, missed, filed: true }) if detail.contains("bob@example.net") && !detail.contains("dan@") && *missed == ["bob@example.net"]), "{sent:?}");
+                    assert!(matches!(&sent, Err(SyncError::PartlySent { detail, missed, filed: true, .. }) if detail.contains("bob@example.net") && !detail.contains("dan@") && *missed == ["bob@example.net"]), "{sent:?}");
                     let went: Vec<(&str, bool)> = delivered.iter().map(|(to, body)| (to.as_str(), body.ends_with("main") || body.ends_with("dan"))).collect();
                     assert_eq!(went, vec![("jane@example.org", true), ("dan@example.com", true)]);
+                }
+            });
+        }
+    }
+
+    /// A server that says nothing after a Bcc copy: that copy may have left, said so, and nothing
+    /// more goes on that connection; alone, the whole message is said so.
+    #[test]
+    fn a_bcc_copy_never_answered_is_said_so() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let apart = |to: &str| compose::Apart { recipient: to.into(), raw: b"Subject: x\r\n\r\nx\r\n".to_vec() };
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        for with_main in [true, false] {
+            let outgoing = Outgoing { raw: b"Subject: x\r\n\r\nmain\r\n".to_vec(), from: "me@example.org".into(), recipients: if with_main { vec!["jane@example.org".into()] } else { Vec::new() }, apart: vec![apart("bob@example.net"), apart("dan@example.com")] };
+            runtime.block_on(async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let port = listener.local_addr().unwrap().port();
+                let server = tokio::spawn(async move {
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let (read, mut write) = stream.into_split();
+                    let mut lines = BufReader::new(read).lines();
+                    write.write_all(b"220 stand-in ESMTP\r\n").await.unwrap();
+                    let mut to = String::new();
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let upper = line.to_ascii_uppercase();
+                        if upper.starts_with("RCPT TO:") {
+                            to = line[8..].trim().trim_matches(['<', '>']).to_string();
+                        }
+                        if upper == "DATA" {
+                            write.write_all(b"354 go\r\n").await.unwrap();
+                            while let Ok(Some(l)) = lines.next_line().await {
+                                if l == "." {
+                                    break;
+                                }
+                            }
+                            // Taken whole, and the connection falls.
+                            if to == "bob@example.net" {
+                                break;
+                            }
+                        }
+                        write.write_all(b"250 OK\r\n").await.unwrap();
+                    }
+                    to
+                });
+                let mut client = mail_send::SmtpClientBuilder::new("127.0.0.1", port).unwrap().helo_host("[127.0.0.1]").connect_plain().await.unwrap();
+                let sent = send_each(&mut client, &outgoing).await.unwrap_err();
+                assert_eq!(server.await.unwrap(), "bob@example.net", "nothing more goes there");
+                if with_main {
+                    assert!(matches!(&sent, SyncError::PartlySent { missed, unsure, .. } if *missed == ["bob@example.net", "dan@example.com"] && unsure == "bob@example.net"), "{sent:?}");
+                    let said = sent.sentence(&sioul_core::i18n::Translator::new("en"), "home");
+                    assert!(said.contains("bob@example.net may have it already"), "{said}");
+                } else {
+                    assert!(sent.may_have_left(), "{sent:?}");
                 }
             });
         }

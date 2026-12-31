@@ -2150,7 +2150,7 @@ pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Optio
         // Told because it was said again, or put off until now: after that word, which a device whose
         // clock is ahead may have dated later than now; before it, it would be told at every look.
         let told_ms = said.of(key).map_or(now_ms, |state| now_ms.max(state.at + 1));
-        if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), told_ms) {
+        if first && let Err(e) = log.say_at(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), told_ms, now_ms) {
             eprintln!("sioul: a reminder told: {e}");
         }
         Ok(first)
@@ -3140,6 +3140,14 @@ mod tests {
         phone.say(std::slice::from_ref(&alarm.key), crate::remindlog::Word::Done, None, crate::remindlog::By::Person, None, (now + 3600) * 1000).unwrap();
         assert!(!mark_told(&dir, &desk, &alarm.key, Some(alarm.until), now), "done elsewhere");
         assert_eq!(alarm.status(&desk.read(), false, now), Standing::Done);
+        // Another device's clock three months ahead: told after its word, and yesterday's lines stay.
+        let (old, far) = ("alarm:e2:1:0".to_string(), "alarm:e3:1:0".to_string());
+        let yesterday = (now - 86_400) * 1000;
+        desk.say(std::slice::from_ref(&old), crate::remindlog::Word::Done, None, crate::remindlog::By::Person, Some(yesterday), yesterday).unwrap();
+        phone.say(std::slice::from_ref(&far), crate::remindlog::Word::Again, None, crate::remindlog::By::Person, None, (now + 90 * 86_400) * 1000).unwrap();
+        assert!(mark_told(&dir, &desk, &far, None, now));
+        assert!(!mark_told(&dir, &desk, &far, None, now + 60), "never twice");
+        assert_eq!(desk.read().of(&old).map(|s| s.word), Some(crate::remindlog::Word::Done));
         // Said again: the older mark no longer counts, it comes.
         desk.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Again, None, crate::remindlog::By::Agent, None, (now + 800) * 1000).unwrap();
         assert_eq!(due(vec![asked.clone()], &dir, &phone.read(), now + 900, &holds).len(), 1, "said again");

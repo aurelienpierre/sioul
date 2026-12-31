@@ -1101,7 +1101,8 @@ CardFrame {
                         theme: reader.theme
                         origin: reader.authorProven ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
                         authorBy: reader.authorProven ? reader.reading.protection.author_by || "" : ""
-                        unconfirmed: !reader.authorProven && reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                        // A failed check stands beside a good signature: a signed text may be sent again by someone else.
+                        unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
                         encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
                         usurped: shieldUsurped
                     }
@@ -1184,7 +1185,7 @@ CardFrame {
                     words: true
                     origin: reader.authorProven ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
                     authorBy: reader.authorProven ? reader.reading.protection.author_by || "" : ""
-                    unconfirmed: !reader.authorProven && reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                    unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
                     encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
                 }
                 // The full head: the address of yours that received it, whoever it was written to.

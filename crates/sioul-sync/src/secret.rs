@@ -459,12 +459,14 @@ pub fn save_smime_passphrase(fingerprint: &str, passphrase: &str) -> Result<(), 
     if testing() {
         return Ok(());
     }
+    let entry = Entry::new(SERVICE, &smime_user(fingerprint)).map_err(|e| SyncError::Keyring(e.to_string()))?;
+    let given = passphrase.to_string();
+    guarded_write(move || entry.set_password(&given).map_err(|e| SyncError::Keyring(e.to_string())))?;
+    // After the keyring took it: a copy written for a passphrase refused would match no key.
     if let Err(e) = sioul_core::smime::own::keep_passphrase_copy(fingerprint, passphrase) {
         eprintln!("sioul: the copy of an S/MIME key's passphrase was not kept beside it ({e}); the keyring keeps it");
     }
-    let entry = Entry::new(SERVICE, &smime_user(fingerprint)).map_err(|e| SyncError::Keyring(e.to_string()))?;
-    let passphrase = passphrase.to_string();
-    guarded_write(move || entry.set_password(&passphrase).map_err(|e| SyncError::Keyring(e.to_string())))
+    Ok(())
 }
 
 /// In a test build with `SIOUL_TEST_PASSWORD`, the passphrase every key gets

@@ -143,6 +143,10 @@ pub struct Claim {
     /// only what lies above. Kept when it closes. None for another part.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sorted: BTreeMap<String, (u32, u32)>,
+    /// The accounts another device sorted when this was said: this one's mark there only repeats
+    /// that device's (`sorting::decide`). None said by an older Sioul.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub follows: BTreeSet<String>,
     /// The file's size changed at each writing, so that every sync app brings
     /// it (`share::pad_for`): read by nobody.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -324,6 +328,8 @@ pub struct Renewal {
     pub accounts: Option<BTreeSet<String>>,
     /// For the sorting: how far this device sorted each account; None keeps what the claim said.
     pub sorted: Option<BTreeMap<String, (u32, u32)>>,
+    /// For the sorting: the accounts another device sorts; None keeps what the claim said.
+    pub follows: Option<BTreeSet<String>>,
 }
 
 /// `renew`, with each series' last number for invoices: the claim carries
@@ -348,7 +354,7 @@ pub fn renew_and_read(folder: &Path, key: &[u8; 32], part: &str, computer: &str,
 }
 
 fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: Renewal) -> Result<(Keeper, Vec<Claim>), String> {
-    let Renewal { now, active, take, rule, wrote, series, phone, accounts, sorted } = renewal;
+    let Renewal { now, active, take, rule, wrote, series, phone, accounts, sorted, follows } = renewal;
     let mut claims = read(folder, key, part);
     let old = claims.iter().find(|c| c.computer == computer).cloned();
     // A claim that lapsed, or closed, starts again: its age counts from now.
@@ -361,8 +367,9 @@ fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: R
     }
     let accounts = accounts.unwrap_or_else(|| old.as_ref().map(|c| c.accounts.clone()).unwrap_or_default());
     let sorted = sorted.unwrap_or_else(|| old.as_ref().map(|c| c.sorted.clone()).unwrap_or_default());
+    let follows = follows.unwrap_or_else(|| old.as_ref().map(|c| c.follows.clone()).unwrap_or_default());
     let life = if rule == Rule::PhoneFirst && phone { PHONE_ALIVE } else { ALIVE };
-    let claim = Claim { computer: computer.to_string(), name: host_name(), since, renewed: now, until: now + life, active: active.max(old.as_ref().map_or(0, |c| c.active)), taken, wrote, series: kept, closed: false, phone, accounts, sorted, pad: String::new() };
+    let claim = Claim { computer: computer.to_string(), name: host_name(), since, renewed: now, until: now + life, active: active.max(old.as_ref().map_or(0, |c| c.active)), taken, wrote, series: kept, closed: false, phone, accounts, sorted, follows, pad: String::new() };
     // Nothing the others must hear: the claim as they read it.
     if old.as_ref().is_some_and(|old| !must_write(old, &claim, &claims, take, rule, now)) {
         return Ok((keeper(&claims, part, computer, rule, now), claims));
@@ -520,7 +527,7 @@ pub fn close_with(folder: &Path, key: &[u8; 32], part: &str, computer: &str, now
         let at = series.entry(sequence).or_insert(0);
         *at = (*at).max(last);
     }
-    let claim = Claim { computer: computer.to_string(), name: host_name(), since: now, renewed: now, until: now, active: old.as_ref().map_or(0, |c| c.active), taken: old.as_ref().map_or(0, |c| c.taken), wrote, series, closed: true, phone: old.as_ref().is_some_and(|c| c.phone), accounts: BTreeSet::new(), sorted: old.as_ref().map(|c| c.sorted.clone()).unwrap_or_default(), pad: String::new() };
+    let claim = Claim { computer: computer.to_string(), name: host_name(), since: now, renewed: now, until: now, active: old.as_ref().map_or(0, |c| c.active), taken: old.as_ref().map_or(0, |c| c.taken), wrote, series, closed: true, phone: old.as_ref().is_some_and(|c| c.phone), accounts: BTreeSet::new(), sorted: old.as_ref().map(|c| c.sorted.clone()).unwrap_or_default(), follows: old.as_ref().map(|c| c.follows.clone()).unwrap_or_default(), pad: String::new() };
     write(folder, key, part, computer, &claim)?;
     if let Ok(mut kept) = KEPT.lock() {
         kept.remove(&kept_key(part, computer));

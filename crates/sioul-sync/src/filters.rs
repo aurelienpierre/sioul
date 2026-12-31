@@ -323,6 +323,12 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, marking: &Mar
             done.replies += 1;
             Went::Sent
         }
+        // Perhaps it left: the sender is not answered again for it.
+        Err(e) if e.may_have_left() => {
+            eprintln!("sioul: automatic reply: its server never said whether it took it: counted as sent");
+            done.replies += 1;
+            Went::Sent
+        }
         Err(e) => reply_failed(done, e),
     }
 }

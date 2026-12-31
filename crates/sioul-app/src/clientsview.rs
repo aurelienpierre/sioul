@@ -354,7 +354,8 @@ fn generation(asked: &Value) -> Option<u64> {
 fn describe(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let door = door()?;
     let id = text(asked, "client");
-    let path = file::description_path(&id);
+    // The client it was joined into meanwhile holds it now: its Undo is said of that one.
+    let path = file::description_path(&file::written_on(door.as_ref(), &id).map_err(|e| words(&e))?);
     let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
     file::write_description(door.as_ref(), &id, &text(asked, "text"), generation(asked), &load_config().clients).map_err(|e| words(&e))?;
     write_part(qt, shared, &path, before, tr().text("clients-said-description", None), |_| {})?;

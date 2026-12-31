@@ -177,7 +177,8 @@ pub(crate) fn import_at(root: &Path, bytes: &[u8], password: &str, today: &str, 
     for written in &keys {
         let Some(key) = key_of(written) else { continue };
         let public = key.public();
-        let Some(certificate) = certificates.iter().find(|c| !c.addresses.is_empty() && public_of(&c.der).is_some_and(|p| p == public)) else { continue };
+        // A renewed certificate may keep its key: each of them is kept.
+        for certificate in certificates.iter().filter(|c| !c.addresses.is_empty() && public_of(&c.der).is_some_and(|p| p == public)) {
         let passphrase = lock(&certificate.fingerprint).map_err(|_| Refused::NotKept)?;
         let chain: String = above(certificate, &certificates).iter().map(|der| pem(der)).collect();
         let locked = shroud(written, &passphrase).ok_or(Refused::NotKept)?;
@@ -186,6 +187,7 @@ pub(crate) fn import_at(root: &Path, bytes: &[u8], password: &str, today: &str, 
         crate::files::create_dir_all(root).map_err(|_| Refused::NotKept)?;
         crate::pgp::write_key(&root.join(format!("{}.toml", certificate.fingerprint)), text.as_bytes()).map_err(|_| Refused::NotKept)?;
         kept.push(certificate.clone());
+        }
     }
     if kept.is_empty() { Err(Refused::NoCertificate) } else { Ok(kept) }
 }
@@ -686,6 +688,9 @@ pub enum Closed {
     Unread,
 }
 
+/// How many of a message's entries for one of your certificates are tried.
+const MOST_TRIES: usize = 4;
+
 /// The text of an encrypted message (`tree`: its `ContentInfo`), opened with one of `own`.
 pub(super) fn opened(tree: &Node, own: &[Own], passphrase: &Passphrase) -> Result<Vec<u8>, Closed> {
     let kind = tree.parts.first().ok_or(Closed::Unread)?.body;
@@ -696,14 +701,22 @@ pub(super) fn opened(tree: &Node, own: &[Own], passphrase: &Passphrase) -> Resul
     let cipher = method.parts.first().and_then(|m| Cipher::of(m.body)).ok_or(Closed::Unread)?;
     let text = implicit(text).ok_or(Closed::Unread)?;
     let mut why = Closed::NoCertificate;
+    // Each of your keys opened once, and tried on a few entries at most: a message may name one of
+    // your certificates thousands of times.
+    let mut keys: std::collections::HashMap<&str, (Option<Key>, usize)> = std::collections::HashMap::new();
     for (mine, recipient) in recipients.parts.iter().take(MOST_RECIPIENTS).flat_map(|r| own.iter().map(move |o| (o, r))) {
         let Some(given) = given_to(recipient, &mine.certificate) else { continue };
-        let Some(key) = passphrase(&mine.certificate.fingerprint).and_then(|p| mine.key(&p)) else {
+        let (key, tried) = keys.entry(&mine.certificate.fingerprint).or_insert_with(|| (passphrase(&mine.certificate.fingerprint).and_then(|p| mine.key(&p)), 0));
+        *tried += 1;
+        if *tried > MOST_TRIES {
+            continue;
+        }
+        let Some(key) = key else {
             why = Closed::NoPassphrase;
             continue;
         };
         why = Closed::Unread;
-        let Some(session) = given.key(&key, cipher.key_length()) else { continue };
+        let Some(session) = given.key(key, cipher.key_length()) else { continue };
         let clear = if kind == oid::AUTH_ENVELOPED {
             let settings = method.parts.get(1).ok_or(Closed::Unread)?;
             let nonce = settings.parts.first().and_then(Node::octets).ok_or(Closed::Unread)?;

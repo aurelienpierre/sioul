@@ -324,6 +324,9 @@ fn a_message_given_late_is_sorted_all_the_same() {
     let inbox = [mail(101, false), mail(102, false), mail(103, false)];
     let d = decided(&[], PHONE, Some((7, 103)), &inbox, &[mail(102, false)]);
     assert_eq!((d.files, d.mark), (vec![mail(102, false)], Some((7, 103))));
+    // The device that follows this one switched off: its mark was only this one's, repeated.
+    let gone = Claim { until: now - 1, follows: set(&["home"]), ..claim_of(PHONE, true, &["home"], &[("home", (7, 103))], now) };
+    assert_eq!(decided(std::slice::from_ref(&gone), DESK, Some((7, 103)), &inbox, &[mail(102, false)]).files.len(), 1);
     let lapsed = Claim { until: now - 1, ..claim_of(PHONE, true, &["home"], &[("home", (7, 103))], now) };
     let d = decided(std::slice::from_ref(&lapsed), DESK, Some((7, 103)), &inbox, &[mail(102, false)]);
     assert!(d.sorts && d.files.is_empty());

@@ -450,6 +450,26 @@ fn same_page(asked: &str, address: &str) -> bool {
     parts(asked).is_some() && parts(asked) == parts(address)
 }
 
+/// Page `n` of the capture in `folder`, whose files are all there and read, though its record does
+/// not name it: as `Run::page` would have named it. None while one is missing or does not read.
+fn unnamed_page(door: &dyn Door, folder: &str, n: usize) -> Result<Option<Page>, Error> {
+    let read = |end: &str| match door.read(&format!("{folder}/{n:03}.{end}")) {
+        Ok(found) => Ok(found.map(|o| o.bytes)),
+        Err(crate::clients::Error::Damaged(_)) => Ok(None),
+        Err(e) => Err(Error::from(e)),
+    };
+    let (Some(html), Some(mht), Some(md)) = (read("html.gz")?, read("mhtml.gz")?, read("md")?) else { return Ok(None) };
+    let (Some(dom), Some(_), Ok(md)) = (gunzip(&html), gunzip(&mht), String::from_utf8(md)) else { return Ok(None) };
+    let Some((head, text)) = md.split_once("\n\n") else { return Ok(None) };
+    let Some((address, saved)) = head.strip_prefix(&format!("## Page {n} · ")).and_then(|said| said.rsplit_once(" · ")) else { return Ok(None) };
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    let bytes = Bytes { html: html.len() as u64, mhtml: mht.len() as u64, md: md.len() as u64 };
+    let title = Dom::parse(&String::from_utf8_lossy(&dom)).title();
+    // The minute its header says, with the seconds and the shift from UTC a record's moment holds.
+    let saved = format!("{}:00{}", saved.replace(' ', "T"), crate::zone::now().strftime("%:z"));
+    Ok(Some(Page { n, address: address.to_string(), title, saved, text_hash: hash(text), rows: extract::table_rows(text), bytes, asked: String::new(), depth: 0 }))
+}
+
 fn normalize_address(address: &str) -> String {
     let Ok(mut url) = Url::parse(address) else { return address.to_string() };
     url.set_fragment(None);
@@ -584,9 +604,19 @@ impl Run {
             return Err(Error::Refused(NOT_ALL_HERE));
         }
         // One page may be there without its record, Sioul having ended between the two; more were kept elsewhere.
-        let beyond: Vec<(usize, &String)> = files.iter().filter_map(|path| Some((door::name_of(path).split('.').next()?.parse::<usize>().ok()?, path))).filter(|(n, _)| *n > record.pages.len()).collect();
+        let mut beyond: Vec<(usize, &String)> = files.iter().filter_map(|path| Some((door::name_of(path).split('.').next()?.parse::<usize>().ok()?, path))).filter(|(n, _)| *n > record.pages.len()).collect();
         if beyond.iter().any(|(n, _)| *n > record.pages.len() + 1) {
             return Err(Error::Refused(ON_ELSEWHERE));
+        }
+        if !beyond.is_empty() {
+            // Whole, it is the next page, whoever kept it: named, never taken away. In part, it is
+            // what this device was writing as it ended, or another's that has not all arrived.
+            if let Some(page) = unnamed_page(door.as_ref(), &folder, record.pages.len() + 1)? {
+                record.pages.push(page);
+                beyond.clear();
+            } else if !record.device.is_empty() && record.device != device {
+                return Err(Error::Refused(ON_ELSEWHERE));
+            }
         }
         record.ended = String::new();
         record.ended_by = EndedBy::Running;
@@ -660,6 +690,17 @@ impl Run {
         Ok((run, next))
     }
 
+    /// Whether a page asked at `asked` and answered at `address` is what this site did for a page
+    /// kept already (« /list/page/3 » answered at « /list?p=3 »): the same two paths, their
+    /// numbers aside, at an address not kept yet.
+    fn answers_as_before(&self, asked: &str, address: &str) -> bool {
+        let shape = |address: &str| {
+            let url = Url::parse(address).ok()?;
+            Some((url.host_str()?.to_ascii_lowercase(), url.path().trim_end_matches('/').chars().filter(|c| !c.is_ascii_digit()).collect::<String>()))
+        };
+        !self.addresses.iter().any(|kept| same_page(kept, address)) && self.record.pages.iter().any(|p| !p.asked.is_empty() && shape(&p.asked).is_some() && shape(&p.asked) == shape(asked) && shape(&p.address) == shape(address))
+    }
+
     pub fn record(&self) -> &Record {
         &self.record
     }
@@ -700,6 +741,7 @@ impl Run {
             && let Some(asked) = &self.asked
             && (self.record.how != How::Site || self.record.session.is_some())
             && !same_page(asked, &address)
+            && !self.answers_as_before(asked, &address)
         {
             return Ok(Step::Elsewhere);
         }
@@ -1065,6 +1107,61 @@ mod tests {
         refused(NOT_ALL_HERE);
         door.write_unversioned(&page, &whole, Expect::Any).unwrap();
         assert!(Run::resume(door.clone(), &id, &stopped.id, None, "desk").is_ok());
+    }
+
+    /// A page whose files are whole is named, whichever device kept it; one in part is taken away
+    /// on the device that was writing it alone.
+    #[test]
+    fn a_page_its_record_does_not_name_is_never_lost() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let give = |run: &mut Run, n: usize| run.page(&mhtml::make(&address(n), &list_page(n, 5), &[]), &address(n)).unwrap();
+        let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+        run.made_on("desk").unwrap();
+        give(&mut run, 0);
+        give(&mut run, 1);
+        let stopped = run.finish(EndedBy::Stop).unwrap();
+        let folder = run.folder.clone();
+        drop(run);
+        // The phone goes on with the third page; its files are here, its record is not.
+        let (mut phone, _) = Run::resume(door.clone(), &id, &stopped.id, None, "phone").unwrap();
+        give(&mut phone, 2);
+        let third = phone.record().pages[2].clone();
+        write_record(door.as_ref(), &folder, &stopped).unwrap();
+        let (run, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
+        let named = &run.record().pages[2];
+        assert_eq!((&named.address, &named.title, &named.text_hash, named.rows, &named.saved[..16]), (&third.address, &third.title, &third.text_hash, third.rows, &third.saved[..16]));
+        assert_eq!(next.as_deref(), Some(address(3).as_str()));
+        // In part: another's is left alone, this device's own is written again.
+        write_record(door.as_ref(), &folder, &stopped).unwrap();
+        door.remove(&format!("{folder}/003.md")).unwrap();
+        assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, "phone").err(), Some(Error::Refused(ON_ELSEWHERE)));
+        assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some());
+        let (_, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
+        assert_eq!(next.as_deref(), Some(address(2).as_str()));
+        assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_none());
+    }
+
+    /// A list whose pages answer at another address than the one asked goes on; its first page,
+    /// or a sign-in, still waits.
+    #[test]
+    fn a_list_whose_pages_redirect_goes_on() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let at = |n: usize| format!("https://list.example/hosts?p={n}");
+        let page = |n: usize| mhtml::make(&at(n), &format!("<html><body><p>Hosts of page {n}</p><a rel=\"next\" href=\"/hosts/page/{}\">Next</a></body></html>", n + 1), &[]);
+        let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+        for n in 1..3 {
+            assert!(matches!(run.page(&page(n), &at(n)).unwrap(), Step::Saved { .. }));
+        }
+        let stopped = run.finish(EndedBy::Stop).unwrap();
+        assert_eq!(stopped.pages[1].asked, "https://list.example/hosts/page/2");
+        let (mut run, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
+        assert_eq!(next.as_deref(), Some("https://list.example/hosts/page/3"));
+        assert_eq!(run.page(&page(1), &at(1)).unwrap(), Step::Elsewhere, "the list's first page");
+        let login = "https://list.example/login?back=3";
+        assert_eq!(run.page(&mhtml::make(login, "<html><body>Sign in</body></html>", &[]), login).unwrap(), Step::Elsewhere);
+        assert!(matches!(run.page(&page(3), &at(3)).unwrap(), Step::Saved { page: 3, .. }));
     }
 
     /// What the person says of a capture while it runs stands: closed to agents, kept, removed.

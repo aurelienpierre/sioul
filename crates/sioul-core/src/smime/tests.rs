@@ -59,6 +59,14 @@ fn root(name: &str) -> Folder {
     Folder(folder)
 }
 
+/// An address written in the holder's name alone, which no limit of its authority covers: read as
+/// from an unknown authority.
+#[test]
+fn an_address_in_the_holder_s_name_is_not_vouched_for() {
+    let one = one(mail!("legacy"), &known());
+    assert_eq!((one.found, one.author, one.recognised), (Found::Unknown, false, false));
+}
+
 #[test]
 fn a_good_signature_confirms_its_author() {
     for (name, raw) in [
@@ -67,7 +75,6 @@ fn a_good_signature_confirms_its_author() {
         ("inside, streamed in BER", mail!("inside-stream")),
         ("RSA-PSS", mail!("pss")),
         ("ECDSA P-256", mail!("p256")),
-        ("the address in the holder's name", mail!("legacy")),
         ("the address in capitals", mail!("upper")),
         ("a certificate expired since", mail!("expired-since")),
     ] {
@@ -216,6 +223,52 @@ fn a_chosen_certificate_counts_at_once() {
     let renewed = one(mail!("unknown-renewed"), &load());
     assert!(renewed.recognised && renewed.author);
     assert_eq!(import_at(folder.path(), b"not a certificate", false, "2026-10-01"), Err(NotKept::Nothing));
+}
+
+/// The sender may write a « Received » line of their own below the servers': the day a certificate
+/// is judged on is the first line's.
+#[test]
+fn the_day_a_message_arrived_is_its_first_line_s() {
+    let raw = replaced(mail!("good"), "Date: ", "Received: from a by b; Wed, 1 Mar 2006 09:00:00 +0000\r\nDate: ");
+    let message = mail_parser::MessageParser::default().parse(&raw).unwrap();
+    assert_eq!(arrival(&message), jiff::civil::date(2026, 9, 30).at(9, 0, 0, 0).in_tz("UTC").unwrap().timestamp().as_second());
+}
+
+/// A signed text sent again long after it was signed proves nobody wrote this message.
+#[test]
+fn a_text_signed_long_before_is_no_author_s() {
+    let raw = replaced(mail!("good"), "30 Sep 2026 09:00:00", "30 Nov 2026 09:00:00");
+    let signature = one(&raw, &known());
+    assert_eq!((signature.found, signature.author, signature.made.is_some()), (Found::Signed, false, true));
+    let line = crate::view::smime_line(&open(&raw, &known()).unwrap().1, &crate::i18n::Translator::new("en"));
+    assert!(!line.fine && !line.author && line.line.contains("far from the day it arrived"), "{}", line.line);
+    assert_eq!(one(mail!("good"), &known()).made, None);
+}
+
+/// A certificate no longer kept is not brought back by the next message; its file chosen again does.
+#[test]
+fn a_certificate_no_longer_kept_stays_so() {
+    let folder = root("refused");
+    let load = || Certificates { authorities: anchors(&pems(ROOT)), ..Certificates::load_at(folder.path()) };
+    let learn = |raw: &[u8]| learn_at(folder.path(), raw, &open(raw, &load()).unwrap().1, "2026-09-30");
+    learn(mail!("unknown"));
+    remove_at(folder.path(), &load().kept[0].certificate.fingerprint).unwrap();
+    learn(mail!("unknown-again"));
+    assert!(load().kept.is_empty());
+    assert_eq!(one(mail!("unknown-again"), &load()).found, Found::Unknown);
+    import_at(folder.path(), UNKNOWN, false, "2026-10-01").unwrap();
+    assert_eq!(load().kept.len(), 1);
+    assert!(one(mail!("unknown-again"), &load()).author);
+}
+
+/// A binary part inside a signed text keeps each of its bytes; its head reads.
+#[test]
+fn a_binary_part_keeps_its_bytes() {
+    let raw = b"From: a@example.org\r\nSubject: S\r\n\r\nx";
+    let content = b"Content-Type: application/octet-stream\nContent-Transfer-Encoding: binary\nSubject: Inside\n\n\x01\n\x02\r\n\x03";
+    let read = as_it_reads(raw, crate::pgp::header_end(raw), content);
+    assert!(read.ends_with(b"\r\n\r\n\x01\n\x02\r\n\x03"), "{}", String::from_utf8_lossy(&read));
+    assert!(!String::from_utf8_lossy(&read).contains("Inside"));
 }
 
 /// Someone's certificate with the authority that made it: theirs is kept, and that authority

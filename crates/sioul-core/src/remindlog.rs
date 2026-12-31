@@ -158,16 +158,23 @@ impl Log {
     /// the line's time, to take it back (`unsay`): `now_ms`, or just after
     /// what the other devices said of them (`after_theirs`).
     pub fn say(&self, ids: &[String], word: Word, until: Option<i64>, by: By, ends: Option<i64>, now_ms: i64) -> Result<i64, String> {
+        self.say_at(ids, word, until, by, ends, now_ms, now_ms)
+    }
+
+    /// The same, its line dated `at`, after another device's word dated ahead
+    /// (`told`): what is old enough to be forgotten is still told by `now_ms`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn say_at(&self, ids: &[String], word: Word, until: Option<i64>, by: By, ends: Option<i64>, at: i64, now_ms: i64) -> Result<i64, String> {
         if ids.is_empty() {
             return Ok(0);
         }
-        let now_ms = if word == Word::Told { now_ms } else { self.after_theirs(ids, now_ms) };
+        let at = if word == Word::Told { at } else { self.after_theirs(ids, at) };
         let path = self.own_file();
         crate::calls::rewrite_lines(&path, |kept| serde_json::from_str::<Line>(kept).is_ok_and(|l| forgotten(&l, now_ms)))?;
-        let line = Line { v: VERSION, at: now_ms, ids: ids.iter().map(|id| digest(id)).collect(), word: word.as_str().to_string(), until: until.filter(|_| word == Word::Later), by: (by != By::Device).then_some(by), ends };
+        let line = Line { v: VERSION, at, ids: ids.iter().map(|id| digest(id)).collect(), word: word.as_str().to_string(), until: until.filter(|_| word == Word::Later), by: (by != By::Device).then_some(by), ends };
         let text = serde_json::to_string(&line).map_err(|e| e.to_string())? + "\n";
         crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &text))?;
-        Ok(now_ms)
+        Ok(at)
     }
 
     /// When a word said now is written: now, or just after the newest word

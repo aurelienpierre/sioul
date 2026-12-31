@@ -414,6 +414,19 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), Unsent>, nud
             // sent again on the person's word alone (`unsure`, `send_again`).
             Err(Unsent::Unknown) => {
                 CLAIMED.lock().unwrap_or_else(PoisonError::into_inner).remove(&draft.id);
+                // Its meeting deleted, no card is left to say so: it waits in Mail's Drafts, said.
+                let cancelled = draft.calendar.as_deref().is_some_and(|ics| !is_request(ics) && crate::pim::find_uid(&uid_of(ics)).is_none());
+                if cancelled {
+                    let mut kept = draft.clone();
+                    kept.outbox = false;
+                    kept.waiting.clear();
+                    if kept.save().is_ok() {
+                        let _ = crate::files::remove_file(sending_path(&draft.id));
+                        lines.push(say("invite-unsure-cancelled", &[("who", names(&draft))]));
+                        continue;
+                    }
+                }
+                lines.push(say("invite-unsure", &[("who", names(&draft))]));
             }
             Err(Unsent::Refused(why)) => {
                 TRIED.lock().unwrap_or_else(PoisonError::into_inner).insert(draft.id.clone(), now);

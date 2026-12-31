@@ -1217,6 +1217,14 @@ mod tests {
         assert!(!path.exists());
         assert!(Draft::by_id(&gone.drafts[0]).and_then(|d| d.calendar).is_some_and(|ics| ics.contains("METHOD:CANCEL")));
         assert!(undelete(&gone) == Some(String::new()) && path.exists() && Draft::by_id(&gone.drafts[0]).is_none(), "its cancellation unsent: discarded, nothing more said");
+        // Deleted, and its server never says whether it took the cancellation: said, kept in Mail's Drafts.
+        let gone = delete(&path).unwrap();
+        let unknown = |_: &sioul_core::config::Account, _: &Draft| Err(crate::outbox::Unsent::Unknown);
+        let lines = crate::outbox::run(sioul_core::zone::now().timestamp().as_second() + 60, &unknown, &|_| {}, &|uid| uid == "organized-planning");
+        assert!(lines.contains(&say("invite-unsure-cancelled", &[("who", "Anne".into())])), "{lines:?}");
+        let kept = Draft::by_id(&gone.drafts[0]).unwrap();
+        assert!(!kept.outbox && kept.path().starts_with(Draft::folder()));
+        kept.discard();
         // Someone else's meeting: refused, by the plan and by the door.
         let theirs = own.replace("SUMMARY:Planning", "SUMMARY:Board\r\nORGANIZER:mailto:chair@example.org\r\nATTENDEE:mailto:camille@example.org").replace("organized-planning", "organized-board");
         let board = calendar.dir.join("board.ics");

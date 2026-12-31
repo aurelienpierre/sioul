@@ -267,7 +267,7 @@ fn textual(mime: &str) -> bool {
 /// Whether a text of this type is written with tags, which may cut a code in pieces.
 fn tagged(mime: &str) -> bool {
     let mime = mime.trim().to_ascii_lowercase();
-    mime.contains("html") || mime.contains("xml") || mime == "message/rfc822"
+    mime.contains("html") || mime.contains("xml")
 }
 
 /// One attachment of a message, by its index as its list gives it: its lines
@@ -296,7 +296,9 @@ fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<
     }
     let words = Words::of(&s.config);
     let body = t.card.full_text().unwrap_or_default();
-    let content = String::from_utf8_lossy(&bytes).to_string();
+    // A message attached: as it reads, never its bytes, whose encoding would hide its words from the masks.
+    let message = listed.mime.trim().eq_ignore_ascii_case("message/rfc822");
+    let content = if message { reading::attached_words(&bytes).unwrap_or_default() } else { String::from_utf8_lossy(&bytes).to_string() };
     let carried = mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]);
     let hidden = if tagged(&listed.mime) { carried.html_as(&content, mask::of(s)) } else { Some(carried.hide_as(&content, mask::of(s))) };
     let Some(hidden) = hidden else {

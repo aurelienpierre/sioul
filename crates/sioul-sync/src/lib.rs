@@ -436,8 +436,9 @@ pub enum SyncError {
     /// Sent, but not to each of its Bcc recipients: an encrypted message's
     /// copy of their own was refused. `missed`: those it did not reach, for
     /// a draft to them alone; `detail`: whom and why; `filed`: whether its
-    /// copy went into Sent all the same.
-    PartlySent { missed: Vec<String>, detail: String, filed: bool },
+    /// copy went into Sent all the same. `unsure`: the one among them whose copy was given whole
+    /// to a server that never answered, and may have left.
+    PartlySent { missed: Vec<String>, detail: String, filed: bool, unsure: String },
     /// The message could not be written (no recipient, an attachment gone): said as is.
     Message(String),
     /// A server's answer named an address on another server (a calendar, an
@@ -724,7 +725,16 @@ impl SyncError {
         if let SyncError::Wait { until, .. } = self {
             args.set("time", time_of(*until));
         }
-        tr.text(self.message_id(), Some(&args))
+        let said = tr.text(self.message_id(), Some(&args));
+        // A copy that may have left: said, before its draft is sent again.
+        if let SyncError::PartlySent { unsure, .. } = self
+            && !unsure.is_empty()
+        {
+            let mut args = i18n::args();
+            args.set("who", unsure.clone());
+            return format!("{said} {}", tr.text("send-error-copy-unsure", Some(&args)));
+        }
+        said
     }
 }
 

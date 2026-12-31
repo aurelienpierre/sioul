@@ -870,6 +870,11 @@ Item {
             const shown = readerShown(900, { protection: { encrypted: false, line: "Signed by Ana <ana@example.org>", fine: true, security_key: false, author: true, author_by: "smime", certificates: [certificate] } })
             const shield = find(shown, "readerShield")
             compare([shield.origin, shield.said, shield.unconfirmed], ["author", "trust-origin-author-smime", ""])
+            // The domain's check failed: said beside the good signature, which anyone may send again.
+            const item = shown.item
+            shown.item = Object.assign({}, item, { unconfirmed: "example.org" })
+            compare([shield.origin, shield.unconfirmed], ["author", "example.org"])
+            shown.item = item
             const details = find(shown, "readerCertificates")
             verify(!details.visible && !find(shown, "readerProtection").visible, "the full head's")
             find(shown, "readerHeadToggle").clicked()

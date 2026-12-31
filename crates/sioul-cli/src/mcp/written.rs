@@ -496,7 +496,7 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let md = places.letters.path_of(&letter.markdown);
     let mut undo = undo_of(vec![was, (md, None)]);
     // Its PDF and the attachments' copies, made by this draft: Undo removes them with its source.
-    undo.push(FileChange::made(&places.letters.path_of(&letter.file)));
+    undo.push(FileChange::rendered(&places.letters.path_of(&letter.file)));
     undo.extend(made.iter().map(|p| FileChange::made(p)));
     say_in_window(s.say("agent-letter-drafted", &[("to", to.clone())]), undo);
     // Written and said by now: a tie that fails is said, never the letter as if it were not made.

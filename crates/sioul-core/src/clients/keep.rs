@@ -252,7 +252,10 @@ pub fn apply_erased(door: &dyn Door) -> Result<Vec<String>, Error> {
         None => PurgedHere::default(),
     };
     let mut purged = Vec::new();
+    let all: BTreeSet<String> = erased.iter().cloned().collect();
     for id in erased {
+        // Before the purge, which would take what they brought with it.
+        free_of(door, &id, &all)?;
         let folder = record::folder(&id);
         // A copy a sharing kept beside a part is one of its files too, though no list names it.
         let back = !door.list(&folder)?.is_empty() || !door.folders(&folder)?.is_empty() || !door.copies(&folder)?.is_empty();
@@ -412,6 +415,22 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     let (keep, other) = if a < b { (a, b) } else { (b, a) };
     let from = record::read(door, other)?.ok_or(Error::NotFound)?;
     let into = record::read(door, keep)?.ok_or(Error::NotFound)?;
+    merge(door, &into, &from)?;
+    for joined in record::every(door)?.items.iter().filter(|c| c.joined == other) {
+        record::change(door, &joined.id, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
+    }
+    // The one kept stays put away only when both were: an active client never leaves the lists by a join.
+    if into.archived.is_some() && from.archived.is_none() {
+        record::archive(door, keep, None)?;
+    }
+    // Redirected first: a join cut half way is finished by the next pass (`bring_late`).
+    record::change(door, other, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
+    bring(door, other, keep)?;
+    record::read(door, keep)?.ok_or(Error::NotFound)
+}
+
+/// What the record `from` says that `into` does not, written on `into`.
+fn merge(door: &dyn Door, into: &Client, from: &Client) -> Result<(), Error> {
     let fill = |mine: &str, theirs: &str| (mine.trim().is_empty() && !theirs.trim().is_empty()).then(|| theirs.to_string());
     let agreed = match (into.agreed, from.agreed) {
         (Some(x), Some(y)) => Some(Some(x.min(y))),
@@ -429,26 +448,16 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
         billing_whole: (into.billing == record::Billing::default() && from.billing != record::Billing::default()).then(|| from.billing.clone()),
         ..record::Change::default()
     };
-    record::change(door, keep, &merged)?;
+    record::change(door, &into.id, &merged)?;
     if into.from.is_empty() && !from.from.is_empty() {
-        door.update(&record::record_path(keep), &mut |now| {
+        door.update(&record::record_path(&into.id), &mut |now| {
             let Some(now) = now else { return Ok(None) };
-            let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(record::record_path(keep)))?;
+            let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(record::record_path(&into.id)))?;
             doc["from"] = toml_edit::value(from.from.as_str());
             Ok(Some(doc.to_string().into_bytes()))
         })?;
     }
-    for joined in record::every(door)?.items.iter().filter(|c| c.joined == other) {
-        record::change(door, &joined.id, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
-    }
-    // The one kept stays put away only when both were: an active client never leaves the lists by a join.
-    if into.archived.is_some() && from.archived.is_none() {
-        record::archive(door, keep, None)?;
-    }
-    // Redirected first: a join cut half way is finished by the next pass (`bring_late`).
-    record::change(door, other, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
-    bring(door, other, keep)?;
-    record::read(door, keep)?.ok_or(Error::NotFound)
+    Ok(())
 }
 
 /// The parts of client `other`, joined into `keep`, moved there, each taken
@@ -462,7 +471,9 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
 fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
     let (src, dst) = (record::folder(other), record::folder(keep));
     let mut moved = 0;
-    for path in files_of(door, other)? {
+    let files = files_of(door, other)?;
+    note_brought(door, other, &files)?;
+    for path in files {
         let rest = &path[src.len()..];
         if rest == "/client.toml" || rest.starts_with("/ties/") || rest == "/rows.toml" {
             continue;
@@ -474,14 +485,12 @@ fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
         };
         let target = format!("{dst}{rest}");
         if rest == "/description.md" {
-            let theirs = String::from_utf8_lossy(&bytes).to_string();
-            door.update(&target, &mut |now| {
-                let mine = now.map(|b| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
-                if mine.contains(theirs.trim()) {
-                    return Ok(None);
-                }
-                Ok(Some(if mine.trim().is_empty() { theirs.clone() } else { format!("{}\n\n---\n\n{theirs}", mine.trim_end()) }.into_bytes()))
-            })?;
+            match file::say_below(door, keep, &String::from_utf8_lossy(&bytes)) {
+                Ok(_) => {}
+                // The one there does not open: this one waits where it is, and costs the other parts nothing.
+                Err(Error::Damaged(_)) => continue,
+                Err(e) => return Err(e),
+            }
         } else {
             match door.write(&target, &bytes, super::door::Expect::Absent) {
                 Ok(_) => {}
@@ -505,7 +514,18 @@ fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
     for copy in door.copies(&src)? {
         let Some((main, when)) = super::copies::original(&copy) else { continue };
         let Some(bytes) = door.read_copy(&copy)? else { continue };
-        let target = format!("{dst}{}", &main[src.len()..]);
+        let rest = &main[src.len()..];
+        // Another version of the joined client's record is no version of the one kept: merged into it, as the record was.
+        if rest == "/client.toml" {
+            let Ok(text) = String::from_utf8(bytes) else { continue };
+            let Ok(theirs) = record::parse(&copy, other, &text, 0) else { continue };
+            let into = record::read(door, keep)?.ok_or(Error::NotFound)?;
+            merge(door, &into, &theirs)?;
+            door.remove_copy(&copy)?;
+            moved += 1;
+            continue;
+        }
+        let target = format!("{dst}{rest}");
         if super::copies::keep_beside(door, &target, Some(&when), &bytes)? {
             door.remove_copy(&copy)?;
             moved += 1;
@@ -519,12 +539,95 @@ fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
     Ok(moved)
 }
 
+/// The key of a joined client's record that names the parts it brought to
+/// the client kept, by their paths under its folder, its description whole:
+/// what goes back to it when that client is erased by a device that did not
+/// know of the join (`free_of`).
+const BROUGHT: &str = "brought";
+
+/// The parts client `other` is about to bring, noted in its record.
+fn note_brought(door: &dyn Door, other: &str, files: &[String]) -> Result<(), Error> {
+    let src = record::folder(other);
+    let kept: Vec<&str> = files.iter().map(|p| &p[src.len()..]).filter(|r| !matches!(*r, "/client.toml" | "/rows.toml" | "/description.md") && !r.starts_with("/ties/")).collect();
+    let said = match door.read_text(&file::description_path(other)) {
+        Ok(found) => found.map(|(text, _)| text).filter(|t| !t.trim().is_empty()),
+        Err(Error::Damaged(_)) => None,
+        Err(e) => return Err(e),
+    };
+    if kept.is_empty() && said.is_none() {
+        return Ok(());
+    }
+    let path = record::record_path(other);
+    door.update(&path, &mut |now| {
+        let Some(now) = now else { return Ok(None) };
+        let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(path.clone()))?;
+        let before = doc.to_string();
+        let mut all: BTreeSet<String> = brought(&doc).into_iter().collect();
+        all.extend(kept.iter().map(|r| r.to_string()));
+        if !all.is_empty() {
+            doc[BROUGHT] = toml_edit::value(all.iter().map(String::as_str).collect::<toml_edit::Array>());
+        }
+        if let Some(said) = &said {
+            doc["brought_description"] = toml_edit::value(said.as_str());
+        }
+        let out = doc.to_string();
+        Ok((out != before).then(|| out.into_bytes()))
+    })?;
+    Ok(())
+}
+
+fn brought(doc: &toml_edit::DocumentMut) -> Vec<String> {
+    doc.get(BROUGHT).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str()).filter(|r| r.starts_with('/')).map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// The clients joined into `erased` that the erase did not know of (they
+/// have no mark of their own: another device joined them meanwhile) stand
+/// again by themselves, with what they had brought: nobody asked to erase
+/// them, and the client they redirect to is no more.
+fn free_of(door: &dyn Door, erased: &str, all: &BTreeSet<String>) -> Result<(), Error> {
+    let from = record::folder(erased);
+    for client in record::every(door)?.items.into_iter().filter(|c| c.joined == erased && !all.contains(&c.id)) {
+        let (path, to) = (record::record_path(&client.id), record::folder(&client.id));
+        let Some((text, _)) = door.read_text(&path)? else { continue };
+        let doc: toml_edit::DocumentMut = text.parse().map_err(|_| Error::Damaged(path.clone()))?;
+        for rest in brought(&doc) {
+            let opened = match door.read(&format!("{from}{rest}")) {
+                Ok(Some(opened)) => opened,
+                Ok(None) | Err(Error::Damaged(_)) => continue,
+                Err(e) => return Err(e),
+            };
+            match door.write(&format!("{to}{rest}"), &opened.bytes, super::door::Expect::Absent) {
+                Ok(_) | Err(Error::Changed) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        if let Some(said) = doc.get("brought_description").and_then(|v| v.as_str()) {
+            match door.write(&file::description_path(&client.id), said.as_bytes(), super::door::Expect::Absent) {
+                Ok(_) | Err(Error::Changed) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        file::rebuild_rows(door, &client.id)?;
+        // Last: cut half way, the next pass does it again.
+        door.update(&path, &mut |now| {
+            let Some(now) = now else { return Ok(None) };
+            let mut doc: toml_edit::DocumentMut = String::from_utf8_lossy(now).parse().map_err(|_| Error::Damaged(path.clone()))?;
+            for key in ["joined", BROUGHT, "brought_description"] {
+                doc.remove(key);
+            }
+            Ok(Some(doc.to_string().into_bytes()))
+        })?;
+        eprintln!("sioul: clients: a client joined into one erased elsewhere stands by itself again");
+    }
+    Ok(())
+}
+
 /// What another device wrote on a client joined meanwhile (Same as…), moved
 /// to the client it joined, through every join between (`bring`): a note
 /// written there before the join was known would else lie where no page, no
 /// search and no export looks. How many parts moved.
 pub fn bring_late(door: &dyn Door) -> Result<usize, Error> {
-    let mut moved = 0;
+    let (mut moved, mut stopped) = (0, None);
     for client in record::every(door)?.items.into_iter().filter(|c| !c.joined.is_empty()) {
         let end = match record::find(door, &client.id) {
             Ok(Some(end)) if end.id != client.id => end.id,
@@ -532,13 +635,19 @@ pub fn bring_late(door: &dyn Door) -> Result<usize, Error> {
             Err(e) => return Err(e),
         };
         if files_of(door, &client.id)?.len() > 1 || !door.copies(&record::folder(&client.id))?.is_empty() {
-            moved += bring(door, &client.id, &end)?;
+            // One client whose parts can't be moved keeps no other waiting.
+            match bring(door, &client.id, &end) {
+                Ok(n) => moved += n,
+                Err(e) => {
+                    stopped.get_or_insert(e);
+                }
+            }
         }
     }
     if moved > 0 {
         crate::changes::said(crate::changes::Kind::Clients);
     }
-    Ok(moved)
+    stopped.map_or(Ok(moved), Err)
 }
 
 /// The last day a file says something of client `id`: its last contact, or a
@@ -756,6 +865,10 @@ mod tests {
         let late = write(y, "From a form left open.");
         assert_eq!(file::note(&door, w, &late.id).unwrap().unwrap().text, "From a form left open.");
         assert_eq!(file::write_note(&door, y, &first, &s), Err(Error::Changed));
+        file::write_description(&door, y, "From the form.", None, &s).unwrap();
+        file::write_description(&door, y, "", None, &s).unwrap();
+        let text = file::description(&door, w).unwrap().unwrap().text;
+        assert!(text.starts_with("Of the phone") && text.ends_with("From the form."), "{text}");
         // Erased: each of the three, whatever the join that led there; a copy that comes late too.
         let index = ties::Index::build(&door, &[], &Sources::default());
         let today = jiff::Zoned::now().date();
@@ -765,6 +878,73 @@ mod tests {
         door.write_copy(&format!("{}/notes/n-new (conflict 2026-10-06 09.00).md", record::folder(x)), b"late").unwrap();
         assert_eq!(apply_erased(&door).unwrap(), vec![x.clone()]);
         assert!(door.copies(&record::folder(x)).unwrap().is_empty());
+    }
+
+    /// A description that does not open costs itself alone: the notes move, and so do the other clients' parts.
+    #[test]
+    fn a_damaged_description_stops_no_join() {
+        let door = Memory::new();
+        let s = settings();
+        let mut ids: Vec<String> = (0..4).map(|n| record::make(&door, &format!("Client {n}"), &[], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        let [w, x, y, z] = [&ids[0], &ids[1], &ids[2], &ids[3]];
+        let note = |on: &str| file::write_note(&door, on, &file::Note { text: "Kept.".into(), ..Default::default() }, &s).unwrap().id;
+        file::write_description(&door, w, "Of the first.", None, &s).unwrap();
+        file::write_description(&door, y, "Of the second.", None, &s).unwrap();
+        let (of_y, of_z) = (note(y), note(z));
+        door.damage(&file::description_path(w));
+        same_as(&door, w, y).unwrap();
+        same_as(&door, x, z).unwrap();
+        assert!(file::note(&door, w, &of_y).unwrap().is_some() && file::note(&door, x, &of_z).unwrap().is_some());
+        assert_eq!(file::part_text(&door, &file::description_path(y)).unwrap().as_deref(), Some("Of the second."), "it waits where it is");
+        assert_eq!(bring_late(&door).unwrap(), 0);
+    }
+
+    /// Another version of a joined client's record is merged into the one kept: never offered as its own.
+    #[test]
+    fn a_joined_record_s_other_version_never_takes_the_kept_one_s_place() {
+        let door = Memory::new();
+        let mut ids: Vec<String> = (0..2).map(|n| record::make(&door, &format!("Client {n}"), &[format!("card-{n}")], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        let (keep, other) = (&ids[0], &ids[1]);
+        let theirs = door.read_text(&record::record_path(other)).unwrap().unwrap().0;
+        let before = record::read(&door, keep).unwrap().unwrap();
+        same_as(&door, keep, other).unwrap();
+        let mut doc: toml_edit::DocumentMut = theirs.parse().unwrap();
+        doc["joined"] = toml_edit::value("c-elsewhere");
+        doc["kept_from_agents"] = toml_edit::value(true);
+        door.write_copy(&format!("{}/client (conflict 2026-10-05 16.05).toml", record::folder(other)), doc.to_string().as_bytes()).unwrap();
+        bring_late(&door).unwrap();
+        let after = record::read(&door, keep).unwrap().unwrap();
+        assert_eq!((after.name.as_str(), after.joined.as_str(), after.kept_from_agents, after.cards.len()), (before.name.as_str(), "", true, 2));
+        assert!(door.copies(&record::folder(keep)).unwrap().is_empty() && door.copies(&record::folder(other)).unwrap().is_empty());
+    }
+
+    /// A client joined on one device into one erased on another stands again, with what it had brought.
+    #[test]
+    fn an_erase_never_takes_a_client_joined_meanwhile() {
+        let door = Memory::new();
+        let s = settings();
+        let mut ids: Vec<String> = (0..2).map(|n| record::make(&door, &format!("Client {n}"), &[], Billing::default()).unwrap().id).collect();
+        ids.sort();
+        let (gone, stays) = (&ids[0], &ids[1]);
+        file::write_description(&door, gone, "Of the one erased.", None, &s).unwrap();
+        let of_gone = file::write_note(&door, gone, &file::Note { text: "Erased.".into(), ..Default::default() }, &s).unwrap().id;
+        file::write_description(&door, stays, "Of the one that stays.", None, &s).unwrap();
+        let note = file::write_note(&door, stays, &file::Note { text: "Kept.".into(), ..Default::default() }, &s).unwrap().id;
+        let scan = file::attach(&door, stays, "contract.pdf", "", "", "application/pdf", b"%PDF", &s).unwrap().id;
+        same_as(&door, gone, stays).unwrap();
+        // The other device's erase, which knew of no join: its mark alone.
+        door.write(&erased_path(gone), b"day = \"2026-10-05\"\n", crate::clients::door::Expect::Any).unwrap();
+        assert_eq!(apply_erased(&door).unwrap(), vec![gone.clone()]);
+        let back = record::read(&door, stays).unwrap().unwrap();
+        assert!(back.listed(), "{back:?}");
+        assert_eq!(file::note(&door, stays, &note).unwrap().unwrap().text.trim(), "Kept.");
+        assert_eq!(file::attachment_bytes(&door, stays, &scan).unwrap(), b"%PDF");
+        assert_eq!(file::description(&door, stays).unwrap().unwrap().text, "Of the one that stays.");
+        assert!(file::note(&door, stays, &of_gone).unwrap().is_none());
+        assert!(!door.paths().iter().any(|p| p.starts_with(&record::folder(gone))));
+        assert!(!door.read_text(&record::record_path(stays)).unwrap().unwrap().0.contains("brought"));
     }
 
     /// An active client joined with one put away stays in the lists.

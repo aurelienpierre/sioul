@@ -400,6 +400,10 @@ pub(crate) fn import_certificates(url: &str, password: &str, authorities: bool) 
         };
     }
     let mut lock = |fingerprint: &str| {
+        // Here already and opening: its passphrase stays, so that a write that fails loses no key.
+        if let Some(passphrase) = secret::smime_passphrase(fingerprint).filter(|p| smime::own::load().iter().any(|own| own.certificate.fingerprint == fingerprint && own.opens(p))) {
+            return Ok(passphrase);
+        }
         let passphrase = pgp::new_passphrase()?;
         secret::save_smime_passphrase(fingerprint, &passphrase).map_err(|e| e.to_string())?;
         Ok(passphrase)

@@ -148,11 +148,11 @@ fn outside_numbers(text: &str, hide: impl Fn(&str) -> String) -> String {
 /// of them is masked alike (`Carried::hide`): a code one of them says is
 /// hidden in all, wherever it is written, even where that text alone would
 /// not tell it. A text with tags has its own way (`Carried::html_as`).
-pub struct Carried(Secrets);
+pub struct Carried(Secrets, Words, String);
 
 /// What a message's `subject` and `texts` carry, as `message` reads its text.
 pub fn carried(words: &Words, subject: &str, texts: &[&str]) -> Carried {
-    Carried(secrets(words, subject, &texts.join("\n")))
+    Carried(secrets(words, subject, &texts.join("\n")), words.clone(), subject.to_string())
 }
 
 impl Carried {
@@ -193,11 +193,46 @@ impl Carried {
         if mask.codes && !self.0.kinds.is_empty() {
             return None;
         }
+        // Its words once the tags are out: as they stand, and with the digits of neighbouring cells
+        // joined (« 4 », « 8 », « 2 »…). A code its text does not say may be there alone.
+        let words = crate::reading::words_of(html);
+        if mask.codes && [&words, &digits_joined(&words)].into_iter().any(|read| !secrets(&self.1, &self.2, read).kinds.is_empty()) {
+            return None;
+        }
         let hidden = self.hide_as(html, mask);
         let read = crate::reading::words_of(&hidden);
-        let joined: String = read.split_whitespace().collect();
-        (text_as(&read, mask) == read && text_as(&joined, mask) == joined).then_some(hidden)
+        if text_as(&read, mask) != read {
+            return None;
+        }
+        // The numbers its tags cut in pieces; its links were looked at above, whole.
+        let plain = read.split_whitespace().filter(|w| !w.contains("://") && !w.starts_with("www.")).collect::<Vec<_>>();
+        let cut = [plain.join(" "), digits_joined(&plain.join(" ")), plain.concat()];
+        (!mask.numbers || !cut.iter().any(|text| holds_a_number(text))).then_some(hidden)
     }
+}
+
+/// A text whose digits stand side by side, whatever blank was between them.
+fn digits_joined(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut blank = String::new();
+    for c in text.chars() {
+        if c.is_whitespace() {
+            blank.push(c);
+            continue;
+        }
+        if !(c.is_ascii_digit() && out.ends_with(|b: char| b.is_ascii_digit())) {
+            out.push_str(&blank);
+        }
+        blank.clear();
+        out.push(c);
+    }
+    out
+}
+
+/// Whether a text says an IBAN, a card's or a social security's number.
+fn holds_a_number(text: &str) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    (0..chars.len()).any(|i| (i == 0 || !chars[i - 1].is_alphanumeric()) && (iban_at(&chars, i).is_some() || nir_at(&chars, i).is_some() || card_at(&chars, i).is_some()))
 }
 
 /// Another text of a message as an agent gets it (its HTML version, a
@@ -821,6 +856,21 @@ mod carried_tests {
         let plain = "<a href=\"https://shop.example/order/77\">Your order</a> FR76 3000 6000 0112 3456 7890 189";
         let kept = alongside(words, "Your order", "It ships tomorrow.", plain);
         assert!(kept.contains("https://shop.example/order/77") && !kept.contains("0112 3456"), "{kept}");
+    }
+
+    /// A page is given whole or not at all: never when its tags cut a code its text does not say,
+    /// nor a number; given when it only shows a link with a dated sentence after it.
+    #[test]
+    fn a_page_is_given_only_when_its_tags_hide_nothing() {
+        let words = Words::builtin_ref();
+        let long = "Open this message in a program that shows HTML to read it whole. ".repeat(5);
+        let page = |subject: &str, html: &str| carried(words, subject, &[&long, html]).html_as(html, Mask::ALL);
+        let cells: String = "482913".chars().map(|c| format!("<td>{c}</td>")).collect();
+        assert_eq!(page("Signing in", &format!("<p>Your security code is</p><table><tr>{cells}</tr></table>")), None);
+        assert_eq!(page("Signing in", "<p>Your security code is <b>482</b><b>913</b></p>"), None);
+        assert_eq!(page("Your account", "<p>Pay to</p><table><tr><td>FR76</td><td>3000</td><td>6000</td><td>0112</td><td>3456</td><td>7890</td><td>189</td></tr></table>"), None);
+        let news = "<p><a href=\"https://news.example/article\">https://news.example/article</a></p><p>Published 31 December 2026 by the team</p>";
+        assert_eq!(page("News of the week", news).as_deref(), Some(news));
     }
 
     /// Another text of a message follows the person's protections as its
