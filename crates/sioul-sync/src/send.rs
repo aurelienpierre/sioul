@@ -128,7 +128,7 @@ fn send_kept(config_path: &Path, account: &Account, password: &str, outgoing: &O
 /// then tried for sending, on 465 (TLS from the first byte), then 587
 /// (STARTTLS), by a sign-in (`sign_in`: `test`, nothing sent); the first
 /// that passes is written in the configuration, never one before it
-/// passed. Google's and Microsoft's servers are never tried so; no MX, no
+/// passed. Google's, Microsoft's, Yahoo's and AOL's servers are never tried so; no MX, no
 /// record and no list is asked. None: nothing changed.
 fn moved_to_receiving(config_path: &Path, account: &Account, refused: &SyncError, sign_in: impl Fn(&Account) -> Result<(), SyncError>) -> Result<Option<Account>, SyncError> {
     let name = |host: &str| host.trim().trim_end_matches('.').to_ascii_lowercase();
@@ -136,7 +136,7 @@ fn moved_to_receiving(config_path: &Path, account: &Account, refused: &SyncError
     let typed = address.trim().rsplit_once('@').map(|(_, domain)| format!("smtp.{}", name(domain)));
     let alias = crate::discover::domain_of(address).map(|domain| format!("smtp.{domain}"));
     let refused_there = matches!(refused, SyncError::TlsName { asked, .. } if name(asked) == kept);
-    let theirs = receiving == crate::discover::GOOGLE_IMAP || receiving == crate::discover::GOOGLE_SMTP || crate::microsoft::is_imap_host(&receiving) || crate::microsoft::is_smtp_host(&receiving);
+    let theirs = receiving == crate::discover::GOOGLE_IMAP || receiving == crate::discover::GOOGLE_SMTP || crate::microsoft::is_imap_host(&receiving) || crate::microsoft::is_smtp_host(&receiving) || crate::discover::is_yahoo_host(&receiving) || crate::discover::is_aol_host(&receiving);
     if OAuth::of(account).is_some() || !refused_there || theirs || receiving == kept || (alias.as_deref() != Some(kept.as_str()) && typed.as_deref() != Some(kept.as_str())) {
         return Ok(None);
     }

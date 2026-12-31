@@ -17,6 +17,7 @@
 //! else here is either provider's.
 
 use crate::SyncError;
+use crate::yahoo::Namespace;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use sioul_core::config::{Account, AccountKind};
@@ -110,16 +111,20 @@ pub enum OAuth {
     /// Microsoft's sign-in (`microsoft.rs`); `personal`: an Outlook.com
     /// account (its `microsoft_kind` says so), else a work or school one.
     Microsoft { personal: bool },
+    /// Yahoo's sign-in, or AOL's (`yahoo.rs`).
+    Yahoo(Namespace),
 }
 
 impl OAuth {
     /// The provider of a mail account that signs in with one (`auth =
-    /// "google"`, `auth = "microsoft"`); None: a password. Calendars signed
+    /// "google"`, "microsoft", "yahoo", "aol"); None: a password. Calendars signed
     /// in with Google are not mail: their token is asked by the DAV client.
     pub fn of(account: &Account) -> Option<OAuth> {
         match (account.auth.as_deref(), account.kind) {
             (Some("google"), AccountKind::Imap) => Some(OAuth::Google),
             (Some("microsoft"), AccountKind::Imap) => Some(OAuth::Microsoft { personal: !account.is_microsoft_work() }),
+            (Some("yahoo"), AccountKind::Imap) => Some(OAuth::Yahoo(Namespace::Yahoo)),
+            (Some("aol"), AccountKind::Imap) => Some(OAuth::Yahoo(Namespace::Aol)),
             _ => None,
         }
     }
@@ -130,6 +135,7 @@ impl OAuth {
         match self {
             OAuth::Google => crate::google::access_token_for(crate::google::Purpose::Mail, login, fresh),
             OAuth::Microsoft { .. } => crate::microsoft::access_token(login, fresh),
+            OAuth::Yahoo(namespace) => crate::yahoo::access_token(namespace, login, fresh),
         }
     }
 
@@ -142,7 +148,7 @@ impl OAuth {
     /// Whether a server may be given this provider's token: each provider's
     /// only to its own servers, named exactly (a configuration that names
     /// another, whoever wrote it, is refused before any token is asked):
-    /// Microsoft's to Microsoft's, Google's to Google's (a hardening of
+    /// Microsoft's to Microsoft's, Google's to Google's, Yahoo's and AOL's each to its own (a hardening of
     /// 27 December 2026: the token opens the whole mailbox).
     pub(crate) fn may_reach(self, host: &str, smtp: bool) -> Result<(), SyncError> {
         match self {
@@ -154,6 +160,8 @@ impl OAuth {
             // A test build's stand-in token, for a local server (never in Sioul's builds).
             OAuth::Microsoft { .. } if crate::microsoft::test_token().is_some() => Ok(()),
             OAuth::Microsoft { .. } => Err(SyncError::Said(crate::microsoft::OTHER_HOST, host.to_string())),
+            OAuth::Yahoo(namespace) if namespace.is_mail_host(host, smtp) => Ok(()),
+            OAuth::Yahoo(_) => Err(SyncError::Said(crate::yahoo::OTHER_HOST, host.to_string())),
         }
     }
 
@@ -164,6 +172,7 @@ impl OAuth {
         match self {
             OAuth::Google => SyncError::Login(crate::google::SIGN_IN_AGAIN.into()),
             OAuth::Microsoft { .. } => SyncError::Login(crate::microsoft::AGAIN.into()),
+            OAuth::Yahoo(namespace) => namespace.again(),
         }
     }
 
@@ -172,7 +181,7 @@ impl OAuth {
     /// the mailbox). None: try a fresh token.
     pub(crate) fn not_connected(self, refusal: &str) -> Option<SyncError> {
         match self {
-            OAuth::Google => None,
+            OAuth::Google | OAuth::Yahoo(_) => None,
             OAuth::Microsoft { personal } => crate::microsoft::not_connected(personal, refusal),
         }
     }
@@ -181,7 +190,7 @@ impl OAuth {
     /// Authenticated SMTP switched off (`5.7.139`). None: try a fresh token.
     pub(crate) fn smtp_refused(self, refusal: &str) -> Option<SyncError> {
         match self {
-            OAuth::Google => None,
+            OAuth::Google | OAuth::Yahoo(_) => None,
             OAuth::Microsoft { personal } => crate::microsoft::smtp_refused(personal, refusal),
         }
     }
@@ -194,6 +203,7 @@ impl OAuth {
             OAuth::Google => crate::google::grant_for(crate::google::Purpose::Mail, login)?.map(|g| format!("google:{}", g.signed_in)).ok_or_else(|| SyncError::Login(crate::google::SIGN_IN_AGAIN.into())),
             // The time of the sign-in on Microsoft's page: a refresh, which renews the token, does not change it.
             OAuth::Microsoft { .. } => crate::microsoft::grant(login).map(|g| format!("microsoft:{}", g.signed_in)).ok_or_else(|| SyncError::Login(crate::microsoft::AGAIN.into())),
+            OAuth::Yahoo(namespace) => crate::yahoo::grant(namespace, login)?.map(|g| format!("yahoo:{}", g.signed_in)).ok_or_else(|| namespace.again()),
         }
     }
 }
@@ -243,6 +253,27 @@ mod tests {
         let mut calendars = Account::dav("c", "you@gmail.com", "apidata.googleusercontent.com", None, None);
         calendars.auth = Some("google".into());
         assert_eq!(OAuth::of(&calendars), None, "calendars ask their token themselves");
+    }
+
+    /// Yahoo's token and AOL's go each to its own servers, and an account so signed in asks no password.
+    #[test]
+    fn yahoo_s_token_and_aol_s_reach_their_own_servers_alone() {
+        let (yahoo, aol) = (OAuth::Yahoo(Namespace::Yahoo), OAuth::Yahoo(Namespace::Aol));
+        for (oauth, host, smtp) in [(yahoo, "imap.mail.yahoo.com", false), (yahoo, "export.imap.mail.yahoo.com", false), (yahoo, "SMTP.mail.yahoo.com", true), (aol, "imap.aol.com", false), (aol, "smtp.aol.com", true)] {
+            assert_eq!(oauth.may_reach(host, smtp), Ok(()), "{host}");
+            let other = if oauth == yahoo { aol } else { yahoo };
+            for (oauth, host, smtp) in [(other, host.to_string(), smtp), (oauth, host.to_string(), !smtp), (oauth, format!("{host}.attacker.example"), smtp), (OAuth::Microsoft { personal: true }, host.to_string(), smtp)] {
+                if crate::microsoft::test_token().is_none() {
+                    assert!(matches!(oauth.may_reach(&host, smtp), Err(SyncError::Said(_, named)) if named == host), "{oauth:?} {host} {smtp}");
+                }
+            }
+        }
+        let mut mail = Account::imap("y", "you@example.org", "imap.mail.yahoo.com", 993, sioul_core::config::Security::Tls, None);
+        for (auth, oauth) in [("yahoo", yahoo), ("aol", aol)] {
+            mail.auth = Some(auth.into());
+            assert_eq!(OAuth::of(&mail), Some(oauth));
+            assert!(matches!(oauth.refused("535"), SyncError::Login(d) if d == format!("{auth}-again")));
+        }
     }
 
     /// An IMAP server standing in for Gmail's, without TLS: it takes one

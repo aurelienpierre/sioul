@@ -98,6 +98,10 @@ pub const YAHOO_IMAP: &str = "imap.mail.yahoo.com";
 pub const YAHOO_IMAP_EXPORT: &str = "export.imap.mail.yahoo.com";
 pub const YAHOO_SMTP: &str = "smtp.mail.yahoo.com";
 
+/// AOL's mail servers, on Yahoo's platform (the same list).
+pub const AOL_IMAP: &str = "imap.aol.com";
+pub const AOL_SMTP: &str = "smtp.aol.com";
+
 /// iCloud Mail's servers, which take an app-specific password from another
 /// program (Apple's support, "iCloud Mail server settings for other email
 /// client apps", <https://support.apple.com/102525>, read 30 December 2026).
@@ -108,6 +112,11 @@ pub const APPLE_SMTP: &str = "smtp.mail.me.com";
 /// whatever its case.
 pub fn is_yahoo_host(host: &str) -> bool {
     [YAHOO_IMAP, YAHOO_IMAP_EXPORT, YAHOO_SMTP].iter().any(|known| host.eq_ignore_ascii_case(known))
+}
+
+/// Whether a server, receiving or sending, is AOL's, as `is_yahoo_host` tells Yahoo's.
+pub fn is_aol_host(host: &str) -> bool {
+    [AOL_IMAP, AOL_SMTP].iter().any(|known| host.eq_ignore_ascii_case(known))
 }
 
 /// IMAP settings found for an address, with the SMTP server when the settings name one.

@@ -58,6 +58,7 @@
 //! - [`imap`]: an encrypted, logged-in IMAP session.
 //! - [`sasl`]: signing in to IMAP and SMTP with an access token instead of a password (XOAUTH2).
 //! - [`microsoft`]: Microsoft's mail (Outlook.com, Hotmail, Live, MSN, Microsoft 365), signed in with OAuth 2.0.
+//! - [`yahoo`]: Yahoo's and AOL's mail, signed in with OAuth 2.0; offered by a build that carries Sioul's application for it.
 //! - `loopback` (not public): the door your browser comes back to after a sign-in on Google's or Microsoft's page.
 //! - [`fetch`]: new mail fetched read-only into the account's Maildir, once or as it arrives.
 //! - [`mailbox`]: an account's folders, and what you do to its messages on the server.
@@ -179,6 +180,8 @@ mod loopback;
 pub mod mailbox;
 // Microsoft's mail, signed in with OAuth 2.0 (docs/microsoft.md).
 pub mod microsoft;
+// Yahoo's and AOL's mail, signed in with OAuth 2.0 (docs/yahoo.md).
+pub mod yahoo;
 pub mod notify;
 pub mod ocr;
 mod passage;
@@ -638,6 +641,7 @@ impl SyncError {
             SyncError::Login(d) if d == google::IN_TESTING => "sync-error-google-testing",
             // Microsoft's refusals, each with what to do (microsoft.rs).
             SyncError::Login(d) if microsoft::message_of(d).is_some() => microsoft::message_of(d).unwrap_or("sync-error-login"),
+            SyncError::Login(d) if yahoo::message_of(d).is_some() => yahoo::message_of(d).unwrap_or("sync-error-login"),
             SyncError::Login(d) if too_many(d) => "sync-error-too-many",
             SyncError::Login(_) => "sync-error-login",
             SyncError::AppPassword(AppPasswords::Google, _) => "sync-error-app-password-google",

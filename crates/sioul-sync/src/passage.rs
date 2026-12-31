@@ -39,7 +39,7 @@ pub(crate) fn page<T>(url: &str, login: &str, opened: Instant, came: &Result<T, 
     let line = Line::new("sign-in-page").of(login).asked("browser").at_host(url).since(opened);
     Log::here().write(match came {
         Err(SyncError::Message(said)) if said == "google-timeout" => line.failed("timeout", "", &[]),
-        Err(SyncError::Said(said, _)) if *said == crate::microsoft::TIMEOUT => line.failed("timeout", "", &[]),
+        Err(SyncError::Said(said, _)) if *said == crate::microsoft::TIMEOUT || *said == crate::yahoo::TIMEOUT => line.failed("timeout", "", &[]),
         Err(SyncError::Login(_)) => line.failed("login", "", &[]),
         _ => line,
     });

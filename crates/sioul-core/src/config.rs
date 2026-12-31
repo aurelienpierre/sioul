@@ -2654,7 +2654,8 @@ pub struct Account {
     #[serde(default)]
     pub sync_days: Option<u32>,
     /// How it signs in: "google" for Google's OAuth, "microsoft" for
-    /// Microsoft's (their tokens in the keyring); a password otherwise. An
+    /// Microsoft's, "yahoo" and "aol" for Yahoo's (their tokens in the
+    /// keyring); a password otherwise. An
     /// older Sioul reading "microsoft" takes it for a password account,
     /// whose login then fails, said as such.
     #[serde(default, skip_serializing_if = "Option::is_none")]

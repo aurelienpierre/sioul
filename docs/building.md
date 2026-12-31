@@ -38,6 +38,7 @@ Before putting an older build on a device, compare two numbers. **The settings f
 Google and Microsoft sign people in on their own pages, with an application registered for Sioul, read at build time from the environment of `cargo build` (a release workflow's secrets, never the repository):
 - `SIOUL_GOOGLE_CLIENT_ID` and `SIOUL_GOOGLE_CLIENT_SECRET`, Google's ([google.md](google.md)); no workflow passes them yet.
 - `SIOUL_MICROSOFT_CLIENT_ID`, Microsoft's: an id alone, no secret, since Microsoft refuses one from a program on your device ([microsoft.md](microsoft.md)). `release.yml` passes it on the build steps of the Windows, macOS and AppImage packages, the Flatpak through its manifest's `secret-env`, and `android.yml` on the APK's; `build.yml`'s artefacts are built without it.
+- `SIOUL_YAHOO_CLIENT_ID` and `SIOUL_AOL_CLIENT_ID`, Yahoo's, each with a `…_CLIENT_SECRET` only if Yahoo grants no application without one ([yahoo.md](yahoo.md)): Yahoo has granted none yet, and no workflow passes them.
 
 A build without them asks each person for a Google key, or a Microsoft application, of their own; the forms give the steps. Changing one of them builds `sioul-sync` again: Cargo watches what `option_env!` reads.
 
