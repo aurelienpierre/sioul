@@ -26,6 +26,7 @@ QtObject {
             "lists": "view-list-details",
             "books": "address-book-new",
             "accounts": "view-bank",
+            "columns": "view-list-details",
             // A filter of the type's own.
             "person": "user-identity",
             "group": "system-users",

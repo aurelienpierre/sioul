@@ -35,6 +35,7 @@ Item {
         id: mock
 
         signal suppliesChanged
+        signal viewDisplaysChanged
         signal tasksChanged
         property bool keeps: true
         property var calls: []
@@ -345,14 +346,17 @@ Item {
             waitForRendering(page)
             const tape = find(page, "supplyArchived:tape")
             verify(tape !== null && tape.visible, "unfolded, its card one press away")
-            // The head's search and Catégorie narrow « Tout »; « Maintenant » has no tools (a door).
+            // The head's search and Catégorie narrow « Tout »; « Pour maintenant » has them too.
             page.query = "cat"
             verify(labels(page, []).indexOf("Cat food") >= 0)
             page.query = "nothing like it"
             compare(page.groups.length, 0)
             page.query = ""
             page.tab = "now"
-            verify(!find(page, "viewHeadToolsLine").visible, "a door: no tools' line")
+            verify(find(page, "suppliesAreas") !== null, "the same filters for what now is for")
+            page.query = "stamps"
+            compare(page.groups.map(g => g.supplies.length), [1])
+            page.query = ""
         }
 
         // « Inventaire », the third tab (side cards, step 10): the same supplies as a table, made

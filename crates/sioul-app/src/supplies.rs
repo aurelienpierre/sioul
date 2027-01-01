@@ -9,7 +9,7 @@
 //! tasks applied (`supplies::settle`) and the tasks to resupply made.
 
 use crate::backend::{QtThread, Shared, json, load_config, say, tell, tr};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sioul_core::healthsupplies::{self, Shelves};
 use sioul_core::supplies::{self, Change, Kind, List, Qty, Supply, Use};
 use sioul_core::tasks::{Status, Task};
@@ -81,6 +81,7 @@ struct Row {
     id: String,
     name: String,
     category: String,
+    /// What it is for, as said ("work+leisure"); "" unsaid: every time, and every filter shows it.
     area: String,
     unit: String,
     buy: String,
@@ -119,6 +120,23 @@ struct Row {
     /// Counted today (a count dated today among its movements): the inventory's « Pas encore
     /// comptés » leaves it out. Read from the movements, no session kept.
     counted_today: bool,
+    /// Units in a full box, as typed; "" not said.
+    per_pack: String,
+    /// Its lots that hold something, in the order they are taken (`supplies::lots_held`).
+    lots: Vec<LotCells>,
+}
+
+/// One lot of a supply, as the inventory's cells show it.
+#[derive(Debug, Clone, Default, Serialize)]
+struct LotCells {
+    id: String,
+    batch: String,
+    /// Its expiry and its day in, "2027-01-31".
+    expiry: String,
+    #[serde(rename = "in")]
+    came_in: String,
+    order: String,
+    quantity_text: String,
 }
 
 /// Whether a supply's lines hold a count dated `today` in `zone`.
@@ -137,6 +155,11 @@ fn row_of(supply: &Supply, standing: &supplies::Standing, projects: &[(String, S
     let lines = supplies::lines_of(latest, &supply.id);
     let lots = supplies::lots(supply, &lines, false);
     let mut row = row(supply, standing, projects);
+    row.lots = lots
+        .iter()
+        .filter(|l| l.quantity > Qty::ZERO)
+        .map(|l| LotCells { id: l.item.id.clone(), batch: l.item.batch.clone(), expiry: l.item.expiry.clone(), came_in: l.item.came_in.clone(), order: l.item.order.clone(), quantity_text: amount(l.quantity, &supply.unit) })
+        .collect();
     row.counted_today = counted_on(&lines, sioul_core::zone::now().date(), &sioul_core::zone::current());
     if let Some(expiry) = supplies::nearest_expiry(&lots) {
         row.expiry_text = say("supplies-expires", &[("day", day_words(&expiry))]);
@@ -156,7 +179,7 @@ fn row(supply: &Supply, standing: &supplies::Standing, projects: &[(String, Stri
         id: supply.id.clone(),
         name: supply.name_shown().to_string(),
         category: supply.category.clone(),
-        area: supply.area_of().id(),
+        area: supply.area.clone(),
         unit: supply.unit.clone(),
         buy: supply.buy.clone(),
         sell: supply.sell.clone(),
@@ -165,8 +188,10 @@ fn row(supply: &Supply, standing: &supplies::Standing, projects: &[(String, Stri
         project: supply.project.clone(),
         project_title: projects.iter().find(|(id, _)| *id == supply.project).map(|(_, t)| t.clone()).unwrap_or_else(|| supply.project.clone()),
         archived: supply.archived,
-        // Set by `row_of`, which reads the counts; a row alone has none.
+        // Set by `row_of`, which reads the movements; a row alone has none.
         counted_today: false,
+        lots: Vec::new(),
+        per_pack: supply.per_pack.map(|q| q.shown(tr())).unwrap_or_default(),
         stock: standing.stock.as_f64(),
         planned: standing.planned.as_f64(),
         free: standing.free.as_f64(),
@@ -235,6 +260,8 @@ struct Page {
     archived: Vec<Row>,
     /// How many are kept for another time than now (the calm view's quiet line).
     elsewhere: usize,
+    /// The domains the hours bring now ("work+household"): what « Selon vos heures » shows.
+    now_areas: String,
     categories: Vec<String>,
     projects: Vec<Choice>,
 }
@@ -342,6 +369,7 @@ pub(crate) fn page(shared: &Shared) -> String {
         all: grouped(all),
         archived,
         elsewhere,
+        now_areas: now.id(),
         categories,
         projects: offered(projects, &crate::projects::store().map(|s| s.projects).unwrap_or_default(), &list.supplies),
     })
@@ -1471,15 +1499,54 @@ fn bring_back_in(root: &std::path::Path, kept: &serde_json::Value) -> Result<Str
     supplies::put_supply_back(root, kept["raw"].as_str().unwrap_or_default()).map_err(|refused| refused.sentence(tr()))
 }
 
+/// What a row of the inventory says besides its supply's own fields.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub(crate) struct RowMore {
+    /// What was typed of a lot.
+    lot: Option<RowLot>,
+    /// Other supplies, by id, that take the domain this row says: those that say none yet.
+    also: Vec<String>,
+}
+
+/// A lot's cells typed in a row (`supplies::LotRow`), each date as typed.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+struct RowLot {
+    item: String,
+    own_line: bool,
+    batch: Option<String>,
+    expiry: Option<String>,
+    #[serde(rename = "in")]
+    came_in: Option<String>,
+    order: Option<String>,
+}
+
+impl RowMore {
+    /// Taken out of what the window sent for a row, the supply's fields left in it.
+    pub(crate) fn taken(sent: &mut serde_json::Value) -> Result<RowMore, String> {
+        let mut more = serde_json::Map::new();
+        if let Some(fields) = sent.as_object_mut() {
+            for key in ["lot", "also"] {
+                if let Some(value) = fields.remove(key) {
+                    more.insert(key.to_string(), value);
+                }
+            }
+        }
+        serde_json::from_value(serde_json::Value::Object(more)).map_err(|_| tr().text("thing-gone", None))
+    }
+}
+
 /// One row of the inventory written (« Inventaire »): its fields changed (`fields`, as
-/// their records keep them), and a count typed (`count`, "" for none), written as «
-/// Recompter… » writes it; a new row (`id` "") made with its first count. What it did, for
-/// its Undo (`row_taken_back`): {id, name, made, before: {field: value}, after: the same fields
-/// once written, count_line}.
+/// their records keep them), a count typed (`count`, "" for none), written as « Recompter… »
+/// writes it, and what was typed of its lot (`more`, `supplies::write_lot_row`); a new row (`id`
+/// "") made with its first count. What it did, for its Undo (`row_taken_back`): {id, name, made,
+/// before: {field: value}, after: the same fields once written, count_line, lot:
+/// `supplies::LotDone`, others: the same for each supply that took its domain}.
 /// I/O: off the window's thread.
-pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str, more: &RowMore) -> Result<serde_json::Value, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
-    row_written_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), id, fields, count)
+    row_written_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), id, fields, count, more)
 }
 
 /// A supply's own fields as they were (`before`), for the Undo of `after` written over them:
@@ -1495,12 +1562,23 @@ pub(crate) fn fields_before(before: &serde_json::Value, after: &serde_json::Valu
 }
 
 /// `row_written` in `root`, this device being `device`, at `now` (Unix seconds).
-fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
+fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str, more: &RowMore) -> Result<serde_json::Value, String> {
     let count = count.trim();
     let counted = if count.is_empty() { None } else { Some(Qty::parse(count).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", count.to_string())]))?) };
     let mut change = Change::default();
     for (field, value) in fields {
         set_field(&mut change, field, value)?;
+    }
+    let typed = more.lot.clone().unwrap_or_default();
+    let lot = supplies::LotRow { item: typed.item, own_line: typed.own_line, change: supplies::ItemChange { batch: typed.batch, expiry: typed.expiry, came_in: typed.came_in, order: typed.order, ..supplies::ItemChange::default() }, count: counted };
+    // Read before anything is written: a date or a lot refused leaves the whole row to send again.
+    let read = supplies::LotRow { change: supplies::lot_change_read(&lot.change).map_err(|refused| refused.sentence(tr()))?, ..lot.clone() };
+    if id.is_empty() {
+        let new = Supply { name: change.name.clone().unwrap_or_default(), ..Supply::default() };
+        supplies::lot_of_row(&new, &[], &read).map_err(|refused| refused.sentence(tr()))?;
+    } else if let Some(supply) = List::load(root)?.get(id) {
+        let latest = supplies::latest(&supplies::read_moves(root, device).lines);
+        supplies::lot_of_row(supply, &supplies::lines_of(&latest, id), &read).map_err(|refused| refused.sentence(tr()))?;
     }
     let (id, made, before, name) = if id.is_empty() {
         let id = supplies::change_among(root, "", &change, &health_ids()).map_err(|refused| refused.sentence(tr()))?;
@@ -1527,19 +1605,49 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         let now_is = List::load(root)?.get(&id).map(record_of).unwrap_or_default();
         after = before.keys().map(|f| (f.clone(), now_is[f.as_str()].clone())).collect();
     }
-    let mut count_line = String::new();
-    if let Some(quantity) = counted {
-        let line = supplies::by_hand(&id, Kind::Count, quantity, now);
-        count_line = line.id.clone();
-        supplies::record(root, device, &[line], &[])?;
+    let mut done = serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "after": after, "count_line": "" });
+    // What could not be written whole goes back: sent again, a new row would make a second supply.
+    let undone = |done: &serde_json::Value, why: String| {
+        if let Err(kept) = row_taken_back_in(root, device, done) {
+            eprintln!("sioul: a row of the inventory half written stays so: {}", kept.len());
+        }
+        why
+    };
+    match supplies::write_lot_row(root, device, &id, &lot, now) {
+        Ok(lot) => {
+            done["count_line"] = serde_json::json!(lot.count_line);
+            if !lot.item.is_empty() {
+                done["lot"] = serde_json::to_value(&lot).unwrap_or_default();
+            }
+        }
+        Err(refused) => return Err(undone(&done, refused.sentence(tr()))),
     }
-    Ok(serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "after": after, "count_line": count_line }))
+    // The domain it says, for the others that say none: this row's change, its Undo theirs too.
+    if let Some(area) = fields.get("area").filter(|area| area.as_str().is_some_and(|area| !area.is_empty())) {
+        let unsaid: Vec<String> = List::load(root)?.supplies.iter().filter(|s| s.area.is_empty() && s.id != id && more.also.contains(&s.id)).map(|s| s.id.clone()).collect();
+        let only: serde_json::Map<String, serde_json::Value> = [("area".to_string(), area.clone())].into_iter().collect();
+        let mut others = Vec::new();
+        for other in unsaid {
+            match row_written_in(root, device, now, &other, &only, "", &RowMore::default()) {
+                Ok(one) => others.push(one),
+                Err(why) => {
+                    done["others"] = serde_json::json!(others);
+                    return Err(undone(&done, why));
+                }
+            }
+        }
+        if !others.is_empty() {
+            done["others"] = serde_json::json!(others);
+        }
+    }
+    Ok(done)
 }
 
 /// A row of the inventory taken back (its Undo, Ctrl+Z, or ↶ at its end, long after): its
 /// count's line out of this device's file, its fields as they were, but those changed again
 /// since; a supply the row made, removed, or archived once it has another history
-/// (`put_away_in`). Whether all of it was put back. I/O: off the window's thread.
+/// (`put_away_in`); what it wrote of a lot (`supplies::take_lot_row_back`), and the domain the
+/// others took, the same way. Whether all of it was put back. I/O: off the window's thread.
 pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<bool, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
     row_taken_back_in(&root, &device(), done)
@@ -1548,22 +1656,33 @@ pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<bool, String> {
 /// `row_taken_back` in `root`, this device being `device`.
 fn row_taken_back_in(root: &std::path::Path, device: &str, done: &serde_json::Value) -> Result<bool, String> {
     let id = done["id"].as_str().unwrap_or_default();
+    // Each of the others on its own: one gone since keeps none of them from going back.
+    let mut all = true;
+    for other in done["others"].as_array().into_iter().flatten() {
+        all &= row_taken_back_in(root, device, other).unwrap_or(false);
+    }
     if let Some(line) = done["count_line"].as_str().filter(|l| !l.is_empty()) {
         supplies::unrecord(root, device, line)?;
+    }
+    if let Ok(lot) = serde_json::from_value::<supplies::LotDone>(done["lot"].clone())
+        && !lot.item.is_empty()
+    {
+        all &= supplies::take_lot_row_back(root, device, id, &lot).map_err(|refused| refused.sentence(tr()))?;
     }
     if done["made"].as_bool() == Some(true) {
         if List::load(root)?.get(id).is_none() {
             return Err(say("supplies-gone", &[("what", done["name"].as_str().unwrap_or(id).to_string())]));
         }
-        return put_away_in(root, device, id).map(|_| true);
+        return put_away_in(root, device, id).map(|_| all);
     }
     let before = done["before"].as_object().cloned().unwrap_or_default();
     if before.is_empty() {
-        return Ok(true);
+        return Ok(all);
     }
     let list = List::load(root)?;
     let now_is = list.get(id).map(record_of).ok_or_else(|| say("supplies-gone", &[("what", done["name"].as_str().unwrap_or(id).to_string())]))?;
     let (back, whole) = still_written(&before, &done["after"], &now_is);
+    let whole = whole && all;
     if back.is_empty() {
         return Ok(whole);
     }
@@ -1920,7 +2039,7 @@ mod tests {
         std::fs::write(supplies::file_in(&root), "# Mine\n[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\ncategory = \"Post\"\nunit = \"sheet\"\nlater = \"a newer Sioul's\"\n").unwrap();
         let stock = |id: &str| supplies::stock_of(&supplies::lines_of(&supplies::latest(&supplies::read_moves(&root, "dev-a").lines), id));
         let fields: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "unit": "booklet", "buy": 1.39 })).unwrap();
-        let done = row_written_in(&root, "dev-a", 1_000, "stamps", &fields, "12").unwrap();
+        let done = row_written_in(&root, "dev-a", 1_000, "stamps", &fields, "12", &RowMore::default()).unwrap();
         let stamps = || List::load(&root).unwrap().get("stamps").cloned().unwrap();
         assert_eq!((stamps().unit, stamps().buy, stock("stamps")), ("booklet".to_string(), "1.39".to_string(), Qty::parse("12").unwrap()));
         assert_eq!(done["before"]["unit"], "sheet");
@@ -1928,24 +2047,24 @@ mod tests {
         assert_eq!((stamps().unit, stamps().buy, stock("stamps")), ("sheet".to_string(), String::new(), Qty::ZERO), "as it was, its count gone");
         assert!(std::fs::read_to_string(supplies::file_in(&root)).unwrap().contains("later = \"a newer Sioul's\""), "every other key kept");
         let fresh: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "name": "Envelopes", "category": "Post" })).unwrap();
-        let made = row_written_in(&root, "dev-a", 1_100, "", &fresh, "40").unwrap();
+        let made = row_written_in(&root, "dev-a", 1_100, "", &fresh, "40", &RowMore::default()).unwrap();
         let id = made["id"].as_str().unwrap().to_string();
         assert_eq!((made["made"].as_bool(), stock(&id)), (Some(true), Qty::parse("40").unwrap()));
         row_taken_back_in(&root, "dev-a", &made).unwrap();
         assert!(List::load(&root).unwrap().get(&id).is_none(), "a supply the row made is removed");
-        assert!(row_written_in(&root, "dev-a", 1_200, "stamps", &serde_json::Map::new(), "many").is_err(), "a count that does not read");
+        assert!(row_written_in(&root, "dev-a", 1_200, "stamps", &serde_json::Map::new(), "many", &RowMore::default()).is_err(), "a count that does not read");
         // Review 34 R34-6: a field of the person's own that had no value, typed, then taken back: gone again.
         let own: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "fields": { "colour": "red" } })).unwrap();
-        let typed = row_written_in(&root, "dev-a", 1_250, "stamps", &own, "").unwrap();
+        let typed = row_written_in(&root, "dev-a", 1_250, "stamps", &own, "", &RowMore::default()).unwrap();
         assert_eq!(stamps().fields.get("colour").and_then(toml::Value::as_str), Some("red"));
         assert_eq!(typed["before"]["fields"], serde_json::json!({ "colour": "" }), "what had no value, as an empty text");
         row_taken_back_in(&root, "dev-a", &typed).unwrap();
         assert!(stamps().fields.is_empty(), "taken back: no value again");
         // Taken back long after (↶ at the row's end): what changed again since stays.
         let both: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "unit": "roll", "note": "Dry", "fields": { "colour": "blue", "size": "A4" } })).unwrap();
-        let late = row_written_in(&root, "dev-a", 1_260, "stamps", &both, "7").unwrap();
+        let late = row_written_in(&root, "dev-a", 1_260, "stamps", &both, "7", &RowMore::default()).unwrap();
         let since: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "note": "Very dry", "fields": { "size": "A3" } })).unwrap();
-        row_written_in(&root, "dev-a", 1_270, "stamps", &since, "").unwrap();
+        row_written_in(&root, "dev-a", 1_270, "stamps", &since, "", &RowMore::default()).unwrap();
         assert!(!row_taken_back_in(&root, "dev-a", &late).unwrap(), "said: not all of it");
         assert_eq!((stamps().unit, stamps().note, stock("stamps")), ("sheet".to_string(), "Very dry".to_string(), Qty::ZERO));
         assert_eq!((stamps().fields.get("colour"), stamps().fields.get("size").and_then(toml::Value::as_str)), (None, Some("A3")));
@@ -1960,6 +2079,50 @@ mod tests {
         supplies::record(&root, "dev-a", &[supplies::by_hand(&glue, Kind::Count, Qty::parse("1").unwrap(), 1_500)], &[]).unwrap();
         take_in(&root, "dev-a", &glue).unwrap();
         assert!(List::load(&root).unwrap().get(&glue).is_some_and(|s| s.archived), "a history: archived, never deleted");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A row that says a lot: its number and its date on what is there, or with the count that
+    /// brings it; all of it back by one Undo; a date refused writes nothing of the row; a new
+    /// row's lot made with its supply, and taken out with it; a domain given to the others that
+    /// say none, and taken back from them too.
+    #[test]
+    fn a_row_writes_its_lot_and_its_undo_takes_all_of_it_back() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-lots-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let first = "[[supply]]\nid = \"balm\"\nname = \"Balm\"\n\n[[supply]]\nid = \"flour\"\nname = \"Flour\"\n\n[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\narea = \"work\"\n";
+        std::fs::write(supplies::file_in(&root), first).unwrap();
+        let text = || std::fs::read_to_string(supplies::file_in(&root)).unwrap();
+        let fields = |v: serde_json::Value| -> serde_json::Map<String, serde_json::Value> { serde_json::from_value(v).unwrap() };
+        let more = |mut v: serde_json::Value| RowMore::taken(&mut v).unwrap();
+        let write = |now: i64, id: &str, f: serde_json::Value, count: &str, m: serde_json::Value| row_written_in(&root, "dev-a", now, id, &fields(f), count, &more(m));
+        let held = |id: &str| {
+            let latest = supplies::latest(&supplies::read_moves(&root, "dev-a").lines);
+            supplies::lots_held(List::load(&root).unwrap().get(id).unwrap(), &supplies::lines_of(&latest, id)).into_iter().map(|l| (l.item.batch, l.item.expiry, l.quantity.text())).collect::<Vec<_>>()
+        };
+        let lot = serde_json::json!({ "lot": { "item": "", "batch": "B1", "expiry": "10/2026" } });
+        assert!(write(100, "balm", serde_json::json!({ "unit": "pot" }), "3", serde_json::json!({ "lot": { "batch": "B1", "expiry": "31/02/2026" } })).is_err());
+        assert!(write(100, "balm", serde_json::json!({ "unit": "pot" }), "", lot.clone()).is_err(), "nothing in stock, no count");
+        assert_eq!(text(), first, "a row refused writes none of it");
+        let done = write(100, "balm", serde_json::json!({ "unit": "pot" }), "3", lot.clone()).unwrap();
+        assert_eq!(held("balm"), [("B1".to_string(), "2026-10-31".to_string(), "3".to_string())]);
+        assert!(row_taken_back_in(&root, "dev-a", &done).unwrap());
+        assert_eq!((text().trim_end(), held("balm").len()), (first.trim_end(), 0));
+        // A new one: made with its lot, then out of the list whole.
+        assert!(write(200, "", serde_json::json!({ "name": "Cream" }), "", lot.clone()).is_err());
+        assert_eq!(List::load(&root).unwrap().supplies.len(), 3, "refused: no supply made");
+        let made = write(200, "", serde_json::json!({ "name": "Cream", "area": "leisure" }), "2", lot).unwrap();
+        assert_eq!(held("cream"), [("B1".to_string(), "2026-10-31".to_string(), "2".to_string())]);
+        assert!(row_taken_back_in(&root, "dev-a", &made).unwrap());
+        assert!(List::load(&root).unwrap().get("cream").is_none());
+        // One domain for several: those that say none, never one that says its own.
+        let areas = || List::load(&root).unwrap().supplies.into_iter().map(|s| s.area).collect::<Vec<_>>();
+        let all = write(300, "balm", serde_json::json!({ "area": "leisure" }), "", serde_json::json!({ "also": ["flour", "stamps"] })).unwrap();
+        assert_eq!(areas(), ["leisure", "leisure", "work"]);
+        assert!(row_taken_back_in(&root, "dev-a", &all).unwrap());
+        assert_eq!(areas(), ["", "", "work"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

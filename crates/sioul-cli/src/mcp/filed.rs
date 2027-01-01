@@ -957,7 +957,8 @@ fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, gi
             "note" => c.note = Some(text_given(key, value)?),
             "area" => {
                 let area = line_given(key, value)?;
-                if !area.is_empty() && sioul_core::areas::Area::parse(&area).filter(|a| !a.is_empty()).is_none() {
+                // Each word a domain: one that is none is never passed over beside another.
+                if area.split(['+', ',', ' ', '/']).any(|word| !word.is_empty() && sioul_core::areas::Area::parse(word).filter(|a| !a.is_empty()).is_none()) {
                     return Err(format!("“area” is work, admin, household, leisure or personal, joined by + (admin+leisure), or \"\" for every time; not “{}”.", one_line(&area)));
                 }
                 c.area = Some(area);

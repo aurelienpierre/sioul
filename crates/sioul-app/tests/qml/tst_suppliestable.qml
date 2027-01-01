@@ -36,6 +36,8 @@ Item {
         // The forms' thread's answer to a row's order (`thing_written`), sent by the tests.
         signal thingWritten(string token, string answer)
         function text(key) { return key }
+        function textCounted(key, n) { return n + " " + key }
+        function textArgs(key, args) { return key + " " + args }
         function changeRow(token, id, fields, count) {
             mock.rows = mock.rows.concat([{ token: token, id: id, fields: JSON.parse(fields), count: count }])
         }
@@ -165,6 +167,7 @@ Item {
             keyClick(Qt.Key_T)
             keyClick(Qt.Key_Tab)
             keyClick(Qt.Key_Tab)
+            keyClick(Qt.Key_Tab)
             verify(find(table, "inventoryCell-new-counted").activeFocus, "Tab across to « Compté »")
             keyClick(Qt.Key_3)
             keyClick(Qt.Key_Return)
@@ -180,9 +183,9 @@ Item {
         function test_every_field_is_a_column_and_the_card_shows_all() {
             const table = made()
             const fields = table.allColumns.map(c => c.field)
-            for (const field of ["name", "category", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note", "counted", "fields.colour"])
+            for (const field of ["name", "category", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note", "counted", "batch", "expiry", "in", "order", "per_pack", "fields.colour"])
                 verify(fields.indexOf(field) >= 0, field + " is a column")
-            compare(table.shownColumns.map(c => c.field), ["name", "category", "counted", "low_at", "packaging", "unit", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
+            compare(table.shownColumns.map(c => c.field), ["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
             table.columns = ["counted", "fields.colour"]
             waitForRendering(table)
             verify(find(table, "inventoryCell-stamps-fields.colour") !== null, "a field of the person's own as a cell")
@@ -329,6 +332,150 @@ Item {
             compare(mock.backs[1].token, first)
             mock.thingWritten("", JSON.stringify({ kind: "supply", id: "stamps", row: true, taken: first, problem: "" }))
             verify(!back().enabled, "all put back")
+        }
+
+        // The supplies of the page with lots: the stamps in two, the envelopes in one.
+        function withLots() {
+            const table = made()
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            const lot = (id, batch, expiry, quantity) => ({ id: id, batch: batch, expiry: expiry, "in": "", order: "", quantity_text: quantity })
+            groups[0].supplies[0].expiry = "2027-01-31"
+            groups[0].supplies[0].lots = [lot("one", "A1", "2027-01-31", "5"), lot("two", "B2", "2027-09-30", "7")]
+            groups[0].supplies[1].lots = [lot("only", "", "", "40")]
+            table.groups = groups
+            waitForRendering(table)
+            return table
+        }
+        function typed(table, cell, words) {
+            const field = find(table, cell)
+            verify(field !== null, cell)
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const key of words)
+                keyClick(key)
+        }
+
+        // One lot, or none: its number and its date are on the supply's line, sent as typed with the
+        // lot they belong to.
+        function test_a_lot_is_typed_on_its_supply_s_line() {
+            const table = withLots()
+            verify(find(table, "inventoryRow-envelopes/only") === null, "one line")
+            typed(table, "inventoryCell-envelopes-batch", "l9")
+            typed(table, "inventoryCell-envelopes-expiry", "10/26")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1, "one row, one change")
+            compare(mock.rows[0].id, "envelopes")
+            compare(mock.rows[0].fields, { lot: { item: "only", own_line: false, batch: "l9", expiry: "10/26" } })
+            compare(mock.rows[0].count, "")
+        }
+
+        // Several lots: a line for each, whose count is its own; the supply's line says how many
+        // and the nearest date, and has no cell for them.
+        function test_several_lots_have_a_line_each() {
+            const table = withLots()
+            compare(find(table, "inventoryRead-stamps-batch").text, "2 supplies-lots")
+            compare(find(table, "inventoryRead-stamps-expiry").text, "31/01/2027")
+            verify(find(table, "inventoryCell-stamps-batch") === null)
+            compare(find(table, "inventoryCell-stamps/one-expiry").text, "31/01/2027")
+            verify(find(table, "inventoryCell-stamps/one-unit") === null, "a lot's line says its lot alone")
+            typed(table, "inventoryCell-stamps/two-counted", "6")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[0].id, "stamps")
+            compare(mock.rows[0].fields, { lot: { item: "two", own_line: true } })
+            compare(mock.rows[0].count, "6")
+            verify(find(table, "inventoryCell-envelopes-counted").activeFocus)
+            // Written: its own line offers to put it back, not its supply's.
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "", done: { id: "stamps", token: mock.rows[0].token } }))
+            verify(find(table, "inventoryBack-stamps/two").enabled)
+            verify(!find(table, "inventoryBack-stamps").enabled)
+            // No column of a lot shown: one line a supply.
+            table.columns = ["counted", "unit"]
+            waitForRendering(table)
+            verify(find(table, "inventoryRow-stamps/one") === null)
+        }
+
+        // ↑ ↓ pass over the lines that have no such cell.
+        function test_the_arrows_pass_over_the_lots() {
+            const table = withLots()
+            find(table, "inventoryCell-stamps-unit").forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            verify(find(table, "inventoryCell-envelopes-unit").activeFocus)
+            keyClick(Qt.Key_Up)
+            verify(find(table, "inventoryCell-stamps-unit").activeFocus)
+        }
+
+        // A lot number that reads as a code no supply has is a lot number.
+        function test_a_lot_number_may_look_like_a_code() {
+            const table = withLots()
+            typed(table, "inventoryCell-envelopes-batch", "4006381333931")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields.lot.batch, "4006381333931")
+        }
+
+        // A domain is ticked, never typed: the row is written at once; then the same for the
+        // others of its category that say none.
+        function test_a_domain_is_chosen_and_given_to_the_others() {
+            const table = made()
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            groups[0].supplies[1].area = ""
+            table.groups = groups
+            waitForRendering(table)
+            const cell = find(table, "inventoryCell-envelopes-area")
+            compare(cell.text, "", "unsaid: nothing")
+            compare(find(table, "inventoryCell-stamps-area").text, "area-filter-admin")
+            table.choose("envelopes", "area", "work+admin")
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields, { area: "work+admin" })
+            const menu = table.openChoices(find(table, "inventoryCell-stamps-area"), "stamps", "area")
+            compare(menu.unsaid, ["envelopes"])
+            table.sendRow("stamps", menu.unsaid)
+            compare(mock.rows.length, 2)
+            compare(mock.rows[1].id, "stamps")
+            compare(mock.rows[1].fields, { area: "admin", also: ["envelopes"] })
+            menu.close()
+        }
+
+        // ✓ at a row's end writes what was typed, and ↶ takes its place once written.
+        function test_the_end_writes_the_row() {
+            const table = made()
+            const write = find(table, "inventoryWrite-stamps")
+            verify(!write.visible)
+            typed(table, "inventoryCell-stamps-counted", "9")
+            verify(write.visible)
+            mouseClick(write)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].count, "9")
+            verify(!write.visible, "on its way")
+        }
+
+        // The last row takes the domain the page is filtered on.
+        function test_the_last_row_takes_the_domain_shown() {
+            const table = made()
+            table.freshArea = "household"
+            typed(table, "inventoryCell-new-name", "t")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[0].fields.area, "household")
+        }
+
+        // Hundreds of supplies: the first rows and the last at once, the others after; a code read
+        // goes to its row, made or not yet.
+        function test_many_supplies_come_a_few_at_a_time() {
+            const table = made()
+            const many = []
+            for (let i = 0; i < 120; ++i)
+                many.push(Object.assign(root.row("s" + i, "Supply " + i, "Post", "box", "1"), { ean: i === 110 ? "4006381333931" : "" }))
+            table.groups = [{ category: "Post", supplies: many }]
+            verify(find(table, "inventoryRow-s5") !== null && find(table, "inventoryRow-new") !== null)
+            verify(find(table, "inventoryRow-s110") === null, "not yet")
+            table.toCode("4006381333931")
+            verify(find(table, "inventoryCell-s110-counted").activeFocus, "its row")
+            keyClick(Qt.Key_Up)
+            verify(find(table, "inventoryCell-s109-counted").activeFocus)
+            compare(table.made >= table.rows.length, true)
+            const other = made()
+            other.groups = table.groups
+            tryVerify(() => find(other, "inventoryRow-s119") !== null, 5000, "all of them, by themselves")
         }
 
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.

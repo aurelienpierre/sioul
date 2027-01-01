@@ -52,6 +52,7 @@ fn as_json(display: &Display) -> serde_json::Value {
         "own": display.own,
         "sort": display.sort,
         "reverse": display.reverse,
+        "columns": display.columns,
         "passed": display.passed,
     })
 }
@@ -177,6 +178,18 @@ mod tests {
         assert!(shared.view_displays.waiting.lock().unwrap().is_empty());
         assert!(parse("not json").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every field a view's head keeps reaches the window: the inventory's columns, kept and never
+    /// given back, went to the usual ones as soon as they were written.
+    #[test]
+    fn every_field_kept_is_given_to_the_window() {
+        let shown = as_json(&Display::default());
+        for field in viewdisplay::FIELDS {
+            assert!(shown.get(*field).is_some(), "{field}");
+        }
+        let chosen = Display { columns: vec!["counted".into(), "ean".into()], ..Display::default() };
+        assert_eq!(as_json(&chosen)["columns"], serde_json::json!(["counted", "ean"]));
     }
 
     /// The Agenda's display changed, by the window or an agent, remakes its

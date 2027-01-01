@@ -1169,3 +1169,143 @@ fn a_supply_of_another_kind_shares_out_as_before() {
     assert!(!text.contains("full") && !text.contains("serial"), "{text}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A date as a person types it: the day first, a month alone its last day, each kept one way.
+#[test]
+fn a_date_is_typed_as_people_write_it() {
+    for (typed, kept) in [
+        ("31/10/2026", "2026-10-31"),
+        ("31/10/26", "2026-10-31"),
+        ("1.2.2027", "2027-02-01"),
+        ("31-10-2026", "2026-10-31"),
+        ("2026-10-31", "2026-10-31"),
+        (" 31 10 2026 ", "2026-10-31"),
+        ("10/26", "2026-10-31"),
+        ("10/2026", "2026-10-31"),
+        ("2/2028", "2028-02-29"),
+        ("2026-10", "2026-10-31"),
+    ] {
+        assert_eq!(expiry_typed(typed).as_deref(), Some(kept), "{typed}");
+    }
+    for wrong in ["31/02/2026", "13/26", "2026", "10/202", "soon", "10/26 ?", "", "31/10/2026/1", "10/31/2026", "0/26"] {
+        assert_eq!(expiry_typed(wrong), None, "{wrong}");
+    }
+    assert_eq!(day_typed("31/10/2026").as_deref(), Some("2026-10-31"));
+    assert_eq!(day_typed("10/2026"), None, "a month is no day");
+}
+
+/// A word that is no domain is refused and what was said stays; the words of each language read.
+#[test]
+fn a_word_that_is_no_domain_is_refused_and_nothing_is_lost() {
+    let root = folder("areas");
+    three(&root);
+    let area = |text: &str| Change { area: Some(text.into()), ..Change::default() };
+    change(&root, "cards", &area("travail")).unwrap();
+    let said = || List::load(&root).unwrap().get("cards").unwrap().area.clone();
+    assert_eq!(said(), "work");
+    for wrong in ["makeup", "work+makeup"] {
+        assert_eq!(change(&root, "cards", &area(wrong)).unwrap_err(), Refused { word: "supplies-area-unreadable", what: wrong.into() });
+        assert_eq!(said(), "work");
+    }
+    change(&root, "cards", &area("leisure+work")).unwrap();
+    assert_eq!(said(), "work+leisure");
+    change(&root, "cards", &area("")).unwrap();
+    assert_eq!(said(), "", "every time again");
+}
+
+fn lot_words(batch: &str, expiry: &str) -> ItemChange {
+    ItemChange { batch: Some(batch.into()), expiry: Some(expiry.into()), ..ItemChange::default() }
+}
+
+/// What each lot that holds something says: its lot number, its expiry, how many.
+fn held(root: &Path, supply: &str) -> Vec<(String, String, String)> {
+    let list = List::load(root).unwrap();
+    let moves = read_moves(root, "desk");
+    lots_held(list.get(supply).unwrap(), &lines_of(&latest(&moves.lines), supply)).into_iter().map(|l| (l.item.batch, l.item.expiry, l.quantity.text())).collect()
+}
+
+/// A lot number and a date typed on a supply that has a stock and no lot make its lot from that
+/// stock: how many there are does not move, nor a line of the movements; the Undo leaves the list
+/// as it was.
+#[test]
+fn a_lot_typed_on_a_stock_is_that_stock() {
+    let root = folder("row-stock");
+    three(&root);
+    record(&root, "desk", &[line("c1", 100, "cards", Kind::Count, "7")], &[]).unwrap();
+    let (list, moves) = (std::fs::read_to_string(file_in(&root)).unwrap(), read_moves(&root, "desk").lines.len());
+    let done = write_lot_row(&root, "desk", "cards", &LotRow { change: lot_words(" L24 ", "10/26"), ..LotRow::default() }, 200).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("L24".into(), "2026-10-31".into(), "7".into())]);
+    assert_eq!((stock(&root, "desk", "cards"), read_moves(&root, "desk").lines.len()), (q("7"), moves), "counted as it was, no line more");
+    // Counted again since, by any device: the same lot, corrected.
+    record(&root, "phone", &[line("c2", 300, "cards", Kind::Count, "9")], &[]).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("L24".into(), "2026-10-31".into(), "9".into())]);
+    assert!(take_lot_row_back(&root, "desk", "cards", &done).unwrap());
+    assert_eq!(std::fs::read_to_string(file_in(&root)).unwrap().trim_end(), list.trim_end(), "the list as it was");
+    assert_eq!(stock(&root, "desk", "cards"), q("9"));
+}
+
+/// Nothing in stock: a lot needs the count that brings it, and begins its own, a used up one left
+/// as it was; the count is the supply's on an older Sioul too; the Undo takes both back.
+#[test]
+fn a_lot_typed_with_nothing_in_stock_needs_its_count() {
+    let root = folder("row-empty");
+    three(&root);
+    add_item(&root, "desk", "cards", &lot_words("OLD", "2026-01-31"), q("4"), 100).unwrap();
+    record(&root, "desk", &[line("u1", 150, "cards", Kind::Used, "5")], &[]).unwrap();
+    let words = LotRow { change: lot_words("NEW", "31/12/2027"), ..LotRow::default() };
+    let list = || std::fs::read_to_string(file_in(&root)).unwrap();
+    let before = list();
+    for count in [None, Some(Qty::ZERO)] {
+        assert_eq!(write_lot_row(&root, "desk", "cards", &LotRow { count, ..words.clone() }, 200).unwrap_err().word, "supplies-lot-needs-count");
+    }
+    assert_eq!(list(), before, "nothing written by a refusal");
+    let done = write_lot_row(&root, "desk", "cards", &LotRow { count: Some(q("3")), ..words }, 200).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("NEW".into(), "2027-12-31".into(), "3".into())]);
+    assert_eq!(stock(&root, "desk", "cards"), q("3"), "one under zero made good by the count");
+    assert!(list().contains("OLD"), "the used up one stays known");
+    assert!(take_lot_row_back(&root, "desk", "cards", &done).unwrap());
+    assert_eq!((list().trim_end().to_string(), stock(&root, "desk", "cards")), (before.trim_end().to_string(), q("-1")));
+}
+
+/// Several lots: each line writes of its own, its count that lot's alone; the product's line
+/// cannot say which; a date that does not read writes nothing, its count neither; two counts in
+/// one second keep their order.
+#[test]
+fn each_lot_s_line_writes_of_its_own() {
+    let root = folder("row-lots");
+    three(&root);
+    let a = add_item(&root, "desk", "cards", &lot_words("A", "2027-01-31"), q("4"), 100).unwrap();
+    let b = add_item(&root, "desk", "cards", &lot_words("B", "2027-06-30"), q("6"), 110).unwrap();
+    let on = |item: &str, change: ItemChange, count: Option<&str>| LotRow { item: item.into(), own_line: true, change, count: count.map(q) };
+    assert_eq!(write_lot_row(&root, "desk", "cards", &LotRow { change: lot_words("C", ""), ..LotRow::default() }, 200).unwrap_err().word, "supplies-lot-which");
+    let wrong = ItemChange { expiry: Some("32/10/2026".into()), ..ItemChange::default() };
+    assert_eq!(write_lot_row(&root, "desk", "cards", &on(&a, wrong, Some("1")), 200).unwrap_err().word, "supplies-expiry-unreadable");
+    assert_eq!(write_lot_row(&root, "desk", "cards", &on("no-such-lot", ItemChange::default(), Some("1")), 200).unwrap_err().word, "supplies-lot-gone");
+    assert_eq!(stock(&root, "desk", "cards"), q("10"));
+    for at in 0..12 {
+        write_lot_row(&root, "desk", "cards", &on(&a, ItemChange::default(), Some("2")), 200 + at).unwrap();
+        write_lot_row(&root, "desk", "cards", &on(&b, ItemChange::default(), Some("5")), 200 + at).unwrap();
+        assert_eq!(held(&root, "cards").iter().map(|l| l.2.as_str()).collect::<Vec<_>>(), ["2", "5"], "both counted, in one second");
+        write_lot_row(&root, "desk", "cards", &on(&a, ItemChange::default(), Some("3")), 200 + at).unwrap();
+    }
+    // A lot counted at nothing leaves the lines, still known.
+    let done = write_lot_row(&root, "desk", "cards", &on(&a, lot_words("A1", ""), Some("0")), 400).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("B".into(), "2027-06-30".into(), "5".into())]);
+    // Its lot number changed again since: that stays, the rest goes back.
+    change_item(&root, "cards", &a, &ItemChange { batch: Some("A2".into()), ..ItemChange::default() }).unwrap();
+    assert!(!take_lot_row_back(&root, "desk", "cards", &done).unwrap());
+    assert_eq!(held(&root, "cards"), vec![("A2".into(), "2027-01-31".into(), "3".into()), ("B".into(), "2027-06-30".into(), "5".into())]);
+}
+
+/// A key a newer Sioul wrote in a lot keeps the lot when the row that began it is taken back.
+#[test]
+fn a_lot_a_newer_sioul_wrote_in_is_never_dropped() {
+    let root = folder("row-newer");
+    three(&root);
+    let done = write_lot_row(&root, "desk", "cards", &LotRow { change: lot_words("N", ""), count: Some(q("1")), ..LotRow::default() }, 200).unwrap();
+    let text = std::fs::read_to_string(file_in(&root)).unwrap().replace("batch = \"N\"", "batch = \"N\"\nlater = \"2027-02-01\"");
+    std::fs::write(file_in(&root), text).unwrap();
+    take_lot_row_back(&root, "desk", "cards", &done).unwrap();
+    let left = std::fs::read_to_string(file_in(&root)).unwrap();
+    assert!(left.contains("later = \"2027-02-01\"") && !left.contains("batch = \"N\""), "{left}");
+}

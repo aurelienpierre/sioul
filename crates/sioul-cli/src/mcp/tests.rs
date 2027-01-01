@@ -8776,6 +8776,11 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
     let columns = call(&mut server, "view_display", json!({ "action": "set", "view": "supplies", "field": "columns", "value": "name,counted,ean,fields.colour" }));
     assert_eq!(columns["isError"], false, "{columns}");
     assert_eq!(call(&mut server, "view_display", json!({ "action": "list" }))["structuredContent"]["views"]["supplies"]["columns"], "name,counted,ean,fields.colour");
+    // The tool names every one of them, those of a lot too.
+    let said = ask(&mut server, "tools/list", json!({}))["result"].to_string();
+    for column in sioul_core::viewdisplay::SUPPLY_COLUMNS {
+        assert!(said.contains(&format!("{column}, ")), "{column}");
+    }
     // Review 34 R34-10: columns are the inventory's alone, each a supply's field.
     for (view, value) in [("projects", "name"), ("supplies", "name,colour")] {
         let refused = call(&mut server, "view_display", json!({ "action": "set", "view": view, "field": "columns", "value": value }));

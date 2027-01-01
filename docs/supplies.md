@@ -7,7 +7,7 @@ Code: `sioul_core::supplies` (the list, the movements, the stock, `settle`, the 
 ## Calm first
 
 - **No colour of alarm, no count of what is low, nothing "overdue"**: "low" and "none left" are quiet words beside a supply, in the same muted colour as the rest of its line.
-- **The calm view first** (Supplies ▸ For now): the supplies of what now is for, by category, one line each: its name, what is free ("9 left"), "4 planned" when open tasks plan some, and "low" or "none left". **All supplies**, one tab away, shows every supply whatever the hour, with its stock, its threshold and its prices, the archived folded at the end ([areas.md](areas.md#calm-views-and-full-views)).
+- **The calm view first** (Supplies ▸ For now): the supplies of what now is for, by category, one line each: its name, what is free ("9 left"), "4 planned" when open tasks plan some, and "low" or "none left". **All supplies**, one tab away, shows every supply whatever the hour, with its stock, its threshold and its prices, the archived folded at the end ([areas.md](areas.md#calm-views-and-full-views)). The search, **Domaine** and **Catégorie** are above the three tabs, their ticks kept on this device (`areas` and `hours` of the view `supplies`): « Pour maintenant » still follows the hours, and the ticks only narrow it; a supply whose domain is unsaid shows whatever is ticked.
 - **Finishing a task applies what it planned, with no question.** What it really used is said in one optional press: **Change…** beside "How was it?" in the status line, or the section **Supplies used** on its card, kept there to put right days later. Nothing asks to check a count: counts are taken as planned until corrected, and **Count again…** is the correction, at any time.
 
 ## The list
@@ -37,15 +37,24 @@ archived = false       # kept with its history, out of the page's lists
 
 ## The inventory
 
-**Stocks ▸ Inventaire** (`SuppliesTable.qml`, side cards §3): the same supplies as a table, one row each, one cell per field, every cell changed in place.
+**Stocks ▸ Inventaire** (`SuppliesTable.qml`, side cards §3): the same supplies as a table, one row each, one cell per field, every cell changed in place. It takes the page's whole width; the two other tabs keep the width of a text.
 
-- **Columns**: every field of a supply that agents write is a column to tick, the person's own as `fields.<id>`, « Compté » for the count; the name always first. As it opens: name, category, counted, low_at, packaging, unit, ean, buy, buy_vat. Kept on this device in `view-display.toml` (`columns` of the view `supplies`), set by agents through `view_display`.
-- **A code read or typed** in a cell (12 to 14 digits, the last its check digit) goes to its supply's row; one no supply has begins the last row. **« Pas encore comptés »** (Catégorie) keeps the supplies with no count dated today.
+- **Columns** (**Colonnes**, above the table, at its head's end, and on a phone over the rows): every field of a supply that agents write, the person's own as `fields.<id>`, « Compté » for the count, and what its lot says: `batch`, `expiry`, `in` (the day it came in), `order`. The name is always first. As it opens: name, category, area, counted, batch, expiry, low_at, unit, packaging, ean, buy, buy_vat. Kept on this device in `view-display.toml` (`columns` of the view `supplies`, `viewdisplay::SUPPLY_COLUMNS`), set by agents through `view_display`. Columns chosen before the domain, the lot number and the expiry were columns get these three once (`columns_known`); unticked after that, they stay out.
+- **One set of widths** for the head and every row, the last one too, whose end is kept for its buttons on every row. A column is as wide as what it holds, its head whole on two lines at most, the digits of an EAN never cut; numbers stand at the right; what is left over goes to the columns of words, the name first. Too wide for the page, the table goes sideways, its name and the rows' ends staying. The head stays in sight as the page scrolls (`tests/qml/tst_inventorycolumns.qml`).
+- **A domain and a project are chosen in a menu**, never typed: the row is written at once. « De même pour les … autres » gives a supply's domain to those shown of its category that say none, in the same change. `supplies::change` refuses a word that is no domain and writes nothing.
+- **Lots** (`supplies::write_lot_row`). A supply with one lot in stock, or none, says its lot number and its expiry on its own line. A supply with several has a line under it for each, whose « Compté » is that lot's alone; its own line then says how many and the nearest expiry, and its « Compté » is the whole. Without a column of lots shown, a supply keeps one line.
+  - A lot number or a date typed on a supply that has some in stock and no lot named is that stock's: nothing is counted again, no movement is written.
+  - With nothing in stock, it needs its count: the two together begin a lot that came in today.
+  - A lot's line counted writes one count, that lot's; the other lots keep theirs.
+  - What is typed of a lot is written with its row, in one change, and « Annuler » or ↶ takes back both.
+  - A date is typed 31/10/2026, 31/10/26, 2026-10-31, or as a box says it, 10/2026 or 10/26: then the month's last day. The table shows it 31/10/2026 (`supplies::expiry_typed`).
+- **A code read or typed** in a cell (12 to 14 digits, the last its check digit) goes to its supply's row; one no supply has begins the last row. Under « Numéro de lot », such digits are a code only when a supply has it. **« Pas encore comptés »** (Catégorie) keeps the supplies with no count dated today.
 - **« Compté »** shows in pale what Sioul expects (`stock_text`); a number typed is a count (`kind = "count"`, as « Recompter… » writes); nothing typed writes nothing.
 - **One row is one change** (`changeRow`, `things::change_row` on the forms' thread, `supplies::row_written`): the cells changed, then the count. Its « Annuler » (`row_taken_back`) takes the count's line out of this device's file (`supplies::unrecord`), puts its fields back, and takes out a supply the row made (archived once it has another history). Past its seconds, **↶** at the row's end does the same for as long as the table is shown (`take_row_back`), the latest written first; a field changed again since stays as it is, and the status line says so (`still_written`).
-- **The last row makes a supply**, its « Compté » its first count, its category and unit those of the row above until others are typed.
-- **Keys**: Tab and Shift+Tab the next cell and the one before; ↑ ↓ the row above or under, in the same column; Enter writes the row and goes down in the column where the row was begun; Escape gives a cell back its value. No letter is a key.
-- **A phone** stacks the cells two by two, each under its name.
+- **The last row makes a supply**, its « Compté » its first count, its category and unit those of the row above until others are typed, its domain the one the page is filtered on (none while several are ticked, or while the hours tick them).
+- **Keys**: Tab and Shift+Tab the next cell and the one before; ↑ ↓ the row above or under, in the same column; Enter writes the row, as ✓ at its end does, and goes down in the column where the row was begun; Space or Alt+↓ opens a domain's or a project's menu; Escape gives a cell back its value. No letter is a key.
+- **A phone** stacks the cells two by two, each under its name; a lot's line is set in a little under its supply.
+- **Hundreds of supplies**: a screenful of rows is made at once, with the last one, the others a few at a time after it.
 - **Not done yet**: one line for the tasks to resupply that counts made, said when the tab is left.
 
 ## Products and items

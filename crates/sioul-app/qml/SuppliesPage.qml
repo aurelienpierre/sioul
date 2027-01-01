@@ -11,7 +11,9 @@
 // SupplyBlock.qml); ⚙ says where its tasks to resupply go. « Lire un code »
 // opens the product the code names, or a new one filled with what it says.
 // « Inventaire », the third tab, is the same supplies as a table, every field
-// a cell (SuppliesTable.qml), its columns kept on this device.
+// a cell (SuppliesTable.qml), its columns kept on this device; it alone takes
+// the page's whole width. Domaine, Catégorie and the search are the three
+// tabs': « Pour maintenant » shows, of what the hours bring, what they keep.
 
 pragma ComponentBehavior: Bound
 
@@ -36,8 +38,12 @@ Item {
     property var shown: ({ store: false, problem: "", keeps: false, calm: [], all: [], archived: [], elsewhere: 0, categories: [], projects: [] })
     // The calm view ("now", the default), every supply ("all"), or the inventory's table ("inventory").
     property string tab: "now"
-    // The inventory's columns, kept on this device (`view_display`'s `columns`); none: the usual ones.
-    property var columns: []
+    // What the head shows, kept on this device (`viewdisplay`): the domains ticked (`areas`, null
+    // for every one), « Selon vos heures » (`hours`), the inventory's columns (`columns`, none for the usual ones).
+    property var display: ({ areas: null, hours: false, columns: [] })
+    readonly property var columns: page.display.columns || []
+    // The domains shown; null: every one.
+    readonly property var areas: page.display.hours === true ? (page.shown.now_areas || "").split("+") : page.display.areas || null
     // The fields a person made for every supply, read once the inventory opens: [{id, name}].
     property var ownFields: []
     // The inventory's table, made the first time its tab opens, then kept.
@@ -72,10 +78,26 @@ Item {
     // A narrow screen (a phone): a supply's numbers under its name.
     readonly property bool narrow: page.width < 560
     // The supplies of the tab shown, by category.
-    // In « Tout »: the words searched and the categories ticked in the head; none ticked: every one.
+    // The words searched and the categories ticked in the head; none ticked: every one.
     property string query: ""
+    // The heading of the supplies without a category: no category of theirs.
+    readonly property string noCategory: page.sioul.text("supplies-no-category")
     property var categories: []
-    readonly property var groups: page.tab === "now" ? page.shown.calm : page.shown.all.filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r) && !(page.tab === "inventory" && page.uncountedOnly && r.counted_today === true)) })).filter(g => g.supplies.length > 0)
+    readonly property var groups: page.kept(page.tab === "now" ? page.shown.calm : page.shown.all)
+    // How many of those the filters keep are for another time than now.
+    readonly property int elsewhere: page.tab === "now" ? page.count(page.kept(page.shown.all)) - page.count(page.groups) : 0
+
+    // The groups with the supplies the search and the filters keep.
+    function kept(groups) {
+        return (groups || []).filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r) && page.inAreas(r) && !(page.tab === "inventory" && page.uncountedOnly && r.counted_today === true)) })).filter(g => g.supplies.length > 0)
+    }
+    function count(groups) {
+        return groups.reduce((all, g) => all + g.supplies.length, 0)
+    }
+    // A supply whose domain is unsaid shows whatever is ticked: it is never hidden.
+    function inAreas(row) {
+        return page.areas === null || (row.area || "") === "" || row.area.split("+").some(a => page.areas.indexOf(a) >= 0)
+    }
 
     function named(row) {
         const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -88,24 +110,45 @@ Item {
         })
     }
 
-    // The inventory's columns as this device keeps them.
-    function readColumns() {
-        const kept = JSON.parse(page.sioul.viewDisplay("supplies") || "{}")
-        page.columns = kept.columns || []
+    function readDisplay() {
+        page.display = JSON.parse(page.sioul.viewDisplay("supplies") || "{}")
     }
 
-    // Columns ticked in « Colonnes »: kept on this device, the view's other choices as they are.
-    function keepColumns(ids) {
-        const kept = JSON.parse(page.sioul.viewDisplay("supplies") || "{}")
-        kept.columns = ids
-        page.columns = ids
+    // Something chosen in the head: kept on this device, the view's other choices as they are.
+    function choose(change) {
+        const kept = Object.assign(JSON.parse(page.sioul.viewDisplay("supplies") || "{}"), change)
+        page.display = kept
         page.sioul.setViewDisplay("supplies", JSON.stringify(kept))
+    }
+
+    // Columns as the table shows them: none when they are the usual ones, so that a later one
+    // shown from the start comes too.
+    function ordered(ids) {
+        const usual = inventory.made ? inventory.made.usualColumns.filter(f => f !== "name") : []
+        return ids.length === usual.length && ids.every(id => usual.indexOf(id) >= 0) ? [] : ids
+    }
+
+    // « Colonnes », opened from the table itself.
+    function chooseColumns(under) {
+        columnsDrop.unfoldOrFold(under)
+    }
+
+    // A cell reached by a key kept in the view, under the table's head.
+    function showCell(item) {
+        const flick = scroll.contentItem
+        const top = item.mapToItem(flick.contentItem, 0, 0).y
+        const over = page.narrow || !inventory.made ? 40 : inventory.made.headHeight + 8
+        let y = flick.contentY
+        if (top - over < y)
+            y = top - over
+        else if (top + item.height + 24 > y + flick.height)
+            y = top + item.height + 24 - flick.height
+        flick.contentY = Math.max(0, Math.min(y, Math.max(0, flick.contentHeight - flick.height)))
     }
 
     onTabChanged: {
         if (page.tab === "inventory") {
             page.inventoryMade = true
-            page.readColumns()
             page.ownFields = JSON.parse(page.sioul.supplyFields() || "[]")
         }
     }
@@ -131,7 +174,8 @@ Item {
     // once which medicine it is (BoxWhich.qml), then its supply tied or made (`box-new`).
     property var codeAsked: ({})
     // Let go after a while unseen (PageKeeper.qml): never while a code read waits for its answer.
-    readonly property bool keepMade: Object.keys(page.codeAsked).length > 0
+    // Nor while words typed in the inventory wait to be written.
+    readonly property bool keepMade: Object.keys(page.codeAsked).length > 0 || (inventory.made !== null && Object.keys(inventory.made.pending).length > 0)
     property int codes: 0
     function fromCode(codes, lookUp) {
         page.codes += 1
@@ -200,8 +244,22 @@ Item {
         page.window.cardHost.startNew("supply", fill, false, code)
     }
 
-    onVisibleChanged: if (visible) page.reload()
-    Component.onCompleted: page.reload()
+    // What the head shows as this device keeps it: an agent may have changed it since.
+    function readKept() {
+        page.readDisplay()
+        if (typeof page.sioul.reloadViewDisplays === "function")
+            page.sioul.reloadViewDisplays()
+    }
+    onVisibleChanged: {
+        if (visible) {
+            page.readKept()
+            page.reload()
+        }
+    }
+    Component.onCompleted: {
+        page.readKept()
+        page.reload()
+    }
 
     // A supply changed here or on another device, a task done or planned: shown at once.
     Connections {
@@ -218,8 +276,7 @@ Item {
         }
 
         function onViewDisplaysChanged() {
-            if (page.tab === "inventory")
-                page.readColumns()
+            page.readDisplay()
         }
 
         function onThingWritten(token, answer) {
@@ -237,6 +294,7 @@ Item {
     ScrollView {
         id: scroll
 
+        objectName: "suppliesScroll"
         anchors.fill: parent
         anchors.margins: page.theme.gap
         contentWidth: availableWidth
@@ -245,10 +303,12 @@ Item {
         PageColumn {
             theme: page.theme
             room: scroll.availableWidth
+            // A table takes the whole width; the lists keep a legible one.
+            wide: page.tab === "inventory" && page.shown.keeps
             spacing: 8
 
-            // The one head (ViewHead.qml): the tabs, « Lire un code », ⚙ at their right; in
-            // « Tout » the search and Catégorie. « Maintenant » is a door: no tools. No title
+            // The one head (ViewHead.qml): the tabs, « Lire un code », ⚙ at their right;
+            // then the search, Domaine and Catégorie, on every tab. No title
             // (the rail names the page), no « Nouvelle fourniture » (« Nouveau » makes one).
             ViewHead {
                 id: head
@@ -259,12 +319,15 @@ Item {
                 theme: page.theme
                 manual: "supplies#in-short"
                 manualAbout: page.sioul.text("ui-supplies")
-                tools: (page.tab === "all" || page.tab === "inventory") && page.shown.keeps
+                tools: page.shown.keeps
                 searchText: page.query
-                filtersSet: page.categories.length > 0 ? 1 : 0
+                filtersSet: (page.categories.length > 0 ? 1 : 0) + (page.areas !== null ? 1 : 0)
                 onSearched: words => page.query = words
                 onNewAsked: page.window.showNewMenu(head.toolsLine)
-                onShowAll: page.categories = []
+                onShowAll: {
+                    page.categories = []
+                    page.choose({ areas: null, hours: false })
+                }
                 tabs: Tabs {
                     id: suppliesTabs
 
@@ -296,6 +359,20 @@ Item {
                     view: "supplies"
                 }
 
+                AreaDrop {
+                    objectName: "suppliesAreas"
+                    sioul: page.sioul
+                    theme: page.theme
+                    shown: {
+                        const shown = {}
+                        for (const area of ["work", "admin", "household", "leisure"])
+                            shown[area] = page.areas === null || page.areas.indexOf(area) >= 0
+                        return shown
+                    }
+                    hours: page.display.hours === true
+                    onTicked: areas => page.choose({ areas: areas === "work+admin+household+leisure" ? null : areas.split("+").filter(a => a !== ""), hours: false })
+                    onHoursTicked: on => page.choose({ hours: on })
+                }
                 FilterDrop {
                     objectName: "suppliesCategories"
                     visible: (page.shown.all || []).length > 1 || page.tab === "inventory"
@@ -317,6 +394,8 @@ Item {
                 }
                 // The inventory's columns: every field of a supply, the person's own among them (a filter: square).
                 FilterDrop {
+                    id: columnsDrop
+
                     objectName: "inventoryColumns"
                     visible: page.tab === "inventory"
                     sioul: page.sioul
@@ -326,7 +405,7 @@ Item {
                     options: inventory.made ? inventory.made.allColumns.filter(c => c.field !== "name").map(c => ({ id: c.field, text: c.word })) : []
                     chosen: inventory.made ? inventory.made.shownColumns.map(c => c.field).filter(f => f !== "name") : []
                     usual: inventory.made ? inventory.made.usualColumns.filter(f => f !== "name") : []
-                    onPicked: ids => page.keepColumns(ids)
+                    onPicked: ids => page.choose({ columns: page.ordered(ids) })
                 }
             }
             // What the page is for, while nothing is kept yet.
@@ -356,13 +435,13 @@ Item {
                 wrapMode: Text.Wrap
                 color: page.theme.warm
             }
-            // The calm view with nothing for now: said, the full view one tab away.
+            // Nothing for now, the full view one tab away; or nothing of what is searched and ticked.
             Label {
                 objectName: "suppliesNoneNow"
-                visible: page.shown.keeps && page.tab === "now" && page.shown.calm.length === 0
+                visible: page.shown.keeps && page.groups.length === 0
                 Layout.fillWidth: true
                 Layout.topMargin: 12
-                text: page.sioul.text("supplies-none-now")
+                text: page.sioul.text(page.tab === "now" && page.shown.calm.length === 0 ? "supplies-none-now" : "supplies-none-shown")
                 wrapMode: Text.Wrap
                 color: page.theme.muted
             }
@@ -387,6 +466,13 @@ Item {
                         columns: page.columns
                         ownFields: page.ownFields
                         narrow: page.narrow
+                        // The one domain ticked; several, or the hours', choose none for it.
+                        freshArea: page.display.hours !== true && page.areas !== null && page.areas.length === 1 ? page.areas[0] : ""
+                        freshCategory: page.categories.length === 1 && page.categories[0] !== page.noCategory ? page.categories[0] : ""
+                        projects: page.shown.projects || []
+                        above: Math.max(0, scroll.contentItem.contentY - inventory.y)
+                        onColumnsAsked: item => page.chooseColumns(item)
+                        onReached: item => page.showCell(item)
                     }
                 }
             }
@@ -491,10 +577,11 @@ Item {
             }
             // The calm view: those for other times, one line, the full view one tab away.
             Label {
-                visible: page.tab === "now" && page.shown.elsewhere > 0
+                objectName: "suppliesElsewhere"
+                visible: page.tab === "now" && page.elsewhere > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 12
-                text: page.sioul.textCounted("supplies-elsewhere", page.shown.elsewhere)
+                text: page.sioul.textCounted("supplies-elsewhere", page.elsewhere)
                 wrapMode: Text.Wrap
                 font.pixelSize: 13
                 color: page.theme.muted

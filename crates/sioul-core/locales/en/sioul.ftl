@@ -12279,6 +12279,26 @@ supplies-tab-now = For now
 supplies-tab-all = All supplies
 supplies-tab-inventory = Inventory
 supplies-columns = Columns
+supplies-columns-choose = Choose the columns
+supplies-col-batch = Lot number
+supplies-col-expiry = Expires on
+supplies-col-buy = Price before VAT
+supplies-col-buy-vat = Price with VAT
+supplies-col-sell = Resale price
+supplies-col-bought-by = Bought by
+supplies-col-reference = Supplier’s ref.
+supplies-col-sku = Your code
+supplies-lots = { $n ->
+    [one] One lot
+   *[other] { $count } lots
+}
+supplies-choice-none = None
+supplies-area-also = { $n ->
+    [one] The same for the other one of “{ $category }” without an area
+   *[other] The same for the { $n } others of “{ $category }” without an area
+}
+supplies-row-write = Write this row
+supplies-none-shown = No supply matches the search and the filters.
 supplies-counted = Counted
 supplies-not-counted = Not counted today
 supplies-row-written = { $name }: written.
@@ -12453,6 +12473,12 @@ set-supplies-list-help = The task list a task to resupply is made in, when a sup
 set-supplies-list-usual = As Health's errands
 supplies-ean-unreadable = “{ $what }” is not an EAN: 8, 12, 13 or 14 digits, the last one checking the others.
 supplies-day-unreadable = “{ $what }” is not a day: write it as 2027-01-31, or pick it.
+supplies-expiry-unreadable = “{ $what }” is not a date: write 31/10/2026, or 10/2026 for a whole month.
+supplies-came-in-unreadable = “{ $what }” is not a day: write 31/10/2026.
+supplies-area-unreadable = “{ $what }” is not a domain: work, admin, household or leisure.
+supplies-lot-gone = That lot of “{ $what }” is no longer there. Nothing was written.
+supplies-lot-needs-count = “{ $what }” has nothing in stock: type how many there are too, and the lot is made with them.
+supplies-lot-which = “{ $what }” has several lots now: type on the line of the one you mean.
 supplies-expires = use by { $day }
 supplies-best-before = best before { $day }
 supplies-item-in = in on { $day }

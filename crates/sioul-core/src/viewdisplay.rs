@@ -29,8 +29,15 @@ pub const VIEWS: &[&str] = &["mail", "tasks", "day", "routines", "agenda", "proj
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns", "passed"];
 
 /// The columns the supplies' inventory may show (« Colonnes », SuppliesTable.qml), beside
-/// `fields.<id>`, a field of the person's own.
-pub const SUPPLY_COLUMNS: &[&str] = &["name", "category", "counted", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note"];
+/// `fields.<id>`, a field of the person's own. `batch`, `expiry`, `in` and `order` are a lot's.
+pub const SUPPLY_COLUMNS: &[&str] = &["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "per_pack", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "in", "order", "note"];
+
+/// The columns a later Sioul shows from the start, each with the first `columns_known` that holds
+/// it: columns chosen before are shown with them once (`with_new_columns`).
+const COLUMNS_SINCE: &[(u32, &str)] = &[(1, "area"), (1, "batch"), (1, "expiry")];
+
+/// The latest of them: what `columns_known` says once columns are chosen.
+const COLUMNS_KNOWN: u32 = 1;
 
 /// The four domains, as `areas` names them.
 pub const AREAS: &[&str] = &["work", "admin", "household", "leisure"];
@@ -70,10 +77,32 @@ pub struct Display {
     /// the table's usual columns. Older devices read past it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<String>,
+    /// Which of the columns shown from the start existed when `columns` were chosen
+    /// (`COLUMNS_SINCE`): a newer one is shown once, and taken off stays so. Kept by
+    /// `set_in`, no one's to set; an older Sioul drops it, and they are shown once more.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub columns_known: u32,
     /// « Date passée » (Tasks' full views, and « La journée » as the view "day"): what was asked
     /// before today and is still open; empty, shown with the rest; "hidden"; "only". Older devices read past it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub passed: String,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// A view's columns chosen before newer ones came, with them.
+fn with_new_columns(mut display: Display) -> Display {
+    if !display.columns.is_empty() {
+        for (since, column) in COLUMNS_SINCE {
+            if display.columns_known < *since && !display.columns.iter().any(|c| c == column) {
+                display.columns.push((*column).to_string());
+            }
+        }
+        display.columns_known = COLUMNS_KNOWN.max(display.columns_known);
+    }
+    display
 }
 
 /// The file, in Sioul's state folder.
@@ -84,7 +113,8 @@ pub fn path() -> PathBuf {
 /// Every view's display as the file at `path` says it; a view it does not
 /// name, or a file that does not read, is the usual state.
 pub fn read_in(path: &Path) -> BTreeMap<String, Display> {
-    crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+    let all: BTreeMap<String, Display> = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    all.into_iter().map(|(view, display)| (view, with_new_columns(display))).collect()
 }
 
 /// One view's display, as the file at `path` says it.
@@ -101,6 +131,8 @@ fn known(view: &str) -> Result<(), String> {
 /// list does not know is refused, and nothing is written.
 pub fn set_in(path: &Path, view: &str, display: &Display) -> Result<bool, String> {
     known(view)?;
+    // Columns given now were chosen among those of now.
+    let display = &Display { columns_known: if display.columns.is_empty() { 0 } else { COLUMNS_KNOWN.max(display.columns_known) }, ..display.clone() };
     crate::filelock::with_lock(path, || -> Result<bool, String> {
         let text = crate::files::read_to_string(path).unwrap_or_default();
         let mut all: BTreeMap<String, Display> = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -394,5 +426,32 @@ mod tests {
         std::fs::write(&file, "[supplies]\ncategories = [\"Post\"]\n").unwrap();
         assert_eq!(of(&file, "supplies").categories, ["Post"], "an older file reads");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Columns chosen before the domain, the lot number and the expiry came are shown with them
+    /// once; taken off since, they stay off; another view's change leaves that choice as it is.
+    #[test]
+    fn columns_chosen_before_get_the_new_ones_once() {
+        let dir = scratch("new-columns");
+        let file = dir.join("view-display.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&file, "[supplies]\ncolumns = [\"counted\", \"batch\", \"fields.colour\"]\n").unwrap();
+        assert_eq!(set_field_in(&file, "tasks", "sort", "created"), Ok(true));
+        assert_eq!(of(&file, "supplies").columns, ["counted", "batch", "fields.colour", "area", "expiry"]);
+        // As the window gives a choice, which says nothing of what it knew.
+        assert_eq!(set_in(&file, "supplies", &Display { columns: vec!["counted".into(), "batch".into()], ..Display::default() }), Ok(true));
+        assert_eq!(of(&file, "supplies").columns, ["counted", "batch"]);
+        assert_eq!(set_field_in(&file, "supplies", "sort", "name"), Ok(true));
+        assert_eq!(of(&file, "supplies").columns, ["counted", "batch"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every field of a supply's card is a column of the inventory, and its lot's.
+    #[test]
+    fn every_field_of_a_supply_is_a_column() {
+        for spot in crate::sheets::sheet("supply").unwrap().spots {
+            // Its first count is « Compté », and its own fields are `fields.<id>`.
+            assert!(matches!(spot.field, "stock" | "fields") || SUPPLY_COLUMNS.contains(&spot.field), "{}", spot.field);
+        }
     }
 }

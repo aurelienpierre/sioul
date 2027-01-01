@@ -726,6 +726,45 @@ pub fn day_of(text: &str) -> Option<String> {
     text.parse::<jiff::civil::Date>().ok().map(|d| d.to_string()).filter(|d| d == text)
 }
 
+/// A day as a person writes it, as the list keeps it: "31/10/2026", "31.10.26", "2026-10-31";
+/// the day first, as both languages of Sioul write it. None when it is not one.
+pub fn day_typed(text: &str) -> Option<String> {
+    let parts = numbers_typed(text)?;
+    let [a, b, c] = parts.as_slice() else { return None };
+    let (day, year) = if a.len() == 4 { (c, a) } else { (a, c) };
+    jiff::civil::Date::new(year_typed(year)?, two_digits(b)?, two_digits(day)?).ok().map(|d| d.to_string())
+}
+
+/// An expiry as a person reads it on a box, as the list keeps it: a day (`day_typed`), or a
+/// month alone, "10/26", "10/2026", "2026-10", which is its last day. None when it is neither.
+pub fn expiry_typed(text: &str) -> Option<String> {
+    let parts = numbers_typed(text)?;
+    let [a, b] = parts.as_slice() else { return day_typed(text) };
+    let (month, year) = if a.len() == 4 { (b, a) } else { (a, b) };
+    jiff::civil::Date::new(year_typed(year)?, two_digits(month)?, 1).ok().map(|d| d.last_of_month().to_string())
+}
+
+/// The numbers of a date typed, apart by "/", ".", "-" or a space; none when anything else is in it.
+fn numbers_typed(text: &str) -> Option<Vec<&str>> {
+    let parts: Vec<&str> = text.trim().split(|c: char| matches!(c, '/' | '.' | '-') || c.is_whitespace()).filter(|p| !p.is_empty()).collect();
+    parts.iter().all(|p| p.bytes().all(|b| b.is_ascii_digit())).then_some(parts)
+}
+
+/// A year on four digits, or on two: one of this century's.
+fn year_typed(digits: &str) -> Option<i16> {
+    let year: i16 = digits.parse().ok()?;
+    match digits.len() {
+        4 if year >= 1900 => Some(year),
+        2 => Some(2000 + year),
+        _ => None,
+    }
+}
+
+/// A day's or a month's number, on one digit or two.
+fn two_digits(digits: &str) -> Option<i8> {
+    (digits.len() <= 2).then(|| digits.parse().ok()).flatten()
+}
+
 /// The list's file in `root`.
 pub fn file_in(root: &Path) -> PathBuf {
     root.join(FILE)
@@ -866,6 +905,10 @@ fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given
             Some(typed) if !typed.trim().is_empty() => Some(crate::barcodes::gtin(typed).ok_or_else(|| Refused::new("supplies-ean-unreadable", typed.trim()))?),
             other => other.clone(),
         };
+        // A word that is no domain is refused, never read as none said: what was said before would go with it.
+        if let Some(typed) = change.area.as_deref().filter(|t| t.split(['+', ',', ' ', '/']).any(|word| !word.is_empty() && Area::parse(word).is_none())) {
+            return Err(Refused::new("supplies-area-unreadable", typed.trim()));
+        }
         let texts: [(&str, &Option<String>); 15] = [
             ("name", &change.name),
             ("category", &change.category),
@@ -1774,18 +1817,24 @@ pub fn nearest_expiry(lots: &[Lot]) -> Option<String> {
 }
 
 /// What an item's form changed, each field when it changed; an empty text takes its key out.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ItemChange {
-    #[serde(rename = "in")]
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
     pub came_in: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub expiry: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub batch: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub order_mail: Option<String>,
     /// A medicine's box: its serial, as its code says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub serial: Option<String>,
     /// How many units it held when full, as typed: "30"; "" for not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub full: Option<String>,
 }
 
@@ -1889,6 +1938,193 @@ pub fn count_item(root: &Path, device: &str, supply: &Supply, item: &str, quanti
     let others: Qty = lots.iter().filter(|l| l.item.id != item).map(|l| l.quantity).sum();
     let line = Move { item: item.to_string(), ..by_hand(&supply.id, Kind::Count, others + quantity, now) };
     record(root, device, &[line], &[])
+}
+
+// ---------------------------------------------------------------- a row of the inventory about a lot
+
+/// What a row of the inventory says of a lot (`[[supply.item]]`), on its product's own line or on
+/// the lot's line under it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LotRow {
+    /// The lot's id, as `lots` gives it; "" where the supply showed none.
+    pub item: String,
+    /// The lot's own line: the count typed there is that lot's (`count_item`). On the product's
+    /// line it is the whole product's, laid on its lots as any count of it (`lots`).
+    pub own_line: bool,
+    /// What was typed of it, each date as typed (`expiry_typed`, `day_typed`).
+    pub change: ItemChange,
+    /// The count typed, when one was.
+    pub count: Option<Qty>,
+}
+
+/// What a lot's row wrote (`write_lot_row`), for its Undo (`take_lot_row_back`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LotDone {
+    /// The lot it wrote of; "" when it only counted the product.
+    pub item: String,
+    /// The list knew nothing of that lot before.
+    pub made: bool,
+    /// The fields it wrote, as they were and as it left them.
+    pub before: ItemChange,
+    pub after: ItemChange,
+    /// Its count's line, by its id; "" when none was typed.
+    pub count_line: String,
+}
+
+/// The lots of a supply that hold something, in the order they are taken: the inventory's lines.
+pub fn lots_held(supply: &Supply, lines: &[&Move]) -> Vec<Lot> {
+    lots(supply, lines, false).into_iter().filter(|l| l.quantity > Qty::ZERO).collect()
+}
+
+/// The dates of a lot's row as the list keeps them; refused, before anything is written, when one
+/// does not read.
+pub fn lot_change_read(change: &ItemChange) -> Result<ItemChange, Refused> {
+    let read = |typed: &Option<String>, as_day: fn(&str) -> Option<String>, word: &'static str| match typed.as_deref().map(str::trim) {
+        None => Ok(None),
+        Some("") => Ok(Some(String::new())),
+        Some(typed) => as_day(typed).map(Some).ok_or_else(|| Refused::new(word, typed)),
+    };
+    Ok(ItemChange { expiry: read(&change.expiry, expiry_typed, "supplies-expiry-unreadable")?, came_in: read(&change.came_in, day_typed, "supplies-came-in-unreadable")?, ..change.clone() })
+}
+
+/// Which lot a row of the inventory writes of: its id, and whether it begins one. None: nothing was
+/// typed of a lot, the row only counts the product. On a product's line with no lot shown:
+/// its one lot that holds something (a stock whose lot nothing was said of is one, `lots`), the
+/// count left as it is; with nothing in stock, a lot begun by the count typed beside it, the used
+/// up ones left as they were; with neither, refused: what is typed would belong to nothing.
+pub fn lot_of_row(supply: &Supply, lines: &[&Move], row: &LotRow) -> Result<Option<(String, bool)>, Refused> {
+    let item = row.item.trim();
+    if !item.is_empty() {
+        let there = lots(supply, lines, true).iter().any(|l| l.item.id == item);
+        return if there { Ok(Some((item.to_string(), false))) } else { Err(Refused::new("supplies-lot-gone", supply.name_shown())) };
+    }
+    if row.change.is_empty() {
+        return Ok(None);
+    }
+    match lots_held(supply, lines).as_slice() {
+        [one] => Ok(Some((one.item.id.clone(), false))),
+        [] if row.count.is_some_and(|q| q > Qty::ZERO) => Ok(Some((crate::ids::new(), true))),
+        [] => Err(Refused::new("supplies-lot-needs-count", supply.name_shown())),
+        _ => Err(Refused::new("supplies-lot-which", supply.name_shown())),
+    }
+}
+
+/// A moment for a count of a supply said at `now`: after its latest line when that one was said in
+/// the same second, or a little before it by another clock. Two counts of one second would have no
+/// order, and the first could win.
+fn count_moment(lines: &[&Move], now: i64) -> i64 {
+    lines.iter().map(|l| l.when()).max().filter(|last| (now..now + 60).contains(last)).map_or(now, |last| last + 1)
+}
+
+/// A row of the inventory written for `supply`: what was typed of a lot, key by key
+/// (`change_item`), then the count, one line. Everything is read and the lot found before anything
+/// is written. A lot the row begins is counted as it (`count_item`'s line): its number of the
+/// supply is the count typed, on every Sioul. A count that cannot be written: what was written of
+/// the lot goes back. What it did, for its Undo.
+pub fn write_lot_row(root: &Path, device: &str, supply: &str, row: &LotRow, now: i64) -> Result<LotDone, Refused> {
+    let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
+    let supply = list.get(supply).ok_or_else(|| Refused::new("supplies-gone", supply))?;
+    let moves = read_moves(root, device);
+    let latest = latest(&moves.lines);
+    let lines = lines_of(&latest, &supply.id);
+    let row = LotRow { change: lot_change_read(&row.change)?, ..row.clone() };
+    let lot = lot_of_row(supply, &lines, &row)?;
+    let mut done = LotDone::default();
+    if let Some((item, _)) = &lot
+        && row.change != ItemChange::default()
+    {
+        let known = supply.items.iter().find(|i| i.id == *item);
+        let was = known.cloned().unwrap_or_default();
+        let before = |asked: &Option<String>, was: &str| asked.as_ref().map(|_| was.to_string());
+        done = LotDone {
+            item: item.clone(),
+            made: known.is_none(),
+            before: ItemChange {
+                came_in: before(&row.change.came_in, &was.came_in),
+                expiry: before(&row.change.expiry, &was.expiry),
+                batch: before(&row.change.batch, &was.batch),
+                order: before(&row.change.order, &was.order),
+                ..ItemChange::default()
+            },
+            after: trimmed(&row.change),
+            count_line: String::new(),
+        };
+        change_item(root, &supply.id, item, &row.change)?;
+    }
+    if let Some(quantity) = row.count {
+        let about = match &lot {
+            // The others as they stand, none of them holding anything when this row begins the lot.
+            Some((item, true)) => Some((item.clone(), quantity)),
+            Some((item, false)) if row.own_line => Some((item.clone(), lots(supply, &lines, true).iter().filter(|l| l.item.id != *item).map(|l| l.quantity).sum::<Qty>() + quantity)),
+            _ => None,
+        };
+        let (item, total) = about.unwrap_or((String::new(), quantity));
+        let line = Move { item, ..by_hand(&supply.id, Kind::Count, total, count_moment(&lines, now)) };
+        if let Err(why) = record(root, device, std::slice::from_ref(&line), &[]) {
+            if let Err(kept) = take_lot_row_back(root, device, &supply.id, &done) {
+                eprintln!("sioul: a lot whose count was not written keeps what was typed: {}", kept.word);
+            }
+            return Err(Refused::new("supplies-moves-unreadable", why));
+        }
+        done.count_line = line.id;
+    }
+    Ok(done)
+}
+
+/// What a row typed of a lot, as the list holds it once written.
+fn trimmed(change: &ItemChange) -> ItemChange {
+    let t = |v: &Option<String>| v.as_deref().map(|v| v.trim().to_string());
+    ItemChange { came_in: t(&change.came_in), expiry: t(&change.expiry), batch: t(&change.batch), order: t(&change.order), ..ItemChange::default() }
+}
+
+/// What a lot's row did, taken back: its count's line out of this device's file, then each field
+/// that still holds what it wrote as it was before, one changed again since left as it is; a lot
+/// it began, out of the list once nothing is known of it. Whether all of it went back.
+pub fn take_lot_row_back(root: &Path, device: &str, supply: &str, done: &LotDone) -> Result<bool, Refused> {
+    if !done.count_line.is_empty() {
+        unrecord(root, device, &done.count_line).map_err(|e| Refused::new("supplies-moves-unreadable", e))?;
+    }
+    if done.item.is_empty() {
+        return Ok(true);
+    }
+    let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
+    let now_is = list.get(supply).ok_or_else(|| Refused::new("supplies-gone", supply))?.items.iter().find(|i| i.id == done.item).cloned().unwrap_or_default();
+    let mut whole = true;
+    let mut back = |before: &Option<String>, after: &Option<String>, now_is: &str| {
+        let same = after.as_deref().is_none_or(|after| after == now_is);
+        whole &= same;
+        before.clone().filter(|_| same)
+    };
+    let change = ItemChange {
+        came_in: back(&done.before.came_in, &done.after.came_in, &now_is.came_in),
+        expiry: back(&done.before.expiry, &done.after.expiry, &now_is.expiry),
+        batch: back(&done.before.batch, &done.after.batch, &now_is.batch),
+        order: back(&done.before.order, &done.after.order, &now_is.order),
+        ..ItemChange::default()
+    };
+    if now_is.id.is_empty() {
+        return Ok(whole);
+    }
+    change_item(root, supply, &done.item, &change)?;
+    if done.made {
+        drop_known_nothing(root, supply, &done.item)?;
+    }
+    Ok(whole)
+}
+
+/// The item `id` of `supply` taken out of the list when nothing but its id is written of it; any
+/// other key, one of a newer Sioul's too, keeps it.
+fn drop_known_nothing(root: &Path, supply: &str, id: &str) -> Result<(), Refused> {
+    edit_list(&file_in(root), |doc| {
+        let table = supply_table(doc, supply)?;
+        let Some(items) = table.get_mut("item").and_then(Node::as_array_of_tables_mut) else { return Ok(()) };
+        items.retain(|t| t.get("id").and_then(Node::as_str) != Some(id) || t.len() > 1);
+        if items.is_empty() {
+            table.remove("item");
+        }
+        Ok(())
+    })
 }
 
 /// The list's format: 2 since items (`Item`, 5 December 2026). A list

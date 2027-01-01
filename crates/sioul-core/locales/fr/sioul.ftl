@@ -12773,6 +12773,26 @@ supplies-tab-now = Pour maintenant
 supplies-tab-all = Tous les articles
 supplies-tab-inventory = Inventaire
 supplies-columns = Colonnes
+supplies-columns-choose = Choisir les colonnes
+supplies-col-batch = Numéro de lot
+supplies-col-expiry = Expire le
+supplies-col-buy = Prix HT
+supplies-col-buy-vat = Prix TTC
+supplies-col-sell = Prix de revente
+supplies-col-bought-by = Achat par
+supplies-col-reference = Réf. fournisseur
+supplies-col-sku = Votre code
+supplies-lots = { $n ->
+    [one] Un lot
+   *[other] { $count } lots
+}
+supplies-choice-none = Aucun
+supplies-area-also = { $n ->
+    [one] De même pour l’autre article de « { $category } » sans domaine
+   *[other] De même pour les { $n } autres articles de « { $category } » sans domaine
+}
+supplies-row-write = Écrire cette ligne
+supplies-none-shown = Aucun article ne répond à la recherche et aux filtres.
 supplies-counted = Compté
 supplies-not-counted = Pas encore comptés
 supplies-row-written = { $name } : c’est écrit.
@@ -12947,6 +12967,12 @@ set-supplies-list-help = La liste où une tâche pour réapprovisionner est cré
 set-supplies-list-usual = Comme les démarches de Santé
 supplies-ean-unreadable = « { $what } » n’est pas un EAN : 8, 12, 13 ou 14 chiffres, le dernier vérifiant les autres.
 supplies-day-unreadable = « { $what } » n’est pas un jour : écrivez-le 2027-01-31, ou choisissez-le.
+supplies-expiry-unreadable = « { $what } » n’est pas une date : écrivez 31/10/2026, ou 10/2026 pour un mois entier.
+supplies-came-in-unreadable = « { $what } » n’est pas un jour : écrivez 31/10/2026.
+supplies-area-unreadable = « { $what } » n’est pas un domaine : travail, démarches, ménage ou loisirs.
+supplies-lot-gone = Ce lot de « { $what } » n’est plus là. Rien n’a été écrit.
+supplies-lot-needs-count = « { $what } » n’a rien en stock : tapez aussi combien il y en a, et le lot est créé avec eux.
+supplies-lot-which = « { $what } » a maintenant plusieurs lots : tapez sur la ligne de celui dont il s’agit.
 supplies-expires = à consommer avant le { $day }
 supplies-best-before = de préférence avant le { $day }
 supplies-item-in = arrivé le { $day }

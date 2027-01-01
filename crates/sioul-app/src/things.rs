@@ -1522,7 +1522,8 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
 // ---------------------------------------------------------------- the supplies' inventory
 
 /// One row of the supplies' inventory written (« Inventaire », side cards step 10): `fields`
-/// the cells changed, each as the card sends it (`value_for`, by the supply's sheet), and
+/// the cells changed, each as the card sends it (`value_for`, by the supply's sheet), with `lot`
+/// what was typed of its lot and `also` the supplies that take its domain (`RowMore`), and
 /// `count` the number typed in « Compté » ("" for none: a supply not counted stays as it
 /// was); `id` "" for the last row, which makes a supply with its first count. One order of
 /// the forms' thread, one change with one « Annuler », which takes the row back. The window
@@ -1564,9 +1565,10 @@ pub(crate) fn row_values(id: &str, sent: &Value) -> Result<Map<String, Value>, S
 /// `change_row`'s work: the row written, its Undo offered; what it did (`row_written`), its
 /// order's `token` in it.
 fn row(qt: &QtThread, shared: &Arc<Shared>, token: &str, id: &str, fields: &str, count: &str) -> Result<Value, String> {
-    let sent: Value = serde_json::from_str(fields).unwrap_or_default();
+    let mut sent: Value = serde_json::from_str(fields).unwrap_or_default();
+    let more = crate::supplies::RowMore::taken(&mut sent)?;
     let values = row_values(id, &sent)?;
-    let mut done = crate::supplies::row_written(id, &values, count)?;
+    let mut done = crate::supplies::row_written(id, &values, count, &more)?;
     done["token"] = json!(token);
     // A count may make a supply low, or no longer: its task to resupply follows the plan.
     if !count.trim().is_empty() {
