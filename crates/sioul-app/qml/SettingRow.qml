@@ -1353,9 +1353,31 @@ ColumnLayout {
                     field.save(field.setting.key, week.sorted(on ? rest.concat([{ day: day, start: "09:00", end: "17:00", minutes: 0 }]) : rest), field.value)
                 }
 
+                // What each range is known by while its times change, as {said, name}: its row
+                // follows it when its new start puts it after another one, and the end typed next
+                // is its own.
+                readonly property var names: []
+                property int named: 0
+                function saidOf(range) {
+                    return range.day.toLowerCase() + " " + range.start + " " + (range.end || "")
+                }
+                function nameOf(range) {
+                    const said = week.saidOf(range)
+                    let one = week.names.find(n => n.said === said)
+                    if (one === undefined) {
+                        one = { said: said, name: ++week.named }
+                        week.names.push(one)
+                    }
+                    return one.name
+                }
+
                 // One range changed, the day's others kept.
                 function setRange(at, start, end) {
                     const all = field.value.slice()
+                    const one = week.names.find(n => n.said === week.saidOf(all[at]))
+                    const said = week.saidOf({ day: all[at].day, start: start, end: end })
+                    if (one !== undefined && week.names.every(n => n.said !== said))
+                        one.said = said
                     all[at] = { day: all[at].day, start: start, end: end, minutes: 0 }
                     field.save(field.setting.key, week.sorted(all), field.value)
                 }
@@ -1407,6 +1429,7 @@ ColumnLayout {
                                 id: rangeRows
 
                                 list: weekday.ranges
+                                keyOf: range => week.nameOf(range)
 
                                 delegate: Row {
                                     id: range

@@ -473,8 +473,27 @@ CardFrame {
         card.change({ field: "notes", value: text, base: notesBlock.started, cleared: notesBlock.cleared }, { notes: text })
     }
 
+    // Where the caret goes when the card ends words typed (`leave`): an item of no size.
+    readonly property Item caretAway: Item {
+        parent: card
+    }
+
+    // Whether the window's keyboard focus is in the card.
+    function focusInside(): bool {
+        for (let item = card.Window.activeFocusItem; item !== null && item !== undefined; item = item.parent)
+            if (item === card)
+                return true
+        return false
+    }
+
     // The card goes elsewhere: the title, the notes being written saved first.
     function leave() {
+        // Words typed in a line (what it needs, what there is to pay) end first, while the card
+        // still shows their event: an event opened in the agenda takes no focus by itself. A word
+        // a phone's keyboard still composes is committed before.
+        Qt.inputMethod.commit()
+        if (card.focusInside())
+            card.caretAway.forceActiveFocus()
         card.endTitle()
         if (card.editing)
             notesBlock.commit()
@@ -1795,6 +1814,7 @@ CardFrame {
                     // The person's own words: in the event, or their own file for one that may not be written.
                     editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
                     value: card.there ? card.event.needs || [] : []
+                    whose: card.key
                     onEdited: value => card.change({ field: "needs", value: value }, { needs: value })
                 }
             }
@@ -1824,6 +1844,7 @@ CardFrame {
                     // The person's own: in the event, or their own file for one that may not be written.
                     editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
                     value: card.there ? card.event.to_pay || [] : []
+                    whose: card.key
                     onEdited: value => card.change({ field: "pay", value: value }, { to_pay: value })
                 }
             }

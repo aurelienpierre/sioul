@@ -23,6 +23,9 @@ ColumnLayout {
     required property var theme
     // The lines, each as its words: ["250 g Beurre doux", "6 Œufs"].
     property var value: []
+    // Whose lines they are (an event's key): another one's are other rows, and never take the
+    // words being typed in these.
+    property string whose: ""
     // Lines can be changed (a thing you only read: shown, never changed).
     property bool editable: true
 
@@ -48,10 +51,13 @@ ColumnLayout {
         lines.edited(value)
     }
 
+    onWhoseChanged: adding.text = ""
+
     KeptRows {
         id: lineRows
 
         list: lines.value
+        keyOf: (line, index) => lines.whose + " " + index
 
         delegate: FormField {
             id: line
@@ -83,6 +89,13 @@ ColumnLayout {
         onAccepted: {
             lines.changed(-1, adding.text)
             adding.text = ""
+        }
+        // Left without Enter, what was typed is kept too.
+        onEditingFinished: {
+            if (adding.text.trim() !== "") {
+                lines.changed(-1, adding.text)
+                adding.text = ""
+            }
         }
     }
 }

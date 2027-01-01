@@ -24,6 +24,9 @@ ColumnLayout {
     required property var theme
     // The sums (`pay::Pay`): [{ amount: 2.1, about: false, means: "cash", words: "bus", currency: "EUR" }].
     property var value: []
+    // Whose lines they are (an event's key): another one's are other rows, and never take the
+    // words being typed in these.
+    property string whose: ""
     // Lines can be changed (a thing you only read: shown, never changed).
     property bool editable: true
     readonly property var means: ["", "cash", "card"]
@@ -73,10 +76,13 @@ ColumnLayout {
         lines.edited(value)
     }
 
+    onWhoseChanged: adding.text = ""
+
     KeptRows {
         id: lineRows
 
         list: lines.value
+        keyOf: (line, index) => lines.whose + " " + index
 
         delegate: RowLayout {
             id: row
