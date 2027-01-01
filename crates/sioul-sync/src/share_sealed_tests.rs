@@ -192,7 +192,7 @@ fn a_profile_put_back_in_clear_between_two_saves_reads_its_changes_and_appends_t
     }
     let before = serde_json::to_string(&read_files_part(&desk.memory)).unwrap();
     assert_eq!(store.stat(&share_file(files_part::CHANGES)).unwrap().unwrap().kind, sioul_core::sealed::Kind::Lines);
-    store.unseal_in_place(&|_, _| {}, &|| {}).unwrap();
+    store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap();
     drop(mounted);
     let changes = files_part::changes_path(&desk.memory);
     assert_eq!(std::fs::read_to_string(&changes).unwrap().lines().count(), 3, "in clear: its head and two lines");
@@ -1031,7 +1031,7 @@ fn a_shared_file_read_as_its_earlier_version_loses_nothing() {
             }
             if waits {
                 assert_eq!((desk.sent, desk.received), (0, 0), "{what}: {:?}", desk.problems);
-                assert!(!desk.problems.iter().any(|p| p.starts_with("share-unreadable")), "{what}: once, in its own words");
+                assert!(desk.problems.iter().all(|p| p.starts_with("share-behind:")), "{what}: once, in its own words, and nothing else: {:?}", desk.problems);
             }
             pair.exchange(&pair.phone);
         }
@@ -1125,4 +1125,380 @@ fn an_earlier_version_s_values_wait_for_a_round_not_read() {
     back();
     pair.settle();
     both_hold(&pair, MEDICINES, &["\"two\""], &["\"one\""], "back");
+}
+
+const SETTINGS: &str = "config/config.toml";
+
+/// The desk's first round filled, so that what it sends next goes into its second.
+fn fill_first_round(pair: &Pair) {
+    let lines: String = (100..900).map(|n| line(n) + "\n").collect();
+    for more in [lines, text(&[901]), text(&[904])] {
+        sioul_core::calls::append_log(&pair.desk.path(&log_in(NOTICES)), &more).unwrap();
+        pair.settle();
+    }
+    assert_eq!(rounds_with(&pair.folder)[&pair.desk.id], [1, 2]);
+}
+
+/// What the process held of the desk's sharing forgotten, as after a start: the memory on the disk kept.
+fn desk_starts_again(pair: &Pair) {
+    let (_, stores) = desk_here(pair);
+    forget_held(&pair.desk.memory, &stores);
+}
+
+/// Both devices read the bookmarks: they travel.
+fn bookmarks_read(pair: &Pair) {
+    for device in [&pair.desk, &pair.phone] {
+        crate::devices::change(&crate::devices::own_path(&device.roots.state), Some((&pair.folder, &pair.key)), |entry| {
+            entry.reads.insert(BOOKMARKS_READS.to_string(), BOOKMARKS_SHARED);
+        })
+        .unwrap();
+    }
+}
+
+fn bookmark(title: &str) -> String {
+    format!("---\ntitle: {title}\naddress: https://example.org/\n---\n")
+}
+
+fn put(device: &Computer, file: &str, text: &str) {
+    let path = device.path(file);
+    files::create_dir_all(path.parent().unwrap()).unwrap();
+    files::write(&path, text).unwrap();
+}
+
+/// While the desk reads its files as their earlier versions, the phone changes
+/// the very entries the last write touched, in every kind of file: one it
+/// changed, one it added, a whole file, one sealed apart. What the phone said
+/// wins everywhere once the files are written again, by the check or by an
+/// edit of something else, whichever device exchanges first, and where the
+/// desk's memory is one an older Sioul wrote meanwhile.
+#[test]
+fn what_another_device_changed_meanwhile_wins_over_the_earlier_version() {
+    for (how, phone_first) in [("check", false), ("check", true), ("edit", false), ("edit", true)] {
+        let what = format!("{how}, {}", if phone_first { "the phone first" } else { "the desk first" });
+        let mut pair = Pair::new(&format!("behind-meanwhile-{how}-{phone_first}"), true);
+        bookmarks_read(&pair);
+        let old = [
+            (MEDICINES, medicine("iron", "one")),
+            (SETTINGS, "[planning]\nwindow_days = 5\n".to_string()),
+            (ADDRESSES, "FN:First\n".to_string()),
+            (PAGE, bookmark("First")),
+        ];
+        let new = [
+            (MEDICINES, medicine("iron", "two") + &medicine("zinc", "two")),
+            (SETTINGS, "[planning]\nwindow_days = 6\nmorning = 62\n".to_string()),
+            (ADDRESSES, "FN:Second\n".to_string()),
+            (PAGE, bookmark("Second")),
+        ];
+        for texts in [&old, &new] {
+            for (file, text) in texts {
+                put(&pair.desk, file, text);
+            }
+            pair.settle();
+        }
+        for (file, text) in &old {
+            read_as_earlier(&mut pair, file, text);
+        }
+        desk_starts_again(&pair);
+        put(&pair.phone, MEDICINES, &(medicine("iron", "three") + &medicine("zinc", "three")));
+        put(&pair.phone, SETTINGS, "[planning]\nwindow_days = 7\nmorning = 73\n");
+        put(&pair.phone, ADDRESSES, "FN:Third\n");
+        put(&pair.phone, PAGE, &bookmark("Third"));
+        pair.exchange(&pair.phone);
+        let desk = pair.exchange(&pair.desk);
+        // A file carried whole takes the later one at once; the others wait.
+        assert_eq!((desk.sent, desk.paths), (0, [pair.desk.path(ADDRESSES)].into()), "{what}: {:?}", desk.problems);
+        assert!(desk.problems.iter().all(|p| p.starts_with("share-behind:")), "{what}: nothing else is said: {:?}", desk.problems);
+        if how == "edit" {
+            put(&pair.desk, MEDICINES, &(read(&pair.desk, MEDICINES) + &medicine("magnesium", "one")));
+            put(&pair.desk, SETTINGS, &(read(&pair.desk, SETTINGS) + "evening = 81\n"));
+        }
+        pair.sealed[0].check(true).unwrap();
+        if phone_first {
+            pair.exchange(&pair.phone);
+        }
+        pair.settle();
+        both_hold(&pair, MEDICINES, &["iron", "zinc", "\"three\""], &["\"two\""], &what);
+        both_hold(&pair, SETTINGS, &["window_days = 7", "morning = 73"], &[], &what);
+        both_hold(&pair, ADDRESSES, &["Third"], &[], &what);
+        both_hold(&pair, PAGE, &["Third"], &[], &what);
+        if how == "edit" {
+            both_hold(&pair, MEDICINES, &["magnesium"], &[], &what);
+            both_hold(&pair, SETTINGS, &["evening = 81"], &[], &what);
+        } else {
+            both_hold(&pair, MEDICINES, &[], &["\"one\""], &what);
+        }
+        for device in [&pair.desk, &pair.phone] {
+            assert_eq!(files::read_dir(device.path(PAGE).parent().unwrap()).unwrap().flatten().count(), 1, "{what}: no copy beside");
+        }
+        assert!(Memory::read_all(&pair.desk.memory, &pair.desk.id).lacked.is_empty(), "{what}: nothing more to look for");
+    }
+}
+
+/// An entry the other device changed meanwhile, and that is changed or taken
+/// out here over the earlier version: the last word is the one said here.
+#[test]
+fn an_entry_changed_here_over_the_earlier_version_goes_out() {
+    for taken_out in [false, true] {
+        let mut pair = Pair::new(&format!("behind-both-{taken_out}"), true);
+        let old = "[planning]\nwindow_days = 5\nmorning = 61\n";
+        put(&pair.desk, SETTINGS, old);
+        put(&pair.desk, SETTINGS, "[planning]\nwindow_days = 6\nmorning = 61\n");
+        pair.settle();
+        read_as_earlier(&mut pair, SETTINGS, old);
+        desk_starts_again(&pair);
+        put(&pair.phone, SETTINGS, "[planning]\nwindow_days = 7\nmorning = 61\n");
+        pair.exchange(&pair.phone);
+        pair.exchange(&pair.desk);
+        put(&pair.desk, SETTINGS, if taken_out { "[planning]\nmorning = 61\n" } else { "[planning]\nwindow_days = 9\nmorning = 61\n" });
+        pair.settle();
+        both_hold(&pair, SETTINGS, if taken_out { &["morning = 61"] } else { &["window_days = 9", "morning = 61"] }, if taken_out { &["window_days"] } else { &["window_days = 7"] }, "the last word");
+    }
+}
+
+/// What the earlier version lacks, added by this device, is looked for in its
+/// own rounds as long as a log's lines are: it comes back once the round
+/// opens, and is said lost when it never does. Meanwhile, and after, no older
+/// value beats the later one elsewhere. An edit made here meanwhile goes out.
+#[test]
+fn what_an_earlier_version_lacks_is_waited_for_at_every_exchange() {
+    for comes_back in [true, false] {
+        let mut pair = Pair::new(&format!("behind-waits-{comes_back}"), true);
+        let (old, new) = (medicine("iron", "one"), medicine("iron", "two") + &medicine("zinc", "one"));
+        put(&pair.desk, MEDICINES, &old);
+        put(&pair.desk, MEDICINES, &new);
+        pair.settle();
+        fill_first_round(&pair);
+        read_as_earlier(&mut pair, MEDICINES, &old);
+        desk_starts_again(&pair);
+        pair.sealed[0].check(true).unwrap();
+        let back = hide_round(&pair, &pair.desk.id, 1);
+        for look in 1..=4 {
+            let desk = pair.exchange(&pair.desk);
+            assert!(!desk.problems.iter().any(|p| p.contains("lines-lost")), "{look}: {:?}", desk.problems);
+            assert!(Memory::read_all(&pair.desk.memory, &pair.desk.id).sought.is_some(), "{look}: looked for");
+            assert_eq!(entry_in(&pair.sealed[0], MEDICINES).over, 0, "judged once");
+            if look == 2 {
+                // Another entry, added here while it waits: it goes at once.
+                put(&pair.desk, MEDICINES, &(read(&pair.desk, MEDICINES) + &medicine("magnesium", "one")));
+            } else if look != 3 {
+                assert_eq!(desk.sent, 0, "{look}: no older value goes out");
+            }
+            desk_starts_again(&pair);
+            pair.exchange(&pair.phone);
+        }
+        both_hold(&pair, MEDICINES, &["magnesium", "iron"], &[], "meanwhile");
+        assert!(read(&pair.phone, MEDICINES).contains("zinc") && read(&pair.phone, MEDICINES).contains("\"two\""));
+        if comes_back {
+            back();
+            pair.settle();
+            both_hold(&pair, MEDICINES, &["iron", "\"two\"", "zinc", "magnesium"], &[], "back");
+            continue;
+        }
+        let mut said = Vec::new();
+        for _ in 0..20 {
+            pair.now.set(pair.now.get() + 4 * MINUTE);
+            said.extend(pair.exchange(&pair.desk).problems.into_iter().filter(|p| p.contains("lines-lost")));
+            pair.exchange(&pair.phone);
+        }
+        assert_eq!(said, ["share-lines-lost"], "said once");
+        let phone = read(&pair.phone, MEDICINES);
+        assert!(phone.contains("\"two\"") && phone.contains("zinc"), "the later ones stay where they are: {phone}");
+    }
+}
+
+/// A file damaged again while what it lacked is looked for, or after it came
+/// back: judged from the version it reads as then, never from the first one.
+#[test]
+fn a_file_damaged_twice_sends_no_older_value() {
+    for waiting in [false, true] {
+        let mut pair = Pair::new(&format!("behind-twice-{waiting}"), true);
+        let (old, new) = ("one@example.org\n", "one@example.org\ntwo@example.org\n");
+        let (one, two) = (medicine("iron", "one"), medicine("iron", "two") + &medicine("zinc", "two"));
+        for (file, text) in [(BLOCKED, old), (BLOCKED, new), (MEDICINES, &one), (MEDICINES, &two)] {
+            put(&pair.desk, file, text);
+        }
+        pair.settle();
+        fill_first_round(&pair);
+        let back = waiting.then(|| hide_round(&pair, &pair.desk.id, 1));
+        for turn in 0..2 {
+            if turn == 1 {
+                // Written again since the first mending: by what came back, or by an edit.
+                put(&pair.desk, BLOCKED, &(read(&pair.desk, BLOCKED) + "three@example.org\n"));
+                put(&pair.desk, MEDICINES, &(read(&pair.desk, MEDICINES) + &medicine("magnesium", "one")));
+                pair.exchange(&pair.desk);
+                pair.exchange(&pair.phone);
+            }
+            for file in [BLOCKED, MEDICINES] {
+                let versions = pair.sealed[0].versions(&sioul_core::sealed::LogicalPath::new(file).unwrap()).unwrap();
+                let before = versions.iter().find(|v| !v.current).expect("an earlier one").generation;
+                let text = pair.sealed[0].read_version(&sioul_core::sealed::LogicalPath::new(file).unwrap(), before).unwrap().bytes;
+                read_as_earlier(&mut pair, file, std::str::from_utf8(&text).unwrap());
+            }
+            desk_starts_again(&pair);
+            pair.exchange(&pair.desk);
+            pair.sealed[0].check(true).unwrap();
+            pair.exchange(&pair.desk);
+            pair.exchange(&pair.phone);
+        }
+        if let Some(back) = back {
+            back();
+        }
+        pair.settle();
+        both_hold(&pair, BLOCKED, &["one@", "two@", "three@"], &[], "twice");
+        both_hold(&pair, MEDICINES, &["iron", "zinc", "\"two\"", "magnesium"], &[], "twice");
+    }
+}
+
+/// Stopped after the files were written and before the memory was saved, or
+/// with the memory as an older Sioul leaves it (without what it does not
+/// know): the next exchange gives the same.
+#[test]
+fn a_stop_while_an_earlier_version_is_judged_changes_nothing() {
+    for what in ["ended", "older memory"] {
+        let mut pair = Pair::new(&format!("behind-stop-{}", what.replace(' ', "-")), true);
+        let (old, new) = (medicine("iron", "one"), medicine("iron", "two") + &medicine("zinc", "one"));
+        put(&pair.desk, MEDICINES, &old);
+        put(&pair.desk, MEDICINES, &new);
+        pair.settle();
+        read_as_earlier(&mut pair, MEDICINES, &old);
+        desk_starts_again(&pair);
+        put(&pair.phone, MEDICINES, &new.replace("\"two\"", "\"three\""));
+        pair.exchange(&pair.phone);
+        pair.exchange(&pair.desk);
+        pair.sealed[0].check(true).unwrap();
+        if what == "ended" {
+            let stores = desk_here(&pair).1;
+            ENDS_BEFORE_SAVE.with(|ends| ends.set(true));
+            pair.now.set(pair.now.get() + MINUTE);
+            let ended = exchange(&Sharing { folder: &pair.folder, computer: &pair.desk.id, key: &pair.key, memory: &pair.desk.memory, files: true, hurry: None }, &stores, pair.now.get());
+            ENDS_BEFORE_SAVE.with(|ends| ends.set(false));
+            assert!(ended.is_err());
+            assert_ne!(entry_in(&pair.sealed[0], MEDICINES).over, 0, "its mark stays until the memory is saved");
+        } else {
+            // The desk's own round away: what is lacked waits, and an older Sioul drops what it does not know.
+            let back = hide_round(&pair, &pair.phone.id, 1);
+            pair.exchange(&pair.desk);
+            let mut memory = Memory::read_all(&pair.desk.memory, &pair.desk.id);
+            memory.lacked.clear();
+            memory.save(&pair.desk.memory).unwrap();
+            back();
+        }
+        desk_starts_again(&pair);
+        pair.settle();
+        both_hold(&pair, MEDICINES, &["iron", "\"three\"", "zinc"], &["\"two\""], what);
+    }
+}
+
+/// An entry the earlier version held, taken out since and so long ago that no
+/// record says so: it stays on the device that reads it again, and goes to
+/// no other. Any word on it, there or here, is obeyed.
+#[test]
+fn an_entry_taken_out_long_ago_does_not_come_back_elsewhere() {
+    let mut pair = Pair::new("behind-long-ago", true);
+    let old = "one@example.org\ntwo@example.org\n";
+    put(&pair.desk, BLOCKED, old);
+    pair.settle();
+    put(&pair.desk, BLOCKED, "one@example.org\n");
+    pair.settle();
+    both_hold(&pair, BLOCKED, &["one@"], &["two@"], "taken out");
+    // Its take-out forgotten, as after `TOMBSTONE_DAYS`, by a full round that says nothing of it.
+    for device in [&pair.desk, &pair.phone] {
+        let mut memory = Memory::read_all(&device.memory, &device.id);
+        memory.entries.retain(|_, known| !known.h.is_empty());
+        memory.owed = true;
+        memory.save(&device.memory).unwrap();
+    }
+    desk_starts_again(&pair);
+    forget_held(&pair.phone.memory, &stores_of(&Config::default(), &pair.phone.roots, &|_| true));
+    pair.settle();
+    for (device, rounds) in rounds_with(&pair.folder) {
+        let full = *rounds.last().unwrap();
+        assert!(full > 1, "{device}: a full round");
+        for round in rounds.into_iter().filter(|round| *round < full) {
+            std::fs::remove_file(round_file(&pair.folder, &device, round)).unwrap();
+        }
+    }
+    read_as_earlier(&mut pair, BLOCKED, old);
+    desk_starts_again(&pair);
+    pair.sealed[0].check(true).unwrap();
+    for _ in 0..3 {
+        pair.exchange(&pair.desk);
+        pair.exchange(&pair.phone);
+    }
+    assert!(!read(&pair.phone, BLOCKED).contains("two@"), "not sent");
+    assert!(read(&pair.desk, BLOCKED).contains("two@"), "nothing taken out here either");
+}
+
+/// A choice made while an entry waits and that equals what the earlier
+/// version held is a choice like any other, once that entry was found.
+#[test]
+fn a_choice_equal_to_the_earlier_version_stays() {
+    let mut pair = Pair::new("behind-choice", true);
+    let old = "[planning]\nwindow_days = 5\n";
+    put(&pair.desk, SETTINGS, old);
+    put(&pair.desk, SETTINGS, "[planning]\nwindow_days = 6\n");
+    pair.settle();
+    read_as_earlier(&mut pair, SETTINGS, old);
+    desk_starts_again(&pair);
+    pair.sealed[0].check(true).unwrap();
+    // Another entry of the file waits all along.
+    let key = format!("{SETTINGS}#newer{}only_here", super::SEP);
+    for (days, left) in [(None, 6), (Some(5), 5)] {
+        if let Some(days) = days {
+            put(&pair.desk, SETTINGS, &format!("[planning]\nwindow_days = {days}\n"));
+        }
+        let mut memory = Memory::read_all(&pair.desk.memory, &pair.desk.id);
+        memory.lacked.entry(key.clone()).or_insert(Lacked { k: u64::MAX, ..Lacked::default() });
+        memory.sought.get_or_insert(Sought { round: memory.round, seq: memory.seq, last: pair.now.get(), ..Sought::default() });
+        memory.save(&pair.desk.memory).unwrap();
+        desk_starts_again(&pair);
+        pair.exchange(&pair.desk);
+        pair.exchange(&pair.phone);
+        both_hold(&pair, SETTINGS, &[&format!("window_days = {left}")], &[], "chosen");
+    }
+}
+
+/// The profile goes back in clear only once what its files lost was asked for,
+/// where they travel.
+#[test]
+fn a_file_that_travels_is_asked_for_before_the_profile_goes_back_in_clear() {
+    let mut pair = Pair::new("behind-clear", true);
+    put(&pair.desk, MEDICINES, &medicine("iron", "one"));
+    put(&pair.desk, MEDICINES, &(medicine("iron", "one") + &medicine("zinc", "one")));
+    pair.settle();
+    read_as_earlier(&mut pair, MEDICINES, &medicine("iron", "one"));
+    desk_starts_again(&pair);
+    pair.sealed[0].check(true).unwrap();
+    let (here, stores) = desk_here(&pair);
+    assert!(asks_for_lost(&here, &stores, &pair.desk.path(MEDICINES)));
+    assert!(asks_for_lost(&here, &stores, &pair.desk.path(PAGE)) && asks_for_lost(&here, &stores, &pair.desk.path(ADDRESSES)));
+    assert!(!asks_for_lost(&here, &stores, &pair.desk.path("state/window.toml")));
+    assert!(!asks_for_lost(&Here { folder: None, ..here.clone() }, &stores, &pair.desk.path(MEDICINES)), "nothing shared");
+    assert!(pair.sealed[0].unseal_in_place(&|path| asks_for_lost(&here, &stores, path), &|_, _| {}, &|| {}).is_err());
+    pair.exchange(&pair.desk);
+    pair.sealed[0].unseal_in_place(&|path| asks_for_lost(&here, &stores, path), &|_, _| {}, &|| {}).unwrap();
+    drop(pair._mounted.remove(0));
+    desk_starts_again(&pair);
+    pair.settle();
+    both_hold(&pair, MEDICINES, &["iron", "zinc"], &[], "in clear");
+}
+
+/// A device that left, its rounds taken out of the folder, is waited for by no
+/// mending: the lines are back, and the wait ends, at the first exchange.
+#[test]
+fn a_device_that_left_is_not_waited_for() {
+    for left in [true, false] {
+        let pair = mended_with_two_rounds(&format!("wait-left-{left}"));
+        let mut memory = Memory::read_all(&pair.desk.memory, &pair.desk.id);
+        memory.met.insert("old-phone".into(), (3, 12));
+        memory.read_n.insert("old-phone".into(), (3, 12));
+        let mut entry = crate::devices::Entry { id: "old-phone".into(), name: "old-phone".into(), started: NOW / 1000, ..Default::default() };
+        entry.left = left;
+        memory.seen.insert("old-phone".into(), entry);
+        memory.save(&pair.desk.memory).unwrap();
+        memory.keep(&pair.desk.memory);
+        let desk = pair.exchange(&pair.desk);
+        assert!(read(&pair.desk, &log_in(RULES_ACTS)).contains(&line(2)), "left: {left}: the line is back");
+        assert_eq!(sioul_core::wiring::acts::awaited(&pair.desk.path(RULES_ACTS)), !left, "left: {left}: {:?}", desk.problems);
+    }
 }

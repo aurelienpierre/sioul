@@ -60,9 +60,14 @@ LineButton {
     readonly property real leastWidth: applet.bareWidth + (applet.airMatters && !applet.phoneLine ? applet.airWidth : 0)
     readonly property bool airFirst: applet.airMatters && (!applet.phoneLine || applet.room >= applet.bareWidth + applet.airWidth)
     // On a phone's line, under the temperature, cut short at the end past the room; its name whole.
-    // The worse air ahead only whole: without its hour, it would read as now's.
+    // The worse air ahead only whole: without its hour, it would read as now's; short of that,
+    // now's own, from moderate on.
     readonly property bool airUnder: applet.airMatters && !applet.airFirst && applet.phoneLine && applet.room >= applet.leastUnder
-    readonly property real leastUnder: applet.airMatters && applet.now !== null && applet.now.air !== applet.air.short ? applet.leftPadding + applet.rightPadding + Math.ceil(airShort.implicitWidth) : 80
+    readonly property real leastUnder: applet.airAhead && !applet.airNowMatters ? applet.wholeUnder : 80
+    readonly property bool airAhead: applet.airMatters && applet.now !== null && applet.now.air !== applet.air.short
+    readonly property bool airNowMatters: applet.now !== null && ["moderate", "poor", "very-poor", "extremely-poor"].indexOf(applet.now.air_band) >= 0
+    readonly property real wholeUnder: applet.leftPadding + applet.rightPadding + Math.ceil(airShort.implicitWidth)
+    readonly property bool airNowUnder: applet.airAhead && applet.airNowMatters && applet.room < applet.wholeUnder
     readonly property real windNeeds: applet.bareWidth + (applet.airFirst ? applet.airWidth : 0) + 12 + 14 + 4 + Math.ceil(windWords.implicitWidth)
     // Said in the line: the wind, unless calm; its gusts; the air.
     readonly property bool windSaid: applet.wind !== null && !applet.wind.calm && applet.room >= applet.windNeeds
@@ -220,12 +225,12 @@ LineButton {
         Label {
             objectName: "airUnder"
             visible: applet.airUnder
-            Layout.preferredWidth: Math.min(airShort.implicitWidth, applet.room - applet.leftPadding - applet.rightPadding)
-            text: airShort.text
+            Layout.preferredWidth: Math.min(implicitWidth, applet.room - applet.leftPadding - applet.rightPadding)
+            text: applet.airNowUnder ? applet.now.air : airShort.text
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: 11
-            color: airShort.color
+            color: applet.airNowUnder ? applet.airColour(applet.now.air_band) : airShort.color
             Accessible.ignored: true
         }
     }

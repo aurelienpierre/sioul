@@ -471,7 +471,7 @@ pub(crate) fn unseal() -> bool {
                 crate::remind::stop_watcher();
             }
         };
-        let result = sioul_core::sealed::opened().map_err(|e| e.to_string()).and_then(|store| store.unseal_in_place(&progress, &others_ended).map_err(|e| e.to_string()));
+        let result = sioul_core::sealed::opened().map_err(|e| e.to_string()).and_then(|store| store.unseal_in_place(&crate::share::asks_for_lost(), &progress, &others_ended).map_err(|e| e.to_string()));
         match result {
             Ok(_) if phone => {
                 end(crate::backend::tr().text("store-phone-unsealed", None));

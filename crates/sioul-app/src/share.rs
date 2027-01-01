@@ -2790,6 +2790,15 @@ pub(crate) fn mend_logs(behind: bool) -> (Vec<PathBuf>, Vec<String>) {
     (mended, problems)
 }
 
+/// Whether the next exchange asks the other devices for what a file written
+/// over a damaged copy lost (`share::asks_for_lost`), by its place: what the
+/// putting back in clear waits for.
+pub(crate) fn asks_for_lost() -> impl Fn(&Path) -> bool {
+    let here = here();
+    let stores = stores_here(&here);
+    move |path| share::asks_for_lost(&here, &stores, path)
+}
+
 /// Sync apps that can be asked to look for changes now, on a phone: their
 /// package, receiver and action. The sharing never depends on it (docs/database.md,
 /// "What the sync app must do"): without one, what the other devices wrote

@@ -85,7 +85,12 @@ impl Store {
     /// the store taken away (this module's documentation). `progress` is told
     /// (done, of) as each file is copied. A file that does not open stops it
     /// all: nothing changed, the store still the profile's, and the paths that
-    /// did not open given in the error. How many files are in clear.
+    /// did not open given in the error. So does one that opens only as an
+    /// earlier version: in clear nothing says that it is not the file as it was
+    /// last, and the sharing would take what it lacks for taken out here. And
+    /// one written over such a version (`Entry::over`) of which the sharing
+    /// has still to ask the other devices for what it lacked: `asks` says so of
+    /// its place in the profile's folders. How many files are in clear.
     ///
     /// Once the store went, with the profile's lock still held: this process
     /// lets it go (`files::forget_profile`, and the process's store when it is
@@ -93,7 +98,7 @@ impl Store {
     /// `ended` is called, where the caller ends Sioul's other processes, which
     /// keep the store they opened: a writer of theirs that waited for the lock
     /// never writes into the store that went (the review of 4 December 2026, S2).
-    pub fn unseal_in_place(&self, progress: &dyn Fn(usize, usize), ended: &dyn Fn()) -> Result<usize, Error> {
+    pub fn unseal_in_place(&self, asks: &dyn Fn(&Path) -> bool, progress: &dyn Fn(usize, usize), ended: &dyn Fn()) -> Result<usize, Error> {
         let folders = self.profile().clone();
         // Held for the whole run, before the profile's lock (the order `finish_unsealing` takes
         // them in): a process that starts meanwhile never rolls back the copy being made.
@@ -106,10 +111,18 @@ impl Store {
         // Each file's generation and size as it was copied: a file of lines grows without changing its generation.
         let mut staged_at: BTreeMap<LogicalPath, (u64, u64)> = BTreeMap::new();
         let mut damaged = Vec::new();
+        let asked = |all: &[super::Entry]| -> Result<(), Error> {
+            let waiting: Vec<String> = all.iter().filter(|e| e.over != 0 && place_in_clear(&folders, &e.path).is_some_and(|place| asks(&place))).map(|e| e.path.to_string()).collect();
+            if waiting.is_empty() {
+                return Ok(());
+            }
+            Err(Error::Io(format!("these files were damaged, and the next exchange between your devices asks for what they lost, so nothing was put back in clear: {}", waiting.join(", "))))
+        };
         let result = (|| -> Result<usize, Error> {
             // First every file staged without the profile's lock: the window goes on meanwhile
             // (a phone's), and what it writes now is staged again below.
             let all = self.every_file()?;
+            asked(&all)?;
             for (done, entry) in all.iter().enumerate() {
                 self.stage_one(&folders, entry, &mut staged_at, &mut damaged)?;
                 crash(Step::Staged).map_err(io)?;
@@ -119,6 +132,7 @@ impl Store {
             // changed since its copy, or came, staged again; what went, its copy removed.
             let _lock = ProfileLock::exclusive(&folders)?;
             let now = self.every_file()?;
+            asked(&now)?;
             let present: std::collections::BTreeSet<&LogicalPath> = now.iter().map(|e| &e.path).collect();
             for entry in &now {
                 if staged_at.get(&entry.path) != Some(&(entry.generation, entry.size)) {
@@ -131,7 +145,7 @@ impl Store {
                 }
             }
             if !damaged.is_empty() {
-                return Err(Error::Io(format!("these files do not open, so nothing was put back in clear: {}", damaged.join(", "))));
+                return Err(Error::Io(format!("these files do not open, or only as an earlier version, which the check can put back; nothing was put back in clear: {}", damaged.join(", "))));
             }
             for root in Root::ALL {
                 let stage = stage(&folders, root);
@@ -179,8 +193,9 @@ impl Store {
     fn stage_one(&self, folders: &Folders, entry: &super::Entry, staged_at: &mut BTreeMap<LogicalPath, (u64, u64)>, damaged: &mut Vec<String>) -> Result<(), Error> {
         // A file of lines reads as its text, or is damaged: written without the
         // line that does not open, a log would read as one that line was taken out of.
-        match self.read(&entry.path).map(|o| o.map(|o| o.bytes)) {
-            Ok(Some(bytes)) => {
+        match self.read(&entry.path) {
+            Ok(Some(opened)) if matches!(opened.from, super::Source::Earlier { .. }) => damaged.push(entry.path.to_string()),
+            Ok(Some(super::Opened { bytes, .. })) => {
                 let target = staged_place(folders, &entry.path).ok_or_else(|| Error::Io(format!("{}: no folder for it", entry.path)))?;
                 disk::place(&target, |out| out.write_all(&bytes)).map_err(io)?;
                 staged_at.insert(entry.path.clone(), (entry.generation, entry.size));
@@ -194,9 +209,18 @@ impl Store {
 
 /// Where a logical path's file is staged: `<its folder>/sealed-unsealing/<the rest>`.
 fn staged_place(folders: &Folders, path: &LogicalPath) -> Option<PathBuf> {
+    place_below(path, |root| stage(folders, root))
+}
+
+/// Where a logical path's file is in clear: `<its folder>/<the rest>`.
+fn place_in_clear(folders: &Folders, path: &LogicalPath) -> Option<PathBuf> {
+    place_below(path, |root| folders.of(root).to_path_buf())
+}
+
+fn place_below(path: &LogicalPath, top: impl Fn(Root) -> PathBuf) -> Option<PathBuf> {
     let root = Root::ALL.into_iter().find(|root| root.name() == path.root_name())?;
     let rest = path.as_str().strip_prefix(path.root_name())?.trim_start_matches('/');
-    Some(rest.split('/').fold(stage(folders, root), |place, part| place.join(part)))
+    Some(rest.split('/').fold(top(root), |place, part| place.join(part)))
 }
 
 /// A staged copy that is not whole removed: the store stays the profile's.
@@ -369,7 +393,7 @@ mod tests {
         let (base, folders) = made("whole");
         let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
         let told = std::sync::Mutex::new(Vec::new());
-        let count = store.unseal_in_place(&|done, of| told.lock().unwrap().push((done, of)), &|| {}).unwrap();
+        let count = store.unseal_in_place(&|_| false, &|done, of| told.lock().unwrap().push((done, of)), &|| {}).unwrap();
         assert_eq!(count, FILES.len() + 1);
         assert_eq!(told.lock().unwrap().last().copied(), Some((count, count)), "the progress told to the end");
         in_clear(&folders);
@@ -392,7 +416,7 @@ mod tests {
                 other.append_line(&log, "{\"at\":3}", How::default()).unwrap();
             }
         };
-        store.unseal_in_place(&progress, &|| {}).unwrap();
+        store.unseal_in_place(&|_| false, &progress, &|| {}).unwrap();
         assert!(once.get());
         assert_eq!(plain(&folders, "state/calls/log.jsonl").as_deref(), Some("{\"at\":1}\n{\"at\":2}\n{\"at\":3}\n"));
         let _ = std::fs::remove_dir_all(base);
@@ -409,9 +433,36 @@ mod tests {
         let mut lines: Vec<String> = std::fs::read_to_string(&place).unwrap().lines().map(str::to_string).collect();
         lines[2] = format!("1 {}", "A".repeat(60));
         std::fs::write(&place, lines.join("\n") + "\n").unwrap();
-        let refused = store.unseal_in_place(&|_, _| {}, &|| {}).unwrap_err();
+        let refused = store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap_err();
         assert!(matches!(&refused, Error::Io(why) if why.contains("log.jsonl")), "{refused:?}");
         still_sealed(&folders);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// A file that opens only as an earlier version stops it all too, and so does one written over
+    /// such a version while the sharing has still to ask for what it lacked; no other.
+    #[test]
+    fn a_file_read_as_its_earlier_version_is_never_put_back_in_clear_as_the_file() {
+        let (base, folders) = made("earlier");
+        let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        let path = LogicalPath::new("data/health.toml").unwrap();
+        store.write(&path, b"a = 1\n", How::default()).unwrap();
+        let last = store.write(&path, b"a = 1\nb = 2\n", How::default()).unwrap().generation;
+        let place = store.blob_place(&path, super::super::format::Role::File, last, 0);
+        let mut bytes = std::fs::read(&place).unwrap();
+        *bytes.last_mut().unwrap() ^= 1;
+        std::fs::write(&place, &bytes).unwrap();
+        let refused = store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap_err();
+        assert!(matches!(&refused, Error::Io(why) if why.contains("data/health.toml") && !why.contains("quiet.toml")), "{refused:?}");
+        still_sealed(&folders);
+        // Put back by the check: its mark stays until the sharing asked, where it travels.
+        store.check(true).unwrap();
+        let here = folders.data.join("health.toml");
+        let refused = store.unseal_in_place(&|file| file == here, &|_, _| {}, &|| {}).unwrap_err();
+        assert!(matches!(&refused, Error::Io(why) if why.contains("data/health.toml")), "{refused:?}");
+        still_sealed(&folders);
+        store.unseal_in_place(&|file| file != here, &|_, _| {}, &|| {}).unwrap();
+        assert_eq!(std::fs::read(&here).unwrap(), b"a = 1\n");
         let _ = std::fs::remove_dir_all(base);
     }
 
@@ -423,7 +474,7 @@ mod tests {
         let (base, folders) = made("late");
         let other = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
         let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
-        store.unseal_in_place(&|_, _| {}, &|| {}).unwrap();
+        store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap();
         in_clear(&folders);
         let late = other.write(&LogicalPath::new("data/tasks/late.toml").unwrap(), b"late = true\n", How::default());
         assert!(matches!(late, Err(Error::NotCreated)), "refused: {late:?}");
@@ -449,7 +500,7 @@ mod tests {
             let (base, folders) = made(&format!("killed-{i}"));
             let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
             CRASH.with(|c| c.set(Some((*step, *n))));
-            assert!(store.unseal_in_place(&|_, _| {}, &|| {}).is_err(), "{step:?} {n}: stopped");
+            assert!(store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).is_err(), "{step:?} {n}: stopped");
             CRASH.with(|c| c.set(None));
             drop(store);
             assert_eq!(finish_unsealing(&folders).unwrap(), *then, "{step:?} {n}");
@@ -472,7 +523,7 @@ mod tests {
         let seen = std::sync::Mutex::new(Vec::new());
         store
             .unseal_in_place(
-                &|done, _| {
+                &|_| false, &|done, _| {
                     if done == 2 {
                         let folders = folders.clone();
                         let found = std::thread::spawn(move || finish_unsealing(&folders).unwrap()).join().unwrap();
@@ -497,7 +548,7 @@ mod tests {
         assert!(super::super::files::read(&config).is_ok_and(|b| b.starts_with(b"[device]")), "read sealed first");
         let ended = std::sync::Mutex::new(None);
         store
-            .unseal_in_place(&|_, _| {}, &|| {
+            .unseal_in_place(&|_| false, &|_, _| {}, &|| {
                 // Still under the lock: another process's writer cannot get in now.
                 let held = super::super::lock::try_exclusive(&ProfileLock::path(&folders));
                 let other = std::thread::spawn({
@@ -540,7 +591,7 @@ mod tests {
                 }
             }
         }
-        let e = store.unseal_in_place(&|_, _| {}, &|| {}).unwrap_err();
+        let e = store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap_err();
         assert!(e.to_string().contains("do not open"), "{e}");
         assert!(folders.store_file().exists(), "the store kept");
         for root in Root::ALL {
@@ -644,7 +695,7 @@ mod tests {
         let fresh = LogicalPath::new("data/records/fresh.toml").unwrap();
         // The window writes while the copy is made, without the lock: changed after its copy, and new.
         store
-            .unseal_in_place(&|done, _| {
+            .unseal_in_place(&|_| false, &|done, _| {
                 if done == FILES.len() {
                     store.write(&quiet, b"paused = false\n", How::default()).unwrap();
                     store.write(&fresh, b"fresh = 1\n", How::default()).unwrap();

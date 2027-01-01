@@ -713,13 +713,16 @@ pub fn read_current(path: &Path) -> io::Result<Vec<u8>> {
 
 /// What a file written while its current copy was damaged was read as
 /// meanwhile (`Metadata::over`, its mark `mark`): the earlier version's
-/// bytes; `None` when there is none, or it opens no more.
-pub fn written_over(path: &Path, mark: u64) -> Option<Vec<u8>> {
+/// bytes and when it was written, in milliseconds; `None` when there is none,
+/// or it opens no more.
+pub fn written_over(path: &Path, mark: u64) -> Option<(Vec<u8>, i64)> {
     let Route::Sealed(store, logical) = route(path) else { return None };
     if mark == u64::MAX {
         return None;
     }
-    store.read_version(&logical, mark).ok().map(|opened| opened.bytes)
+    let opened = store.read_version(&logical, mark).ok()?;
+    let super::Source::Earlier { written_ms, .. } = opened.from else { return None };
+    Some((opened.bytes, written_ms))
 }
 
 /// The mark taken off, when it is still `mark` (`Store::settle_over`).

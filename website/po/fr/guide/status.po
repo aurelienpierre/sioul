@@ -690,8 +690,8 @@ msgstr "**Un fichier que vous remplacez sur un téléphone** n’est plus suppri
 
 #. item
 #: docs/guide/status.md:147
-msgid "**A shared file whose last copy is damaged** no longer loses its last changes on your other devices. Sioul shows its earlier version, says so among its problems and in Settings ▸ Sealing, and sends nothing of it as taken out; once **Check and mend…** has mended it, your other devices give those changes back ([Settings](settings.md#sealing)). Tried with stand-ins only."
-msgstr "**Un fichier partagé dont la dernière copie est abîmée** ne perd plus ses derniers changements sur vos autres appareils. Sioul montre sa version d’avant, le dit parmi ses problèmes et dans Paramètres ▸ Scellement, et n’en envoie rien comme retiré ; une fois le fichier réparé par **Vérifier et réparer…**, vos autres appareils rendent ces changements ([Paramètres](settings.md#sealing)). Essayé avec des doublures seulement."
+msgid "**A shared file whose last copy is damaged** no longer loses its last changes on your other devices. Sioul shows its earlier version, says so among its problems and in Settings ▸ Sealing, and sends nothing of it as taken out; once **Check and mend…** has mended it, your other devices give those changes back, and what they changed meanwhile wins. Putting everything back in clear waits for that ([Settings](settings.md#sealing)). Tried with stand-ins only."
+msgstr "**Un fichier partagé dont la dernière copie est abîmée** ne perd plus ses derniers changements sur vos autres appareils. Sioul montre sa version d’avant, le dit parmi ses problèmes et dans Paramètres ▸ Scellement, et n’en envoie rien comme retiré ; une fois le fichier réparé par **Vérifier et réparer…**, vos autres appareils rendent ces changements, et ce qu’ils ont changé entre-temps l’emporte. Tout remettre en clair attend que ce soit fait ([Paramètres](settings.md#sealing)). Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:148
@@ -700,8 +700,8 @@ msgstr "**Les favoris importés dans un dossier que vous venez de supprimer** so
 
 #. item
 #: docs/guide/status.md:149
-msgid "**The air in the status line is the air now**, or the worse air to come with its hour: \"Air: moderate from 12:00\". The line for effort says worse air later too; a wind that turns slowly over a part of a day says \"changing direction\"; an old forecast says when it was fetched ([The weather and the air](weather.md)). Tried with stand-ins only."
-msgstr "**L’air de la ligne d’état est celui de maintenant**, ou l’air pire à venir avec son heure : « Air : dégradé dès 12:00 ». La ligne pour l’effort dit aussi l’air qui empire plus tard ; un vent qui tourne lentement sur un moment de la journée se dit « de direction changeante » ; une prévision ancienne dit quand elle a été reçue ([La météo et l’air](weather.md)). Essayé avec des doublures seulement."
+msgid "**The air in the status line is the air now**, or the worse air to come with its hour: \"Air: moderate from 12:00\". The line for effort says worse air later too; a wind that turns slowly over a part of a day says \"changing direction\"; an old forecast says when it was fetched. On a phone's narrow line, bad air now shows even when the worse air to come does not fit ([The weather and the air](weather.md)). Tried with stand-ins only."
+msgstr "**L’air de la ligne d’état est celui de maintenant**, ou l’air pire à venir avec son heure : « Air : dégradé dès 12:00 ». La ligne pour l’effort dit aussi l’air qui empire plus tard ; un vent qui tourne lentement sur un moment de la journée se dit « de direction changeante » ; une prévision ancienne dit quand elle a été reçue. Sur la ligne étroite d’un téléphone, un air déjà mauvais se dit maintenant même quand l’air pire à venir ne tient pas ([La météo et l’air](weather.md)). Essayé avec des doublures seulement."
 
 #. heading
 #: docs/guide/status.md:151

@@ -173,6 +173,19 @@ Item {
                 tryVerify(() => !under.visible || !under.truncated, 1000, "at " + room)
             }
             verify(!under.visible && ahead.tip.indexOf("Air: moderate from 12:00") >= 0)
+            // Bad now and worse ahead: now's own where the whole sentence does not fit, in its colour.
+            const bad = made(root.shown(Object.assign({}, root.moderate, { band: "poor", short: "Air: poor from 13:00" }), true, ["moderate", "moderate", "moderate", "poor", "good", "moderate"]), true, false)
+            const own = named(bad, "airUnder")
+            bad.room = Math.ceil(bad.wholeUnder)
+            verify(own.visible)
+            compare(own.text, "Air: poor from 13:00")
+            bad.room = Math.ceil(bad.wholeUnder) - 1
+            verify(own.visible)
+            compare(own.text, "Air: moderate")
+            verify(Qt.colorEqual(own.color, testTheme.warm))
+            bad.room = 90
+            verify(own.visible && !named(bad, "airShort").visible)
+            compare(own.text, "Air: moderate")
             const good = made(root.shown(root.fine, true, ["fair", "fair", "good", "good", "good", "fair"]), true, false)
             good.room = 90
             verify(!named(good, "airShort").visible && !named(good, "airUnder").visible)

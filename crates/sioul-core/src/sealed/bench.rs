@@ -381,7 +381,7 @@ fn phone_sealing_and_back() {
 
     let store = Store::open(&folders, &RootKey::test(), Options::for_profile("bench")).unwrap();
     let started = Instant::now();
-    let back = store.unseal_in_place(&|_, _| {}, &|| {}).unwrap();
+    let back = store.unseal_in_place(&|_| false, &|_, _| {}, &|| {}).unwrap();
     let unsealing = started.elapsed().as_secs_f64();
     println!("back in clear: {back} files in {unsealing:.1} s ({:.0} files/s)", back as f64 / unsealing);
     for (i, (path, size, text)) in files.iter().enumerate().step_by(97) {

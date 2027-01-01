@@ -50,7 +50,7 @@ The air is the European Air Quality Index, hour by hour: six bands, from the cle
 | up to 100 | Air: very poor |
 | beyond 100 | Air: extremely poor |
 
-From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the air of the hour under way; when one of the next four hours is worse, and moderate or more, it says that one with its hour, "Air: moderate from 12:00". Good or fair air shows only where there is room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it; on the narrowest ones it is in the pop-up and on the phone's card.
+From moderate on, the word is coloured, warmer from poor on: the colour only helps, the word says it all. The status line says the air of the hour under way; when one of the next four hours is worse, and moderate or more, it says that one with its hour, "Air: moderate from 12:00". Good or fair air shows only where there is room. On a phone's line, moderate air or worse goes under the temperature when it does not fit beside it, and the worse air to come gives way to the air now where its hour does not fit; on the narrowest ones it is in the pop-up and on the phone's card.
 
 ## The line for effort outdoors {#effort-outdoors}
 

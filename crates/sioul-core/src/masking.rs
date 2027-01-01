@@ -383,15 +383,23 @@ fn in_series(chars: &[char], start: usize, end: usize) -> bool {
     length > 19 && !(30..=32).contains(&length)
 }
 
-/// Whether a number of four digits or more touches, on its line, what goes from
-/// `start` to `end`: a row of a table. A card's expiry, last on its line, is none.
+/// Whether the line of what goes from `start` to `end` is a row of a table: its
+/// label, if any, then figures of four digits alone, one more at least than a
+/// card's. No row: a card then its expiry (a month and its year whatever
+/// follows, a year last on its line), nor one beside another card.
 fn in_a_row(chars: &[char], start: usize, end: usize) -> bool {
-    let blank = |c: &&char| (c.is_whitespace() && !matches!(c, '\n' | '\r')) || crate::text::is_invisible(**c);
-    let before = chars[..start].iter().rev().take(AROUND).skip_while(blank).take(4).take_while(|c| c.is_ascii_digit()).count();
-    let mut rest = chars[end..].iter().take(AROUND).skip_while(blank).peekable();
-    let after: String = std::iter::from_fn(|| rest.next_if(|c| c.is_ascii_digit())).take(5).collect();
-    let last = rest.find(|c| !blank(c)).is_none_or(|c| matches!(c, '\n' | '\r'));
-    before == 4 || after.len() > 4 || (after.len() == 4 && !(last && ("2026".."2046").contains(&after.as_str())))
+    let on_line = |c: &&char| !matches!(c, '\n' | '\r');
+    let from = start - chars[..start].iter().rev().take(AROUND).take_while(on_line).count();
+    let to = end + chars[end..].iter().take(AROUND).take_while(on_line).count();
+    let words = |side: &[char]| -> Vec<String> { side.split(|c| c.is_whitespace() || crate::text::is_invisible(*c)).filter(|w| !w.is_empty()).map(|w| w.iter().collect()).collect() };
+    let four = |word: &&String| word.len() == 4 && word.bytes().all(|b| b.is_ascii_digit());
+    let (before, after) = (words(&chars[from..start]), words(&chars[end..to]));
+    let figures = before.iter().rev().take_while(four).count();
+    let (label, before) = before.split_at(before.len() - figures);
+    let card = |four: Option<&[String]>| four.map(<[String]>::concat).is_some_and(|number| matches!(number.as_bytes()[0], b'2'..=b'6') && luhn(&number));
+    let month = after.first().is_some_and(|word| word.split_at_checked(2).is_some_and(|(month, year)| ("01".."13").contains(&month) && ("10".."46").contains(&year)));
+    let year = after.len() == 1 && ("2026".."2046").contains(&after[0].as_str());
+    figures + after.len() > 0 && after.iter().all(|word| four(&word)) && !label.iter().any(|word| word.contains(|c: char| c.is_ascii_digit())) && !month && !year && !card(before.len().checked_sub(4).map(|at| &before[at..])) && !card(after.get(..4))
 }
 
 /// Whether a number stands just before `start` or just after `end`, blanks aside.
