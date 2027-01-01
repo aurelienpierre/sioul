@@ -83,6 +83,19 @@ fn a_code_read_again_is_what_the_person_says() {
     assert_eq!(shown(), [row("B1", "1")]);
 }
 
+/// Months read from print and not said right are no other box's.
+#[test]
+fn what_is_not_checked_goes_to_no_other_lot() {
+    let dir = folder("unchecked-lots");
+    let path = dir.join("boxes-read.toml");
+    let id = add(&path, &[ean(BALM)], &[]).unwrap().boxes.remove(0);
+    propose(&path, &id, &Printed { keeps_months: "24".into(), ..Printed::default() }).unwrap();
+    add(&path, &[ean(BALM)], &[]).unwrap();
+    answer(&path, &id, "lots").unwrap();
+    let boxes = read(&path).unwrap();
+    assert_eq!(boxes.iter().map(|b| (b.keeps_months.as_str(), b.unchecked.len())).collect::<Vec<_>>(), [("24", 1), ("", 0)]);
+}
+
 /// A box written: a lot of the supply that has its code, one archived brought back, or a new
 /// supply with its first lot; nothing before, and each Undo puts all of it back.
 #[test]

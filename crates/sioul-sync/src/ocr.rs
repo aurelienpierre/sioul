@@ -136,9 +136,35 @@ pub fn has_tesseract() -> bool {
 pub fn print_of(picture: &str, file: &Path, wanted: &[String]) -> String {
     let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(picture) else { return String::new() };
     let made = file.parent().is_some_and(|dir| crate::files::create_dir_all(dir).is_ok()) && crate::files::write(file, &bytes).is_ok();
-    let read = if made { crate::command(program("tesseract")).arg(file).arg("stdout").args(["-l", &languages(wanted), "--psm", "6"]).output().ok() } else { None };
+    let read = if made { said_within(crate::command(program("tesseract")).arg(file).arg("stdout").args(["-l", &languages(wanted), "--psm", "6"]), PRINT_TIME) } else { None };
     let _ = crate::files::remove_file(file);
-    read.filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).to_string()).unwrap_or_default()
+    read.unwrap_or_default()
+}
+
+/// The longest one small picture is read for; it takes a second.
+const PRINT_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What a program says in a few lines, none when it fails or is not done within `limit`: it is
+/// then stopped, so that the pictures after this one are read.
+fn said_within(command: &mut std::process::Command, limit: std::time::Duration) -> Option<String> {
+    use std::io::Read;
+    let mut child = command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
+    let since = std::time::Instant::now();
+    let done = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if since.elapsed() < limit => std::thread::sleep(std::time::Duration::from_millis(30)),
+            _ => break false,
+        }
+    };
+    if !done {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    }
+    let mut said = Vec::new();
+    child.stdout.take()?.read_to_end(&mut said).ok()?;
+    Some(String::from_utf8_lossy(&said).to_string())
 }
 
 fn tesseract(image: &Path, wanted: &[String]) -> Result<String, Unread> {
@@ -254,6 +280,18 @@ mod tests {
     #[test]
     fn a_pdf_is_read_up_to_a_hundred_pages() {
         assert_eq!(first_pages(), ["-f", "1", "-l", "100"]);
+    }
+
+    /// A program that never ends is stopped, and says nothing; one that ends says its lines.
+    #[cfg(unix)]
+    #[test]
+    fn a_picture_that_never_ends_is_left() {
+        let limit = std::time::Duration::from_millis(200);
+        let since = std::time::Instant::now();
+        assert_eq!(said_within(crate::command("sleep").arg("20"), limit), None);
+        assert!(since.elapsed() < std::time::Duration::from_secs(10));
+        assert_eq!(said_within(crate::command("echo").arg("Lot K731"), std::time::Duration::from_secs(10)).as_deref(), Some("Lot K731\n"));
+        assert_eq!(said_within(&mut crate::command("false"), std::time::Duration::from_secs(10)), None);
     }
 
     /// Windows: Tesseract found where its installers put it, off the PATH,

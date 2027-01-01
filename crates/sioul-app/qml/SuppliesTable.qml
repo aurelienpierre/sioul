@@ -593,7 +593,7 @@ ColumnLayout {
     // The code typed last in a cell that held words (ScannedCode.qml); "" for none. In words
     // that may hold such a number, only a code a supply has.
     function codeTyped(typing, field) {
-        const mayHold = ["batch", "ean", "note", "link", "reference", "sku"].indexOf(field) >= 0
+        const mayHold = ["batch", "ean", "note", "link", "reference", "sku", "order", "place"].indexOf(field) >= 0 || field.startsWith("fields.")
         return scanned.last(typing, mayHold, code => table.ownerOf(code) !== null)
     }
     ScannedCode {

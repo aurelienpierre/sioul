@@ -58,6 +58,8 @@ SafeDialog {
     signal read(var codes, bool lookUp)
     // Codes taken together as boxes to come in, each as the reader gave it.
     signal all(var codes)
+    // Whether what opened it takes several at once (`all`): « Tous les codes » is offered.
+    property bool takesAll: false
 
     // Boxes read one after another; how many codes so far, and what was done of the last ones.
     property bool several: false
@@ -366,7 +368,7 @@ SafeDialog {
         }
         Button {
             objectName: "codeAll"
-            visible: scan.codes.length > 1
+            visible: scan.takesAll && scan.codes.length > 1
             flat: true
             text: scan.sioul.textCounted("boxes-all-codes", scan.codes.length)
             onClicked: scan.takeAll()

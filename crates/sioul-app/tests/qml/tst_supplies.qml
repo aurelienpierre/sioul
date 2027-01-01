@@ -536,8 +536,12 @@ Item {
         function test_every_code_of_an_image() {
             allSpy.clear()
             const two = [{ text: "4006381333931", raw: "4006381333931", symbology: "]E0", format: "EAN-13", gs1: false, near: ["AAAA"] }, { text: "9520123456788", format: "EAN-13", gs1: false }]
+            scan.takesAll = false
             scan.begin()
             tryVerify(() => scan.opened)
+            scan.found(two)
+            verify(!find(scan.footer, "codeAll").visible, "what takes one alone is offered no more")
+            scan.takesAll = true
             scan.found([two[0]])
             verify(!find(scan.footer, "codeAll").visible, "one code: nothing else to take")
             scan.found(two)

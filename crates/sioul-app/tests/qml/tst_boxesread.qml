@@ -137,12 +137,55 @@ Item {
             compare(name.text, "tea")
             compare(mock.said().filter(s => !s.startsWith("set")), ["add 9520123456801"])
             compare(mock.said().filter(s => s.startsWith("set")).pop(), "set b2 name tea")
-            // A lot number that reads as a code nobody has is a lot number.
+            // Typed by hand, a lot number that reads as a code nobody has is a lot number.
             const batch = find(pile, "boxField-b2-batch")
             batch.forceActiveFocus()
-            keys("9520123456801")
+            for (const digit of "9520123456801") {
+                keyClick(digit)
+                wait(70)
+            }
             keyClick(Qt.Key_Return)
             compare(mock.said().pop(), "write b2")
+        }
+
+        // The next box scanned with the caret left in a row, whatever holds the field and whatever
+        // the code: a box more, nothing written, and the field as it was.
+        function test_a_scan_in_a_row_writes_nothing_data() {
+            return [{ tag: "a new code after a lot number", field: "batch", was: "K731", scan: "9520123456801" },
+                    { tag: "a new code as the lot number", field: "batch", was: "", scan: "9520123456801" },
+                    { tag: "a short code after a count", field: "quantity", was: "1", scan: "96385074" },
+                    { tag: "a short code after a name", field: "name", was: "Tea", scan: "96385074" },
+                    { tag: "a Data Matrix", field: "batch", was: "", scan: "0109520123456801172810311012" },
+                    { tag: "a Data Matrix with a lot of letters, after words", field: "batch", was: "K7", scan: "0109520123456801172810311012AB" }]
+        }
+        function test_a_scan_in_a_row_writes_nothing(row) {
+            const pile = shown([root.two[0], Object.assign({}, root.two[1], { quantity: "", [row.field]: row.was })])
+            const field = find(pile, "boxField-b2-" + row.field)
+            field.forceActiveFocus()
+            field.cursorPosition = field.text.length
+            keys(row.scan)
+            keyClick(Qt.Key_Return)
+            compare(mock.said().filter(s => !s.startsWith("set")), ["add " + row.scan])
+            compare(field.text, row.was)
+        }
+
+        // Words that could not be kept stay in sight, and the writing takes them with it.
+        function test_words_refused_stay_and_go_with_the_writing() {
+            const pile = shown(root.two)
+            const batch = find(pile, "boxField-b1-batch")
+            batch.forceActiveFocus()
+            keys("K731")
+            keyClick(Qt.Key_Return)
+            const asked = mock.asked.slice()
+            compare(asked.map(a => a.do), ["set", "write"])
+            compare(asked[1].typed, { b1: { batch: "K731" } })
+            mock.answer(asked[0].token, root.two, { problem: "full" })
+            mock.answer(asked[1].token, root.two, { problem: "full" })
+            compare([batch.text, pile.problem], ["K731", "full"])
+            mock.asked = []
+            mouseClick(find(pile, "boxesWriteAll"))
+            compare(mock.asked.map(a => a.do), ["set", "write-all"])
+            compare(mock.asked[1].typed, { b1: { batch: "K731" } })
         }
 
         // Each word goes to be kept a moment later, and when the field is left; typed on while the

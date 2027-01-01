@@ -11,9 +11,12 @@ import QtQuick
 QtObject {
     id: codes
 
-    // What is being typed in a field, {before, run, end}: the digits typed one after another
-    // (`run`), up to the caret (`end`), and what the field held before the first (`before`); null
-    // when the last letter is no digit. `typing`: the same before this letter, typed from `was` to
+    // The longest a hand scanner takes from one digit to the next, in ms; a hand takes more.
+    readonly property int pace: 50
+
+    // What is being typed in a field, {before, run, end, times}: the digits typed one after another
+    // (`run`), when each came (`times`), up to the caret (`end`), and what the field held before the
+    // first (`before`); null when the last letter is no digit. `typing`: the same before this letter, typed from `was` to
     // `now`, the caret at `caret`.
     function after(typing, was, now, caret) {
         let from = 0
@@ -24,25 +27,48 @@ QtObject {
         const added = now.slice(from, caret)
         if (!/^\d+$/.test(added) || !was.endsWith(now.slice(caret)))
             return null
+        const times = Array.from(added).map(() => Date.now())
         if (typing !== null && typing.end === from)
-            return { before: typing.before, run: typing.run + added, end: caret }
-        return { before: was, run: added, end: caret }
+            return { before: typing.before, run: typing.run + added, end: caret, times: typing.times.concat(times) }
+        return { before: was, run: added, end: caret, times: times }
+    }
+    // Whether the last `n` digits came as a hand scanner types them.
+    function scanned(typing, n) {
+        return typing.times[typing.times.length - 1] - typing.times[typing.times.length - n] <= (n - 1) * codes.pace
     }
     // The code typed last (`typing`), with digits typed by hand just before it or not; "" for none.
-    // One a supply has (`owned(code)`) first; `ownedOnly`: none but those.
+    // One a supply has (`owned(code)`) first; else one that came as a scanner types it, never a
+    // number a hand typed (an order's may end as a code does); `ownedOnly`: none but the first.
     function last(typing, ownedOnly, owned) {
         if (typing === null)
             return ""
         const found = [typing.run].concat([13, 14, 12].filter(n => n < typing.run.length).map(n => typing.run.slice(-n))).filter(c => codes.isCode(c))
-        return found.find(owned) || (ownedOnly ? "" : found[0] || "")
+        return found.find(owned) || (ownedOnly ? "" : found.find(c => codes.scanned(typing, c.length)) || "")
+    }
+    // The same where boxes are read (BoxesRead.qml), whose codes are mostly new: one of 8 digits
+    // too (a small box's), when it came as a scanner types it.
+    function box(typing, owned) {
+        const known = codes.last(typing, false, owned)
+        if (known !== "" || typing === null || typing.run.length < 8)
+            return known
+        const short = typing.run.slice(-8)
+        return codes.checks(short) && (owned(short) || codes.scanned(typing, 8)) ? short : ""
+    }
+    // What a Data Matrix or a GS1 barcode says, typed at the end of a field by a scanner: its
+    // product's code first ("01"), then its lot or a date; {before, text}, null for none.
+    function gs1(text) {
+        const found = /^(.*?)((?:\][A-Za-z]\d)?01(\d{14})(?:10|11|15|17|21)\S+)$/.exec(String(text || ""))
+        return found !== null && codes.checks(found[3]) ? { before: found[1], text: found[2] } : null
     }
 
     // Whether words typed are a product's code: 12 to 14 digits whose last is their check
     // digit (GTIN), never a count.
     function isCode(text) {
         const digits = String(text || "").replace(/\s/g, "")
-        if (!/^\d{12,14}$/.test(digits))
-            return false
+        return /^\d{12,14}$/.test(digits) && codes.checks(digits)
+    }
+    // Whether its last digit is the check digit of the others.
+    function checks(digits) {
         let sum = 0
         for (let i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight)
             sum += Number(digits[i]) * weight

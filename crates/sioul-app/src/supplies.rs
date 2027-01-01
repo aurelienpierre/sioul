@@ -25,7 +25,7 @@ pub(crate) fn root() -> Option<PathBuf> {
 /// The health list's folder (`healthsupplies::default_root`: the medicines'
 /// boxes), while Health is on here: off, that list is not there, and a
 /// medicine's code is said as before.
-fn health_root() -> Option<PathBuf> {
+pub(crate) fn health_root() -> Option<PathBuf> {
     crate::health::health_on().then(healthsupplies::default_root)
 }
 
