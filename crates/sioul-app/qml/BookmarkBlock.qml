@@ -61,8 +61,10 @@ ColumnLayout {
     }
 
     function captureSet(capture, what) {
-        block.call("capture-set", { bookmark: block.bookmarkId, id: capture, what: what }, problem => {
-            block.problem = problem
+        const id = block.bookmarkId
+        block.call("capture-set", { bookmark: id, id: capture, what: what }, problem => {
+            if (id === block.bookmarkId)
+                block.problem = problem
             block.changed()
         })
     }

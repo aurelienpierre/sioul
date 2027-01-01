@@ -680,10 +680,11 @@ Item {
                 DateField {
                     id: serviceFrom
 
+                    objectName: "invoicePeriodFrom"
                     theme: editor.theme
                     sioul: editor.sioul
                     width: 170
-                    date: editor.view ? editor.view.period_from : ""
+                    given: [editor.view ? editor.view.period_from : ""]
                     onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date < serviceFrom.date ? serviceFrom.date : serviceTo.date })
                 }
                 Label {
@@ -698,7 +699,7 @@ Item {
                     theme: editor.theme
                     sioul: editor.sioul
                     width: 170
-                    date: editor.view ? editor.view.period_to : ""
+                    given: [editor.view ? editor.view.period_to : ""]
                     onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date })
                 }
             }

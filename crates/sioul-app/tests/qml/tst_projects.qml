@@ -973,6 +973,67 @@ Item {
             mailMock.keeps = false
         }
 
+        function blockOf(id, word) {
+            return { id: id, on: true, lists: { subject: [word] }, sentence: "", rule: Object.assign({}, tieRule, { id: id }), route: false }
+        }
+        function written() {
+            return mailMock.calls.filter(c => c.what === "setProjectMail")
+        }
+        // A word typed in the second of three rules; `after`: the rules left by another device.
+        function typed_in_the_second(after) {
+            mailMock.card = Object.assign({}, mailMock.card, { blocks: [blockOf("a", "one"), blockOf("b", "two"), blockOf("c", "three")] })
+            const card = made()
+            const field = named(named(card, "projectMailBlock:1"), "projectMailField")
+            field.forceActiveFocus()
+            keyClick("x")
+            keyClick("y")
+            mailMock.card = Object.assign({}, mailMock.card, { blocks: after })
+            mailMock.rulesChanged()
+            wait(10)
+            return card
+        }
+        // A rule above removed elsewhere: the word goes on in its own rule.
+        function test_a_rule_removed_above_leaves_the_word_in_its_own() {
+            typed_in_the_second([blockOf("b", "two"), blockOf("c", "three")])
+            keyClick("z")
+            keyClick(Qt.Key_Return)
+            compare(written().map(c => c.id + " " + c.lists.subject.join()), ["b two,xyz"])
+        }
+        // Its own rule removed elsewhere: the word stays in sight, in a rule of its own.
+        function test_a_word_of_a_removed_rule_goes_into_none_other() {
+            const card = typed_in_the_second([blockOf("a", "one"), blockOf("c", "three")])
+            verify(all(card, i => i.objectName === "projectMailField" && i.visible && i.text === "xy").length === 1, "the word in sight")
+            keyClick(Qt.Key_Return)
+            compare(written().map(c => c.id + " " + c.lists.subject.join()), [" xy"])
+        }
+        // A word refused stays in its field.
+        function test_a_refused_word_stays() {
+            const card = made()
+            const field = named(named(card, "projectMailBlock:0"), "projectMailField")
+            mailMock.answer = { id: "", error: "rules-face-out-of-shape" }
+            field.forceActiveFocus()
+            keyClick("x")
+            keyClick(Qt.Key_Return)
+            compare(field.text, "x")
+        }
+        // A new block's rule made at its first word: the same row goes on, the keyboard in it.
+        function test_a_new_block_keeps_the_keyboard_once_its_rule_is_made() {
+            mailMock.card = Object.assign({}, mailMock.card, { blocks: [blockOf("a", "one")] })
+            const card = made()
+            card.adding = true
+            const field = named(named(card, "projectMailBlock:1"), "projectMailField")
+            field.forceActiveFocus()
+            keyClick("x")
+            mailMock.answer = { id: "n", error: "" }
+            mailMock.card = Object.assign({}, mailMock.card, { blocks: [blockOf("a", "one"), blockOf("n", "x")] })
+            keyClick(Qt.Key_Return)
+            wait(10)
+            verify(field.activeFocus)
+            keyClick("y")
+            keyClick(Qt.Key_Return)
+            compare(written().map(c => c.id), ["", "n"])
+        }
+
         // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
         function test_typing_keeps_every_field() {
             const card = made()

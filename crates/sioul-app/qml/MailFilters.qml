@@ -31,6 +31,13 @@ ColumnLayout {
     property string narrowed: ""
     // The filter open in the editor, by its place in the list; -1 for none.
     property int editing: -1
+    // Its row, known by its key: the row and its editor stay as the list is read again.
+    property int openKey: -1
+    onEditingChanged: filters.openRow()
+    function openRow(): void {
+        const row = filters.editing >= 0 ? filterRows.keeper.standing[filters.editing] : undefined
+        filters.openKey = row === undefined ? -1 : row.key
+    }
     // That filter as the editor changes it, saved at each change.
     property var draft: null
     // Its sentence and what keeps it from running, said as it changes.
@@ -55,9 +62,49 @@ ColumnLayout {
     // Filters put back by the Undo of their move into rules: kept filters until « Make them rules ».
     readonly property bool kept: !filters.folded && filters.shown.filters.some(f => f.stays === true)
 
-    // The list read again; a filter a search just made (`open`), opened in the editor.
+    // What is typed in the editor is its own filter's, before another one is opened, or none.
+    readonly property TypingEnds typing: TypingEnds {
+        of: filters
+        home: filters.editorItem
+    }
+
+    // The place of a filter in `list`, by what it is, its switch aside: at `near` when it is
+    // still there, else where it went; -1 for gone.
+    function placeOf(list, filter, near) {
+        const said = f => JSON.stringify([f.name, f.accounts, f.any, f.stop, f.conditions.map(c => [c.field, c.test, c.value || "", c.until || ""]), f.actions.map(a => [a.do, a.name || ""])])
+        const wanted = said(filter)
+        return near >= 0 && near < list.length && said(list[near]) === wanted ? near : list.findIndex(f => said(f) === wanted)
+    }
+
+    // The list read again; a filter a search just made (`open`), opened in the editor. The filter open
+    // stays the one it was, wherever another device's change put it; changed there, it is read anew;
+    // gone, its editor closes.
     function read() {
-        filters.shown = JSON.parse(filters.sioul.mailFilters() || "null") || filters.shown
+        let read = JSON.parse(filters.sioul.mailFilters() || "null") || filters.shown
+        if (filters.editing >= 0 && read.open !== undefined && read.open >= 0) {
+            filters.typing.end()
+            read = Object.assign(JSON.parse(filters.sioul.mailFilters() || "null") || read, { open: read.open, note: read.note })
+            filters.editing = -1
+        }
+        const before = filters.shown.filters
+        const was = filters.editing
+        if (was >= 0 && filters.draft !== null) {
+            let at = filters.placeOf(read.filters, filters.draft, was)
+            const changed = at < 0 && read.filters.length === before.length && [was - 1, was + 1].every(i => i < 0 || i >= before.length || filters.placeOf(read.filters, before[i], i) === i)
+            if (changed)
+                at = was
+            if (at < 0) {
+                filters.editing = -1
+                filters.draft = null
+            }
+            filters.shown = read
+            if (changed)
+                filters.draft = filters.copy(read.filters[was])
+            filters.editing = at
+            filters.openRow()
+        } else {
+            filters.shown = read
+        }
         if (filters.shown.open !== undefined && filters.shown.open >= 0 && filters.shown.open < filters.shown.filters.length) {
             filters.narrowed = ""
             filters.editing = -1
@@ -132,14 +179,21 @@ ColumnLayout {
         filters.draftSaid = said.said || ""
         filters.draftProblem = said.problem || ""
         filters.draftOnly = said.only || ""
+        Object.assign(filters.draft, { said: filters.draftSaid, problem: filters.draftProblem, only: filters.draftOnly })
+        filterRows.keeper.keep()
         filters.found = null
         if (rebuilt)
             filters.draft = filters.copy(filters.draft)
     }
 
     function open(index) {
+        const wanted = filters.shown.filters[index]
         if (filters.editing >= 0)
             filters.close()
+        // Read again meanwhile: the filter asked, wherever it is now.
+        index = filters.placeOf(filters.shown.filters, wanted, index)
+        if (index < 0)
+            return
         filters.editing = index
         filters.draft = filters.copy(filters.shown.filters[index])
         filters.draftSaid = filters.draft.said
@@ -149,6 +203,7 @@ ColumnLayout {
     }
 
     function close() {
+        filters.typing.end()
         filters.editing = -1
         filters.draft = null
         filters.found = null
@@ -166,6 +221,7 @@ ColumnLayout {
     }
 
     function remove(index) {
+        filters.typing.end()
         const list = filters.copy(filters.shown.filters)
         filters.deleted = { filter: list[index], at: index }
         list.splice(index, 1)
@@ -199,14 +255,19 @@ ColumnLayout {
 
     // Asked earlier or later: in the place of the filter above or below it, as shown.
     function move(index, by) {
+        const wanted = filters.shown.filters[index]
+        if (filters.editing === index) {
+            filters.close()
+        } else if (filters.editing >= 0) {
+            filters.close()
+            index = filters.placeOf(filters.shown.filters, wanted, index)
+        }
         const list = filters.copy(filters.shown.filters)
         const to = filters.neighbour(index, by)
-        if (to < 0)
+        if (index < 0 || to < 0)
             return
         const one = list.splice(index, 1)[0]
         list.splice(to, 0, one)
-        if (filters.editing >= 0)
-            filters.close()
         filters.write(list, true)
     }
 
@@ -393,15 +454,19 @@ ColumnLayout {
     }
 
     // The list: each filter in words, its switch, its place.
-    Repeater {
-        model: filters.shown.filters
+    KeptRows {
+        id: filterRows
+
+        // Rows with no name: the one open is found again by what it holds (`read`), its editor's words ended before.
+        list: filters.shown.filters
 
         delegate: ColumnLayout {
             id: row
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: filterRows.entry(row.rowKey)
             required property int index
-            readonly property bool open: filters.editing === row.index
+            readonly property bool open: filters.editing >= 0 && filters.openKey === row.rowKey
 
             visible: filters.shownHere(row.modelData)
             Layout.fillWidth: true
@@ -712,6 +777,7 @@ ColumnLayout {
                 KeptRows {
                     id: conditionRows
 
+                    // Rows with no name: the editor's own draft, which nothing else changes.
                     list: filters.draft.conditions
 
                     // A condition: what it reads and how it compares, × when there are
@@ -802,7 +868,7 @@ ColumnLayout {
                                 theme: filters.theme
                                 sioul: filters.sioul
                                 locale: filters.locale
-                                given: condition.modelData.value || ""
+                                given: [condition.modelData.value || ""]
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
                                     if (date.length === 10)
@@ -821,7 +887,7 @@ ColumnLayout {
                                 theme: filters.theme
                                 sioul: filters.sioul
                                 locale: filters.locale
-                                given: condition.modelData.until || ""
+                                given: [condition.modelData.until || ""]
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
                                     if (date.length === 10)
@@ -894,6 +960,7 @@ ColumnLayout {
                 KeptRows {
                     id: actionRows
 
+                    // Rows with no name: the editor's own draft, which nothing else changes.
                     list: filters.draft.actions
 
                     // An action and what it names (a folder, a keyword), × when there are

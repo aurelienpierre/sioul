@@ -172,6 +172,16 @@ Panel {
     // « Lier à… » pressed on a thing being made.
     signal linkAsked
 
+    // Words typed in the card and its open pop-ups end, while it still shows their thing
+    // (TypingEnds.qml): called by CardHost.qml before any card shows another one or closes, and by a
+    // card that goes to another thing by itself.
+    readonly property TypingEnds typingEnds: TypingEnds {
+        of: frame
+    }
+    function endTyping(): void {
+        frame.typingEnds.end()
+    }
+
     // What is being typed in the title, kept: the card goes elsewhere.
     function endTitle() {
         if (!frame.titleEditing)

@@ -905,7 +905,7 @@ Item {
                                 theme: page.theme
                                 sioul: page.sioul
                                 pickLabel: page.sioul.text("things-" + end.modelData)
-                                date: page.criteria[end.modelData]
+                                given: [page.criteria[end.modelData]]
                                 onEdited: {
                                     if (date.length === 10 && date.indexOf("_") < 0)
                                         page.ask({ [end.modelData]: date })

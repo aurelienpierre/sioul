@@ -124,6 +124,16 @@ Item {
             compare(switches[0].text, "bookmarks-capture-signed:Town hall")
         }
 
+        // An answer that comes once the card shows another bookmark says nothing there.
+        function test_an_answer_is_its_own_bookmark_s() {
+            const block = createTemporaryObject(blockComponent, root, { record: root.web })
+            block.captureSet("c1", "remove")
+            const ticket = mock.tickets
+            block.bookmarkId = "b2"
+            mock.bookmarksAnswered(ticket, "not removed")
+            compare(block.problem, "")
+        }
+
         // The capture bar's « Lire »: the capture asked is read once its card's record holds it.
         function test_a_capture_asked_is_read_as_the_card_opens() {
             const block = createTemporaryObject(blockComponent, root, { asked: "c1" })

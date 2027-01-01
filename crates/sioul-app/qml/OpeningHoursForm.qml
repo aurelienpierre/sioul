@@ -428,6 +428,7 @@ SafeDialog {
                 KeptRows {
                     id: closureRows
 
+                    // Rows with no name: the form's own list, which nothing else changes.
                     list: form.closed
 
                     // One closure: its first and last day, wrapped on a narrow screen, and the press that takes it off.
@@ -455,7 +456,7 @@ SafeDialog {
                             theme: form.theme
                             sioul: form.sioul
                             locale: form.dateLocale
-                            given: closure.modelData.from
+                            given: [closure.modelData.from]
                             pickLabel: form.sioul.text("hours-form-away-first")
                             onEdited: form.changeClosed(closure.index, { from: date })
                         }
@@ -471,7 +472,7 @@ SafeDialog {
                             theme: form.theme
                             sioul: form.sioul
                             locale: form.dateLocale
-                            given: closure.modelData.to
+                            given: [closure.modelData.to]
                             pickLabel: form.sioul.text("hours-form-away-last")
                             onEdited: form.changeClosed(closure.index, { to: date })
                         }

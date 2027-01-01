@@ -276,7 +276,7 @@ ScrollView {
                         theme: column.theme
                         sioul: column.sioul
                         locale: Qt.locale(column.sioul.text("qt-locale"))
-                        date: row.value
+                        given: [row.value]
                         pickLabel: row.fieldInfo ? row.fieldInfo.label : ""
                         onEdited: column.setValue(row.index, "value", date, false)
                     }
@@ -324,7 +324,7 @@ ScrollView {
                         theme: column.theme
                         sioul: column.sioul
                         locale: Qt.locale(column.sioul.text("qt-locale"))
-                        date: row.until
+                        given: [row.until]
                         pickLabel: row.fieldInfo ? row.fieldInfo.label : ""
                         onEdited: column.setValue(row.index, "until", date, false)
                     }

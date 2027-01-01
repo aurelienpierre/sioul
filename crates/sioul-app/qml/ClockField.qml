@@ -55,6 +55,19 @@ TextField {
     // where its short time has a period. The field itself stays on "14:30".
     property var timeLocale: field.sioul ? Qt.locale(field.sioul.text("qt-locale")) : Qt.locale()
 
+    // The time its form holds, in a list of one, and whose it is, where the form keeps what is typed
+    // once the field is left: shown each time the form is read again, never over what is being typed
+    // (WordsKept.qml).
+    property alias given: kept.given
+    property alias whose: kept.whose
+    readonly property WordsKept kept: WordsKept {
+        id: kept
+
+        entry: field
+    }
+    onTextEdited: kept.typed()
+    onEditingFinished: kept.ended()
+
     // What the text reads as, half typed or not ("14:30"); "" while it reads as no time.
     readonly property string clock: field.readClock(field.text)
     // Its hour and minute, -1 while it reads as no time.
@@ -290,6 +303,7 @@ TextField {
         }
         if (field.settle())
             field.editingFinished()
+        kept.ended()
         if (!field.sheet)
             field.closePanel()
     }

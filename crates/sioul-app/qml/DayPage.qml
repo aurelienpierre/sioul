@@ -69,8 +69,13 @@ Item {
     readonly property bool passedOffered: page.shown !== null && page.shown.today && (page.passed !== "" || (page.shown.before || []).length > 0 || (page.shown.placed || []).some(p => (p.asked || "") !== ""))
     // What the two buttons would make of the words typed: {words, task, event}.
     property var offer: null
-    // The line being changed in place: its date and its line in the file; "" none.
+    // The line being changed in place, by what it was (`nameOf`): never by its place, where another
+    // device's line above would put its own; "" none.
     property string changing: ""
+    // What is typed in it; null while nothing is.
+    property var typedChange: null
+    // Words sent to be written, by their token: in sight again when they are refused.
+    property var sent: ({})
     // A write waits for the folder to be said: {action, at, was, words, date}.
     property var held: null
     // The folder said at the first line, sent with every ask and write until the settings hold it (review 28 R28-14).
@@ -101,10 +106,18 @@ Item {
         const out = []
         if (!page.shown)
             return out
+        // Of two lines written the same on a day, which one (`nth`).
+        const seen = {}
+        const named = line => {
+            const name = line.date + "\n" + line.was
+            seen[name] = (seen[name] || 0) + 1
+            line.nth = seen[name]
+            return line
+        }
         for (const earlier of page.shown.earlier || []) {
             out.push({ type: "head", title: earlier.title, date: earlier.date })
             for (const line of earlier.lines)
-                out.push(Object.assign({ type: "line", date: earlier.date }, line))
+                out.push(named(Object.assign({ type: "line", date: earlier.date }, line)))
         }
         out.push({ type: "head", title: page.shown.title, date: page.shown.date, shown: true })
         const timed = []
@@ -122,7 +135,7 @@ Item {
         }
         for (const line of only ? [] : page.shown.lines || [])
             if (line.hour > 0)
-                timed.push(Object.assign({ type: "line", date: page.shown.date, rank: 1, time: line.hour }, line))
+                timed.push(named(Object.assign({ type: "line", date: page.shown.date, rank: 1, time: line.hour }, line)))
         // By rank then time; the order read kept within (an index breaks ties: a sort need not be stable).
         timed.forEach((row, i) => row.index = i)
         timed.sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.time - b.time : 0) || a.index - b.index)
@@ -130,7 +143,7 @@ Item {
             out.push(row)
         for (const line of only ? [] : page.shown.lines || [])
             if (!(line.hour > 0))
-                out.push(Object.assign({ type: "line", date: page.shown.date }, line))
+                out.push(named(Object.assign({ type: "line", date: page.shown.date }, line)))
         const before = hidden ? [] : page.shown.before || []
         if (before.length > 0)
             out.push({ type: "head", title: page.sioul.text("day-from-before"), date: "before" })
@@ -155,6 +168,42 @@ Item {
                 return i
         }
         return head
+    }
+
+    // What a written line is known by: its day, its words as written, and which of those written the same.
+    function nameOf(line) {
+        return [line.date, line.was, line.nth].join("\n")
+    }
+    // The line being changed is shown no more (another device changed it or took it out): what was
+    // typed goes in the field below, in sight, and is written nowhere by itself.
+    onRowsChanged: {
+        if (page.changing === "" || page.rows.some(row => row.type === "line" && page.nameOf(row) === page.changing))
+            return
+        const typed = page.typedChange
+        page.leaveChange()
+        if (typed !== null && typed.trim() !== "") {
+            page.keepInSight(typed)
+            page.sioul.status = page.sioul.text("day-line-gone")
+        }
+    }
+    function leaveChange(): void {
+        page.changing = ""
+        page.typedChange = null
+    }
+    // Words not written, in the field below after what is typed there.
+    function keepInSight(words: string): void {
+        field.text = (field.text.trim() === "" ? "" : field.text.trim() + " ") + words
+        if (page.visible && page.pageShown)
+            field.forceActiveFocus()
+    }
+    // What is typed in the line being changed, written on it; nothing when nothing changed.
+    function endChange(): void {
+        Qt.inputMethod.commit()
+        const line = page.rows.find(row => row.type === "line" && page.nameOf(row) === page.changing)
+        const words = (page.typedChange || "").trim()
+        page.leaveChange()
+        if (line && words !== "" && words !== line.words)
+            page.write("change", line, words)
     }
 
     // What the page asks of Sioul: the day, the earlier days, the folder told. One place
@@ -201,9 +250,9 @@ Item {
 
     // Another day: ◂ ▸ and « Aller à un jour… ».
     function show(date) {
+        page.endChange()
         page.date = date === page.today ? "" : date
         page.earlier = 7
-        page.changing = ""
         page.load()
         if (page.hoursShown && page.agendaDay)
             page.agendaDay.showDay(page.day)
@@ -229,6 +278,8 @@ Item {
 
     function send(order, folder) {
         page.written += 1
+        if (["add", "change", "task", "event"].indexOf(order.action) >= 0 && (order.action === "change" || order.at === -1))
+            page.sent[String(page.written)] = order.words
         page.sioul.dayWrite(JSON.stringify(Object.assign({ token: String(page.written), folder: folder || page.toldFolder }, order)))
     }
 
@@ -347,8 +398,15 @@ Item {
         function onAnswered(key, answer) {
             if (key === "day-page " + page.asked())
                 page.take(answer)
-            else if (key.startsWith("day-written "))
+            else if (key.startsWith("day-written ")) {
+                const token = key.slice("day-written ".length)
+                const words = page.sent[token]
+                delete page.sent[token]
+                // Refused: why is said already (daypage.rs).
+                if (words !== undefined && (JSON.parse(answer || "{}").problem || "") !== "")
+                    page.keepInSight(words)
                 page.load()
+            }
             else if (key.startsWith("day-offer ") && field.text.trim() !== "") {
                 const offer = JSON.parse(answer || "{}")
                 if (offer.words === field.text.trim())
@@ -478,7 +536,8 @@ Item {
                 id: lines
 
                 list: page.rows
-                keyOf: row => [row.type, row.date || "", row.key || "", row.at === undefined ? "" : row.at].join("|")
+                view: list
+                keyOf: row => row.type === "line" ? page.nameOf(row) : [row.type, row.date || "", row.key || ""].join("|")
             }
             ListView {
                 id: list
@@ -658,7 +717,7 @@ Item {
 
                             objectName: "dayLine:" + rowLoader.modelData.date + ":" + rowLoader.modelData.at
                             readonly property var row: rowLoader.modelData
-                            readonly property bool editing: page.changing === lineItem.row.date + ":" + lineItem.row.at
+                            readonly property bool editing: page.changing !== "" && page.changing === page.nameOf(lineItem.row)
 
                             height: Math.max(44, implicitHeight)
                             onClicked: {
@@ -695,31 +754,35 @@ Item {
                                     font.strikeout: lineItem.row.struck || lineItem.row.done
                                     color: lineItem.row.struck ? page.theme.muted : page.theme.text
                                 }
-                                TextField {
+                                FormField {
                                     id: changeField
-
-                                    // Its words alone: the rest of the line read again leaves what is typed.
-                                    readonly property string words: lineItem.row.words || ""
 
                                     objectName: "dayChange"
                                     visible: lineItem.editing
                                     Layout.fillWidth: true
-                                    text: changeField.words
+                                    given: [lineItem.row.words || ""]
                                     onVisibleChanged: {
                                         if (visible)
                                             changeField.forceActiveFocus()
+                                        else
+                                            changeField.kept.giveUp()
                                     }
+                                    // Its row made again while it is changed (the list scrolled away and back).
+                                    Component.onCompleted: {
+                                        if (lineItem.editing && page.typedChange !== null)
+                                            changeField.text = page.typedChange
+                                    }
+                                    onTextEdited: page.typedChange = changeField.text
                                     onAccepted: {
-                                        page.changing = ""
-                                        if (changeField.text.trim() !== "" && changeField.text.trim() !== lineItem.row.words)
-                                            page.write("change", lineItem.row, changeField.text.trim())
+                                        page.typedChange = changeField.text
+                                        page.endChange()
                                     }
                                     // This Escape is the field's, before the card's or the page's beside it.
                                     Keys.onShortcutOverride: event => {
                                         if (event.key === Qt.Key_Escape)
                                             event.accepted = true
                                     }
-                                    Keys.onEscapePressed: page.changing = ""
+                                    Keys.onEscapePressed: page.leaveChange()
                                 }
                             }
                         }
@@ -836,7 +899,10 @@ Item {
             visible: lineMenu.plain
             height: visible ? implicitHeight : 0
             text: page.sioul.text("day-line-change")
-            onTriggered: page.changing = lineMenu.row.date + ":" + lineMenu.row.at
+            onTriggered: {
+                page.endChange()
+                page.changing = page.nameOf(lineMenu.row)
+            }
         }
         MenuItem {
             objectName: "dayRemove"

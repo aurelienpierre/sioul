@@ -115,7 +115,7 @@ ColumnLayout {
             theme: slot.theme
             sioul: slot.sioul
             locale: Qt.locale(slot.sioul.text("qt-locale"))
-            given: slot.value.length > 0 ? slot.value[0] : ""
+            given: [slot.value.length > 0 ? slot.value[0] : ""]
             Accessible.name: slot.name
             onEdited: {
                 if (slot.kind === "date")
@@ -136,7 +136,7 @@ ColumnLayout {
             theme: slot.theme
             sioul: slot.sioul
             locale: Qt.locale(slot.sioul.text("qt-locale"))
-            given: slot.until
+            given: [slot.until]
             Accessible.name: slot.sioul.textWith("rules-value-until", "name", slot.name)
             onEdited: {
                 if (slot.kind === "date" && slot.between)

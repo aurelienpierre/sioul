@@ -112,11 +112,6 @@ CardFrame {
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
-    // Where the caret goes when the card ends words typed (`leave`): an item of no size, outside
-    // the card's columns; the card itself is a focus scope, which would hand the caret back.
-    readonly property Item caretAway: Item {
-        parent: card
-    }
     // The fields the thing keeps as they are (a bank's line's amount and day, card-unity step
     // 11), and why: their pills open no editor, a press says why in the status line.
     readonly property var fixed: card.there && card.thing.record && Array.isArray(card.thing.record.fixed) ? card.thing.record.fixed : []
@@ -923,29 +918,14 @@ CardFrame {
     function leave() {
         // Words typed in a line, a place or an identifier end first, while the card still shows
         // their thing: written, or refused and said, as « Ajouter » ends them by taking the caret
-        // (review 75 R75-N2: the card shown for another thing dropped them unsaid). A word a
-        // phone's keyboard still composes (underlined, not yet in the line, nothing typed said)
-        // is committed first, so it counts as typed (review 76 R76-2).
-        Qt.inputMethod.commit()
-        // A field of a block typed in (a lot's batch or order in a supply's block) ends too, so
-        // that its `editingFinished` writes it to this thing before the next one shows (review
-        // 85 R85-2): the old supply card's rule, for every block.
-        if (card.typing !== null || card.focusInside())
-            card.caretAway.forceActiveFocus()
+        // (review 75 R75-N2: the card shown for another thing dropped them unsaid), a field of a
+        // block too (a lot's batch in a supply's).
+        card.endTyping()
+        if (card.typing !== null)
+            card.typingEnds.away.forceActiveFocus()
         card.endTitle()
         if (card.making && (card.typedTitle.trim() !== "" || card.standInHeld))
             card.makeNow(true)
-    }
-
-    // Whether the window's keyboard focus is in the card, its blocks included.
-    function focusInside(): bool {
-        let item = card.Window.activeFocusItem
-        while (item !== null && item !== undefined) {
-            if (item === card)
-                return true
-            item = item.parent
-        }
-        return false
     }
 
     function stepBack() {
@@ -1567,6 +1547,8 @@ CardFrame {
     function signatureLeft() {
         card.scanTicket = 0
         card.signatureSpot = null
+        // A file being chosen for the earlier thing too.
+        card.fileSpot = null
     }
 
     function signatureMade(answer) {
@@ -1582,7 +1564,7 @@ CardFrame {
     function drawSignature(spot) {
         card.signatureSpot = spot
         if (card.signaturePadMade === null)
-            card.signaturePadMade = signaturePadForm.createObject(card)
+            card.data.push(card.signaturePadMade = signaturePadForm.createObject(card))
         card.signaturePadMade.begin()
     }
 
@@ -1629,7 +1611,7 @@ CardFrame {
     property var tiePickerMade: null
     function tiePicker() {
         if (card.tiePickerMade === null)
-            card.tiePickerMade = tiePickerForm.createObject(card)
+            card.data.push(card.tiePickerMade = tiePickerForm.createObject(card))
         return card.tiePickerMade
     }
 
@@ -1947,6 +1929,7 @@ CardFrame {
             pickLabel: editor.spot ? editor.spot.word : ""
             yearless: editor.noYear
             // A day without its year shown only while the year is left out.
+            // A day bound again: `showDay`, each time the editor opens and the day held changes.
             date: editor.dayHeld
             onEdited: {
                 if (dayField.date === "" || /^\d{4}-\d{2}-\d{2}$/.test(dayField.date) || (dayField.yearless && /^--\d{2}-\d{2}$/.test(dayField.date)))

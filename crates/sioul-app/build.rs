@@ -461,6 +461,8 @@ fn main() {
         "qml/FormField.qml",
         "qml/FormArea.qml",
         "qml/WordsKept.qml",
+        // The typing ended before another thing is shown in the same place.
+        "qml/TypingEnds.qml",
         "qml/TitleBar.qml",
         "qml/WindowEdges.qml",
         // One tab component for every view switcher; a page's column; a heading and a frame; a list's place.

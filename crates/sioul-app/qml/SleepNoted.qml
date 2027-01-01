@@ -371,7 +371,8 @@ SafePopup {
                     theme: view.theme
                     sioul: view.sioul
                     inputMask: "99:99"
-                    text: view.editing ? view.editing.down : ""
+                    given: [view.editing ? view.editing.down : ""]
+                    whose: view.editing ? view.editing.id : ""
                     onEditingFinished: if (view.editing && clock !== view.editing.down) view.act({ act: "change", id: view.editing.id, field: "down", value: clock })
                 }
                 Label {
@@ -384,7 +385,8 @@ SafePopup {
                     sioul: view.sioul
                     end: true
                     inputMask: "99:99"
-                    text: view.editing ? view.editing.up : ""
+                    given: [view.editing ? view.editing.up : ""]
+                    whose: view.editing ? view.editing.id : ""
                     onEditingFinished: if (view.editing && clock !== view.editing.up) view.act({ act: "change", id: view.editing.id, field: "up", value: clock })
                 }
             }

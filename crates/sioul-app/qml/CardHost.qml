@@ -39,8 +39,8 @@ Item {
     readonly property string kind: host.open ? host.ref.card : ""
     // The guide's section about the card open (docs/manual.md): on a phone, the window's bar's « ? ».
     readonly property string manual: {
-        const place = { task: taskLoader, event: eventLoader, need: needLoader, dated: datedLoader, dose: doseLoader, thing: thingLoader, call: callLoader, text: textLoader }[host.kind]
-        return place && place.item && place.item.manual ? place.item.manual : ""
+        const card = host.shownCard()
+        return card !== null && card.manual ? card.manual : ""
     }
     // As wide as the card reads, one width for every kind (card-unity, the real profile's review of
     // 24 December 2026: 572 points for a task, 519 for an event or a paper): about seventy
@@ -342,10 +342,21 @@ Item {
     // Back (main.qml, `openMail`): the card shown again; gone at the next turn.
     property var leftRef: null
 
+    // The card shown, null for none (or not made yet).
+    function shownCard() {
+        const place = { task: taskLoader, event: eventLoader, need: needLoader, dated: datedLoader, dose: doseLoader, thing: thingLoader, call: callLoader, text: textLoader }[host.kind]
+        return place && place.item ? place.item : null
+    }
+
     // The task's card left (another card, another task, Back, closed): a new
     // task's form with a title typed makes the task first; a task's field being
     // typed in is saved first.
     function leaveTask() {
+        // First, for every kind: what is typed and what is open over the card, while it still shows
+        // its thing (TypingEnds.qml).
+        const shown = host.shownCard()
+        if (shown !== null && typeof shown.endTyping === "function")
+            shown.endTyping()
         // An appointment's title or notes being written: saved first, for the event shown.
         if (host.ref !== null && host.ref.card === "event" && host.eventCard)
             host.eventCard.leave()
@@ -357,7 +368,7 @@ Item {
         if (host.ref.making)
             host.taskPanel.leave()
         else
-            host.taskPanel.commit()
+            host.taskPanel.leaveTask()
     }
 
     // A new task's full form, its title first; from `source` (a card's Add ▾ ▸ A task), its tie given.

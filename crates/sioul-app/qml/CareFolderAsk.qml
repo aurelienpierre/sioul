@@ -26,6 +26,8 @@ SafeDialog {
     required property var sioul
     // The window's colours, sizes and fonts (Theme.qml).
     required property var theme
+    // It keeps the key of what it was opened for: TypingEnds.qml leaves it open.
+    readonly property bool keepsItsThing: true
     // The invoice that was printed, printed again once the answer is written.
     property string number: ""
     // The answer sent to the settings' writer, until it says it is written; null: none waits.

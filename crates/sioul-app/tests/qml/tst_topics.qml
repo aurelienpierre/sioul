@@ -309,6 +309,31 @@ Item {
                 inside(row)
         }
 
+        // A group's name half typed as the groups are looked for again: it follows its group to its
+        // new place; its group gone, the words go to the field of a new topic.
+        function test_a_name_typed_is_its_own_group_s() {
+            const page = createTemporaryObject(settingsComponent, root)
+            mock.findTopicGroups()
+            const found = JSON.parse(mock.topicGroups)
+            tryVerify(() => named(page, "topicGroupName:0") !== null)
+            waitForItemPolished(page)
+            mouseClick(named(page, "topicGroupName:0"))
+            keyClick(Qt.Key_A, Qt.ControlModifier)
+            keyClick(Qt.Key_W)
+            keyClick(Qt.Key_X)
+            const another = { size: 60, senders: 4, names: ["Club Exemple"], subjects: ["Le programme"], proposed: "Club", proposed_by: "sites" }
+            mock.topicGroups = JSON.stringify({ state: "done", groups: [another].concat(found.groups), senders: found.senders })
+            tryVerify(() => named(page, "topicGroupField:1") !== null && named(page, "topicGroupField:1").visible)
+            verify(!named(page, "topicGroupField:0").visible, "the one that came is not being named")
+            compare(named(page, "topicGroupField:1").text, "wx")
+            keyClick(Qt.Key_Y)
+            compare(named(page, "topicGroupField:1").text, "wxy")
+            mock.topicGroups = JSON.stringify({ state: "done", groups: [another], senders: found.senders })
+            tryCompare(named(page, "topicAddName"), "text", "wxy")
+            verify(!named(page, "topicGroupField:0").visible)
+            verify(mock.asked.every(a => a[0] !== "name"))
+        }
+
         // The groups are looked for where the mail is read whole: a computer or a
         // tablet, never a phone; by what the device is, never its system.
         function test_the_groups_are_looked_for_on_a_tablet_never_a_phone() {

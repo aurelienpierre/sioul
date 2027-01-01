@@ -34,6 +34,8 @@ Item {
         function focusStop(done, note, did) { mock.calls.push("stop:" + done + ":" + note + ":" + did); return "" }
         function setStopped(text) { return "" }
         function focusBackground(uid, minutes, at, line) { mock.calls.push("background:" + uid + ":" + minutes + ":" + at + ":" + line); return "" }
+        function leaveRound(task, start, note, did) { mock.calls.push("left:" + task + ":" + start + ":" + note + ":" + did) }
+        property string focusSession: "some"
         function focusBack(uid) { mock.calls.push("back:" + uid); return "" }
         function focusMeanwhile(minutes) { mock.calls.push("meanwhile:" + minutes); return JSON.stringify([{ uid: "bin", title: "Empty the bin", line: "Empty the bin, 3 min" }]) }
     }
@@ -41,8 +43,21 @@ Item {
         id: theme
     }
 
+    readonly property var looks: theme
     readonly property real now: Date.now() / 1000
     readonly property var line: ({ task: "sioul", title: "Sioul", line: "In the background: Sioul, back in 11 min", asks: false, back_at: root.now + 11 * 60 })
+
+    // A panel that goes once nothing runs, as main.qml's does.
+    Component {
+        id: goingComponent
+
+        App.FocusPanel {
+            width: root.width
+            sioul: mock
+            theme: root.looks
+            inside: true
+        }
+    }
 
     App.FocusPanel {
         id: panel
@@ -114,6 +129,57 @@ Item {
             compare(mock.calls, ["stop:true::the left shoe"])
             compare(did.text, "", "cleared once said")
             panel.stopping = false
+        }
+
+        function onTask(task, start) {
+            return { task: task, title: task, start: start, planned: 15, paused_at: null, paused: 0, stopped: "", background: [] }
+        }
+        // Another task started while Stop's two lines are being typed (its own card, another
+        // device): they go to the round they were typed for, and nothing of them stays.
+        function test_words_at_the_stop_go_to_their_own_round() {
+            panel.session = onTask("shoes", 100)
+            waitForRendering(panel)
+            panel.stopping = true
+            named(panel, "focusRoundDid")[0].text = "the left shoe"
+            named(panel, "focusBreadcrumb")[0].text = "the right one"
+            // Read again, the same round: nothing changes.
+            panel.session = Object.assign(onTask("shoes", 100), { paused: 5 })
+            verify(panel.stopping)
+            compare(mock.calls, [])
+            panel.session = onTask("bin", 200)
+            compare(mock.calls, ["left:shoes:100:the right one:the left shoe"])
+            verify(!panel.stopping, "the form is the former one's")
+            panel.stopping = true
+            panel.stop(false)
+            compare(mock.calls.slice(1), ["stop:false::"])
+        }
+        // The same for the line of « En fond » and for that of the pause to move.
+        function test_the_other_lines_go_to_their_own_round() {
+            panel.session = onTask("shoes", 100)
+            waitForRendering(panel)
+            panel.choosing = true
+            tryVerify(() => named(panel, "backAt").length === 1)
+            named(panel, "backLine")[0].text = "the laces"
+            panel.session = onTask("bin", 200)
+            compare(mock.calls, ["left:shoes:100:the laces:"])
+            verify(!panel.choosing)
+            mock.calls = []
+            panel.moving = true
+            panel.takeBreak()
+            named(panel, "focusStoppedLine")[0].text = "the lid"
+            panel.session = onTask("shoes", 300)
+            verify(mock.calls.indexOf("left:bin:200:the lid:") >= 0, mock.calls.join())
+        }
+        // Stopped on another device: the panel goes, its words written first.
+        function test_words_are_kept_as_the_panel_goes() {
+            const going = createTemporaryObject(goingComponent, root)
+            going.session = onTask("shoes", 100)
+            going.stopping = true
+            named(going, "focusBreadcrumb")[0].text = "the right one"
+            mock.focusSession = ""
+            going.destroy()
+            tryCompare(mock, "calls", ["left:shoes:100:the right one:"])
+            mock.focusSession = "some"
         }
 
         function test_one_line_per_task_in_the_background_a_touch_takes_it_back() {

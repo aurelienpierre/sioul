@@ -393,7 +393,7 @@ ColumnLayout {
                 objectName: "countFrom"
                 theme: count.theme
                 sioul: count.sioul
-                date: count.question.from
+                given: [count.question.from]
                 pickLabel: count.sioul.text("clients-count-from")
                 onEdited: count.change({ from: fromField.date })
             }
@@ -411,7 +411,7 @@ ColumnLayout {
                 objectName: "countTo"
                 theme: count.theme
                 sioul: count.sioul
-                date: count.question.to
+                given: [count.question.to]
                 pickLabel: count.sioul.text("clients-count-to")
                 onEdited: count.change({ to: toField.date })
             }

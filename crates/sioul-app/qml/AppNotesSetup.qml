@@ -391,6 +391,7 @@ ColumnLayout {
         id: appRows
 
         list: setup.listsPart ? setup.shown.apps : []
+        keyOf: app => app.package
 
         delegate: ColumnLayout {
             id: app
@@ -449,6 +450,7 @@ ColumnLayout {
         id: conversationRows
 
         list: setup.listsPart ? setup.shown.conversations : []
+        keyOf: setting => setting.key
 
         delegate: ColumnLayout {
             id: talk
@@ -498,6 +500,7 @@ ColumnLayout {
         id: siteRows
 
         list: setup.listsPart ? setup.shown.sites : []
+        keyOf: setting => setting.key
 
         delegate: SettingRow {
             required property int rowKey

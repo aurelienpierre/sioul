@@ -13,6 +13,9 @@ import QtQuick.Layouts
 SafeDialog {
     id: lineChange
 
+    // It keeps the key of its thing from its opening: it stays as the card under it goes on (TypingEnds.qml).
+    readonly property bool keepsItsThing: true
+
     required property var sioul
     required property var theme
     required property var window

@@ -159,6 +159,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Typing in a form on a phone** no longer closes the keyboard at each letter (the collections of bins, mail filters, rules, needs, supplies and others), words being typed stay when the form is read again, and every field and button of a card's row has the same height at every text size. Tried with stand-ins only.
 - **The supplies' inventory** is as wide as the window, each column straight under its name, with the lot number, the expiry and the area; Supplies filters by area on its three tabs ([Supplies](supplies.md#the-page)). Tried with stand-ins only.
 - **The columns you choose in the inventory** stay chosen: 0.7.1 showed its own again at once. Tried with stand-ins only.
+- **Words typed stay with what they were typed for**: in 0.7.1, words typed in what an event needs, or a place left open, could be saved into the next event opened. Tried with stand-ins only.
 
 ## Systems {#systems}
 

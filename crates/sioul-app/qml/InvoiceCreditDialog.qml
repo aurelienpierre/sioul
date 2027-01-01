@@ -17,6 +17,8 @@ SafeDialog {
 
     required property var sioul
     required property var theme
+    // It keeps the key of what it was opened for: TypingEnds.qml leaves it open.
+    readonly property bool keepsItsThing: true
     // The invoice, as its pane gives it ({number, title, lines: [{description, amount}]}).
     property var invoice: null
     // The places of the lines ticked; every one: the whole invoice cancelled.

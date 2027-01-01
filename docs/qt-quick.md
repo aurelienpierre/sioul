@@ -191,17 +191,50 @@ KeptRows {
 ```
 
 - **`RowKeeper`** does the same for a `ListView`: `model: lines.model`, and the row reads `lines.entry(rowKey)`.
-- **`keyOf`** says what an entry is known by, when it has an id or a name of its own that is not typed in its row (`keyOf: line => line.id`): an entry moved keeps its row. Without it an entry is known by its place, and one added or taken out leaves the others as they are.
+- **`RowKeeper` is told its `view`** (the `ListView`), to know which row is typed in; `KeptRows` is its own.
+- **`keyOf`** says what an entry is known by, when it has an id or a name of its own that is not typed in its row (`keyOf: line => line.id`): an entry moved keeps its row. Never its place (`(line, at) => at`, `line.at`): another device's line added above would give each row its neighbour's entry, and the words being typed would be saved over it.
+- **Without `keyOf`, an entry is known by what it holds**: one that stays the same keeps its row wherever it goes, those changed keep theirs in their order. The row typed in goes on with its own entry, the same or the one changed between the same two others, else with none.
+- **The entry typed in is gone** (another device took it out): its row goes, and `typedGone(words, entry)` gives the words typed, once the list stands. The owner keeps them in sight, in a field of a new line with a word of why, and never saves them over a neighbour.
+- **`whose`** says whose entries they are, where the same rows show one thing after another: another thing's entries never take the rows of the one before, however alike.
+- **Each list given reaches every row**, even equal to the last one: a box ticked and refused, which changes nothing in the list, shows again what the list holds.
 - **An entry is plain data**, as JSON holds it: no function, no object of QML.
 - **A count does as well** (`model: form.lines.length`, each row reading `form.lines[index]`) where rows are added and taken out at the end only, or never while one types.
 
-**The entry itself.** `FormField` (one line) and `FormArea` (several) are a `TextField` and a `TextArea` given the words their form holds: `given: [form.name]`, in a list of one. The words typed stay while they are typed, whatever the form reads again meanwhile; once the field is left, and its handler (`onEditingFinished`) has run, it shows what the form then holds: the words kept, or the earlier ones when they were refused. `field.kept.show()` puts the form's words back at once. Their rules are in `WordsKept.qml`. `DateField` and `TimeField` have the same `given`, for the day or the hour a form holds. A `text:` bound to the form's words with `onEditingFinished` is refused by the check below: the form read again (another device's change, the minute's tick) wrote over the words being typed and, on a phone, over the word being composed. A `text:` whose every letter goes to the form (`onTextEdited`) is right as it is: the form holds what was typed.
+**The entry itself.** `FormField` (one line) and `FormArea` (several) are a `TextField` and a `TextArea` given the words their form holds: `given: [form.name]`, in a list of one. The words typed stay while they are typed, whatever the form reads again meanwhile; once the field is left, and its handler (`onEditingFinished`) has run, it shows what the form then holds: the words kept, or the earlier ones when they were refused. `field.kept.show()` puts the form's words back at once. Their rules are in `WordsKept.qml`. `DateField`, `TimeField` and `ClockField` have the same `given`, for the day or the hour a form holds, in a list of one too: a choice refused gives a list that holds the same day, and the field shows it again. Where the same field shows one thing after another, `whose` names the thing ([words typed stay with their thing](#words-typed)). A `text:` bound to the form's words with `onEditingFinished` is refused by the check below: the form read again (another device's change, the minute's tick) wrote over the words being typed and, on a phone, over the word being composed. A `text:` whose every letter goes to the form (`onTextEdited`) is right as it is: the form holds what was typed.
 
 What every field has (its height, its padding, its frame, the 44 points of a touch screen, its name for a screen reader when it has none) is not there but in `StyleTextField` and `StyleTextArea`, which no page can forget ([the overrides](#basic-style-overrides)).
 
-**The check.** `tools/check-kept-rows.py` refuses a list of rows that holds an entry over a JavaScript list, and a field kept when left whose `text:` is bound. It accepts a count, a number, a list of constants, a `ListModel` and a `RowKeeper`'s model. A list it cannot know to be constant is said so on the line above `model:`: `// Rows that stay: why`.
+**The check.** `tools/check-kept-rows.py` refuses a list of rows that holds an entry over a JavaScript list, and a field kept when left whose `text:` is bound. It refuses too a `keyOf` made of a place, a `RowKeeper` without `view`, rows with neither `keyOf` nor `onTypedGone` (said above `list:` where nothing else changes the list: `// Rows with no name: why`), and a `date:` bound beside `onEdited` (`// A day bound again: where`). It accepts a count, a number, a list of constants, a `ListModel` and a `RowKeeper`'s model. A list it cannot know to be constant is said so on the line above `model:`: `// Rows that stay: why`.
 
 **The tests.** `formwalk.js` types in every field of a form, one letter at a time, chooses in every combo box and number box, and checks after each that the same item has the focus and holds the words: `FormWalk.typingLost(test, least, tops)`, where `least` is the number of fields the form must at least have. A form with rows gets a `test_typing_keeps_every_field` of its own.
+
+## Words typed stay with their thing {#words-typed}
+A field is saved as it loses the keyboard. A tap on a row, a link, a key, a notification or another device's change can put another thing in its card without the keyboard leaving the field: the words typed for the first were then saved into the second, or lost. So two guards, each enough where the other is forgotten:
+
+- **The typing ends first.** Whatever shows one thing after another in the same place (a card, a pane, a page, a form opened again) holds a `TypingEnds` and calls its `end()` before it changes its thing:
+
+```qml
+TypingEnds {
+    id: typing
+
+    of: pane
+}
+
+function open(other) {
+    typing.end()
+    pane.key = other
+}
+```
+
+  It commits the word a phone's keyboard composes, takes the keyboard out of `of`, so that each field saves what it holds into the thing still shown, and closes the pop-ups of `of`. `home` holds the item that takes the keyboard, where `of` is a layout. Every card has it already: `CardFrame.qml`'s `endTyping`, called by `CardHost.qml` for each of them.
+- **The words know whose they are.** `whose: card.id`, on a `FormField`, a `FormArea`, a `ClockField`, on rows, on a pop-up's own form: words still typed as `whose` changes are neither shown nor saved in the thing that came.
+
+- **A dialog that keeps the key of its own thing**, read as it opens, and saves to that key, says `property bool keepsItsThing: true`: it stays open over the change, its words with it.
+- **An answer that comes later** (a call to Rust, a server's) carries the key it was asked for, and says nothing once another thing is shown.
+- **A save refused** keeps its thing in place, or the words in the field, with why.
+- **A choice by its place in a list** (a combo box's index) is read in the list as the form opened, never in one read again since.
+
+The tests: `tst_typedwords.qml` (the cards: a tap that takes no focus, a key, a notification, another device's change), and each page's own.
 
 ## A list keeps its place
 **The rule.** When an item of a list is added, changed or deleted, here or on another device, the list does not move under the eye: the row at the top of its view stays where it was, to the pixel; when that row is the one deleted, the next one takes its place there, and the rows above it do not move. A list goes to its top only when the person changes what it lists (another filter, search, folder, day) or asks for it. A row the person has just made from the list comes into view by the smallest move, and only when it would be out of sight. At its very top, a list stays at its top, so that what comes first shows (as a browser keeps a page). While the person drags or flicks a list, nothing moves under the finger: new rows wait until the movement ends.

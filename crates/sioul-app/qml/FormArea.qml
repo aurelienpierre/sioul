@@ -13,6 +13,8 @@ TextArea {
 
     // The words its form holds, in a list of one (WordsKept.qml).
     property alias given: kept.given
+    // Whose words they are, where the field shows one thing after another (WordsKept.qml).
+    property alias whose: kept.whose
     readonly property WordsKept kept: WordsKept {
         id: kept
 
@@ -22,7 +24,7 @@ TextArea {
     // What `show` writes is no typing.
     onTextChanged: {
         if (field.activeFocus && !kept.showing)
-            kept.typing = true
+            kept.typed()
     }
     onEditingFinished: kept.ended()
     onActiveFocusChanged: {

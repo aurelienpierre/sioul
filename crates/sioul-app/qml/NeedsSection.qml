@@ -89,6 +89,7 @@ ColumnLayout {
     KeptRows {
         id: mealRows
 
+        // Rows with no name: an hour alone is typed in them, which goes with the meal taken out.
         list: section.shown.needs.meals_on ? section.shown.needs.meals : []
 
         delegate: BlockEditor {
@@ -132,6 +133,7 @@ ColumnLayout {
     KeptRows {
         id: napRows
 
+        // Rows with no name: an hour alone is typed in them, which goes with the nap taken out.
         list: section.shown.needs.naps_on ? section.shown.needs.naps : []
 
         delegate: BlockEditor {
@@ -406,7 +408,7 @@ ColumnLayout {
             theme: section.theme
             sioul: section.sioul
             inputMethodHints: Qt.ImhTime
-            text: timeField.value
+            given: [timeField.value]
             Accessible.name: timeField.label
             onEditingFinished: {
                 const time = section.clock(text)

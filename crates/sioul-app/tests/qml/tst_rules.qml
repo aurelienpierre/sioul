@@ -909,6 +909,27 @@ Item {
             verify(!form.opened)
         }
 
+        // The card opened on another rule while a value is typed: the other keeps its own value.
+        function test_a_value_typed_is_its_own_rule_s() {
+            tab.openRow(tab.shown.find(r => r.id === "r1"))
+            tryVerify(() => editor() !== null && editor().opened)
+            const form = editor()
+            const other = form.copy(form.draft)
+            other.id = "r9"
+            other.when.if[0].value = ["other.example"]
+            const field = find(find(form.contentItem, "ruleValue"), "ruleValueText")
+            field.forceActiveFocus()
+            keyClick(Qt.Key_End)
+            keySequence("x,y")
+            form.edit(other, false, null)
+            wait(50)
+            compare(form.draft.id, "r9")
+            compare(form.draft.when.if[0].value, ["other.example"])
+            compare(find(find(form.contentItem, "ruleValue"), "ruleValueText").text, "other.example")
+            form.save()
+            compare(calls("saveRule").pop().rule.when.if[0].value, ["other.example"])
+        }
+
         // What it did lately, in the row's card: Undo only where the rule wrote it, Not for this
         // one only where it waits; none for a rule that did nothing.
         function test_what_it_did_lately() {

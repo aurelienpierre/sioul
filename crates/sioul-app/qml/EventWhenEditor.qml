@@ -51,8 +51,10 @@ Popup {
 
     readonly property var repeats: ["", "daily", "weekly", "monthly", "yearly"]
     readonly property var endings: ["", "until", "count"]
-    // The times as they were when it opened.
+    // The times as they were when it opened, and whose they were: what is typed is for that one alone.
     property string was: ""
+    property var whose: undefined
+    property var askedOf: undefined
 
     // The times changed: {start, end, all_day}, "2026-10-05T09:00", or "2026-10-05" for whole days.
     signal timesChanged(var times)
@@ -93,6 +95,7 @@ Popup {
         startTime.text = whole ? "09:00" : editor.two(from.getHours()) + ":" + editor.two(from.getMinutes())
         endTime.text = whole ? "10:00" : editor.two(to.getHours()) + ":" + editor.two(to.getMinutes())
         editor.was = JSON.stringify(editor.times())
+        editor.askedOf = editor.whose
         editor.follow()
         editor.open()
     }
@@ -131,7 +134,7 @@ Popup {
 
     // What was typed, asked once; a time that ends before it starts is not.
     function commit() {
-        const now = editor.writable ? editor.times() : null
+        const now = editor.writable && editor.askedOf === editor.whose ? editor.times() : null
         if (now === null || JSON.stringify(now) === editor.was || now.end < now.start || (!now.all_day && now.end === now.start))
             return
         editor.was = JSON.stringify(now)
@@ -366,7 +369,7 @@ Popup {
                             theme: editor.theme
                             sioul: editor.sioul
                             locale: editor.locale
-                            date: repeatBox.said.until || ""
+                            given: [repeatBox.said.until || ""]
                             onEdited: {
                                 if (/^\d{4}-\d{2}-\d{2}$/.test(date))
                                     editor.repeatChanged({ ends: "until", until: date })

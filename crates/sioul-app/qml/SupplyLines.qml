@@ -75,6 +75,7 @@ ColumnLayout {
     KeptRows {
         id: lineRows
 
+        // Rows with no name: a quantity alone is typed in them, which goes with the supply taken out.
         list: lines.value
 
         delegate: RowLayout {

@@ -41,6 +41,13 @@ Popup {
     // An event's place (a task's: false): the person's places by label are written by their id.
     property bool forEvent: true
 
+    // Whose place it is, and whose it was as the editor opened, with the place then: what is
+    // written is for that one alone, and only what was typed over that place. An editor opened and
+    // left as it was writes nothing, whatever the card shows or reads meanwhile.
+    property var whose: undefined
+    property var askedOf: undefined
+    property string was: ""
+
     // The place written, with its point when a suggested address was chosen ("" else).
     signal placeWritten(string place, string geo)
     // A place named with « @ » chosen (places §2.3): its pointer and its address as the words.
@@ -52,7 +59,9 @@ Popup {
     function ask(pill) {
         editor.parent = pill
         editor.y = pill.height
-        field.text = editor.location
+        editor.askedOf = editor.whose
+        editor.was = editor.location
+        field.text = editor.was
         editor.suggestions = []
         editor.open()
         if (editor.writable && editor.location === "")
@@ -61,8 +70,10 @@ Popup {
 
     function commit() {
         const typed = field.text.trim()
-        if (editor.writable && typed !== editor.location)
-            editor.placeWritten(typed, "")
+        if (!editor.writable || editor.askedOf !== editor.whose || typed === editor.was || typed === editor.location)
+            return
+        editor.was = typed
+        editor.placeWritten(typed, "")
     }
 
     function choose(found) {
@@ -75,15 +86,16 @@ Popup {
             // to open over (its `Overlay.overlay` is null), and never showed.
             const dialog = placeSearch.now() as PlaceSearchDialog
             // What is typed for the search is no place: closing writes nothing.
-            field.text = editor.location
+            field.text = editor.was
             editor.close()
             dialog.begin(asked, true)
             return
         }
         field.text = found.value || found.label
         editor.suggestions = []
+        // Written here: closing has nothing more to write.
+        editor.was = field.text.trim()
         if (found.pointer !== undefined) {
-            editor.location = field.text.trim()
             editor.pointerChosen(found.pointer, field.text.trim())
             return
         }
@@ -292,8 +304,8 @@ Popup {
                 sioul: editor.sioul
                 theme: editor.theme
                 onPlaceChosen: (place, words, key) => {
-                    editor.location = words
-                    editor.pointerChosen(place, words)
+                    if (editor.askedOf === editor.whose)
+                        editor.pointerChosen(place, words)
                 }
             }
         }

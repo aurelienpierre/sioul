@@ -676,6 +676,25 @@ pub fn say_round_in(dir: &Path, task: &str, start: i64, did: &str) -> Result<boo
     change_in(dir, &round.key(), |s| s.did.clone_from(&did))
 }
 
+/// Words still being typed for a round when it ended elsewhere (a Start on another task, another
+/// device's Stop): `note` and `did` written on the stretch of `task` that began at `start`, after
+/// what it says already, "" changing nothing. Whether there was one.
+pub fn leave_round_in(dir: &Path, task: &str, start: i64, note: &str, did: &str) -> Result<bool, String> {
+    let Some(round) = sessions_in(dir).into_iter().find(|s| !task.is_empty() && s.task == task && s.start == start) else { return Ok(false) };
+    let after = |said: &mut String, words: &str| {
+        let words = one_line(words);
+        if said.is_empty() {
+            *said = words;
+        } else if !words.is_empty() && *said != words {
+            *said = format!("{said}; {words}");
+        }
+    };
+    change_in(dir, &round.key(), |s| {
+        after(&mut s.note, note);
+        after(&mut s.did, did);
+    })
+}
+
 /// A line of words as one line: its breaks as spaces, trimmed.
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -1042,6 +1061,14 @@ mod tests {
         assert!(!say_round_in(&dir, "t1", start + 6000, "late words").unwrap(), "the round undone is gone");
         assert!(sessions_in(&dir).iter().all(|s| s.did != "late words"));
         keep_running_in(&dir, None).unwrap();
+        // Words typed while the round ended elsewhere: on that round, after what it says, never on another.
+        assert!(leave_round_in(&dir, "t1", start, "then page 5", "").unwrap());
+        assert!(leave_round_in(&dir, "t1", start + 3000, "page 9", " read\nit ").unwrap());
+        let rounds = sessions_in(&dir);
+        let said = |at: i64| rounds.iter().find(|s| s.start == at).map(|s| (s.note.clone(), s.did.clone())).unwrap();
+        assert_eq!(said(start), ("page 4 next; then page 5".to_string(), "wrote pages 2 and 3".to_string()));
+        assert_eq!(said(start + 3000), ("page 9".to_string(), "read it".to_string()));
+        assert!(!leave_round_in(&dir, "t1", start + 9000, "lost", "").unwrap(), "no round begun then");
         // Written only when said: an older Sioul's record reads as before.
         let text = toml::to_string(&Session { task: "t".into(), start: 1, minutes: 5, ..Session::default() }).unwrap();
         assert!(!text.contains("did"), "{text}");

@@ -480,6 +480,7 @@ ColumnLayout {
         id: deviceRows
 
         list: tab.ids
+        keyOf: id => id
 
         delegate: Rectangle {
             id: device

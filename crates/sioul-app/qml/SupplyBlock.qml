@@ -870,7 +870,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         theme: block.theme
                         sioul: block.sioul
-                        given: lot.modelData.came_in
+                        given: [lot.modelData.came_in]
                         pickLabel: block.sioul.text("supplies-item-in-label")
                         onEdited: block.itemChange(lot.modelData.id, "in", date)
                     }
@@ -883,7 +883,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         theme: block.theme
                         sioul: block.sioul
-                        given: lot.modelData.expiry
+                        given: [lot.modelData.expiry]
                         pickLabel: block.sioul.text("supplies-item-expiry")
                         onEdited: block.itemChange(lot.modelData.id, "expiry", date)
                     }

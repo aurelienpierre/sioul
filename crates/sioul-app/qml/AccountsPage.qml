@@ -387,6 +387,12 @@ Item {
 
     // Which form a message from the backend is about: "mail", "dav" or "google".
     property string lastForm: "mail"
+    // The form an account is being added from ("scout": an address's card, no form).
+    property string addingFrom: "mail"
+    onLastFormChanged: {
+        if (page.lastForm !== "pgp")
+            page.addingFrom = page.lastForm
+    }
     // The mail form signs this account in again (Google's mail), rather than adding one.
     property string againId: ""
     property bool davServerShown: false
@@ -446,7 +452,7 @@ Item {
         function onAccountAdded() {
             vaultHeld.release()
             if (addTab.made)
-                addTab.made.clear()
+                addTab.made.clear(page.addingFrom)
             tabs.currentIndex = 0
         }
     }
@@ -518,6 +524,7 @@ Item {
             RowKeeper {
                 id: cards
 
+                view: yoursScroll
                 list: yoursPlace.rows
                 keyOf: card => card.identity
             }
@@ -879,6 +886,10 @@ Item {
                                     if (googleMail.made)
                                         googleMail.made.reset()
                                 })
+                                // Typed in another form meanwhile: the keyboard stays where it is.
+                                const field = addScroll.Window.activeFocusItem
+                                if (field !== null && field !== addressField && field.cursorPosition !== undefined)
+                                    return
                                 // Google's and Microsoft's mail ask no account password: their own forms instead.
                                 // Nothing found: the server's name is typed first.
                                 if (found.unfound === true)
@@ -886,7 +897,16 @@ Item {
                                 else if (!found.google && !found.microsoft)
                                     password.forceActiveFocus()
                             }
-                            function clear() {
+                            // The form an account was added from, emptied; what is typed in the two others stays.
+                            function clear(form) {
+                                if (form === "dav")
+                                    addScroll.clearDav()
+                                else if (form === "google")
+                                    addScroll.clearGoogle()
+                                else if (form === "mail")
+                                    addScroll.clearMail()
+                            }
+                            function clearMail() {
                                 addressField.text = ""
                                 password.text = ""
                                 smtpHost.text = ""
@@ -896,10 +916,14 @@ Item {
                                 page.againId = ""
                                 if (googleMail.made)
                                     googleMail.made.reset()
+                            }
+                            function clearDav() {
                                 davAddress.text = ""
                                 davPassword.text = ""
                                 davUrl.text = ""
                                 davLogin.text = ""
+                            }
+                            function clearGoogle() {
                                 googleAddress.text = ""
                                 googleId.text = ""
                                 googleSecret.text = ""
@@ -966,6 +990,7 @@ Item {
                                         TextField {
                                             id: addressField
 
+                                            objectName: "mailAddress"
                                             Layout.fillWidth: true
                                             placeholderText: page.sioul.text("ui-address")
                                             inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
@@ -1034,7 +1059,7 @@ Item {
                                                 againId: page.againId
                                                 onStarted: page.lastForm = "mail"
                                                 onDone: {
-                                                    addTab.made.clear()
+                                                    addTab.made.clear("mail")
                                                     page.sioul.found = ""
                                                     tabs.currentIndex = 0
                                                 }
@@ -1279,6 +1304,7 @@ Item {
                                         TextField {
                                             id: davAddress
 
+                                            objectName: "davAddress"
                                             Layout.fillWidth: true
                                             inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
                                         }
@@ -1289,6 +1315,7 @@ Item {
                                         PasswordField {
                                             id: davPassword
 
+                                            objectName: "davPassword"
                                             Layout.fillWidth: true
                                             sioul: page.sioul
                                         }
@@ -1568,6 +1595,13 @@ Item {
                             Connections {
                                 target: page
 
+                                // A passphrase, a password is its own file's.
+                                function onImportingChanged() {
+                                    keyPassphrase.text = ""
+                                }
+                                function onSmimeAskingChanged() {
+                                    smimePassword.text = ""
+                                }
                                 function onPassphraseWanted() {
                                     keyPassphrase.forceActiveFocus()
                                 }
@@ -1996,6 +2030,7 @@ Item {
                                         PasswordField {
                                             id: keyPassphrase
 
+                                            objectName: "keyPassphrase"
                                             visible: page.importing !== ""
                                             Layout.fillWidth: true
                                             sioul: page.sioul
@@ -2025,8 +2060,9 @@ Item {
                                                         return
                                                     }
                                                     keyError.text = ""
-                                                    page.importing = ""
-                                                    keyPassphrase.text = ""
+                                                    // Another file chosen meanwhile: its passphrase is still asked.
+                                                    if (page.importing === url)
+                                                        page.importing = ""
                                                 })
                                             }
                                         }

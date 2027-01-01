@@ -37,6 +37,17 @@ ColumnLayout {
         line.forceActiveFocus()
     }
 
+    // The line given: its step made; what was not made stays in the line.
+    function give() {
+        if (line.text.trim() === "" || capture.parentUid === "")
+            return
+        const answer = JSON.parse(capture.sioul.addStep(line.text, capture.parentUid))
+        if (answer.uid) {
+            line.clear()
+            capture.added(answer.uid)
+        }
+    }
+
     spacing: 4
 
     TextField {
@@ -51,15 +62,7 @@ ColumnLayout {
                 event.accepted = true
         }
         Keys.onEscapePressed: line.clear()
-        onAccepted: {
-            if (line.text.trim() === "" || capture.parentUid === "")
-                return
-            const answer = JSON.parse(capture.sioul.addStep(line.text, capture.parentUid))
-            if (answer.uid) {
-                line.clear()
-                capture.added(answer.uid)
-            }
-        }
+        onAccepted: capture.give()
     }
 
     // What the line says besides its title.

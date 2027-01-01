@@ -128,6 +128,19 @@ Item {
             mock.refuse = ""
         }
 
+        // A choice refused: the same view read again, the box shows what is saved.
+        function test_a_refused_choice_shows_what_is_saved() {
+            mock.shown = Object.assign({}, root.view, { for_you_set: true })
+            const setup = createTemporaryObject(setupComponent, root)
+            const box = root.named(setup, "availabilityForYou")[0]
+            verify(box.visible && box.checked)
+            mock.refuse = "no room"
+            box.toggle()
+            box.toggled()
+            tryCompare(setup, "problem", "no room")
+            verify(box.checked)
+        }
+
         function make() {
             const setup = test.createTemporaryObject(setupComponent, root)
             test.waitForRendering(setup)

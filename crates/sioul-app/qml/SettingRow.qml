@@ -1444,7 +1444,7 @@ ColumnLayout {
 
                                         theme: field.theme
                                         sioul: field.sioul
-                                        text: range.modelData.start
+                                        given: [range.modelData.start]
                                         Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
                                         onEditingFinished: if (from.text !== range.modelData.start) week.setRange(range.modelData.at, from.text, to.text)
                                     }
@@ -1460,7 +1460,7 @@ ColumnLayout {
 
                                         theme: field.theme
                                         sioul: field.sioul
-                                        text: range.modelData.end
+                                        given: [range.modelData.end]
                                         Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
                                         onEditingFinished: if (to.text !== range.modelData.end) week.setRange(range.modelData.at, from.text, to.text)
                                     }

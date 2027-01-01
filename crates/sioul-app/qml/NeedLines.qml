@@ -23,14 +23,16 @@ ColumnLayout {
     required property var theme
     // The lines, each as its words: ["250 g Beurre doux", "6 Œufs"].
     property var value: []
-    // Whose lines they are (an event's key): another one's are other rows, and never take the
-    // words being typed in these.
-    property string whose: ""
+    // Whose lines they are, where a card shows one thing after another: another one's are other
+    // rows, and never take the words being typed in these.
+    property var whose: undefined
     // Lines can be changed (a thing you only read: shown, never changed).
     property bool editable: true
 
     // A line changed, added or taken off: every line as it is now.
     signal edited(var value)
+    // Typing began in one of the lines: their place stays, whatever is read meanwhile.
+    signal begun()
 
     spacing: 2
 
@@ -51,13 +53,19 @@ ColumnLayout {
         lines.edited(value)
     }
 
-    onWhoseChanged: adding.text = ""
+    // Words whose line is gone: in sight in the field that adds one, which keeps them as it is left.
+    function keepWords(words) {
+        adding.text = [adding.text.trim(), words.trim()].filter(w => w !== "").join(" ")
+        adding.forceActiveFocus()
+    }
 
     KeptRows {
         id: lineRows
 
         list: lines.value
-        keyOf: (line, index) => lines.whose + " " + index
+        whose: lines.whose
+        // The line typed in was taken out elsewhere: its words go on in the field that adds one.
+        onTypedGone: words => lines.keepWords(words)
 
         delegate: FormField {
             id: line
@@ -75,11 +83,18 @@ ColumnLayout {
                 radius: 4
             }
             Accessible.name: line.modelData
-            onEditingFinished: lines.changed(line.index, line.text)
+            onTextEdited: lines.begun()
+            onEditingFinished: {
+                if (line.index >= 0)
+                    lines.changed(line.index, line.text)
+            }
         }
     }
-    TextField {
+    FormField {
         id: adding
+
+        whose: lines.whose
+        given: [""]
 
         objectName: "needAdd"
         visible: lines.editable
@@ -90,6 +105,13 @@ ColumnLayout {
             lines.changed(-1, adding.text)
             adding.text = ""
         }
+        onTextEdited: lines.begun()
+        // Escape gives up what is typed here, before the card closes and keeps it.
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Escape && adding.text !== "")
+                event.accepted = true
+        }
+        Keys.onEscapePressed: adding.clear()
         // Left without Enter, what was typed is kept too.
         onEditingFinished: {
             if (adding.text.trim() !== "") {

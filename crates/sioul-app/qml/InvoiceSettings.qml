@@ -382,7 +382,7 @@ ColumnLayout {
                         width: 170
                         theme: block.theme
                         sioul: block.sioul
-                        date: block.tax[taxRow.index].from
+                        given: [block.tax[taxRow.index].from]
                         onEdited: {
                             if (/^\d{4}-\d{2}-\d{2}$/.test(taxDay.date) && block.tax[taxRow.index].from !== taxDay.date) {
                                 block.tax[taxRow.index].from = taxDay.date

@@ -347,6 +347,8 @@ Item {
     // Put away on a phone with words typed and not saved yet: saved now, before Android may end
     // Sioul (its timer stops while away; review 11 R11-3).
     function goneAway() {
+        // The word a phone's keyboard still composes: as typed, so it is saved too.
+        Qt.inputMethod.commit()
         if (autosave.running)
             compose.save()
     }
@@ -406,6 +408,7 @@ Item {
             return
         compose.closed = true
         if (!compose.leaving) {
+            Qt.inputMethod.commit()
             // A key plugged in later sends nothing for a draft that is closed.
             compose.sioul.securityKeyNotNow(compose.draftId)
             compose.save()

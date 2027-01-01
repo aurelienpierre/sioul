@@ -193,8 +193,7 @@ ColumnLayout {
                 panel.partsRead()
             if (!folderField.activeFocus)
                 folderField.text = panel.status.folder
-            if (!placeField.activeFocus)
-                placeField.text = (panel.status.backup || {}).given || ""
+            placeField.follow((panel.status.backup || {}).given || "")
             if (panel.status.on || !panel.filesAccess)
                 panel.candidates = []
             else
@@ -907,6 +906,16 @@ ColumnLayout {
         TextField {
             id: placeField
 
+            objectName: "shareBackupPlace"
+            // The place Sioul last said: words typed over it and not looked for yet stay.
+            property string said: ""
+            function follow(given) {
+                const untouched = placeField.text === placeField.said
+                placeField.said = given
+                if (untouched && !placeField.activeFocus)
+                    placeField.text = given
+            }
+
             Layout.fillWidth: true
             placeholderText: "Documents/Sioul"
             Accessible.name: panel.sioul.text("share-backup-place")
@@ -918,6 +927,9 @@ ColumnLayout {
             text: panel.sioul.text("share-backup-look")
             onClicked: {
                 panel.problem = panel.sioul.shareBackupPlace(placeField.text)
+                // Given: what Sioul makes of it is shown next.
+                if (panel.problem === "")
+                    placeField.said = placeField.text
                 panel.reload()
                 lookAgain.restart()
             }

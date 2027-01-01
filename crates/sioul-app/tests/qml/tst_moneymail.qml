@@ -43,6 +43,7 @@ Item {
         property var counted: []
         property var apart: []
         property bool waiting: true
+        property var accounts: []
 
         function text(key) {
             return key
@@ -54,7 +55,7 @@ Item {
             mock.asked = mock.asked.concat([JSON.parse(asked)])
             const chips = JSON.parse(asked).tied === false ? [{ id: "tied", words: "not tied to any movement" }] : []
             // Off the window's thread: it comes a moment later.
-            Qt.callLater(() => mock.moneyMail = JSON.stringify({ asked: asked, rows: root.rows, page: 0, more: false, waiting: mock.waiting ? "Older mail is still being read for money; it comes as it is read." : "", chips: chips, filter: null, accounts: [], budgets: [], addresses: [] }))
+            Qt.callLater(() => mock.moneyMail = JSON.stringify({ asked: asked, rows: root.rows, page: 0, more: false, waiting: mock.waiting ? "Older mail is still being read for money; it comes as it is read." : "", chips: chips, filter: null, accounts: mock.accounts, budgets: [], addresses: [] }))
         }
         function notAPayment(named) {
             mock.notPayments = mock.notPayments.concat([JSON.parse(named)])
@@ -140,6 +141,23 @@ Item {
             mock.counted = []
             mock.apart = []
             mock.waiting = true
+            mock.accounts = []
+        }
+
+        // An account added above the one chosen while the filters are open: the one chosen is asked.
+        function test_the_account_chosen_stays_the_one_asked() {
+            mock.accounts = [{ id: "b", title: "B" }, { id: "c", title: "C" }]
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tryVerify(() => tab.shown.accounts.length === 2)
+            all(tab, i => i.text === "movements-filters" && i.clicked !== undefined)[0].clicked()
+            const overlay = tab.Overlay.overlay
+            tryVerify(() => named(overlay, "moneyMailAccount").length === 1)
+            named(overlay, "moneyMailAccount")[0].currentIndex = 1
+            mock.accounts = [{ id: "a", title: "A" }, { id: "b", title: "B" }, { id: "c", title: "C" }]
+            mock.moneyChanged()
+            tryVerify(() => tab.shown.accounts.length === 3)
+            named(overlay, "dialogMain")[0].clicked()
+            compare(mock.asked[mock.asked.length - 1].account, "b")
         }
 
         // The page comes off the window's thread; each row says what became of it.

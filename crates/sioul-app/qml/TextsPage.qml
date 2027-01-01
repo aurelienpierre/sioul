@@ -375,6 +375,8 @@ Item {
     // The words typed in the conversation open, kept for its return; what is on its
     // way waits for its answer instead (`send`).
     function setAside() {
+        // The word a phone's keyboard still composes, with the rest.
+        Qt.inputMethod.commit()
         if (page.openId === "" || page.sendingTo === page.openId)
             return
         if (draft.text.trim() !== "")

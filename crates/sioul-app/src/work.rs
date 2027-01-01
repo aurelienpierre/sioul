@@ -4891,6 +4891,21 @@ pub(crate) fn say_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, start: 
     });
 }
 
+/// Words typed for a round that ended elsewhere meanwhile (`timelog::leave_round_in`), on a thread
+/// of their own; when that round is not on this device (its record not come yet), the words
+/// themselves are said, never dropped in silence.
+pub(crate) fn leave_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, start: i64, note: &str, did: &str) {
+    let (qt, shared, task, note, did) = (qt.clone(), Arc::clone(shared), task.to_string(), note.to_string(), did.to_string());
+    crate::spawn_named("round-said", move || {
+        let words = [did.trim(), note.trim()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join("; ");
+        match timelog::leave_round_in(&timelog::folder(), &task, start, &note, &did) {
+            Ok(true) => show_work(&qt, &shared),
+            Ok(false) => tell(&qt, &shared, say("focus-words-not-kept", &[("words", words)])),
+            Err(e) => tell(&qt, &shared, format!("{} {e}", say("focus-words-not-kept", &[("words", words)]))),
+        }
+    });
+}
+
 /// Where you stopped, as JSON: {text, when, task, title}; "null" when no line is left.
 pub(crate) fn stopped(shared: &Shared) -> String {
     let Some(stopped) = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()) else { return "null".into() };

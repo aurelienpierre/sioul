@@ -244,6 +244,7 @@ ScrollView {
             objectName: "externalNote"
             Layout.fillWidth: true
             given: [card.view ? card.view.note : ""]
+            whose: card.view ? card.view.address : ""
             wrapMode: TextEdit.Wrap
             placeholderText: card.sioul.text("invoices-external-note-hint")
             Accessible.name: card.sioul.text("invoices-external-note")

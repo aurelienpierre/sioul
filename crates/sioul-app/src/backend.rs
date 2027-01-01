@@ -1799,6 +1799,11 @@ pub mod qobject {
         #[qinvokable]
         fn say_round(self: Pin<&mut Sioul>, task: &QString, start: i64, did: &QString);
 
+        /// What was being typed for the round on `task` begun at `start` when it ended elsewhere
+        /// (where you stopped, what was done): written on that round, off the window's thread.
+        #[qinvokable]
+        fn leave_round(self: Pin<&mut Sioul>, task: &QString, start: i64, note: &QString, did: &QString);
+
         /// Puts a task in the background (`uid`, "" for the task in hand),
         /// back in `minutes` or at `at` ("10:45"), else when you want, with
         /// where you stopped; returns what went wrong, else "".
@@ -11028,6 +11033,10 @@ impl qobject::Sioul {
 
     fn say_round(self: Pin<&mut Self>, task: &QString, start: i64, did: &QString) {
         work::say_round(&self.qt_thread(), &self.shared(), &task.to_string(), start, &did.to_string());
+    }
+
+    fn leave_round(self: Pin<&mut Self>, task: &QString, start: i64, note: &QString, did: &QString) {
+        work::leave_round(&self.qt_thread(), &self.shared(), &task.to_string(), start, &note.to_string(), &did.to_string());
     }
 
     fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {

@@ -157,6 +157,9 @@ SafeDialog {
     // A rule to change (its JSON as the list gives it), or a draft to fill (a
     // message's example, `rulesFromMessage`); none for a new one.
     function edit(rule, viewOnly, row) {
+        // Opened on another rule: what was typed is the rule's that was shown.
+        if (form.visible)
+            typing.end()
         form.fixedType = ""
         form.fixedAction = null
         form.viewOnly = viewOnly === true
@@ -484,6 +487,13 @@ SafeDialog {
             flick.contentY = Math.max(0, top - form.theme.labelGap)
         else if (bottom > flick.contentY + flick.height)
             flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, bottom - flick.height + form.theme.labelGap))
+    }
+
+    TypingEnds {
+        id: typing
+
+        of: column
+        home: scroll
     }
 
     onHeightChanged: Qt.callLater(form.revealFocus)
@@ -947,6 +957,7 @@ SafeDialog {
                 KeptRows {
                     id: conditionRows
 
+                    // Rows with no name: the editor's own draft, which nothing else changes.
                     list: form.draft ? form.draft.when.if : []
 
                     // A condition: what it reads and how it compares, ✕; under them its value.

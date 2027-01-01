@@ -33,7 +33,7 @@ Item {
         id: mock
 
         property string accounts: "[]"
-        readonly property string found: ""
+        property string found: ""
         readonly property string scouted: ""
         readonly property bool scouting: false
         readonly property bool formBusy: false
@@ -190,6 +190,43 @@ Item {
                     compare(shown("passwordRefusedLine").length, wanted && !error ? 2 : 0, status)
                 }
             }
+        }
+
+        // Typed in the calendars' form while a mail server is looked for, and while the mail account
+        // is added: the keyboard and the words stay there; the mail form alone is emptied.
+        function test_what_is_typed_in_a_form_stays_in_it() {
+            page.showTab(1)
+            tryVerify(() => named(page, "davPassword").length === 1)
+            page.lastForm = "mail"
+            named(page, "mailAddress")[0].text = "camille@example.org"
+            named(page, "davAddress")[0].text = "camille@example.net"
+            const typed = named(page, "davPassword")[0]
+            typed.forceActiveFocus()
+            keyClick(Qt.Key_A)
+            mock.found = JSON.stringify({ by: "", host: "imap.example.org", port: 993, security: "tls", login: "camille@example.org" })
+            wait(20)
+            keyClick(Qt.Key_B)
+            compare(typed.text, "ab")
+            mock.accountAdded()
+            compare([named(page, "mailAddress")[0].text, named(page, "davAddress")[0].text, typed.text], ["", "camille@example.net", "ab"])
+            page.lastForm = "dav"
+            mock.accountAdded()
+            compare([named(page, "davAddress")[0].text, typed.text], ["", ""])
+            page.lastForm = "mail"
+            mock.found = ""
+            page.showTab(0)
+        }
+
+        // A passphrase typed for a key's file is never the next file's.
+        function test_a_passphrase_is_its_own_file_s() {
+            page.showTab(2)
+            tryVerify(() => named(page, "keyPassphrase").length === 1)
+            page.importing = "file:///one.asc"
+            named(page, "keyPassphrase")[0].text = "made-up"
+            page.importing = "file:///two.asc"
+            compare(named(page, "keyPassphrase")[0].text, "")
+            page.importing = ""
+            page.showTab(0)
         }
 
         // An account's servers corrected in place (AccountServers.qml): offered to a mail account

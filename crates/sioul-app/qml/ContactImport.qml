@@ -215,6 +215,7 @@ SafeDialog {
             KeptRows {
                 id: columnRows
 
+                // Rows with no name: the columns of the file being read, which only this form changes.
                 list: dialog.read.columns || []
 
                 delegate: GridLayout {

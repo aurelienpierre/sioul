@@ -76,6 +76,7 @@ Item {
         // An external invoice among the rows; the acts asked of its card.
         property bool withExternal: false
         property var externalActs: []
+        property var externalNotes: ({})
 
         property string status: ""
         // What was put on the clipboard.
@@ -193,7 +194,7 @@ Item {
             return JSON.stringify(mock.given)
         }
         function externalInvoiceShown(address) {
-            return JSON.stringify(root.externalShown)
+            return JSON.stringify(Object.assign({}, root.externalShown, { address: address, note: mock.externalNotes[address] || "" }))
         }
         function externalInvoiceFile(address) {
             return JSON.stringify({ pdf: "/stand-in/Invoices/F-2026-0042 Marie Exemple.pdf" })
@@ -341,6 +342,7 @@ Item {
             mock.otherLines = null
             mock.withExternal = false
             mock.externalActs = []
+            mock.externalNotes = ({})
             mock.draftTokens = []
             mock.holdDrafts = false
             mock.madeHere = 0
@@ -440,6 +442,50 @@ Item {
             verify(named(tab, "invoicesList")[0].visible && tab.external === null)
             tab.openInvoice("sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef")
             verify(tab.external !== null && pane.visible, "an address from another card's link opens its card")
+        }
+
+        // A day typed in one draft is not shown in the next one opened.
+        function test_a_draft_s_day_is_its_own() {
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            const day = named(editor, "invoicePeriodFrom")[0]
+            compare(day.date, "2026-11-17")
+            day.date = "2026-11-03"
+            tab.openDraft("20261117-090000-fedcba")
+            tryCompare(day, "date", "2026-11-17")
+        }
+
+        // A note half written in one external invoice, and something else opened with the keyboard
+        // still in it (a card beside, a notification, Back): written to its own, once; the other's
+        // own note is shown, and stays.
+        function test_a_note_is_its_own_invoice_s_data() {
+            return [{ tag: "another external one", open: tab => tab.openExternal("sioul:external-invoice/ledger/b") },
+                    { tag: "an address", open: tab => tab.openInvoice("sioul:external-invoice/ledger/b") },
+                    { tag: "a draft", open: tab => tab.openDraft("20261117-090000-abcdef") },
+                    { tag: "Back", open: tab => tab.back() }]
+        }
+        function test_a_note_is_its_own_invoice_s(row) {
+            mock.externalNotes = { "sioul:external-invoice/ledger/a": "", "sioul:external-invoice/ledger/b": "Of b" }
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openExternal("sioul:external-invoice/ledger/a")
+            const note = named(named(tab, "externalInvoicePane")[0], "externalNote")[0]
+            tryVerify(() => note.visible, 3000)
+            note.forceActiveFocus()
+            keyClick("x")
+            keyClick("y")
+            // Read again meanwhile: nothing is ended.
+            tab.reload()
+            verify(note.activeFocus)
+            compare(note.text, "xy")
+            row.open(tab)
+            compare(mock.externalActs, [{ address: "sioul:external-invoice/ledger/a", act: { act: "note", value: "xy" } }])
+            if (tab.external !== null) {
+                compare(note.text, "Of b")
+                note.forceActiveFocus()
+            }
+            tab.back()
+            compare(mock.externalActs.length, 1)
         }
 
         // New: a blank draft, opened in the editor; Back keeps it and gives the list.

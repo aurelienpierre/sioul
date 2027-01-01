@@ -2892,6 +2892,8 @@ task-note-time = Note time…
 focus-not-started = The timer did not start: { $why }
 focus-unread-set-aside = The timer that was running could not be read: it was set aside, its file kept, and this one starts.
 focus-unread-kept = the timer that was running could not be read, and nothing was written over it
+# Words typed for a round that ended on another device, whose record is not here yet.
+focus-words-not-kept = The timer stopped meanwhile, and its round is not on this device yet. Your words were not kept: { $words }
 focus-breadcrumb = Next time, start by…
 task-round-did = What was done this time…
 task-rounds = What was done
@@ -16932,6 +16934,7 @@ day-line-open = Open
 day-folder-title = Where to keep the days' pages?
 day-folder-keep = Keep them here
 day-line-changed = That line changed meanwhile: the page shows it as it is now. Nothing was written.
+day-line-gone = The line you were changing changed or went meanwhile. Your words are in the field below; nothing was written.
 day-line-empty = Nothing to write.
 day-said-added = Line written.
 day-said-changed = Line changed.

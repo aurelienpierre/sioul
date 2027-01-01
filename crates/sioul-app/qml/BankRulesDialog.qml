@@ -89,6 +89,9 @@ SafeDialog {
                     id: ruleRows
 
                     list: dialog.account === null ? [] : dialog.account.rules
+                    whose: dialog.account === null ? "" : dialog.account.id
+                    // The rule was taken out elsewhere: its words, in sight, for a new one.
+                    onTypedGone: words => newWords.text = [newWords.text.trim(), words.trim()].filter(w => w !== "").join(", ")
 
                     delegate: RowLayout {
                         id: rule

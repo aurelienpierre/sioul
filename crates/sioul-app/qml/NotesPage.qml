@@ -263,7 +263,7 @@ Item {
     // and the folder chosen follow it to its new place.
     function moveInto(path, into, folder) {
         const to = (into === "" ? "" : into + "/") + path.split("/").pop()
-        if (to === path)
+        if (to === path || !page.savedUnder(path))
             return
         page.follows(path, to)
         page.sioul.moveInNotes(path, into, folder)
@@ -275,16 +275,19 @@ Item {
         notesTree.goWith(from, to)
     }
 
-    function open(path) {
+    // Whether it is open: a note whose words could not be saved stays open, the line under the page
+    // says why.
+    function open(path): bool {
+        if (!page.saved())
+            return false
         // Another note opened while one is being made: that one made first if it has a title.
         if (page.making)
             page.leaveMaking()
-        if (page.dirty)
-            page.save()
         page.path = path
         page.editing = false
         page.wholeSelected = false
         page.reload()
+        return true
     }
 
     // A note opened at one of its headings ("#Money" in a link): its words,
@@ -292,8 +295,7 @@ Item {
     // the note opens at its top.
     function openAt(path, anchor) {
         const same = page.note !== null && path === page.path
-        page.open(path)
-        if (anchor === "")
+        if (!page.open(path) || anchor === "")
             return
         // At a line of its file (":12", from 0), to write there: a list card's double tap
         // on the phone's home screen (homecard.rs). No heading is named so.
@@ -504,10 +506,10 @@ Item {
     // step 10): its title a field with the caret in it, « Lier à… » holding ties, made at Enter.
     function startNew() {
         // A note being made already: made first when it has a title, as every way of leaving it (R97-9).
+        if (!page.saved())
+            return
         if (page.making)
             page.leaveMaking()
-        if (page.dirty)
-            page.save()
         page.path = ""
         page.note = null
         page.blocks = []
@@ -608,8 +610,8 @@ Item {
         if (!asking.openIt)
             return
         page.stopMaking()
-        page.open(path)
-        page.editing = true
+        if (page.open(path))
+            page.editing = true
     }
 
     Connections {
@@ -679,7 +681,8 @@ Item {
         if (state.query)
             page.searchFor(state.query)
         if (state.path) {
-            page.open(state.path)
+            if (!page.open(state.path))
+                return
             if (state.editing)
                 page.editing = true
             else
@@ -747,11 +750,25 @@ Item {
     // The writing finished (« Lire », Ctrl+Enter in the editor): saved, then read again where the
     // reading view was; a text that could not be saved stays in the editor.
     function finishWriting() {
-        page.save()
-        if (page.dirty)
+        if (!page.saved())
             return
         page.editing = false
         page.reload()
+    }
+
+    // What is typed in the note open, saved before anything else takes its place, trashes, renames or
+    // moves it; false when it could not be: the words stay in the editor.
+    function saved(): bool {
+        if (page.editing)
+            Qt.inputMethod.commit()
+        if (page.dirty)
+            page.save()
+        return !page.dirty
+    }
+
+    // The same for the note or the folder at `path`, when the note open is it or is in it.
+    function savedUnder(path): bool {
+        return page.path === "" || !(page.path === path || page.path.startsWith(path + "/")) || page.saved()
     }
 
     function save() {
@@ -873,8 +890,9 @@ Item {
         target: page.sioul
         function onNotesChanged() {
             if (page.pending !== "") {
-                page.open(page.pending)
+                const pending = page.pending
                 page.pending = ""
+                page.open(pending)
             } else if (!page.dirty && page.path !== "")
                 page.reload()
         }
@@ -2010,6 +2028,8 @@ Item {
 
     // The note shown, to the vault's trash ("Undo" offered on the status line).
     function trashShown() {
+        if (!page.saved())
+            return
         const path = page.path
         const problem = page.sioul.trashNote(path)
         if (problem !== "") {
@@ -2097,17 +2117,13 @@ Item {
                 MenuItem {
                     text: page.sioul.text("note-trash")
                     onTriggered: {
+                        if (page.path === noteMenuForm.target.path) {
+                            page.trashShown()
+                            return
+                        }
                         const problem = page.sioul.trashNote(noteMenuForm.target.path)
                         if (problem !== "")
                             page.sioul.status = problem
-                        else if (page.path === noteMenuForm.target.path) {
-                            page.path = ""
-                            page.note = null
-                            page.blocks = []
-                            page.shownStamp = ""
-                            page.dirty = false
-                            page.editing = false
-                        }
                     }
                 }
             }
@@ -2148,6 +2164,8 @@ Item {
         deleteAsk.ask(name, page.sioul.textArgs("tree-delete-ask", JSON.stringify({ name: name, what: what })), page.sioul.text("ui-delete"))
     }
     function removeFolder(path) {
+        if (!page.savedUnder(path))
+            return
         page.sioul.removeFolder(path)
         if (notesTree.selected === path || notesTree.selected.startsWith(path + "/"))
             notesTree.choose("")
@@ -2194,6 +2212,8 @@ Item {
             if (mode === "move")
                 page.moveInto(path, into, folderAsk.note === "")
             else if (mode === "rename") {
+                if (!page.savedUnder(path))
+                    return
                 const answer = JSON.parse(page.sioul.renameFolder(path, name))
                 folderAsk.problem = answer.error || ""
                 if (answer.path)
@@ -2246,6 +2266,8 @@ Item {
                     onRejected: renameNoteForm.reject()
                 }
                 onAccepted: {
+                    if (!page.savedUnder(renameNoteForm.path))
+                        return
                     const answer = JSON.parse(page.sioul.renameNote(renameNoteForm.path, newName.text))
                     if (answer.error)
                         page.sioul.status = answer.error

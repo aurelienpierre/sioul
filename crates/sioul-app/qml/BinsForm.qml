@@ -118,6 +118,7 @@ SafeDialog {
             KeptRows {
                 id: streamRows
 
+                // Rows with no name: the form's own list, which nothing else changes.
                 list: form.byHand ? form.streams : []
 
                 ColumnLayout {
@@ -188,7 +189,7 @@ SafeDialog {
                                 objectName: "binsStreamAt"
                                 sioul: form.sioul
                                 theme: form.theme
-                                given: stream.modelData.at
+                                given: [stream.modelData.at]
                                 onEdited: form.change(stream.index, "at", time)
                             }
                         }

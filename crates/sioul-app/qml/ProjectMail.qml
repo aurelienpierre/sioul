@@ -78,8 +78,38 @@ ColumnLayout {
     ]
     readonly property var blocks: card.adding ? (card.shown.blocks || []).concat([{ id: "", on: true, lists: {}, sentence: "", rule: null, route: false }]) : (card.shown.blocks || [])
 
+    // What a block's rows are known by, by its rule's id, where that is not the id itself: a rule
+    // just made goes on in the row of the block that was being filled.
+    property var names: ({})
+    function nameOf(block) {
+        return block.id === "" ? "new " + card.made : card.names[block.id] || block.id
+    }
+    property int made: 0
+    // A block's write answered with its rule's id: the same row from now on, and the next new one another.
+    function named(block, id) {
+        if (!id || id === block.id)
+            return
+        const names = Object.assign({}, card.names)
+        names[id] = card.nameOf(block)
+        card.names = names
+        if (block.id === "")
+            card.made += 1
+    }
+
+    // A word typed in the block of a rule removed elsewhere (`field`, its list): in sight in the
+    // same list of a new block, written when it is entered, never in another rule.
+    property string typedField: ""
+    signal handed(string field, string words)
+    function keepWord(words) {
+        card.adding = true
+        card.handed(card.typedField, words)
+    }
+
+    // A write under way: read once it has answered.
+    property bool writing: false
+
     function reload() {
-        if (card.project === "" && card.budget === "")
+        if (card.writing || (card.project === "" && card.budget === ""))
             return
         const read = card.forBudget ? card.sioul.budgetMail(card.budget) : card.sioul.projectMail(card.project)
         card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false, stays: 0 }
@@ -94,17 +124,29 @@ ColumnLayout {
         if (empty) {
             if (block.id !== "")
                 card.remove(block)
-            card.adding = false
+            if (block.id === "")
+                card.adding = false
             card.reload()
-            return
+            return true
         }
-        const answer = JSON.parse(card.setMail(block.id, lists, block.id === "" && card.forBudget ? card.newWay : "") || "{}")
-        card.refused = answer.error || ""
+        card.writeMail(block, lists, block.id === "" && card.forBudget ? card.newWay : "")
+        // Its rule read before its block being made goes: the same row, the keyboard still in it.
+        card.reload()
         if (block.id === "" && card.refused === "") {
             card.adding = false
             card.newWay = "debit"
         }
-        card.reload()
+        return card.refused === ""
+    }
+    // A block written: its answer, {id, error}, its refusal said and its rule's id known.
+    function writeMail(block, lists, way) {
+        card.writing = true
+        const answer = JSON.parse(card.setMail(block.id, lists, way) || "{}")
+        card.writing = false
+        card.refused = answer.error || ""
+        if (card.refused === "")
+            card.named(block, answer.id || "")
+        return answer
     }
     // One block written, the project's or the budget's (a budget's way given, or "" as it is).
     function setMail(id, lists, way) {
@@ -125,20 +167,20 @@ ColumnLayout {
             card.newWay = way
             return
         }
-        const answer = JSON.parse(card.setMail(block.id, block.lists || {}, way) || "{}")
-        card.refused = answer.error || ""
+        card.writeMail(block, block.lists || {}, way)
         card.reload()
     }
+    // Words added to a list: whether they were written.
     function add(block, field, typed) {
         const words = String(typed).split(",").map(w => w.trim()).filter(w => w !== "")
         if (words.length === 0)
-            return
+            return true
         const values = ((block.lists || {})[field] || []).slice()
         for (const w of words) {
             if (!values.some(v => v.toLowerCase() === w.toLowerCase()))
                 values.push(w)
         }
-        card.write(block, field, values)
+        return card.write(block, field, values)
     }
     function takeOff(block, field, at) {
         card.write(block, field, ((block.lists || {})[field] || []).filter((v, i) => i !== at))
@@ -147,8 +189,7 @@ ColumnLayout {
     function converted(block) {
         if (!block.route)
             return true
-        const answer = JSON.parse(card.setMail(block.id, block.lists || {}, "") || "{}")
-        card.refused = answer.error || ""
+        card.writeMail(block, block.lists || {}, "")
         return card.refused === ""
     }
     function switchTo(block, on) {
@@ -202,9 +243,11 @@ ColumnLayout {
     KeptRows {
         id: blockRows
 
-        // By its place in this project: a new block stays the one being filled once its rule is made.
-        keyOf: (block, index) => card.project + " " + card.budget + " " + index
+        whose: card.project + " " + card.budget
+        // By its rule, never by its place: a rule removed elsewhere would give each block its neighbour's.
+        keyOf: block => card.nameOf(block)
         list: card.blocks
+        onTypedGone: words => card.keepWord(words)
 
         delegate: ColumnLayout {
             id: blockItem
@@ -326,7 +369,9 @@ ColumnLayout {
                                         }
                                     }
                                 }
-                                TextField {
+                                FormField {
+                                    id: more
+
                                     objectName: "projectMailField"
                                     enabled: !card.shown.readOnly
                                     width: Math.max(120, Math.min(220, implicitWidth))
@@ -335,13 +380,27 @@ ColumnLayout {
                                     onAccepted: {
                                         const typed = text
                                         text = ""
-                                        card.add(blockItem.modelData, list.modelData.field, typed)
+                                        if (!card.add(blockItem.modelData, list.modelData.field, typed))
+                                            text = typed
+                                    }
+                                    Connections {
+                                        target: card
+
+                                        function onHanded(field, words) {
+                                            if (blockItem.modelData.id !== "" || field !== list.modelData.field)
+                                                return
+                                            blockItem.moreOpen = blockItem.moreOpen || list.index >= 2
+                                            more.text = more.text === "" ? words : more.text + ", " + words
+                                            more.forceActiveFocus()
+                                        }
                                     }
                                     onTextEdited: {
+                                        card.typedField = list.modelData.field
                                         if (text.indexOf(",") >= 0) {
                                             const typed = text
                                             text = ""
-                                            card.add(blockItem.modelData, list.modelData.field, typed)
+                                            if (!card.add(blockItem.modelData, list.modelData.field, typed))
+                                                text = typed
                                         }
                                     }
                                     Keys.onPressed: event => {

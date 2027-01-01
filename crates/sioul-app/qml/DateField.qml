@@ -25,10 +25,19 @@ Item {
     property var locale: Qt.locale()
     // "2026-10-05"; "--10-05" while `yearless`.
     property string date: ""
-    // The date its form holds, where the form keeps what is typed and the field stays (a row
-    // of KeptRows.qml): followed each time it changes. A binding on `date` ends at the first
-    // digit typed.
-    property string given: ""
+    // The date its form holds, in a list of one, where the form keeps what is typed and the field
+    // stays: followed each time its form is read again, so that a date refused is put back too. A
+    // binding on `date` ends at the first digit typed.
+    property var given: []
+    // Its form was read again while a date was half typed: shown once the field is left.
+    property bool waiting: false
+    function follow(): void {
+        if (!Array.isArray(field.given) || field.given.length === 0)
+            return
+        field.waiting = text.activeFocus && /[0-9]/.test(field.date) && !/^([0-9]{4}|-)-[0-9]{2}-[0-9]{2}$/.test(field.date)
+        if (!field.waiting)
+            field.date = field.given[0] || ""
+    }
     // A day and a month alone, the year left out ("--05-12", as a vCard's birthday may say it):
     // the mask holds no year, a day picked gives its day and month (card-unity step 13b).
     property bool yearless: false
@@ -118,7 +127,7 @@ Item {
     }
     onDateChanged: field.remask()
     onYearlessChanged: field.remask()
-    onGivenChanged: field.date = field.given
+    onGivenChanged: field.follow()
 
     // The form closed or the field hidden, the month goes with it.
     onVisibleChanged: {
@@ -159,6 +168,8 @@ Item {
             // By Tab the whole date is selected, so that the first digit starts over: the
             // mask keeps every place and a cursor at its end would swallow what is typed.
             onActiveFocusChanged: {
+                if (!text.activeFocus && field.waiting)
+                    field.follow()
                 field.remask()
                 // An empty field, however it was entered, is typed from its first place (a click
                 // puts the cursor where it fell, where the digits typed were lost: see onReleased).

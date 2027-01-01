@@ -17,6 +17,8 @@ SafeDialog {
 
     required property var sioul
     required property var theme
+    // It keeps the key of what it was opened for: TypingEnds.qml leaves it open.
+    readonly property bool keepsItsThing: true
     // The draft it is taken from ("" for none: an amount alone, from New).
     property string of: ""
     // By a share of the draft's total rather than an amount.

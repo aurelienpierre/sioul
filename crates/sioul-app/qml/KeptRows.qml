@@ -22,7 +22,8 @@
 //         }
 //     }
 //
-// RowKeeper.qml says how an entry keeps its row.
+// RowKeeper.qml says how an entry keeps its row, and what becomes of words typed
+// in the row of an entry another device took out (`typedGone`).
 
 import QtQuick
 
@@ -33,10 +34,18 @@ Repeater {
     property var list: []
     // What an entry is known by (`(entry, index) => entry.id`), when it has a name of its own.
     property var keyOf: null
+    // Whose entries they are, where the same rows show one thing after another.
+    property var whose: undefined
+
+    // The entry of the row typed in is gone: its words, and the entry as it was.
+    signal typedGone(string words, var entry)
 
     readonly property RowKeeper keeper: RowKeeper {
         list: rows.list
         keyOf: rows.keyOf
+        whose: rows.whose
+        view: rows
+        onTypedGone: (words, entry) => rows.typedGone(words, entry)
     }
 
     // The entry of a row, by its `rowKey`.

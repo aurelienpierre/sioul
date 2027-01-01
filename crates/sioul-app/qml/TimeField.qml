@@ -19,9 +19,10 @@ RowLayout {
     required property var theme
     // "08:00".
     property string time: "08:00"
-    // The time its form holds, where the form keeps what is picked and the field stays (a row
-    // of KeptRows.qml): followed each time it changes. A binding on `time` ends at the first pick.
-    property string given: ""
+    // The time its form holds, in a list of one, where the form keeps what is picked and the field
+    // stays: followed each time its form is read again, so that a time refused is put back too. A
+    // binding on `time` ends at the first pick.
+    property var given: []
 
     // Picked by hand (not when `time` is set from outside).
     signal edited
@@ -53,8 +54,8 @@ RowLayout {
     }
 
     onGivenChanged: {
-        if (field.given !== "")
-            field.time = field.given
+        if (Array.isArray(field.given) && field.given.length > 0 && field.given[0])
+            field.time = field.given[0]
     }
 
     spacing: 2

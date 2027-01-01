@@ -263,7 +263,7 @@ SafeDialog {
                                 theme: dialog.theme
                                 sioul: dialog.sioul
                                 pickLabel: field.modelData.name
-                                given: field.modelData.value !== null ? String(field.modelData.value) : ""
+                                given: [field.modelData.value !== null ? String(field.modelData.value) : ""]
                                 onEdited: dialog.change(field.modelData.id, dayEdit.date)
                             }
                         }

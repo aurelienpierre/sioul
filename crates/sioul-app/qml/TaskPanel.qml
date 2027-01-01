@@ -468,6 +468,12 @@ CardFrame {
         return true
     }
 
+    // A detail typed in stays shown, its last line taken out elsewhere too.
+    function keepShown(key) {
+        if (panel.added[key] !== true)
+            panel.added = Object.assign({}, panel.added, { [key]: true })
+    }
+
     // A line of « + Detail » chosen: the detail shown, its field ready.
     function addDetail(key) {
         if (key === "notes") {
@@ -649,12 +655,33 @@ CardFrame {
         }
     }
 
-    // What you are typing (the title, the notes), saved now: the card goes to
-    // another task, whose read takes the field away before its own
-    // editingFinished could save it (review of 590eb18, later 9).
+    // The card leaves its task (another one, another card, closed): what was typed in any of its
+    // lines and pop-ups is given to this task first. The next one's read takes the fields away, and
+    // what changed the card took no keyboard from them.
+    function leaveTask() {
+        if (panel.making || !panel.detail)
+            return
+        panel.endTyping()
+        if (stepsLoader.item)
+            stepsLoader.item.giveLine()
+        if (panel.roundOffered && roundDid.text.trim() !== "")
+            panel.sioul.sayRound(panel.uid, panel.roundStart, roundDid.text)
+        roundDid.text = ""
+        panel.commit()
+    }
+
+    // To another task from this one (its bigger task, a step, what it waits for).
+    function goTo(uid) {
+        panel.leaveTask()
+        panel.uid = uid
+    }
+
+    // What you are typing (the title, the notes), saved now, the card staying as it is.
     function commit() {
         if (panel.making || !panel.detail)
             return
+        // The word a phone's keyboard still composes counts as typed.
+        Qt.inputMethod.commit()
         if (panel.titleEditing && title.text.trim() !== "" && title.text.trim() !== panel.detail.edit.title)
             panel.change("title", title.text.trim())
         else if (panel.editing)
@@ -2432,7 +2459,7 @@ CardFrame {
             text: panel.detail && panel.detail.parent_title ? panel.sioul.textWith("task-step-of", "title", panel.detail.parent_title) : ""
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
-            onActivated: panel.uid = panel.detail.edit.parent
+            onActivated: panel.goTo(panel.detail.edit.parent)
         }
         RemoveButton {
             objectName: "taskMakeOwn"
@@ -2605,6 +2632,12 @@ CardFrame {
                     steps.focusLine()
                 }
 
+                // A step typed and left without Enter is made too.
+                function giveLine() {
+                    if (steps.visible && steps.enabled)
+                        steps.give()
+                }
+
                 // The step a drop at this height of the window comes before: the first
                 // whose middle is below it; "" after them all.
                 function stepAt(sceneY) {
@@ -2691,7 +2724,7 @@ CardFrame {
                             sioul: panel.sioul
                             compact: true
                             opacity: panel.dragStep === stepHolder.modelData.uid ? 0.4 : 1
-                            onOpen: uid => panel.uid = uid
+                            onOpen: uid => panel.goTo(uid)
                             onTick: uid => panel.sioul.setTaskStatus(uid, stepHolder.modelData.status === "completed" ? "needs-action" : "completed")
                             onMenu: panel.showStepMenu(stepHolder.index)
                             Keys.onPressed: event => {
@@ -2804,7 +2837,7 @@ CardFrame {
                                 text: [wait.modelData[1], wait.modelData[2], wait.givenUp ? panel.sioul.text("task-waits-given-up") : ""].filter(t => t !== "").join(" · ")
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
-                                onActivated: panel.uid = wait.modelData[0]
+                                onActivated: panel.goTo(wait.modelData[0])
                             }
                             RemoveButton {
                                 objectName: "taskWaitsRemove"
@@ -2868,7 +2901,7 @@ CardFrame {
                             text: freed.modelData[1]
                             wrapMode: Text.NoWrap
                             elide: Text.ElideRight
-                            onActivated: panel.uid = freed.modelData[0]
+                            onActivated: panel.goTo(freed.modelData[0])
                         }
                         RemoveButton {
                             objectName: "taskFreesRemove"
@@ -3947,7 +3980,9 @@ CardFrame {
                 sioul: panel.sioul
                 theme: panel.theme
                 editable: panel.canEdit
-                value: (panel.edit.supplies_needed || []).map(n => (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
+                // Words as just typed here, until the task is read again.
+                value: (panel.edit.supplies_needed || []).map(n => typeof n === "string" ? n : (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
+                onBegun: panel.keepShown("needs")
                 onEdited: value => panel.change("supplies_needed", value)
             }
         }
@@ -3975,6 +4010,7 @@ CardFrame {
                     // A Google Tasks list keeps none of Sioul's lines.
                     editable: panel.canEdit && panel.keeps("pay")
                     value: panel.edit !== null ? panel.edit.to_pay || [] : []
+                    onBegun: panel.keepShown("pay")
                     onEdited: value => panel.change("to_pay", value)
                 }
             }
@@ -4247,6 +4283,7 @@ CardFrame {
                 sioul: panel.sioul
                 theme: panel.theme
                 width: Math.min(400, panel.width - 2 * panel.pad)
+                whose: panel.uid
                 location: panel.edit !== null ? (panel.edit.location || "") : ""
                 writable: panel.canEdit
                 mapOffered: false
@@ -4265,6 +4302,7 @@ CardFrame {
                 sioul: panel.sioul
                 theme: panel.theme
                 width: Math.min(400, panel.width - 2 * panel.pad)
+                whose: panel.uid
                 location: ""
                 writable: panel.canEdit
                 mapOffered: false
@@ -5015,7 +5053,7 @@ CardFrame {
                     text: panel.sioul.text("ui-details")
                     onTriggered: {
                         if (stepActions.step !== null)
-                            panel.uid = stepActions.step.uid
+                            panel.goTo(stepActions.step.uid)
                     }
                 }
                 MenuItem {
@@ -5037,7 +5075,7 @@ CardFrame {
                     enabled: stepActions.step !== null && !stepActions.step.read_only
                     text: panel.sioul.text("task-break-down")
                     onTriggered: {
-                        panel.uid = stepActions.step.uid
+                        panel.goTo(stepActions.step.uid)
                         panel.addStep()
                     }
                 }

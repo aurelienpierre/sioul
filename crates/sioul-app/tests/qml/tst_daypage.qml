@@ -39,6 +39,7 @@ Item {
     QtObject {
         id: mock
 
+        property string status: ""
         property var asked: []
         property var writes: []
         property var settings: []
@@ -434,6 +435,80 @@ Item {
             page.openRow(page.rows[6])
             compare(shell.opened[0].kind, "task")
             compare(shell.opened[0].key, "zz-call")
+        }
+
+        // The line « Zz the plumber comes » being changed, « ab » typed over it.
+        function changing() {
+            const page = made()
+            page.menuFor(page.rows[5], page)
+            find(page, "dayChangeLine").triggered()
+            wait(10)
+            keyClick(Qt.Key_A, Qt.ControlModifier)
+            keyClick("a")
+            keyClick("b")
+            return page
+        }
+        // Today's lines as another device left them.
+        function readAgain(page, lines) {
+            mock.pageText = JSON.stringify(Object.assign({}, root.page, { lines: lines }))
+            mock.tasksChanged()
+            wait(10)
+        }
+        function lineAt(at, words) {
+            return { at: at, was: "- " + words, words: words, link: "", struck: false, kind: "line", done: false, key: "", start: 0 }
+        }
+
+        // Another device writes a line above the one being changed: what is typed stays in its own.
+        function test_a_line_added_above_leaves_the_change_in_its_own() {
+            const page = changing()
+            readAgain(page, [lineAt(3, "Zz new one"), lineAt(4, "Zz the plumber comes")])
+            keyClick("c")
+            keyClick(Qt.Key_Return)
+            compare(mock.writes.map(w => [w.action, w.at, w.was, w.words].join()), ["change,4,- Zz the plumber comes,abc"])
+        }
+        // The line being changed taken out elsewhere: what was typed is in the field below, written nowhere.
+        function test_a_change_of_a_line_gone_stays_in_sight_data() {
+            return [{ tag: "typing", away: false }, { tag: "the keyboard gone elsewhere", away: true }]
+        }
+        function test_a_change_of_a_line_gone_stays_in_sight(row) {
+            const page = changing()
+            if (row.away)
+                find(page, "dayLines").forceActiveFocus()
+            readAgain(page, [lineAt(3, "Zz another")])
+            compare(find(page, "dayField").text, "ab")
+            compare(mock.status, "day-line-gone")
+            compare(page.changing, "")
+            compare(mock.writes.length, 0)
+        }
+        // Another day shown by a button that takes no focus: written on its line first.
+        function test_another_day_ends_the_change() {
+            const page = changing()
+            page.shift(1)
+            compare(mock.writes.map(w => [w.action, w.date, w.was, w.words].join()), ["change,2026-12-23,- Zz the plumber comes,ab"])
+        }
+        // Escape gives it up; changed again, the line shows its own words.
+        function test_escape_gives_the_change_up() {
+            const page = changing()
+            keyClick(Qt.Key_Escape)
+            compare(mock.writes.length, 0)
+            page.menuFor(page.rows[5], page)
+            find(page, "dayChangeLine").triggered()
+            wait(10)
+            keyClick(Qt.Key_End)
+            keyClick("!")
+            keyClick(Qt.Key_Return)
+            compare(mock.writes.map(w => w.words), ["Zz the plumber comes!"])
+        }
+        // A write refused (the line changed since it was read): the words are in sight again.
+        function test_refused_words_are_in_sight_again() {
+            const page = changing()
+            keyClick(Qt.Key_Return)
+            compare(find(page, "dayField").text, "")
+            mock.answered("day-written " + mock.writes[0].token, JSON.stringify({ problem: "no" }))
+            compare(find(page, "dayField").text, "ab")
+            page.writeField("add")
+            mock.answered("day-written " + mock.writes[1].token, JSON.stringify({ problem: "" }))
+            compare(find(page, "dayField").text, "")
         }
 
         // A past day's plain line can be taken up today; the old one stays.

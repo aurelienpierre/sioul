@@ -53,6 +53,7 @@ Item {
         property int setAsides: 0
         // The folders of the notes that never travel (`setShareNever`), and the last list set.
         property var never: []
+        property string given: ""
         property var neverSet: []
         // The parts shown (`parts`), none unless a test gives some.
         property var parts: []
@@ -161,7 +162,7 @@ Item {
                 ] : [],
                 space: mock.leaving ? ["Your sharing folder takes 640 MB on this device. Your account on cloud.example.org has 3.2 GB left.", "Audio 400 MB · Pictures 200 MB"] : [],
                 gone_devices: mock.held ? [{ id: "c", name: "The phone (Model 7)", state: "Forgotten here. Its files are still in the folder: 16.1 MB." }] : [],
-                backup: { shown: true, line: "Also fetched directly from cloud.example.org, last at 10:41.", on: true, given: "", found: true, send: !mock.sendsOff(), send_switch: said.sendSwitch, send_line: said.sendLine },
+                backup: { shown: true, line: "Also fetched directly from cloud.example.org, last at 10:41.", on: true, given: mock.given, found: true, send: !mock.sendsOff(), send_switch: said.sendSwitch, send_line: said.sendLine },
                 servers: [],
                 mirrored: false,
                 build: said.build,
@@ -269,6 +270,7 @@ Item {
 
         function init() {
             mock.shareAct = null
+            mock.given = ""
             mock.parts = []
             mock.sends = []
             mock.again = 0
@@ -296,6 +298,26 @@ Item {
             storeSpy.clear()
             link.clicked()
             compare(storeSpy.count, 1)
+        }
+
+        // A place typed and not looked for yet, the keyboard elsewhere: the next reading leaves it.
+        function test_a_place_typed_stays_until_it_is_looked_for() {
+            mock.given = "Shared"
+            panel.reload()
+            const field = walk(panel, i => i.objectName === "shareBackupPlace", [])[0]
+            tryCompare(field, "text", "Shared")
+            field.forceActiveFocus()
+            field.selectAll()
+            keyClick(Qt.Key_X)
+            walk(panel, i => i.objectName === "shareNeverField", [])[0].forceActiveFocus()
+            panel.reload()
+            wait(50)
+            compare(field.text, "x")
+            // Untouched, it follows.
+            field.text = "Shared"
+            mock.given = "Elsewhere"
+            panel.reload()
+            tryCompare(field, "text", "Elsewhere")
         }
 
         function test_folders_that_never_travel() {

@@ -76,14 +76,19 @@ Item {
 
             sioul: root.sioulMock
             theme: root.theme
-            given: root.row.day
+            given: [root.row.day]
         }
         TimeField {
             id: hour
 
             sioul: root.sioulMock
             theme: root.theme
-            given: root.row.hour
+            given: [root.row.hour]
+        }
+        ClockField {
+            id: clock
+
+            given: [root.row.hour]
         }
     }
 
@@ -191,6 +196,26 @@ Item {
             loose.currentIndex = 1
             root.row = { choices: ["g", "h"], at: 1, day: "", hour: "10:00" }
             compare([choice.currentText, loose.currentText], ["h", "g"], "no choice bound: the first")
+        }
+
+        // Refused, which changes nothing in the form: the day and the hour saved are shown again. One
+        // half typed stays until its field is left.
+        function test_a_day_and_an_hour_refused_are_put_back() {
+            root.row = { choices: ["a"], at: 0, day: "2026-10-05", hour: "08:00" }
+            day.date = "2026-10-06"
+            hour.time = "09:00"
+            clock.text = "09:00"
+            root.row = Object.assign({}, root.row)
+            compare([day.date, hour.time, clock.text], ["2026-10-05", "08:00", "08:00"])
+            clock.forceActiveFocus()
+            clock.selectAll()
+            keyClick("1")
+            keyClick("4")
+            root.row = { choices: ["a"], at: 0, day: "2026-10-05", hour: "10:00" }
+            compare(clock.clock, "14:00", "what is typed stays")
+            elsewhere.forceActiveFocus()
+            tryCompare(clock, "text", "10:00", 1000, "nothing kept it: its form's own is shown")
+            root.row = { choices: ["a", "b", "c"], at: 1, day: "2026-10-05", hour: "08:00" }
         }
 
         function at(index) {

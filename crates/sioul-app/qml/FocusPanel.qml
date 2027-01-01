@@ -76,8 +76,9 @@ Item {
     // The task in hand put in the background: back in `minutes`, or at `at` ("10:45"), else when you want.
     function putInBackground(minutes, at) {
         const line = focusWindow.choosing && menu.made ? menu.made.line : ""
-        focusWindow.backgroundSaid = focusWindow.sioul.focusBackground("", minutes, at, line)
+        // Closed first: the answer may bring another session.
         focusWindow.choosing = false
+        focusWindow.backgroundSaid = focusWindow.sioul.focusBackground("", minutes, at, line)
         focusWindow.meanwhile = null
     }
 
@@ -106,11 +107,39 @@ Item {
     }
 
     function stop(done) {
-        const said = focusWindow.sioul.focusStop(done, breadcrumb.text, roundDid.text)
+        const note = breadcrumb.text
+        const did = roundDid.text
+        // Cleared first: the answer may bring another session.
         breadcrumb.clear()
         roundDid.clear()
         focusWindow.stopping = false
-        return said
+        return focusWindow.sioul.focusStop(done, note, did)
+    }
+
+    // The round in hand, {task, start}: what is typed here is its own.
+    property var round: null
+    // It ended elsewhere (a Start on another task, another device's Stop): what was being typed is
+    // written on it, and the forms close, before the next one is in hand.
+    function leaveRound(): void {
+        const left = focusWindow.round
+        focusWindow.round = null
+        if (left === null)
+            return
+        Qt.inputMethod.commit()
+        let note = ""
+        if (focusWindow.stopping)
+            note = breadcrumb.text
+        else if (focusWindow.choosing && menu.made)
+            note = menu.made.line
+        else if (focusWindow.breaking && stoppedLine.text !== stoppedLine.before)
+            note = stoppedLine.text
+        const did = focusWindow.stopping ? roundDid.text : ""
+        breadcrumb.clear()
+        roundDid.clear()
+        focusWindow.stopping = false
+        focusWindow.choosing = false
+        if (note.trim() !== "" || did.trim() !== "")
+            focusWindow.sioul.leaveRound(left.task, left.start, note, did)
     }
 
     width: 320
@@ -128,6 +157,10 @@ Item {
 
     // A new session counts from zero, with the pause as the Health page sets it now.
     onSessionChanged: {
+        const inHand = focusWindow.session !== null && focusWindow.session.task !== "" ? { task: focusWindow.session.task, start: focusWindow.session.start } : null
+        if (focusWindow.round !== null && (inHand === null || inHand.task !== focusWindow.round.task || inHand.start !== focusWindow.round.start))
+            focusWindow.leaveRound()
+        focusWindow.round = inHand
         if (focusWindow.session === null || focusWindow.session.task === "") {
             focusWindow.choosing = false
             focusWindow.moving = false
@@ -162,7 +195,8 @@ Item {
         focusWindow.breaking = true
         if (!focusWindow.paused)
             focusWindow.sioul.focusPause()
-        stoppedLine.text = focusWindow.session ? focusWindow.session.stopped : ""
+        stoppedLine.before = focusWindow.session ? focusWindow.session.stopped : ""
+        stoppedLine.text = stoppedLine.before
         stoppedLine.forceActiveFocus()
     }
 
@@ -177,6 +211,12 @@ Item {
         focusWindow.breaking = false
         if (focusWindow.paused)
             focusWindow.sioul.focusPause()
+    }
+
+    // Nothing runs any more: this panel goes with its round.
+    Component.onDestruction: {
+        if (focusWindow.sioul && focusWindow.sioul.focusSession === "")
+            focusWindow.leaveRound()
     }
 
     Timer {
@@ -253,6 +293,10 @@ Item {
                 // Where you stopped: one line, shown again when you are back.
                 TextField {
                     id: stoppedLine
+
+                    objectName: "focusStoppedLine"
+                    // Its words as the pause began.
+                    property string before: ""
 
                     visible: focusWindow.breaking
                     Layout.fillWidth: true
@@ -454,6 +498,7 @@ Item {
                         TextField {
                             id: lineField
 
+                            objectName: "backLine"
                             Layout.fillWidth: true
                             placeholderText: focusWindow.sioul.text("focus-background-line")
                         }

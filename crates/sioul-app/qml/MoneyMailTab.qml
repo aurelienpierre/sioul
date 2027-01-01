@@ -564,10 +564,19 @@ Item {
 
                 readonly property var kinds: ["", "received", "paid", "order", "bill", "refund"]
 
+                // What it chooses among, as it opened: a list read again meanwhile never puts another
+                // line in the place of the one chosen.
+                property var addresses: []
+                property var accounts: []
+                property var budgets: []
+
                 function edit() {
-                    address.currentIndex = Math.max(0, tab.shown.addresses.findIndex(a => a.id === tab.asked.address) + 1)
-                    account.currentIndex = Math.max(0, tab.shown.accounts.findIndex(a => a.id === tab.asked.account) + 1)
-                    budget.currentIndex = Math.max(0, tab.shown.budgets.findIndex(b => b.id === tab.asked.budget) + 1)
+                    sheet.addresses = tab.shown.addresses
+                    sheet.accounts = tab.shown.accounts
+                    sheet.budgets = tab.shown.budgets
+                    address.currentIndex = Math.max(0, sheet.addresses.findIndex(a => a.id === tab.asked.address) + 1)
+                    account.currentIndex = Math.max(0, sheet.accounts.findIndex(a => a.id === tab.asked.account) + 1)
+                    budget.currentIndex = Math.max(0, sheet.budgets.findIndex(b => b.id === tab.asked.budget) + 1)
                     tied.currentIndex = tab.asked.tied === null ? 0 : (tab.asked.tied ? 1 : 2)
                     way.currentIndex = Math.max(0, ["", "in", "out"].indexOf(tab.asked.way))
                     kind.currentIndex = Math.max(0, sheet.kinds.indexOf(tab.asked.kind))
@@ -587,9 +596,9 @@ Item {
 
                 function apply() {
                     tab.ask({
-                        address: address.currentIndex > 0 ? tab.shown.addresses[address.currentIndex - 1].id : "",
-                        account: account.currentIndex > 0 ? tab.shown.accounts[account.currentIndex - 1].id : "",
-                        budget: budget.currentIndex > 0 ? tab.shown.budgets[budget.currentIndex - 1].id : "",
+                        address: address.currentIndex > 0 ? sheet.addresses[address.currentIndex - 1].id : "",
+                        account: account.currentIndex > 0 ? sheet.accounts[account.currentIndex - 1].id : "",
+                        budget: budget.currentIndex > 0 ? sheet.budgets[budget.currentIndex - 1].id : "",
                         tied: [null, true, false][tied.currentIndex],
                         way: ["", "in", "out"][way.currentIndex],
                         kind: sheet.kinds[kind.currentIndex],
@@ -634,7 +643,7 @@ Item {
                             id: address
 
                             Layout.fillWidth: true
-                            model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.addresses.map(a => tab.theme.plain(a.title)))
+                            model: [tab.sioul.text("movements-filter-any")].concat(sheet.addresses.map(a => tab.theme.plain(a.title)))
                         }
                         Label {
                             text: tab.sioul.text("movements-filter-account")
@@ -643,8 +652,9 @@ Item {
                         PlainComboBox {
                             id: account
 
+                            objectName: "moneyMailAccount"
                             Layout.fillWidth: true
-                            model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.accounts.map(a => tab.theme.plain(a.title)))
+                            model: [tab.sioul.text("movements-filter-any")].concat(sheet.accounts.map(a => tab.theme.plain(a.title)))
                         }
                         Label {
                             text: tab.sioul.text("movements-filter-budget")
@@ -654,7 +664,7 @@ Item {
                             id: budget
 
                             Layout.fillWidth: true
-                            model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.budgets.map(b => tab.theme.plain(b.title)))
+                            model: [tab.sioul.text("movements-filter-any")].concat(sheet.budgets.map(b => tab.theme.plain(b.title)))
                         }
                         Label {
                             text: tab.sioul.text("money-mail-filter-tied-or-not")

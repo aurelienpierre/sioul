@@ -478,7 +478,7 @@ Item {
                             theme: list.theme
                             sioul: list.sioul
                             pickLabel: list.sioul.text("things-" + end.modelData)
-                            date: end.modelData === "from" ? list.from : list.to
+                            given: [end.modelData === "from" ? list.from : list.to]
                             onEdited: {
                                 if (end.modelData === "from")
                                     list.from = date

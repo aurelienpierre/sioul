@@ -13,10 +13,21 @@
   property `int`), a list of constants, the id of a ListModel, a RowKeeper's
   model. Or a comment on the line above `model:`, which says why this list
   never changes while one types: `// Rows that stay: …`.
-- A text entry kept when it is left (`onEditingFinished`) never binds `text:`
-  to what its form holds: the form read again meanwhile would put its own words
-  over those being typed. The way out is `FormField` or `FormArea`, with
-  `given: [the words]`.
+- Rows kept are never known by their place (`keyOf: (row, index) => index`,
+  `row.at`): a line another device adds above would put its neighbour under the
+  words being typed, which would then be saved over it. Their own id, or what
+  they hold. Where they have no name (no `keyOf`), what becomes of words typed
+  in a row that goes is said: `onTypedGone`, or a comment above `list:`,
+  `// Rows with no name: …`. A `RowKeeper` is told its `view:`, without which it
+  does not know the row typed in.
+- An entry kept when it is left (`onEditingFinished`: `TextField`, `TextArea`,
+  `ClockField`) never binds `text:` to what its form holds: the form read again
+  meanwhile would put its own words over those being typed. The way out is
+  `given: [the words]`, which `FormField`, `FormArea` and `ClockField` have.
+- A `DateField` whose day is kept (`onEdited`) never binds `date:`, a binding
+  that ends at the first digit typed: another thing's day would then stay under
+  the first one's. The way out is `given: [the day]`, or a comment above it that
+  says where it is bound again: `// A day bound again: …`.
 
 What an entry is, is found by reading: Qt's own, and every component of the
 window that holds one. docs/qt-quick.md, "A list of rows with fields".
@@ -36,6 +47,8 @@ ENTRIES = {"TextField", "TextArea", "TextInput", "TextEdit", "SpinBox", "DoubleS
 VIEWS = {"Repeater", "ListView", "GridView", "TableView", "TreeView", "PathView", "Instantiator"}
 OBJECT = re.compile(r"(?<![\w.])(?:component\s+(\w+)\s*:\s*)?((?:\w+\.)?[A-Z]\w*)\s*(?:on\s+[\w.]+\s*)?\{")
 STAYS = re.compile(r"//\s*Rows that stay: \S")
+NAMELESS = re.compile(r"//\s*Rows with no name: \S")
+REBOUND = re.compile(r"//\s*A day bound again: \S")
 
 
 def blank(text):
@@ -203,15 +216,38 @@ def lasting(file, words):
     return any(kind == wanted and (held := file.given(a, b, "id")) and file.code[held[0]:held[1]].strip() == names for (kind, a, b, _, _) in file.objects)
 
 
-def explained(file, at):
-    """A comment right above the line says why these rows stay."""
+def explained(file, at, by=STAYS):
+    """A comment right above the line says why this is right here."""
     lines = file.text.splitlines()
     above = file.line(at) - 2
     while above >= 0 and lines[above].strip().startswith("//"):
-        if STAYS.search(lines[above]):
+        if by.search(lines[above]):
             return True
         above -= 1
     return False
+
+
+def by_place(words):
+    """Whether what `keyOf` gives holds the row's place."""
+    words = words.strip()
+    if second := re.match(r"\(\s*\w+\s*,\s*(\w+)\s*\)\s*=>", words):
+        return re.search(r"\b" + second[1] + r"\b", words[second.end():]) is not None
+    return re.search(r"\.(?:at|index|position)\b", words) is not None
+
+
+def unnamed(file, kind, a, b, first):
+    """What is wrong with how kept rows are known, or ""."""
+    key, rows = file.given(a, b, "keyOf"), file.given(a, b, "list")
+    if rows is None:
+        return ""
+    if key is not None and by_place(file.code[key[0]:key[1]]):
+        return "its rows are known by their place, which another device's line above changes: known by their id, or by what they hold (no keyOf)"
+    if kind == "RowKeeper" and file.given(a, b, "view") is None:
+        return "it is not told the `view:` that shows its rows, and cannot know the one typed in"
+    at = rows[0] + len(file.code[rows[0]:rows[1]]) - len(file.code[rows[0]:rows[1]].lstrip())
+    if key is None and file.given(a, b, "onTypedGone") is None and not explained(file, at, NAMELESS):
+        return "its rows have no name: give `keyOf` their id, take the words of a row that goes (onTypedGone), or say above `list:` why none is lost (// Rows with no name: …)"
+    return ""
 
 
 def refused(files):
@@ -228,13 +264,23 @@ def refused(files):
                     words = re.sub(r"\s+", " ", file.text[model[0]:model[1]]).strip()
                     way = "a RowKeeper's model" if kind != "Repeater" else "KeptRows { list: … }"
                     out.append(f"{file.name}:{file.line(at)}: the rows of this {kind} hold an entry and are all made again when its list changes ({words[:80]}): use {way}, or say above it why the list never changes while one types (// Rows that stay: …)")
-            elif kind in ("TextField", "TextArea"):
+            elif kind in ("KeptRows", "RowKeeper") and file.name not in ("KeptRows.qml", "RowKeeper.qml"):
+                if wrong := unnamed(file, kind, a, b, first):
+                    out.append(f"{file.name}:{file.line(first)}: {kind}: {wrong}")
+            elif kind == "DateField":
+                day = file.given(a, b, "date")
+                if day is None or file.given(a, b, "onEdited") is None or re.fullmatch(r"\s*([\"'`])_*\1\s*", file.code[day[0]:day[1]]):
+                    continue
+                at = day[0] + len(file.code[day[0]:day[1]]) - len(file.code[day[0]:day[1]].lstrip())
+                if not explained(file, at, REBOUND):
+                    out.append(f"{file.name}:{file.line(at)}: this DateField's binding on `date:` ends at the first digit typed: use given: [ … ], or say above it where it is bound again (// A day bound again: …)")
+            elif kind in ("TextField", "TextArea", "ClockField"):
                 text = file.given(a, b, "text")
                 if text is None or file.given(a, b, "onEditingFinished") is None:
                     continue
                 words = file.code[text[0]:text[1]].strip()
                 if not re.fullmatch(r"([\"'`])_*\1", words):
-                    way = "FormField" if kind == "TextField" else "FormArea"
+                    way = {"TextField": "FormField", "TextArea": "FormArea"}.get(kind, kind)
                     out.append(f"{file.name}:{file.line(first)}: this {kind} is kept when it is left, and its `text:` is written over while one types: use {way} {{ given: [ … ] }}")
     return out
 
@@ -247,6 +293,12 @@ REFUSED = {
     "a component that holds an entry": "Repeater { model: page.days; delegate: Hour {} }",
     "a field kept when it is left": "TextField { text: form.name; onEditingFinished: form.keep(text) }",
     "a list computed": "Repeater { model: form.rows.filter(r => r.on); delegate: TextField {} }",
+    "rows kept by their place": "KeptRows { list: form.rows; keyOf: (row, index) => form.key + index; onTypedGone: w => form.keep(w); delegate: TextField {} }",
+    "rows kept by the place they hold": 'KeptRows { list: form.rows; keyOf: row => [row.date, row.at].join("|"); delegate: TextField {} }',
+    "rows with no name": "KeptRows { list: form.rows; delegate: TextField {} }",
+    "a keeper that is not told its view": "Item { RowKeeper { id: lines; list: form.rows; keyOf: row => row.id }\n ListView { model: lines.model; delegate: TextField {} } }",
+    "an hour kept when it is left": "ClockField { text: form.from; onEditingFinished: form.keep(text) }",
+    "a day bound": "DateField { date: form.day; onEdited: form.keep(date) }",
 }
 ACCEPTED = {
     "a count": "Repeater { model: (form.rows || []).length; delegate: TextField {} }",
@@ -254,8 +306,15 @@ ACCEPTED = {
     "constants": 'Repeater { model: ["from", "to"]; delegate: TextField {} }',
     "constants with a name": 'Item { id: form; readonly property var ends: [{ at: "from" }, { at: "to" }]\n Repeater { model: form.ends; delegate: TextField {} } }',
     "a ListModel": "Item { ListModel { id: rows }\n Repeater { model: rows; delegate: TextField {} } }",
-    "rows kept": "KeptRows { list: form.rows; delegate: TextField {} }",
-    "a list's rows kept": "Item { RowKeeper { id: lines; list: form.rows }\n ListView { model: lines.model; delegate: TextField {} } }",
+    "rows kept": "KeptRows { list: form.rows; keyOf: row => row.id; delegate: TextField {} }",
+    "rows with no name, their words taken": "KeptRows { list: form.rows; onTypedGone: words => form.keep(words); delegate: TextField {} }",
+    "rows with no name, explained": "KeptRows {\n // Rows with no name: the form's own list.\n list: form.rows\n delegate: TextField {} }",
+    "rows named, their place unread": "KeptRows { list: form.rows; keyOf: (row, index) => row.id; delegate: TextField {} }",
+    "an hour of its form": "ClockField { given: [form.from]; onEditingFinished: form.keep(text) }",
+    "a day of its form": "DateField { given: [form.day]; onEdited: form.keep(date) }",
+    "a day shown": "DateField { date: form.day }",
+    "a day bound again": "DateField {\n // A day bound again: as the form opens.\n date: form.day\n onEdited: form.keep(date) }",
+    "a list's rows kept": "Item { RowKeeper { id: lines; view: list; list: form.rows; keyOf: row => row.id }\n ListView { model: lines.model; delegate: TextField {} } }",
     "explained": "Repeater {\n // Rows that stay: the columns change with the window's width alone.\n model: form.columns\n delegate: TextField {} }",
     "no entry": "Repeater { model: form.rows; delegate: Label {} }",
     "read only": "Repeater { model: form.rows; delegate: TextEdit { readOnly: true } }",

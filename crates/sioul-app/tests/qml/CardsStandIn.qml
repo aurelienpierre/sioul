@@ -305,7 +305,10 @@ QtObject {
     }
     function eventToTaskLosses(key) { return "" }
     // Part F's view of an appointment: the dentist's, when to leave and its next step.
+    property var appointments: ({})
     function appointmentView(key, start) {
+        if (mock.appointments[key] !== undefined)
+            return JSON.stringify(mock.appointments[key])
         // A leg's own card: what it is to its appointment (part E).
         // Journeys J5: a car journey whose driver, asked, cannot see it; one asked of the person.
         if (key === "/c/car.ics")
@@ -728,6 +731,11 @@ QtObject {
     function taskChoices(keep) { return JSON.stringify([{ uid: "t1", title: "Write to the bank", project: "" }]) }
     function zoneOffset(seconds) { return 0 }
     // What the task card's top bar and Put off… ask (the light cards): recorded.
+    // A step typed under a task (`add_step`): made at once.
+    function addStep(line, parent) {
+        mock.calls.push({ what: "addStep", line: line, parent: parent })
+        return JSON.stringify({ uid: "t9" })
+    }
     function setTaskStatus(uid, status) {
         mock.calls.push({ what: "setTaskStatus", uid: uid, status: status })
         return ""

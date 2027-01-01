@@ -129,11 +129,23 @@ Item {
             return JSON.stringify(out)
         }
         property var savedNotes: []
+        // Why a save fails ("" none), and what was done in order.
+        property string saveProblem: ""
+        property var acts: []
 
         function saveNote(path, text, stamp) {
+            if (mock.saveProblem !== "")
+                return JSON.stringify({ problem: mock.saveProblem, stamp: "", path: path, kept: "" })
             mock.savedNotes.push(text)
+            mock.acts.push("save")
             return JSON.stringify({ problem: "", stamp: "2", path: path, kept: "" })
         }
+        function trashNote(path) {
+            mock.acts.push("trash " + path)
+            return ""
+        }
+        function removeFolder(path) { mock.acts.push("remove " + path) }
+        function moveInNotes(path, into, folder) { mock.acts.push("move " + path) }
         // A note made from its card (`makeNote`, answered by `noteMade` once made off the
         // window's thread), and the ties made after it; the old doors counted, never called.
         property var made: []
@@ -511,6 +523,46 @@ Item {
             editor.insert(editor.length, "Oui")
             page.finishWriting()
             compare(mock.savedNotes, ["Prix\u00a0: 12\u00a0€\nOui"])
+        }
+
+        // « Oui » typed at the end of the note open.
+        function typing() {
+            openAt(1600)
+            page.editing = true
+            const editor = named(page, "noteEditor")
+            editor.insert(editor.length, "Oui")
+            verify(page.dirty)
+            mock.acts = []
+            return editor
+        }
+        // A save that fails: whatever would take the note's place leaves it there, its words in the editor.
+        function test_words_that_cannot_be_saved_stay_data() {
+            return [{ tag: "another note", go: () => page.open("Projects/Other.md") },
+                    { tag: "Back", go: () => page.back() },
+                    { tag: "a new note", go: () => page.startNew() },
+                    { tag: "the trash", go: () => page.trashShown() },
+                    { tag: "its folder moved", go: () => page.moveInto("Projects", "Old", true) },
+                    { tag: "its folder removed", go: () => page.removeFolder("Projects") }]
+        }
+        function test_words_that_cannot_be_saved_stay(row) {
+            const editor = typing()
+            mock.saveProblem = "no room"
+            row.go()
+            mock.saveProblem = ""
+            compare(page.path, "Projects/Fernhill Library.md")
+            verify(page.editing && page.dirty && !page.making)
+            verify(editor.text.endsWith("Oui"))
+            compare(mock.status, "no room")
+            compare(mock.acts, [])
+        }
+        // Sent to the trash or removed with its folder: what was typed goes with it, for the Undo.
+        function test_what_is_typed_goes_to_the_trash_with_its_note() {
+            typing()
+            page.trashShown()
+            compare(mock.acts, ["save", "trash Projects/Fernhill Library.md"])
+            typing()
+            page.removeFolder("Projects")
+            compare(mock.acts, ["save", "remove Projects"])
         }
 
         // The block that draws the checklist's box, and a click on the box itself.

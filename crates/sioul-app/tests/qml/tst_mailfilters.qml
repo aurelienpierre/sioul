@@ -95,6 +95,51 @@ Item {
             compare(mock.filters[0].name, "Listsabc", "saved as typed")
         }
 
+        function filterOf(name) {
+            return { name: name, enabled: true, accounts: [], any: false, stop: false, said: name, problem: "", only: "", conditions: [root.condition("from", "contains", name)], actions: [{ do: "move", name: "Lists" }] }
+        }
+        // Three filters, the second open, « x » typed after its name.
+        function typingIn() {
+            mock.filters = ["one", "two", "three"].map(filterOf)
+            const filters = createTemporaryObject(made, root)
+            filters.open(1)
+            waitForRendering(filters)
+            const field = FormWalk.shown(filters, i => FormWalk.isField(i) && i.text === "two")[0]
+            field.forceActiveFocus()
+            keyClick(Qt.Key_End)
+            keyClick("x")
+            return filters
+        }
+        // Another filter opened by its words, which take no keyboard, or this one closed or moved:
+        // what was being typed is its own.
+        function test_what_is_typed_is_its_own_filter_s_data() {
+            return [{ tag: "another opened", go: f => f.open(2), names: ["one", "twox", "three"], editing: 2 },
+                    { tag: "closed", go: f => f.close(), names: ["one", "twox", "three"], editing: -1 },
+                    { tag: "another moved", go: f => f.move(0, 1), names: ["twox", "one", "three"], editing: -1 },
+                    { tag: "itself moved", go: f => f.move(1, 1), names: ["one", "three", "twox"], editing: -1 }]
+        }
+        function test_what_is_typed_is_its_own_filter_s(row) {
+            const filters = typingIn()
+            row.go(filters)
+            compare(mock.filters.map(f => f.name), row.names)
+            compare(filters.editing, row.editing)
+        }
+        // Another device's filter added above, seen as the list is read again: the editor and the
+        // words stay with their filter, and are saved on it.
+        function test_the_open_filter_is_found_again() {
+            const filters = typingIn()
+            mock.filters = [filterOf("new")].concat(mock.filters)
+            filters.read()
+            compare(filters.editing, 2)
+            keyClick("y")
+            filters.close()
+            compare(mock.filters.map(f => f.name), ["new", "one", "twoxy", "three"])
+            filters.open(2)
+            mock.filters = mock.filters.filter(f => f.name !== "twoxy")
+            filters.read()
+            compare(filters.editing, -1, "removed elsewhere: its editor closes")
+        }
+
         function test_days_ticked_one_after_the_other_are_all_kept() {
             const filters = opened([root.condition("weekday", "is", "")])
             const days = FormWalk.shown(filters, i => i.checkable === true && mockDay(i.text) >= 0)

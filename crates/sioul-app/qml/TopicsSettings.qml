@@ -31,9 +31,9 @@ ColumnLayout {
     property string problem: ""
     // The topic being renamed, by id; "" for none.
     property string renaming: ""
-    // The group being named, by its place; -1 for none.
+    // The group being named, by its row; -1 for none. Its place changes when they are looked for again.
     property int naming: -1
-    // The sender being given a topic, by its place; -1 for none.
+    // The sender being given a topic, by its row; -1 for none.
     property int namingSender: -1
 
     // How a name offered was found, in one sentence; that none is, else.
@@ -43,6 +43,11 @@ ColumnLayout {
     // The groups are looked for on a computer or a tablet: a phone never reads all
     // the mail for them (`sioul.deviceKind`, what the device is, never its system).
     readonly property bool computer: page.sioul.deviceKind !== "phone"
+
+    // A name typed for a group or a sender no longer offered: kept in sight, in the field of a new topic.
+    function keepWords(words) {
+        addName.text = addName.text.trim() === "" ? words : addName.text + " " + words
+    }
 
     function read() {
         page.topics = JSON.parse(page.sioul.topics() || "[]")
@@ -164,6 +169,7 @@ ColumnLayout {
                             if (page.problem === "")
                                 page.renaming = ""
                         } else {
+                            newName.text = topic.modelData.name
                             page.renaming = topic.modelData.id
                             newName.forceActiveFocus()
                         }
@@ -332,6 +338,7 @@ ColumnLayout {
 
         list: page.groups !== null && page.groups.state === "done" ? page.groups.groups : []
         keyOf: offered => JSON.stringify(offered.names)
+        onTypedGone: words => page.keepWords(words)
 
         delegate: ColumnLayout {
             id: group
@@ -365,10 +372,10 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "topicGroupName:" + group.index
-                    visible: page.naming !== group.index
+                    visible: page.naming !== group.rowKey
                     text: page.sioul.text("topics-name-it")
                     onClicked: {
-                        page.naming = group.index
+                        page.naming = group.rowKey
                         groupName.text = group.modelData.proposed || ""
                         groupName.forceActiveFocus()
                         groupName.selectAll()
@@ -388,7 +395,7 @@ ColumnLayout {
             // How the name offered was found, in one sentence; that none is (its senders are persons).
             Label {
                 objectName: "topicGroupHow:" + group.index
-                visible: page.naming === group.index
+                visible: page.naming === group.rowKey
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
                 text: page.how(group.modelData.proposed_by)
@@ -398,11 +405,11 @@ ColumnLayout {
                 color: page.theme.muted
             }
             RowLayout {
-                visible: page.naming === group.index
+                visible: page.naming === group.rowKey
                 Layout.fillWidth: true
                 spacing: 6
 
-                TextField {
+                FormField {
                     id: groupName
 
                     objectName: "topicGroupField:" + group.index
@@ -442,6 +449,7 @@ ColumnLayout {
 
         list: page.groups !== null && page.groups.state === "done" ? page.groups.senders || [] : []
         keyOf: offered => JSON.stringify(offered.names)
+        onTypedGone: words => page.keepWords(words)
 
         delegate: ColumnLayout {
             id: offered
@@ -474,22 +482,22 @@ ColumnLayout {
                 }
                 Button {
                     objectName: "topicSenderAlways:" + offered.index
-                    visible: page.namingSender !== offered.index
+                    visible: page.namingSender !== offered.rowKey
                     text: page.sioul.text("topics-offer-always")
                     // You name the topic: none is proposed for one sender (a choir's leader is a person).
                     onClicked: {
-                        page.namingSender = offered.index
+                        page.namingSender = offered.rowKey
                         senderTopic.text = ""
                         senderTopic.forceActiveFocus()
                     }
                 }
             }
             RowLayout {
-                visible: page.namingSender === offered.index
+                visible: page.namingSender === offered.rowKey
                 Layout.fillWidth: true
                 spacing: 6
 
-                TextField {
+                FormField {
                     id: senderTopic
 
                     objectName: "topicSenderField:" + offered.index

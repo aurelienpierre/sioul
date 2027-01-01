@@ -473,27 +473,10 @@ CardFrame {
         card.change({ field: "notes", value: text, base: notesBlock.started, cleared: notesBlock.cleared }, { notes: text })
     }
 
-    // Where the caret goes when the card ends words typed (`leave`): an item of no size.
-    readonly property Item caretAway: Item {
-        parent: card
-    }
-
-    // Whether the window's keyboard focus is in the card.
-    function focusInside(): bool {
-        for (let item = card.Window.activeFocusItem; item !== null && item !== undefined; item = item.parent)
-            if (item === card)
-                return true
-        return false
-    }
-
     // The card goes elsewhere: the title, the notes being written saved first.
     function leave() {
-        // Words typed in a line (what it needs, what there is to pay) end first, while the card
-        // still shows their event: an event opened in the agenda takes no focus by itself. A word
-        // a phone's keyboard still composes is committed before.
-        Qt.inputMethod.commit()
-        if (card.focusInside())
-            card.caretAway.forceActiveFocus()
+        // Words typed in a line or a pop-up end first, while the card still shows their event.
+        card.endTyping()
         card.endTitle()
         if (card.editing)
             notesBlock.commit()
@@ -594,6 +577,8 @@ CardFrame {
     }
 
     function add(key) {
+        if (card.added[key] === true)
+            return
         card.added = Object.assign({}, card.added, { [key]: true })
     }
 
@@ -664,7 +649,17 @@ CardFrame {
         invitation.shown = card.there && card.event.organized === true && whole.invitation_line ? whole.invitation_line : ({ line: "", act: "" })
     }
 
+    // The host's opening the card last read a key for.
+    property int readOpened: -1
+
     onKeyChanged: {
+        // The same event in its new file (another agenda): what is open or typed stays its own.
+        if (card.key !== "" && !card.making && card.event !== null && card.readOpened === card.host.opened) {
+            card.event = Object.assign({}, card.event, { key: card.key })
+            card.read()
+            return
+        }
+        card.readOpened = card.host.opened
         // Gone to an event that exists (made, or another opened): no longer a new one.
         if (card.key !== "")
             card.making = false
@@ -1638,6 +1633,14 @@ CardFrame {
                     id: beforeField
 
                     property var matches: []
+                    // Words typed for one event are not another's.
+                    readonly property int opened: card.host.opened
+
+                    onOpenedChanged: {
+                        beforeField.clear()
+                        beforeField.matches = []
+                        beforeFound.close()
+                    }
 
                     function take(line) {
                         if (line.create)
@@ -1814,7 +1817,8 @@ CardFrame {
                     // The person's own words: in the event, or their own file for one that may not be written.
                     editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
                     value: card.there ? card.event.needs || [] : []
-                    whose: card.key
+                    whose: card.host.opened
+                    onBegun: card.add("needs")
                     onEdited: value => card.change({ field: "needs", value: value }, { needs: value })
                 }
             }
@@ -1844,7 +1848,8 @@ CardFrame {
                     // The person's own: in the event, or their own file for one that may not be written.
                     editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
                     value: card.there ? card.event.to_pay || [] : []
-                    whose: card.key
+                    whose: card.host.opened
+                    onBegun: card.add("pay")
                     onEdited: value => card.change({ field: "pay", value: value }, { to_pay: value })
                 }
             }
@@ -2438,7 +2443,7 @@ CardFrame {
     property var tiePickerMade: null
     function tiePicker() {
         if (card.tiePickerMade === null)
-            card.tiePickerMade = tiePickerForm.createObject(card)
+            card.data.push(card.tiePickerMade = tiePickerForm.createObject(card))
         return card.tiePickerMade
     }
 
@@ -2586,13 +2591,14 @@ CardFrame {
     property SioulMenu journeyForMenu: null
 
     function menuOf(which) {
+        // In the card's `data`, where leaving the card finds them to close (TypingEnds.qml).
         if (which === "way") {
             if (card.wayMenu === null)
-                card.wayMenu = wayMenuMade.createObject(card) as SioulMenu
+                card.data.push(card.wayMenu = wayMenuMade.createObject(card) as SioulMenu)
             return card.wayMenu
         }
         if (card.journeyForMenu === null)
-            card.journeyForMenu = journeyForMade.createObject(card) as SioulMenu
+            card.data.push(card.journeyForMenu = journeyForMade.createObject(card) as SioulMenu)
         return card.journeyForMenu
     }
 
@@ -2694,6 +2700,7 @@ CardFrame {
                 theme: card.theme
                 locale: card.window.sioulLocale
                 width: Math.min(440, card.width - 2 * card.pad)
+                whose: card.host.opened
                 event: card.event
                 form: card.form
                 reminds: card.reminds
@@ -2726,6 +2733,7 @@ CardFrame {
                 sioul: card.sioul
                 theme: card.theme
                 width: Math.min(400, card.width - 2 * card.pad)
+                whose: card.host.opened
                 location: card.there ? card.event.location : ""
                 title: card.title
                 calendar: card.form !== null ? card.form.calendar || "" : ""

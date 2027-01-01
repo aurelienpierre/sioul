@@ -21,13 +21,15 @@ TextField {
 
     // The words its form holds, in a list of one (WordsKept.qml).
     property alias given: kept.given
+    // Whose words they are, where the field shows one thing after another (WordsKept.qml).
+    property alias whose: kept.whose
     readonly property WordsKept kept: WordsKept {
         id: kept
 
         entry: field
     }
 
-    onTextEdited: kept.typing = true
+    onTextEdited: kept.typed()
     onEditingFinished: kept.ended()
     onActiveFocusChanged: {
         if (!field.activeFocus)

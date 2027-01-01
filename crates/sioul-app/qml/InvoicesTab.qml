@@ -72,6 +72,16 @@ Item {
         tab.read()
     }
 
+    // Before another one takes its place: what was typed in the one open is its own.
+    readonly property TypingEnds typing: TypingEnds {
+        of: tab
+    }
+    // `kept`: the one to show is the one shown, read again.
+    function leaveOpen(kept: bool): void {
+        if (!kept && (tab.external !== null || tab.invoice !== null || tab.draftId !== ""))
+            tab.typing.end()
+    }
+
     function openRow(row) {
         if (row.external)
             tab.openExternal(row.external)
@@ -83,6 +93,7 @@ Item {
 
     // An external invoice in its card, by its address.
     function openExternal(address) {
+        tab.leaveOpen(tab.external !== null && tab.external.address === address)
         const answer = JSON.parse(tab.sioul.externalInvoiceShown(address) || "{}")
         if (answer.error) {
             tab.problem = answer.error
@@ -98,6 +109,7 @@ Item {
     // A draft in the editor: read by it at once when it is made already,
     // else when it is made (the Loader's onLoaded), never twice.
     function openDraft(id) {
+        tab.leaveOpen(tab.draftId === id)
         tab.invoice = null
         tab.external = null
         tab.problem = ""
@@ -114,6 +126,7 @@ Item {
             tab.openExternal(number)
             return
         }
+        tab.leaveOpen(tab.invoice !== null && tab.invoice.number === number)
         const answer = JSON.parse(tab.sioul.invoiceShown(number) || "{}")
         if (answer.error) {
             tab.problem = answer.error
@@ -128,6 +141,7 @@ Item {
     // Back to the list: what was typed in the draft written first, a draft
     // made and never written in taken out (the editor's `leave`).
     function back() {
+        tab.leaveOpen(false)
         // A save that failed keeps the editor open once (its `leave`, R5).
         if (tab.draftId !== "" && tab.editor !== null && !(tab.editor as InvoiceEditor).leave())
             return

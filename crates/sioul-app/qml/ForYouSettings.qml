@@ -65,6 +65,7 @@ ColumnLayout {
         id: timeRows
 
         list: section.setting.value || []
+        keyOf: one => one.id
 
         delegate: Editor {
             required property int rowKey
@@ -207,7 +208,7 @@ ColumnLayout {
                             sioul: section.sioul
                             end: bound.modelData === "to"
                             inputMethodHints: Qt.ImhTime
-                            text: editor.draft[bound.modelData] || ""
+                            given: [editor.draft[bound.modelData] || ""]
                             Accessible.name: section.sioul.text("for-you-" + bound.modelData)
                             onEditingFinished: {
                                 if (hour.clock !== "" && hour.clock !== editor.draft[bound.modelData])

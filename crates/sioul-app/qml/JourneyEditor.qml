@@ -19,6 +19,9 @@ import QtQuick.Layouts
 Popup {
     id: editor
 
+    // It keeps the key of its thing from its opening: it stays as the card under it goes on (TypingEnds.qml).
+    readonly property bool keepsItsThing: true
+
     required property var sioul
     required property var theme
     // The event's file key, its start and end (Unix seconds), shown in the person's zone.
