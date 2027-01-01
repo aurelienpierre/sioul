@@ -267,10 +267,14 @@ pub fn tie(door: &dyn Door, at: &super::address::Address, other: &str, said: &Sa
     Ok(())
 }
 
-/// A tie undone; false when it was not there.
+/// A tie undone; false when it was not there. The day an appointment said the client came goes with
+/// it (`super::came`).
 pub fn untie(door: &dyn Door, at: &super::address::Address, other: &str) -> Result<bool, Error> {
     let (client, at) = start(at)?;
     let removed = door.remove(&tie_path(&client, &at, other.trim()))?;
+    if removed && let Err(e) = super::came::let_go(door, &client, other.trim()) {
+        eprintln!("sioul: clients: the day an appointment untied said stays noted: {e}");
+    }
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(removed)
 }
@@ -763,11 +767,16 @@ impl Index {
     /// for an appointment of one time: what is noted (`keep::note_came`).
     /// Never one cancelled or no longer there, nor a repeating one whose times do not read.
     pub fn came_on(&self, id: &str, today: Date) -> Option<Date> {
+        self.came_at(id, today).map(|(day, _)| day)
+    }
+
+    /// `came_on`, with the appointment that says it.
+    pub(super) fn came_at(&self, id: &str, today: Date) -> Option<(Date, &str)> {
         let of = |tie: &Tie| match self.series.get(&tie.other) {
             Some(series) => series.came.filter(|_| !series.cancelled).filter(|d| *d <= today),
             None => tie.day.filter(|d| *d < today && self.single.contains(&tie.other)),
         };
-        self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(of).max()
+        self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(|tie| Some((of(tie)?, tie.other.as_str()))).max()
     }
 
     /// The last day client `id` came as it was noted beside its own record (`super::came`).

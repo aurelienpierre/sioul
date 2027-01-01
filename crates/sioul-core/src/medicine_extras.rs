@@ -89,6 +89,16 @@ pub struct Extra {
     /// Its takes tied to a meal, by the take's time as the health file has it ("07:30").
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub take: BTreeMap<String, TakeTie>,
+    /// What a later version writes, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+/// What Sioul notes by itself of a medicine's questions, when a form saves it. Apart from its
+/// settings (`Extra`), which travel whole between devices: noted here, they never undo a setting
+/// changed on another device meanwhile. Here each key travels alone.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Asked {
     /// Doses its schedule did not hold before it was added, restarted or changed, by their time on
     /// the clock (Unix seconds), each with when that was: those due before it are never asked
     /// about (`asked`). Kept `UNASKED_DAYS`; not there (an older Sioul made the change): asked.
@@ -103,12 +113,18 @@ pub struct Extra {
     pub other: toml::Table,
 }
 
-/// How long a dose not to ask about is kept (`Extra::unasked`): no question looks further back.
+impl Asked {
+    fn says_nothing(&self) -> bool {
+        self.unasked.is_empty() && self.paused_at.is_none() && self.other.is_empty()
+    }
+}
+
+/// How long a dose not to ask about is kept (`Asked::unasked`): no question looks further back.
 pub const UNASKED_DAYS: i64 = 3;
 
 impl Extra {
     fn says_nothing(&self) -> bool {
-        self.repeat.is_none() && self.needs_prescription.is_none() && self.ahead_days.is_none() && self.take.is_empty() && self.unasked.is_empty() && self.paused_at.is_none() && self.other.is_empty()
+        self.repeat.is_none() && self.needs_prescription.is_none() && self.ahead_days.is_none() && self.take.is_empty() && self.other.is_empty()
     }
 }
 
@@ -121,6 +137,9 @@ pub struct Extras {
     pub repeat: Option<u32>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub medicine: BTreeMap<String, Extra>,
+    /// What Sioul notes by itself of each medicine's questions, by its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub asked: BTreeMap<String, Asked>,
     /// What a later version writes beside them, kept as it is.
     #[serde(flatten)]
     pub other: toml::Table,
@@ -231,6 +250,29 @@ pub fn take_times(medicine: &Medicine) -> Vec<String> {
         Schedule::Days { time, .. } => crate::health::hhmm(time).into_iter().collect(),
         Schedule::Hours { .. } => Vec::new(),
     }
+}
+
+/// Whether a dose of `medicine` due after `at` is marked or reminded in `state`.
+fn answered_since(state: &crate::health::HealthState, medicine: &str, at: i64) -> bool {
+    [&state.taken, &state.not_taken, &state.reminded].into_iter().flat_map(|marks| marks.keys()).any(|key| key.rsplit_once('@').is_some_and(|(id, due)| id == medicine && due.parse::<i64>().is_ok_and(|due| due > at)))
+}
+
+/// The doses of the last two days and of today that the schedule of `was` held and that of `is`
+/// does not, each with the one that takes its place, by their times on the clock (Unix seconds):
+/// day by day, in their order; for a medicine taken every few hours, the last one due of each.
+fn moved_times(was: &Medicine, is: &Medicine, now: &jiff::Zoned) -> Vec<(i64, i64)> {
+    let day = |days: i64| now.saturating_add(jiff::Span::new().days(days)).start_of_day().unwrap_or_else(|_| now.clone());
+    let pairs = |old: Vec<i64>, new: Vec<i64>| -> Vec<(i64, i64)> {
+        let gone: Vec<i64> = old.iter().filter(|at| !new.contains(at)).copied().collect();
+        let came: Vec<i64> = new.iter().filter(|at| !old.contains(at)).copied().collect();
+        if gone.len() == came.len() { gone.into_iter().zip(came).collect() } else { Vec::new() }
+    };
+    if let (Schedule::Hours { .. }, Schedule::Hours { .. }) = (&was.schedule, &is.schedule) {
+        let last = |m: &Medicine| m.clocks(&day(-2), now).into_iter().next_back();
+        let (Some(from), Some(to)) = (last(was), last(is)) else { return Vec::new() };
+        return if is.clocks(&day(-2), now).contains(&from) { Vec::new() } else { vec![(from, to)] };
+    }
+    (-2..=0).flat_map(|n| pairs(was.clocks(&day(n), &day(n + 1)), is.clocks(&day(n), &day(n + 1)))).collect()
 }
 
 /// The bytes of a read that went well kept beside the file
@@ -364,7 +406,9 @@ impl Extras {
     /// marked taken out there (`Health::removed`, kept a week: its Undo may
     /// bring the medicine back) dropped; and the entries that say nothing.
     pub fn sweep(&mut self, health: &Health) {
-        self.medicine.retain(|id, extra| !extra.says_nothing() && (health.medicines.iter().any(|m| m.id == *id) || health.removed.contains_key(id)));
+        let there = |id: &String| health.medicines.iter().any(|m| m.id == *id) || health.removed.contains_key(id);
+        self.medicine.retain(|id, extra| !extra.says_nothing() && there(id));
+        self.asked.retain(|id, asked| !asked.says_nothing() && there(id));
     }
 
     /// Minutes between two reminders of a dose of `medicine` not answered:
@@ -414,43 +458,60 @@ impl Extras {
     }
 
     /// Whether a dose of `medicine`, set for `clock` and due at `due` (Unix seconds), may be asked
-    /// about afterwards: not when its schedule came to hold it `grace` seconds or more past its
+    /// about at `now`: not when its schedule came to hold it `grace` seconds or more past its
     /// time (a medicine added at 16:41, every 8 hours from 09:10: nothing was missed at 09:10).
-    pub fn asked(&self, medicine: &str, clock: i64, due: i64, grace: i64) -> bool {
-        self.medicine.get(medicine).and_then(|e| e.unasked.get(&clock.to_string())).is_none_or(|since| due > since - grace)
+    /// A note of a moment still to come, by more than `grace`, was made by a clock ahead: passed over.
+    pub fn asked(&self, medicine: &str, (clock, due): (i64, i64), now: i64, grace: i64) -> bool {
+        self.asked.get(medicine).and_then(|e| e.unasked.get(&clock.to_string())).is_none_or(|since| *since > now + grace || due > since - grace)
     }
 
     /// A medicine saved at `now`, from `before` (none: added) to `after`: the doses of the last two
     /// days that its schedule holds now and did not hold are noted as not to ask about
-    /// (`Extra::unasked`), and when it was paused (`Extra::paused_at`). One that starts again keeps
-    /// the questions on the doses due before its pause; when it was paused is not known, none.
-    pub fn saved(&mut self, before: Option<&Medicine>, after: &Medicine, now: &jiff::Zoned) {
+    /// (`Asked::unasked`), and when it was paused (`Asked::paused_at`).
+    ///
+    /// - **A time moved** is the same dose at another time: the doses gone and those come the same
+    ///   day are paired in their order, as their marks are carried; for a medicine taken every few
+    ///   hours, the last of each. One whose pair was due and is not answered in `state` is asked
+    ///   about, unless its pair was not to be.
+    /// - **Started again**, it keeps the questions on the doses due before its pause; when it was
+    ///   paused is not known, none. A dose marked or reminded since that pause: it was started
+    ///   again and paused once more by an older Sioul, which says neither; in doubt, all are asked
+    ///   about.
+    pub fn saved(&mut self, before: Option<&Medicine>, after: &Medicine, state: &crate::health::HealthState, now: &jiff::Zoned) {
         let stamp = now.timestamp().as_second();
-        let mut one = self.medicine.get(&after.id).cloned().unwrap_or_default();
-        one.unasked.retain(|_, since| *since >= stamp - UNASKED_DAYS * 86_400);
+        let mut one = self.asked.get(&after.id).cloned().unwrap_or_default();
+        one.unasked.retain(|_, since| (stamp - UNASKED_DAYS * 86_400..=stamp).contains(since));
         let paused_at = one.paused_at;
         if !after.paused {
             one.paused_at = None;
             // A take tied to a meal may fall due before its time on the clock.
-            let tied = one.take.values().any(TakeTie::known);
+            let tied = self.medicine.get(&after.id).is_some_and(|e| e.take.values().any(TakeTie::known));
             let (start, end) = (now.saturating_sub(jiff::Span::new().hours(48)), if tied { now.saturating_add(jiff::Span::new().hours(24)) } else { now.clone() });
-            let held: std::collections::BTreeSet<i64> = before.map(|m| m.clocks(&start, &end)).unwrap_or_default().into_iter().collect();
+            let held = before.map(|m| m.clocks(&start, &end)).unwrap_or_default();
+            let holds = after.clocks(&start, &end);
+            let running = before.filter(|m| !m.paused);
             let until = match before {
-                Some(before) if before.paused => paused_at.unwrap_or(i64::MIN),
+                Some(before) if before.paused => match paused_at {
+                    Some(at) if answered_since(state, &after.id, at) => i64::MAX,
+                    Some(at) => at,
+                    None => i64::MIN,
+                },
                 _ => i64::MAX,
             };
-            for clock in after.clocks(&start, &end) {
-                if !held.contains(&clock) || clock >= until {
-                    one.unasked.insert(clock.to_string(), stamp);
-                }
-            }
+            let moved = running.map(|was| moved_times(was, after, now)).unwrap_or_default();
+            let open = |clock: i64| {
+                let key = format!("{}@{clock}", after.id);
+                clock <= stamp && !state.taken.contains_key(&key) && !state.not_taken.contains_key(&key) && one.unasked.get(&clock.to_string()).is_none_or(|since| clock > since - crate::health::REMIND_LATE)
+            };
+            let noted: Vec<i64> = holds.into_iter().filter(|clock| (!held.contains(clock) && !moved.iter().any(|(from, to)| to == clock && open(*from))) || *clock >= until).collect();
+            one.unasked.extend(noted.into_iter().map(|clock| (clock.to_string(), stamp)));
         } else if before.is_none_or(|m| !m.paused) {
             one.paused_at = Some(stamp);
         }
         if one.says_nothing() {
-            self.medicine.remove(&after.id);
+            self.asked.remove(&after.id);
         } else {
-            self.medicine.insert(after.id.clone(), one);
+            self.asked.insert(after.id.clone(), one);
         }
     }
 

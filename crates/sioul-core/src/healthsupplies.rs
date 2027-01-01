@@ -335,9 +335,9 @@ fn number_in_letters(word: &str) -> Option<i64> {
 /// Whether an amount that starts with 1 says more than one of the thing
 /// after its number: « ou » or "or" right after it, or another number
 /// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm
-/// (« 3x/jour », "every 8 hrs"), nor what it is taken with (« dans 200 ml d'eau »), nor a strength
-/// said without its unit (« 1 Doliprane 1000 »). What stands in brackets says what one is ("one
-/// spoon (5 ml)").
+/// (« 3x/jour », "every 8 hrs"), nor what it is taken with (« dans 200 ml d'eau ») or holds
+/// (« 1 ampoule de 10 ml »), nor a strength said without its unit, right after the thing's name
+/// (« 1 Doliprane 1000 »). What stands in brackets says what one is ("one spoon (5 ml)").
 fn says_another(amount: &str) -> bool {
     let mut depth = 0;
     let bare: String = amount
@@ -363,33 +363,44 @@ fn says_another(amount: &str) -> bool {
                 "h" | "hr" | "hrs" | "am" | "pm" | "min" | "mn" | "mins" | "fois" | "times" | "x" | "heure" | "heures" | "hour" | "hours" | "minute" | "minutes" | "jour" | "jours" | "day" | "days" | "semaine" | "semaines" | "week" | "weeks" | "mois" | "month" | "months"
             )
     };
-    // What it is taken with, never after « ou » or "or" (« 1 cuillère ou 5 ml »).
-    let taken_with = |word: &str| matches!(plain_word(word).as_str(), "ml" | "cl" | "dl" | "l" | "verre" | "verres" | "glass" | "glasses" | "tasse" | "cup");
+    // What it is taken with, or what one holds: said as such, and never what is counted
+    // (« 1 ml à 2 ml », « 1 verre, 2 verres le soir »).
+    let liquid = |word: &str| matches!(plain_word(word).as_str(), "ml" | "cl" | "dl" | "l" | "verre" | "verres" | "glass" | "glasses" | "tasse" | "tasses" | "cup" | "cups");
+    let thing = words.get(1).copied().unwrap_or_default();
+    let taken_with = |i: usize, word: &str| {
+        let said = plain_word(words[i - 1]);
+        let with = matches!(said.as_str(), "dans" | "avec" | "in" | "with") || (i == 3 && !liquid(thing) && matches!(said.as_str(), "de" | "of"));
+        with && liquid(word) && unit_word(&plain_word(word)) != unit_word(&plain_word(thing))
+    };
+    // Words of a name alone between the first number and this one.
+    let named = |i: usize| {
+        let name = |word: &&str| word.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’')) && word.starts_with(char::is_alphabetic) && !counts_nothing(word) && !matches!(plain_word(word).as_str(), "puis" | "ensuite" | "then" | "jusqu'a" | "jusqu’a" | "jusque" | "up" | "until" | "plus");
+        i > 1 && words[1..i].iter().all(name)
+    };
     words.iter().enumerate().skip(1).any(|(i, word)| {
         // The minutes of a time of day (« 8 h 30 »).
         let previous = plain_word(words[i - 1]);
         if previous == "h" {
             return false;
         }
-        let either = matches!(previous.as_str(), "ou" | "or");
         let next = words.get(i + 1).copied().unwrap_or_default();
         let digits: String = word.trim_start_matches(|c: char| !c.is_alphanumeric()).chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '/')).collect();
         if digits.starts_with(|c: char| c.is_ascii_digit()) {
             let after = word.trim_start_matches(|c: char| !c.is_alphanumeric()).strip_prefix(digits.as_str()).unwrap_or_default();
             let after = after.trim_end_matches([')', ';', '.']);
             let number = digits.trim_end_matches([',', '.', '/']);
-            if !either && taken_with(if after.is_empty() { next } else { after }) {
+            if taken_with(i, if after.is_empty() { next } else { after }) {
                 return false;
             }
             return if after.is_empty() {
-                // No amount of a take is so large: a strength without its unit.
-                let strength = next.is_empty() && !either && !matches!(previous.as_str(), "a" | "to" | "") && number.parse::<u32>().is_ok_and(|n| n >= 20);
+                // A strength without its unit: no amount of a take right after a name is so large.
+                let strength = next.is_empty() && named(i) && number.parse::<u32>().is_ok_and(|n| n >= 20);
                 number != "1" && !beside(next) && !strength
             } else {
                 !beside(after) && !after.starts_with([':', 'h'])
             };
         }
-        number_in_letters(word).is_some_and(|number| number != 1) && !beside(next) && (either || !taken_with(next))
+        number_in_letters(word).is_some_and(|number| number != 1) && !beside(next) && !taken_with(i, next)
     })
 }
 

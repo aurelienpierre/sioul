@@ -80,11 +80,21 @@ impl DoseBacks {
     }
 
     /// A move of the dose `key`, from `before` to `after`, to put back where it
-    /// was: taken back, or replaced by a time corrected (`at`: when).
+    /// was: taken back, or replaced by a time corrected (`at`: when). What was to lead the other
+    /// way for the same dose is passed: the two would send the start to and fro.
     pub fn restore(&mut self, key: &str, before: i64, after: i64, at: i64) {
         if before != after {
+            let reverse = format!("{key}~{before}");
+            if self.back.get(&reverse).is_some_and(|[to, _, _]| *to == after) {
+                self.back.remove(&reverse);
+            }
             self.back.insert(format!("{key}~{after}"), [before, after, at]);
         }
+    }
+
+    /// The start of the medicine `id` set at `start` in its form: nothing put back leads away from it.
+    pub fn start_set(&mut self, id: &str, start: i64) {
+        self.back.retain(|name, [before, after, _]| before == after || *after != start || name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_none_or(|(medicine, _)| medicine != id));
     }
 
     /// The interval of the medicine `id` changed at `at` (Unix seconds) from `old` seconds, its
@@ -105,8 +115,19 @@ impl DoseBacks {
         self.back.retain(|name, _| name.rsplit_once('~').is_none_or(|(dose, _)| dose != key));
     }
 
-    /// The starts to put back of a medicine (its id), each [before, after, at].
+    /// When something was last to be put back of the dose `key`; none, nothing is.
+    pub fn of_dose(&self, key: &str) -> Option<i64> {
+        self.back.iter().filter(|(name, _)| name.rsplit_once('~').is_some_and(|(dose, _)| dose == key)).map(|(_, [_, _, at])| *at).max()
+    }
+
+    /// Whether it is said where the start goes back to from `after`, for the dose `key`.
+    pub fn says(&self, key: &str, after: i64) -> bool {
+        self.back.contains_key(&format!("{key}~{after}"))
+    }
+
+    /// The starts to put back of a medicine (its id), each [before, after, at]; its changes of
+    /// interval, which put nothing back, are not among them.
     pub fn of<'a>(&'a self, id: &'a str) -> impl Iterator<Item = [i64; 3]> + 'a {
-        self.back.iter().filter(move |(name, _)| name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_some_and(|(medicine, _)| medicine == id)).map(|(_, entry)| *entry)
+        self.back.iter().filter(move |(name, [before, after, _])| before != after && name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_some_and(|(medicine, _)| medicine == id)).map(|(_, entry)| *entry)
     }
 }

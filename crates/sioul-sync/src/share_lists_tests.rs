@@ -493,5 +493,24 @@ fn the_health_list_and_the_extras_travel_in_the_health_part_only_once_every_devi
         let all = extras(c);
         assert_eq!((all.repeat, all.medicine["thyrolan"].repeat, all.medicine["thyrolan"].take.len(), all.medicine["thyrolan"].ahead_days), (Some(30), Some(15), 0, Some(3)), "{}", c.id);
     }
+    // A take tied to a meal on the phone; the medicine paused on the desk, which had not heard it:
+    // what Sioul notes of its questions travels apart, and both are kept.
+    let file = |c: &Computer| c.roots.data.join(sioul_core::medicine_extras::FILE);
+    Extras::change_in(&file(&phone), None, |all| {
+        all.medicine.get_mut("thyrolan").unwrap().take.insert("07:30".into(), TakeTie { meal: "0".into(), when: "after".into(), minutes: 10, ..TakeTie::default() });
+        Ok(())
+    })
+    .unwrap();
+    back(&file(&phone));
+    Extras::change_in(&file(&desk), None, |all| {
+        all.asked.entry("thyrolan".into()).or_default().paused_at = Some(1_798_500_100);
+        Ok(())
+    })
+    .unwrap();
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let all = extras(c);
+        assert_eq!((all.medicine["thyrolan"].take["07:30"].minutes, all.medicine["thyrolan"].repeat, all.asked["thyrolan"].paused_at), (10, Some(15), Some(1_798_500_100)), "{}", c.id);
+    }
     let _ = std::fs::remove_dir_all(&base);
 }

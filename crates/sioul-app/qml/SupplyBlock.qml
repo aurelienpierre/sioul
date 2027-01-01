@@ -484,7 +484,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            WrapButton {
                 objectName: "supplyCodeItem"
                 visible: block.codeLot
                 width: Math.min(implicitWidth, parent.width)
@@ -495,8 +495,9 @@ ColumnLayout {
                 highlighted: true
                 onClicked: block.itemFromCode()
             }
-            Button {
+            WrapButton {
                 objectName: "supplyCodeLink"
+                width: Math.min(implicitWidth, parent.width)
                 visible: block.codeLink
                 text: block.sioul.text("supplies-code-keep-link")
                 onClicked: {
@@ -504,8 +505,9 @@ ColumnLayout {
                     block.reading = null
                 }
             }
-            Button {
+            WrapButton {
                 objectName: "supplyCodeNote"
+                width: Math.min(implicitWidth, parent.width)
                 visible: block.codeNote
                 text: block.sioul.text("supplies-code-keep-note")
                 onClicked: {
@@ -513,8 +515,9 @@ ColumnLayout {
                     block.reading = null
                 }
             }
-            Button {
+            WrapButton {
                 objectName: "supplyCodeLeave"
+                width: Math.min(implicitWidth, parent.width)
                 flat: true
                 text: block.sioul.text("supplies-code-leave")
                 onClicked: block.reading = null
@@ -595,25 +598,29 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Button {
+        WrapButton {
             objectName: "supplyReceived"
+            width: Math.min(implicitWidth, parent.width)
             text: block.sioul.text("supplies-received")
             onClicked: block.ask("received")
         }
-        Button {
+        WrapButton {
             objectName: "supplyCountAgain"
+            width: Math.min(implicitWidth, parent.width)
             text: block.sioul.text("supplies-count-again")
             onClicked: block.ask("count")
         }
-        Button {
+        WrapButton {
             objectName: "supplyArrived"
+            width: Math.min(implicitWidth, parent.width)
             visible: block.shown !== null && block.shown.resupplied !== null && block.shown.resupplied !== undefined
             text: block.sioul.text("supplies-arrived-title")
             onClicked: block.ask("arrived")
         }
         // After a box added: the next one, read at once.
-        Button {
+        WrapButton {
             objectName: "supplyReadAnother"
+            width: Math.min(implicitWidth, parent.width)
             visible: block.health && block.boxAdded
             text: block.sioul.text("supplies-box-read-another")
             onClicked: block.readAnother()
@@ -911,7 +918,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Button {
+                        WrapButton {
+                            width: Math.min(implicitWidth, parent.width)
                             visible: lot.modelData.order_mail !== ""
                             flat: true
                             text: block.theme.plain(lot.modelData.order_mail_title !== "" ? lot.modelData.order_mail_title : block.sioul.text("supplies-item-order-mail-one"))
@@ -920,13 +928,15 @@ ColumnLayout {
                                     block.window.openThing({ kind: "mail", uri: lot.modelData.order_mail, title: lot.modelData.order_mail_title })
                             }
                         }
-                        Button {
+                        WrapButton {
                             objectName: "supplyLotMail:" + lot.modelData.id
+                            width: Math.min(implicitWidth, parent.width)
                             flat: true
                             text: lot.modelData.order_mail === "" ? block.sioul.text("supplies-item-order-mail-choose") : block.sioul.text("supplies-item-order-mail-other")
                             onClicked: block.chooseMail(lot.modelData.id)
                         }
-                        Button {
+                        WrapButton {
+                            width: Math.min(implicitWidth, parent.width)
                             visible: lot.modelData.order_mail !== ""
                             flat: true
                             text: block.sioul.text("supplies-item-order-mail-off")
@@ -978,8 +988,9 @@ ColumnLayout {
                 }
             }
         }
-        Button {
+        WrapButton {
             objectName: "supplyUsedUp"
+            Layout.maximumWidth: block.width
             visible: block.shown !== null && (block.shown.used_up || []).length > 0
             flat: true
             text: block.usedUpShown ? block.sioul.text("supplies-items-used-up-hide") : block.sioul.textArgs("supplies-items-used-up", JSON.stringify({ n: block.shown ? (block.shown.used_up || []).length : 0 }))
@@ -1004,7 +1015,7 @@ ColumnLayout {
         Repeater {
             model: block.shown ? block.shown.planned_tasks || [] : []
 
-            delegate: Button {
+            delegate: WrapButton {
                 required property var modelData
 
                 Layout.fillWidth: true
@@ -1016,7 +1027,7 @@ ColumnLayout {
                 }
             }
         }
-        Button {
+        WrapButton {
             visible: block.shown !== null && !!block.shown.resupply
             Layout.fillWidth: true
             flat: true
@@ -1074,8 +1085,9 @@ ColumnLayout {
                 }
             }
         }
-        Button {
+        WrapButton {
             objectName: "supplyHistoryAll"
+            Layout.maximumWidth: block.width
             visible: block.shown !== null && !block.historyAll && (block.shown.history || []).length > block.historyShort
             flat: true
             text: block.sioul.text("supplies-history-all")

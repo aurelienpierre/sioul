@@ -2031,8 +2031,8 @@ fn start_of(medicine: &Medicine) -> Option<i64> {
 /// nothing written (`Medicine::set_plan_from_form`). `typed`: its first time
 /// was typed, even the same.
 fn set_changed(slot: &mut Medicine, was: &Medicine, wanted: Medicine, typed: bool, state: &HealthState, now: &Zoned, words: &Translator) -> Result<(), String> {
-    let moved = start_of(slot).is_some_and(|from| state.start_moved(&slot.id, from).is_some());
-    slot.set_plan_from_form(was, &wanted, now.timestamp().as_second(), moved, typed).map_err(|_| words.text("health-medicine-changed", None))?;
+    let rhythm = state.rhythm(slot, &backs());
+    slot.set_plan_from_form(was, &wanted, now.timestamp().as_second(), &rhythm, typed).map_err(|_| words.text("health-medicine-changed", None))?;
     if wanted.name != was.name {
         slot.name = wanted.name;
     }
@@ -2210,36 +2210,31 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
     said
 }
 
-/// A medicine's start set in its form, from `old` to `new` (`HealthState::start_set`), on every
-/// device (`DoseBacks`): only where a take still marked had moved it, to a dose still to come, or
-/// where its first time was typed. The record not written: the start goes back to where the take
-/// moved it, later, never sooner. Its interval changed (`step`: the one it had, the one it has, in
-/// seconds), its first time not typed: said to every device, for a dose marked there before the
-/// change was read (`DoseBacks::interval_changed`).
-fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool) {
-    let now = Timestamp::now().as_second();
-    if !typed && step.0 != step.1 {
-        if let Err(e) = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.interval_changed(id, step.0, now)) {
-            eprintln!("sioul: a medicine's new interval is not said to the other devices: {e:?}");
+/// A medicine's start set in its form at `now`, from `old` to `new` (`HealthState::start_set`), on
+/// every device (`DoseBacks`): nothing put back leads away from it, and the move of a take it
+/// follows ends there. The record not written: the start goes back to where the take moved it,
+/// later, never sooner. Its interval changed (`step`: the one it had, the one it has, in seconds),
+/// its first time not typed: said to every device, for a dose marked there before the change was
+/// read (`DoseBacks::interval_changed`).
+fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool, now: i64) {
+    let ended = record().start_set(id, (old, new), step.0, typed, now);
+    let said = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| {
+        if old != new {
+            all.start_set(id, new);
         }
-        if old == new || old <= now || record().start_moved(id, old).is_none() {
-            change(hours, |state| state.start_set(id, old, old, false));
-            return;
+        if !typed && step.0 != step.1 {
+            all.interval_changed(id, step.0, now);
         }
-    }
-    if old == new {
-        return;
-    }
-    let Some(key) = record().start_moved(id, old).map(str::to_string) else {
-        if typed {
-            change(hours, |state| state.start_set(id, old, new, true));
+        if let Some((key, was)) = &ended {
+            all.restore(key, new, *was, now);
         }
-        return;
-    };
-    if typed || old > now {
-        restore_everywhere(&key, new, old, now);
-        change(hours, |state| state.start_set(id, old, new, typed));
+    });
+    if let Err(e) = said {
+        eprintln!("sioul: a medicine's new start is not said to the other devices: {e:?}");
     }
+    change(hours, |state| {
+        state.start_set(id, (old, new), step.0, typed, now);
+    });
 }
 
 /// A medicine made (`id` empty) or changed; returns {"id"} or {"error"}.
@@ -2257,6 +2252,10 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
     // Its start and its interval before and after, and whether its first time was typed.
     let mut start: Option<((i64, i64), (i64, i64), bool)> = None;
     let mut before: Option<Medicine> = None;
+    // One moment for the whole save: a dose due now since this change is known by it.
+    let now = Zoned::now();
+    let held = state_held();
+    pace(hours);
     let result = serde_json::from_str::<MedicineEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
         let typed = edit.typed || edit.loaded.as_ref().is_none_or(|loaded| loaded.every != edit.every || loaded.from != edit.from);
@@ -2268,8 +2267,11 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
             let starts = |health: &Health, id: &str| health.medicines.iter().find(|m| m.id == id).and_then(|m| if let Schedule::Hours { hours, from } = m.schedule { Some((from, i64::from(hours) * 3600)) } else { None });
             before = health.medicines.iter().find(|m| m.id == id).cloned();
             let old = starts(health, id);
-            let id = apply_medicine(health, id, edit, read.as_ref().unwrap_or(&HealthState::default()), &Zoned::now(), tr())?;
-            start = old.zip(starts(health, &id)).filter(|(old, new)| old != new).map(|(old, new)| ((old.0, new.0), (old.1, new.1), typed));
+            let id = apply_medicine(health, id, edit, read.as_ref().unwrap_or(&HealthState::default()), &now, tr())?;
+            let new = starts(health, &id);
+            // Another kind of schedule until now: the marks of before move nothing of this one.
+            let old = old.or(new.filter(|_| before.is_some()).map(|(from, _)| (from, 0)));
+            start = old.zip(new).filter(|(old, new)| old != new).map(|(old, new)| ((old.0, new.0), (old.1, new.1), typed));
             if let Some(extras) = &extras {
                 extras_tried(health, &[(id.clone(), extras.clone())])?;
             }
@@ -2277,8 +2279,9 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
         })
     });
     if let (Ok(id), Some((from, step, typed))) = (&result, start) {
-        start_set(hours, id, from, step, typed);
+        start_set(hours, id, from, step, typed, now.timestamp().as_second());
     }
+    drop(held);
     let answered = match (&result, &extras) {
         (Ok(id), Some(extras)) => match extras_written(hours, &[(id.clone(), extras.clone())]) {
             Ok(()) => answer(Ok(id.clone())),
@@ -2287,7 +2290,7 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
         _ => answer(result.clone()),
     };
     if let Ok(id) = result {
-        unasked_noted(&[(id, before)], &Zoned::now());
+        unasked_noted(&[(id, before)], &now);
     }
     answered
 }
@@ -2305,9 +2308,10 @@ fn unasked_noted(saved: &[(String, Option<Medicine>)], now: &Zoned) {
     if changed.is_empty() {
         return;
     }
+    let state = HealthState::read(&HealthState::default_path()).unwrap_or_default();
     let written = sioul_core::medicine_extras::Extras::change_in(&sioul_core::medicine_extras::Extras::default_path(), Some(&health), |all| {
         for (is, was) in &changed {
-            all.saved(*was, is, now);
+            all.saved(*was, is, &state, now);
         }
         Ok(())
     });
@@ -2482,7 +2486,7 @@ fn apply_prescription(health: &mut Health, id: &str, mut edit: PrescriptionEdit,
                     wanted.set_takes(&row.dose, &row.takes).map_err(|problem| take_problem(&problem, Some(name), words))?;
                     before.set_takes(&was.dose, &was.takes).map_err(|problem| take_problem(&problem, Some(name), words))?;
                 }
-                medicine.set_plan_from_form(&before, &wanted, Timestamp::now().as_second(), false, false).map_err(|_| said(words, "health-medicine-changed-of", &[("name", name.to_string())]))?;
+                medicine.set_plan_from_form(&before, &wanted, Timestamp::now().as_second(), &sioul_core::health::Rhythm::default(), false).map_err(|_| said(words, "health-medicine-changed-of", &[("name", name.to_string())]))?;
             }
             None if matches!(medicine.schedule, Schedule::Day { .. }) => medicine.set_takes(&row.dose, &row.takes).map_err(|problem| take_problem(&problem, Some(name), words))?,
             None => medicine.dose = row.dose.trim().to_string(),
@@ -5072,26 +5076,35 @@ pub(crate) fn unmoved_note() -> Option<String> {
 /// (`HealthState::paced`), and said to every device: a dose marked on a device that had not read a
 /// new interval, or an interval changed by an older Sioul, which leaves the moves as they were.
 fn pace(hours: &crate::hours::Hours) {
-    let (Some((health, _)), Ok(mut state)) = (load_plain(), HealthState::read(&HealthState::default_path())) else { return };
+    // The schedules as the file has them, not mended: what a move starts from is there.
+    let path = Health::default_path();
+    let (Some(health), Ok(mut state)) = (Health::read(&path).ok().or_else(|| last_read(&path)), HealthState::read(&HealthState::default_path())) else { return };
     let (backs, was) = (backs(), state.moved.clone());
-    let ends = state.paced(&health, &backs);
+    let now = Timestamp::now().as_second();
+    let ends = state.paced(&health, &backs, now);
     if state.moved == was {
         return;
     }
-    let now = Timestamp::now().as_second();
-    for (key, then, end) in ends {
-        restore_everywhere(&key, end, then, now);
+    for (key, then, end, at) in ends {
+        restore_everywhere(&key, end, then, at);
     }
     change(hours, |state| {
-        state.paced(&health, &backs);
+        state.paced(&health, &backs, now);
     });
 }
 
-/// Whether a later dose of the medicine of `key` is marked taken: what `key`'s take moved then
-/// stays as it is when its mark goes, or the next dose would count from before that later take.
-fn taken_since(key: &str) -> bool {
-    let (Some((id, _)), Some(due)) = (key.rsplit_once('@'), due_of(key)) else { return false };
-    record().taken.keys().any(|other| other.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id) && due_of(other).is_some_and(|other| other > due))
+/// A move taken back with its mark (`HealthState::take_back`): put back here at once where the
+/// file reads, and on every device by its word (`DoseBacks`), its file read or not where it was
+/// taken back; a later dose still marked holds the start where it is.
+fn put_back(hours: &crate::hours::Hours, key: &str, [before, after]: [i64; 2], now: i64) {
+    restore_everywhere(key, before, after, now);
+    // A dose taken since at its very time may hold the start now: its move is kept first.
+    pace(hours);
+    let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
+    let _ = change_health(hours, |health| {
+        let back = health.taken_back(key, before, after);
+        Ok(read.as_ref().is_some_and(|read| health.mend_shifts(read, &backs)) || back)
+    });
 }
 
 /// A dose marked taken already, Taken again at `at`: this device's TAKEN
@@ -5189,23 +5202,42 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
         _ => None,
     };
     let at = if taken { first_taken.unwrap_or(now) } else { now };
+    // Taken, its mark gone meanwhile: its next doses follow it again, as at any Taken.
+    let shift = if taken && !HealthState::read(&HealthState::default_path()).is_ok_and(|state| state.taken.contains_key(key)) {
+        match moved_by(hours, key, at) {
+            Ok(shift) => {
+                restores_passed(key, now);
+                shift
+            }
+            Err(e) => return e,
+        }
+    } else {
+        None
+    };
+    let health = load_known().map(|(health, _)| health);
     let moved = std::sync::Mutex::new(None);
     let problem = change(hours, |state| {
         if taken {
             state.taken.insert(key.to_string(), at);
             state.not_taken.remove(key);
+            if let Some((before, after)) = shift {
+                state.moved.insert(key.to_string(), [before, after]);
+            }
         } else {
-            state.taken.remove(key);
+            let back = state.take_back(key, health.as_ref(), now);
             state.not_taken.insert(key.to_string(), now);
-            if let Ok(mut moved) = moved.lock() {
-                *moved = state.moved.remove(key);
+            if let (Some(back), Ok(mut moved)) = (back, moved.lock()) {
+                *moved = Some(back);
             }
         }
     });
-    if let Some([before, after]) = moved.into_inner().ok().flatten()
-        && !taken_since(key)
+    if let Some(back) = moved.into_inner().ok().flatten() {
+        put_back(hours, key, back, now);
+    }
+    // Not marked: the doses its take moved go back, as `taken_late` does.
+    if !problem.is_empty()
+        && let Some((before, after)) = shift
     {
-        restore_everywhere(key, before, after, now);
         let _ = change_health(hours, |health| Ok(health.taken_back(key, before, after)));
     }
     if !problem.is_empty() {
@@ -5290,7 +5322,7 @@ pub(crate) fn taken_late(hours: &crate::hours::Hours, key: &str, time: &str) -> 
 }
 
 /// The next doses a Taken at `at` moves (a medicine taken every few hours:
-/// `Health::taken_at`), where they started before and after: moved in the
+/// `Health::take`), where they started before and after: moved in the
 /// health file as it holds them now, under its lock. A file that does not
 /// read is never written over: the move is made on its last read, mended
 /// from the record (`load_known`), and recorded beside the mark alone
@@ -5310,10 +5342,10 @@ fn moved_by(hours: &crate::hours::Hours, key: &str, at: i64) -> Result<Option<(i
         if let Some(read) = &read {
             health.mend_shifts(read, &backs);
         }
-        Ok(health.taken_at(key, at))
+        Ok(health.take(key, at))
     }) {
         Ok(moved) => Ok(moved),
-        Err(_) if Health::read(&Health::default_path()).is_err() => Ok(load_known().and_then(|(mut copy, _)| copy.taken_at(key, at))),
+        Err(_) if Health::read(&Health::default_path()).is_err() => Ok(load_known().and_then(|(mut copy, _)| copy.take(key, at))),
         Err(e) => Err(e),
     }
 }
@@ -5385,6 +5417,7 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
     } else {
         None
     };
+    let health = if taken { None } else { load_known().map(|(health, _)| health) };
     let moved = std::sync::Mutex::new(None);
     if taken {
         // Taken anew: a move taken back before is passed.
@@ -5397,21 +5430,13 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
                 state.moved.insert(key.to_string(), [before, after]);
             }
         } else {
-            state.taken.remove(key);
-            if let Some(moved_then) = state.moved.remove(key)
-                && let Ok(mut moved) = moved.lock()
-            {
-                *moved = Some(moved_then);
+            if let (Some(back), Ok(mut moved)) = (state.take_back(key, health.as_ref(), now), moved.lock()) {
+                *moved = Some(back);
             }
         }
     });
-    // Put back here at once where the file reads, and on every device by its
-    // word (`DoseBacks`), its file read or not where it was taken back.
-    if let Some([before, after]) = moved.into_inner().ok().flatten()
-        && !taken_since(key)
-    {
-        restore_everywhere(key, before, after, now);
-        let _ = change_health(hours, |health| Ok(health.taken_back(key, before, after)));
+    if let Some(back) = moved.into_inner().ok().flatten() {
+        put_back(hours, key, back, now);
     }
     // Not marked: the doses its take moved go back, as `taken_late` does (review of 36002ea, low 19).
     if !problem.is_empty()
@@ -9458,10 +9483,49 @@ mod tests {
         assert_eq!(start(), taken + 36_000);
         pace(&hours);
         assert_eq!(record().moved[&key], [due, taken + 36_000], "as an older Sioul reads it");
-        // A later dose marked since: the mark of before taken back leaves the start where it is.
-        HealthState::update(&state_path, now, |state| state.taken.insert(format!("demo@{}", taken + 36_000), taken + 36_000)).unwrap();
+        // A later dose marked since, at its very time: the mark of before taken back, the next dose
+        // still comes one interval after that later take, whose mark holds the start from now on.
+        let later = format!("demo@{}", taken + 36_000);
+        HealthState::update(&state_path, now, |state| state.taken.insert(later.clone(), taken + 36_000)).unwrap();
         assert_eq!(set_taken(&hours, &key, false), "");
-        assert_eq!(start(), taken + 36_000);
+        assert_eq!(start(), taken + 72_000);
+        // That one taken back too: the dose of before the change is open again.
+        assert_eq!(set_taken(&hours, &later, false), "");
+        assert_eq!(start(), due);
+    }
+
+    /// An interval changed by mistake, the next dose then due now, and put right: the next dose is
+    /// the one of before, the interval after the take.
+    #[test]
+    fn an_interval_put_right_gives_back_the_next_dose() {
+        let _files = health_files();
+        let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
+        std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
+        let hours = crate::hours::Hours::default();
+        let now = Zoned::now().timestamp().as_second();
+        let (due, taken) = (now - 36_000, now - 33_600);
+        let key = format!("demo@{due}");
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"demo\"\nname = \"Demo\"\ndose = \"1 tablet\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 12\nfrom = {}\n", taken + 43_200)).unwrap();
+        HealthState::update(&state_path, now, |state| {
+            state.taken.insert(key.clone(), taken);
+            state.moved.insert(key.clone(), [due, taken + 43_200]);
+        })
+        .unwrap();
+        let start = || start_of(&load_known().unwrap().0.medicines[0]).unwrap();
+        let save = |was: u32, every: u32| {
+            let from = Timestamp::from_second(start()).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string();
+            let form = |every: u32| serde_json::json!({ "name": "Demo", "dose": "1 tablet", "every": "hours", "hours": every, "from": from });
+            let mut edit = form(every);
+            edit["loaded"] = form(was);
+            let said: serde_json::Value = serde_json::from_str(&save_medicine(&hours, "demo", &edit.to_string())).unwrap();
+            assert_eq!(said["id"], "demo", "{said}");
+            start()
+        };
+        let at_once = save(12, 6);
+        assert!((now..=Zoned::now().timestamp().as_second()).contains(&at_once), "due now");
+        assert_eq!(save(6, 12), taken + 43_200);
+        pace(&hours);
+        assert_eq!((start(), record().moved[&key]), (taken + 43_200, [due, taken + 43_200]));
     }
 
     /// A medicine added, by its form or its prescription's, asks nothing of the doses due before.
@@ -9482,7 +9546,7 @@ mod tests {
         assert_eq!(asked(), 0);
         // The same medicine with nothing noted (an older Sioul added it): asked.
         sioul_core::medicine_extras::Extras::change_in(&sioul_core::medicine_extras::Extras::default_path(), None, |all| {
-            all.medicine.clear();
+            all.asked.clear();
             Ok(())
         })
         .unwrap();

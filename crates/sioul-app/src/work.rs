@@ -5946,6 +5946,17 @@ pub(crate) fn unlink(qt: &QtThread, shared: &Arc<Shared>, a: &str, b: &str) -> S
         Ok(false) => {}
         Err(e) => problem = Some(e),
     }
+    // The day it said a client came goes with the tie.
+    for (event, card) in [(&a, &b), (&b, &a)] {
+        if undone
+            && links::kind_of(event) == LinkKind::Event
+            && links::kind_of(card) == LinkKind::Contact
+            && let sioul_core::clients::door::Opening::Open(door) = sioul_core::clients::door::opening()
+            && let Err(e) = sioul_core::clients::came::untied_from_card(door.as_ref(), event, card)
+        {
+            eprintln!("sioul: clients: the day an appointment untied said stays noted: {e}");
+        }
+    }
     links_changed(qt, shared);
     if let Some(problem) = problem {
         return problem;

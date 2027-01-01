@@ -151,6 +151,16 @@ Item {
             medicine.save()
             compare(last().edit.from, "2026-10-03T22:00:00")
             compare(last().edit.typed, false)
+            // Another hour, then the first one again, then given up: not typed either.
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            field.openPanel()
+            tryVerify(() => field.panelOpen)
+            field.pickHour(23)
+            field.pickHour(22)
+            field.cancelPanel()
+            medicine.save()
+            compare(last().edit.from, "2026-10-03T22:00:00")
+            compare(last().edit.typed, false)
             // Typed first, then a panel given up: typed still, even beside a new interval.
             medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
             field.pickHour(21)

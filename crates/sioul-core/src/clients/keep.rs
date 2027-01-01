@@ -133,7 +133,7 @@ pub fn reached_end(clients: &[Client], index: &Index, settings: &Settings, today
 pub fn note_came(door: &dyn Door, clients: &[Client], index: &Index, today: Date) -> usize {
     let mut noted = 0;
     for c in clients {
-        let Some(day) = index.came_on(&c.id, today).filter(|day| index.noted(&c.id) < Some(*day)) else { continue };
+        let Some((day, of)) = index.came_at(&c.id, today).filter(|(day, _)| index.noted(&c.id) < Some(*day)) else { continue };
         let note = |id: &str| -> Result<bool, Error> {
             // A description that does not open is a file all the same.
             let held = file::has_file(door, id).or_else(|e| if matches!(e, Error::Damaged(_)) { Ok(true) } else { Err(e) })?;
@@ -143,7 +143,7 @@ pub fn note_came(door: &dyn Door, clients: &[Client], index: &Index, today: Date
                 Err(Error::Damaged(_)) => Ok(true),
                 Err(e) => Err(e),
             };
-            Ok(held && stands()? && super::came::note(door, id, day)?)
+            Ok(held && stands()? && super::came::note(door, id, day, of)?)
         };
         match note(&c.id) {
             Ok(done) => noted += usize::from(done),
@@ -935,7 +935,9 @@ fn last_said(door: &dyn Door, all: &[&Client], index: &Index, today: Date) -> Re
         let (notes, files) = (file::notes(door, &c.id)?, file::attachments(door, &c.id)?);
         let came = match super::came::read(door, &c.id, today) {
             Ok(day) => day,
-            Err(Error::Damaged(_)) => {
+            // Written again by the next pass where the calendar says a day (`note_came`).
+            Err(e @ Error::Damaged(_)) => {
+                eprintln!("sioul: clients: the last day a client came does not read, and counts as today: {e}");
                 unread = true;
                 None
             }
@@ -1614,6 +1616,65 @@ mod tests {
         assert_eq!(note_came(&door, &clients, &index(&[]), today), 0);
         assert_eq!(note_came(&door, &clients, &index(std::slice::from_ref(&event)), today), 1);
         assert_eq!(came::read(&door, &c.id, today).unwrap(), index(std::slice::from_ref(&event)).came_on(&c.id, today));
+    }
+
+    /// An appointment tied to the wrong client, its day noted, then untied, by hand or from its
+    /// card: the day before it is the last one again, or none.
+    #[test]
+    fn a_day_of_an_appointment_untied_is_no_longer_noted() {
+        let door = Memory::new();
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        file::write_description(&door, &c.id, "x", None, &settings()).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let event = |uid: &str, back: i64, card: &str| crate::agenda::EventRef { uid: uid.into(), start: jiff::Timestamp::now().as_second() - back * 86_400, contacts: Some(format!("sioul:contact/{card}")).filter(|_| !card.is_empty()).into_iter().collect(), ..Default::default() };
+        let pass = |events: &[crate::agenda::EventRef]| {
+            let index = ties::Index::build(&door, &clients, &Sources { events, ..Sources::default() });
+            note_came(&door, &clients, &index, today);
+            came::read(&door, &c.id, today).unwrap()
+        };
+        let at = Address::parse(&c.uri()).unwrap();
+        let day = |back: i64| ties::Index::build(&door, &clients, &Sources { events: &[event("d", back, "c-1")], ..Sources::default() }).came_on(&c.id, today);
+        for before in [None, Some(event("e-1", 21, "c-1"))] {
+            let own: Vec<_> = before.iter().cloned().collect();
+            let stands = pass(&own);
+            assert_eq!(stands, before.as_ref().and_then(|_| day(21)));
+            // By hand, and the appointment of before gone from the calendar meanwhile.
+            ties::tie(&door, &at, "sioul:event/e-2", &ties::Said { day: day(7), ..Default::default() }).unwrap();
+            assert_eq!(pass(&[event("e-2", 7, "")]), day(7));
+            assert!(ties::untie(&door, &at, "sioul:event/e-2").unwrap());
+            assert_eq!(pass(&[event("e-2", 7, "")]), stands);
+            // From its card.
+            assert_eq!(pass(&[event("e-3", 6, "c-1")]), day(6));
+            assert!(!came::untied_from_card(&door, "sioul:event/e-3", "sioul:contact/another").unwrap());
+            assert!(came::untied_from_card(&door, "sioul:event/e-3", "sioul:contact/c-1").unwrap());
+            assert_eq!(pass(&[event("e-3", 6, "")]), stands);
+            // Deleted, never untied: its day stays (below, the next round starts from none).
+            assert_eq!(pass(&[event("e-4", 5, "c-1")]), day(5));
+            assert_eq!(pass(&[]), day(5));
+            assert!(came::untied_from_card(&door, "sioul:event/e-4", "sioul:contact/c-1").unwrap());
+        }
+    }
+
+    /// A noted day that does not read counts as today, until the calendar's own day is written over it.
+    #[test]
+    fn a_noted_day_that_does_not_read_is_noted_again() {
+        let door = Memory::new();
+        let today: Date = jiff::Zoned::now().date();
+        let mut s = settings();
+        s.protect.health_profession = "yes".into();
+        s.protect.kept_years = 10;
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        file::write_note(&door, &c.id, &file::Note { text: "x".into(), made: "2010-03-01T10:00:00Z".into(), ..Default::default() }, &s).unwrap();
+        door.write(&came::path(&c.id), b"day = ", crate::clients::door::Expect::Any).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let old = crate::agenda::EventRef { uid: "e-1".into(), start: 1_290_000_000, contacts: vec!["sioul:contact/c-1".into()], ..Default::default() };
+        let index = |events: &[crate::agenda::EventRef]| ties::Index::build(&door, &clients, &Sources { events, ..Sources::default() });
+        assert_eq!(note_came(&door, &clients, &index(&[]), today), 0);
+        assert_eq!(erase(&door, &c.id, &s, &index(&[]), today, None), Err(Error::KeptUntil(years_after(today, 10).unwrap())));
+        assert_eq!(note_came(&door, &clients, &index(std::slice::from_ref(&old)), today), 1);
+        assert_eq!(came::read(&door, &c.id, today).unwrap(), index(std::slice::from_ref(&old)).came_on(&c.id, today));
+        assert!(erase(&door, &c.id, &s, &index(std::slice::from_ref(&old)), today, None).is_ok());
     }
 
     /// An active client joined with one put away stays in the lists.

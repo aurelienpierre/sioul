@@ -615,8 +615,8 @@ msgstr "**La fiche d’un médicament restée ouverte** n’écrit plus d’anci
 
 #. item
 #: docs/guide/status.md:132
-msgid "**A medicine every few hours whose interval you change** goes on from its last dose: the next one comes one new interval after it, or now when that is past, whichever of your devices marked the last one ([Health](health.md)). Tried with stand-ins only."
-msgstr "**Un médicament pris toutes les quelques heures dont vous changez l’intervalle** repart de sa dernière prise : la suivante vient un nouvel intervalle après elle, ou maintenant si cette heure est passée, quel que soit celui de vos appareils qui a marqué la dernière ([Santé](health.md)). Essayé avec des doublures seulement."
+msgid "**A medicine every few hours whose interval you change** goes on from the last dose you took: the next one comes one new interval after it, or now when that is past, whichever of your devices marked it. An interval you put back gives back its next dose, and a dose you have not marked stays open ([Health](health.md)). Tried with stand-ins only."
+msgstr "**Un médicament pris toutes les quelques heures dont vous changez l’intervalle** repart de la dernière prise que vous avez faite : la suivante vient un nouvel intervalle après elle, ou maintenant si cette heure est passée, quel que soit celui de vos appareils qui l’a marquée. Un intervalle que vous remettez comme avant redonne sa prise suivante, et une prise que vous n’avez pas marquée reste ouverte ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:133

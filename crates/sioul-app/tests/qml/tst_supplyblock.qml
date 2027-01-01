@@ -451,6 +451,22 @@ Item {
             tryCompare(find(block, "supplyStock"), "text", "1")
         }
 
+        // In a place too narrow for them, as in a wide font on a phone, the words of a button take
+        // another line: never cut, nor past the edge.
+        function test_the_words_of_a_button_wrap() {
+            const block = made()
+            block.width = 150
+            waitForRendering(block)
+            for (const name of ["supplyReceived", "supplyCountAgain", "supplyUsedUp"]) {
+                const button = find(block, name)
+                verify(button.visible, name)
+                const words = button.contentItem
+                verify(button.width <= block.width + 0.5, name + " is no wider than the block")
+                verify(!words.truncated && words.paintedWidth <= words.width + 0.5 && words.paintedHeight <= words.height + 0.5, name + " shows all its words")
+            }
+            verify(find(block, "supplyUsedUp").contentItem.lineCount > 1, "on two lines at least")
+        }
+
         // Review 85 R85-8: at a 360-point phone's width too, with a lot's details open, the field
         // row open, « Reçu… » asked, the used up shown and a long code line, nothing ends past
         // the block's edge.

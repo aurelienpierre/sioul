@@ -241,10 +241,10 @@ TextField {
 
     // Esc: the earlier value back, the panel closed.
     function cancelPanel() {
-        if (field.text !== field.earlier) {
+        if (field.text !== field.earlier)
             field.write(field.earlier)
-            field.givenBack()
-        }
+        // Also where the panel came back to the earlier time by itself: it wrote others on the way.
+        field.givenBack()
         field.closePanel()
     }
 
