@@ -266,6 +266,34 @@ Item {
         ]
 
         // Every form's fields typed in, key by key: none loses the keyboard nor its words.
+        // A password typed never waits in the form for its next asking.
+        function test_a_sign_in_asked_again_is_empty() {
+            const form = createTemporaryObject(signInMade, root)
+            const asked = { id: "e", name: "Une extension", make: "", fields: [{ kind: "password", label: "Mot de passe", help: "", masked: true }] }
+            form.show(asked)
+            tryVerify(() => form.opened)
+            form.fieldAt(0).forceActiveFocus()
+            const field = form.fieldAt(0)
+            const first = walkFor(field)
+            first.text = "secret"
+            compare(field.value(), "secret")
+            form.close()
+            tryVerify(() => !form.visible)
+            form.show(JSON.parse(JSON.stringify(asked)))
+            tryVerify(() => form.opened)
+            compare(form.fieldAt(0).value(), "")
+        }
+        function walkFor(item) {
+            if (item instanceof TextField)
+                return item
+            for (const child of item.children) {
+                const found = walkFor(child)
+                if (found !== null)
+                    return found
+            }
+            return null
+        }
+
         function test_typing_keeps_every_field_data() {
             return cases.map(one => ({ tag: one.name, made: one.made, show: one.show }))
         }

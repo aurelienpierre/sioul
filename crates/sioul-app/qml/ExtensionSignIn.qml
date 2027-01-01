@@ -95,7 +95,11 @@ SafeDialog {
     closePolicy: Popup.NoAutoClose
     width: Math.min(420, form.roomWidth - 2 * form.theme.gap)
     onRejected: form.cancel()
-    onClosed: form.cancel()
+    // The fields go with what was typed in them: a password never waits for the next sign-in.
+    onClosed: {
+        form.cancel()
+        form.asked = null
+    }
 
     header: DialogHead {
         sioul: form.sioul

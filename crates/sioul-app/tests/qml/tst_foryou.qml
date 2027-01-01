@@ -252,6 +252,27 @@ Item {
             verify(busy.enabled && busy.opacity === 1)
         }
 
+        // A week of hours: a start typed that puts its range after the next one; the end typed
+        // then is this range's, and the other one keeps its own.
+        function test_an_end_typed_after_its_start_is_its_range_s() {
+            const hours = value => ({ key: "window.admin", kind: "windows", label: "set-windows-admin", help: "", group: "", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: value })
+            const row = createTemporaryObject(rowComponent, root, { setting: hours([{ day: "monday", start: "09:00", end: "12:00", minutes: 0 }, { day: "monday", start: "14:00", end: "18:00", minutes: 0 }]) })
+            waitForRendering(row)
+            const fields = () => root.all(row, c => c instanceof ClockField && c.visible)
+            compare(fields().map(f => f.text), ["09:00", "12:00", "14:00", "18:00"])
+            const from = fields()[0], to = fields()[1]
+            from.forceActiveFocus()
+            from.text = "19:00"
+            from.editingFinished()
+            row.setting = hours(root.saved.value)
+            compare(fields().length, 4)
+            verify(from.activeFocus, "the row is the same")
+            to.forceActiveFocus()
+            to.text = "21:00"
+            to.editingFinished()
+            compare(root.saved.value.map(w => w.start + " " + w.end), ["14:00 18:00", "19:00 21:00"])
+        }
+
         function test_none_yet() {
             const before = root.setting
             const row = createTemporaryObject(rowComponent, root, { setting: { key: "for_you", kind: "foryou", label: "set-for-you", help: "set-for-you-help", group: "", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: [] } })

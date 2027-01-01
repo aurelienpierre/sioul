@@ -604,6 +604,42 @@ Item {
         }
 
 
+        // An event opened in the agenda while a line of another one is typed in: the words are
+        // the first one's, and the second shows and keeps its own.
+        function test_words_typed_stay_with_their_event() {
+            const bus = { amount: 2.1, about: false, means: "", words: "bus", currency: "EUR" }
+            const tram = { amount: 5, about: false, means: "", words: "tram", currency: "EUR" }
+            mock.events = Object.assign({}, mock.events, {
+                one: mock.made("one", { summary: "Un", when_pill: "sam. 19 déc. · 9:00 – 10:00", to_pay: [bus], needs: ["6 Œufs"] }),
+                two: mock.made("two", { summary: "Deux", when_pill: "sam. 19 déc. · 9:00 – 10:00", to_pay: [tram], needs: ["Champagne"] })
+            })
+            win.requestActivate()
+            tryVerify(() => win.active)
+            const typed = { "payLine:0": "9 taxi", "needLine:0": "12 oeufs", "needAdd": "1 l lait", "payAdd": "xx" }
+            for (const name of Object.keys(typed)) {
+                const host = open("one")
+                const card = host.eventCard
+                const line = root.find(card, name)
+                line.forceActiveFocus()
+                verify(line.activeFocus, name)
+                line.selectAll()
+                for (const letter of typed[name])
+                    keyClick(letter)
+                mock.changes = []
+                host.show({ kind: "event", srcKey: "two", srcStart: 4000003200 })
+                tryVerify(() => host.eventCard.there && host.eventCard.key === "two")
+                wait(50)
+                compare(root.find(card, "payLine:0").text, "5 EUR tram", name)
+                compare(root.find(card, "needLine:0").text, "Champagne", name)
+                compare(root.find(card, "needAdd").text + root.find(card, "payAdd").text, "", name)
+                win.contentItem.forceActiveFocus()
+                wait(50)
+                verify(mock.changes.every(c => c.key === "one"), name + ": " + JSON.stringify(mock.changes))
+                compare(mock.changes.length, name === "payAdd" ? 0 : 1, name)
+                host.destroy()
+            }
+        }
+
         // Shared supplies B4: « Ce qu'il faut » on an event's card, after its notes: its lines as
         // typed; one typed adds a line, a line emptied goes; « Préparer… » makes « Les courses »
         // or « La liste à emporter »; once a task gathers for it, its words say what is missing.

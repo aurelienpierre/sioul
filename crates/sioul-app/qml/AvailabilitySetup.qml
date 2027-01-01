@@ -493,6 +493,7 @@ ColumnLayout {
                 }
                 TextField {
                     objectName: "availabilityWord"
+                    text: form.words[source.modelData.id] || ""
                     visible: form.picked[source.modelData.id] === true
                     Layout.preferredWidth: 120
                     placeholderText: avail.sioul.text("availability-word")
