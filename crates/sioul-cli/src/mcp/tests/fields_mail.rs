@@ -351,6 +351,36 @@ fn a_draft_s_signature_follows_its_address_through_mcp() {
     let _ = call(&mut server, "delete_draft", json!({ "draft": uri }));
 }
 
+/// Two files of one name in a draft, one given back: which one goes is not said, nothing changes.
+#[test]
+fn two_files_of_one_name_in_a_draft_are_never_told_apart_by_guess() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    let mut server = Server::new(&config, "en");
+    let made = call(&mut server, "draft_message", json!({ "to": ["lena@fields.example"], "subject": "Plum draft", "body": "Two lists.", "account": "home" }));
+    let id = made["structuredContent"]["id"].as_str().unwrap().to_string();
+    let uri = format!("sioul:draft/{id}");
+    let files: Vec<PathBuf> = ["plum-one", "plum-two"].iter().map(|dir| home().root.join("store").join(dir).join("plum-list.txt")).collect();
+    for file in &files {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "A list.").unwrap();
+    }
+    let mut set = |names: Value| call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "attachments": names } }));
+    let two = set(json!([files[0].display().to_string(), files[1].display().to_string()]));
+    assert_eq!(two["isError"], false, "{two}");
+    let one = set(json!(["plum-list.txt"]));
+    assert!(one["isError"] == true && text(&one).contains("2 files named"), "{one}");
+    assert_eq!(Draft::by_id(&id).unwrap().attachments, files, "nothing changed");
+    // All of them taken off, or all kept: said whole.
+    assert_eq!(set(json!(["plum-list.txt", "plum-list.txt"]))["structuredContent"]["changed"], false);
+    assert_eq!(set(json!([]))["isError"], false);
+    assert!(Draft::by_id(&id).unwrap().attachments.is_empty());
+    let _ = call(&mut server, "delete_draft", json!({ "draft": uri }));
+    for file in &files {
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+}
+
 #[test]
 fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     let _home = home_lock();
@@ -400,20 +430,6 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     let read = call(&mut server, "get_draft", json!({ "draft": uri }));
     assert!(text(&read).contains("Attached: quince-notes.txt\n") && ![&read, &changed].iter().any(|said| said.to_string().contains(&home().root.join("store").display().to_string())), "{read}");
     assert!(text(&changed).contains("NEVER sent"), "{}", text(&changed));
-    // Two files of one name, one given back: which one goes is not said, nothing changes.
-    let other = home().root.join("store/other");
-    std::fs::create_dir_all(&other).unwrap();
-    std::fs::write(other.join("quince-notes.txt"), "Another one.").unwrap();
-    let two = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "attachments": ["quince-notes.txt", other.join("quince-notes.txt").display().to_string()] } }));
-    assert_eq!(two["isError"], false, "{two}");
-    let one = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "attachments": ["quince-notes.txt"] } }));
-    assert!(one["isError"] == true && text(&one).contains("2 files named"), "{one}");
-    assert_eq!(Draft::by_id(&id).unwrap().attachments.len(), 2);
-    for files in [json!([]), json!([attach.display().to_string()])] {
-        let set = call(&mut server, "update_draft", json!({ "draft": uri, "fields": { "attachments": files } }));
-        assert_eq!(set["isError"], false, "{set}");
-    }
-    let _ = std::fs::remove_dir_all(&other);
     // The whole record given back: nothing changes.
     let written = std::fs::read_to_string(&path).unwrap();
     let same = call(&mut server, "update_draft", json!({ "draft": uri, "fields": after }));
