@@ -80,9 +80,16 @@ fn name_of(file: &Path) -> String {
 }
 
 /// The files asked of a draft: one it carries already, by its name as `get_draft` gives it, stays as
-/// it is (two of one name, in their order); any other is a file added, by its whole path (`attachable`).
+/// it is; any other is a file added, by its whole path (`attachable`). Several of one name and fewer
+/// given back: which one goes is not said, so nothing is changed.
 fn files_asked(s: &Session, consent: &sioul_core::consent::Consent, draft: &Draft, asked: &[String]) -> Result<Vec<PathBuf>, String> {
     let mut carried: Vec<&PathBuf> = draft.attachments.iter().collect();
+    for name in draft.attachments.iter().map(|file| name_of(file)) {
+        let (held, given) = (draft.attachments.iter().filter(|file| name_of(file) == name).count(), asked.iter().filter(|given| **given == name).count());
+        if held > 1 && given > 0 && given < held {
+            return Err(format!("This draft carries {held} files named “{}”: which one goes can't be said by its name. Take them all off, or the person takes one off in Sioul's window. Nothing was changed.", one_line(&name)));
+        }
+    }
     asked
         .iter()
         .map(|given| match carried.iter().position(|file| name_of(file) == *given || file.as_path() == Path::new(given)) {

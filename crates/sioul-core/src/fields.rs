@@ -655,7 +655,7 @@ const DRAFT_FORM: &[FormRule] = &[
     ("bcc", ReadWrite, "", "Each one address, checked as to."),
     ("subject", ReadWrite, "", "One line."),
     ("body", ReadWrite, "", "Markdown; masked as any text when read, so a text holding a mask's mark is refused."),
-    ("attachments", ReadWrite, "", "Each a file of the notes folder or of Sioul's own folder, there now."),
+    ("attachments", ReadWrite, "", "Read by name alone: a name given back keeps its file, one left out goes. A file added by its whole path, in the notes folder or Sioul's own, there now."),
     ("kind", ReadOnly, "Made with it: a new message, a reply, a reply to all, a forward.", ""),
     ("original", Internal, "Sioul's copy of the message it answers or forwards: in_reply_to names that message.", ""),
     ("in_reply_to", ReadOnly, "Made with it by draft_reply: the message it answers.", ""),

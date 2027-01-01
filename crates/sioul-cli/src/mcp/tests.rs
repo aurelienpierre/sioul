@@ -1924,6 +1924,12 @@ fn an_automatic_reply_s_words_and_the_notes_folder_s_place_keep_their_guards() {
     let elsewhere = home.root.join("notes-elsewhere").to_string_lossy().to_string();
     let moved = call(&mut reading, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "case_store", "value": elsewhere }));
     assert!(moved["isError"] == true && text(&moved).contains("setting of notes"), "{moved}");
+    // So is which folders of them never travel; the projects' older switch asks what that part carries.
+    let travels = call(&mut reading, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "share_never", "value": [] }));
+    assert!(travels["isError"] == true && text(&travels).contains("setting of notes"), "{travels}");
+    write_config_with(&read_only, &std::fs::read_to_string(&home.config).unwrap(), "mcp.reach.supplies", "\"read\"");
+    let projects = call(&mut Server::new(&read_only, "en"), "edit_config", json!({ "action": "set", "file": "config.toml", "key": "share_projects", "value": false }));
+    assert!(projects["isError"] == true && text(&projects).contains("Settings ▸ AI agents"), "{projects}");
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
     for file in [open, read_only] {
         let _ = std::fs::remove_file(file);

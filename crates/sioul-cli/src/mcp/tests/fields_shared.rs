@@ -481,7 +481,7 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
         ("senders", "mcp.reach.mail"), ("calls", "mcp.calls"), ("phone-messages", "mcp.reach.phone"), ("texts", "mcp.texts"), ("spam", "mcp.reach.spam"),
         // The home's own health is closed.
         ("health", "mcp.reach.supplies"),
-        ("time", "mcp.reach.time"), ("drafts", "mcp.reach.invoices"), ("projects", "mcp.reach.money"), ("clients", "mcp.reach.clients"), ("bookmarks", "mcp.reach.bookmarks"), ("lists", "mcp.reach.agenda"), ("notes", "mcp.reach.notes"), ("papers", "mcp.reach.papers"),
+        ("time", "mcp.reach.time"), ("drafts", "mcp.reach.invoices"), ("projects", "mcp.reach.projects"), ("projects", "mcp.reach.money"), ("projects", "mcp.reach.contracts"), ("projects", "mcp.reach.supplies"), ("projects", "mcp.reach.clients"), ("clients", "mcp.reach.clients"), ("bookmarks", "mcp.reach.bookmarks"), ("lists", "mcp.reach.agenda"), ("notes", "mcp.reach.notes"), ("papers", "mcp.reach.papers"),
     ] {
         let mut closed = closed("devices-parts.toml", key);
         for value in ["off", "on"] {
