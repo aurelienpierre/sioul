@@ -511,7 +511,7 @@ pub fn open_with(raw: &[u8], certificates: &Certificates, own: &[own::Own], pass
         Ok(content) => content,
         Err(closed) => return Some((None, Seen { encrypted: true, closed, ..Seen::default() })),
     };
-    let clear = as_it_reads(raw, body, &content);
+    let clear = as_it_reads(raw, body, &content, &[]);
     let (inside, seen) = looks_protected(&clear).then(|| signed(&clear, &mark, certificates)).flatten().unwrap_or_default();
     Some((Some(inside.unwrap_or(clear)), Seen { encrypted: true, ..seen }))
 }
@@ -529,7 +529,7 @@ fn signed(raw: &[u8], mark: &str, certificates: &Certificates) -> Option<(Option
         let signed = Signed::of(&tree)?;
         let content = signed.content.as_ref()?;
         let seen = judge.seen(&signed, &[content]);
-        return Some((Some(as_it_reads(raw, root.raw_body_offset() as usize, content)), seen));
+        return Some((Some(as_it_reads(raw, root.raw_body_offset() as usize, content, &[])), seen));
     }
     if kind == "multipart/signed" && matches!(protocol.as_str(), "application/pkcs7-signature" | "application/x-pkcs7-signature") {
         // The signed part and its signature, nothing beside: a third part would read as signed.
@@ -582,7 +582,7 @@ pub fn inside(raw: &[u8]) -> Option<Vec<u8>> {
     matches!(kind_of(root).0.as_str(), "application/pkcs7-mime" | "application/x-pkcs7-mime").then_some(())?;
     let tree = ber::read(root.contents())?;
     let content = Signed::of(&tree)?.content?;
-    Some(as_it_reads(raw, root.raw_body_offset() as usize, &content))
+    Some(as_it_reads(raw, root.raw_body_offset() as usize, &content, &[]))
 }
 
 /// A message as everything that reads its words takes it: its text out of its signature when
@@ -593,8 +593,9 @@ pub fn plain(raw: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 }
 
 /// The message's own headers, then what was inside with its content's headers alone: a sender
-/// or a check's result written inside is no header of the message.
-fn as_it_reads(raw: &[u8], body: usize, content: &[u8]) -> Vec<u8> {
+/// or a check's result written inside is no header of the message. `too`: the other headers, in
+/// lower case, taken from inside.
+pub(crate) fn as_it_reads(raw: &[u8], body: usize, content: &[u8], too: &[&str]) -> Vec<u8> {
     // The head's line ends made whole; the body as it came: a binary part in it may hold any byte.
     let blank = |at: usize| content[at..].starts_with(b"\n") || content[at..].starts_with(b"\r\n");
     let end = if blank(0) { 0 } else { content.iter().enumerate().find(|(at, b)| **b == b'\n' && blank(at + 1)).map_or(content.len(), |(at, _)| at + 1) };
@@ -603,7 +604,8 @@ fn as_it_reads(raw: &[u8], body: usize, content: &[u8]) -> Vec<u8> {
     let mut keep = false;
     for line in head.split_inclusive(|b| *b == b'\n') {
         if !line.starts_with(b" ") && !line.starts_with(b"\t") {
-            keep = line.get(..8).is_some_and(|name| name.eq_ignore_ascii_case(b"content-"));
+            let name = String::from_utf8_lossy(line.split(|b| *b == b':').next().unwrap_or_default()).trim().to_ascii_lowercase();
+            keep = name.starts_with("content-") || too.contains(&name.as_str());
         }
         if keep {
             out.extend_from_slice(line);

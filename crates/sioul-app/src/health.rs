@@ -2283,6 +2283,8 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
     };
     // Its start and its interval before and after, and whether its first time was typed.
     let mut start: Option<((i64, i64), (i64, i64), bool)> = None;
+    // Its first time typed, the same as the one shown.
+    let mut same: Option<(String, i64)> = None;
     let mut before: Option<Medicine> = None;
     // One moment for the whole save: a dose due now since this change is known by it.
     let now = Zoned::now();
@@ -2290,7 +2292,8 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
     pace(hours);
     let result = serde_json::from_str::<MedicineEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
-        let typed = edit.typed || edit.loaded.as_ref().is_none_or(|loaded| loaded.every != edit.every || loaded.from != edit.from);
+        let itself = edit.typed;
+        let typed = itself || edit.loaded.as_ref().is_none_or(|loaded| loaded.every != edit.every || loaded.from != edit.from);
         change_health(hours, |health| {
             // Mended only from a record that reads, as `load_known` mends: the start the form showed.
             if let Some(read) = &read {
@@ -2303,6 +2306,7 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
             let new = starts(health, &id);
             // Another kind of schedule until now: the marks of before move nothing of this one.
             let old = old.or(new.filter(|_| before.is_some()).map(|(from, _)| (from, 0)));
+            same = old.zip(new).filter(|(old, new)| itself && old == new).map(|(_, (from, _))| (id.clone(), from));
             start = old.zip(new).filter(|(old, new)| old != new).map(|(old, new)| ((old.0, new.0), (old.1, new.1), typed));
             if let Some(extras) = &extras {
                 extras_tried(health, &[(id.clone(), extras.clone())])?;
@@ -2312,6 +2316,13 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
     });
     if let (Ok(id), Some((from, step, typed))) = (&result, start) {
         start_set(hours, id, from, step, typed, now.timestamp().as_second());
+    }
+    if let (Ok(_), Some((id, from))) = (&result, same) {
+        let now = now.timestamp().as_second();
+        // The doses reminded before no longer move it (`HealthState::stands`).
+        if let Err(e) = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.start_typed(&id, from, now)) {
+            eprintln!("sioul: a medicine's first time typed is not said to the other devices: {e:?}");
+        }
     }
     drop(held);
     let answered = match (&result, &extras) {

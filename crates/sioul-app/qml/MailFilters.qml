@@ -797,7 +797,8 @@ ColumnLayout {
 
                         // An hour half typed (« 18:3 », « 18: ») is never completed: said, and the one kept shown again.
                         function hourReads(field) {
-                            if (!/[:hH]\s*\d\s*$|:\s*$/.test(field.text))
+                            // One kept in an older shape, passed through untouched, is as it was.
+                            if (!field.kept.typing || !/[:hH]\s*\d\s*$|:\s*$/.test(field.text))
                                 return true
                             filters.sioul.status = filters.sioul.textWith("health-take-unreadable", "time", field.text.trim())
                             field.kept.giveUp()

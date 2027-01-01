@@ -263,6 +263,9 @@ impl Device {
         medicine.schedule = Schedule::Hours { hours, from: new };
         let new_step = i64::from(hours) * HOUR;
         if (old, step) == (new, new_step) {
+            if typed.is_some() {
+                self.backs.start_typed("demo", new, now);
+            }
             return;
         }
         let ended = self.state.start_set("demo", (old, new), (step, new_step), typed.is_some(), (self.backs.changed("demo"), &|key| self.said.get(key).copied()), now);
@@ -896,6 +899,93 @@ fn a_dose_reminded_elsewhere_then_said_not_taken_holds_nothing() {
         other.tick(now + MINUTE);
         assert_eq!(other.next(now + MINUTE), at(17), "on the other device");
     }
+}
+
+/// The same where the last take, a little late, had moved the doses: they go on the interval after it.
+#[test]
+fn a_dose_reminded_elsewhere_then_said_not_taken_gives_back_the_interval_after_a_late_take() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let (nine, took) = (format!("demo@{}", day + 9 * HOUR), day + 9 * HOUR + 2 * MINUTE);
+    let mut first = Device::new(8, day);
+    first.written(1);
+    let mut second = first.clone();
+    first.passes(day - 1, day + HOUR, true);
+    first.take(&format!("demo@{day}"), day + HOUR, day + HOUR);
+    first.passes(day + HOUR, took, true);
+    first.take(&nine, took, took);
+    first.passes(took, day + 24 * HOUR, true);
+    first.written(2);
+    [0, 8, 16, 24].iter().for_each(|hour| second.passes(day + hour * HOUR - 1, day + hour * HOUR, true));
+    second.written(3);
+    let now = day + 24 * HOUR + 5 * MINUTE;
+    for (mut here, other) in [(first.clone(), second.clone()), (second, first)] {
+        here.reads(&other);
+        here.tick(now);
+        assert!(here.holds(day + 24 * HOUR), "reminded, and maybe taken: it stays");
+        here.refuse(&format!("demo@{}", day + 24 * HOUR), now);
+        here.tick(now + MINUTE);
+        assert_eq!(here.next(now + MINUTE), took + 16 * HOUR);
+        stands_still(&here, now + MINUTE, "said not taken");
+    }
+}
+
+/// « Not taken » said on one device, and the time of the take corrected to a later one on the other,
+/// before they read each other: the next dose comes no sooner than the interval after that take.
+#[test]
+fn a_dose_said_not_taken_never_undoes_a_time_corrected_elsewhere() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let at = |hour: i64| day + hour * HOUR;
+    let key = |hour: i64| format!("demo@{}", at(hour));
+    let mut first = Device::new(8, day);
+    first.written(1);
+    let mut second = first.clone();
+    first.passes(day - 1, at(1), true);
+    first.take(&key(0), at(1), at(1));
+    first.passes(at(1), at(9), true);
+    first.take(&key(9), at(9), at(9));
+    first.written(2);
+    second.passes(day - 1, at(16), true);
+    second.written(3);
+    let now = at(16) + 9 * MINUTE;
+    first.reads(&second.clone());
+    first.tick(now);
+    first.written(4);
+    second.reads(&first);
+    second.tick(now);
+    second.written(5);
+    first.reads(&second.clone());
+    for refused_last in [true, false] {
+        let (mut first, mut second) = (first.clone(), second.clone());
+        first.take(&key(9), at(12), now + MINUTE);
+        first.tick(now + MINUTE);
+        second.refuse(&key(16), now + MINUTE);
+        second.tick(now + MINUTE);
+        first.written(if refused_last { 6 } else { 7 });
+        second.written(if refused_last { 7 } else { 6 });
+        for (mut here, other) in [(first.clone(), second.clone()), (second, first)] {
+            here.reads(&other);
+            here.tick(now + 2 * MINUTE);
+            assert!(here.next(now + 2 * MINUTE) >= at(20), "sooner than the interval after the take: {}", (here.next(now) - day) / MINUTE);
+            stands_still(&here, now + 2 * MINUTE, "both read");
+        }
+    }
+}
+
+/// On one device, a take corrected back to its dose's own time, then the next dose said not taken:
+/// the doses stay where they were.
+#[test]
+fn a_time_corrected_back_then_a_dose_said_not_taken_moves_nothing() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let mut here = Device::new(8, day);
+    here.passes(day - 1, day + 3 * HOUR, true);
+    here.take(&format!("demo@{day}"), day + 3 * HOUR, day + 3 * HOUR);
+    here.take(&format!("demo@{day}"), day, day + 4 * HOUR);
+    here.passes(day + 4 * HOUR, day + 11 * HOUR, true);
+    let now = day + 17 * HOUR;
+    here.refuse(&format!("demo@{}", day + 11 * HOUR), now);
+    here.tick(now);
+    assert_eq!(here.next(now), day + 19 * HOUR);
+    stands_still(&here, now, "said not taken");
 }
 
 /// A first time typed earlier than a dose already reminded, and its dose marked on time: the doses

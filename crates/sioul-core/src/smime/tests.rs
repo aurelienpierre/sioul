@@ -144,7 +144,7 @@ fn a_text_inside_its_signature_is_read() {
     }
     assert!(inside(mail!("good")).is_none() && inside(mail!("encrypted")).is_none());
     // Headers written inside are none of the message's.
-    let read = String::from_utf8(as_it_reads(b"From: a@example.org\r\nContent-Type: application/pkcs7-mime\r\n\r\n", 61, b"From: b@example.org\r\nContent-Type: text/plain\r\nAuthentication-Results: x; dkim=pass\r\n\r\nHello\r\n")).unwrap();
+    let read = String::from_utf8(as_it_reads(b"From: a@example.org\r\nContent-Type: application/pkcs7-mime\r\n\r\n", 61, b"From: b@example.org\r\nContent-Type: text/plain\r\nAuthentication-Results: x; dkim=pass\r\n\r\nHello\r\n", &[])).unwrap();
     assert_eq!(read, "From: a@example.org\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nHello\r\n");
 }
 
@@ -325,7 +325,7 @@ fn a_certificate_made_by_its_holder_is_kept_as_theirs() {
 fn a_binary_part_keeps_its_bytes() {
     let raw = b"From: a@example.org\r\nSubject: S\r\n\r\nx";
     let content = b"Content-Type: application/octet-stream\nContent-Transfer-Encoding: binary\nSubject: Inside\n\n\x01\n\x02\r\n\x03";
-    let read = as_it_reads(raw, crate::pgp::header_end(raw), content);
+    let read = as_it_reads(raw, crate::pgp::header_end(raw), content, &[]);
     assert!(read.ends_with(b"\r\n\r\n\x01\n\x02\r\n\x03"), "{}", String::from_utf8_lossy(&read));
     assert!(!String::from_utf8_lossy(&read).contains("Inside"));
 }
