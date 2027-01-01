@@ -95,7 +95,7 @@ fn a_p12_file_refused_says_why() {
 #[test]
 fn what_is_encrypted_to_you_opens() {
     let folder = root("opens");
-    let own = with(&folder, &[file!("rsa"), file!("p256"), file!("p384")]);
+    let own = with(&folder, &[file!("rsa"), file!("p256"), file!("p384"), file!("uneven")]);
     let all = [
         ("aes128", mail!("aes128")),
         ("aes256", mail!("aes256")),
@@ -105,6 +105,10 @@ fn what_is_encrypted_to_you_opens() {
         ("streamed", mail!("streamed")),
         ("oaep", mail!("oaep")),
         ("oaep256", mail!("oaep256")),
+        ("oaep384", mail!("oaep384")),
+        ("oaep512", mail!("oaep512")),
+        ("oaep256-sha1", mail!("oaep256-sha1")),
+        ("uneven", mail!("uneven")),
         ("ec256", mail!("ec256")),
         ("ec256-sha256", mail!("ec256-sha256")),
         ("ec384", mail!("ec384")),
@@ -116,6 +120,27 @@ fn what_is_encrypted_to_you_opens() {
         assert!(text(&opened).starts_with("Le rendez-vous est à 14:00."), "{name}");
         assert!(!looks_protected(&opened), "{name}");
     }
+}
+
+/// A message's key whose encrypted number starts with a zero, which the sender's program left
+/// out or wrote twice, opens; one changed gives another key, and nothing says so.
+#[test]
+fn a_key_written_shorter_opens() {
+    let folder = root("shorter");
+    let own = with(&folder, &[file!("rsa")]);
+    let key = own[0].key(&unlock(&own[0].certificate.fingerprint).unwrap()).unwrap();
+    let Some(Theirs::Rsa(public)) = to_encrypt(&own[0].certificate) else { panic!("an RSA key") };
+    let session = [7u8; 32];
+    let text = std::iter::repeat_with(|| public.pkcs1v15_encrypt(&session).unwrap()).find(|text| text[0] == 0).unwrap();
+    let method = seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]);
+    let method = ber::read(&method).unwrap();
+    let opened = |text: &[u8]| Given { method: &method, text: text.into(), point: None, mixed: None }.key(&key, 32).unwrap();
+    for written in [&text[..], &text[1..], &[&[0], &text[..]].concat()] {
+        assert_eq!(opened(written), session, "{}", written.len());
+    }
+    let mut changed = text.clone();
+    changed[200] ^= 1;
+    assert!(opened(&changed) != session && opened(&changed).len() == 32);
 }
 
 /// A message that names one of your certificates two thousand times: its key is opened once.
@@ -243,7 +268,7 @@ fn mine(folder: &Folder, files: &[&[u8]]) -> Mine {
     let theirs = std::mem::ManuallyDrop::new(Folder(folder.0.join("paul")));
     let paul = with(&theirs, &[file!("paul")]);
     let kept = folder.0.join("others");
-    super::super::import_at(&kept, pem(&paul[0].certificate.der).as_bytes(), false, "2026-09-30").unwrap();
+    super::super::import_at(&kept, pem(&paul[0].certificate.der).as_bytes(), super::super::Answer::None, "2026-09-30").unwrap();
     let mut certificates = Certificates::load_at(&kept);
     certificates.authorities = anchors(&pems(ROOT));
     Mine { certificates, own }

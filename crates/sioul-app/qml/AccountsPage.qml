@@ -362,19 +362,20 @@ Item {
     property string smimeProblem: ""
 
     // A certificate's file read and kept, off the window's thread; its password asked when it has one.
-    function importCertificate(url, password, authorities) {
+    function importCertificate(url, password, kept) {
         page.smimeReading = true
-        page.smimeAuthorities = ({ url: "", names: "" })
-        page.actsOff.act("smime-import", { url: url, password: password, authorities: authorities === true }, () => "{}", answer => {
+        page.smimeAuthorities = ({ url: "", names: "", own: "" })
+        page.actsOff.act("smime-import", { url: url, password: password, answer: kept || "" }, () => "{}", answer => {
             page.smimeReading = false
             page.smimeProblem = answer.problem || ""
             page.smimeAsking = answer.ask ? url : ""
             if (answer.authorities)
-                page.smimeAuthorities = { url: url, names: answer.authorities }
+                page.smimeAuthorities = { url: url, names: answer.authorities, own: answer.own || "" }
         })
     }
     // A file of authorities alone: whoever they vouch for would be believed, so it is asked first.
-    property var smimeAuthorities: ({ url: "", names: "" })
+    // `own`: the question for one that may be someone's own, kept for their address alone instead.
+    property var smimeAuthorities: ({ url: "", names: "", own: "" })
     property string importing: ""
     // A key's file being read off the window's thread (`actOff` "pgp-import"): its button waits.
     property bool keyReading: false
@@ -2196,7 +2197,7 @@ Item {
                                     Label {
                                         visible: page.smimeAuthorities.url !== ""
                                         Layout.fillWidth: true
-                                        text: page.sioul.textWith("smime-authority-asks", "names", page.smimeAuthorities.names)
+                                        text: page.smimeAuthorities.own ? page.smimeAuthorities.own : page.sioul.textWith("smime-authority-asks", "names", page.smimeAuthorities.names)
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
                                         color: page.theme.warm
@@ -2208,14 +2209,22 @@ Item {
 
                                         Button {
                                             text: page.sioul.text("ui-cancel")
-                                            onClicked: page.smimeAuthorities = ({ url: "", names: "" })
+                                            onClicked: page.smimeAuthorities = ({ url: "", names: "", own: "" })
+                                        }
+                                        Button {
+                                            objectName: "smimeKeepOwn"
+                                            visible: !!page.smimeAuthorities.own
+                                            width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
+                                            enabled: !page.smimeReading
+                                            text: page.sioul.text("smime-own-keep")
+                                            onClicked: page.importCertificate(page.smimeAuthorities.url, "", "own")
                                         }
                                         Button {
                                             objectName: "smimeRecognise"
                                             width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                                             enabled: !page.smimeReading
                                             text: page.sioul.text("smime-authority-recognise")
-                                            onClicked: page.importCertificate(page.smimeAuthorities.url, "", true)
+                                            onClicked: page.importCertificate(page.smimeAuthorities.url, "", "authority")
                                         }
                                     }
                                     Button {

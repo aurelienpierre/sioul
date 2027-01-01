@@ -8,7 +8,8 @@ example.org with Python's `cryptography`, signs messages with `openssl cms` in e
 form mail programs write, and checks each good one with `openssl cms -verify`:
 OpenSSL is the judge Sioul is held to. The keys are thrown away. With `own`, makes only what
 is encrypted to an invented person and that person's `.p12` files (`smime/own`), whose
-password is PASSWORD. Run by hand, never by the tests.
+password is PASSWORD. With `self`, makes only what someone who made their own certificate
+signs (`openssl req -x509`), and what a certificate they gave signs. Run by hand, never by the tests.
 """
 
 import datetime as dt
@@ -164,6 +165,7 @@ def main():
     (OUT / "root.pem").write_bytes((TMP / "root.crt").read_bytes())
     (OUT / "unknown-root.pem").write_bytes((TMP / "other.crt").read_bytes())
     (OUT / "jeanne-unknown.pem").write_bytes((TMP / "jeanne-unknown.crt").read_bytes())
+    self_made()
     print(len(list(OUT.iterdir())), "files")
 
 
@@ -187,6 +189,32 @@ def encrypted(name, whos, *options, body=BODY, check=None):
     assert clear == body.encode(), name
     head = HEAD.format(sender=JANE, name=name) + 'MIME-Version: 1.0\r\nContent-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\nContent-Transfer-Encoding: base64\r\n\r\n'
     (OUT / "own" / f"{name}.eml").write_bytes((head + base64(der)).encode())
+
+
+def self_made():
+    """Lou's certificate, as `openssl req -x509` makes one: it says it may vouch for others."""
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "26000", "-subj", "/CN=Lou Roux", "-addext", "subjectAltName=email:lou@example.org", "-keyout", str(TMP / "lou.key"), "-out", str(TMP / "lou.crt"))
+    lou = x509.load_pem_x509_certificate((TMP / "lou.crt").read_bytes()), serialization.load_pem_private_key((TMP / "lou.key").read_bytes(), None)
+    make("jeanne-by-lou", named("Jeanne Martin"), key(), lou, email="jeanne@example.org")
+    signed("self-made", "lou", chain=None, sender="Lou Roux <lou@example.org>", verified=False)
+    signed("self-made-gives", "jeanne-by-lou", chain="lou", verified=False)
+
+
+def more_oaep():
+    """OAEP with the other hashes, and with the mask's own (SHA-1, as some programs leave it)."""
+    for name, digest, mask in (("oaep384", "sha384", "sha384"), ("oaep512", "sha512", "sha512"), ("oaep256-sha1", "sha256", "sha1")):
+        encrypted(name, ["noa"], "-aes256", check=["-keyopt", "rsa_padding_mode:oaep", "-keyopt", f"rsa_oaep_md:{digest}", "-keyopt", f"rsa_mgf1_md:{mask}"])
+
+
+def uneven():
+    """A key whose two primes are not of the same length."""
+    p, q = (int(openssl("prime", "-generate", "-bits", str(bits))) for bits in (1100, 948))
+    d = pow(65537, -1, (p - 1) * (q - 1))
+    numbers = rsa.RSAPrivateNumbers(p, q, d, d % (p - 1), d % (q - 1), pow(q, -1, p), rsa.RSAPublicNumbers(65537, p * q))
+    lou, _ = make("uneven", named("Lou Roux"), numbers.private_key(), None, email="lou@example.org")
+    (TMP / "above.crt").write_bytes(lou.public_bytes(serialization.Encoding.PEM))
+    p12("uneven", "uneven")
+    encrypted("uneven", ["uneven"], "-aes256")
 
 
 def own():
@@ -219,6 +247,8 @@ def own():
     encrypted("streamed", ["noa"], "-aes256", "-stream", "-indef")
     encrypted("oaep", ["noa"], "-aes256", check=["-keyopt", "rsa_padding_mode:oaep"])
     encrypted("oaep256", ["noa"], "-aes256", check=["-keyopt", "rsa_padding_mode:oaep", "-keyopt", "rsa_oaep_md:sha256"])
+    more_oaep()
+    uneven()
     encrypted("ec256", ["noa-p256"], "-aes256")
     encrypted("ec256-sha256", ["noa-p256"], "-aes-128-gcm", check=["-keyopt", "ecdh_kdf_md:sha256"])
     encrypted("ec384", ["noa-p384"], "-aes256", check=["-keyopt", "ecdh_kdf_md:sha384"])
@@ -232,4 +262,4 @@ def own():
 
 
 if __name__ == "__main__":
-    own() if "own" in sys.argv[1:] else main()
+    own() if "own" in sys.argv[1:] else self_made() if "self" in sys.argv[1:] else main()

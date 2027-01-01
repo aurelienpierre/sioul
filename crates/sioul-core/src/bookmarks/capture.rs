@@ -592,7 +592,8 @@ impl Run {
     /// pages seen, a list's step, a website's pages still to see) is learned again from the pages
     /// kept. `session`: the pinned site whose sign-in it goes on in, if it had none. Refused while
     /// a page it kept is not on this device (its files come one by one), or while pages its record
-    /// does not name are (another device went on with it): nothing is written then.
+    /// does not name are (another device went on with it), one in part included unless this
+    /// device was writing it as Sioul ended: nothing is written then.
     pub fn resume(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str) -> Result<(Run, Option<String>), Error> {
         let Found { folder, mut record } = list(door.as_ref(), bookmark)?.into_iter().find(|f| f.record.id == id).ok_or(Error::NotFound)?;
         if !record.can_go_on(device) {
@@ -610,11 +611,12 @@ impl Run {
         }
         if !beyond.is_empty() {
             // Whole, it is the next page, whoever kept it: named, never taken away. In part, it is
-            // what this device was writing as it ended, or another's that has not all arrived.
+            // what this device was writing as Sioul ended, its record still running here, or
+            // another's that has not all arrived: a capture that ended left no page in part.
             if let Some(page) = unnamed_page(door.as_ref(), &folder, record.pages.len() + 1)? {
                 record.pages.push(page);
                 beyond.clear();
-            } else if !record.device.is_empty() && record.device != device {
+            } else if record.ended_by != EndedBy::Running || record.device != device {
                 return Err(Error::Refused(ON_ELSEWHERE));
             }
         }
@@ -774,9 +776,19 @@ impl Run {
         let html = gzip(read.html.as_bytes());
         let mht = gzip(archive);
         let folder = self.folder.clone();
-        self.door.write_unversioned(&format!("{folder}/{n:03}.html.gz"), &html, Expect::Absent)?;
-        self.door.write_unversioned(&format!("{folder}/{n:03}.mhtml.gz"), &mht, Expect::Absent)?;
-        self.door.write(&format!("{folder}/{n:03}.md"), md.as_bytes(), Expect::Absent)?;
+        let [dom_file, archive_file, text_file] = ["html.gz", "mhtml.gz", "md"].map(|end| format!("{folder}/{n:03}.{end}"));
+        // One that can't be written takes away those written just before it: the capture ends
+        // there, and a page in part would be taken for another device's (`resume`).
+        self.door.write_unversioned(&dom_file, &html, Expect::Absent)?;
+        if let Err(e) = self.door.write_unversioned(&archive_file, &mht, Expect::Absent) {
+            let _ = self.door.remove(&dom_file);
+            return Err(e.into());
+        }
+        if let Err(e) = self.door.write(&text_file, md.as_bytes(), Expect::Absent) {
+            let _ = self.door.remove(&archive_file);
+            let _ = self.door.remove(&dom_file);
+            return Err(e.into());
+        }
         let rows = extract::table_rows(&text);
         self.bytes += (html.len() + mht.len() + md.len()) as u64;
         self.record.pages.push(Page { n, address: address.clone(), title: dom.title(), saved, text_hash: hashed.clone(), rows, bytes: Bytes { html: html.len() as u64, mhtml: mht.len() as u64, md: md.len() as u64 }, asked, depth: self.depth });
@@ -991,8 +1003,6 @@ mod tests {
         assert!(!running.can_go_on("phone"));
         // Opened to agents when no sign-in was in it.
         set_agents(door.as_ref(), &id, &stopped.id, true).unwrap();
-        // A page whose files were written as Sioul ended, its record not.
-        door.write(&format!("{}/003.md", run.folder), b"half", Expect::Absent).unwrap();
         drop(run);
         let (mut run, next) = Run::resume(door.clone(), &id, &stopped.id, Some("insurer".into()), "desk").unwrap();
         assert_eq!(next.as_deref(), Some(address(2).as_str()));
@@ -1008,7 +1018,6 @@ mod tests {
         assert_eq!(all.len(), 1, "the same capture");
         let text = door.read_text(&format!("{}/text.md", all[0].folder)).unwrap().unwrap().0;
         assert_eq!(extract::table_rows(&text), 60);
-        assert!(!text.contains("half"));
     }
 
     /// A website stopped goes on with the pages its own pages lead to and that were not seen, each
@@ -1132,14 +1141,48 @@ mod tests {
         let named = &run.record().pages[2];
         assert_eq!((&named.address, &named.title, &named.text_hash, named.rows, &named.saved[..16]), (&third.address, &third.title, &third.text_hash, third.rows, &third.saved[..16]));
         assert_eq!(next.as_deref(), Some(address(3).as_str()));
-        // In part: another's is left alone, this device's own is written again.
+        // In part, after a capture that ended: another device's on its way, left alone on each.
         write_record(door.as_ref(), &folder, &stopped).unwrap();
         door.remove(&format!("{folder}/003.md")).unwrap();
-        assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, "phone").err(), Some(Error::Refused(ON_ELSEWHERE)));
-        assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some());
+        for device in ["phone", "desk"] {
+            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(ON_ELSEWHERE)), "{device}");
+            assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some() && door.read(&format!("{folder}/003.mhtml.gz")).unwrap().is_some());
+            assert_eq!(find(door.as_ref(), &id, "last").unwrap().record, stopped, "nothing written");
+        }
+        // In part, its record still running on this device: what it was writing as Sioul ended.
+        // Another device, or a record that names none, leaves it.
+        let cut = |device: &str| Record { ended: String::new(), ended_by: EndedBy::Running, started: "2026-01-01T10:00:00+00:00".into(), resumed: String::new(), device: device.into(), pages: stopped.pages.iter().map(|p| Page { saved: "2026-01-01T10:01:00+00:00".into(), ..p.clone() }).collect(), ..stopped.clone() };
+        for (written, device) in [("desk", "phone"), ("", "desk")] {
+            write_record(door.as_ref(), &folder, &cut(written)).unwrap();
+            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(ON_ELSEWHERE)), "{written} {device}");
+            assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some());
+        }
+        write_record(door.as_ref(), &folder, &cut("desk")).unwrap();
         let (_, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
         assert_eq!(next.as_deref(), Some(address(2).as_str()));
         assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_none());
+    }
+
+    /// A page one of whose files can't be written leaves none of them: the capture, ended there,
+    /// is taken up again at that page.
+    #[test]
+    fn a_page_that_can_not_be_written_leaves_nothing_in_part() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+        run.made_on("desk").unwrap();
+        run.page(&mhtml::make(&address(0), &list_page(0, 5), &[]), &address(0)).unwrap();
+        let folder = run.folder.clone();
+        // A text there already: it is never written over, so the page's own can't be.
+        let taken = format!("{folder}/002.md");
+        door.write(&taken, b"there", Expect::Absent).unwrap();
+        assert!(run.page(&mhtml::make(&address(1), &list_page(1, 5), &[]), &address(1)).is_err());
+        assert!(door.read(&format!("{folder}/002.html.gz")).unwrap().is_none() && door.read(&format!("{folder}/002.mhtml.gz")).unwrap().is_none());
+        assert!(door.read(&taken).unwrap().is_some());
+        door.remove(&taken).unwrap();
+        let stopped = run.finish(EndedBy::Error).unwrap();
+        let (_, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
+        assert_eq!(next.as_deref(), Some(address(1).as_str()));
     }
 
     /// A list whose pages answer at another address than the one asked goes on; its first page,

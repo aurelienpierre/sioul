@@ -77,7 +77,7 @@ pub enum Refused {
 
 /// A certificate's own key.
 pub enum Key {
-    Rsa(Box<rsa::RsaPrivateKey>),
+    Rsa(Box<rsa::PrivateKey>),
     P256(p256::SecretKey),
     P384(p384::SecretKey),
 }
@@ -495,9 +495,12 @@ fn key_of(written: &[u8]) -> Option<Key> {
     match method.parts.first()?.body {
         oid::RSA => {
             let tree = ber::read(&text)?;
-            let part = |at: usize| Some(rsa::BigUint::from_bytes_be(tree.parts.get(at)?.is(ber::INTEGER)?.body));
-            let key = rsa::RsaPrivateKey::from_components(part(1)?, part(2)?, part(3)?, vec![part(4)?, part(5)?]).ok()?;
-            key.validate().ok()?;
+            let part = |at: usize| Some(tree.parts.get(at)?.is(ber::INTEGER)?.body);
+            // Each number in the room of the modulus, which is public: no secret's length shows.
+            let room = u32::try_from(part(1)?.len()).ok()?.checked_mul(8)?;
+            let number = |at: usize| rsa::BoxedUint::from_be_slice(part(at)?, room).ok();
+            // Every key that is right is taken, one whose two primes are not of the same length included.
+            let key = rsa::PrivateKey::from_components_with_wide_primes(number(1)?, number(2)?, number(3)?, vec![number(4)?, number(5)?]).ok()?;
             Some(Key::Rsa(Box::new(key)))
         }
         oid::EC_KEY => {
@@ -524,7 +527,7 @@ impl Key {
     fn public(&self) -> Public {
         use rsa::traits::PublicKeyParts;
         match self {
-            Key::Rsa(key) => Public::Rsa(key.n().to_bytes_be()),
+            Key::Rsa(key) => Public::Rsa(key.n_bytes().to_vec()),
             Key::P256(key) => Public::Point(key.public_key().to_sec1_bytes().to_vec()),
             Key::P384(key) => Public::Point(key.public_key().to_sec1_bytes().to_vec()),
         }
@@ -769,6 +772,15 @@ fn given_to<'n, 'a>(recipient: &'n Node<'a>, certificate: &Certificate) -> Optio
     Some(Given { method, text: mine.parts.get(1)?.octets()?, point: Some(point), mixed })
 }
 
+/// A message's key opened by an RSA key.
+type Opens = fn(&rsa::PrivateKey, &[u8]) -> rsa::Result<Vec<u8>>;
+
+/// An encrypted number in `size` bytes: a program may leave out the zeros it starts with.
+fn as_long_as(size: usize, text: &[u8]) -> Vec<u8> {
+    let number = &text[text.iter().take_while(|b| **b == 0).count()..];
+    [vec![0; size.saturating_sub(number.len())], number.to_vec()].concat()
+}
+
 impl Given<'_, '_> {
     /// The message's key, of `length` bytes.
     fn key(&self, key: &Key, length: usize) -> Option<Vec<u8>> {
@@ -778,11 +790,12 @@ impl Given<'_, '_> {
                 // Another key when the padding is wrong, and nothing said of it.
                 let mut other = vec![0; length];
                 random(&mut other)?;
-                let mut rng = rsa::rand_core::OsRng;
+                // Each of these blinds the key's own numbers, and a wrong padding gives another text.
                 let found = if method == oid::RSA {
-                    key.decrypt_blinded(&mut rng, rsa::Pkcs1v15Encrypt, &self.text)
+                    use rsa::traits::PublicKeyParts;
+                    key.pkcs1v15_decrypt(&as_long_as(key.size(), &self.text))
                 } else if method == id::RSA_OAEP {
-                    key.decrypt_blinded(&mut rng, self.oaep()?, &self.text)
+                    self.oaep()?(key, &self.text)
                 } else {
                     return None;
                 };
@@ -813,8 +826,10 @@ impl Given<'_, '_> {
         }
     }
 
-    /// OAEP's settings: its hash, and its mask's, SHA-1 when they are not said.
-    fn oaep(&self) -> Option<rsa::Oaep> {
+    /// What opens it by OAEP's settings: its hash, and its mask's, SHA-1 when they are not said.
+    fn oaep(&self) -> Option<Opens> {
+        use rsa::sha2::{Sha256, Sha384, Sha512};
+        use sha1_oaep::Sha1;
         let settings = self.method.parts.get(1);
         let field = |tag: u8| settings.and_then(|s| s.parts.iter().find(|p| p.tag == tag)).and_then(|p| p.parts.first());
         let hash = field(0xa0).and_then(|h| h.parts.first()).map_or(oid::SHA1, |h| h.body);
@@ -824,11 +839,11 @@ impl Given<'_, '_> {
             return None;
         }
         Some(match (hash, mask) {
-            (oid::SHA1, oid::SHA1) => rsa::Oaep::new::<sha1::Sha1>(),
-            (oid::SHA256, oid::SHA256) => rsa::Oaep::new::<sha2::Sha256>(),
-            (oid::SHA256, oid::SHA1) => rsa::Oaep::new_with_mgf_hash::<sha2::Sha256, sha1::Sha1>(),
-            (oid::SHA384, oid::SHA384) => rsa::Oaep::new::<sha2::Sha384>(),
-            (oid::SHA512, oid::SHA512) => rsa::Oaep::new::<sha2::Sha512>(),
+            (oid::SHA1, oid::SHA1) => |key, text| key.oaep_decrypt::<Sha1>(text),
+            (oid::SHA256, oid::SHA256) => |key, text| key.oaep_decrypt::<Sha256>(text),
+            (oid::SHA256, oid::SHA1) => |key, text| key.decrypt(rsa::Oaep::<Sha256, Sha1>::new_with_mgf_hash(), text),
+            (oid::SHA384, oid::SHA384) => |key, text| key.oaep_decrypt::<Sha384>(text),
+            (oid::SHA512, oid::SHA512) => |key, text| key.oaep_decrypt::<Sha512>(text),
             _ => return None,
         })
     }
@@ -937,10 +952,8 @@ fn signature_of(key: &Key, digest: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let curve = || seq(&[tlv(ber::OID, oid::ECDSA_SHA256)]);
     Some(match key {
         Key::Rsa(key) => {
-            // SHA-256's name before the digest (RFC 8017, §9.2).
-            let prefix = [&[0x30, 0x31, 0x30, 0x0d, 0x06, 0x09][..], oid::SHA256, &[5, 0, 4, 32]].concat();
-            let padding = rsa::Pkcs1v15Sign { hash_len: Some(32), prefix: prefix.into() };
-            (seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), key.sign_with_rng(&mut rsa::rand_core::OsRng, padding, digest).ok()?)
+            // Blinded; SHA-256's name goes before the digest (RFC 8017, §9.2).
+            (seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), key.pkcs1v15_sign_prehash::<rsa::sha2::Sha256>(digest).ok()?)
         }
         Key::P256(key) => {
             let signature: p256::ecdsa::Signature = p256::ecdsa::SigningKey::from(key).sign_prehash(digest).ok()?;
@@ -966,7 +979,7 @@ fn set(mut parts: Vec<Vec<u8>>) -> Vec<u8> {
 
 /// Someone's public key, a message's key to be given to it.
 enum Theirs {
-    Rsa(Box<rsa::RsaPublicKey>),
+    Rsa(Box<rsa::PublicKey>),
     P256(p256::PublicKey),
     P384(p384::PublicKey),
 }
@@ -981,8 +994,8 @@ fn to_encrypt(certificate: &Certificate) -> Option<Theirs> {
     let (kind, curve, bits) = key_in(&tree)?;
     if kind == oid::RSA {
         let tree = ber::read(bits)?;
-        let part = |at: usize| Some(rsa::BigUint::from_bytes_be(tree.parts.get(at)?.is(ber::INTEGER)?.body));
-        return Some(Theirs::Rsa(Box::new(rsa::RsaPublicKey::new(part(0)?, part(1)?).ok()?)));
+        let part = |at: usize| Some(rsa::BoxedUint::from_be_slice_vartime(tree.parts.get(at)?.is(ber::INTEGER)?.body));
+        return Some(Theirs::Rsa(Box::new(rsa::PublicKey::new(part(0)?, part(1)?).ok()?)));
     }
     match curve? {
         id::P256 => Some(Theirs::P256(p256::PublicKey::from_sec1_bytes(bits).ok()?)),
@@ -1028,11 +1041,11 @@ pub fn encrypt(entity: &[u8], to: &[&Certificate], gcm: bool) -> Option<(Vec<u8>
 
 /// The message's key given to one certificate (RFC 5652, RecipientInfo).
 fn give(session: &[u8], certificate: &Certificate, public: &Theirs) -> Option<Vec<u8>> {
-    let mut rng = rsa::rand_core::OsRng;
+    let mut rng = p256::elliptic_curve::rand_core::OsRng;
     // The sender's key for this message alone, and what it agrees on with theirs.
     let (point, shared) = match public {
         Theirs::Rsa(key) => {
-            let text = key.encrypt(&mut rng, rsa::Pkcs1v15Encrypt, session).ok()?;
+            let text = key.pkcs1v15_encrypt(session).ok()?;
             return Some(seq(&[integer(0), named(certificate), seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), tlv(ber::OCTETS, &text)]));
         }
         Theirs::P256(key) => {

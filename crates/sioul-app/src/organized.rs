@@ -1224,6 +1224,26 @@ mod tests {
         assert!(lines.contains(&say("invite-unsure-cancelled", &[("who", "Anne".into())])), "{lines:?}");
         let kept = Draft::by_id(&gone.drafts[0]).unwrap();
         assert!(!kept.outbox && kept.path().starts_with(Draft::folder()));
+        // The same, Sioul stopped while it was sent: found claimed at the next pass, said and kept there too.
+        let claimed = Draft::outbox_folder().join(format!("{}.sending", kept.id));
+        let cut = Draft { outbox: true, ..kept.clone() };
+        kept.discard();
+        std::fs::rename(cut.save().unwrap(), &claimed).unwrap();
+        let none = |_: &sioul_core::config::Account, _: &Draft| -> Result<(), crate::outbox::Unsent> { panic!("never sent again by itself") };
+        let pass = || crate::outbox::run(sioul_core::zone::now().timestamp().as_second() + 60, &none, &|_| {}, &|uid| uid == "organized-planning");
+        // While the meeting stands, its card says it.
+        vdir::store_item(&path, &before).unwrap();
+        assert!(pass().is_empty() && claimed.exists());
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(pass(), [say("invite-unsure-cancelled", &[("who", "Anne".into())])]);
+        let mut kept = Draft::by_id(&cut.id).unwrap();
+        assert!(!kept.outbox && !claimed.exists() && pass().is_empty(), "said once");
+        // A stop between the draft and its claim: the draft, changed since, is not written over.
+        kept.subject = "Mine now".into();
+        kept.save().unwrap();
+        std::fs::write(&claimed, toml::to_string(&cut).unwrap()).unwrap();
+        assert_eq!(pass().len(), 1);
+        assert!(!claimed.exists() && Draft::by_id(&cut.id).is_some_and(|d| d.subject == "Mine now"));
         kept.discard();
         // Someone else's meeting: refused, by the plan and by the door.
         let theirs = own.replace("SUMMARY:Planning", "SUMMARY:Board\r\nORGANIZER:mailto:chair@example.org\r\nATTENDEE:mailto:camille@example.org").replace("organized-planning", "organized-board");

@@ -373,11 +373,14 @@ pub(crate) struct CertificateFile {
     pub ask: bool,
     /// The authorities a file holds alone: asked before they are recognised.
     pub authorities: String,
+    /// The question for those of them that may be someone's own, kept for their address alone if
+    /// the person says so; "" when none may.
+    pub own: String,
 }
 
-/// Keeps the certificates of a file you chose; those of authorities alone, once you said so (`authorities`). A `.p12` file is opened with `password`, used
+/// Keeps the certificates of a file you chose; those of authorities alone, as you answered (`answer`). A `.p12` file is opened with `password`, used
 /// here and dropped; its key is then locked with a passphrase of Sioul's, kept in the keyring.
-pub(crate) fn import_certificates(url: &str, password: &str, authorities: bool) -> CertificateFile {
+pub(crate) fn import_certificates(url: &str, password: &str, answer: smime::Answer) -> CertificateFile {
     use smime::own::Refused;
     let problem = |problem: String| CertificateFile { problem, ..CertificateFile::default() };
     let names = |of: &[smime::Certificate]| of.iter().map(smime::Certificate::holder).collect::<Vec<_>>().join(", ");
@@ -392,9 +395,14 @@ pub(crate) fn import_certificates(url: &str, password: &str, authorities: bool) 
     };
     drop(chosen);
     if !smime::own::looks_p12(&bytes) {
-        return match smime::import(&bytes, authorities) {
+        return match smime::import(&bytes, answer) {
             Ok(found) => kept(&found),
-            Err(smime::NotKept::Authorities(found)) => CertificateFile { authorities: names(&found), ..CertificateFile::default() },
+            Err(smime::NotKept::Authorities(found)) => {
+                let theirs: Vec<smime::Certificate> = found.iter().filter(|c| c.may_be_own()).cloned().collect();
+                let addresses = theirs.iter().flat_map(|c| c.addresses.clone()).collect::<Vec<_>>().join(", ");
+                let own = if theirs.is_empty() { String::new() } else { say("smime-own-asks", &[("names", names(&theirs)), ("addresses", addresses)]) };
+                CertificateFile { authorities: names(&found), own, ..CertificateFile::default() }
+            }
             Err(smime::NotKept::Unwritten(_)) => problem(tr().text("smime-import-not-kept", None)),
             Err(smime::NotKept::Nothing) => problem(tr().text("smime-import-nothing", None)),
         };

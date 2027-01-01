@@ -2168,7 +2168,7 @@ fn a_signature_confirms_nobody_when_the_sender_s_check_failed() {
     let _home = home_lock();
     let home = home();
     let mut server = server();
-    let authority = sioul_core::smime::import(include_bytes!("../../../sioul-core/tests/fixtures/smime/root.pem"), true).unwrap();
+    let authority = sioul_core::smime::import(include_bytes!("../../../sioul-core/tests/fixtures/smime/root.pem"), sioul_core::smime::Answer::Authority).unwrap();
     let kept = home.root.join("mail/home/.Kept");
     for sub in ["tmp", "new", "cur"] {
         std::fs::create_dir_all(kept.join(sub)).unwrap();

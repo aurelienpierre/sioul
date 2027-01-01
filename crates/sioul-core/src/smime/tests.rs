@@ -211,18 +211,18 @@ fn a_certificate_between_is_kept_for_a_later_message() {
 fn a_chosen_certificate_counts_at_once() {
     let folder = root("chosen");
     let load = || Certificates::load_at(folder.path());
-    let kept = import_at(folder.path(), UNKNOWN, false, "2026-10-01").unwrap();
+    let kept = import_at(folder.path(), UNKNOWN, Answer::None, "2026-10-01").unwrap();
     assert_eq!(kept[0].addresses, ["jeanne@example.org"]);
     assert_eq!(one(mail!("unknown"), &load()).author, true);
     // An authority chosen: whoever it vouches for.
     assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
-    let Err(NotKept::Authorities(asked)) = import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], false, "2026-10-01") else { panic!("asked first") };
+    let Err(NotKept::Authorities(asked)) = import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], Answer::None, "2026-10-01") else { panic!("asked first") };
     assert_eq!(asked[0].name, "Unknown Root");
     assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
-    import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], true, "2026-10-01").unwrap();
+    import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], Answer::Authority, "2026-10-01").unwrap();
     let renewed = one(mail!("unknown-renewed"), &load());
     assert!(renewed.recognised && renewed.author);
-    assert_eq!(import_at(folder.path(), b"not a certificate", false, "2026-10-01"), Err(NotKept::Nothing));
+    assert_eq!(import_at(folder.path(), b"not a certificate", Answer::None, "2026-10-01"), Err(NotKept::Nothing));
 }
 
 /// The sender may write a « Received » line of their own below the servers': the day a certificate
@@ -256,9 +256,63 @@ fn a_certificate_no_longer_kept_stays_so() {
     learn(mail!("unknown-again"));
     assert!(load().kept.is_empty());
     assert_eq!(one(mail!("unknown-again"), &load()).found, Found::Unknown);
-    import_at(folder.path(), UNKNOWN, false, "2026-10-01").unwrap();
+    import_at(folder.path(), UNKNOWN, Answer::None, "2026-10-01").unwrap();
     assert_eq!(load().kept.len(), 1);
     assert!(one(mail!("unknown-again"), &load()).author);
+}
+
+/// A certificate no longer kept confirms nobody, its authority recognised all the same; its file
+/// chosen again does.
+#[test]
+fn a_certificate_no_longer_kept_confirms_nobody() {
+    let folder = root("refused-recognised");
+    let load = || Certificates { authorities: anchors(&pems(ROOT)), ..Certificates::load_at(folder.path()) };
+    let good = one(mail!("good"), &load());
+    assert!(good.recognised && good.author && !good.refused);
+    let certificate = good.certificate.unwrap();
+    learn_at(folder.path(), mail!("good"), &open(mail!("good"), &load()).unwrap().1, "2026-09-30");
+    remove_at(folder.path(), &certificate.fingerprint).unwrap();
+    let (_, seen) = open(mail!("good"), &load()).unwrap();
+    let signature = &seen.signatures[0];
+    assert_eq!((signature.found, signature.author, signature.recognised, signature.refused, signature.kept.as_str()), (Found::Unknown, false, false, true, ""));
+    let line = crate::view::smime_line(&seen, &crate::i18n::Translator::new("en"));
+    assert!(!line.author && !line.fine && line.line.contains("stopped keeping"), "{}", line.line);
+    assert!(!line.certificates[0].lines.iter().any(|l| l.contains("not recognised")), "nothing said of its authority: {:?}", line.certificates[0].lines);
+    // Another certificate of the same authority still counts.
+    assert!(one(mail!("p256"), &load()).author);
+    import_at(folder.path(), pem(&certificate.der).as_bytes(), Answer::None, "2026-10-01").unwrap();
+    assert!(one(mail!("good"), &load()).author);
+}
+
+/// A certificate someone made for themselves, which says it may vouch for others (`openssl req
+/// -x509`): the person says whether it is theirs, for their address alone, or an authority.
+#[test]
+fn a_certificate_made_by_its_holder_is_kept_as_theirs() {
+    let folder = root("self-made");
+    let load = || Certificates::load_at(folder.path());
+    let text = mail!("self-made");
+    let certificate = one(text, &load()).certificate.unwrap();
+    assert!(certificate.ca && certificate.may_be_own() && !certificate.for_email);
+    let file = pem(&certificate.der);
+    let Err(NotKept::Authorities(asked)) = import_at(folder.path(), file.as_bytes(), Answer::None, "2026-10-01") else { panic!("asked first") };
+    assert!(asked[0].may_be_own() && !one(text, &load()).author);
+    // Theirs: for their address alone, never for who they vouch for.
+    import_at(folder.path(), file.as_bytes(), Answer::Own, "2026-10-01").unwrap();
+    let kept = load();
+    assert_eq!((kept.kept.len(), kept.kept[0].role, &kept.kept[0].serves[..], kept.authorities.len()), (1, Role::Sender, &["lou@example.org".to_string()][..], 0));
+    assert!(one(text, &kept).author);
+    let given = one(mail!("self-made-gives"), &kept);
+    assert_eq!((given.found, given.recognised, given.author), (Found::Unknown, false, false));
+    let mine = own::Mine { certificates: load(), own: Vec::new() };
+    assert!(mine.for_address("lou@example.org", arrival(&mail_parser::MessageParser::default().parse(text).unwrap())).is_some(), "mail may be encrypted to them");
+    // An authority, asked for: whoever it vouches for; and no message it signs changes that.
+    import_at(folder.path(), file.as_bytes(), Answer::Authority, "2026-10-02").unwrap();
+    assert!(one(mail!("self-made-gives"), &load()).author);
+    learn_at(folder.path(), text, &open(text, &load()).unwrap().1, "2026-10-03");
+    assert!(one(mail!("self-made-gives"), &load()).author);
+    // One without an address is an authority alone.
+    let Err(NotKept::Authorities(asked)) = import_at(folder.path(), UNKNOWN_ROOT, Answer::Own, "2026-10-01") else { panic!("nobody's own") };
+    assert!(!asked[0].may_be_own());
 }
 
 /// A binary part inside a signed text keeps each of its bytes; its head reads.
@@ -277,7 +331,7 @@ fn a_binary_part_keeps_its_bytes() {
 fn someone_s_certificate_brings_no_authority() {
     let folder = root("with-root");
     let both = [UNKNOWN, UNKNOWN_ROOT].concat();
-    let kept = import_at(folder.path(), &both, false, "2026-10-01").unwrap();
+    let kept = import_at(folder.path(), &both, Answer::None, "2026-10-01").unwrap();
     assert_eq!(kept.iter().map(|c| c.addresses.clone()).collect::<Vec<_>>(), [["jeanne@example.org"]]);
     let load = Certificates::load_at(folder.path());
     assert!(all_in(folder.path()).iter().all(|k| k.role != Role::Authority));

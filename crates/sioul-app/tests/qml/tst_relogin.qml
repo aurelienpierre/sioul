@@ -32,6 +32,8 @@ Item {
     QtObject {
         id: mock
 
+        // A test's own, to hear what is asked; none: each act goes through its old door.
+        property var actOff: undefined
         property string accounts: "[]"
         property string found: ""
         readonly property string scouted: ""
@@ -415,6 +417,28 @@ Item {
             verify(button.visible && page.keepMade)
             button.clicked()
             verify(!button.visible)
+            compare(page.smimeAuthorities.url, "")
+        }
+
+        // One that may be someone's own: kept for their address alone, or recognised, each by its button.
+        function test_a_certificate_made_by_its_holder_has_two_answers() {
+            page.showTab(2)
+            wait(50)
+            const keep = named(page, "smimeKeepOwn")[0]
+            const recognise = named(page, "smimeRecognise")[0]
+            page.smimeAuthorities = { url: "file:///tmp/root.pem", names: "Unknown Root", own: "" }
+            verify(!keep.visible && recognise.visible)
+            page.smimeAuthorities = { url: "file:///tmp/lou.pem", names: "Lou", own: "Lou made this certificate" }
+            verify(keep.visible && recognise.visible)
+            const asked = []
+            mock.actOff = (token, name, args) => asked.push(name + " " + JSON.parse(args).url + " " + JSON.parse(args).answer)
+            keep.clicked()
+            page.smimeReading = false
+            page.smimeAuthorities = { url: "file:///tmp/lou.pem", names: "Lou", own: "Lou made this certificate" }
+            recognise.clicked()
+            page.smimeReading = false
+            mock.actOff = undefined
+            compare(asked, ["smime-import file:///tmp/lou.pem own", "smime-import file:///tmp/lou.pem authority"])
             compare(page.smimeAuthorities.url, "")
         }
 

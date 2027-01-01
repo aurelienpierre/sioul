@@ -181,7 +181,7 @@ sioul-app/src/outbox.rs	with_memory	1	sioul_core::filelock::replace(&path, text.
 sioul-app/src/outbox.rs	unclaim	1	crate::files::rename(sending_path(&draft.id), draft.path())
 sioul-app/src/outbox.rs	finished	1	crate::files::remove_file(sending_path(id))
 sioul-app/src/outbox.rs	send_due	1	crate::files::rename(draft.path(), sending_path(&draft.id))
-sioul-app/src/outbox.rs	send_due	1	crate::files::remove_file(sending_path(&draft.id))
+sioul-app/src/outbox.rs	to_drafts	1	crate::files::remove_file(sending_path(&draft.id))
 sioul-app/src/outbox.rs	send_again	1	crate::files::remove_file(sending_path(&draft.id))
 # sioul-app/src/outside.rs: the outside listener's socket: no item.
 sioul-app/src/outside.rs	stop_listening	1	crate::files::remove_file(path)

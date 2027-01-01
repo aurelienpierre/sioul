@@ -330,6 +330,17 @@ impl Certificate {
         self.addresses.iter().any(|a| a.eq_ignore_ascii_case(address.trim()))
     }
 
+    fn vouches_for_itself(&self) -> bool {
+        self.issuer_der == self.subject_der
+    }
+
+    /// Whether one that says it may vouch for others may be someone's own all the same, as
+    /// `openssl req -x509` makes them: it vouches for itself, names an address, and its key may
+    /// sign or open mail.
+    pub fn may_be_own(&self) -> bool {
+        self.vouches_for_itself() && !self.addresses.is_empty() && (self.signs || self.enciphers)
+    }
+
     fn valid_at(&self, when: i64) -> bool {
         self.from <= when && when <= self.until
     }
@@ -404,7 +415,8 @@ pub enum Found {
     Signed,
     /// Good, by a certificate recognised or kept that names another address.
     Other,
-    /// Good, by a certificate no authority Sioul knows vouches for, and not kept before.
+    /// Good, by a certificate no authority Sioul knows vouches for, and not kept before; or by
+    /// one the person stopped keeping.
     Unknown,
     /// Its certificate was not valid on the day the message arrived.
     NotValid,
@@ -429,6 +441,8 @@ pub struct Signature {
     pub recognised: bool,
     /// The day the certificate was kept, "" when it is not.
     pub kept: String,
+    /// The person stopped keeping its certificate: it proves nobody, whoever vouches for it.
+    pub refused: bool,
     /// The signer's program reads AES-GCM, as the signature announces.
     #[serde(skip)]
     gcm: bool,
@@ -666,7 +680,7 @@ impl Judge<'_> {
             signatures.push(Signature::default());
         }
         // The certificates between a recognised signer and its authority, for a later message without them.
-        let carried = if signatures.iter().any(|s| s.recognised) { carried.into_iter().filter(|c| c.ca && c.issuer_der != c.subject_der).map(|c| c.der).collect() } else { Vec::new() };
+        let carried = if signatures.iter().any(|s| s.recognised) { carried.into_iter().filter(|c| c.ca && !c.vouches_for_itself()).map(|c| c.der).collect() } else { Vec::new() };
         Seen { signatures, carried, ..Seen::default() }
     }
 
@@ -712,8 +726,10 @@ impl Judge<'_> {
         if !certificate.valid_at(self.when) {
             return Some(said(Found::NotValid));
         }
-        let recognised = certificate.for_email && !certificate.named_alone && self.recognised(&end, carried);
-        let kept = self.certificates.kept.iter().find(|k| k.certificate.der == certificate.der);
+        // One the person stopped keeping proves nobody, its authority recognised or not.
+        let refused = self.certificates.refused.contains(&certificate.fingerprint);
+        let recognised = !refused && certificate.for_email && !certificate.named_alone && self.recognised(&end, carried);
+        let kept = self.certificates.kept.iter().find(|k| !refused && k.certificate.der == certificate.der);
         // Kept from another message than this one, or chosen: the same as before, for the
         // addresses it was kept for alone.
         let before = kept.is_some_and(|k| k.message != self.mark);
@@ -731,7 +747,7 @@ impl Judge<'_> {
         let made = one(oid::SIGNING_TIME).and_then(moment);
         let sent_again = made.is_some_and(|made| (self.when - made).abs() > SIGNED_LONG_BEFORE);
         let author = found == Found::Signed && !sent_again && self.sole.as_deref().is_some_and(speaks);
-        Some(Signature { found, author, recognised, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()), gcm, made: made.filter(|_| sent_again) })
+        Some(Signature { found, author, recognised, refused, kept: kept.map(|k| k.since.clone()).unwrap_or_default(), certificate: Some(certificate.clone()), gcm, made: made.filter(|_| sent_again) })
     }
 
     /// Whether an authority trusted for e-mail vouches for the certificate, on the day the
@@ -933,7 +949,8 @@ fn keep(root: &Path, certificate: &Certificate, role: Role, addresses: Vec<Strin
     let path = root.join(format!("{}.toml", certificate.fingerprint));
     let mut record = Record { format: FORMAT, role, addresses, since: since.to_string(), message: message.to_string(), gcm: gcm.unwrap_or_default(), certificate: pem(&certificate.der) };
     let known = kept_at(&path);
-    if known.as_ref().is_some_and(|k| k.role == Role::Refused) && !message.is_empty() {
+    // What the person decided, no message changes: one refused, or an authority chosen.
+    if known.as_ref().is_some_and(|k| matches!(k.role, Role::Refused | Role::Authority)) && !message.is_empty() {
         return Ok(());
     }
     if let Some(known) = known.filter(|k| k.role != Role::Refused) {
@@ -1001,30 +1018,43 @@ fn learn_at(root: &Path, raw: &[u8], seen: &Seen, today: &str) {
 pub enum NotKept {
     /// None for e-mail in it, or it does not read.
     Nothing,
-    /// Authorities alone: whoever holds one is believed for every address, so the person is asked first.
+    /// Authorities alone: whoever holds one is believed for every address, so the person is asked
+    /// first. Those that may be someone's own ([`Certificate::may_be_own`]) may be kept as such instead.
     Authorities(Vec<Certificate>),
     /// They could not be written.
     Unwritten(String),
 }
 
+/// What the person answered on a file of authorities alone ([`NotKept::Authorities`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Answer {
+    /// Not asked yet.
+    #[default]
+    None,
+    /// Someone's own, for the addresses it names alone.
+    Own,
+    /// An authority recognised from now on.
+    Authority,
+}
+
 /// Keeps the certificates of a file the person chose (PEM, DER, or a `.p7c`): someone's for
 /// the addresses it names, one that vouches for itself included. The certificates it brings
 /// above theirs complete it, but for the authority itself, never recognised in passing. A file
-/// of authorities alone: recognised from now on once the person said so (`authorities`), else
-/// `NotKept::Authorities`. The certificates kept.
-pub fn import(bytes: &[u8], authorities: bool) -> Result<Vec<Certificate>, NotKept> {
-    import_at(&folder(), bytes, authorities, &today())
+/// of authorities alone: kept as the person answered (`answer`), else `NotKept::Authorities`.
+/// The certificates kept.
+pub fn import(bytes: &[u8], answer: Answer) -> Result<Vec<Certificate>, NotKept> {
+    import_at(&folder(), bytes, answer, &today())
 }
 
-fn import_at(root: &Path, bytes: &[u8], authorities: bool, today: &str) -> Result<Vec<Certificate>, NotKept> {
+fn import_at(root: &Path, bytes: &[u8], answer: Answer, today: &str) -> Result<Vec<Certificate>, NotKept> {
     let read: Vec<Certificate> = in_file(bytes).iter().filter_map(|der| Certificate::read(der)).collect();
-    let own = |c: &Certificate| c.issuer_der == c.subject_der;
+    let own = Certificate::vouches_for_itself;
     // One that vouches for itself and may vouch for others is someone's only when it signs mail
-    // itself; else an authority with an address in its name, and the person is asked.
-    let someone = |c: &Certificate| !c.addresses.is_empty() && (!c.ca || own(c) && c.for_email && !c.named_alone);
+    // itself, or once the person said so; else the person is asked.
+    let someone = |c: &Certificate| !c.addresses.is_empty() && (!c.ca || own(c) && c.for_email && !c.named_alone || answer == Answer::Own && c.may_be_own());
     let someones = read.iter().any(someone);
     let only_between = read.iter().all(|c| c.ca && !own(c));
-    if !someones && !authorities {
+    if !someones && answer != Answer::Authority {
         let asked: Vec<Certificate> = read.into_iter().filter(|c| c.ca && (own(c) || only_between)).collect();
         return Err(if asked.is_empty() { NotKept::Nothing } else { NotKept::Authorities(asked) });
     }

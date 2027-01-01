@@ -44,12 +44,14 @@
 //!   `<id>.sending` before it goes, so that no Undo, no status change and no
 //!   second pass takes it or sends it again meanwhile; one found so after a
 //!   crash is never sent again by itself: its card says Sioul does not know
-//!   whether it left, with **Send it again** (`send_again`).
+//!   whether it left, with **Send it again** (`send_again`). A cancellation whose
+//!   meeting is deleted has no card: it goes to Mail's Drafts, said (`to_drafts`).
 //! - **Meetings made before** (their guests left to you, a draft left in
 //!   Mail): nothing is sent for them by itself; their card offers "Send the
 //!   invitation now" (`send_now`).
 
 use crate::backend::{QtThread, Shared, load_config, say, tr};
+use crate::files::Probe as _;
 use serde::{Deserialize, Serialize};
 use sioul_core::agenda;
 use sioul_core::compose::Draft;
@@ -241,12 +243,13 @@ fn next_in(now: i64) -> u64 {
     u64::try_from(due.clamp(1, 60)).unwrap_or(60)
 }
 
-/// One pass: the servers' word read back, then each message due sent.
+/// One pass: the servers' word read back, the cancellations a stop cut put in Mail's Drafts, then each message due sent.
 /// `send` sends one message from an account (`send_mail`; a stand-in in the
 /// tests), `nudge` asks an account's sync, `scope` says which meetings, by
 /// UID, this pass looks at (all of them; a test's own). What to say.
 pub(crate) fn run(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), Unsent>, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut lines = check_served(now, nudge, scope);
+    lines.extend(unsure_without_card(scope));
     lines.extend(send_due(now, send, nudge, scope));
     lines
 }
@@ -308,6 +311,46 @@ fn unsure() -> Vec<Draft> {
     let Ok(entries) = crate::files::read_dir(Draft::outbox_folder()) else { return Vec::new() };
     let claimed = CLAIMED.lock().unwrap_or_else(PoisonError::into_inner).clone();
     entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sending")).filter_map(|p| Draft::load(&p)).filter(|d| !claimed.contains(&d.id)).collect()
+}
+
+/// A cancellation not known to have left whose meeting has no file any more: no card is left to
+/// say so, so it waits in Mail's Drafts, and this says it. None for any other message, or while
+/// it can't be written there: it stays claimed.
+fn to_drafts(draft: &Draft) -> Option<String> {
+    let ics = draft.calendar.as_deref().filter(|ics| !is_request(ics))?;
+    if crate::pim::find_uid(&uid_of(ics)).is_some() {
+        return None;
+    }
+    let mut kept = draft.clone();
+    kept.outbox = false;
+    kept.waiting.clear();
+    // There already: a stop came between the two writes below, and it may have been changed since.
+    if !kept.path().present_file() {
+        kept.save().ok()?;
+    }
+    let _ = crate::files::remove_file(sending_path(&draft.id));
+    Some(say("invite-unsure-cancelled", &[("who", names(draft))]))
+}
+
+/// Each cancellation another process left claimed (`unsure`), its meeting deleted: in Mail's
+/// Drafts, said (`to_drafts`).
+fn unsure_without_card(scope: &dyn Fn(&str) -> bool) -> Vec<String> {
+    /// Where the meeting of each message still unsure was found: while that file is there, no calendar is read again.
+    static STANDING: Mutex<BTreeMap<String, PathBuf>> = Mutex::new(BTreeMap::new());
+    let mut standing = STANDING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut lines = Vec::new();
+    for draft in unsure() {
+        let Some(uid) = draft.calendar.as_deref().filter(|ics| !is_request(ics)).map(uid_of) else { continue };
+        if !scope(&uid) || standing.get(&draft.id).is_some_and(|path| path.present_file()) {
+            continue;
+        }
+        if let Some(path) = crate::pim::find_uid(&uid) {
+            standing.insert(draft.id, path);
+        } else {
+            lines.extend(to_drafts(&draft));
+        }
+    }
+    lines
 }
 
 /// A message's file in the outbox given back from its claim, with why it waits.
@@ -414,19 +457,7 @@ fn send_due(now: i64, send: &dyn Fn(&Account, &Draft) -> Result<(), Unsent>, nud
             // sent again on the person's word alone (`unsure`, `send_again`).
             Err(Unsent::Unknown) => {
                 CLAIMED.lock().unwrap_or_else(PoisonError::into_inner).remove(&draft.id);
-                // Its meeting deleted, no card is left to say so: it waits in Mail's Drafts, said.
-                let cancelled = draft.calendar.as_deref().is_some_and(|ics| !is_request(ics) && crate::pim::find_uid(&uid_of(ics)).is_none());
-                if cancelled {
-                    let mut kept = draft.clone();
-                    kept.outbox = false;
-                    kept.waiting.clear();
-                    if kept.save().is_ok() {
-                        let _ = crate::files::remove_file(sending_path(&draft.id));
-                        lines.push(say("invite-unsure-cancelled", &[("who", names(&draft))]));
-                        continue;
-                    }
-                }
-                lines.push(say("invite-unsure", &[("who", names(&draft))]));
+                lines.push(to_drafts(&draft).unwrap_or_else(|| say("invite-unsure", &[("who", names(&draft))])));
             }
             Err(Unsent::Refused(why)) => {
                 TRIED.lock().unwrap_or_else(PoisonError::into_inner).insert(draft.id.clone(), now);

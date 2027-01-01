@@ -742,8 +742,8 @@ msgstr "**Quand elle ne tient pas**, la ligne dit pourquoi : le certificat d�
 
 #. item
 #: docs/guide/mail.md:233
-msgid "**The certificates kept** are in [Accounts ▸ Encryption](accounts.md#encryption), under **S/MIME certificates**: **Import a certificate…** adds someone's, or an authority your organisation gives you, and **Stop keeping this certificate** takes one off."
-msgstr "**Les certificats gardés** sont dans [Comptes ▸ Chiffrement](accounts.md#encryption), sous **Certificats S/MIME** : **Importer un certificat…** ajoute celui de quelqu’un, ou une autorité que votre organisation vous donne, et **Ne plus garder ce certificat** en retire un."
+msgid "**The certificates kept** are in [Accounts ▸ Encryption](accounts.md#encryption), under **S/MIME certificates**: **Import a certificate…** adds someone's, or an authority your organisation gives you, and **Stop keeping this certificate** takes one off: from then on it confirms nobody, until you import it again. A certificate someone made for themselves, without an authority, can be kept for their address alone."
+msgstr "**Les certificats gardés** sont dans [Comptes ▸ Chiffrement](accounts.md#encryption), sous **Certificats S/MIME** : **Importer un certificat…** ajoute celui de quelqu’un, ou une autorité que votre organisation vous donne, et **Ne plus garder ce certificat** en retire un : dès lors il ne confirme personne, jusqu’à ce que vous l’importiez de nouveau. Un certificat que quelqu’un a fait pour soi, sans autorité, peut être gardé pour son adresse seulement."
 
 #. paragraph
 #: docs/guide/mail.md:235

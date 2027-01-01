@@ -1913,10 +1913,11 @@ pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> Protecti
     for signature in &seen.signatures {
         let mut args = i18n::args();
         args.set("signer", signature.certificate.as_ref().map(crate::smime::Certificate::holder).unwrap_or_default());
-        fine &= matches!(signature.found, Found::Signed | Found::Other | Found::Unknown);
+        fine &= matches!(signature.found, Found::Signed | Found::Other | Found::Unknown) && !signature.refused;
         let id = match signature.found {
             Found::Signed => "smime-signed-by",
             Found::Other => "smime-signed-other",
+            Found::Unknown if signature.refused => "smime-signed-refused",
             Found::Unknown => "smime-signed-unknown",
             Found::NotValid => "smime-signed-not-valid",
             Found::Bad => "smime-signature-bad",
@@ -1936,8 +1937,8 @@ pub(crate) fn smime_line(seen: &crate::smime::Seen, tr: &Translator) -> Protecti
         .iter()
         .filter_map(|s| {
             let certificate = s.certificate.as_ref()?;
-            // Its authority was looked for only once the signature itself held.
-            let recognised = matches!(s.found, Found::Signed | Found::Other | Found::Unknown).then_some(s.recognised);
+            // Its authority was looked for only once the signature itself held, never for one refused.
+            let recognised = (!s.refused && matches!(s.found, Found::Signed | Found::Other | Found::Unknown)).then_some(s.recognised);
             Some(CertificateView { fingerprint: certificate.fingerprint.clone(), holder: certificate.holder(), lines: certificate_lines(certificate, recognised, &s.kept, tr), kept: !s.kept.is_empty(), yours: false })
         })
         .collect();

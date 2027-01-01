@@ -30,10 +30,13 @@ sequoia-openpgp.workspace = true
 webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["ring", "std"] }
 pki-types = { package = "rustls-pki-types", version = "1", features = ["std"] }
 # S/MIME's own certificates and what is encrypted to them (smime/own.rs): keys, ciphers and
-# derivations already built for every target by sequoia-openpgp and rustls, at their versions;
+# derivations already built for every target by sequoia-openpgp, rustls and sioul-sync, at their versions;
 # only `rc2` is new, for the older `.p12` files that authorities still deliver.
 ring = "0.17"
-rsa = "0.9"
+# 0.10: constant-time and blinded (0.9 leaked timing: the Marvin attack, RUSTSEC-2023-0071). Its
+# digests are the 0.11 family, `rsa::sha2` and `sha1_oaep`: at sioul-sync's versions.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+sha1_oaep = { package = "sha1", version = "0.11" }
 p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
 p384 = { version = "0.13", features = ["ecdh", "ecdsa"] }
 aes = "0.8"

@@ -125,8 +125,8 @@ msgstr "**Les signets de votre navigateur** : importez le fichier que Firefox,
 
 #. item
 #: docs/guide/status.md:34
-msgid "**A capture stopped goes on later**: a list or a website stopped before its end is taken up from its next page, in the same capture ([Bookmarks](bookmarks.md)). Tried with stand-ins only."
-msgstr "**Une capture arrêtée reprend plus tard** : une liste ou un site arrêté avant sa fin se reprend à la page suivante, dans la même capture ([Signets](bookmarks.md)). Essayé avec des doublures seulement."
+msgid "**A capture stopped goes on later**: a list or a website stopped before its end is taken up from its next page, in the same capture ([Bookmarks](bookmarks.md)); while a page another of your devices captured is still on its way, it waits, and nothing is taken away. Tried with stand-ins only."
+msgstr "**Une capture arrêtée reprend plus tard** : une liste ou un site arrêté avant sa fin se reprend à la page suivante, dans la même capture ([Signets](bookmarks.md)) ; tant qu’une page capturée par un autre de vos appareils est en chemin, elle attend, et rien n’est retiré. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:35
@@ -240,8 +240,8 @@ msgstr "**Un courriel dont le serveur ne dit jamais s’il l’a pris** n’est 
 
 #. item
 #: docs/guide/status.md:57
-msgid "**A cancelled meeting whose server never says whether it took the message** leaves that message in Drafts, and Sioul says so. When a hidden copy (Bcc) has no answer, Sioul names whom it was for. Tried with stand-ins only."
-msgstr "**Un rendez-vous annulé dont le serveur ne dit jamais s'il a pris le message** : ce message reste dans les brouillons, et Sioul le dit. Quand une copie cachée (Cci) reste sans réponse, Sioul nomme à qui elle allait. Essayé avec des doublures seulement."
+msgid "**A cancelled meeting whose server never says whether it took the message**, or whose message was cut because Sioul stopped, leaves that message in Drafts, and Sioul says so. When a hidden copy (Bcc) has no answer, Sioul names whom it was for. Tried with stand-ins only."
+msgstr "**Un rendez-vous annulé dont le serveur ne dit jamais s’il a pris le message**, ou dont le message a été coupé par l’arrêt de Sioul : ce message reste dans les brouillons, et Sioul le dit. Quand une copie cachée (Cci) reste sans réponse, Sioul nomme à qui elle allait. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:58
@@ -280,13 +280,13 @@ msgstr "**Actualiser** laisse tranquille un agenda abonné dont le serveur a dem
 
 #. item
 #: docs/guide/status.md:65
-msgid "**A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. Tried with made-up certificates only."
-msgstr "**Un fichier de certificat qui ne contient qu'une autorité** le dit, et l'autorité n'est reconnue que si vous appuyez sur le bouton ; celle qui accompagne le certificat de quelqu'un n'est jamais reconnue. Essayé avec des certificats inventés seulement."
+msgid "**A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. A certificate someone made for themselves can be kept for their address alone. Tried with made-up certificates only."
+msgstr "**Un fichier de certificat qui ne contient qu’une autorité** le dit, et l’autorité n’est reconnue que si vous appuyez sur le bouton ; celle qui accompagne le certificat de quelqu’un n’est jamais reconnue. Un certificat que quelqu’un a fait pour soi peut être gardé pour son adresse seulement. Essayé avec des certificats inventés seulement."
 
 #. item
 #: docs/guide/status.md:66
-msgid "**A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself. Tried on messages signed by OpenSSL only."
-msgstr "**Une signature faite un autre jour** que son message ne confirme plus son auteur : un ancien message signé, renvoyé sous un autre objet, le dit. Un certificat que vous avez cessé de garder n'est pas gardé de nouveau tout seul. Essayé sur des messages signés par OpenSSL seulement."
+msgid "**A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself, and confirms nobody, even when its authority is recognised. Tried on messages signed by OpenSSL only."
+msgstr "**Une signature faite un autre jour** que son message ne confirme plus son auteur : un ancien message signé, renvoyé sous un autre objet, le dit. Un certificat que vous avez cessé de garder n’est pas gardé de nouveau tout seul, et ne confirme personne, même quand son autorité est reconnue. Essayé sur des messages signés par OpenSSL seulement."
 
 #. item
 #: docs/guide/status.md:67
