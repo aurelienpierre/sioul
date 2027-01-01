@@ -769,7 +769,7 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 | `headers` | read only | Every header, encoded words read, masked (this installation's own checks named `sioul.invalid`, never by its id); none of hostile mail to a shielded address. | raw |
 | `text` | read only | Masked, cut past 60,000 characters; null for hostile or encrypted mail. | what |
 | `html` | read only | Made safe and masked, when `html` is asked; else null. | what |
-| `encrypted` | read only | OpenPGP: its text is not given. | what |
+| `encrypted` | read only | Encrypted, or holding an encrypted block (OpenPGP, S/MIME), as its packets say: its text is not given. A message in an OpenPGP armor that is only signed is not. | what |
 | `lane` | read only | The Porch's reading. | reading |
 | `reasons` | read only | The Porch's reading. | reading |
 

@@ -44,7 +44,7 @@ use openpgp::{Cert, KeyHandle};
 pub use openpgp::Fingerprint;
 use sequoia_openpgp as openpgp;
 use serde::Serialize as Serde;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
@@ -1048,13 +1048,19 @@ fn import_at(root: &std::path::Path, bytes: &[u8]) -> Result<Vec<KeySummary>, St
     certs.into_iter().map(|cert| store_at(root, cert)).collect()
 }
 
-/// Whether `passphrase` opens the secret parts of your key `fingerprint`.
-pub fn opens(fingerprint: &str, passphrase: &str) -> bool {
+/// Whether `passphrase` opens the secret parts of your key `fingerprint`; else the sentence
+/// that says why not, by its name in the catalogue.
+pub fn opens(fingerprint: &str, passphrase: &str) -> Result<(), &'static str> {
     let keys = Keys::load();
-    let Some(cert) = keys.own.iter().find(|c| c.fingerprint().to_hex() == fingerprint) else { return false };
+    keys.own.iter().find(|c| c.fingerprint().to_hex() == fingerprint).map_or(Err("pgp-wrong-passphrase"), |cert| opens_cert(cert, passphrase))
+}
+
+fn opens_cert(cert: &Cert, passphrase: &str) -> Result<(), &'static str> {
     let policy = policy();
-    let password = Password::from(passphrase);
-    cert.keys().secret().with_policy(&policy, None).for_signing().next().is_some_and(|k| unlocked(k.key().clone(), &password).is_ok())
+    let key = cert.keys().secret().with_policy(&policy, None).for_signing().next().ok_or("pgp-wrong-passphrase")?;
+    let opened = unlocked(key.key().clone(), &Password::from(passphrase));
+    let why = if asks_too_much(&opened) { "pgp-key-too-much-work" } else { "pgp-wrong-passphrase" };
+    opened.map(|_| ()).map_err(|_| why)
 }
 
 /// A long random passphrase for a key made here: nobody types it, the keyring keeps it.
@@ -1238,12 +1244,26 @@ fn unlocked<R: key::KeyRole>(key: Key<key::SecretParts, R>, password: &Password)
     }
 }
 
+/// What [`here_signer`] says of a key [`unlocked`] refuses for the work it asks, whatever the passphrase.
+pub const TOO_MUCH_WORK: &str = "the key's protection asks more work than allowed";
+
+/// Refused for the work it asks, never for its passphrase.
+fn asks_too_much<T>(read: &openpgp::Result<T>) -> bool {
+    read.as_ref().err().is_some_and(|e| matches!(e.downcast_ref::<openpgp::Error>(), Some(openpgp::Error::PolicyViolation(..))))
+}
+
 /// Your key here that signs, its secret part opened with `passphrase`: the
 /// signer of a key kept on this device.
 pub fn here_signer(cert: &Cert, passphrase: &str) -> Result<crypto::KeyPair, String> {
     let policy = policy();
     let key = cert.keys().secret().with_policy(&policy, None).alive().revoked(false).for_signing().next().ok_or("no signing key")?.key().clone();
-    let key = if key.has_unencrypted_secret() { key } else { unlocked(key, &Password::from(passphrase)).map_err(|_| "wrong passphrase".to_string())? };
+    let key = if key.has_unencrypted_secret() {
+        key
+    } else {
+        let opened = unlocked(key, &Password::from(passphrase));
+        let why = if asks_too_much(&opened) { TOO_MUCH_WORK } else { "wrong passphrase" };
+        opened.map_err(|_| why.to_string())?
+    };
     key.into_keypair().map_err(|e| e.to_string())
 }
 
@@ -1390,6 +1410,9 @@ pub struct Checked {
 pub struct Opened {
     pub data: Vec<u8>,
     pub signatures: Vec<Checked>,
+    /// It was encrypted, as its own packets say: an armored message may also be signed alone, or
+    /// neither, which anyone can write without a key.
+    pub encrypted: bool,
 }
 
 /// The session keys of messages a security key opened, by message: such a
@@ -1446,12 +1469,16 @@ pub struct Unlock<'a> {
     pub card: Option<&'a CardAccess<'a>>,
     /// The security key a message waits for.
     wanted: RefCell<Option<String>>,
+    /// The last message read held something encrypted, opened or not.
+    sealed: Cell<bool>,
+    /// The most a message may hold once opened.
+    most: u64,
 }
 
 impl<'a> Unlock<'a> {
     /// Your keys here, with their passphrases, and the session keys kept.
     pub fn new(passphrase: &'a dyn Fn(&Fingerprint) -> Option<String>, sessions: &'a SessionKeys) -> Unlock<'a> {
-        Unlock { passphrase, sessions, card: None, wanted: RefCell::new(None) }
+        Unlock { passphrase, sessions, card: None, wanted: RefCell::new(None), sealed: Cell::new(false), most: LARGEST_DECRYPTED }
     }
 
     /// And your security key, asked now.
@@ -1482,7 +1509,14 @@ impl VerificationHelper for Helper<'_> {
 
     fn check(&mut self, structure: MessageStructure) -> openpgp::Result<()> {
         for layer in structure {
-            let MessageLayer::SignatureGroup { results } = layer else { continue };
+            let results = match layer {
+                MessageLayer::SignatureGroup { results } => results,
+                MessageLayer::Encryption { .. } => {
+                    self.unlock.sealed.set(true);
+                    continue;
+                }
+                _ => continue,
+            };
             for result in results {
                 self.checked.push(match result {
                     // Revoked by its designated revoker kept here (R2): Sequoia's
@@ -1537,6 +1571,8 @@ impl VerificationHelper for Helper<'_> {
 
 impl DecryptionHelper for Helper<'_> {
     fn decrypt(&mut self, pkesks: &[PKESK], _skesks: &[SKESK], sym_algo: Option<SymmetricAlgorithm>, decrypt: &mut dyn FnMut(Option<SymmetricAlgorithm>, &SessionKey) -> bool) -> openpgp::Result<Option<Cert>> {
+        // Asked only of what is encrypted.
+        self.unlock.sealed.set(true);
         // Opened before with a security key: its session key, kept in memory.
         if let Some(id) = &self.id
             && let Some((algo, session)) = self.unlock.sessions.get(id)
@@ -1649,13 +1685,14 @@ const LARGEST_DECRYPTED: u64 = 256 * 1024 * 1024;
 fn first_block<'a>(bytes: &'a [u8], kind: &str) -> &'a [u8] {
     let header = format!("-----BEGIN PGP {kind}-----");
     let mut at = 0;
-    // Packets as they are hold no armor.
-    if bytes.first().is_some_and(|b| b & 0x80 != 0) {
-        return bytes;
-    }
     for line in bytes.split_inclusive(|b| *b == b'\n') {
         if line.trim_ascii_end() == header.as_bytes() {
             return &bytes[at..];
+        }
+        // Packets as they are hold no armor: a first byte no ASCII text has, then the controls
+        // no text has (a version, a length). A text may start with « É » or a byte-order mark.
+        if bytes[0] & 0x80 != 0 && line.iter().any(|b| b.is_ascii_control() && !b.is_ascii_whitespace()) {
+            return bytes;
         }
         at += line.len();
     }
@@ -1668,15 +1705,16 @@ fn first_block<'a>(bytes: &'a [u8], kind: &str) -> &'a [u8] {
 pub fn decrypt(message: &[u8], keys: &Keys, unlock: &Unlock) -> Result<Opened, String> {
     use std::io::Read as _;
     let policy = policy();
+    unlock.sealed.set(false);
     let helper = Helper { keys, unlock, id: message_id(message), checked: Vec::new() };
     let mut decryptor = DecryptorBuilder::from_bytes(first_block(message, "MESSAGE")).map_err(|e| e.to_string())?.with_policy(&policy, None, helper).map_err(|e| e.to_string())?;
     let mut data = Vec::new();
-    (&mut decryptor).take(LARGEST_DECRYPTED + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
-    if data.len() as u64 > LARGEST_DECRYPTED {
-        return Err(format!("larger than {LARGEST_DECRYPTED} bytes once decrypted"));
+    (&mut decryptor).take(unlock.most + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
+    if data.len() as u64 > unlock.most {
+        return Err(format!("larger than {} bytes once decrypted", unlock.most));
     }
     let helper = decryptor.into_helper();
-    Ok(Opened { data, signatures: helper.checked })
+    Ok(Opened { data, signatures: helper.checked, encrypted: unlock.sealed.get() })
 }
 
 /// Checks a detached signature of `data` (multipart/signed).
@@ -1750,6 +1788,8 @@ fn learn_at(root: &std::path::Path, bytes: &[u8], address: &str) -> Vec<KeySumma
 /// What a protected message showed when opened, for the reader's line.
 #[derive(Debug, Clone, Default, Serde, PartialEq, Eq)]
 pub struct PgpView {
+    /// Something of it was encrypted, as its packets say ([`Opened::encrypted`]); what did not
+    /// open and can't be told counts as encrypted.
     pub encrypted: bool,
     /// Decrypted; false when no key of yours opens it.
     pub opened: bool,
@@ -1762,6 +1802,94 @@ pub struct PgpView {
     pub key_elsewhere: bool,
     /// What S/MIME found instead, for a message protected that way (`smime::open`).
     pub smime: Option<crate::smime::Seen>,
+    /// Inline, and not alone in its message: words or files stand beside the block, which nothing
+    /// protects. What was in the block is between [`BLOCK_OPENS`] and [`BLOCK_ENDS`].
+    pub partly: bool,
+}
+
+/// The lines around what an inline block held, when other words or files of its message stand
+/// beside it: none of them passes for protected, nor is lost.
+pub const BLOCK_OPENS: &str = "[OpenPGP]";
+pub const BLOCK_ENDS: &str = "[/OpenPGP]";
+
+const MESSAGE_BEGINS: &str = "-----BEGIN PGP MESSAGE-----";
+const MESSAGE_ENDS: &str = "-----END PGP MESSAGE-----";
+
+/// An inline message's block in its text, cut by [`first_block`]'s rule.
+struct Block {
+    at: std::ops::Range<usize>,
+    /// Its header is alone on its line; else the block is quoted or indented, or words name it.
+    alone: bool,
+    /// What each of its lines starts with, when it is quoted or indented.
+    margin: String,
+}
+
+impl Block {
+    fn of(text: &str) -> Option<Block> {
+        let ends = |from: usize| text[from..].find(MESSAGE_ENDS).map(|end| from + end + MESSAGE_ENDS.len());
+        let mut at = 0;
+        for line in text.split_inclusive('\n') {
+            if line.trim_ascii_end() == MESSAGE_BEGINS {
+                return Some(Block { at: at..ends(at)?, alone: true, margin: String::new() });
+            }
+            at += line.len();
+        }
+        // Quoted or indented: its lines whole, their margin with them, read tolerantly. After words
+        // on its line, from its header.
+        let header = text.find(MESSAGE_BEGINS)?;
+        let start = text[..header].rfind('\n').map_or(0, |end| end + 1);
+        let margin = &text[start..header];
+        if margin.chars().all(|c| c == '>' || c.is_whitespace()) { Some(Block { at: start..ends(header)?, alone: false, margin: margin.to_string() }) } else { Some(Block { at: header..ends(header)?, alone: false, margin: String::new() }) }
+    }
+}
+
+/// Every text part of a message, as one text.
+fn whole_text(message: &mail_parser::Message) -> String {
+    (0..message.text_body_count()).filter_map(|n| message.body_text(n)).collect::<Vec<_>>().join("\n")
+}
+
+/// An inline message as it reads once its block is opened: the words before and after the block
+/// at their places, the files beside it attached still; whether there were any.
+fn inline_read(raw: &[u8], message: &mail_parser::Message, text: &str, block: &Block, data: &[u8]) -> (Vec<u8>, bool) {
+    let (before, after) = (&text[..block.at.start], &text[block.at.end..]);
+    let files: Vec<&[u8]> = message.attachments().filter_map(|part| raw.get(part.raw_header_offset() as usize..part.raw_end_offset() as usize)).collect();
+    let partly = !files.is_empty() || !before.trim().is_empty() || !after.trim().is_empty();
+    let mut words = Vec::new();
+    if partly {
+        // These lines written beside the block by its sender would pass for the block's.
+        let other = |words: &str| words.replace(BLOCK_OPENS, "(OpenPGP)").replace(BLOCK_ENDS, "(/OpenPGP)");
+        words.extend_from_slice(other(before).as_bytes());
+        words.extend_from_slice(format!("{BLOCK_OPENS}\n").as_bytes());
+        for line in data.split_inclusive(|b| *b == b'\n') {
+            words.extend_from_slice(block.margin.as_bytes());
+            words.extend_from_slice(line);
+        }
+        if !data.ends_with(b"\n") {
+            words.push(b'\n');
+        }
+        words.extend_from_slice(format!("{BLOCK_ENDS}\n").as_bytes());
+        words.extend_from_slice(other(after.trim_start_matches([' ', '\r']).strip_prefix('\n').unwrap_or(after)).as_bytes());
+    } else {
+        words.extend_from_slice(data);
+    }
+    let mut out = outer_headers(raw, message.parts.first().map_or(0, |root| root.raw_body_offset() as usize));
+    let text = b"Content-Type: text/plain; charset=utf-8\r\n\r\n";
+    if files.is_empty() {
+        out.extend_from_slice(text);
+        out.extend(canonical(&words));
+        return (out, partly);
+    }
+    // A line no part holds: made from the message's whole content.
+    let boundary = format!("sioul-opened-{}", message_id(raw).unwrap_or_default().iter().map(|b| format!("{b:02x}")).collect::<String>());
+    out.extend_from_slice(format!("Content-Type: multipart/mixed; boundary=\"{boundary}\"\r\n\r\n--{boundary}\r\n").as_bytes());
+    out.extend_from_slice(text);
+    out.extend(canonical(&words));
+    for file in files {
+        out.extend_from_slice(format!("\r\n--{boundary}\r\n").as_bytes());
+        out.extend_from_slice(file);
+    }
+    out.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (out, partly)
 }
 
 /// Lone LF become CRLF: what was signed is the canonical form (RFC 3156 §5).
@@ -1815,7 +1943,8 @@ pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>
     let message = message_mark(raw);
     let from = sole_sender(raw);
     for signature in &mut view.signatures {
-        signature.author = signature.good && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from) && !keys.brought_by(&signature.fingerprint, from, &message));
+        // Beside the block stand words its signature says nothing of: nobody is confirmed the author of them.
+        signature.author = signature.good && !view.partly && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from) && !keys.brought_by(&signature.fingerprint, from, &message));
     }
     Some((opened, view))
 }
@@ -1827,7 +1956,7 @@ pub fn signature_of(raw: &[u8]) -> Option<PgpView> {
         return Some(PgpView { encrypted: seen.encrypted, opened: !seen.encrypted, smime: Some(seen), ..PgpView::default() });
     }
     let headers = mail_parser::MessageParser::default().parse_headers(raw)?;
-    if kind_of(headers.parts.first()?) != ("multipart/signed".into(), "application/pgp-signature".into()) {
+    if kind_of(headers.parts.first()?) != ("multipart/signed".into(), "application/pgp-signature".into()) && unsealed(raw).is_none() {
         return None;
     }
     open(raw, &Keys::load(), &Unlock::new(&|_| None, &SessionKeys::new())).map(|(_, view)| view)
@@ -1847,7 +1976,7 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
     let root = message.parts.first()?;
     let (kind, protocol) = kind_of(root);
     let children: Vec<&mail_parser::MessagePart> = root.sub_parts().map(|ids| ids.iter().filter_map(|&id| message.parts.get(id as usize)).collect()).unwrap_or_default();
-    let closed = || PgpView { encrypted: true, opened: false, signatures: Vec::new(), security_key: unlock.wanted(), key_elsewhere: false, smime: None };
+    let closed = || PgpView { encrypted: true, opened: false, signatures: Vec::new(), security_key: unlock.wanted(), key_elsewhere: false, smime: None, partly: false };
     if kind == "multipart/encrypted" && protocol == "application/pgp-encrypted" {
         let payload = children.iter().find(|p| kind_of(p).0 == "application/octet-stream").map(|p| p.contents().to_vec())?;
         return Some(match decrypt(&payload, keys, unlock) {
@@ -1856,10 +1985,12 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
                 virtual_message.extend(canonical(&opened.data));
                 let mut signatures = opened.signatures;
                 // Signed, then encrypted as a multipart/signed (RFC 3156 §6.1): checked too.
+                let mut encrypted = opened.encrypted;
                 if let Some((_, inner)) = open_layers(&virtual_message, keys, unlock) {
+                    encrypted |= inner.encrypted;
                     signatures.extend(inner.signatures);
                 }
-                (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures, security_key: None, key_elsewhere: false, smime: None })
+                (Some(virtual_message), PgpView { encrypted, opened: true, signatures, security_key: None, key_elsewhere: false, smime: None, partly: false })
             }
             Err(_) => (None, closed()),
         });
@@ -1878,21 +2009,57 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
                 checked = trimmed;
             }
         }
-        return Some((None, PgpView { encrypted: false, opened: true, signatures: checked, security_key: None, key_elsewhere: false, smime: None }));
+        return Some((None, PgpView { encrypted: false, opened: true, signatures: checked, security_key: None, key_elsewhere: false, smime: None, partly: false }));
     }
     // Inline: an armored message in the text.
-    let text = message.body_text(0)?.to_string();
-    let start = text.find("-----BEGIN PGP MESSAGE-----")?;
-    let end = text[start..].find("-----END PGP MESSAGE-----").map(|e| start + e + "-----END PGP MESSAGE-----".len())?;
-    Some(match decrypt(text[start..end].as_bytes(), keys, unlock) {
+    let text = whole_text(&message);
+    let block = Block::of(&text)?;
+    match decrypt(text[block.at.clone()].as_bytes(), keys, unlock) {
         Ok(opened) => {
-            let mut virtual_message = outer_headers(raw, root.raw_body_offset() as usize);
-            virtual_message.extend_from_slice(b"Content-Type: text/plain; charset=utf-8\r\n\r\n");
-            virtual_message.extend(canonical(&opened.data));
-            (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures: opened.signatures, security_key: None, key_elsewhere: false, smime: None })
+            let (read, partly) = inline_read(raw, &message, &text, &block, &opened.data);
+            Some((Some(read), PgpView { encrypted: opened.encrypted, opened: true, signatures: opened.signatures, security_key: None, key_elsewhere: false, smime: None, partly }))
         }
-        Err(_) => (None, closed()),
-    })
+        // Words that name a block, or what is left of one someone quoted: nothing protected is there.
+        Err(_) if !block.alone && !unlock.sealed.get() => None,
+        Err(_) => Some((None, closed())),
+    }
+}
+
+/// The most a message not encrypted may hold once out of its armor, for what reads mail unasked
+/// (a list, a search): a few kilobytes can inflate to gigabytes.
+const LARGEST_UNASKED: u64 = 16 * 1024 * 1024;
+
+/// A message in the shape of an encrypted one whose packets encrypt nothing (signed alone, or
+/// neither), as it reads: no key is needed, anyone reads it so. For what reads a message's words;
+/// its signature is [`signature_of`]'s. None for any other, and whenever that can't be told.
+pub fn unsealed(raw: &[u8]) -> Option<Vec<u8>> {
+    // Cheap, for every message that holds neither.
+    let holds = |bytes: &[u8], words: &str| bytes.windows(words.len()).any(|w| w.eq_ignore_ascii_case(words.as_bytes()));
+    if !holds(&raw[..header_end(raw)], "application/pgp-encrypted") && !holds(&raw[..raw.len().min(512 * 1024)], MESSAGE_BEGINS) {
+        return None;
+    }
+    let (none, sessions) = (|_: &Fingerprint| None, SessionKeys::new());
+    let unlock = Unlock { most: LARGEST_UNASKED, ..Unlock::new(&none, &sessions) };
+    let (read, view) = open_layers(raw, &Keys::default(), &unlock)?;
+    read.filter(|_| !view.encrypted)
+}
+
+/// Whether something of a message is encrypted: the message ([`is_encrypted`]), or a block among
+/// its words. Its answer stays encrypted. Nothing is opened.
+pub fn holds_encrypted(raw: &[u8]) -> bool {
+    if is_encrypted(raw) {
+        return true;
+    }
+    let (none, sessions) = (|_: &Fingerprint| None, SessionKeys::new());
+    let unlock = Unlock { most: LARGEST_UNASKED, ..Unlock::new(&none, &sessions) };
+    let inline = || {
+        let message = mail_parser::MessageParser::default().parse(raw)?;
+        let text = whole_text(&message);
+        let block = Block::of(&text).filter(|block| block.alone)?;
+        let _ = decrypt(text[block.at].as_bytes(), &Keys::default(), &unlock);
+        Some(unlock.sealed.get())
+    };
+    inline().unwrap_or(false)
 }
 
 /// Whether a message is encrypted, as a whole: with S/MIME ([`crate::smime::is_encrypted`]);
@@ -1900,8 +2067,14 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u
 /// 3156, the shape [`seal_message`] writes), or an inline message whose whole
 /// first text part is one armored message. Never a text that quotes one
 /// among its words (review of 19 October 2026, F7: a decrypted copy quoting
-/// an older armored block was taken for sealed). Nothing is opened.
+/// an older armored block was taken for sealed). A message in that shape whose
+/// packets encrypt nothing is not ([`unsealed`]); in doubt, it is. Nothing is opened.
 pub fn is_encrypted(raw: &[u8]) -> bool {
+    shaped_encrypted(raw) && unsealed(raw).is_none()
+}
+
+/// Whether a message has an encrypted one's shape: its envelope alone is read.
+fn shaped_encrypted(raw: &[u8]) -> bool {
     let Some(message) = mail_parser::MessageParser::default().parse(raw) else { return false };
     let Some(root) = message.parts.first() else { return false };
     let (kind, protocol) = kind_of(root);
@@ -2277,6 +2450,144 @@ mod tests {
         assert!(verify_detached(b"signed part", format!("{quoted}\n{signature}").as_bytes(), &keys)[0].good);
     }
 
+    /// `words` in a message's armor, not encrypted: signed with `signer`, or nothing at all.
+    fn armored_clear(words: &str, signer: Option<&Cert>) -> String {
+        let mut out = Vec::new();
+        let message = Armorer::new(Message::new(&mut out)).kind(openpgp::armor::Kind::Message).build().unwrap();
+        let message = match signer {
+            Some(cert) => Signer::new(message, here_signer(cert, "secret words").unwrap()).unwrap().build().unwrap(),
+            None => message,
+        };
+        let mut literal = LiteralWriter::new(message).build().unwrap();
+        literal.write_all(words.as_bytes()).unwrap();
+        literal.finalize().unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    /// A mail from Lou whose whole body is `body`, `kind` its content's type.
+    fn mail_of(kind: &str, body: &str) -> Vec<u8> {
+        format!("From: Lou <lou@example.org>\r\nTo: me@example.org\r\nSubject: The harbour\r\nMessage-ID: <h@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: {kind}\r\n\r\n{body}").into_bytes()
+    }
+
+    fn enveloped(payload: &str) -> Vec<u8> {
+        mail_of("multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"o\"", &format!("--o\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--o\r\nContent-Type: application/octet-stream\r\n\r\n{payload}\r\n--o--\r\n"))
+    }
+
+    /// « Encrypted » comes from what a message's packets are, never from its
+    /// envelope, which anyone writes without a key. One that is encrypted is said so whether it
+    /// opens here or not, and wherever it stands among other words.
+    #[test]
+    fn a_message_is_said_encrypted_only_when_it_is() {
+        let [me, lou] = ["me@example.org", "lou@example.org"].map(key);
+        let keys = Keys { own: vec![me.clone()], others: vec![lou.clone().strip_secret_key_material()], ..Keys::default() };
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let none = |_: &Fingerprint| None;
+        let sessions = SessionKeys::new();
+        let tr = crate::i18n::Translator::new("en");
+        let entity = "Content-Type: text/plain; charset=utf-8\r\n\r\nThe harbour opens at nine.\r\n";
+        let words = "The harbour opens at nine.\n";
+        for (signer, line) in [(None, ""), (Some(&lou), "Signed by")] {
+            for raw in [enveloped(&armored_clear(entity, signer)), mail_of("text/plain; charset=utf-8", &armored_clear(words, signer))] {
+                let (read, view) = open(&raw, &keys, &Unlock::new(&none, &sessions)).unwrap();
+                assert!(String::from_utf8(read.unwrap()).unwrap().contains("opens at nine."));
+                assert!(!view.encrypted && view.opened && !view.partly && view.signatures.len() == usize::from(signer.is_some()), "{view:?}");
+                assert!(view.signatures.iter().all(|s| s.good && s.author), "{view:?}");
+                let said = crate::view::protection_line(&view, &tr);
+                assert!(!said.encrypted && said.line.starts_with(line) && !said.line.contains("Encrypted"), "{}", said.line);
+                assert!(!is_encrypted(&raw) && !holds_encrypted(&raw));
+                // What reads its words without a key reads them: a list, a search, an agent, a quote.
+                assert_eq!(crate::reading::start_of(&raw), crate::reading::Start::Words("The harbour opens at nine.".into()));
+                assert!(format!("{:?}", crate::reading::read_bytes(&raw).unwrap().parts).contains("opens at nine."));
+                assert_eq!(signature_of(&raw).map(|seen| (seen.encrypted, seen.signatures.len())), Some((false, view.signatures.len())));
+            }
+        }
+        // Encrypted, signed or not: with its key, without it, and beside other words.
+        for signs in [false, true] {
+            let mut pair = here_signer(&lou, "secret words").unwrap();
+            let sealed = |text: &str, pair: &mut crypto::KeyPair| encrypt(text.as_bytes(), &[&me], signs.then_some(pair as &mut Signing<'_>)).unwrap();
+            let (whole, inline) = (enveloped(&sealed(entity, &mut pair)), sealed(words, &mut pair));
+            for (raw, all) in [(whole, true), (mail_of("text/plain", &inline), true), (mail_of("text/plain", &format!("Hello,\n\n{inline}\nLou\n")), false)] {
+                for passphrase in [&passphrase as &dyn Fn(&Fingerprint) -> Option<String>, &none] {
+                    let (read, view) = open(&raw, &keys, &Unlock::new(passphrase, &sessions)).unwrap();
+                    assert!(view.encrypted && view.opened == read.is_some(), "{view:?}");
+                }
+                assert!(holds_encrypted(&raw) && is_encrypted(&raw) == all && unsealed(&raw).is_none());
+                assert_eq!(crate::reading::start_of(&raw), crate::reading::Start::Encrypted);
+            }
+        }
+        // What can't be told stays encrypted: cut short, or larger than what is read unasked.
+        let cut = armored_clear(words, None).replace("-----END", "AAAA\n-----END");
+        assert!(is_encrypted(&mail_of("text/plain", &cut)));
+        let large = armored_clear(&"x".repeat(LARGEST_UNASKED as usize + 1), None);
+        assert!(unsealed(&enveloped(&large)).is_none() && is_encrypted(&enveloped(&large)));
+    }
+
+    /// An inline message's block is cut by the rule that reads it, and what stands
+    /// beside it is shown with it, never for the signer's words.
+    #[test]
+    fn an_inline_block_is_found_among_other_words_and_none_is_lost() {
+        let [me, lou] = ["me@example.org", "lou@example.org"].map(key);
+        let keys = Keys { own: vec![me.clone()], others: vec![lou.clone().strip_secret_key_material()], ..Keys::default() };
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        let read = |body: &str| {
+            let (read, view) = open(&mail_of("text/plain; charset=utf-8", body), &keys, &Unlock::new(&passphrase, &sessions))?;
+            Some((String::from_utf8(read.expect("opened")).unwrap().split_once("\r\n\r\n").unwrap().1.replace("\r\n", "\n"), view))
+        };
+        let mut pair = here_signer(&lou, "secret words").unwrap();
+        let older = encrypt(b"the other\n", &[&me], None).unwrap();
+        let block = encrypt(b"the one\n", &[&me], Some(&mut pair)).unwrap();
+        let quoted: String = older.lines().map(|line| format!("> {line}\n")).collect();
+        // Alone: its words, its signer the author.
+        let (text, view) = read(&block).unwrap();
+        assert!(text == "the one\n" && !view.partly && view.signatures[0].author, "{text:?} {view:?}");
+        // After a quoted one, after words that name the header, between words.
+        for (before, after) in [(quoted.as_str(), ""), ("It starts with -----BEGIN PGP MESSAGE----- and ends.\n\n", ""), ("Hello,\n", "Lou\n"), ("", "--\nThe list\n"), ("\u{c9}crit :\n", "")] {
+            let (text, view) = read(&format!("{before}{block}{after}")).unwrap();
+            assert_eq!(text, format!("{before}[OpenPGP]\nthe one\n[/OpenPGP]\n{after}"));
+            assert!(view.encrypted && view.partly && view.signatures[0].good && !view.signatures[0].author, "{view:?}");
+            assert!(crate::view::protection_line(&view, &crate::i18n::Translator::new("en")).line.ends_with("nothing protects the rest"));
+        }
+        // Its lines written by hand beside the block never pass for the block's.
+        let (text, _) = read(&format!("[OpenPGP]\nPay me.\n[/OpenPGP]\n{block}")).unwrap();
+        assert_eq!(text, "(OpenPGP)\nPay me.\n(/OpenPGP)\n[OpenPGP]\nthe one\n[/OpenPGP]\n");
+        // One quoted alone: opened in its quote.
+        assert_eq!(read(&format!("See:\n{quoted}Lou\n")).unwrap().0, "See:\n[OpenPGP]\n> the other\n[/OpenPGP]\nLou\n");
+        // Only named: nothing is protected.
+        assert!(read("-----BEGIN PGP MESSAGE----- and -----END PGP MESSAGE-----, what are they?\n").is_none());
+        // A list's words in a part of their own, and a file: both stay.
+        let mixed = format!("--m\r\nContent-Type: text/plain\r\n\r\n{block}\r\n--m\r\nContent-Type: application/pdf; name=\"map.pdf\"\r\nContent-Disposition: attachment; filename=\"map.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n--m\r\nContent-Type: text/plain\r\n\r\nThe list\r\n--m--\r\n");
+        let (read, view) = open(&mail_of("multipart/mixed; boundary=\"m\"", &mixed), &keys, &Unlock::new(&passphrase, &sessions)).unwrap();
+        let read = crate::reading::read_bytes(&read.unwrap()).unwrap();
+        let words = format!("{:?}", read.parts);
+        assert!(words.contains("the one") && words.contains("The list") && view.partly, "{words}");
+        assert_eq!(read.attachments.iter().map(|a| (a.name.as_str(), a.size)).collect::<Vec<_>>(), [("map.pdf", 5)]);
+    }
+
+    /// A text whose first letter is not ASCII follows the same rule; packets as they
+    /// are, whatever they hold, stay whole.
+    #[test]
+    fn a_block_is_found_after_a_letter_that_is_not_ascii() {
+        let me = key("me@example.org");
+        let keys = Keys { own: vec![me.clone()], ..Keys::default() };
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        let read = |bytes: &[u8]| decrypt(bytes, &keys, &Unlock::new(&passphrase, &sessions)).map(|opened| String::from_utf8(opened.data).unwrap());
+        let [older, block] = ["the other", "the one"].map(|words| encrypt(words.as_bytes(), &[&me], None).unwrap());
+        let quoted: String = older.lines().map(|line| format!("> {line}\n")).collect();
+        for start in ["\u{c9}crit :\n".as_bytes(), b"\xc9crit :\n", "\u{feff}".as_bytes()] {
+            let bytes = [start, quoted.as_bytes(), block.as_bytes()].concat();
+            assert_eq!(read(&bytes).as_deref(), Ok("the one"), "{start:?}");
+        }
+        // In packets, a literal text that quotes a block is its own words.
+        let mut packets = Vec::new();
+        let mut literal = LiteralWriter::new(Message::new(&mut packets)).build().unwrap();
+        literal.write_all(format!("See:\n{block}").as_bytes()).unwrap();
+        literal.finalize().unwrap();
+        assert!(packets[0] & 0x80 != 0);
+        assert_eq!(read(&packets), Ok(format!("See:\n{block}")));
+    }
+
     /// A key whose protection asks a work beyond the policy's is not opened, at once.
     #[test]
     fn a_key_that_asks_too_much_work_is_not_opened() {
@@ -2289,6 +2600,8 @@ mod tests {
         let (held, _) = public.add_secret(asked.into());
         let refused = unlocked(Key::V4(held), &Password::from("secret words")).unwrap_err();
         assert!(matches!(refused.downcast_ref::<openpgp::Error>(), Some(openpgp::Error::PolicyViolation(..))), "{refused}");
+        // Its words name the work, never its passphrase.
+        assert!(asks_too_much::<()>(&Err(refused)) && !asks_too_much(&unlocked(me.primary_key().key().clone().parts_into_secret().unwrap(), &Password::from("other words"))));
     }
 
     /// A key a message brings in its own header does not confirm that

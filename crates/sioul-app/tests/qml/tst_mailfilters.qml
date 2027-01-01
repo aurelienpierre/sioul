@@ -40,6 +40,8 @@ Item {
 
         signal mailFiltersFound(string found)
 
+        property string status: ""
+
         function text(key) { return key === "qt-locale" ? "en_GB" : key }
         function textWith(key, name, value) { return key + ":" + value }
         function viewFlag(name) { return false }
@@ -93,6 +95,33 @@ Item {
             compare(FormWalk.typingLost(this, 20, () => [filters]), [])
             compare(mock.filters[0].conditions.length, 6)
             compare(mock.filters[0].name, "Listsabc", "saved as typed")
+        }
+
+        // An hour half typed is said, and the one kept shown again: never completed.
+        function test_an_hour_half_typed_is_never_completed() {
+            const filters = opened([root.condition("hour", "within", "08:00", "10:00")])
+            const shown = words => FormWalk.shown(filters, i => FormWalk.isField(i) && i.text === words)[0]
+            for (const [held, kept] of [["08:00", ["08:00", "10:00"]], ["10:00", ["08:00", "10:00"]]]) {
+                const field = shown(held)
+                for (const typed of ["18:3", "18:", "18h3"]) {
+                    mock.status = ""
+                    field.forceActiveFocus()
+                    field.selectAll()
+                    for (const key of typed)
+                        keyClick(key)
+                    keyClick(Qt.Key_Return)
+                    compare([mock.filters[0].conditions[0].value, mock.filters[0].conditions[0].until], kept, typed)
+                    compare(field.text, held)
+                    compare(mock.status, "health-take-unreadable:" + typed)
+                }
+            }
+            const field = shown("08:00")
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const key of "18h")
+                keyClick(key)
+            keyClick(Qt.Key_Return)
+            compare(mock.filters[0].conditions[0].value, "18h")
         }
 
         function filterOf(name) {

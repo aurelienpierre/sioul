@@ -118,6 +118,7 @@ SafeDialog {
 
                         theme: dialog.theme
                         sioul: dialog.sioul
+                        exact: true
                         inputMethodHints: Qt.ImhTime
                         Accessible.name: dialog.sioul.text("need-move-to")
                         onAccepted: dialog.moveAt()

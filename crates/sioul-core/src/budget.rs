@@ -1725,9 +1725,10 @@ pub fn remove_line(path: &Path, place: usize, seen: &SeenLine) -> Result<bool, S
 
 /// A line of the file changed in place: its label, amount and date; its links,
 /// its budget and the comment saying where it came from stay. A date to come
-/// makes it planned. The line is found as `remove_line` finds it; Ok(false)
+/// makes it planned; none given, the line keeps its own. The line is found as `remove_line` finds it; Ok(false)
 /// when it is not found as it was (`seen`): nothing is changed.
-pub fn change_line(path: &Path, place: usize, seen: &SeenLine, label: &str, amount: f64, date: jiff::civil::Date, today: jiff::civil::Date) -> Result<bool, String> {
+pub fn change_line(path: &Path, place: usize, seen: &SeenLine, label: &str, amount: f64, date: Option<jiff::civil::Date>, today: jiff::civil::Date) -> Result<bool, String> {
+    let date = date.unwrap_or(seen.date);
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());
@@ -2616,15 +2617,18 @@ mod tests {
         // The page showed "Bakery" at place 1; meanwhile a line came before it.
         std::fs::write(&path, format!("{head}{}{}{}", line("2026-10-01", "-3", "Demo early"), line("2026-10-02", "-12.5", "Market"), line("2026-10-03", "-4.2", "Bakery"))).unwrap();
         let bakery = seen("2026-10-03", -420, "Bakery");
-        assert!(change_line(&path, 1, &bakery, "Bakery, bread", -4.4, date("2026-10-03"), today).unwrap());
+        assert!(change_line(&path, 1, &bakery, "Bakery, bread", -4.4, Some(date("2026-10-03")), today).unwrap());
         assert_eq!(labels(), [("Demo early".to_string(), -300), ("Market".into(), -1250), ("Bakery, bread".into(), -440)], "Market, now at place 1, is left as it was");
+        // Its date emptied: its own day stays, never today's.
+        assert!(change_line(&path, 2, &seen("2026-10-03", -440, "Bakery, bread"), "Bakery, bread", -4.4, None, today).unwrap());
+        assert_eq!(Ledger::load_file(&path).unwrap().lines[2].date, date("2026-10-03"));
         // Taken out the same way: the line shown, not the one now at its place.
         let market = seen("2026-10-02", -1250, "Market");
         assert!(remove_line(&path, 0, &market).unwrap());
         assert_eq!(labels(), [("Demo early".to_string(), -300), ("Bakery, bread".into(), -440)]);
         // Changed meanwhile (by hand, or on another device): not found as it was, nothing changes.
         let before = std::fs::read_to_string(&path).unwrap();
-        assert!(!change_line(&path, 1, &bakery, "Anything", -1.0, date("2026-10-03"), today).unwrap());
+        assert!(!change_line(&path, 1, &bakery, "Anything", -1.0, None, today).unwrap());
         assert!(!remove_line(&path, 1, &bakery).unwrap());
         assert!(!remove_line(&path, 5, &market).unwrap(), "gone");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written");

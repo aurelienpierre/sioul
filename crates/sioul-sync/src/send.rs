@@ -292,7 +292,7 @@ fn build_draft_either(keys: &pgp::Keys, mine: &Mine, unlock_smime: &smime_own::P
         match &own {
             Some(pgp::Own { cert, place: Place::Here }) => {
                 let passphrase = crate::secret::pgp_passphrase(&cert.fingerprint().to_hex()).unwrap_or_default();
-                here = Some(pgp::here_signer(cert, &passphrase).map_err(|e| BuildError::Other(SyncError::Message(e)))?);
+                here = Some(pgp::here_signer(cert, &passphrase).map_err(|e| if e == pgp::TOO_MUCH_WORK { say("pgp-key-too-much-work-here", &[]) } else { BuildError::Other(SyncError::Message(e)) })?);
             }
             Some(pgp::Own { cert, place: Place::Card { ident } }) => {
                 let access = card.ok_or_else(|| BuildError::CardNeeded(ident.clone()))?;

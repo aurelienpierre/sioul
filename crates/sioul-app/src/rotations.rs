@@ -57,6 +57,11 @@ fn next_monday(day: jiff::civil::Date) -> String {
 pub(crate) fn checked(json: &str) -> Result<Rotation, String> {
     let given: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let mut rotation: Rotation = serde_json::from_value(given["rotation"].clone()).map_err(|e| e.to_string())?;
+    // The school's hours as typed: one that does not read, or half typed, is said, never replaced nor completed.
+    let hour_wrong = |hour: &str| !hour.trim().is_empty() && sioul_core::zone::hour_typed(hour).is_none();
+    if rotation.pattern.through_place && (hour_wrong(&rotation.pattern.drop) || hour_wrong(&rotation.pattern.pick)) {
+        return Err(tr().text("rotation-school-time", None));
+    }
     if let Some(id) = given["preset"].as_str().filter(|p| !p.is_empty()) {
         let start = rotation.pattern.start.clone();
         let (through, drop, pick) = (rotation.pattern.through_place, rotation.pattern.drop.clone(), rotation.pattern.pick.clone());
@@ -269,6 +274,11 @@ mod tests {
         for id in rotation::PRESETS {
             let given = serde_json::json!({ "preset": id, "rotation": { "holders": holders, "pattern": { "start": "2026-11-30", "through_place": true } } });
             assert!(checked(&given.to_string()).is_ok(), "{id}");
+        }
+        // An hour half typed, or that is none: said, with a preset or without.
+        for (preset, drop) in [("every-other-weekend", "08:1"), ("every-other-weekend", "25:00"), ("", "8:1")] {
+            let given = serde_json::json!({ "preset": preset, "rotation": { "holders": holders, "pattern": { "weeks": 2, "start": "2026-11-30", "turns": [], "through_place": true, "drop": drop, "pick": "16:30" } } });
+            assert_eq!(checked(&given.to_string()).err(), Some(tr().text("rotation-school-time", None)), "{preset} {drop}");
         }
         let tuesday = serde_json::json!({ "preset": "every-other-weekend", "rotation": { "holders": holders, "pattern": { "start": "2026-12-01" } } });
         assert_eq!(checked(&tuesday.to_string()).err(), Some(tr().text("rotation-start", None)));

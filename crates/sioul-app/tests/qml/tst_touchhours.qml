@@ -337,14 +337,48 @@ Item {
             }
         }
 
+        // The same two forms on a computer, by keys: « 204 » is refused, never 02:04.
+        function test_on_a_computer_too() {
+            touchTheme.touch = false
+            const keys = (field, typed) => {
+                field.forceActiveFocus()
+                field.selectAll()
+                for (const key of typed)
+                    keyClick(key)
+                keyClick(Qt.Key_Return)
+            }
+            stopped.ask("meal:0")
+            tryVerify(() => stopped.opened, 2000)
+            const at = walk(stopped.contentItem, c => c instanceof ClockField, [])[0]
+            keys(at, "204")
+            compare(mock.calls, [])
+            verify(stopped.opened && stopped.problem !== "")
+            keys(at, "2045")
+            compare(mock.calls, [[0, "20:45"]])
+            stopped.close()
+            mock.calls = []
+            need.edit("times", { date: "2026-12-21", title: "Monday", today: false }, { key: "meal:0", kind: "meal", name: "Lunch", at: "12:00", from: "12:00", to: "12:30", before: 0, after: 0 })
+            tryVerify(() => need.opened, 2000)
+            const hours = walk(need.contentItem, c => c instanceof ClockField && c.visible, [])
+            for (const hour of hours) {
+                keys(hour, "204")
+                compare(mock.calls, [])
+                verify(need.opened && need.problem !== "")
+                need.problem = ""
+                hour.text = "12:30"
+            }
+            need.close()
+            touchTheme.touch = true
+        }
+
         function test_a_day_s_need_s_hours() {
             need.edit("times", { date: "2026-12-21", title: "Monday", today: false }, { key: "meal:0", kind: "meal", name: "Lunch", at: "12:00", from: "12:00", to: "12:30", before: 0, after: 0 })
             tryVerify(() => need.opened, 2000)
             const hours = walk(need.contentItem, c => c instanceof ClockField && c.visible, [])
             over(hours[0], "20:4", false)
             need.save()
-            compare(mock.calls.pop().from, "", "no hour, never 20:04")
-            compare(need.problem, "need-times-wrong")
+            compare(mock.calls, [], "no hour, never 20:04")
+            compare(need.problem, "health-take-unreadable:20:4")
             verify(need.opened)
             over(hours[0], "1145", false)
             need.save()

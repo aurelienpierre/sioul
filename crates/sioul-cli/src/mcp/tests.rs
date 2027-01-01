@@ -2167,6 +2167,36 @@ fn a_signed_message_says_what_its_signature_proves() {
     assert_eq!((sealed["structuredContent"]["encrypted"].as_bool(), sealed["structuredContent"]["text"].is_null()), (Some(true), true), "{sealed}");
 }
 
+/// A message in an OpenPGP armor is encrypted by its packets, never by its envelope: a plain one is
+/// read; one that holds an encrypted block gives no text, and its answer stays encrypted.
+#[test]
+fn a_message_is_encrypted_by_its_packets_alone() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let kept = home.root.join("mail/home/.Kept");
+    for sub in ["tmp", "new", "cur"] {
+        std::fs::create_dir_all(kept.join(sub)).unwrap();
+    }
+    // « Meet at the harbour. » in an armor, neither signed nor encrypted.
+    let plain = "-----BEGIN PGP MESSAGE-----\n\nyxx0AAAAAABNZWV0IGF0IHRoZSBoYXJib3VyLg0K\n-----END PGP MESSAGE-----\n";
+    let key = String::from_utf8(sioul_core::pgp::stand_in_key("Lou <lou@example.org>").unwrap()).unwrap();
+    let sealed = sioul_core::pgp::seal_to_cert(b"Meet at the mill.\n", &key).unwrap();
+    for (uid, block) in [(81, plain), (82, sealed.as_str())] {
+        let raw = format!("From: Lou <lou@example.org>\r\nTo: office@example.org\r\nSubject: The harbour {uid}\r\nDate: Thu, 1 Oct 2026 10:00:00 +0200\r\nMessage-ID: <armor-{uid}@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello,\n\n{block}");
+        std::fs::write(kept.join("cur").join(format!("17770000{uid}.U3-{uid}.sioul{INFO}2,S")), raw).unwrap();
+    }
+    let read = call(&mut server, "read_message", json!({ "message": "mid:armor-81@example.org" }));
+    assert_eq!(read["structuredContent"]["encrypted"], false, "{read}");
+    assert!(text(&read).contains("Hello,") && text(&read).contains("Meet at the harbour."), "{}", text(&read));
+    let hidden = call(&mut server, "read_message", json!({ "message": "mid:armor-82@example.org" }));
+    assert_eq!((hidden["structuredContent"]["encrypted"].as_bool(), hidden["structuredContent"]["text"].is_null()), (Some(true), true), "{hidden}");
+    for (uid, encrypt) in [(81, false), (82, true)] {
+        let draft = call(&mut server, "draft_reply", json!({ "message": format!("mid:armor-{uid}@example.org"), "body": "Yes." }));
+        assert_eq!(draft["structuredContent"]["encrypt"], encrypt, "{draft}");
+    }
+}
+
 /// A signature proves its author while the sender's domain does not disown the message: sent
 /// again from elsewhere, its line says that it is not confirmed, as the window does.
 #[test]

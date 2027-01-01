@@ -269,8 +269,8 @@ msgstr "**Au pointeur** : le bouton d’horloge, au bout d’une heure, ouvre 
 
 #. item
 #: docs/guide/agenda.md:86
-msgid "**With the keyboard**: Tab goes from the day to the hour, past the buttons. Type `1430`, `14:30` or `14h30`, `930` for 09:30, or `14` then Tab for 14:00; a dose's hour, a medicine's, a journey's and a letter's ask for the minutes too. Up and Down change the time by five minutes, Page Up and Page Down by an hour, and Alt+Down opens the panel beside what you type. A day is typed as its year, month and day: `2026-10-05`."
-msgstr "**Au clavier** : Tab va du jour à l’heure, sans s’arrêter sur les boutons. Tapez `1430`, `14:30` ou `14h30`, `930` pour 09:30, ou `14` puis Tab pour 14:00 ; l’heure d’une dose, d’un médicament, d’un trajet ou d’un courrier demande aussi les minutes. Les flèches Haut et Bas changent l’heure de cinq minutes, Page précédente et Page suivante d’une heure, et Alt+Bas ouvre le panneau à côté de ce que vous tapez. Un jour se tape par son année, son mois et son jour : `2026-10-05`."
+msgid "**With the keyboard**: Tab goes from the day to the hour, past the buttons. Type `1430`, `14:30` or `14h30`, `930` for 09:30, or `14` then Tab for 14:00; a dose's hour, a medicine's, a journey's, a letter's, a time for you's, a meal's or the night's that day and **Do at…** ask for the minutes too. Up and Down change the time by five minutes, Page Up and Page Down by an hour, and Alt+Down opens the panel beside what you type. A day is typed as its year, month and day: `2026-10-05`."
+msgstr "**Au clavier** : Tab va du jour à l’heure, sans s’arrêter sur les boutons. Tapez `1430`, `14:30` ou `14h30`, `930` pour 09:30, ou `14` puis Tab pour 14:00 ; l’heure d’une dose, d’un médicament, d’un trajet, d’un courrier, d’un temps pour vous, d’un repas ou de la nuit ce jour-là et de **Faire à…** demande aussi les minutes. Les flèches Haut et Bas changent l’heure de cinq minutes, Page précédente et Page suivante d’une heure, et Alt+Bas ouvre le panneau à côté de ce que vous tapez. Un jour se tape par son année, son mois et son jour : `2026-10-05`."
 
 #. item
 #: docs/guide/agenda.md:87

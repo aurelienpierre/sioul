@@ -2864,6 +2864,8 @@ Item {
             verify(panel.comesBack, "a routine from the start")
             const title = root.find(panel, "taskTitle")
             verify(title.activeFocus, "its title to type")
+            // Its field's words are a routine's, to the eye and to a screen reader.
+            compare([title.placeholderText, title.Accessible.name], ["routine-new-line", "routine-new-line"])
             title.text = "Water the plants"
             title.accepted()
             const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
@@ -3155,6 +3157,51 @@ Item {
             compare(saves(), ["2096-11-10"], "emptied and left: its day alone")
             editor.close()
             testTheme.touch = false
+        }
+
+        // The same on a computer, by its keys: « 204 » is never pinned at 02:04.
+        function test_do_at_by_keys_refuses_an_hour_half_typed() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            host.taskPanel.askDoAt()
+            const form = host.Overlay.overlay.children.map(c => c).find(c => root.all(c, i => i instanceof ClockField && i.visible).length > 0)
+            const hour = root.all(form, i => i instanceof ClockField && i.visible)[0]
+            mock.calls = []
+            for (const typed of ["204", "20", "2045"]) {
+                hour.forceActiveFocus()
+                hour.selectAll()
+                for (const digit of typed)
+                    keyClick(digit)
+                keyClick(Qt.Key_Return)
+                compare(mock.calls.filter(c => c.what === "pinTask").map(c => c.at.slice(11)), typed === "2045" ? ["20:45"] : [], typed)
+            }
+        }
+
+        // An older task's own office hours: an hour half typed, emptied or that is none is said and the
+        // one kept shown again, its other hours never lost.
+        function test_an_office_s_hour_is_never_completed() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.detail = Object.assign({}, panel.detail, { office: null, edit: Object.assign({}, panel.detail.edit, { office_hours: true, office_times: "mo-fr 09:00-17:00" }) })
+            const field = root.all(panel, i => i instanceof FormField && i.text === "17:00")[0]
+            verify(field)
+            for (const typed of ["18:3", "1", "18:", "", "29:00"]) {
+                mock.calls = []
+                mock.status = ""
+                field.text = typed
+                field.textEdited()
+                field.editingFinished()
+                compare(mock.calls.filter(c => c.what === "saveTask").length, 0, typed)
+                compare(field.text, "17:00", typed)
+                verify(mock.status !== "", typed)
+            }
+            field.text = "18h30"
+            field.textEdited()
+            field.editingFinished()
+            compare(mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.office_times), ["mo-fr 09:00-18h30"])
         }
 
         // « Do at… » on a phone: an hour half typed is refused in the form, in words, never pinned.

@@ -163,6 +163,11 @@ SafeDialog {
             form.problem = takes.refused
             return
         }
+        // Its first hour emptied: no hour to begin from, and the earlier one is never kept in silence.
+        if (form.everies[every.currentIndex] === "hours" && !/[0-9]/.test(hourFrom.text)) {
+            form.problem = form.sioul.text("dose-time-wrong")
+            return
+        }
         const edit = form.said()
         // Ties whose take is gone leave with this save, as the form says.
         if (every.currentIndex === 0 && takes.lost.length > 0)

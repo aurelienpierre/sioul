@@ -80,6 +80,7 @@ Popup {
                     objectName: "forYouMoveFrom"
                     theme: form.theme
                     sioul: form.sioul
+                    exact: true
                     placeholderText: "20:00"
                     inputMethodHints: Qt.ImhTime
                     Accessible.name: form.sioul.text("for-you-from")
@@ -99,6 +100,7 @@ Popup {
                     objectName: "forYouMoveTo"
                     theme: form.theme
                     sioul: form.sioul
+                    exact: true
                     end: true
                     placeholderText: "21:30"
                     inputMethodHints: Qt.ImhTime

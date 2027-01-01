@@ -558,10 +558,16 @@ pub(super) fn cited_for_agents(t: &mut Triaged, consent: &Consent) {
     });
 }
 
+/// Whether the message at `path` is encrypted, or holds a block that is, by what it holds: its
+/// words are then given to no agent, and its answer stays encrypted.
+pub(super) fn encrypted_at(path: &Path, card: &sioul_core::card::Card) -> bool {
+    card.encrypted() || crate::files::read(path).is_ok_and(|raw| sioul_core::pgp::holds_encrypted(&raw))
+}
+
 fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>) -> Answer {
     let card = &t.card;
     let hostile = t.lane == Lane::Hostile;
-    let encrypted = card.encrypted();
+    let encrypted = encrypted_at(path, card);
     // Its signature (OpenPGP, S/MIME), as the reader says it: who signed it, whether that is its sender.
     let signature = if hostile || encrypted { None } else { crate::files::read(path).ok().and_then(|raw| sioul_core::pgp::signature_of(&raw)).map(|seen| signature_said(s, view::protection_line(&seen, &s.tr), t)) };
     let body = if hostile || encrypted { String::new() } else { card.full_text().unwrap_or_default() };

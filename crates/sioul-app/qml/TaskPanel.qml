@@ -208,6 +208,8 @@ CardFrame {
     readonly property bool skippable: false
     // A routine: whatever comes back, by a rhythm or « quand je veux » (chores-routines §4.1).
     readonly property bool comesBack: panel.edit !== null && ((panel.edit.repeat || "") !== "" || panel.edit.rhythm === "when-wanted")
+    // What a new one's line is called: a routine's has its own words.
+    readonly property string newLine: panel.sioul.text(panel.comesBack ? "routine-new-line" : "task-new-line")
     // The lists that keep tasks: its list's pill is hidden when there is one only.
     readonly property int listCount: panel.detail && panel.detail.lists ? panel.detail.lists.filter(l => l.tasks).length : 0
     // The timer running, as Sioul keeps it (`focusSession`: {task, start, planned, paused_at,
@@ -1750,7 +1752,7 @@ CardFrame {
                 y: 2
                 width: parent.width
                 readOnly: !panel.canEdit
-                placeholderText: panel.theme.plain(panel.making ? panel.sioul.text("task-new-line") : panel.card ? panel.card.title : "")
+                placeholderText: panel.theme.plain(panel.making ? panel.newLine : panel.card ? panel.card.title : "")
                 font.pixelSize: 19
                 wrapMode: TextInput.Wrap
                 // Like every field, a border: light, darker when it has the focus.
@@ -1760,7 +1762,7 @@ CardFrame {
                     border.color: title.activeFocus ? panel.theme.focusEdge : panel.theme.edge
                     border.width: title.activeFocus ? 2 : 1
                 }
-                Accessible.name: panel.making ? panel.sioul.text("task-new-line") : panel.sioul.text("task-title-field")
+                Accessible.name: panel.making ? panel.newLine : panel.sioul.text("task-title-field")
                 // A new task is made by Enter, or as the card is left (`leave`), never because a pill,
                 // a menu or the phone's going to the background takes the focus: what was typed
                 // stays in the line (the review of the light cards, 1). A title written in place
@@ -3526,11 +3528,24 @@ CardFrame {
                     readonly property var parts: /^([a-z]{2})(?:-([a-z]{2}))? (\d\d:\d\d)-(\d\d:\d\d)(?:, (\d\d:\d\d)-(\d\d:\d\d))?$/.exec(officeTimes.stored)
                     readonly property var days: ["mo", "tu", "we", "th", "fr", "sa", "su"]
 
+                    // An hour half typed (« 9:3 », « 1 ») or that is none is never completed, nor left out with
+                    // the other hours: said, and the one kept shown again.
+                    function reads(field) {
+                        const hour = /^(\d{1,2})(?:h|[:h]([0-5]\d))$/.exec(field.text)
+                        if (hour && (Number(hour[1]) < 24 || (Number(hour[1]) === 24 && !Number(hour[2] || 0))))
+                            return true
+                        panel.sioul.status = /[0-9]/.test(field.text) ? panel.sioul.textWith("health-take-unreadable", "time", field.text) : panel.sioul.text("dose-time-wrong")
+                        field.kept.giveUp()
+                        return false
+                    }
+
                     function save() {
+                        if ([opens, closes].concat(lunch.checked ? [opensAgain, closesAgain] : []).some(field => !officeTimes.reads(field)))
+                            return
                         const from = officeTimes.days[fromDay.currentIndex]
                         const to = officeTimes.days[toDay.currentIndex]
                         let hours = opens.text + "-" + closes.text
-                        if (lunch.checked && opensAgain.text !== "" && closesAgain.text !== "")
+                        if (lunch.checked)
                             hours += ", " + opensAgain.text + "-" + closesAgain.text
                         panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
                     }
@@ -5274,6 +5289,7 @@ CardFrame {
 
                                 theme: panel.theme
                                 sioul: panel.sioul
+                                exact: true
                                 Accessible.name: panel.sioul.text("task-do-at-time")
                                 onAccepted: doAtForm.save()
                             }

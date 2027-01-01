@@ -247,7 +247,7 @@ fn self_copy_line(keys: &Keys, address: &str, computer: bool) -> String {
 /// 19 October 2026 its decrypted text was written there (`seal_clear_drafts`
 /// seals those copies again).
 pub(crate) fn protect_answer(draft: &mut Draft) {
-    if copy_of(draft).is_some_and(|raw| pgp::is_encrypted(&raw)) {
+    if copy_of(draft).is_some_and(|raw| pgp::holds_encrypted(&raw)) {
         draft.encrypt = draft_protection(draft).can_encrypt;
     }
 }
@@ -496,11 +496,11 @@ pub(crate) fn import(url: &str, passphrase: &str) -> Result<String, String> {
     let had: Vec<String> = pgp::summaries().into_iter().filter(|k| k.own).map(|k| k.fingerprint).collect();
     let imported = pgp::import(&bytes)?;
     for key in imported.iter().filter(|k| k.own) {
-        if !pgp::opens(&key.fingerprint, passphrase) {
+        if let Err(why) = pgp::opens(&key.fingerprint, passphrase) {
             if !had.contains(&key.fingerprint) {
                 let _ = pgp::remove(&key.fingerprint);
             }
-            return Err(tr().text("pgp-wrong-passphrase", None));
+            return Err(tr().text(why, None));
         }
         secret::save_pgp_passphrase(&key.fingerprint, passphrase).map_err(|e| e.sentence(tr(), &key.fingerprint))?;
     }

@@ -643,7 +643,7 @@ const MESSAGE_FACTS: &[Fact] = &[
     ("headers", ReadOnly, "Vec<Header>", "Every header, top to bottom, each [name, value], unfolded, encoded words read, masked as its text; none for hostile mail to a shielded address.", ITS_SENDER, ""),
     ("text", ReadOnly, "Option<String>", "Its text, masked, cut past 60,000 characters; null for hostile mail to a shielded address and encrypted mail.", ITS_SENDER, ""),
     ("html", ReadOnly, "Option<String>", "Its HTML version made safe (nothing of the network loads, no script), masked: given when read_message is asked `html`, else null.", ITS_SENDER, ""),
-    ("encrypted", ReadOnly, "bool", "Encrypted with OpenPGP: Sioul's window opens it; its text is not given.", ITS_SENDER, ""),
+    ("encrypted", ReadOnly, "bool", "Encrypted, or holding an encrypted block (OpenPGP, S/MIME): Sioul's window opens it; its text is not given.", ITS_SENDER, ""),
     ("lane", ReadOnly, "String", "Its Porch lane.", "The Porch's reading of it.", ""),
     ("reasons", ReadOnly, "Vec<String>", "Why it is in that lane, in words.", "The Porch's reading of it.", ""),
 ];

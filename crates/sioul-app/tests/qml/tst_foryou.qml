@@ -222,6 +222,16 @@ Item {
             const form = createTemporaryObject(moveComponent, root)
             form.ask("for-you:m", "2096-10-01")
             tryVerify(() => form.opened, 2000)
+            // By keys, an hour half typed is said, never sent as another (« 204 » as 02:04).
+            for (const key of "1900")
+                keyClick(key)
+            keyClick(Qt.Key_Tab)
+            for (const key of "204")
+                keyClick(key)
+            keyClick(Qt.Key_Return)
+            compare(mock.asked, [])
+            verify(form.opened && form.problem.indexOf("health-take-unreadable") === 0, form.problem)
+            form.ask("for-you:m", "2096-10-01")
             const from = root.all(form.contentItem, c => c.objectName === "forYouMoveFrom")[0]
             const to = root.all(form.contentItem, c => c.objectName === "forYouMoveTo")[0]
             const go = root.all(form.contentItem, c => c.objectName === "forYouMoveDo")[0]

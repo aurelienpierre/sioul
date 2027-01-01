@@ -64,9 +64,20 @@ T.TextField {
         target: control.sioulTheme && control.sioulTheme.fieldMenu ? control.T.ContextMenu : null
 
         function onRequested() {
-            if (control.T.ContextMenu.menu === null)
-                control.T.ContextMenu.menu = control.sioulTheme.fieldMenuFor(control)
+            control.makeMenu()
         }
+    }
+    function makeMenu() {
+        if (control.T.ContextMenu.menu === null)
+            control.T.ContextMenu.menu = control.sioulTheme.fieldMenuFor(control)
+    }
+    // The same menu at a long press on what covers the field while nobody types in it
+    // (SuppliesTable.qml): Android asks for it only on a field that has the keyboard already.
+    function showMenu(x, y) {
+        if (!control.sioulTheme || !control.sioulTheme.fieldMenu)
+            return
+        control.makeMenu()
+        control.T.ContextMenu.menu.popup(control, x, y)
     }
 
     PlaceholderText {

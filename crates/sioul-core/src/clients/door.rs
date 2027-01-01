@@ -611,6 +611,44 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A file whose every copy on the disk is harmed reads as damaged, never as none, and only
+    /// what asks for it writes over it.
+    #[test]
+    fn a_harmed_file_is_written_over_only_when_asked() {
+        let (base, store) = sealed_store("harmed");
+        let door = Sealed::new(store);
+        let at = "data/clients/a/client.toml";
+        // Words that don't compress, so that its copies are the only large files there.
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let long: Vec<u8> = (0..40_000)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                (seed >> 24) as u8
+            })
+            .collect();
+        let generation = door.write(at, &long, Expect::Absent).unwrap();
+        let (mut stack, mut harmed) = (vec![base.clone()], 0);
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                if entry.file_type().unwrap().is_dir() {
+                    stack.push(entry.path());
+                } else if entry.metadata().unwrap().len() > 10_000 {
+                    std::fs::write(entry.path(), vec![0u8; 20_000]).unwrap();
+                    harmed += 1;
+                }
+            }
+        }
+        assert!(harmed > 0);
+        assert_eq!(door.read(at), Err(Error::Damaged(at.into())));
+        assert_eq!(door.write(at, b"new", Expect::Absent), Err(Error::Changed));
+        assert_eq!(door.write(at, b"new", Expect::Generation(generation.wrapping_add(7))), Err(Error::Changed));
+        door.write(at, b"new", Expect::Any).unwrap();
+        assert_eq!(door.read(at).unwrap().unwrap().bytes, b"new");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn a_damaged_file_is_never_empty() {
         let door = Memory::new();

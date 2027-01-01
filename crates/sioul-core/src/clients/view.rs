@@ -281,13 +281,13 @@ pub(super) fn day_and_time(when: &str, zone: &TimeZone) -> (Option<Date>, String
     (day, time)
 }
 
-/// An hour as it is typed: "14:30", "14h30", "14 h 30", "14h".
+/// An hour as it is typed: "14:30", "14h30", "14 h 30", "14h"; never one half typed ("14:3").
 fn hour_of(text: &str) -> Option<jiff::civil::Time> {
     let bare: String = text.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     let (h, m) = bare.split_once([':', 'h'])?;
     let digits = |t: &str| (1..=2).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit());
-    let m = if m.is_empty() && bare.ends_with('h') { "0" } else { m };
-    if !digits(h) || !digits(m) {
+    let m = if m.is_empty() && bare.ends_with('h') { "00" } else { m };
+    if !digits(h) || !digits(m) || m.len() != 2 {
         return None;
     }
     jiff::civil::Time::new(h.parse().ok()?, m.parse().ok()?, 0, 0).ok()
@@ -1085,7 +1085,7 @@ mod tests {
             assert_eq!(when_of(day, typed, &zone).as_deref(), Some("2026-11-03T14:30:00+01:00"), "{typed}");
         }
         assert_eq!(when_of(day, "9h", &zone).as_deref(), Some("2026-11-03T09:00:00+01:00"));
-        for typed in ["25:00", "14:", "h30", "soon", "14", "14:3x"] {
+        for typed in ["25:00", "14:", "h30", "soon", "14", "14:3x", "14:3", "14h3"] {
             assert_eq!(when_of(day, typed, &zone), None, "{typed}: never taken for no hour");
         }
         assert_eq!(day_and_time("2026-11-03T00:30:00+01:00", &zone), (Some(day), "00:30".to_string()));

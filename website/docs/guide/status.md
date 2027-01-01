@@ -173,6 +173,11 @@ These changes are on `main` and come with the next version; whether each was tri
 - **New routine**, and **New ▸ A routine**, open a card for a routine of your own ([Tasks](tasks.md#routines)). Tried with stand-ins only.
 - **On a phone, the side menu closes** before the form that **New** opens. Tried with stand-ins only.
 - **Encrypted mail (OpenPGP)**: a hardening of its library and of how an encrypted block is found in a message. Your keys, and the messages you already have, open as before. Tried with stand-ins only.
+- **“Encrypted”** is said under a message only when it was encrypted, never of one that is only signed or plain inside an OpenPGP envelope, which your AI agents may then read as any other message; the words written before and after an encrypted block are shown with it. A hardening. Tried with stand-ins only.
+- **A capture with a damaged page** says so, and offers to take that page again. Tried with stand-ins only.
+- **A budget's planned line** whose date is emptied keeps its own day. Tried with stand-ins only.
+- **On a phone, the first long press** on a cell of the inventory being written offers “Paste”. Tried with stand-ins only.
+- **An hour half typed on a computer** (“204”) is refused in words, never completed, in the forms that close at once: a time for you moved, a meal or a night that day, “Do at…”; the same in a mail filter, a rotation, a client's record and a task's own office hours. Tried with stand-ins only.
 - **The place of a meeting with guests**, when it is a contact you keep from your AI agents, is no longer given to them in your agenda, your day or a project's page ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **The inventory on a phone**: its fields line up from one supply to the next and stay in place, and a drag that starts on a field or on a column's name moves the table. Tried with stand-ins only.
 - **An hour typed on a phone** (a dose taken, a take, a night, a journey, a task, a setting) keeps the digits you type; one half typed (“20:4”) is never completed by guess: it is refused in words, and the hour kept before it stays. Tried with stand-ins only.

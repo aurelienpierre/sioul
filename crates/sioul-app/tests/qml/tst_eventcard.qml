@@ -722,6 +722,42 @@ Item {
             compare(mock.changes.length, 0)
         }
 
+        // An hour emptied or half typed as the editor closes: said, the half typed one by its own
+        // words, and nothing asked; nothing said untouched, nor for a whole day.
+        function test_an_hour_missing_is_said_as_the_editor_closes_data() {
+            return [{ tag: "untouched", start: null, end: null, whole: false, said: "" },
+                    { tag: "start emptied", start: "", end: null, whole: false, said: "dose-time-wrong" },
+                    { tag: "end emptied", start: null, end: "", whole: false, said: "dose-time-wrong" },
+                    { tag: "start half typed, end emptied", start: "29", end: "", whole: false, said: "29:" },
+                    { tag: "start emptied, a whole day", start: "", end: null, whole: true, said: "" }]
+        }
+        function test_an_hour_missing_is_said_as_the_editor_closes(data) {
+            const card = open("garage").eventCard
+            pill(card, "eventWhen").clicked()
+            wait(20)
+            const from = popup("eventStartTime"), to = popup("eventEndTime")
+            for (const [field, typed] of [[from, data.start], [to, data.end]]) {
+                if (typed === null)
+                    continue
+                field.forceActiveFocus()
+                field.clear()
+                field.insert(0, typed)
+                field.textEdited()
+            }
+            if (data.whole)
+                popup("eventAllDay").checked = true
+            mock.changes = []
+            mock.status = ""
+            from.accepted()
+            wait(20)
+            if (!data.whole)
+                compare(mock.changes, [])
+            if (data.said === "")
+                compare(mock.status, "")
+            else
+                verify(mock.status.indexOf(data.said === "29:" ? "29:" : mock.text(data.said)) >= 0, mock.status)
+        }
+
         function test_a_series_hours_ask_which_times() {
             const card = open("full").eventCard
             compare(pill(card, "eventRepeatPill").word, "Toutes les semaines")

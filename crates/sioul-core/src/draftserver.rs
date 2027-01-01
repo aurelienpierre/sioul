@@ -170,7 +170,7 @@ pub fn own_copy(raw: &[u8], own: &str) -> Option<(String, String)> {
 /// it answers or forwards came encrypted (an answer whose recipients' keys
 /// are missing has Encrypt unticked, its words about an encrypted thread).
 pub fn wants_encryption(draft: &Draft) -> bool {
-    draft.encrypt || draft.original_here().and_then(|path| crate::filelock::read_whole(&path).ok()).is_some_and(|raw| crate::pgp::is_encrypted(&raw))
+    draft.encrypt || draft.original_here().and_then(|path| crate::filelock::read_whole(&path).ok()).is_some_and(|raw| crate::pgp::holds_encrypted(&raw))
 }
 
 /// A copy written from this device: where the server put it.

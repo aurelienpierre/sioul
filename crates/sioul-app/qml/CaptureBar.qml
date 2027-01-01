@@ -76,6 +76,8 @@ Rectangle {
     property bool giving: false
     // The bookmark's last capture, stopped before its end: {capture, page: the next one}; null when none is.
     property var leftOver: null
+    // A file of that next page does not read here: the person may ask to take the page again.
+    property bool damaged: false
     // The calls to Rust waiting for their answers, by ticket.
     property var waiting: ({})
 
@@ -138,6 +140,7 @@ Rectangle {
     // Whether the bookmark's last capture can go on, asked at rest and once a capture ended.
     function lookLeft() {
         bar.leftOver = null
+        bar.damaged = false
         if (bar.bookmark === null)
             return
         const id = bar.bookmark.id
@@ -148,11 +151,12 @@ Rectangle {
         })
     }
 
-    // The last capture taken up again from its next page, loaded at the calm pace.
-    function goOnFromLeft() {
+    // The last capture taken up again from its next page, loaded at the calm pace; `again`: that
+    // page taken again over its files here, one of which does not read.
+    function goOnFromLeft(again) {
         if (bar.busy || bar.phase === "starting" || bar.phase === "ending" || bar.view === null || bar.bookmark === null || bar.leftOver === null)
             return
-        bar.open("capture-resume", { bookmark: bar.bookmark.id, capture: bar.leftOver.capture }, taken => {
+        bar.open("capture-resume", { bookmark: bar.bookmark.id, capture: bar.leftOver.capture, again: again === true }, taken => {
             if (taken.step === "ended") {
                 bar.over(taken)
                 return
@@ -160,6 +164,7 @@ Rectangle {
             if (taken.problem !== "") {
                 bar.phase = "rest"
                 bar.problem = taken.problem
+                bar.damaged = taken.again === true
                 return
             }
             bar.siteAddress = taken.address
@@ -175,6 +180,7 @@ Rectangle {
         bar.problem = ""
         bar.end = null
         bar.leftOver = null
+        bar.damaged = false
         bar.run = run
         bar.how = how
         bar.pages = pages
@@ -479,8 +485,8 @@ Rectangle {
             objectName: "captureLeft"
             visible: !bar.busy && bar.leftOver !== null
             enabled: bar.view !== null && bar.view.loading !== true
-            text: bar.leftOver !== null ? bar.theme.plain(bar.sioul.textWith("bookmarks-capture-left", "n", String(bar.leftOver.page))) : ""
-            onClicked: bar.goOnFromLeft()
+            text: bar.leftOver !== null ? bar.theme.plain(bar.sioul.textWith(bar.damaged ? "bookmarks-capture-again" : "bookmarks-capture-left", "n", String(bar.leftOver.page))) : ""
+            onClicked: bar.goOnFromLeft(bar.damaged)
         }
         Button {
             objectName: "captureOne"

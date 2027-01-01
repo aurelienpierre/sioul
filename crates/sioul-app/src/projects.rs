@@ -438,14 +438,15 @@ pub(crate) fn remove_line(qt: &QtThread, shared: &Arc<Shared>, uri: &str, shown:
 }
 
 /// A line of the budgets' file changed: label, amount, date; only when it is
-/// still the line the page showed (`shown`: its row, JSON). Returns what went
+/// still the line the page showed (`shown`: its row, JSON). A date emptied
+/// keeps the line's own. Returns what went
 /// wrong, else "".
 pub(crate) fn change_line(qt: &QtThread, shared: &Arc<Shared>, uri: &str, shown: &str, label: &str, amount: f64, date: &str) -> String {
     let Some(root) = load_config().records_root() else { return tr().text("error-no-store", None) };
     let path = root.join(budget::LEDGER);
     let today = sioul_core::zone::now().date();
     let day = match crate::health::day_typed(date, "budget-add-date", tr()) {
-        Ok(day) => day.unwrap_or(today),
+        Ok(day) => day,
         Err(problem) => return problem,
     };
     let result = match budget::SeenLine::from_page(uri, shown) {

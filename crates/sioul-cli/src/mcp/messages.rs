@@ -116,7 +116,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     let card = &t.card;
     let hostile = t.lane == Lane::Hostile;
     // Sioul's window opens it; its text is not given.
-    let locked = card.encrypted();
+    let locked = read::encrypted_at(path, card);
     let place = place_of(s, path, card);
     let flags = maildir::flags_of(path);
     let uri = place.as_ref().map(|p| p.uri.clone()).filter(|u| !u.is_empty()).or_else(|| card.message_id.as_deref().map(links::mail_uri)).unwrap_or_default();
@@ -275,7 +275,7 @@ fn tagged(mime: &str) -> bool {
 /// and its data. A text is given masked, between two marked lines; a file that
 /// is not text is described, its content kept back while the masks hold.
 fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<String>, Value), String> {
-    if t.lane == Lane::Hostile || t.card.encrypted() {
+    if t.lane == Lane::Hostile || read::encrypted_at(path, &t.card) {
         return Err("Its words are kept from agents (hostile mail to a shielded address, or encrypted mail): its attachments too. Sioul's window opens them.".into());
     }
     let listed = reading::read(path).and_then(|r| r.attachments.into_iter().find(|a| a.index == index && !a.is_protection()));

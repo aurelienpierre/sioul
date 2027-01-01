@@ -795,6 +795,15 @@ ColumnLayout {
                         // ×, when there are others; without it, the line is the others' alone.
                         readonly property bool removable: filters.draft.conditions.length > 1
 
+                        // An hour half typed (« 18:3 », « 18: ») is never completed: said, and the one kept shown again.
+                        function hourReads(field) {
+                            if (!/[:hH]\s*\d\s*$|:\s*$/.test(field.text))
+                                return true
+                            filters.sioul.status = filters.sioul.textWith("health-take-unreadable", "time", field.text.trim())
+                            field.kept.giveUp()
+                            return false
+                        }
+
                         function setValue(value, until) {
                             const one = filters.draft.conditions[condition.index]
                             if (one.value === value && (until === undefined || one.until === until))
@@ -895,20 +904,30 @@ ColumnLayout {
                                 }
                             }
                             FormField {
+                                id: hourFrom
+
                                 visible: condition.kind === "time" || condition.kind === "times"
                                 width: 80
                                 given: [condition.modelData.value || ""]
                                 placeholderText: "18:00"
                                 Accessible.name: filters.sioul.text("filter-field-hour")
-                                onEditingFinished: condition.setValue(text.trim())
+                                onEditingFinished: {
+                                    if (condition.hourReads(hourFrom))
+                                        condition.setValue(hourFrom.text.trim())
+                                }
                             }
                             FormField {
+                                id: hourUntil
+
                                 visible: condition.kind === "times"
                                 width: 80
                                 given: [condition.modelData.until || ""]
                                 placeholderText: "06:00"
                                 Accessible.name: filters.sioul.text("filter-field-hour")
-                                onEditingFinished: condition.setValue(filters.draft.conditions[condition.index].value, text.trim())
+                                onEditingFinished: {
+                                    if (condition.hourReads(hourUntil))
+                                        condition.setValue(filters.draft.conditions[condition.index].value, hourUntil.text.trim())
+                                }
                             }
                             // Days of the week: each ticked or not.
                             Repeater {

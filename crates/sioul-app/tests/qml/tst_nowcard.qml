@@ -516,6 +516,19 @@ Item {
             compare(mock.said, [])
             verify(card.wakePopup.opened)
             compare(mock.status, "health-take-unreadable: 25:00")
+            // By keys, half typed or emptied, then Enter: said, never another hour.
+            for (const typed of ["204", ""]) {
+                mock.status = ""
+                field.forceActiveFocus()
+                field.selectAll()
+                keyClick(Qt.Key_Delete)
+                for (const key of typed)
+                    keyClick(key)
+                keyClick(Qt.Key_Return)
+                compare(mock.said, [], typed)
+                verify(card.wakePopup.opened)
+                verify(mock.status !== "", typed)
+            }
             field.text = "08:15"
             mouseClick(named(card.wakePopup.contentItem, "now-wake-set"))
             compare(mock.said, ["change " + JSON.stringify({ date: "", key: "sleep", action: "wake", to: "08:15" })])

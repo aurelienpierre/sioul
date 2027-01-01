@@ -1612,7 +1612,7 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     draft.quote_plain = sioul_core::standing::plain_when_quoted(sioul_core::spam::labels::said_word(&judged.card), sioul_sync::mailbox::folder_of(account, &path).map(|f| f.role), &judged.lane);
     draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.
-    let encrypted = sioul_core::maildir::read_one(&path).and_then(|c| c.headers.first("Content-Type").map(|t| t.trim().to_ascii_lowercase().starts_with("multipart/encrypted"))).unwrap_or(false);
+    let encrypted = read::encrypted_at(&path, &judged.card);
     draft.encrypt = encrypted;
     draft_saved(s, &draft, &judged.card.words_start(), &missing)
 }

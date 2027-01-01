@@ -1989,6 +1989,10 @@ pub fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionVi
             parts.push(tr.text("pgp-signature-bad", None));
         }
     }
+    // Words or files beside the protected block: which part was, said with it.
+    if p.partly {
+        parts.push(tr.text("pgp-partly", None));
+    }
     ProtectionView { encrypted: p.encrypted, line: parts.join(" · "), fine, security_key: waits && !p.key_elsewhere, author: p.signatures.iter().any(|s| s.good && s.author), author_by: "", certificates: Vec::new() }
 }
 

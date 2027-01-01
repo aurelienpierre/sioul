@@ -152,6 +152,13 @@ SafeDialog {
     }
 
     function save() {
+        // Each hour asked reads, or is refused here: the day is written off the window's thread, this
+        // form closed by then.
+        const wrong = [from].concat(form.mode === "times" && form.night ? [bed] : [], form.oneTime ? [] : [to]).find(entry => form.clock(entry) === "")
+        if (wrong) {
+            form.problem = wrong.refusal() || form.sioul.text("dose-time-wrong")
+            return
+        }
         const edit = {
             date: form.mode === "add" ? form.day.date : form.ownDate,
             key: form.item ? form.item.key : "",
@@ -258,6 +265,7 @@ SafeDialog {
 
                 theme: form.theme
                 sioul: form.sioul
+                exact: true
                 inputMethodHints: Qt.ImhTime
                 Accessible.name: form.sioul.text(form.fromWords)
                 onAccepted: form.save()
@@ -274,6 +282,7 @@ SafeDialog {
                 visible: form.mode === "times" && form.night
                 theme: form.theme
                 sioul: form.sioul
+                exact: true
                 inputMethodHints: Qt.ImhTime
                 Accessible.name: form.sioul.text("needs-bed")
             }
@@ -290,6 +299,7 @@ SafeDialog {
                 visible: !form.oneTime
                 theme: form.theme
                 sioul: form.sioul
+                exact: true
                 inputMethodHints: Qt.ImhTime
                 Accessible.name: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
                 onAccepted: form.save()

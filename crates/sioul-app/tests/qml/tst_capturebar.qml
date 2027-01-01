@@ -74,7 +74,7 @@ Item {
             else if (action === "capture-left")
                 answer = JSON.stringify(mock.left)
             else if (action === "capture-resume")
-                answer = mock.captureResume(a.bookmark, a.capture)
+                answer = mock.captureResume(a.bookmark, a.capture, a.again)
             else if (action === "capture-page")
                 answer = mock.capturePage(a.run, a.path, a.shown)
             else if (action === "capture-skip")
@@ -108,8 +108,12 @@ Item {
         // Why it can't be taken up again; and whether no page of it is left.
         property string refusal: ""
         property bool nothingLeft: false
-        function captureResume(bookmark, id) {
-            mock.calls = mock.calls.concat(["resume " + id])
+        // A file of its next page does not read: refused until asked to take it again.
+        property bool harmed: false
+        function captureResume(bookmark, id, again) {
+            mock.calls = mock.calls.concat([(again ? "again " : "resume ") + id])
+            if (mock.harmed && !again)
+                return JSON.stringify({ run: "", problem: "A file of page 3 can't be read.", again: true })
             if (mock.refusal !== "")
                 return JSON.stringify({ run: "", problem: mock.refusal })
             mock.kept = mock.left.page - 1
@@ -371,6 +375,36 @@ Item {
             compare(view.loads, ["https://list.example/?page=3", "https://list.example/?page=4"])
             compare(bar.end.pages, 4)
             verify(!shown("captureLeft"))
+        }
+
+        // A file of its next page does not read: said, and the same button then takes that page
+        // again, in its own words, only once pressed.
+        function test_a_page_that_does_not_read_is_taken_again_when_asked() {
+            mock.walled = 99
+            mock.left = { capture: "20261203-194012", page: 3 }
+            mock.harmed = true
+            try {
+                bar.reset()
+                tryVerify(() => shown("captureLeft"))
+                find("captureLeft").clicked()
+                tryCompare(bar, "damaged", true)
+                compare(find("captureLine").text, "A file of page 3 can't be read.")
+                compare(find("captureLeft").text, "bookmarks-capture-again 3")
+                compare(mock.calls, ["resume 20261203-194012"])
+                // Another bookmark's capture is offered as any.
+                bar.reset()
+                tryVerify(() => shown("captureLeft"))
+                verify(!bar.damaged)
+                find("captureLeft").clicked()
+                tryCompare(bar, "damaged", true)
+                find("captureLeft").clicked()
+                mock.left = {}
+                tryCompare(bar, "phase", "ended")
+                compare(mock.calls.slice(-3), ["again 20261203-194012", "page 3", "page 4"])
+                verify(!bar.damaged)
+            } finally {
+                mock.harmed = false
+            }
         }
 
         // The page shown is the next one already: loaded again, since it may not have loaded.

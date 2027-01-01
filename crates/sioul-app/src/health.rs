@@ -1996,9 +1996,10 @@ pub(crate) fn day_typed(text: &str, field: &str, words: &Translator) -> Result<O
 
 /// Why a medicine's form cannot be written for the hour typed in it, every few days or every few
 /// hours: written as typed, its doses would never come; taken for now, the earlier hour would be lost
-/// in silence. None when it reads, or stays as the form found it (`loaded`).
+/// in silence. None when it reads, or stays as the form found it (`loaded`): one that never reads
+/// (« 25:00 » in the file) is said too once a new first day is asked of it, no dose coming by it.
 fn hour_refused(edit: &MedicineEdit, loaded: Option<&MedicineEdit>, words: &Translator) -> Option<String> {
-    let same = loaded.is_some_and(|l| l.every == edit.every && if edit.every == "days" { l.time == edit.time } else { l.from == edit.from });
+    let same = loaded.is_some_and(|l| l.every == edit.every && if edit.every == "days" { l.time == edit.time && (l.from == edit.from || sioul_core::health::hhmm(&edit.time).is_some()) } else { l.from == edit.from });
     let hour = match edit.every.as_str() {
         "days" if !same && sioul_core::zone::hour_typed(&edit.time).is_none() => edit.time.trim(),
         // Its day, then the hour typed.
@@ -9378,6 +9379,14 @@ mod tests {
         edit.loaded = Some(Box::new(form(serde_json::json!({ "time": "8h", "until": "" }))));
         apply_medicine(&mut health, &id, edit, &HealthState::default(), &now, &english).unwrap();
         assert_eq!(health.medicines[0].name, "Demo B");
+        // A new first day asked of it: written where the hour reads, said where no dose could come by it.
+        for (hour, reads) in [("08:0", true), ("25:00", false)] {
+            health.medicines[0].schedule = Schedule::Days { days: 2, time: hour.into(), from: now.date() };
+            let mut edit = form(serde_json::json!({ "time": hour, "until": "", "from": "2026-10-09" }));
+            edit.loaded = Some(Box::new(form(serde_json::json!({ "time": hour, "until": "" }))));
+            let wrote = apply_medicine(&mut health, &id, edit, &HealthState::default(), &now, &english);
+            assert_eq!(wrote.err(), (!reads).then(|| format!("“{hour}” is not a time of day.")));
+        }
         health = kept;
         // A prescription's two days.
         let prescription = |until: &str, refill: &str| -> PrescriptionEdit { serde_json::from_value(serde_json::json!({ "title": "Demo", "until": until, "last_refill": refill, "medicines": [] })).unwrap() };

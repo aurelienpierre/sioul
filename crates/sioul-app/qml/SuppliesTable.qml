@@ -1318,11 +1318,19 @@ ColumnLayout {
                                                 anchors.fill: parent
                                                 enabled: table.theme.touch === true && !cell.activeFocus
                                                 visible: enabled
-                                                onClicked: mouse => {
+                                                // The caret and the keyboard, where the finger is.
+                                                function take(mouse) {
                                                     const at = cell.positionAt(mouse.x - cell.leftPadding, mouse.y - cell.topPadding)
                                                     cell.forceActiveFocus(Qt.MouseFocusReason)
                                                     cell.cursorPosition = at
                                                     Qt.inputMethod.show()
+                                                }
+                                                onClicked: mouse => take(mouse)
+                                                // The first long press too has its menu: Paste.
+                                                onPressAndHold: mouse => {
+                                                    const at = Qt.point(mouse.x, mouse.y)
+                                                    take(mouse)
+                                                    cell.showMenu(at.x, at.y)
                                                 }
                                             }
                                             // The lot opened today, in one press; any other day is typed beside it.

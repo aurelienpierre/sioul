@@ -58,11 +58,11 @@ pub(crate) fn run(s: &Session, command: PgpCommand) -> Result<(), String> {
             for key in pgp::import(&bytes)? {
                 if key.own {
                     let passphrase = prompt_password(s, &crate::one_line(&key.names.join(", ")))?;
-                    if !pgp::opens(&key.fingerprint, &passphrase) {
+                    if let Err(why) = pgp::opens(&key.fingerprint, &passphrase) {
                         if !had.contains(&key.fingerprint) {
                             let _ = pgp::remove(&key.fingerprint);
                         }
-                        return Err(s.tr.text("pgp-wrong-passphrase", None));
+                        return Err(s.tr.text(why, None));
                     }
                     secret::save_pgp_passphrase(&key.fingerprint, &passphrase).map_err(|e| e.sentence(&s.tr, &key.fingerprint))?;
                 }

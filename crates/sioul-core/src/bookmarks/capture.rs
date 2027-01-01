@@ -444,7 +444,10 @@ pub const NOT_ALL_HERE: &str = "a capture whose pages are not all on this device
 pub const ON_ELSEWHERE: &str = "a capture another device went on with";
 /// Its next page is there in part, not written here as far as is known: taken again once it has waited a day.
 pub const IN_PART: &str = "a capture whose next page is there in part";
-/// A page's file does not read.
+/// Its next page, which its record does not name, has a file here that does not read: where it
+/// stopped is known, and that page is taken again when the person asks ([`Run::take_again`]).
+pub const NEXT_UNREADABLE: &str = "a capture whose next page has a file that does not read";
+/// A file of a page it kept does not read.
 pub const UNREADABLE: &str = "a capture with a page that does not read";
 
 /// Whether a page asked at `asked` is the one answered at `address`: the same host (« www. » or
@@ -537,28 +540,42 @@ pub struct Run {
     /// Where this device notes the page it is writing (`Mark::path`).
     mark: std::path::PathBuf,
     /// The next page's files that are there in part, to write over: by ending, the generation
-    /// read and the content's hash.
-    over: BTreeMap<String, (u64, String)>,
+    /// read and the content's hash; no generation for one that does not read, which the person
+    /// asked to take again.
+    over: Part,
+}
+
+/// A page's files there, by ending: the generation read, none for one that does not read, and the
+/// content's hash, as far as it is known.
+type Part = BTreeMap<String, (Option<u64>, String)>;
+
+/// Whether a gzipped file reads to its end.
+fn reads_gz(door: &dyn Door, path: &str) -> bool {
+    door.read(path).ok().flatten().is_some_and(|opened| gunzip(&opened.bytes).is_some())
 }
 
 /// A page's files by their endings, in the order they are written.
 const ENDS: [&str; 3] = ["html.gz", "mhtml.gz", "md"];
 
 /// The files of page `n` there, by ending, with their generations and their contents' hashes.
-/// Refused when one does not read: nothing is ever written over it.
-fn part_of(door: &dyn Door, folder: &str, n: usize) -> Result<BTreeMap<String, (u64, String)>, Error> {
+/// Refused when one does not read, which nothing is written over unless the person asked (`again`).
+fn part_of(door: &dyn Door, folder: &str, n: usize, again: bool) -> Result<Part, Error> {
     let mut part = BTreeMap::new();
     for end in ENDS {
         let opened = match door.read(&format!("{folder}/{n:03}.{end}")) {
             Ok(Some(opened)) => opened,
             Ok(None) => continue,
-            Err(crate::clients::Error::Damaged(_)) => return Err(Error::Refused(UNREADABLE)),
+            Err(crate::clients::Error::Damaged(_)) if again => {
+                part.insert(end.to_string(), (None, String::new()));
+                continue;
+            }
+            Err(crate::clients::Error::Damaged(_)) => return Err(Error::Refused(NEXT_UNREADABLE)),
             Err(e) => return Err(e.into()),
         };
-        if end.ends_with(".gz") && gunzip(&opened.bytes).is_none() {
-            return Err(Error::Refused(UNREADABLE));
+        if !again && end.ends_with(".gz") && gunzip(&opened.bytes).is_none() {
+            return Err(Error::Refused(NEXT_UNREADABLE));
         }
-        part.insert(end.to_string(), (opened.generation, hash_of(&opened.bytes)));
+        part.insert(end.to_string(), (Some(opened.generation), hash_of(&opened.bytes)));
     }
     Ok(part)
 }
@@ -633,11 +650,18 @@ impl Run {
     /// ended, or when its rest has not come for a day: nothing is removed, its files are written
     /// over once the page is there whole again.
     pub fn resume(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str) -> Result<(Run, Option<String>), Error> {
-        Run::resume_noted(door, bookmark, id, session, device, Mark::path(bookmark, id))
+        Run::resume_noted(door, bookmark, id, session, device, Mark::path(bookmark, id), false)
+    }
+
+    /// [`Run::resume`], the person having asked that the next page be taken again though a file of
+    /// it here does not read (`NEXT_UNREADABLE`): nothing waits, and its files are written over
+    /// once the page is captured again, each still as it was found.
+    pub fn take_again(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str) -> Result<(Run, Option<String>), Error> {
+        Run::resume_noted(door, bookmark, id, session, device, Mark::path(bookmark, id), true)
     }
 
     /// [`Run::resume`], with what this device noted of the capture's pages in `mark`.
-    fn resume_noted(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str, mark: std::path::PathBuf) -> Result<(Run, Option<String>), Error> {
+    fn resume_noted(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str, mark: std::path::PathBuf, again: bool) -> Result<(Run, Option<String>), Error> {
         let Found { folder, mut record } = list(door.as_ref(), bookmark)?.into_iter().find(|f| f.record.id == id).ok_or(Error::NotFound)?;
         if !record.can_go_on(device) {
             return Err(Error::Refused("a capture that is over"));
@@ -660,10 +684,12 @@ impl Run {
             if let Some(page) = unnamed_page(door.as_ref(), &folder, next)? {
                 record.pages.push(page);
             } else {
-                over = part_of(door.as_ref(), &folder, next)?;
+                over = part_of(door.as_ref(), &folder, next, again)?;
                 let part: Files = over.iter().map(|(end, (_, hash))| (end.clone(), hash.clone())).collect();
                 let mut noted = Mark::of(&mark, next);
-                if !noted.wrote(&part) && !noted.waited(&mark, &part, crate::zone::now().timestamp().as_second()) {
+                // Asked again only of what does not read: a part that reads waits as any other.
+                let unread = again && over.iter().any(|(end, (generation, _))| generation.is_none() || (end.ends_with(".gz") && !reads_gz(door.as_ref(), &format!("{folder}/{next:03}.{end}"))));
+                if !unread && !noted.wrote(&part) && !noted.waited(&mark, &part, crate::zone::now().timestamp().as_second()) {
                     return Err(Error::Refused(IN_PART));
                 }
             }
@@ -826,18 +852,28 @@ impl Run {
         let contents: [&[u8]; 3] = [&html, &mht, md.as_bytes()];
         let mut mark = Mark { page: n, ..Mark::default() };
         for (end, bytes) in ENDS.iter().zip(contents) {
-            let there = self.over.get(*end).map(|(_, hash)| hash.clone());
+            let there = self.over.get(*end).map(|(_, hash)| hash.clone()).filter(|hash| !hash.is_empty());
             mark.writing.insert(end.to_string(), std::iter::once(hash_of(bytes)).chain(there).collect());
         }
         mark.save(&self.mark);
         let mut made = Vec::new();
         for (end, bytes) in ENDS.iter().zip(contents) {
             let path = format!("{folder}/{n:03}.{end}");
-            let expect = self.over.get(*end).map_or(Expect::Absent, |(generation, _)| Expect::Generation(*generation));
+            let expect = match self.over.get(*end) {
+                None => Expect::Absent,
+                Some((Some(generation), _)) => Expect::Generation(*generation),
+                // Still one that does not read; come whole since, it is never written over.
+                Some((None, _)) => match self.door.read(&path) {
+                    Err(crate::clients::Error::Damaged(_)) => Expect::Any,
+                    Ok(None) => Expect::Absent,
+                    Ok(Some(_)) => return Err(crate::clients::Error::Changed.into()),
+                    Err(e) => return Err(e.into()),
+                },
+            };
             let written = if *end == "md" { self.door.write(&path, bytes, expect) } else { self.door.write_unversioned(&path, bytes, expect) };
             match written {
                 Ok(generation) => match self.over.get_mut(*end) {
-                    Some(was) => *was = (generation, hash_of(bytes)),
+                    Some(was) => *was = (Some(generation), hash_of(bytes)),
                     None => made.push(path),
                 },
                 // One that can't be written takes away those this call made; one written over stays.
@@ -1266,7 +1302,7 @@ mod tests {
         let ours = door.read(&part).unwrap().unwrap().bytes;
         // Another device has no such mark.
         let phone = desk.with_extension("phone");
-        let on = |device: &str, mark: &std::path::Path| Run::resume_noted(door.clone(), &id, &capture, None, device, mark.to_path_buf());
+        let on = |device: &str, mark: &std::path::Path| Run::resume_noted(door.clone(), &id, &capture, None, device, mark.to_path_buf(), false);
         let record = door.read(&format!("{folder}/capture.toml")).unwrap().unwrap().bytes;
         let old = String::from_utf8(record).unwrap().replace("ended_by = \"running\"", "ended_by = \"closed\"");
         door.write(&format!("{folder}/capture.toml"), old.as_bytes(), Expect::Any).unwrap();
@@ -1297,6 +1333,55 @@ mod tests {
         assert!(mark.waited(&desk, &Files::from([("md".into(), "one".into())]), 1_000_000 + crate::bookmarks::part::WAIT));
         Mark::forget(&desk);
         Mark::forget(&phone);
+    }
+
+    /// A page in part with a file that does not read says so in its own words, each
+    /// time; taken again when the person asks, and only then. A file come whole since is left.
+    #[test]
+    fn a_page_whose_file_does_not_read_is_taken_again_when_asked() {
+        for zipped in [true, false] {
+            let door: Arc<Memory> = Arc::new(Memory::new());
+            let id = web(door.as_ref());
+            let archive = |n: usize| mhtml::make(&address(n), &list_page(n, 5), &[]);
+            let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+            run.page(&archive(0), &address(0)).unwrap();
+            let stopped = run.finish(EndedBy::Stop).unwrap();
+            let (folder, note) = (run.folder.clone(), run.mark.with_extension("again"));
+            let part = format!("{folder}/002.html.gz");
+            let harm = || {
+                let _ = door.remove(&part);
+                door.write(&part, b"cut", Expect::Absent).unwrap();
+                if !zipped {
+                    door.damage(&part);
+                }
+            };
+            harm();
+            let on = |again: bool| Run::resume_noted(door.clone(), &id, &stopped.id, None, "desk", note.clone(), again);
+            for _ in 0..2 {
+                assert_eq!(on(false).err(), Some(Error::Refused(NEXT_UNREADABLE)), "{zipped}");
+                assert_eq!(find(door.as_ref(), &id, "last").unwrap().record, stopped, "nothing written");
+            }
+            // Asked: the next page to load, its file as it was until the page is there.
+            let (mut run, next) = on(true).unwrap();
+            assert_eq!(next.as_deref(), Some(address(1).as_str()));
+            assert!(door.read(&part).map_or(true, |there| there.unwrap().bytes == b"cut"));
+            // Come whole meanwhile: never written over.
+            let theirs = gzip(b"<html><body>theirs</body></html>");
+            door.write(&part, &theirs, Expect::Any).unwrap();
+            assert!(run.page(&archive(1), &address(1)).is_err());
+            assert_eq!(door.read(&part).unwrap().unwrap().bytes, theirs);
+            drop(run);
+            // It reads now: asked or not, another device's part waits.
+            Mark::forget(&note);
+            write_record(door.as_ref(), &folder, &stopped).unwrap();
+            assert_eq!(on(true).err(), Some(Error::Refused(IN_PART)), "{zipped}");
+            harm();
+            let (mut run, _) = on(true).unwrap();
+            assert!(matches!(run.page(&archive(1), &address(1)).unwrap(), Step::Saved { page: 2, .. }));
+            let record = find(door.as_ref(), &id, "last").unwrap().record;
+            assert!(record.pages.len() == 2 && unnamed_page(door.as_ref(), &folder, 2).unwrap().is_some());
+            Mark::forget(&note);
+        }
     }
 
     /// A page one of whose files can't be written leaves none of them: the capture, ended there,

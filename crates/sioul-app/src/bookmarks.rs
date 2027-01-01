@@ -80,7 +80,7 @@ fn answer(action: &str, args: &Value) -> String {
         "folder" => folder(&text("action"), &text("path"), &text("to"), args["with"].as_bool().unwrap_or(false)),
         "capture-start" => start(&text("bookmark"), &text("how"), &text("address")),
         "capture-left" => left(&text("bookmark")),
-        "capture-resume" => resume(&text("bookmark"), &text("capture")),
+        "capture-resume" => resume(&text("bookmark"), &text("capture"), args["again"] == true),
         "capture-page" => page_saved(&text("run"), &text("path"), &text("shown")),
         "capture-skip" => skipped(&text("run")),
         "capture-go-on" => go_on(&text("run")),
@@ -102,6 +102,7 @@ fn words(e: &Error) -> String {
         Error::Refused(capture::NOT_ALL_HERE) => return tr().text("bookmarks-capture-not-all-here", None),
         Error::Refused(capture::ON_ELSEWHERE) => return tr().text("bookmarks-capture-on-elsewhere", None),
         Error::Refused(capture::IN_PART) => return tr().text("bookmarks-capture-in-part", None),
+        Error::Refused(capture::NEXT_UNREADABLE) => return tr().text("bookmarks-capture-next-unreadable", None),
         Error::Refused(capture::UNREADABLE) => return tr().text("bookmarks-capture-unreadable", None),
         _ => {}
     }
@@ -716,7 +717,10 @@ pub(crate) fn left(bookmark: &str) -> String {
 
 /// A capture taken up again where it stopped (`capture::Run::resume`). JSON {run, problem, how,
 /// pages, next, address: its first page's}, or its end as `page_saved` says it when no page is left.
-pub(crate) fn resume(bookmark: &str, id: &str) -> String {
+///
+/// Refused because a file of its next page does not read, it says so (`again`): the bar then offers
+/// to take that page again, which the person alone asks (`again` here).
+pub(crate) fn resume(bookmark: &str, id: &str, again: bool) -> String {
     empty_held();
     let key = format!("{bookmark}/{id}");
     let outcome = door().and_then(|door| {
@@ -725,7 +729,8 @@ pub(crate) fn resume(bookmark: &str, id: &str) -> String {
             return Err(Error::Refused("a capture under way"));
         }
         let session = capture::session_of(&sioul_core::sites::sites(&load_config()), &first);
-        capture::Run::resume(door, bookmark, id, session, &crate::supplies::device()).map(|(run, next)| (run, next, first))
+        let take = if again { capture::Run::take_again } else { capture::Run::resume };
+        take(door, bookmark, id, session, &crate::supplies::device()).map(|(run, next)| (run, next, first))
     });
     match outcome {
         Ok((run, None, _)) => json(&ended(run.record())),
@@ -735,7 +740,7 @@ pub(crate) fn resume(bookmark: &str, id: &str) -> String {
             RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(key.clone(), run);
             json(&json!({ "run": key, "problem": "", "how": how, "pages": pages, "next": next, "address": first }))
         }
-        Err(e) => json(&json!({ "run": "", "problem": words(&e) })),
+        Err(e) => json(&json!({ "run": "", "problem": words(&e), "again": matches!(e, Error::Refused(capture::NEXT_UNREADABLE)) })),
     }
 }
 

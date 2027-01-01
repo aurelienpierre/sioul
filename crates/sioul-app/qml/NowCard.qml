@@ -583,7 +583,7 @@ Popup {
 
         function keep() {
             if (wakeField.clock === "") {
-                wakeField.refuse()
+                card.sioul.status = wakeField.refusal() || card.sioul.text("dose-time-wrong")
                 return
             }
             card.said(card.sioul.changeNeed(JSON.stringify({ date: "", key: "sleep", action: "wake", to: wakeField.clock })))
@@ -604,6 +604,7 @@ Popup {
                 objectName: "now-wake-field"
                 theme: card.theme
                 sioul: card.sioul
+                exact: true
                 Accessible.name: card.theme.plain(card.wakeMenu)
                 onAccepted: wakePopup.keep()
             }

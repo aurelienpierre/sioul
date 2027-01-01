@@ -137,6 +137,32 @@ Item {
             compare(last().edit.loaded.from, "2026-10-03T08:00:00")
         }
 
+        // Its first hour emptied: said, and nothing sent; « 9:30 » is sent whole.
+        function test_a_first_time_emptied_is_asked() {
+            const start = new Date(2026, 9, 3, 8, 0, 0)
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            const field = findChild(medicine.contentItem, "medicineHourFrom")
+            field.forceActiveFocus()
+            field.selectAll()
+            keyClick(Qt.Key_Delete)
+            medicine.save()
+            compare(mock.asked, [])
+            compare(medicine.problem, "dose-time-wrong")
+            verify(medicine.opened || medicine.visible)
+            for (const key of "9:30")
+                keyClick(key)
+            medicine.save()
+            compare(last().edit.from, Qt.formatDate(new Date(), "yyyy-MM-dd") + "T09:30")
+            compare(last().edit.typed, true)
+            // Every few days: the hidden first hour asks nothing.
+            mock.asked = []
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            field.clear()
+            schedule(1)
+            medicine.save()
+            compare(mock.asked.length, 1)
+        }
+
         // The hour taken out and the same one written again at once, as a phone's keyboard does by
         // itself: nothing typed, the start as it came.
         function test_a_first_time_written_again_by_the_keyboard_is_not_typed() {

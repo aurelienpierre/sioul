@@ -336,7 +336,7 @@ pub fn start_of(raw: &[u8]) -> Start {
     let Some(message) = MessageParser::default().parse(raw) else { return Start::Nothing };
     let typed = |kind: &str, sub: &str| message.content_type().is_some_and(|t| t.ctype().eq_ignore_ascii_case(kind) && t.subtype().is_some_and(|s| s.eq_ignore_ascii_case(sub)));
     let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
-    if typed("multipart", "encrypted") || typed("application", "pkcs7-mime") || typed("application", "x-pkcs7-mime") || text.contains("-----BEGIN PGP MESSAGE-----") {
+    if typed("multipart", "encrypted") || typed("application", "pkcs7-mime") || typed("application", "x-pkcs7-mime") || crate::pgp::holds_encrypted(raw) {
         return Start::Encrypted;
     }
     // Its own words: those before any quote, or, in a reply written under what it

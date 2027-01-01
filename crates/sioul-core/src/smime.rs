@@ -586,9 +586,10 @@ pub fn inside(raw: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// A message as everything that reads its words takes it: its text out of its signature when
-/// it is inside ([`inside`]), else as it came.
+/// it is inside ([`inside`]), or out of an OpenPGP armor that encrypts nothing
+/// ([`crate::pgp::unsealed`]), else as it came.
 pub fn plain(raw: &[u8]) -> std::borrow::Cow<'_, [u8]> {
-    inside(raw).map_or(std::borrow::Cow::Borrowed(raw), std::borrow::Cow::Owned)
+    inside(raw).or_else(|| crate::pgp::unsealed(raw)).map_or(std::borrow::Cow::Borrowed(raw), std::borrow::Cow::Owned)
 }
 
 /// The message's own headers, then what was inside with its content's headers alone: a sender
