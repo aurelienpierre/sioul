@@ -180,9 +180,12 @@ Item {
 
     // The service's period, once both dates are days or none: the core takes one readable day
     // alone for both ends, and a date half typed over is no day.
-    function sendPeriod(to): void {
-        if (serviceFrom.settled() && serviceTo.settled())
-            editor.send({ period_from: serviceFrom.date, period_to: to })
+    // The period of one day emptied at either end is none: the day of issue again.
+    function sendPeriod(from, to): void {
+        if (!serviceFrom.settled() || !serviceTo.settled())
+            return
+        const none = (from === "" || to === "") && editor.view !== null && editor.view.period_from === editor.view.period_to
+        editor.send(none ? { period_from: "", period_to: "" } : { period_from: from, period_to: to })
     }
 
     // What was typed and not sent yet, sent with `change` (a choice, a line
@@ -693,12 +696,12 @@ Item {
                     width: 170
                     given: [editor.view ? editor.view.period_from : ""]
                     // The other date as the typing began: a day passed through on the way ("08"
-                    // before "03") never moves it.
+                    // before "03") never moves it. The last day's has the same.
                     property string other: ""
                     onTypedChanged: serviceFrom.other = serviceTo.date
                     onEdited: {
                         const to = serviceFrom.typed ? serviceFrom.other : serviceTo.date
-                        editor.sendPeriod(to < serviceFrom.date ? serviceFrom.date : to)
+                        editor.sendPeriod(serviceFrom.date, to < serviceFrom.date ? serviceFrom.date : to)
                     }
                 }
                 Label {
@@ -715,7 +718,9 @@ Item {
                     sioul: editor.sioul
                     width: 170
                     given: [editor.view ? editor.view.period_to : ""]
-                    onEdited: editor.sendPeriod(serviceTo.date)
+                    property string other: ""
+                    onTypedChanged: serviceTo.other = serviceFrom.date
+                    onEdited: editor.sendPeriod(serviceTo.typed ? serviceTo.other : serviceFrom.date, serviceTo.date)
                 }
             }
             Label {

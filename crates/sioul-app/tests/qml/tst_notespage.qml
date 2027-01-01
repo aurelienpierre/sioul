@@ -560,6 +560,10 @@ Item {
             typing()
             mock.saveProblem = "no room"
             verify(!named(page, "noteStuck").visible)
+            // A memo just recorded waits for the note's words, refused.
+            page.pending = "Projects/Other.md"
+            mock.notesChanged()
+            compare(page.pending, "Projects/Other.md")
             page.back()
             const leave = named(page, "noteLeaveUnsaved")
             verify(leave.visible)
@@ -568,6 +572,8 @@ Item {
             compare(page.path, "")
             verify(!page.dirty && !page.editing)
             compare(mock.acts, [])
+            mock.notesChanged()
+            compare(page.path, "", "nothing opens by itself later")
         }
         // Sent to the trash or removed with its folder: what was typed goes with it, for the Undo.
         function test_what_is_typed_goes_to_the_trash_with_its_note() {
