@@ -620,8 +620,8 @@ msgstr "**Un médicament pris toutes les quelques heures dont vous changez l’i
 
 #. item
 #: docs/guide/status.md:133
-msgid "**A dose marked by mistake, or late**: for a medicine every few hours, a mark taken back after the next reminder never brings the dose after it too soon, and an older dose you mark late never has the next one reminded twice ([Health](health.md)). Tried with stand-ins only."
-msgstr "**Une prise marquée par erreur, ou en retard** : pour un médicament pris toutes les quelques heures, une marque retirée après le rappel suivant ne fait jamais venir trop tôt la prise d’après, et une prise plus ancienne marquée en retard ne fait jamais rappeler la suivante deux fois ([Santé](health.md)). Essayé avec des doublures seulement."
+msgid "**A dose marked by mistake, or late**: for a medicine every few hours, a mark taken back after the next reminder never brings the dose after it too soon, and an older dose you mark late, or whose time you correct, never moves the next one you were reminded of: that one is reminded again once its hours have passed ([Health](health.md)). Tried with stand-ins only."
+msgstr "**Une prise marquée par erreur, ou en retard** : pour un médicament pris toutes les quelques heures, une marque retirée après le rappel suivant ne fait jamais venir trop tôt la prise d’après, et une prise plus ancienne marquée en retard, ou dont vous corrigez l’heure, ne déplace jamais la suivante déjà rappelée : celle-là vous est rappelée de nouveau une fois ses heures passées ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:134

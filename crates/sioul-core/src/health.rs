@@ -1925,12 +1925,12 @@ impl HealthState {
         self.rang(id, due) || (self.not_taken.contains_key(&key) && !self.taken.contains_key(&key))
     }
 
-    /// Whether a dose of the medicine `id` later than a take at `taken` was met (`met`), of those
-    /// `step` seconds apart that the take's move led to, at `after`: they stay as they are, whatever
-    /// time the take is corrected to.
-    pub fn met_from(&self, id: &str, taken: i64, after: i64, step: i64) -> bool {
+    /// Whether a dose of the medicine `id` later than a take at `taken`, from the one its move led
+    /// to, at `after`, was reminded, maybe, or said not taken, under whichever interval, marked since or
+    /// not: the doses stay as they are, whatever time the take is corrected to.
+    pub fn met_from(&self, id: &str, taken: i64, after: i64) -> bool {
         let due = |key: &String| key.rsplit_once('@').filter(|(medicine, _)| *medicine == id).and_then(|(_, due)| due.parse::<i64>().ok());
-        self.reminded.keys().chain(self.unshown.keys()).chain(self.not_taken.keys()).filter_map(due).any(|due| due > taken && due >= after && (due - after) % step == 0 && self.met(id, due))
+        self.reminded.keys().chain(self.unshown.keys()).chain(self.not_taken.keys()).filter_map(due).any(|due| due > taken && due >= after)
     }
 
     /// Whether the dose of the medicine `id` due at `due` is marked taken, or said not taken.
@@ -1971,6 +1971,23 @@ impl HealthState {
             && backs.changed(id).is_none_or(|at| at + step < from)
     }
 
+    /// Where the medicine `id` starts (`led_to`), its last take marked where the interval of now was
+    /// not read yet included: a later dose had been reminded there, which that mark left where it was
+    /// (`Health::take`), and which the schedule of now does not hold. The last dose reminded since
+    /// and not answered stays; none, the doses come no sooner than the interval of now after that take.
+    fn stands(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks) -> (i64, Option<(String, [i64; 2])>) {
+        let (start, held) = self.led_to(id, step, from, backs);
+        let mine = |key: &String| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id);
+        let last = self.taken.iter().filter(|(key, _)| mine(key)).max_by_key(|(_, at)| **at);
+        let Some((key, at, stays)) = last.and_then(|(key, at)| self.moved.get(key).filter(|[before, after]| before == after).map(|[stays, _]| (key, *at, *stays))) else { return (start, held) };
+        if step <= 0 || stays <= start || (stays - start) % step == 0 || start > at || backs.changed(id).is_none() || backs.of(id).any(|[_, after, _]| after == stays) || self.typed(id, step, from, backs) {
+            return (start, held);
+        }
+        let told = self.reminded.keys().chain(self.unshown.keys()).filter(|key| mine(key)).filter_map(|key| key.rsplit_once('@')?.1.parse::<i64>().ok()).filter(|due| *due >= stays && self.rang(id, *due)).max();
+        let end = told.unwrap_or(at + step);
+        (end, Some((key.clone(), [start, end])))
+    }
+
     /// Where the medicine `id`, its doses `step` seconds apart, starts by every move and every
     /// take back known, from the start `from` its file has (`Health::mend_shifts`); and, when a
     /// dose marked without a move is what holds it there, the move to keep with that mark.
@@ -1978,7 +1995,7 @@ impl HealthState {
     /// Two devices can each have said a start that the other's word leads away from: the moves and
     /// the restores then go round. The latest of those words is where it stands, wherever the
     /// round was entered, however many times this is asked.
-    fn stands(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks) -> (i64, Option<(String, [i64; 2])>) {
+    fn led_to(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks) -> (i64, Option<(String, [i64; 2])>) {
         if self.typed(id, step, from, backs) {
             return (from, None);
         }
@@ -2041,9 +2058,10 @@ impl HealthState {
         if let Some(floor) = floor.filter(|floor| *floor > stands) {
             stands = led(floor).max(floor);
         }
-        // A start after that take, that the last change of interval found due: a dose left open.
+        // A start after that take, reminded and not answered, or that the last change of interval
+        // found due: a dose left open.
         let changed = backs.changed(id);
-        let holds = |at: i64| stands > at && changed.is_some_and(|change| stands < change || (stands == change && self.rang(id, stands)));
+        let holds = |at: i64| stands > at && (self.rang(id, stands) || changed.is_some_and(|change| stands < change));
         // Nor sooner than the interval after a dose taken since at its very time, which moved
         // nothing, on a device whose schedule was not this one; or whose move went with a take
         // back that another device wrote before it read this take.
@@ -2102,7 +2120,7 @@ impl HealthState {
         // or the mark's time was corrected. Only the last take has its interval, never sooner; and
         // not once a dose after it was reminded or answered, which stays (`Health::open_after`).
         let last = || self.taken.iter().filter(|(key, _)| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id)).all(|(_, at)| at <= taken);
-        let again = !due_then && if changed == Some(after) { taken + step > after && !self.rang(id, after) && !self.taken.contains_key(&format!("{id}@{after}")) } else if whole_hours(*taken, after) { changed.is_some() && (after - taken - step).abs() > 60 } else { after - taken + 60 < step && last() && !self.met_from(id, *taken, after, step) };
+        let again = !due_then && if changed == Some(after) { taken + step > after && !self.rang(id, after) && !self.taken.contains_key(&format!("{id}@{after}")) } else { !self.met_from(id, *taken, after) && if whole_hours(*taken, after) { changed.is_some() && (after - taken - step).abs() > 60 } else { after - taken + 60 < step && last() } };
         let other = (after - taken - step).abs() > 60 && (due - before) % step != 0;
         let from = if before < due && (again || other) { due } else { before };
         // Only the last take's next dose can be due now since the change.
@@ -2183,7 +2201,7 @@ impl HealthState {
             without.moved.remove(key);
             let schedule = Schedule::Hours { hours: u32::try_from(step / HOUR).ok()?, from: began };
             let start = schedule.next_with(u32::try_from(new_step / HOUR).ok()?, now, &without.rhythm_from(id, began, step, changed))?;
-            (start < after && start != new).then(|| {
+            (start < after.max(new) && start != new).then(|| {
                 without.start_set(id, (began, start), (step, new_step), false, changed, now);
                 (key.clone(), start, without.moved)
             })
@@ -2245,6 +2263,17 @@ impl HealthState {
             return back;
         };
         let mut leads: Vec<i64> = moved.into_iter().flatten().chain([from]).filter(|after| *after != open).collect();
+        // An earlier dose said taken late, still marked, whose move ends within an interval after the
+        // dose left open, which was reminded: it ends at that dose, never reminded twice. Its repeats
+        // wait for the interval after that take.
+        if self.rang(id, open) {
+            for (key, ends) in &mut self.moved {
+                if self.taken.get(key).is_some_and(|at| *at < open) && key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id) && ends[0] != ends[1] && ends[1] > open && ends[1] < open + step {
+                    leads.push(ends[1]);
+                    ends[1] = open;
+                }
+            }
+        }
         leads.sort_unstable();
         leads.dedup();
         Some(Back { start: open, leads, stays: true })

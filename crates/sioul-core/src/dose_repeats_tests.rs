@@ -322,3 +322,59 @@ fn a_dose_is_not_repeated_before_the_interval_after_an_earlier_one_taken_late() 
     assert_eq!(look(&state, DUE + 20 * MIN), Decision::Wait(DUE + 3600));
     assert_eq!(look(&state, DUE + 61 * MIN), Decision::Repeat);
 }
+
+/// The same, that take more than twelve hours late: the dose is reminded again once it may be taken,
+/// and twelve hours from there; once, where its medicine is never reminded again.
+#[test]
+fn a_dose_that_waits_for_its_interval_is_reminded_when_it_may_be_taken() {
+    use crate::medicine_extras::Edit;
+    for (hours, late) in [(24_i64, 13_i64), (48, 20), (8, 4)] {
+        for repeat in [15_u32, 0] {
+            let mut lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
+            lumiel.schedule = crate::health::Schedule::Hours { hours: hours as u32, from: DUE - hours * 3600 };
+            let mut extras = Extras::default();
+            extras.apply(&lumiel, &Edit { repeat: Some(Some(repeat)), ..Edit::default() }, &[]).unwrap();
+            let health = Health { medicines: vec![lumiel], extras: crate::dosemeals::Beside(extras), ..Health::default() };
+            let key = format!("lumiel@{DUE}");
+            let mut state = HealthState::default();
+            state.reminded.insert(key.clone(), DUE);
+            state.taken.insert(format!("lumiel@{}", DUE - hours * 3600), DUE + (late - hours) * 3600);
+            let may = DUE + late * 3600;
+            let at = |now: i64| jiff::Timestamp::from_second(now).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let look = |memory: &Repeats, now: i64| of_key(&key, &health, &state, &DoseRecords::default(), None, memory, &at(now)).unwrap();
+            let none = Repeats::default();
+            let what = format!("every {hours} hours, {late} late, again every {repeat}");
+            for now in [DUE + 10 * MIN, DUE + late * 1800, may - 1] {
+                let look = look(&none, now);
+                assert_eq!(look.decision, Decision::Wait(may), "{what}");
+                assert_eq!(listed_at(look.decision, look.first, look.every, look.from, now), Some(may), "{what}: a phone's alarm");
+            }
+            for now in [may, may + 40 * MIN] {
+                let look = look(&none, now);
+                assert_eq!(look.decision, Decision::Repeat, "{what}");
+                let listed = listed_at(look.decision, look.first, look.every, look.from, now).unwrap();
+                assert!(listed >= may && listed <= now && now - listed < 30 * MIN, "{what}: a phone arms none past by more");
+            }
+            let tried = Repeats { last: BTreeMap::from([(key.clone(), may)]) };
+            assert_eq!(look(&tried, may + MIN).decision, if repeat == 0 { Decision::Over(Stop::Off) } else { Decision::Wait(may + 15 * MIN) }, "{what}");
+            if hours - late < 12 {
+                assert_eq!(look(&none, DUE + hours * 3600).decision, Decision::Over(Stop::NextDose), "{what}");
+            } else {
+                assert_eq!(look(&none, may + CEILING).decision, Decision::Over(Stop::Ceiling), "{what}");
+            }
+        }
+    }
+    // On time, or a few seconds after its reminder: never reminded again stays so.
+    let mut lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
+    lumiel.schedule = crate::health::Schedule::Hours { hours: 8, from: DUE - 8 * 3600 };
+    let mut extras = Extras::default();
+    extras.apply(&lumiel, &Edit { repeat: Some(Some(0)), ..Edit::default() }, &[]).unwrap();
+    let health = Health { medicines: vec![lumiel], extras: crate::dosemeals::Beside(extras), ..Health::default() };
+    for seconds in [0, 30] {
+        let mut state = HealthState::default();
+        state.reminded.insert(format!("lumiel@{DUE}"), DUE);
+        state.taken.insert(format!("lumiel@{}", DUE - 8 * 3600), DUE - 8 * 3600 + seconds);
+        let now = jiff::Timestamp::from_second(DUE + 20 * MIN).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+        assert_eq!(of_key(&format!("lumiel@{DUE}"), &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap().decision, Decision::Over(Stop::Off));
+    }
+}

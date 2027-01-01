@@ -65,7 +65,7 @@ pub enum Stop {
     /// The next dose of the same medicine fell due: that one is reminded, as
     /// a first; this one's notice is taken away once it is (`next_told`).
     NextDose,
-    /// Twelve hours after it fell due.
+    /// Twelve hours after it fell due, or after it may be taken (`Look::from`).
     Ceiling,
     /// Its medicine is never reminded again (`repeat` 0).
     Off,
@@ -161,7 +161,8 @@ pub fn again_at(decision: Decision, first: Option<i64>, every: u32, now: i64, mo
 /// Android delivers late is then kept as it is (`DoseAlarms.Plan`: same key, same time), where a
 /// list at the following repeat would move it on at every hand, so that it might never ring; with
 /// no alarm armed, it is armed for that past time and rings at once. Its answer notes the repeat
-/// tried (`Repeats::note`), and the next hand lists the one after.
+/// tried (`Repeats::note`), and the next hand lists the one after. One never reminded again but for
+/// the time it may be taken (`look`) is listed by the half hour from there, as a repeat would be.
 pub fn listed_at(decision: Decision, first: Option<i64>, every: u32, due: i64, now: i64) -> Option<i64> {
     match (decision, first, every) {
         (Decision::Over(_), _, _) => None,
@@ -169,6 +170,7 @@ pub fn listed_at(decision: Decision, first: Option<i64>, every: u32, due: i64, n
             let step = i64::from(every) * 60;
             Some((first + (now - first).div_euclid(step) * step).max(due))
         }
+        (Decision::Repeat, _, 0) => Some(due + (now - due).max(0).div_euclid(1800) * 1800),
         _ => Some(again_at(decision, first, every, now, i64::MAX / 2)).filter(|at| *at > now),
     }
 }
@@ -192,6 +194,9 @@ pub struct Look {
     pub first: Option<i64>,
     /// Its medicine's minutes between two reminders.
     pub every: u32,
+    /// When its repeats begin, and the twelve hours they last: when it falls due; or, for a medicine
+    /// taken every few hours whose last take was said after this reminder, when it may be taken.
+    pub from: i64,
     pub decision: Decision,
 }
 
@@ -201,12 +206,21 @@ fn look(dose: Dose, all: &[Dose], state: &HealthState, records: &DoseRecords, re
     let answered = !matches!(crate::doses::answered(&dose.key, state, records), Answered::Open);
     let first = first_shown(&dose.key, state, reminders);
     let every = health.extras.repeat_of(&dose.medicine);
-    let decision = decide(first, every, memory.last(&dose.key), due, next_due, answered, true, now);
-    // An earlier dose taken late, for a medicine taken every few hours: no sooner than its interval.
+    let last_here = memory.last(&dose.key);
+    // An earlier dose taken late, for a medicine taken every few hours: no sooner than its interval,
+    // and the twelve hours count from there, or they would end before the dose may be taken.
     let last = state.taken.iter().filter(|(key, at)| **at <= now && key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == dose.medicine)).map(|(_, at)| *at).max();
-    let allowed = last.zip(health.step_of(&dose.key)).map(|(at, step)| at + step).filter(|at| *at > now);
-    let decision = held(decision, allowed);
-    Look { dose, first, every, decision }
+    let allowed = last.zip(health.step_of(&dose.key)).map(|(at, step)| at + step).filter(|at| first.is_some_and(|first| *at > first));
+    let from = allowed.map_or(due, |at| at.max(due));
+    let decision = match allowed.zip(first) {
+        // Never reminded again: its first reminder came before it may be taken, to the minute; once then.
+        Some((at, first)) if every == 0 && at > first + 60 => match decide(Some(first), 1, 0, from, next_due, answered, true, now) {
+            Decision::Repeat if last_here >= from => Decision::Over(Stop::Off),
+            other => other,
+        },
+        _ => decide(first, every, last_here, from, next_due, answered, true, now),
+    };
+    Look { dose, first, every, from, decision }
 }
 
 fn around(health: &Health, now: &Zoned) -> Vec<Dose> {

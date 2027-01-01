@@ -399,8 +399,8 @@ msgstr "**Il dit ce qu’il est** : « 08:00 · Rappelé à 08:00, pas encor
 
 #. item
 #: docs/guide/health.md:135
-msgid "**It stops** when you mark the dose **Taken** or say **Not taken**, on any device; when the next dose of the same medicine falls due; or twelve hours after the dose's time. To say **Not taken**, tap the notification: the dose's question has it."
-msgstr "**Il s’arrête** quand vous marquez le médicament **Pris** ou dites **Pas pris**, sur n’importe quel appareil ; quand la prise suivante du même médicament arrive à son heure ; ou douze heures après l’heure de la prise. Pour dire **Pas pris**, touchez la notification : la question du médicament le propose."
+msgid "**It stops** when you mark the dose **Taken** or say **Not taken**, on any device; when the next dose of the same medicine falls due; or twelve hours after the dose's time. When you say late that you took an earlier dose of a medicine taken every few hours, the next dose, already reminded, waits until its hours have passed: Sioul reminds you of it again then, even with **Never** or **Only once**. To say **Not taken**, tap the notification: the dose's question has it."
+msgstr "**Il s’arrête** quand vous marquez le médicament **Pris** ou dites **Pas pris**, sur n’importe quel appareil ; quand la prise suivante du même médicament arrive à son heure ; ou douze heures après l’heure de la prise. Quand vous dites en retard que vous avez pris une prise précédente d’un médicament pris toutes les quelques heures, la prise suivante, déjà rappelée, attend que ses heures soient passées : Sioul vous la rappelle alors, même avec **Jamais** ou **Une seule fois**. Pour dire **Pas pris**, touchez la notification : la question du médicament le propose."
 
 #. item
 #: docs/guide/health.md:136

@@ -3235,7 +3235,7 @@ pub(crate) fn alarms_coming() -> Option<String> {
         if !state.reminded_now(&look.dose.key) || matches!(look.decision, sioul_core::dose_repeats::Decision::Over(_)) {
             continue;
         }
-        if let Some(at) = sioul_core::dose_repeats::listed_at(look.decision, look.first, look.every, look.dose.at.timestamp().as_second(), stamp) {
+        if let Some(at) = sioul_core::dose_repeats::listed_at(look.decision, look.first, look.every, look.from, stamp) {
             rows.push(serde_json::json!({ "key": look.dose.key, "at": at * 1000, "title": named(&look.dose), "repeat": true }));
         }
     }
@@ -3419,9 +3419,10 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     let state = record();
     let start = now.checked_sub(Span::new().hours(MISSED_HOURS)).unwrap_or_else(|_| now.clone());
     let end = now.checked_add(Span::new().hours(ALARMS_AHEAD_HOURS)).unwrap_or_else(|_| now.clone());
-    // One reminded late (held by sleep until near the Porch's twelve hours) is looked for further
-    // back: only past those hours, not gone, its notice stays.
-    let further = start.checked_sub(Span::new().hours(MISSED_HOURS)).unwrap_or_else(|_| start.clone());
+    // One reminded late (held by sleep until near the Porch's twelve hours), or whose repeats wait for
+    // the interval after an earlier take, is looked for further back, as far as the repeats are
+    // (`dose_repeats::of_key`): only past those hours, not gone, its notice stays.
+    let further = start.checked_sub(Span::new().hours(36)).unwrap_or_else(|_| start.clone());
     let late = reminded_already(&state, key);
     // The medicine taken out, or its doses moved: this one is no more, nor its reminder.
     let Some(dose) = health.doses(if late { &further } else { &start }, &end).into_iter().find(|d| d.key == key) else {
@@ -3583,7 +3584,7 @@ fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &He
             crate::alarms::schedule(hours);
             quiet(0)
         }
-        Decision::Over(Stop::Off) => quiet(if stamp < due + SHOWN_WATCH { stamp + SHOWN_EVERY } else { 0 }),
+        Decision::Over(Stop::Off) => quiet(if stamp < look.from + SHOWN_WATCH { stamp + SHOWN_EVERY } else { 0 }),
         Decision::Over(_) => quiet(0),
         // Held until waking or a pause's end: asked again then, not before.
         Decision::Wait(at) if until.is_some_and(|until| at >= until) => quiet(at.max(stamp + 60)),
@@ -3616,7 +3617,7 @@ fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &He
             }
             // Its first reminder shown on this phone; none (reminded elsewhere while sleep held it here): now.
             let shown_here = told.as_ref().and_then(|told| told.dose.get(key)?.get(&this_device())).map(|tried| tried.shown).filter(|shown| *shown > 0).unwrap_or(stamp);
-            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken, "ends": sioul_core::dose_repeats::notice_ends(due, shown_here) * 1000 }).to_string()
+            serde_json::json!({ "show": true, "repeat": true, "title": title, "body": body, "again_at": again * 1000, "taken": taken, "ends": sioul_core::dose_repeats::notice_ends(due, shown_here.max(look.from)) * 1000 }).to_string()
         }
     }
 }
@@ -5081,8 +5082,12 @@ fn pace(hours: &crate::hours::Hours) {
     // does not read says nothing here: its last read may hold an interval changed since elsewhere,
     // and two devices would write the same moves against each other.
     let (Ok(health), Ok(mut state)) = (Health::read(&Health::default_path()), HealthState::read(&HealthState::default_path())) else { return };
-    let (backs, was) = (backs(), state.moved.clone());
+    let (mut backs, was) = (backs(), state.moved.clone());
     let now = Timestamp::now().as_second();
+    // Two words of one dose that lead to each other, one from each of two devices: the later alone.
+    if backs.settle() {
+        let _ = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.settle());
+    }
     let ends = state.paced(&health, &backs, now);
     if state.moved == was {
         return;
@@ -5137,7 +5142,7 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
     };
     let step = load_known().and_then(|(health, _)| health.step_of(key));
     let again: Option<([i64; 2], Option<i64>)> = match (later, step, state.moved.get(key).copied()) {
-        (true, Some(step), Some([before, after])) if before != after && at + step != after && !key.rsplit_once('@').is_some_and(|(id, _)| state.met_from(id, at, after, step)) => {
+        (true, Some(step), Some([before, after])) if before != after && at + step != after && !key.rsplit_once('@').is_some_and(|(id, _)| state.met_from(id, at, after)) => {
             let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
             let _ = change_health(hours, |health| {
                 // Mended only from a record that reads, as `load_known` mends (the A4 check, #11).
@@ -8355,6 +8360,8 @@ mod tests {
         // unanswered away then, a tap never (`DoseAlarms.lasts`).
         let shown = source.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert_eq!((shown.matches("\"ends\": ").count(), shown.matches("\"ends\": sioul_core::dose_repeats::notice_ends(due, ").count()), (2, 2));
+        // A repeat that waited for the interval after an earlier take counts from there, and is listed there.
+        assert!(shown.contains("notice_ends(due, shown_here.max(look.from))") && shown.contains("listed_at(look.decision, look.first, look.every, look.from, stamp)"));
     }
 
     /// The keys a hand gives Android now (`alarms_coming`), with their tags.

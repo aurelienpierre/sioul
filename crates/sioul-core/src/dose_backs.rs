@@ -92,6 +92,22 @@ impl DoseBacks {
         }
     }
 
+    /// Two words of one dose that lead to each other, as two devices leave them that each took the
+    /// same mark back before they read each other: the later alone is kept, which is where the start
+    /// stands (`HealthState::stands`); an older Sioul would go to and fro. Returns whether one went.
+    pub fn settle(&mut self) -> bool {
+        let passed: Vec<String> = self
+            .back
+            .iter()
+            .filter(|(name, [before, after, at])| before != after && name.rsplit_once('~').and_then(|(key, _)| self.back.get(&format!("{key}~{before}"))).is_some_and(|[to, from, later]| (to, from) == (after, before) && (later, to) > (at, before)))
+            .map(|(name, _)| name.clone())
+            .collect();
+        for name in &passed {
+            self.back.remove(name);
+        }
+        !passed.is_empty()
+    }
+
     /// What a mark of the dose `key` taken back leaves (`HealthState::take_back`), said at `at`. A
     /// dose left open, where the doses stay (`Back::stays`): nothing put back before leads away from
     /// it, nor a move of that mark that another device wrote meanwhile. That is said as a move from
