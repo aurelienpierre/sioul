@@ -139,7 +139,7 @@ pub fn gather(project: &Project, helper: &str, from: &Sources, tr: &Translator) 
     let tasks: Vec<&Task> = loaded.tasks.iter().filter(|t| (t.projects.iter().any(|p| p == &project.id) || is_tied(&links::task_uri(&t.uid))) && allowed(&links::task_uri(&t.uid))).collect();
     let letters: Vec<&Letter> = from.letters.iter().filter(|l| (l.project.trim() == project.id || is_tied(&links::letter_uri(&l.id)) || tasks.iter().any(|t| l.task == t.uid)) && allowed(&links::letter_uri(&l.id)) && !is_page(l)).collect();
     let contracts: Vec<&Contract> = from.contracts.iter().filter(|c| is_tied(&links::contract_uri(&c.id)) && allowed(&links::contract_uri(&c.id))).collect();
-    let steps = steps(&tasks, from.plan, tr);
+    let steps = steps(&tasks, from.plan, &loaded.contacts, allowed, tr);
     Dossier {
         project: project.id.clone(),
         title: project.title.trim().to_string(),
@@ -212,17 +212,23 @@ fn dates(project: &Project, tasks: &[&Task], letters: &[&Letter], loaded: &Loade
     Lines::cut(out.into_iter().map(|(_, line)| line).collect(), MOST_DATES)
 }
 
-/// Its open tasks in the plan's order, each with its kind and who takes it.
-fn steps(tasks: &[&Task], plan: Option<&Plan>, tr: &Translator) -> Vec<Line> {
+/// Its open tasks in the plan's order, each with its kind and who takes it, but one whose card is kept from who asks.
+fn steps(tasks: &[&Task], plan: Option<&Plan>, cards: &[Contact], allowed: &dyn Fn(&str) -> bool, tr: &Translator) -> Vec<Line> {
     let place = |uid: &str| plan.and_then(|p| p.order.iter().position(|o| o == uid)).unwrap_or(usize::MAX);
     let mut open: Vec<&&Task> = tasks.iter().filter(|t| t.status.is_open()).collect();
     open.sort_by_key(|t| place(&t.uid));
     let line = |t: &&Task| {
         let kind = if t.kind.is_empty() || !crate::tasks::KINDS.contains(&t.kind.as_str()) { String::new() } else { tr.text(&format!("task-kind-{}", t.kind), None) };
-        let who = t.assigned_to.iter().map(|a| if a.name.trim().is_empty() { a.address.trim() } else { a.name.trim() }).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
+        let who = t.assigned_to.iter().filter(|a| card_allowed(cards, &a.contact, allowed)).map(|a| if a.name.trim().is_empty() { a.address.trim() } else { a.name.trim() }).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
         Line { words: joined([t.title.clone(), kind, who]), uri: links::task_uri(&t.uid) }
     };
     open.into_iter().map(line).collect()
+}
+
+/// Whether who asks may see the card an address names, here or not; an address that names none hides nothing.
+fn card_allowed(cards: &[Contact], uri: &str, allowed: &dyn Fn(&str) -> bool) -> bool {
+    let address = contacts::card_named(cards, uri).map(|c| links::contact_uri(&c.uid)).or_else(|| crate::clients::ties::card_of_address(uri).map(|uid| links::contact_uri(&uid)));
+    address.is_none_or(|address| allowed(&address))
 }
 
 /// The cards its tasks and its client name, each on one line: how to reach them.
@@ -233,8 +239,7 @@ fn people(project: &Project, tasks: &[&Task], helper: &str, loaded: &Loaded, all
     for (name, uri) in named {
         let card = contacts::card_named(&loaded.contacts, uri);
         // One whose card is kept from who asks is left out whole, the name beside its address too.
-        let address = card.map(|c| links::contact_uri(&c.uid)).or_else(|| crate::clients::ties::card_of_address(uri).map(|uid| links::contact_uri(&uid)));
-        if address.is_some_and(|address| !allowed(&address)) {
+        if !card_allowed(&loaded.contacts, uri, allowed) {
             continue;
         }
         let key = contacts::card_key(uri).map_or_else(|| name.trim().to_lowercase(), |k| k.to_string());

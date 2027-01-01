@@ -269,6 +269,11 @@ impl Said {
                 eprintln!("sioul: agents: a file made by a change taken back could not be removed");
             }
         }
+        // A draft letter's source put back: its PDF follows.
+        let sources: Vec<&Path> = texts.iter().filter(|f| f.before.is_some()).map(|f| f.path.as_path()).collect();
+        if crate::letter::written::follow_sources(&sources).is_err() {
+            eprintln!("sioul: agents: a draft letter put back could not be rendered again");
+        }
         // The rules' list put back (an agent's rule undone): every view of rules told, as its own writer does.
         if self.files.iter().any(|f| f.path == crate::wiring::store::path()) {
             crate::changes::said(crate::changes::Kind::Rules);

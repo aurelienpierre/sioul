@@ -188,7 +188,8 @@ fn word(word: &str) -> String {
 
 /// Each word cleared (`word`), and the words after a folder's path taken for
 /// the rest of its name, to the last of its line that ends with ":" (a name
-/// may hold such a word: "Divorce: convention.pdf: Permission denied").
+/// may hold such a word: "Divorce: convention.pdf: Permission denied"), and
+/// to a file's name after it ("Divorce: convention.pdf", no message following).
 fn whole_paths(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let words: Vec<&str> = text.split(' ').collect();
@@ -204,17 +205,30 @@ fn whole_paths(text: &str) -> String {
         if !hidden {
             continue;
         }
-        if let Some(last) = words[at..at + line].iter().rposition(|rest| rest.ends_with(':')) {
-            at += last + 1;
-            let named = out.last_mut().expect("just pushed");
-            if !named.ends_with(':') {
-                named.push(':');
-            }
-        } else if !w.ends_with(':') {
+        let rest = &words[at..at + line];
+        let colon = rest.iter().rposition(|rest| rest.ends_with(':')).map_or(0, |last| last + 1);
+        if colon == 0 && !w.ends_with(':') {
             at += line;
+            continue;
+        }
+        // The colon may be the name's own, with no message after it: a file's name further on goes too.
+        at += colon + rest[colon..].iter().rposition(|rest| names_a_file(rest)).map_or(0, |last| last + 1);
+        let named = out.last_mut().expect("just pushed");
+        if !named.ends_with(':') {
+            named.push(':');
         }
     }
     out.join(" ")
+}
+
+/// Whether a word ends as a file's name does ("Dupont.pdf"); a path that is cleared on its own, or
+/// a place in Sioul's source, does not count.
+fn names_a_file(word: &str) -> bool {
+    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
+    if word.contains("crates/") || word.contains("<crates>") || word.contains("://") || word.starts_with(['/', '~', '<']) {
+        return false;
+    }
+    word.rsplit_once('.').is_some_and(|(name, ending)| !name.is_empty() && (1..=8).contains(&ending.chars().count()) && ending.chars().all(char::is_alphanumeric) && ending.chars().any(char::is_alphabetic))
 }
 
 /// Each mail address made `<address>`; an `@` that begins none, `(at)`.
@@ -458,6 +472,23 @@ mod tests {
         assert_eq!(s.log_line(&format!("waiting for {place} for 12 s")), "waiting for <data>/calendars/… for 12 s");
         assert_eq!(s.place("/home/jeanne/Mes papiers/edf.pdf"), "~/…");
         assert_eq!(s.place("edf.pdf"), "a file");
+    }
+
+    #[test]
+    fn a_name_that_holds_a_colon_is_gone_whole() {
+        let s = scrubber();
+        for (said, kept) in [
+            ("not read: /home/a/Papers/Divorce: convention Exemple.pdf", "not read: /home/…:"),
+            ("not read: /home/a/Papers/Accord: Divorce: convention Exemple.pdf", "not read: /home/…:"),
+            ("not read: /home/a/Papers/Accord de Divorce: convention Exemple.pdf", "not read: /home/…:"),
+            ("not read: /home/jeanne/Divorce: convention Exemple.pdf (os error 2)", "not read: ~/…: (os error 2)"),
+            ("not read: /home/a/Papers/Divorce: convention Exemple.pdf: Permission denied", "not read: /home/…: Permission denied"),
+            ("not read: /home/a/Papers/a.pdf: Permission denied (os error 13)", "not read: /home/…: Permission denied (os error 13)"),
+            ("not read: /home/a/a.pdf: panicked at crates/sioul-core/src/files.rs", "not read: /home/…: panicked at crates/sioul-core/src/files.rs"),
+        ] {
+            assert_eq!(s.log_line(said), kept, "{said}");
+            assert_eq!(s.line_unplaced(said), kept, "{said}");
+        }
     }
 
     #[test]

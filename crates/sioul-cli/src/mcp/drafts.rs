@@ -70,7 +70,26 @@ fn record_of(s: &Session, draft: &Draft) -> Map<String, Value> {
             record.insert(field.name.clone(), fields::default_of(&field.shape));
         }
     }
+    record.insert("attachments".into(), json!(draft.attachments.iter().map(|file| name_of(file)).collect::<Vec<_>>()));
     record
+}
+
+/// A file a draft carries, as an agent reads it: its name alone, never its place on the disk.
+fn name_of(file: &Path) -> String {
+    file.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// The files asked of a draft: one it carries already, by its name as `get_draft` gives it, stays as
+/// it is (two of one name, in their order); any other is a file added, by its whole path (`attachable`).
+fn files_asked(s: &Session, consent: &sioul_core::consent::Consent, draft: &Draft, asked: &[String]) -> Result<Vec<PathBuf>, String> {
+    let mut carried: Vec<&PathBuf> = draft.attachments.iter().collect();
+    asked
+        .iter()
+        .map(|given| match carried.iter().position(|file| name_of(file) == *given || file.as_path() == Path::new(given)) {
+            Some(at) => Ok(carried.remove(at).clone()),
+            None => attachable(s, consent, Path::new(given)),
+        })
+        .collect()
 }
 
 pub fn get_draft(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -87,7 +106,7 @@ pub fn get_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     lines.push(format!("Subject: {}", one_line(&text_of("subject"))));
     for file in &draft.attachments {
-        lines.push(format!("Attached: {}", one_line(&file.display().to_string())));
+        lines.push(format!("Attached: {}", one_line(&name_of(file))));
     }
     if draft.outbox {
         lines.push("(In this computer's outbox: Sioul sends it itself; agents read it, never change it.)".into());
@@ -176,9 +195,7 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
             }
             "body" => new.body = fields::read::<String>(key, value)?,
             "attachments" => {
-                let asked = fields::read::<Vec<PathBuf>>(key, value)?;
-                // What it carries already stays as it is; a file added is checked.
-                new.attachments = asked.iter().map(|path| if draft.attachments.contains(path) { Ok(path.clone()) } else { attachable(s, consent, path) }).collect::<Result<Vec<PathBuf>, String>>()?;
+                new.attachments = files_asked(s, consent, draft, &fields::read::<Vec<String>>(key, value)?)?;
             }
             "dropped" => new.dropped = fields::read::<Vec<u32>>(key, value)?,
             "sign" => new.sign = fields::read::<bool>(key, value)?,

@@ -27,7 +27,7 @@ A name written between nothing cannot be told from other words. So two kinds of 
 
 What Sioul writes on its error output lands outside what it seals: in the session's journal on a Linux desktop, in logcat on a phone, in plain text both times. Since 30 December 2026 nothing of the person's goes there:
 
-- **One door**, `sioul_core::logline`: `eprintln!` in sioul-core, sioul-sync, sioul-learn and sioul-app is `logline::said` (a macro at each crate's root), which clears each line as above, never cuts it, and takes out a file's name whole even when it holds spaces. The measures (`sioul-perf`) keep their numbers.
+- **One door**, `sioul_core::logline`: `eprintln!` in sioul-core, sioul-sync, sioul-learn and sioul-app is `logline::said` (a macro at each crate's root), which clears each line as above, never cuts it, and takes out a file's name whole even when it holds spaces or a colon. The measures (`sioul-perf`) keep their numbers.
 - **The lines themselves name nothing**: "an account", a folder's place (`logline::file`), counts and codes. A name between nothing cannot be cleared, so the line never holds it. A refused password's words stay in `hosts.toml`, sealed.
 - **Panics and Qt's messages** (cpp/crashlog.cpp) go through the same door; a web page's line loses the page's address. The window's checks (`SIOUL_GRAB…`), on made-up people, read theirs whole.
 - **On a phone, Java's lines** give an error's kind (`Plain.kind`) or its places in the code (`Plain.of`), never its words, a dose's or an event's key, nor what Rust answered. One line names a file: each read over USB with Diagnosis on, said by its path (docs/android.md).

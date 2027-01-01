@@ -304,6 +304,33 @@ pub fn rerender(all: &mut Letters, id: &str, context: &Context) -> Result<(Lette
     Ok((letter, rendered))
 }
 
+/// The drafts whose sources an Undo put back (`sources`, files as `agentwrites` names them): each
+/// one's PDF and search text made again from its source as it stands, so that nothing of the change
+/// undone is printed, sent or found. The source and the letters' list stay as the Undo left them:
+/// the Undo of an earlier change looks for them so. Anything that is no draft's source is passed over.
+pub fn follow_sources(sources: &[&Path]) -> Result<(), String> {
+    if !sources.iter().any(|path| path.extension().is_some_and(|e| e == "md")) {
+        return Ok(());
+    }
+    let config = crate::config::Config::load(&crate::config::default_path()).map_err(|e| e.to_string())?;
+    let Some(places) = config.places().filter(|places| sources.iter().any(|path| path.starts_with(&places.letters.folder))) else { return Ok(()) };
+    let me = crate::persons::here();
+    let context = context(&config, &me);
+    crate::filelock::with_lock(&Letters::folder(&places.records).join(crate::letters::MANIFEST), || {
+        let all = Letters::load_at(&places)?;
+        for letter in all.list.iter().filter(|l| l.state == State::Draft) {
+            let Some(md) = source_path(&all, letter).filter(|md| sources.contains(&md.as_path())) else { continue };
+            let text = crate::files::read_to_string(&md).map_err(|e| e.to_string())?;
+            let (header, body) = read(&all, letter)?;
+            let beside = Beside::source(&md);
+            let rendered = render(&text, &beside_context(&context, &beside)).map_err(|e| e.to_string())?;
+            crate::files::write(all.docs.path_of(&letter.file), &rendered.pdf).map_err(|e| e.to_string())?;
+            all.save_text(&letter.id, &search_text(&header, &body))?;
+        }
+        Ok(())
+    })
+}
+
 /// "Mark as sent": the day, how it went and its tracking number written in
 /// the header with whatever was still taken from the profile, rendered one
 /// last time, and the three files filed under `sent/`, the folder kept.

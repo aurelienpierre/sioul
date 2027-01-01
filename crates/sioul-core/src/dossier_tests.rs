@@ -87,6 +87,11 @@ fn a_card_kept_from_who_asks_leaves_no_name() {
     let harbour = links::contact_uri("harbour");
     let kept = made(&loaded(), &[], &|uri| uri != harbour, &tr);
     assert!(kept.people.lines.is_empty(), "{:?}", words(&kept.people));
+    // Nor beside a step it takes.
+    let mut taken = loaded();
+    taken.tasks[0].assigned_to = vec![crate::tasks::Assignee { name: "Harbour Mutual".into(), contact: harbour.clone(), ..Default::default() }];
+    assert_eq!(words(&made(&taken, &[], &|_| true, &tr).steps)[0], "Call the insurer · A call · Harbour Mutual");
+    assert_eq!(words(&made(&taken, &[], &|uri| uri != harbour, &tr).steps)[0], "Call the insurer · A call");
     let mut gone = loaded();
     gone.contacts.retain(|c| c.uid != "harbour");
     assert!(made(&gone, &[], &|uri| uri != harbour, &tr).people.lines.is_empty(), "its card not here: kept all the same");

@@ -392,8 +392,13 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     assert_eq!(changed["isError"], false, "{changed}");
     let after = record(&call(&mut server, "get_draft", json!({ "draft": uri })), "draft");
     for (key, value) in changes.as_object().unwrap() {
+        // A file by its name alone, never its place on the disk.
+        let value = if key == "attachments" { &json!(["quince-notes.txt"]) } else { value };
         assert_eq!(&after[key], value, "{key} read back as written");
     }
+    assert_eq!(Draft::by_id(&id).unwrap().attachments, [attach.clone()], "the file itself is kept");
+    let read = call(&mut server, "get_draft", json!({ "draft": uri }));
+    assert!(text(&read).contains("Attached: quince-notes.txt\n") && ![&read, &changed].iter().any(|said| said.to_string().contains(&home().root.join("store").display().to_string())), "{read}");
     assert!(text(&changed).contains("NEVER sent"), "{}", text(&changed));
     // The whole record given back: nothing changes.
     let written = std::fs::read_to_string(&path).unwrap();

@@ -163,6 +163,10 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The columns you choose in the inventory** stay chosen: 0.7.1 showed its own again at once. Tried with stand-ins only.
 - **Supplies in lots**: several boxes read at once from a photo, or one after another, wait as rows to fill in; a lot keeps the day it was opened and how long it keeps then. Tried with stand-ins only.
 - **Words typed stay with what they were typed for**: in 0.7.1, words typed in what an event needs, or a place left open, could be saved into the next event opened. Tried with stand-ins only.
+- **What an AI agent may stop sharing** follows what you opened to it: a part of the sharing, your health or your calls for one, is switched by an agent only when it may change what that part carries ([AI agents](ai-agent.md)). Tried with stand-ins only.
+- **A signed message sent again by someone else** is no longer given to an AI agent as confirmed: when the check of its sender fails, the agent reads « Not confirmed », as you do ([AI agents](ai-agent.md)). Tried with stand-ins only.
+- **Undo of an agent's change to a draft letter** gives its PDF back too: it kept the agent's words ([AI agents](ai-agent.md)). Tried with stand-ins only.
+- **A file attached to a draft** is given to an AI agent by its name alone, never its place on your disk ([AI agents](ai-agent.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

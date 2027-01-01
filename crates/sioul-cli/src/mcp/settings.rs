@@ -917,8 +917,8 @@ fn shares_json(s: &Session, row: Option<&sioul_sync::device_table::Row>) -> Valu
 /// One part this computer shares or not, as its switch in Settings ▸ Sharing ▸ What travels from
 /// this device: this computer's alone, since no device switches another's parts. Notes and papers
 /// are turned on in the window only, which knows whether a sync app or a server already carries
-/// them (`app::share::refused`). A part of phone's words asks that type open to writing too. The
-/// window tells the other devices at its next exchange.
+/// them (`app::share::refused`). A part asks what it carries open to agents too (`part_refusal`).
+/// The window tells the other devices at its next exchange.
 fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &str) -> Result<Answer, String> {
     use sioul_sync::share;
     let Some(part) = share::PARTS.iter().copied().find(|p| *p == part) else {
@@ -932,9 +932,8 @@ fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &s
         "off" | "false" => false,
         _ => return Err("shares.<part> is on or off; nothing was changed.".into()),
     };
-    let kind = if part == sioul_core::phonemsgs::PART { "phone" } else if part == sioul_core::texts::PART { "texts" } else { "settings" };
-    if !super::gates::writes(s, kind) {
-        return Err(super::gates::closed_to_writes(kind));
+    if let Some(why) = part_refusal(part, &sioul_core::agents::Access::of(&s.config)) {
+        return Err(format!("What this part carries is not the agent's to stop or start sharing. {why} Nothing was changed."));
     }
     if on && matches!(part, "notes" | "papers") {
         return Err("Notes and papers are turned on in Sioul's window alone (Settings ▸ Sharing), which checks that no sync app carries them already. Nothing was changed.".into());
@@ -965,6 +964,36 @@ fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &s
         line
     });
     Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "field": format!("shares.{part}"), "value": if on { "on" } else { "off" }, "changed": said.is_some() }) })
+}
+
+/// Why an agent may not switch a part of the sharing; none when it may. The settings' row, and
+/// every protection and row of what the part carries, open to writing: stopped, this computer
+/// keeps going on what it last knew, and the other devices no longer hear of it.
+pub(super) fn part_refusal(part: &str, access: &sioul_core::agents::Access) -> Option<String> {
+    use sioul_core::agents::Protection;
+    let (protection, types): (Option<Protection>, &[&str]) = match part {
+        "settings" => (None, &[]),
+        "senders" => (None, &["mail"]),
+        "calls" => (Some(Protection::Calls), &[]),
+        sioul_core::phonemsgs::PART => (None, &["phone"]),
+        sioul_core::texts::PART => (None, &["texts"]),
+        "spam" => (None, &["spam"]),
+        "health" => (Some(Protection::OwnHealth), &[]),
+        "time" => (None, &["time"]),
+        "drafts" => (None, &["mail", "invoices"]),
+        "projects" => (None, &["projects", "money", "contracts", "papers", "letters"]),
+        sioul_sync::share::CLIENT_FILES_PART => (None, &["clients"]),
+        sioul_sync::share::BOOKMARKS_PART => (None, &["bookmarks"]),
+        "lists" => (None, &["agenda", "tasks", "contacts"]),
+        "notes" => (None, &["notes"]),
+        "papers" => (None, &["papers", "letters"]),
+        // A part without its line here: the person's alone.
+        _ => return Some("Only the person switches it, in Settings ▸ Sharing.".into()),
+    };
+    if let Some(closed) = protection.filter(|p| !access.opens(*p)) {
+        return Some(super::reach::closed(closed));
+    }
+    std::iter::once(&"settings").chain(types).find_map(|id| super::reach::type_refusal(id, true, access))
 }
 
 /// Tries of a second each, for a running exchange to end.

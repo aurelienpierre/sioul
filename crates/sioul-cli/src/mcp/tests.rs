@@ -2140,6 +2140,8 @@ fn an_account_s_signature_is_read_and_written() {
 /// any other (S/MIME); a message encrypted that way gives none.
 #[test]
 fn a_signed_message_says_what_its_signature_proves() {
+    // No authority of the other test recognised meanwhile.
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     let kept = home.root.join("mail/home/.Kept");
@@ -2157,6 +2159,35 @@ fn a_signed_message_says_what_its_signature_proves() {
     assert!(!text(&read).contains("Attached:"), "{}", text(&read));
     let sealed = call(&mut server, "read_message", json!({ "message": "mid:encrypted@example.org" }));
     assert_eq!((sealed["structuredContent"]["encrypted"].as_bool(), sealed["structuredContent"]["text"].is_null()), (Some(true), true), "{sealed}");
+}
+
+/// A signature proves its author while the sender's domain does not disown the message: sent
+/// again from elsewhere, its line says that it is not confirmed, as the window does.
+#[test]
+fn a_signature_confirms_nobody_when_the_sender_s_check_failed() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let authority = sioul_core::smime::import(include_bytes!("../../../sioul-core/tests/fixtures/smime/root.pem"), true).unwrap();
+    let kept = home.root.join("mail/home/.Kept");
+    for sub in ["tmp", "new", "cur"] {
+        std::fs::create_dir_all(kept.join(sub)).unwrap();
+    }
+    let good = String::from_utf8(include_bytes!("../../../sioul-core/tests/fixtures/smime/good.eml").to_vec()).unwrap();
+    for (uid, outcome, confirmed) in [(74, "pass", true), (75, "fail policy.dmarc=reject", false)] {
+        let raw = format!("Authentication-Results: mx.example.org; dmarc={outcome} header.from=example.org\r\n{}", good.replace("<good@example.org>", &format!("<good-{uid}@example.org>")));
+        std::fs::write(kept.join("cur").join(format!("17770000{uid}.U3-{uid}.sioul{INFO}2,S")), raw).unwrap();
+        let read = call(&mut server, "read_message", json!({ "message": format!("mid:good-{uid}@example.org") }));
+        assert_eq!(read["isError"], false, "{read}");
+        let signature = &read["structuredContent"]["signature"];
+        assert_eq!(signature["author_confirmed"], confirmed, "{signature}");
+        let line = signature["line"].as_str().unwrap();
+        assert_eq!((line.starts_with("Signed by Jeanne Martin"), line.starts_with("Not confirmed. The check of example.org failed")), (confirmed, !confirmed), "{line}");
+        assert!(text(&read).contains(&format!("Signature: {line}")) && text(&read).contains("its author is confirmed") == confirmed, "{}", text(&read));
+    }
+    for certificate in authority {
+        sioul_core::smime::remove(&certificate.fingerprint).unwrap();
+    }
 }
 
 /// A message without a Message-ID is read by its address
@@ -7847,12 +7878,22 @@ fn a_draft_letter_rendered_again_is_undone_whole() {
     let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office of Undone Letters", "address": "1 rue A\n69001 Lyon" }], "subject": "One", "body": "First words.", "date": "2026-12-14" }));
     assert_ne!(drafted["isError"], true, "{drafted}");
     let data = &drafted["structuredContent"];
+    let first = std::fs::read(store.join(data["pdf"].as_str().unwrap())).unwrap();
     let made = said_about("Office of Undone Letters");
     let changed = call(&mut server, "update_letter_draft", json!({ "letter": data["letter"], "body": "Other words, in two lines.\n\nThe second." }));
     assert_ne!(changed["isError"], true, "{changed}");
     let change = said_about("Office of Undone Letters");
     assert_ne!(made.line, change.line);
+    let (pdf, source) = (store.join(data["pdf"].as_str().unwrap()), store.join(data["source"].as_str().unwrap()));
+    let words = store.join("letters").join(format!("{}.txt", sioul_core::links::id_of(data["letter"].as_str().unwrap())));
+    let of_the_change = std::fs::read(&pdf).unwrap();
+    assert!(of_the_change != first && std::fs::read_to_string(&words).unwrap().contains("Other words"));
     assert!(change.put_back(), "the change");
+    // Its PDF and the words a search reads are its source's again.
+    assert!(std::fs::read_to_string(&source).unwrap().contains("First words."));
+    assert!(std::fs::read(&pdf).unwrap() == first, "the PDF is the one of the words put back");
+    let found = std::fs::read_to_string(&words).unwrap();
+    assert!(found.contains("First words.") && !found.contains("Other words"), "{found}");
     assert!(made.put_back(), "the draft");
     assert!(!store.join(data["source"].as_str().unwrap()).exists() && !store.join(data["pdf"].as_str().unwrap()).exists());
 }

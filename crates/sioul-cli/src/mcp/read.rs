@@ -563,7 +563,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     let hostile = t.lane == Lane::Hostile;
     let encrypted = card.encrypted();
     // Its signature (OpenPGP, S/MIME), as the reader says it: who signed it, whether that is its sender.
-    let signature = if hostile || encrypted { None } else { crate::files::read(path).ok().and_then(|raw| sioul_core::pgp::signature_of(&raw)).map(|seen| view::protection_line(&seen, &s.tr)) };
+    let signature = if hostile || encrypted { None } else { crate::files::read(path).ok().and_then(|raw| sioul_core::pgp::signature_of(&raw)).map(|seen| signature_said(s, view::protection_line(&seen, &s.tr), t)) };
     let body = if hostile || encrypted { String::new() } else { card.full_text().unwrap_or_default() };
     let (body, total) = head(&body);
     let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message_as(&sioul_core::words::Words::of(&s.config), &card.subject, &body, mask::of(s)) };
@@ -635,6 +635,19 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
         "encrypted": encrypted, "hidden": hostile, "text": if hostile || encrypted { Value::Null } else { Value::String(text) },
     });
     Answer { text: lines.join("\n"), data }
+}
+
+/// What a signature proves, as the reader says it: nothing of the author once the check of the
+/// sender's domain failed (a signed message sent again by someone else): « Not confirmed » comes first.
+fn signature_said(s: &Session, mut said: view::ProtectionView, t: &Triaged) -> view::ProtectionView {
+    if t.trust == sioul_core::trust::Trust::Forged {
+        said.author = false;
+        said.line = s.tr.text("trust-unconfirmed", None);
+        if let Some(domain) = t.card.sender_domain() {
+            said.line = format!("{}. {}", said.line, s.say("trust-unconfirmed-why", &[("domain", domain.to_ascii_lowercase())]));
+        }
+    }
+    said
 }
 
 /// A message's state, legitimate, usurped or spam, and who set it

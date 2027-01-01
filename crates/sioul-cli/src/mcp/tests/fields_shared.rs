@@ -466,6 +466,35 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
     assert_eq!((now["fields"]["shares"]["spam"].as_bool(), now["fields"]["shares"]["settings"].as_bool()), (Some(false), Some(true)), "{now}");
     assert!(said_about("stop sharing").files.iter().any(|f| f.path == here && f.before.as_deref() == Some(parts_before.as_str())), "said with Undo");
     std::fs::write(&here, &parts_before).unwrap();
+    // A part asks what it carries open to agents, by its protection or its rows, either way it is
+    // switched (the settings' own row closes the tool whole).
+    let opened = home.root.join("config/sioul/devices-open.toml");
+    write_config_with(&opened, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
+    sioul_core::config::set_toml_literal(&opened, "mcp.calls", "true").unwrap();
+    let source = std::fs::read_to_string(&opened).unwrap();
+    let closed = |file: &str, key: &str| {
+        let path = home.root.join(format!("config/sioul/{file}"));
+        write_config_with(&path, &source, key, if matches!(key, "mcp.calls" | "mcp.texts") { "false" } else { "\"read\"" });
+        super::super::protocol::Server::new(&path, "en")
+    };
+    for (kept, key) in [
+        ("senders", "mcp.reach.mail"), ("calls", "mcp.calls"), ("phone-messages", "mcp.reach.phone"), ("texts", "mcp.texts"), ("spam", "mcp.reach.spam"),
+        // The home's own health is closed.
+        ("health", "mcp.reach.supplies"),
+        ("time", "mcp.reach.time"), ("drafts", "mcp.reach.invoices"), ("projects", "mcp.reach.money"), ("clients", "mcp.reach.clients"), ("bookmarks", "mcp.reach.bookmarks"), ("lists", "mcp.reach.agenda"), ("notes", "mcp.reach.notes"), ("papers", "mcp.reach.papers"),
+    ] {
+        let mut closed = closed("devices-parts.toml", key);
+        for value in ["off", "on"] {
+            let refused = part(&mut closed, kept, value);
+            assert!(refused["isError"] == true && text(&refused).contains("Settings ▸ AI agents"), "{kept} {value}: {refused}");
+        }
+    }
+    // Each part has its line, a new one too: all open here but the person's own health.
+    let open = sioul_core::agents::Access::of(&sioul_core::config::Config::load(&opened).unwrap());
+    for name in sioul_sync::share::PARTS {
+        assert_eq!(super::super::settings::part_refusal(name, &open).is_none(), name != "health", "{name}");
+    }
+    assert_eq!(std::fs::read_to_string(&here).unwrap(), parts_before, "a part kept from agents is as it was");
     let twice = call(&mut server, "devices", json!({ "action": "set", "device": id, "field": "name", "value": "Desk", "fields": { "name": "Desk" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
