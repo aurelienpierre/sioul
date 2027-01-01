@@ -68,6 +68,8 @@ Portals are carried as a stopgap, not as the design. Organisations built them be
 ## Tasks, the next step, the Gantt chart
 As built, with the research it follows: [tasks.md](tasks.md).
 
+- **Three things, told apart by how they end**: a task is done; a project, the umbrella over everything a matter brings, is closed once its outcome is reached; a routine, chores first, comes back and never ends, so it stands outside projects ([projects.md](projects.md#why-a-project-is-not-a-big-task)).
+
 - **Tasks are CalDAV tasks (VTODO)** on your server, so they are portable and visible on other devices.
 - **The links use RFC 9253** (iCalendar relationships), written under Sioul's own names since 27 October 2026 (`X-SIOUL-…`, the same parameters), which a phone's account manager on ical4j 3.2.13 can send back; both forms read ([compatibility.md](compatibility.md), "A phone's ical4j"):
   - `FINISHTOSTART` for "this waits for that", with `GAP` for "two weeks after";
