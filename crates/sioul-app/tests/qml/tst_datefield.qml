@@ -335,6 +335,7 @@ Item {
                 { tag: "a day with a digit to come", typed: "2027-01-5", typing: "", left: "2026-11-05" },
                 { tag: "day first", typed: "31102026", typing: "2026-10-31", left: "2026-10-31" },
                 { tag: "day first, slashes", typed: "31/12/2026", typing: "2026-12-31", left: "2026-12-31" },
+                { tag: "a day that is none, never one of the year 229", typed: "2011-02-29", typing: "", left: "2026-11-05" },
                 { tag: "ten digits", typed: "2026101512", typing: "", left: "2026-11-05" }
             ]
         }
@@ -347,6 +348,20 @@ Item {
             root.forceActiveFocus()
             compare(date.date, data.left)
             tryCompare(text, "text", data.left)
+        }
+        function test_a_digit_corrected_in_place_is_no_other_day() {
+            const { date, text } = touchDate({ date: "2011-04-03" })
+            const told = []
+            date.edited.connect(() => {
+                if (date.settled())
+                    told.push(date.date)
+            })
+            text.deselect()
+            text.cursorPosition = 9
+            compose(text, 1, "")
+            compose(text, 0, "1")
+            compare(date.date, "2011-04-13")
+            verify(told.every(day => day === "2011-04-13"), told.join(" "))
         }
         function test_a_month_corrected_in_place() {
             const { date, text } = touchDate({ date: "2026-10-05" })

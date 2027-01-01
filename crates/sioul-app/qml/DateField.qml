@@ -79,7 +79,8 @@ Item {
         // as the inventory reads them.
         if (digits.length === 8 && !field.yearless && !field.isDay(split)) {
             const turned = [digits.slice(4), digits.slice(2, 4), digits.slice(0, 2)].join("-")
-            if (field.isDay(turned))
+            // Of a year one types today: a day that is none (« 2011-02-29 ») is not one of the year 229.
+            if (/^(19|20)/.test(turned) && field.isDay(turned))
                 return turned
         }
         if (groups.length === places) {

@@ -4611,6 +4611,9 @@ CardFrame {
                                 Accessible.name: panel.sioul.text("task-field-due-hour")
                                 // Read here, not from `given`: `textEdited` comes before the text's change is told.
                                 onTextEdited: {
+                                    // A day still being typed: once it is whole, it goes with this hour.
+                                    if (!dueField.settled())
+                                        return
                                     if (panel.hourReads(dueHour.text))
                                         panel.change("due", panel.dueOf(dueField.date, dueHour.text))
                                     // Emptied by hand, as by the button.
@@ -4639,7 +4642,8 @@ CardFrame {
                                 text: panel.sioul.text("task-no-hour")
                                 onClicked: {
                                     dueHour.text = ""
-                                    panel.change("due", dueField.date)
+                                    if (dueField.settled())
+                                        panel.change("due", dueField.date)
                                 }
                             }
                         }

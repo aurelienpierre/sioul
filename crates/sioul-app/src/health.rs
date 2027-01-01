@@ -1986,7 +1986,7 @@ fn take_problem(problem: &TakeProblem, name: Option<&str>, words: &Translator) -
 
 /// A day as a form's field gives it: none where nothing was typed. What was typed and is no day is
 /// refused, the field named in words (`field`, its label's key): never dropped in silence.
-fn day_typed(text: &str, field: &str, words: &Translator) -> Result<Option<Date>, String> {
+pub(crate) fn day_typed(text: &str, field: &str, words: &Translator) -> Result<Option<Date>, String> {
     let text = text.trim();
     if !text.contains(|c: char| c.is_ascii_digit()) {
         return Ok(None);
