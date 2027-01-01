@@ -12,7 +12,9 @@
 // GS1 code), its content as read with GS1's separators (`raw`), its symbology's
 // identifier ("]d2"), its format's name ("EAN-13", "QR Code"), whether it holds
 // GS1 data, and its four corners where the view shows it (`points`, from 0 to 1,
-// the frame turned and mirrored as drawn). What the text fills is Rust's
+// the frame turned and mirrored as drawn). On a computer, an image's code also has the
+// picture around it, cut close and wider (`near`, JPEGs in base64, upright by the code), where its box may have its lot and its date printed: read there, by Rust
+// (docs/supplies.md). What the text fills is Rust's
 // (sioul_core::barcodes); which codes count (those in the aiming frame) and
 // which one is used is the card's, and the person's (CodeCamera.qml, CodeScan.qml).
 

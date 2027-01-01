@@ -29,15 +29,16 @@ pub const VIEWS: &[&str] = &["mail", "tasks", "day", "routines", "agenda", "proj
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns", "passed"];
 
 /// The columns the supplies' inventory may show (« Colonnes », SuppliesTable.qml), beside
-/// `fields.<id>`, a field of the person's own. `batch`, `expiry`, `in` and `order` are a lot's.
-pub const SUPPLY_COLUMNS: &[&str] = &["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "per_pack", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "in", "order", "note"];
+/// `fields.<id>`, a field of the person's own. `batch`, `expiry`, `opened`, `limit`, `in` and `order` are a lot's;
+/// `keeps_months` is the supply's usual, and a lot's own on its line.
+pub const SUPPLY_COLUMNS: &[&str] = &["name", "category", "area", "counted", "batch", "expiry", "opened", "keeps_months", "limit", "low_at", "unit", "packaging", "per_pack", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "place", "in", "order", "note"];
 
 /// The columns a later Sioul shows from the start, each with the first `columns_known` that holds
 /// it: columns chosen before are shown with them once (`with_new_columns`).
-const COLUMNS_SINCE: &[(u32, &str)] = &[(1, "area"), (1, "batch"), (1, "expiry")];
+const COLUMNS_SINCE: &[(u32, &str)] = &[(1, "area"), (1, "batch"), (1, "expiry"), (2, "opened"), (2, "keeps_months"), (2, "limit")];
 
 /// The latest of them: what `columns_known` says once columns are chosen.
-const COLUMNS_KNOWN: u32 = 1;
+const COLUMNS_KNOWN: u32 = 2;
 
 /// The four domains, as `areas` names them.
 pub const AREAS: &[&str] = &["work", "admin", "household", "leisure"];
@@ -437,7 +438,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(&file, "[supplies]\ncolumns = [\"counted\", \"batch\", \"fields.colour\"]\n").unwrap();
         assert_eq!(set_field_in(&file, "tasks", "sort", "created"), Ok(true));
-        assert_eq!(of(&file, "supplies").columns, ["counted", "batch", "fields.colour", "area", "expiry"]);
+        assert_eq!(of(&file, "supplies").columns, ["counted", "batch", "fields.colour", "area", "expiry", "opened", "keeps_months", "limit"]);
+        // Those chosen when the lot's columns were the newest get the later ones alone.
+        std::fs::write(&file, "[supplies]\ncolumns = [\"counted\", \"batch\"]\ncolumns_known = 1\n").unwrap();
+        assert_eq!(of(&file, "supplies").columns, ["counted", "batch", "opened", "keeps_months", "limit"]);
         // As the window gives a choice, which says nothing of what it knew.
         assert_eq!(set_in(&file, "supplies", &Display { columns: vec!["counted".into(), "batch".into()], ..Display::default() }), Ok(true));
         assert_eq!(of(&file, "supplies").columns, ["counted", "batch"]);

@@ -847,6 +847,14 @@ ColumnLayout {
                         wrapMode: TextEdit.Wrap
                         color: lot.modelData.quantity > 0 ? block.theme.text : block.theme.muted
                     }
+                    // Opened today, in one press; the day is changed or taken off in its details.
+                    Button {
+                        objectName: "supplyLotOpenToday:" + lot.modelData.id
+                        visible: !(block.health) && lot.modelData.quantity > 0 && (lot.modelData.opened || "") === ""
+                        flat: true
+                        text: block.sioul.text("supplies-open-today")
+                        onClicked: block.itemChange(lot.modelData.id, "opened", Qt.formatDate(new Date(), "yyyy-MM-dd"))
+                    }
                     Button {
                         objectName: "supplyLotDetails:" + lot.modelData.id
                         flat: true
@@ -886,6 +894,49 @@ ColumnLayout {
                         given: [lot.modelData.expiry]
                         pickLabel: block.sioul.text("supplies-item-expiry")
                         onEdited: block.itemChange(lot.modelData.id, "expiry", date)
+                    }
+                    // Once opened, and how long it keeps then: a medicine's box has neither.
+                    Label {
+                        visible: !block.health
+                        text: block.sioul.text("supplies-item-opened-label")
+                        color: block.theme.muted
+                    }
+                    DateField {
+                        objectName: "supplyLotOpened:" + lot.modelData.id
+                        visible: !block.health
+                        Layout.fillWidth: true
+                        theme: block.theme
+                        sioul: block.sioul
+                        given: [lot.modelData.opened || ""]
+                        pickLabel: block.sioul.text("supplies-item-opened-label")
+                        onEdited: block.itemChange(lot.modelData.id, "opened", date)
+                    }
+                    Label {
+                        visible: !block.health
+                        text: block.sioul.text("supplies-item-keeps-label")
+                        color: block.theme.muted
+                    }
+                    FormField {
+                        objectName: "supplyLotKeeps:" + lot.modelData.id
+                        visible: !block.health
+                        Layout.fillWidth: true
+                        given: [lot.modelData.keeps_months || ""]
+                        // What its supply says for every lot.
+                        placeholderText: block.theme.plain(block.shown ? block.shown.keeps_months || "" : "")
+                        onEditingFinished: {
+                            if (text !== (lot.modelData.keeps_months || ""))
+                                block.itemChange(lot.modelData.id, "keeps_months", text)
+                        }
+                    }
+                    Label {
+                        objectName: "supplyLotLimit:" + lot.modelData.id
+                        visible: (lot.modelData.limit || "") !== ""
+                        Layout.fillWidth: true
+                        Layout.columnSpan: block.narrow ? 1 : 2
+                        text: visible ? block.sioul.textWith("supplies-item-limit", "day", lot.modelData.limit_text || "") : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: block.theme.text
                     }
                     Label {
                         text: block.sioul.text("supplies-item-batch-label")

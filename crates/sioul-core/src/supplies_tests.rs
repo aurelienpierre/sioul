@@ -456,7 +456,7 @@ fn items_share_out_the_product_s_stock_first_expired_first_out() {
     let lots = lots_of(&root, "cards");
     assert_eq!(lots.iter().map(|l| (l.item.id.as_str(), l.quantity.text())).collect::<Vec<_>>(), vec![("box-b", "2".to_string()), ("box-a", "8".to_string())]);
     assert_eq!(stock(&root, "desk", "cards"), q("10"));
-    assert_eq!(nearest_expiry(&lots).as_deref(), Some("2027-01-31"));
+    assert_eq!(nearest_limit(&lots).as_deref(), Some("2027-01-31"));
     // A whole count under the total takes from the nearest expiry first.
     record(&root, "desk", &[line("c1", 500, "cards", Kind::Count, "9")], &[]).unwrap();
     let lots = lots_of(&root, "cards");
@@ -1468,6 +1468,104 @@ fn words_that_begin_a_lot_never_rename_one_come_in_since() {
     assert_eq!(held(&root, "cards"), vec![("NEW".into(), "2027-01-31".into(), "3".into())]);
 }
 
+/// A lot that came in after the list moved to format 2, counted alone, then the same list moved
+/// later by another device: that lot stays its own, and the total what it was.
+#[test]
+fn a_lot_counted_alone_stays_its_own_when_the_list_is_moved_again() {
+    let text = |opening: i64| format!("version = 2\n[opening]\ncards = {opening}\n[[supply]]\nid = \"cards\"\nname = \"Cards\"\n");
+    let mut counted = item_line("c1", 120, "cards", Kind::Count, "9", "r2");
+    counted.holds = Some(q("5"));
+    let lines = [line("r1", 90, "cards", Kind::Received, "4"), line("r2", 110, "cards", Kind::Received, "6"), counted];
+    let held = |opening: i64| {
+        let list = List::of_text(&text(opening)).unwrap();
+        lots(list.get("cards").unwrap(), &lines.iter().collect::<Vec<_>>(), false).into_iter().map(|l| (l.item.id, l.quantity)).collect::<BTreeMap<_, _>>()
+    };
+    assert_eq!(held(100), BTreeMap::from([(opening_id("cards"), q("4")), ("r2".into(), q("5"))]));
+    assert_eq!(held(500), held(100));
+}
+
+fn opened_on(day: &str, months: Option<&str>) -> ItemChange {
+    ItemChange { opened: Some(day.into()), keeps_months: months.map(str::to_string), ..ItemChange::default() }
+}
+
+/// The usual months of « cards » once opened, said at `now`.
+fn keeps_at(root: &Path, months: &str, now: i64) {
+    change_as(root, "cards", &Change { keeps_months: Some(months.into()), ..Change::default() }, &[], None, now).unwrap();
+}
+
+/// A lot's limit is the earlier of its printed expiry and of the day it was opened with its
+/// months, its own before its supply's usual; the lots are shown, and then used, by it.
+#[test]
+fn an_opened_lot_is_used_by_the_earlier_of_its_two_dates() {
+    let root = folder("opened-limit");
+    two_lots_and_a_use(&root);
+    let limits = || {
+        let list = List::load(&root).unwrap();
+        let moves = read_moves(&root, "desk");
+        lots(list.get("cards").unwrap(), &lines_of(&latest(&moves.lines), "cards"), false).into_iter().map(|l| (l.item.id, l.limit)).collect::<Vec<_>>()
+    };
+    let as_were = by_lot(&root, "desk");
+    let both = |first: (&str, &str), then: (&str, &str)| vec![(first.0.to_string(), first.1.to_string()), (then.0.to_string(), then.1.to_string())];
+    // Opened, and nothing says how long it keeps: no limit of its own.
+    change_item_at(&root, "cards", "a", &opened_on("2026-08-31", None), 200).unwrap();
+    assert_eq!(limits(), both(("b", "2027-06-30"), ("a", "")));
+    // The usual months: six after 31 August, the last day of February.
+    keeps_at(&root, "6", 210);
+    assert_eq!((limits(), by_lot(&root, "desk")), (both(("a", "2027-02-28"), ("b", "2027-06-30")), as_were.clone()));
+    // The lot's own, then back to the usual.
+    change_item_at(&root, "cards", "a", &ItemChange { keeps_months: Some("24M".into()), ..ItemChange::default() }, 220).unwrap();
+    assert_eq!(limits(), both(("b", "2027-06-30"), ("a", "2028-08-31")));
+    change_item_at(&root, "cards", "a", &ItemChange { keeps_months: Some(String::new()), ..ItemChange::default() }, 230).unwrap();
+    // A printed expiry before it holds.
+    change_item_at(&root, "cards", "a", &only_expiry("2026-12-31"), 240).unwrap();
+    assert_eq!(limits(), both(("a", "2026-12-31"), ("b", "2027-06-30")));
+    change_item_at(&root, "cards", "a", &only_expiry("2029-12-31"), 250).unwrap();
+    assert_eq!(limits(), both(("a", "2027-02-28"), ("b", "2027-06-30")));
+    assert_eq!(nearest_limit(&lots(List::load(&root).unwrap().get("cards").unwrap(), &lines_of(&latest(&read_moves(&root, "desk").lines), "cards"), false)).as_deref(), Some("2027-02-28"));
+    assert_eq!((by_lot(&root, "desk"), older_stock(&root)), (as_were.clone(), q("7")), "no fact moves a number");
+    // Used afterwards: from the lot that reaches its limit first.
+    record(&root, "desk", &[line("u2", 300, "cards", Kind::Used, "1")], &[]).unwrap();
+    assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("3")), ("b".into(), q("3"))]));
+    // The opening day taken off: no limit but the printed one, and what was used stays shared out.
+    change_item_at(&root, "cards", "a", &opened_on("", None), 400).unwrap();
+    assert_eq!((limits(), by_lot(&root, "desk")), (both(("b", "2027-06-30"), ("a", "2029-12-31")), BTreeMap::from([("a".into(), q("3")), ("b".into(), q("3"))])));
+    assert!(!std::fs::read_to_string(file_in(&root)).unwrap().contains("opened"));
+}
+
+/// A row's opening day and its months are written and taken back with it; a date or a number that
+/// does not read writes nothing.
+#[test]
+fn a_lot_opened_in_a_row_is_taken_back_with_it() {
+    let root = folder("opened-row");
+    two_lots_and_a_use(&root);
+    let before = std::fs::read_to_string(file_in(&root)).unwrap();
+    for wrong in [opened_on("31/02/2026", None), opened_on("", Some("0")), opened_on("", Some("soon"))] {
+        write_lot_row(&root, "desk", "cards", &lot_line("b", wrong, None), 200).unwrap_err();
+    }
+    assert_eq!(std::fs::read_to_string(file_in(&root)).unwrap(), before);
+    let done = write_lot_row(&root, "desk", "cards", &lot_line("b", opened_on("3/11/2026", Some("2 ans")), None), 200).unwrap();
+    let item = |id: &str| List::load(&root).unwrap().get("cards").unwrap().items.iter().find(|i| i.id == id).cloned().unwrap();
+    assert_eq!((item("b").opened.as_str(), item("b").keeps_months), ("2026-11-03", Some(24)));
+    assert!(take_lot_row_back(&root, "desk", "cards", &done).unwrap());
+    assert_eq!((item("b").opened.as_str(), item("b").keeps_months, item("b").batch.as_str()), ("", None, "B"));
+}
+
+/// Months as boxes and people say them.
+#[test]
+fn months_are_read_as_a_box_says_them() {
+    for (typed, read) in [("24M", Some(24)), ("24", Some(24)), (" 12 mois ", Some(12)), ("6 months", Some(6)), ("2 ans", Some(24)), ("1 year", Some(12)), ("0", None), ("601", None), ("", None), ("M", None), ("12 jours", None), ("-3", None), ("99999999999", None)] {
+        assert_eq!(months_typed(typed), read, "{typed}");
+    }
+}
+
+/// A medicine's box goes by its printed expiry alone, whatever its supply's table holds.
+#[test]
+fn a_medicine_s_box_has_no_opening_day() {
+    let list = List::of_text("[[supply]]\nid = \"t\"\nname = \"T\"\nmedicine = \"m\"\nkeeps_months = 1\n[[supply.item]]\nid = \"a\"\nexpiry = \"2028-01-31\"\nopened = \"2026-01-01\"\n").unwrap();
+    let supply = list.get("t").unwrap();
+    assert_eq!(supply.limit_of(&supply.items[0]), "2028-01-31");
+}
+
 /// A device of the generated test: its folder, its clock's list, what it can still take back.
 struct Shelf {
     root: PathBuf,
@@ -1512,6 +1610,8 @@ fn lots_hold_what_was_said_of_them_over_random_sequences() {
             let at = draw(shelves.len() as u64) as usize;
             let days = ["", "2026-06-30", "2027-01-31", "2027-06-30", "2028-01-31"];
             let day = days[draw(5) as usize];
+            let opened = ["", "2026-01-15", "2026-07-31"][draw(3) as usize];
+            let months = ["", "3", "12", "24"][draw(4) as usize];
             let n = Qty::whole(draw(9) as i64);
             // A lot counted and a row taken back, three times as often as the rest.
             let what = match draw(if alone { 13 } else { 15 }) {
@@ -1581,11 +1681,22 @@ fn lots_hold_what_was_said_of_them_over_random_sequences() {
                 }
                 (6, Some(lot)) => {
                     fact = true;
-                    shelf.rows.push(write_lot_row(&root, name, "cards", &lot_line(&lot, lot_words("L", day), None), now).unwrap());
+                    let change = match draw(3) {
+                        0 => lot_words("L", day),
+                        1 => opened_on(opened, None),
+                        _ => ItemChange { expiry: Some(day.into()), ..opened_on(opened, Some(months)) },
+                    };
+                    shelf.rows.push(write_lot_row(&root, name, "cards", &lot_line(&lot, change, None), now).unwrap());
                 }
                 (7, Some(lot)) => {
                     fact = true;
-                    change_item_at(&root, "cards", &lot, &ItemChange { came_in: Some("2026-02-03".into()), ..only_expiry(day) }, now).unwrap();
+                    match draw(4) {
+                        0 => change_item_at(&root, "cards", &lot, &ItemChange { came_in: Some("2026-02-03".into()), ..only_expiry(day) }, now).unwrap(),
+                        1 => change_item_at(&root, "cards", &lot, &opened_on(opened, None), now).unwrap(),
+                        2 => change_item_at(&root, "cards", &lot, &ItemChange { keeps_months: Some(months.into()), ..ItemChange::default() }, now).unwrap(),
+                        // The supply's usual months: every opened lot of it.
+                        _ => keeps_at(&root, months, now),
+                    }
                 }
                 (8, _) if !shelf.rows.is_empty() => {
                     // One of the last three.

@@ -611,10 +611,12 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         // medicine, what a take uses) is written in the health list: tests/medicines.rs.
         per_pack: Some("12".into()),
         ean_also: Some(vec!["4006381333948".into()]),
+        place: Some("Zz drawer".into()),
+        keeps_months: Some("24".into()),
         ..Change::default()
     };
     let id = supplies::change(&root, "", &sample).unwrap();
-    let known = ItemChange { came_in: Some("2030-01-02".into()), expiry: Some("2031-01-31".into()), batch: Some("L1".into()), order: Some("O-1".into()), order_mail: Some("mid:order-1@shop.example".into()), ..ItemChange::default() };
+    let known = ItemChange { came_in: Some("2030-01-02".into()), expiry: Some("2031-01-31".into()), batch: Some("L1".into()), order: Some("O-1".into()), order_mail: Some("mid:order-1@shop.example".into()), opened: Some("2030-02-28".into()), keeps_months: Some("6".into()), ..ItemChange::default() };
     let lot = supplies::add_item(&root, &device, &id, &known, Qty::whole(12), jiff::Timestamp::now().as_second()).unwrap();
     let list = supplies::file_in(&root);
     let on_disk = keys_on_disk(&list, "supply", &id, &[("item", "items")]);
@@ -624,20 +626,23 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
     let get = |server: &mut super::super::protocol::Server| record(&call(server, "get_supply", json!({ "supply": supply })), "supply");
     let first = get(&mut server);
     let expected = json!({
-        "id": id, "name": "Zz fields stamps", "category": "post", "area": "admin", "unit": "stamp", "buy": "1.29", "sell": "1.50", "low_at": 5, "bought_by": 20,
+        "id": id, "name": "Zz fields stamps", "category": "post", "area": "admin", "unit": "stamp", "buy": "1.29", "sell": "1.50", "low_at": 5, "bought_by": 20, "place": "Zz drawer", "keeps_months": 24,
         "project": "zz-fields", "archived": false, "ean": "4006381333931", "sku": "ST-1", "packaging": "book of 12", "reference": "R-1", "buy_vat": "1.55",
         "link": "https://example.org/stamps", "note": "Green ones.", "picture": "data:image/png;base64,iVBORw0KGgo=", "fields": { "colour": "green" },
-        "items": [{ "id": lot, "in": "2030-01-02", "expiry": "2031-01-31", "batch": "L1", "order": "O-1", "order_mail": "mid:order-1@shop.example" }],
+        "items": [{ "id": lot, "in": "2030-01-02", "expiry": "2031-01-31", "batch": "L1", "order": "O-1", "order_mail": "mid:order-1@shop.example", "opened": "2030-02-28", "keeps_months": 6 }],
         "per_pack": 12, "ean_also": ["4006381333948"], "medicine": "", "medicine_since": null, "per_take": null,
         "stock": 12, "free": 12, "planned": 0, "low": false, "none_left": false,
     });
     reads_as_written(&first, expected.as_object().unwrap(), &[], "the supply as written");
     assert_eq!((first["lots"][0]["id"].as_str(), first["lots"][0]["quantity"].as_i64(), first["moves"].as_array().map(Vec::len)), (Some(lot.as_str()), Some(12), Some(1)), "{first:?}");
+    assert_eq!(first["lots"][0]["limit"], "2030-08-28", "six months after it was opened, before its expiry");
     // Every field the table writes, changed at once.
     let changed = json!({
         "name": "Zz fields sheets",
         "category": "office",
         "area": "work",
+        "place": "Zz shelf",
+        "keeps_months": 12,
         "unit": "sheet",
         "buy": "0.10",
         "sell": "",
@@ -654,7 +659,7 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
         "note": "White ones.",
         "picture": "",
         "fields": { "colour": "white" },
-        "items": [{ "id": lot, "in": "2030-01-03", "expiry": "2031-02-28", "batch": "L2", "order": "O-2", "order_mail": "" }],
+        "items": [{ "id": lot, "in": "2030-01-03", "expiry": "2031-02-28", "batch": "L2", "order": "O-2", "order_mail": "", "opened": "2030-03-31", "keeps_months": 8 }],
         "per_pack": 24,
         "ean_also": ["4006381333955"],
     });
@@ -702,6 +707,16 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
     let one = call(&mut server, "supply_stock", json!({ "supply": supply, "kind": "count", "quantity": 4, "item": lot }));
     assert_ne!(one["isError"], true, "{one}");
     assert!(said_about("Zz fields stamps").put_back(), "Undo of a count");
+    // Its own months and its opening day taken off: its printed expiry alone again.
+    let off = call(&mut server, "update_supply", json!({ "supply": supply, "fields": { "items": [{ "id": lot, "opened": "", "keeps_months": null }] } }));
+    assert_ne!(off["isError"], true, "{off}");
+    let off = get(&mut server)["lots"].as_array().into_iter().flatten().find(|l| l["id"] == lot.as_str()).cloned().unwrap();
+    assert!(off.get("opened").is_none() && off.get("keeps_months").is_none(), "{off}");
+    assert_eq!(off["limit"], off["expiry"], "{off}");
+    // What a lot held when full is a medicine's box's alone: refused here, no number moved.
+    let full = call(&mut server, "update_supply", json!({ "supply": supply, "fields": { "items": [{ "id": lot, "full": 50 }] } }));
+    assert_eq!(full["isError"], true, "{full}");
+    assert!(get(&mut server)["lots"].as_array().into_iter().flatten().all(|l| l["full"].is_null()));
     assert_eq!(get(&mut server)["stock"], 7, "the count of the lot undone");
     for (arguments, why) in [
         (json!({ "supply": supply, "kind": "lost", "quantity": 1 }), "received (so many came in) or count"),

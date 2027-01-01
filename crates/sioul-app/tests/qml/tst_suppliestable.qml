@@ -186,9 +186,9 @@ Item {
         function test_every_field_is_a_column_and_the_card_shows_all() {
             const table = made()
             const fields = table.allColumns.map(c => c.field)
-            for (const field of ["name", "category", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note", "counted", "batch", "expiry", "in", "order", "per_pack", "fields.colour"])
+            for (const field of ["name", "category", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note", "counted", "batch", "expiry", "in", "order", "opened", "keeps_months", "limit", "place", "per_pack", "fields.colour"])
                 verify(fields.indexOf(field) >= 0, field + " is a column")
-            compare(table.shownColumns.map(c => c.field), ["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
+            compare(table.shownColumns.map(c => c.field), ["name", "category", "area", "counted", "batch", "expiry", "opened", "keeps_months", "limit", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
             table.columns = ["counted", "fields.colour"]
             waitForRendering(table)
             verify(find(table, "inventoryCell-stamps-fields.colour") !== null, "a field of the person's own as a cell")
@@ -414,6 +414,126 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.rows.length, 1)
             compare(mock.rows[0].fields.lot.batch, "4006381333931")
+        }
+
+        // A hand scanner types at the caret, wherever it is: after the words of a cell, the code
+        // goes to its supply's row and the words stay; after digits typed by hand too.
+        function test_a_code_typed_after_words_leaves_them() {
+            for (const field of ["name", "buy", "low_at", "link"]) {
+                const table = made()
+                table.columns = ["counted", "low_at", "buy", "link"]
+                waitForRendering(table)
+                mock.rows = []
+                const cell = find(table, "inventoryCell-stamps-" + field)
+                const was = cell.text
+                cell.forceActiveFocus()
+                cell.cursorPosition = cell.text.length
+                for (const key of "3017620422003")
+                    keyClick(key)
+                keyClick(Qt.Key_Return)
+                compare(mock.rows.length, 0, field)
+                compare(cell.text, was)
+                verify(find(table, "inventoryCell-envelopes-counted").activeFocus, field)
+                table.destroy()
+            }
+            // Unknown: the last row begins with it. In a link, a number no supply has is the link's.
+            const table = made()
+            table.columns = ["counted", "ean", "link"]
+            waitForRendering(table)
+            const name = find(table, "inventoryCell-stamps-name")
+            name.forceActiveFocus()
+            name.cursorPosition = 0
+            for (const key of "174006381333931")
+                keyClick(key)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 0)
+            compare(name.text, "Stamps")
+            compare(find(table, "inventoryCell-new-ean").text, "4006381333931")
+            const link = find(table, "inventoryCell-stamps-link")
+            link.forceActiveFocus()
+            for (const key of "p4006381333931")
+                keyClick(key)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[0].fields, { link: "p4006381333931" })
+            // A plain number typed after another is a number.
+            typed(table, "inventoryCell-stamps-counted", "120")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[1] ? mock.rows[1].count : table.pending.stamps.typed.counted, "120")
+        }
+
+        // A lot counted to nothing has no line any more: ↶ is on its supply's.
+        function test_what_a_line_gone_wrote_is_put_back_from_its_supply_s() {
+            const table = withLots()
+            typed(table, "inventoryCell-stamps/one-counted", "0")
+            keyClick(Qt.Key_Return)
+            const done = { id: "stamps", token: mock.rows[0].token }
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "", done: done }))
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            groups[0].supplies[0].lots.shift()
+            table.groups = groups
+            waitForRendering(table)
+            const back = find(table, "inventoryBack-stamps")
+            verify(back.enabled)
+            mouseClick(back)
+            compare(mock.backs, [done])
+        }
+
+        // A date typed while the lot of the same row is being begun is that lot's.
+        function test_a_date_typed_while_its_lot_begins_is_that_lot_s() {
+            const table = made()
+            typed(table, "inventoryCell-stamps-counted", "3")
+            typed(table, "inventoryCell-stamps-batch", "l1")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[0].fields.lot, { item: "", own_line: false, begins: true, batch: "l1" })
+            typed(table, "inventoryCell-stamps-expiry", "10/27")
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "", done: { id: "stamps", token: mock.rows[0].token, lot: { item: "begun" } } }))
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            groups[0].supplies[0].lots = [{ id: "begun", batch: "l1", expiry: "", "in": "", order: "", quantity_text: "3" }]
+            table.groups = groups
+            waitForRendering(table)
+            compare(table.lost, [])
+            compare(find(table, "inventoryCell-stamps-expiry").text, "10/27")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[1].fields.lot, { item: "begun", own_line: false, expiry: "10/27" })
+        }
+
+        // A lot is opened in one press, its row written at once; its day is then a date to change or
+        // empty. Its months are its own on its line, the supply's on the supply's; its limit is read.
+        function test_a_lot_is_opened_in_one_press() {
+            const table = withLots()
+            table.columns = ["batch", "opened", "keeps_months", "limit"]
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            groups[0].supplies[0].keeps_months = "12 months"
+            groups[0].supplies[0].expiry = "2026-12-31"
+            Object.assign(groups[0].supplies[0].lots[0], { opened: "2026-06-30", keeps_months: "6 months", limit: "2026-12-31" })
+            Object.assign(groups[0].supplies[0].lots[1], { limit: "2027-09-30" })
+            Object.assign(groups[0].supplies[1].lots[0], { keeps_months: "3 months" })
+            table.groups = groups
+            waitForRendering(table)
+            compare(find(table, "inventoryRead-stamps-limit").text, "31/12/2026")
+            compare(find(table, "inventoryRead-stamps/two-limit").text, "30/09/2027")
+            compare(find(table, "inventoryCell-stamps/one-opened").text, "30/06/2026")
+            verify(find(table, "inventoryOpenToday-stamps/one") === null)
+            compare(find(table, "inventoryCell-stamps-keeps_months").text, "12 months")
+            compare(find(table, "inventoryCell-stamps/two-keeps_months").placeholderText, "12 months")
+            compare(find(table, "inventoryRead-envelopes-keeps_months").text, "supplies-keeps-of-lot: 3 months")
+            const today = find(table, "inventoryOpenToday-stamps/two")
+            verify(today.visible)
+            mouseClick(today)
+            compare(mock.rows.length, 1, "one press")
+            compare(mock.rows[0].fields, { lot: { item: "two", own_line: true, opened: Qt.formatDate(new Date(), "dd/MM/yyyy") } })
+            typed(table, "inventoryCell-stamps/one-keeps_months", "9m")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[1].fields, { lot: { item: "one", own_line: true, keeps_months: "9m" } })
+            typed(table, "inventoryCell-stamps-keeps_months", "24m")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[2].fields, { keeps_months: "24m" })
+            // Emptied: the opening day taken off.
+            const day = find(table, "inventoryCell-stamps/one-opened")
+            day.forceActiveFocus()
+            day.selectAll()
+            keyClick(Qt.Key_Backspace)
+            compare(table.pending["stamps/one"].typed, { opened: "" })
         }
 
         // A domain is ticked, never typed: the row is written at once; then the same for the

@@ -255,9 +255,9 @@ fn products_and_their_items_survive_an_older_sioul_s_change() {
     put(&desk_notes.join(sioul_core::supplies::FILE), "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\nlow_at = 10\n");
     sioul_core::supplies::record(&desk_notes, "desk", &[sioul_core::supplies::Move { id: "c1".into(), at: 100, supply: "stamps".into(), quantity: sioul_core::supplies::Qty::whole(12), ..Default::default() }], &[]).unwrap();
     assert!(sioul_core::supplies::migrate(&desk_notes, "desk", 1000).unwrap());
-    let change = sioul_core::supplies::Change { ean: Some("4006381333931".into()), packaging: Some("Book of 12".into()), ..Default::default() };
+    let change = sioul_core::supplies::Change { ean: Some("4006381333931".into()), packaging: Some("Book of 12".into()), place: Some("Drawer".into()), keeps_months: Some("24".into()), ..Default::default() };
     sioul_core::supplies::change(&desk_notes, "stamps", &change).unwrap();
-    let expiry = sioul_core::supplies::ItemChange { expiry: Some("2027-06-30".into()), batch: Some("B7".into()), ..Default::default() };
+    let expiry = sioul_core::supplies::ItemChange { expiry: Some("2027-06-30".into()), batch: Some("B7".into()), opened: Some("2027-01-15".into()), keeps_months: Some("3".into()), ..Default::default() };
     let item = sioul_core::supplies::add_item(&desk_notes, "desk", "stamps", &expiry, sioul_core::supplies::Qty::whole(50), 2000).unwrap();
     for at in [0, 1, 2] {
         exchange_in(&desk, &folder, &key, NOW + at * 2 * MINUTE, &desk_notes);
@@ -282,6 +282,9 @@ fn products_and_their_items_survive_an_older_sioul_s_change() {
     let stamps = desk_list.get("stamps").unwrap();
     assert_eq!(stamps.name, "Timbres", "the older device's change came");
     assert_eq!((stamps.ean.as_str(), stamps.packaging.as_str(), stamps.items.len(), stamps.opening), ("4006381333931", "Book of 12", 1, Some(1000)), "nothing of the new format lost: {stamps:?}");
+    // Nor what a lot says of its opening, and its supply of how long it keeps then, keys 0.7.1 knows nothing of.
+    let opened = stamps.items.iter().find(|i| i.id == item).unwrap();
+    assert_eq!((stamps.place.as_str(), stamps.keeps_months, opened.opened.as_str(), opened.keeps_months, stamps.limit_of(opened).as_str()), ("Drawer", Some(24), "2027-01-15", Some(3), "2027-04-15"));
     assert!(std::fs::read_to_string(desk_notes.join(sioul_core::supplies::FILE)).unwrap().contains("version = 2"));
     // The same total on both, as 0.1.0 works it out; the items share it out, the opening one first used.
     for notes in [&desk_notes, &phone_notes] {

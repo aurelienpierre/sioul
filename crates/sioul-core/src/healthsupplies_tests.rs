@@ -1159,7 +1159,7 @@ fn a_dose_said_not_taken_stays_so_once_its_answer_is_dropped() {
 }
 
 fn lot(id: &str, quantity: &str, full: Option<&str>, expiry: &str, came: i64) -> Lot {
-    Lot { item: Item { id: id.into(), expiry: expiry.into(), full: full.map(q), ..Item::default() }, quantity: q(quantity), came }
+    Lot { item: Item { id: id.into(), expiry: expiry.into(), full: full.map(q), ..Item::default() }, limit: expiry.into(), quantity: q(quantity), came }
 }
 
 /// Doses left and the day the stock ends: each planned dose uses its take's

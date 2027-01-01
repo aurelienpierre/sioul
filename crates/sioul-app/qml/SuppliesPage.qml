@@ -12,7 +12,8 @@
 // opens the product the code names, or a new one filled with what it says.
 // « Inventaire », the third tab, is the same supplies as a table, every field
 // a cell (SuppliesTable.qml), its columns kept on this device; it alone takes
-// the page's whole width. Domaine, Catégorie and the search are the three
+// the page's whole width, the boxes read to come in together over it
+// (BoxesRead.qml), which the other tabs say in one line. Domaine, Catégorie and the search are the three
 // tabs': « Pour maintenant » shows, of what the hours bring, what they keep.
 
 pragma ComponentBehavior: Bound
@@ -190,11 +191,23 @@ Item {
     }
 
     // "Read a code": the camera on a phone; `camera` shows its card so anywhere (the tour's picture).
-    function readCode(camera) {
+    function readCode(camera, several) {
         const scan = codeScan.now()
         if (camera)
             scan.camera = true
-        scan.begin()
+        scan.begin(several === true)
+    }
+    // Several boxes: on a phone the camera at once, on a computer the field for a hand scanner
+    // and the images, over the inventory.
+    function readBoxes() {
+        page.tab = "inventory"
+        boxesRead.opened = true
+        if (Qt.platform.os === "android")
+            page.readCode(false, true)
+    }
+    function boxesFrom(codes) {
+        page.tab = "inventory"
+        boxesRead.add(codes)
     }
 
     // A code read from the page, read by the forms' thread (`supplyAct("code-read")`,
@@ -285,6 +298,7 @@ Item {
         if (visible) {
             page.readKept()
             page.reload()
+            boxesRead.reload()
         }
     }
     Component.onCompleted: {
@@ -297,8 +311,10 @@ Item {
         target: page.sioul
 
         function onSuppliesChanged() {
-            if (page.visible)
+            if (page.visible) {
                 page.reload()
+                boxesRead.reload()
+            }
         }
 
         function onTasksChanged() {
@@ -335,7 +351,7 @@ Item {
             theme: page.theme
             room: scroll.availableWidth
             // A table takes the whole width; the lists keep a legible one.
-            wide: page.tab === "inventory" && page.shown.keeps
+            wide: page.tab === "inventory" && page.shown.keeps || boxesRead.visible
             spacing: 8
 
             // The one head (ViewHead.qml): the tabs, « Lire un code », ⚙ at their right;
@@ -475,6 +491,40 @@ Item {
                 text: page.sioul.text(page.tab === "now" && page.shown.calm.length === 0 ? "supplies-none-now" : "supplies-none-shown")
                 wrapMode: Text.Wrap
                 color: page.theme.muted
+            }
+
+            // The boxes read to come in together; on the other tabs, one line that leads to them.
+            BoxesRead {
+                id: boxesRead
+
+                objectName: "suppliesBoxes"
+                visible: page.shown.store && (page.tab === "inventory" || !page.shown.keeps) && (boxesRead.list.length > 0 || boxesRead.opened)
+                Layout.fillWidth: true
+                Layout.bottomMargin: 12
+                sioul: page.sioul
+                theme: page.theme
+                known: page.known
+                onReadAsked: page.readCode(false, true)
+                onAdded: line => {
+                    if (codeScan.form)
+                        codeScan.form.line = line
+                }
+                onReached: item => page.showCell(item)
+            }
+            Button {
+                objectName: "suppliesReadBoxes"
+                visible: page.shown.store && !boxesRead.visible && (page.tab === "inventory" || !page.shown.keeps)
+                text: page.sioul.text("boxes-several")
+                icon.name: "view-barcode-qr"
+                icon.color: page.theme.text
+                onClicked: page.readBoxes()
+            }
+            Button {
+                objectName: "suppliesBoxesWait"
+                visible: page.shown.keeps && page.tab !== "inventory" && boxesRead.list.length > 0
+                flat: true
+                text: visible ? page.sioul.textCounted("boxes-wait", boxesRead.list.length) : ""
+                onClicked: page.tab = "inventory"
             }
 
             // « Inventaire »: the table, made the first time the tab opens.
@@ -663,6 +713,7 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onRead: (codes, lookUp) => page.fromCode(codes, lookUp)
+                onAll: codes => page.boxesFrom(codes)
             }
         }
     }

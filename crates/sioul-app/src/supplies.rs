@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 /// Where the supplies' list and movements are: the notes folder, or `records/` once moved.
-fn root() -> Option<PathBuf> {
+pub(crate) fn root() -> Option<PathBuf> {
     load_config().records_root()
 }
 
@@ -31,7 +31,7 @@ fn health_root() -> Option<PathBuf> {
 
 /// The projects' list and the health one, read as one (`Shelves`). A
 /// projects' list that does not read leaves the health one read alone.
-fn shelves() -> Shelves {
+pub(crate) fn shelves() -> Shelves {
     let (plain, health) = (root(), health_root());
     Shelves::load(plain.as_deref(), health.as_deref())
         .or_else(|_| Shelves::load(None, health.as_deref()))
@@ -56,7 +56,7 @@ fn home(id: &str) -> (Option<PathBuf>, bool) {
 /// The ids the health list holds: a new supply of the projects' list takes
 /// none of them (`supplies::change_among`), since a task's line and an
 /// address name a supply by its id alone.
-fn health_ids() -> Vec<String> {
+pub(crate) fn health_ids() -> Vec<String> {
     health_root().filter(|root| crate::files::is_dir(root)).and_then(|root| List::load(&root).ok()).map(|list| list.supplies.iter().map(|s| s.id.clone()).collect()).unwrap_or_default()
 }
 
@@ -87,6 +87,9 @@ struct Row {
     buy: String,
     sell: String,
     low_at: String,
+    place: String,
+    /// How many months it usually keeps once opened, in words ("24 months"), as it is typed back.
+    keeps_months: String,
     bought_by: String,
     project: String,
     project_title: String,
@@ -114,7 +117,7 @@ struct Row {
     picture: String,
     /// Its custom fields' values, by id: a text or a yes-no.
     fields: BTreeMap<String, serde_json::Value>,
-    /// The nearest expiry among its items that hold something, "2027-01-31", and in words.
+    /// The nearest limit among its items that hold something (`supplies::nearest_limit`), "2027-01-31", and in words.
     expiry: String,
     expiry_text: String,
     /// Counted today (a count dated today among its movements): the inventory's « Pas encore
@@ -137,6 +140,16 @@ struct LotCells {
     came_in: String,
     order: String,
     quantity_text: String,
+    /// The day it was opened, the months it keeps then when it says its own, and the day it is
+    /// used by: the earlier of its expiry and of those (`supplies::Lot::limit`).
+    opened: String,
+    keeps_months: String,
+    limit: String,
+}
+
+/// Months in words, "24 months", as they are typed back (`supplies::months_typed`); "" for none.
+pub(crate) fn months_words(months: Option<u32>) -> String {
+    months.map(|n| tr().text("supplies-months", Some(&tr().counted(n as usize)))).unwrap_or_default()
 }
 
 /// Whether a supply's lines hold a count dated `today` in `zone`.
@@ -158,10 +171,10 @@ fn row_of(supply: &Supply, standing: &supplies::Standing, projects: &[(String, S
     row.lots = lots
         .iter()
         .filter(|l| l.quantity > Qty::ZERO)
-        .map(|l| LotCells { id: l.item.id.clone(), batch: l.item.batch.clone(), expiry: l.item.expiry.clone(), came_in: l.item.came_in.clone(), order: l.item.order.clone(), quantity_text: amount(l.quantity, &supply.unit) })
+        .map(|l| LotCells { id: l.item.id.clone(), batch: l.item.batch.clone(), expiry: l.item.expiry.clone(), came_in: l.item.came_in.clone(), order: l.item.order.clone(), quantity_text: amount(l.quantity, &supply.unit), opened: l.item.opened.clone(), keeps_months: months_words(l.item.keeps_months), limit: l.limit.clone() })
         .collect();
     row.counted_today = counted_on(&lines, sioul_core::zone::now().date(), &sioul_core::zone::current());
-    if let Some(expiry) = supplies::nearest_expiry(&lots) {
+    if let Some(expiry) = supplies::nearest_limit(&lots) {
         row.expiry_text = say("supplies-expires", &[("day", day_words(&expiry))]);
         row.line = [row.line.clone(), row.expiry_text.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
         row.expiry = expiry;
@@ -184,6 +197,8 @@ fn row(supply: &Supply, standing: &supplies::Standing, projects: &[(String, Stri
         buy: supply.buy.clone(),
         sell: supply.sell.clone(),
         low_at: supply.low_at.map(|q| q.shown(tr())).unwrap_or_default(),
+        place: supply.place.clone(),
+        keeps_months: months_words(supply.keeps_months),
         bought_by: supply.bought_by.map(|q| q.shown(tr())).unwrap_or_default(),
         project: supply.project.clone(),
         project_title: projects.iter().find(|(id, _)| *id == supply.project).map(|(_, t)| t.clone()).unwrap_or_else(|| supply.project.clone()),
@@ -483,6 +498,12 @@ struct ItemRow {
     came_in_text: String,
     expiry: String,
     expiry_text: String,
+    /// The day it was opened, the months it keeps then when it says its own, and the day it is
+    /// used by when that is not its printed expiry (`supplies::Lot::limit`).
+    opened: String,
+    keeps_months: String,
+    limit: String,
+    limit_text: String,
     batch: String,
     order: String,
     order_mail: String,
@@ -511,9 +532,10 @@ fn item_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::W
     let item = &lot.item;
     let quantity_text = amount(lot.quantity, unit);
     let came_in_text = if item.came_in.is_empty() { String::new() } else { say("supplies-item-in", &[("day", day_words(&item.came_in))]) };
-    let expiry_text = if item.expiry.is_empty() { String::new() } else { say("supplies-expires", &[("day", day_words(&item.expiry))]) };
+    let opened_text = if item.opened.is_empty() { String::new() } else { say("supplies-item-opened", &[("day", day_words(&item.opened))]) };
+    let expiry_text = if lot.limit.is_empty() { String::new() } else { say("supplies-expires", &[("day", day_words(&lot.limit))]) };
     let batch_text = if item.batch.is_empty() { String::new() } else { say("supplies-item-batch", &[("batch", item.batch.clone())]) };
-    let line = [quantity_text.clone(), came_in_text.clone(), expiry_text.clone(), batch_text].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+    let line = [quantity_text.clone(), came_in_text.clone(), opened_text, expiry_text.clone(), batch_text].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
     let order_mail_title = match world {
         Some(world) if !item.order_mail.is_empty() => world.describe(&item.order_mail).title,
         _ => String::new(),
@@ -526,6 +548,10 @@ fn item_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::W
         came_in_text,
         expiry: item.expiry.clone(),
         expiry_text,
+        opened: item.opened.clone(),
+        keeps_months: months_words(item.keeps_months),
+        limit: if lot.limit == item.expiry { String::new() } else { lot.limit.clone() },
+        limit_text: day_words(&lot.limit),
         batch: item.batch.clone(),
         order: item.order.clone(),
         order_mail: item.order_mail.clone(),
@@ -782,7 +808,7 @@ fn chosen(codes: &str) -> Option<sioul_core::barcodes::Reading> {
 }
 
 /// One code as the reader gives it (`cpp/codereader.cpp`: {text, raw, symbology, format, gs1}), read.
-fn reading_of(code: &serde_json::Value, today: jiff::civil::Date) -> sioul_core::barcodes::Reading {
+pub(crate) fn reading_of(code: &serde_json::Value, today: jiff::civil::Date) -> sioul_core::barcodes::Reading {
     let field = |name: &str| code[name].as_str().unwrap_or("");
     sioul_core::barcodes::read(field("text"), field("raw"), field("symbology"), field("format"), code["gs1"].as_bool().unwrap_or(false), today)
 }
@@ -1233,7 +1259,8 @@ fn box_new(asked: &serde_json::Value) -> (String, String, serde_json::Value) {
 /// resupply done elsewhere: `arrived`), "lot" {id, lot, change} (a lot's day in, expiry, batch,
 /// order or order mail: `item_changed`), "lot-count" {id, lot, quantity} (`item_counted`), "save"
 /// {id, change} (archived, what a lookup found: `save`), "field" {action, field, name, type} (a
-/// field of every supply's own: `field_changed`), and those that write nothing (`read_act`). Its
+/// field of every supply's own: `field_changed`), "boxes" {do, …} (the boxes read that wait to come
+/// in: `boxesread::act`), and those that write nothing (`read_act`). Its
 /// answer: {kind "supply", act, id, problem} and what the act gives; `id` the supply changed, ""
 /// when none was, so that no card reads one again for nothing.
 pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
@@ -1251,6 +1278,10 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) ->
         "lot-count" => (id.clone(), item_counted(qt, shared, &id, &lot, &quantity), serde_json::json!({})),
         "save" => (id.clone(), saved_fields(qt, shared, &id, &asked_object(&asked, "change")), serde_json::json!({})),
         "box-new" => box_new(&asked),
+        "boxes" => {
+            let (problem, more) = crate::boxesread::act(qt, shared, &asked);
+            (String::new(), problem, more)
+        }
         "field" => (String::new(), field_changed(&asked_text(&asked, "action"), &asked_text(&asked, "field"), &asked_text(&asked, "name"), &asked_text(&asked, "type")), serde_json::json!({})),
         other => read_act(other, &asked),
     };
@@ -1278,7 +1309,7 @@ fn read_act(act: &str, asked: &serde_json::Value) -> (String, String, serde_json
 }
 
 /// A text an act was asked with: words as given, a number as its digits, "" for none.
-fn asked_text(asked: &serde_json::Value, name: &str) -> String {
+pub(crate) fn asked_text(asked: &serde_json::Value, name: &str) -> String {
     match &asked[name] {
         serde_json::Value::String(text) => text.clone(),
         serde_json::Value::Null => String::new(),
@@ -1310,7 +1341,7 @@ pub(crate) fn record_of(supply: &Supply) -> serde_json::Value {
     let quantity = |q: Option<Qty>| q.map_or(serde_json::Value::Null, |q| serde_json::json!(q.as_f64()));
     serde_json::json!({
         "name": supply.name, "category": if supply.category.is_empty() { Vec::new() } else { vec![supply.category.clone()] }, "area": supply.area,
-        "low_at": quantity(supply.low_at), "per_pack": quantity(supply.per_pack), "packaging": supply.packaging, "unit": supply.unit, "ean": supply.ean,
+        "low_at": quantity(supply.low_at), "place": supply.place, "keeps_months": supply.keeps_months, "per_pack": quantity(supply.per_pack), "packaging": supply.packaging, "unit": supply.unit, "ean": supply.ean,
         "buy": amount_value(&supply.buy), "buy_vat": amount_value(&supply.buy_vat), "sell": amount_value(&supply.sell),
         "bought_by": quantity(supply.bought_by), "reference": supply.reference, "sku": supply.sku, "link": supply.link,
         "project": supply.project, "note": supply.note, "fields": serde_json::to_value(&supply.fields).unwrap_or_default(),
@@ -1351,6 +1382,8 @@ pub(crate) fn set_field(change: &mut Change, field: &str, value: &serde_json::Va
         "buy" => &mut change.buy,
         "sell" => &mut change.sell,
         "low_at" => &mut change.low_at,
+        "place" => &mut change.place,
+        "keeps_months" => &mut change.keeps_months,
         "per_pack" => &mut change.per_pack,
         "bought_by" => &mut change.bought_by,
         "project" => &mut change.project,
@@ -1524,6 +1557,8 @@ struct RowLot {
     #[serde(rename = "in")]
     came_in: Option<String>,
     order: Option<String>,
+    opened: Option<String>,
+    keeps_months: Option<String>,
 }
 
 impl RowMore {
@@ -1557,7 +1592,7 @@ pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json:
 /// one way here and another way elsewhere, and a year on two digits is completed.
 pub(crate) fn days_written(done: &serde_json::Value) -> String {
     let after = &done["lot"]["after"];
-    [("in", "supplies-item-in"), ("expiry", "supplies-expires")]
+    [("in", "supplies-item-in"), ("opened", "supplies-item-opened"), ("expiry", "supplies-expires")]
         .into_iter()
         .filter_map(|(field, word)| after[field].as_str().filter(|day| !day.is_empty()).map(|day| say(word, &[("day", day_words(day))])))
         .collect::<Vec<_>>()
@@ -1585,7 +1620,7 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         set_field(&mut change, field, value)?;
     }
     let typed = more.lot.clone().unwrap_or_default();
-    let lot = supplies::LotRow { item: typed.item, own_line: typed.own_line, begins: typed.begins, change: supplies::ItemChange { batch: typed.batch, expiry: typed.expiry, came_in: typed.came_in, order: typed.order, ..supplies::ItemChange::default() }, count: counted };
+    let lot = supplies::LotRow { item: typed.item, own_line: typed.own_line, begins: typed.begins, change: supplies::ItemChange { batch: typed.batch, expiry: typed.expiry, came_in: typed.came_in, order: typed.order, opened: typed.opened, keeps_months: typed.keeps_months, ..supplies::ItemChange::default() }, count: counted };
     // Read before anything is written: a date or a lot refused leaves the whole row to send again.
     let read = supplies::LotRow { change: supplies::lot_change_read(&lot.change).map_err(|refused| refused.sentence(tr()))?, ..lot.clone() };
     if id.is_empty() {

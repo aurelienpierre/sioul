@@ -9,6 +9,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
+use base64::Engine as _;
 use std::path::{Path, PathBuf};
 
 /// Why a scan could not be read.
@@ -122,6 +123,22 @@ fn languages(wanted: &[String]) -> String {
     let have: Vec<&str> = out.lines().skip(1).map(str::trim).collect();
     let wanted: Vec<&str> = wanted.iter().map(|l| l.trim()).filter(|l| have.contains(l)).collect();
     if wanted.is_empty() { "eng".into() } else { wanted.join("+") }
+}
+
+/// Whether Tesseract is on this computer.
+pub fn has_tesseract() -> bool {
+    runs("tesseract")
+}
+
+/// What is printed on a small picture (`picture`, its file in base64: what lies around a code,
+/// `cpp/codereader.cpp`), its lines one under the other; "" when it does not read. `file` holds
+/// it while it is read, and is then removed. Nothing leaves this computer.
+pub fn print_of(picture: &str, file: &Path, wanted: &[String]) -> String {
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(picture) else { return String::new() };
+    let made = file.parent().is_some_and(|dir| crate::files::create_dir_all(dir).is_ok()) && crate::files::write(file, &bytes).is_ok();
+    let read = if made { crate::command(program("tesseract")).arg(file).arg("stdout").args(["-l", &languages(wanted), "--psm", "6"]).output().ok() } else { None };
+    let _ = crate::files::remove_file(file);
+    read.filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).to_string()).unwrap_or_default()
 }
 
 fn tesseract(image: &Path, wanted: &[String]) -> Result<String, Unread> {
@@ -327,6 +344,38 @@ mod tests {
         let reading = sioul_core::letters::read(&words, &text, "2026-10-02".parse().unwrap());
         assert_eq!(reading.sender, "CAF", "{text}");
         assert_eq!(reading.deadline, Some("2026-12-02".parse().unwrap()), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What is no picture reads as nothing, and the file made for it does not stay.
+    #[test]
+    fn a_picture_that_does_not_read_says_nothing() {
+        let dir = std::env::temp_dir().join(format!("sioul-print-none-{}", std::process::id()));
+        let file = dir.join("near.jpg");
+        assert_eq!(print_of("not base64 !", &file, &[]), "");
+        assert_eq!(print_of("bm8gcGljdHVyZQ==", &file, &[]), "");
+        assert!(!file.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The lot and the date printed beside a code, on a made picture. Needs
+    /// Tesseract with English, and Pillow; run with `--ignored`.
+    #[test]
+    #[ignore]
+    fn the_print_beside_a_code() {
+        let dir = std::env::temp_dir().join(format!("sioul-print-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (made, file) = (dir.join("made.png"), dir.join("near.png"));
+        let script = format!(
+            "from PIL import Image, ImageDraw, ImageFont\nimport glob\nfont = ImageFont.truetype(sorted(glob.glob('/usr/share/fonts/**/DejaVuSans.ttf', recursive=True))[0], 40)\nim = Image.new('L', (900, 300), 255)\nd = ImageDraw.Draw(im)\nd.text((60, 60), 'LOT K731', fill=0, font=font)\nd.text((60, 150), 'EXP 05/2028', fill=0, font=font)\nim.save('{}')\n",
+            made.display()
+        );
+        assert!(std::process::Command::new("python3").arg("-c").arg(script).status().unwrap().success());
+        let picture = base64::engine::general_purpose::STANDARD.encode(std::fs::read(&made).unwrap());
+        let text = print_of(&picture, &file, &["eng".to_string()]);
+        let read = sioul_core::boxes::printed(&text, "2027-01-01".parse().unwrap());
+        assert_eq!((read.batch.as_str(), read.expiry.as_str()), ("K731", "05/2028"), "{text}");
+        assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

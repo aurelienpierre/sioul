@@ -597,6 +597,22 @@ Item {
             compare(acted("lot")[2].args.change.order_mail, "mid:order@example.org")
         }
 
+        // Opened today in one press; its day and months are in its details, with the limit they
+        // give. A lot already opened offers no press.
+        function test_a_lot_opened_today() {
+            const shown = root.stamps()
+            Object.assign(shown.items[1], { opened: "2026-11-12", keeps_months: "", limit: "2026-12-12", limit_text: "12 December" })
+            mock.kept = { stamps: Object.assign(shown, { keeps_months: "1 month" }) }
+            const block = made()
+            find(block, "supplyLotOpenToday:box-b").clicked()
+            compare(JSON.stringify(acted("lot")[0].args), JSON.stringify({ id: "stamps", lot: "box-b", change: { opened: Qt.formatDate(new Date(), "yyyy-MM-dd") } }))
+            verify(!find(block, "supplyLotOpenToday:box-a").visible)
+            find(block, "supplyLotDetails:box-a").clicked()
+            compare(find(block, "supplyLotKeeps:box-a").placeholderText, "1 month")
+            verify(find(block, "supplyLotLimit:box-a").visible)
+            verify(!find(block, "supplyLotLimit:box-b").visible)
+        }
+
         // The planned tasks and the history open their task; the whole history one press away.
         function test_tasks_open_and_the_whole_history() {
             const many = []

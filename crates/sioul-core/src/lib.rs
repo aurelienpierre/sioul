@@ -253,6 +253,7 @@ pub mod bank;
 pub mod bins;
 pub mod brands;
 pub mod barcodes;
+pub mod boxes;
 pub mod busy;
 pub mod blocks;
 pub mod books;

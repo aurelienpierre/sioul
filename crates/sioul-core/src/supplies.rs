@@ -569,6 +569,11 @@ pub struct Supply {
     /// How many units one take uses; unsaid: read from the take's amount
     /// (`healthsupplies::per_take_of`).
     pub per_take: Option<Qty>,
+    /// Where it is kept, in the person's words: "bathroom shelf".
+    pub place: String,
+    /// How many months it keeps once opened, the usual for its lots (« 24M » on the box); none:
+    /// not said. A lot may say its own (`Item::keeps_months`).
+    pub keeps_months: Option<u32>,
 }
 
 /// What is known of one item of a product: a lot or a box that came in.
@@ -599,14 +604,22 @@ pub struct Item {
     /// first (`Lot::order_key`), and said « 12 of 30 ».
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full: Option<Qty>,
-    /// The expiries it had before this one, the oldest first (`expiry_was`), so that what was
-    /// shared out while one of them held stays shared out as it was (`Item::expiry_on`). Sioul's
-    /// own mark: written by `change_item_at` alone, never given to agents.
+    /// The day it was opened, "2026-11-03"; "" while it is not. A medicine's box has its own way
+    /// of being started (`full`) and never says it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub opened: String,
+    /// How many months it keeps once opened, when it is not its supply's usual.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keeps_months: Option<u32>,
+    /// The limits it had before its own of now (`Supply::limit_of`), the oldest first
+    /// (`expiry_was`), so that what was shared out while one of them held stays shared out as it
+    /// was (`Item::limit_was`). Sioul's own mark: written with what changes a limit alone
+    /// (`change_item_at`, `change_as`), never given to agents.
     #[serde(skip)]
     pub expiry_was: Vec<ExpiryWas>,
 }
 
-/// An expiry a lot had, up to a moment (`Item::expiry_was`).
+/// A limit a lot had, up to a moment (`Item::expiry_was`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExpiryWas {
     /// The last second it held, Unix seconds.
@@ -616,13 +629,33 @@ pub struct ExpiryWas {
 }
 
 impl Item {
-    /// Its expiry as it was known at `when`, Unix seconds.
-    pub fn expiry_on(&self, when: i64) -> &str {
-        self.expiry_was.iter().find(|was| when <= was.upto).map_or(self.expiry.as_str(), |was| was.expiry.as_str())
+    /// Its limit as it was known at `when`, Unix seconds; none: the one it has now.
+    fn limit_was(&self, when: i64) -> Option<&str> {
+        self.expiry_was.iter().find(|was| when <= was.upto).map(|was| was.expiry.as_str())
     }
 }
 
 impl Supply {
+    /// The day `item` is to be used by: its printed expiry, or the day it was opened and the
+    /// months it then keeps, whichever comes first; "" for neither. A medicine's box: its expiry.
+    pub fn limit_of(&self, item: &Item) -> String {
+        let printed = item.expiry.as_str();
+        match self.open_until(item) {
+            Some(day) if printed.is_empty() || day.as_str() < printed => day,
+            _ => printed.to_string(),
+        }
+    }
+
+    /// The day `item` keeps until for having been opened: its months, else the supply's usual.
+    fn open_until(&self, item: &Item) -> Option<String> {
+        if !self.medicine.is_empty() {
+            return None;
+        }
+        let months = item.keeps_months.or(self.keeps_months)?;
+        let opened: jiff::civil::Date = item.opened.parse().ok()?;
+        opened.checked_add(jiff::Span::new().months(i64::from(months))).ok().map(|day| day.to_string())
+    }
+
     /// What it is for: unsaid, every time, so that a supply never set is never hidden.
     pub fn area_of(&self) -> Area {
         Area::parse(&self.area).filter(|a| !a.is_empty()).unwrap_or(Area::ALL)
@@ -720,6 +753,8 @@ fn supply_of(table: &toml::Table) -> Option<Supply> {
         medicine: text("medicine"),
         medicine_since: table.get("medicine_since").and_then(toml::Value::as_integer),
         per_take: quantity("per_take").filter(|q| !q.is_zero()),
+        place: text("place"),
+        keeps_months: table.get("keeps_months").and_then(months_of),
     })
 }
 
@@ -736,12 +771,34 @@ fn items_of(table: &toml::Table) -> Vec<Item> {
             continue;
         }
         let full = t.get("full").and_then(Qty::of_toml).filter(|q| *q > Qty::ZERO);
-        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail"), serial: text("serial"), full, expiry_was: expiries_were(t) });
+        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail"), serial: text("serial"), full, opened: day("opened"), keeps_months: t.get("keeps_months").and_then(months_of), expiry_was: expiries_were(t) });
     }
     out
 }
 
-/// The expiries a lot had before its own (`Item::expiry_was`), in the order they held; what does
+/// The most months a thing is said to keep once opened: fifty years.
+const MONTHS_MOST: u32 = 600;
+
+/// A number of months as a list holds it, one that can be.
+fn months_of(value: &toml::Value) -> Option<u32> {
+    value.as_integer().and_then(|n| u32::try_from(n).ok()).filter(|n| (1..=MONTHS_MOST).contains(n))
+}
+
+/// How many months something keeps once opened, as a person reads it on a box: "24M", "24",
+/// "24 mois", "24 months", or in years, "2 ans", "2 years". None when it is not one.
+pub fn months_typed(text: &str) -> Option<u32> {
+    let text = text.trim().to_lowercase();
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let (number, word) = text.split_at(digits);
+    let each = match word.trim().trim_end_matches('.') {
+        "" | "m" | "mo" | "mois" | "month" | "months" => 1,
+        "a" | "an" | "ans" | "y" | "yr" | "year" | "years" => 12,
+        _ => return None,
+    };
+    number.parse::<u32>().ok().and_then(|n| n.checked_mul(each)).filter(|n| (1..=MONTHS_MOST).contains(n))
+}
+
+/// The limits a lot had before its own (`Item::expiry_was`), in the order they held; what does
 /// not read passed over.
 fn expiries_were(table: &toml::Table) -> Vec<ExpiryWas> {
     let mut out: Vec<ExpiryWas> = table
@@ -856,6 +913,9 @@ pub struct Change {
     pub medicine: Option<String>,
     /// When the tie was made (Unix seconds), written with `medicine`.
     pub medicine_since: Option<i64>,
+    pub place: Option<String>,
+    /// As typed (`months_typed`): "24", "24M"; "" for not said.
+    pub keeps_months: Option<String>,
 }
 
 /// Why a change was refused, as a word of the translations, with what was typed.
@@ -897,7 +957,7 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
 /// and the health one), since a task's line and an address name a supply by
 /// its id alone.
 pub fn change_among(root: &Path, id: &str, change: &Change, elsewhere: &[String]) -> Result<String, Refused> {
-    change_as(root, id, change, elsewhere, None)
+    change_as(root, id, change, elsewhere, None, now_second())
 }
 
 /// A new supply made under the id `id` rather than one made from its name
@@ -905,10 +965,16 @@ pub fn change_among(root: &Path, id: &str, change: &Change, elsewhere: &[String]
 /// nothing of its name); were it taken, here or in `elsewhere`, a number is
 /// added to it as to any other. Returns its id.
 pub fn add_as(root: &Path, id: &str, change: &Change, elsewhere: &[String]) -> Result<String, Refused> {
-    change_as(root, "", change, elsewhere, Some(id))
+    change_as(root, "", change, elsewhere, Some(id), now_second())
 }
 
-fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given: Option<&str>) -> Result<String, Refused> {
+/// Now, Unix seconds.
+fn now_second() -> i64 {
+    crate::zone::now().timestamp().as_second()
+}
+
+/// `change_among` and `add_as` at `now`, Unix seconds.
+fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given: Option<&str>, now: i64) -> Result<String, Refused> {
     let file = file_in(root);
     crate::filelock::with_lock(&file, || {
         let text = match crate::files::read_list(&file) {
@@ -945,7 +1011,15 @@ fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given
         if let Some(typed) = change.area.as_deref().filter(|t| t.split(['+', ',', ' ', '/']).any(|word| !word.is_empty() && Area::parse(word).is_none())) {
             return Err(Refused::new("supplies-area-unreadable", typed.trim()));
         }
-        let texts: [(&str, &Option<String>); 15] = [
+        // Other months once opened: another limit for its opened lots, and nothing any of them holds moves.
+        let (months, were) = match change.keeps_months.as_deref().map(str::trim) {
+            None => (None, Vec::new()),
+            Some(typed) => {
+                let months = if typed.is_empty() { None } else { Some(months_typed(typed).ok_or_else(|| Refused::new("supplies-months-unreadable", typed))?) };
+                (Some(months), read.get(&id).filter(|_| is_plain(root)).map(|was| limits_kept(root, was, &Supply { keeps_months: months, ..was.clone() }, now)).unwrap_or_default())
+            }
+        };
+        let texts: [(&str, &Option<String>); 16] = [
             ("name", &change.name),
             ("category", &change.category),
             ("unit", &change.unit),
@@ -961,6 +1035,7 @@ fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given
             ("link", &change.link),
             ("note", &change.note),
             ("picture", &change.picture),
+            ("place", &change.place),
         ];
         for (key, value) in texts {
             let Some(value) = value else { continue };
@@ -979,6 +1054,18 @@ fn change_as(root: &Path, id: &str, change: &Change, elsewhere: &[String], given
             }
             let quantity = Qty::parse(value).filter(|q| *q >= Qty::ZERO).ok_or_else(|| Refused::new("supplies-number-unreadable", value.trim()))?;
             put(table, key, Node::Value(quantity.toml()));
+        }
+        match months {
+            Some(Some(months)) => put(table, "keeps_months", toml_edit::value(i64::from(months))),
+            Some(None) => {
+                table.remove("keeps_months");
+            }
+            None => {}
+        }
+        for (item, were) in were {
+            if let Some(t) = table.get_mut("item").and_then(Node::as_array_of_tables_mut).and_then(|items| items.iter_mut().find(|t| t.get("id").and_then(Node::as_str) == Some(item.as_str()))) {
+                put_limits(t, were);
+            }
         }
         if let Some(archived) = change.archived {
             if archived {
@@ -1667,6 +1754,8 @@ pub fn standing(supply: &Supply, latest: &BTreeMap<String, Move>, planned: &BTre
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lot {
     pub item: Item,
+    /// The day it is to be used by (`Supply::limit_of`); "" for none.
+    pub limit: String,
     pub quantity: Qty,
     /// When it came in, Unix seconds: its first line's moment, or its day in.
     pub came: i64,
@@ -1676,14 +1765,14 @@ impl Lot {
     /// The order things are taken in: a box already started first (it holds
     /// less than its `full`: read only when `full` is said, so that a supply
     /// whose items say none is shared out as before), then the first to
-    /// expire, one with no expiry last, then the oldest.
+    /// reach its limit, one with none last, then the oldest.
     pub fn order_key(&self) -> (bool, bool, String, i64, String) {
-        self.order_on(&self.item.expiry)
+        self.order_on(&self.limit)
     }
 
-    /// The same order, its expiry being `expiry`.
-    fn order_on(&self, expiry: &str) -> (bool, bool, String, i64, String) {
-        (!self.started(), expiry.is_empty(), expiry.to_string(), self.came, self.item.id.clone())
+    /// The same order, its limit being `limit`.
+    fn order_on(&self, limit: &str) -> (bool, bool, String, i64, String) {
+        (!self.started(), limit.is_empty(), limit.to_string(), self.came, self.item.id.clone())
     }
 
     /// A box that holds something, and less than it did when full.
@@ -1697,7 +1786,8 @@ impl Lot {
 /// A line about no item (an older Sioul's, a task's use) is shared out:
 /// up to the moment the list moved to format 2 (`Supply::opening`), all of
 /// it is the opening item's (`opening_id`), what the supply held before
-/// items; after it, something received is an item of its own, something
+/// items, but an arrival another line names as its lot (a device that moved
+/// the list later than this line): that is its own; after it, something received is an item of its own, something
 /// used is taken from the item that expires first, then the oldest (first
 /// expired, first out), and a count puts the product's total right, what it
 /// takes off taken the same way, what it adds given to the newest item. A
@@ -1705,8 +1795,9 @@ impl Lot {
 /// that lot holds (`Move::holds`) sets that lot alone, the others as they
 /// stand. An item left below zero (more used than came in) is made good from
 /// the others, first expired first, so that none shows less than nothing
-/// while another holds some. Each line is shared out by the expiries known
-/// when it happened (`Item::expiry_on`): one typed since moves nothing. The
+/// while another holds some. A lot expires at its limit (`Supply::limit_of`).
+/// Each line is shared out by the limits known when it happened
+/// (`Item::limit_was`): one changed since moves nothing. The
 /// items' total is what an older Sioul works out (`stock_of`) as long as no
 /// count of one lot was written without knowing another line (two devices
 /// apart); what follows the latest count of the product in the same second is
@@ -1733,15 +1824,18 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
             }
         }
     }
-    let lot_of = |id: &str, when: i64| Lot { item: known(id).unwrap_or_else(|| Item { id: id.to_string(), ..Item::default() }), quantity: Qty::ZERO, came: when };
+    let lot_of = |id: &str, when: i64| {
+        let item = known(id).unwrap_or_else(|| Item { id: id.to_string(), ..Item::default() });
+        Lot { limit: supply.limit_of(&item), item, quantity: Qty::ZERO, came: when }
+    };
     // What is taken from no item said: first expired, first out; what is left over off the newest.
     // `after`: a day ("2027-01-31"), for a medicine's use: a box past its date that day is passed
     // over while another holds something (it is no longer taken from: thrown away, or left).
-    // `when`: each lot by its expiry as it was known then.
+    // `when`: each lot by its limit as it was known then.
     fn take(lots: &mut [Lot], mut wanted: Qty, when: i64, after: Option<&str>) {
         let mut order: Vec<usize> = (0..lots.len()).collect();
         let past = |lot: &Lot| after.is_some_and(|day| !lot.item.expiry.is_empty() && lot.item.expiry.as_str() < day);
-        order.sort_by_key(|i| (past(&lots[*i]), lots[*i].order_on(lots[*i].item.expiry_on(when))));
+        order.sort_by_key(|i| (past(&lots[*i]), lots[*i].order_on(lots[*i].item.limit_was(when).unwrap_or(&lots[*i].limit))));
         for i in order {
             if wanted <= Qty::ZERO {
                 return;
@@ -1780,12 +1874,14 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     let mut forgiven = Qty::ZERO;
     // The opening item's day in: its latest count's, else its first line's.
     let mut opening_came: Option<i64> = None;
+    // Arrivals another line names as a lot: each was one when that line was written.
+    let named: std::collections::BTreeSet<&str> = if followed { Default::default() } else { lines.iter().filter(|m| !m.item.is_empty()).map(|m| m.item.as_str()).collect() };
     for (at, line) in lines.iter().enumerate() {
         let when = line.when();
         if latest.is_some_and(|(count, same)| at > count && when == same) {
             continue;
         }
-        let before_opening = supply.opening.is_some_and(|upto| when <= upto);
+        let before_opening = supply.opening.is_some_and(|upto| when <= upto) && !(line.kind == Kind::Received && named.contains(line.id.as_str()));
         if before_opening && line.item.is_empty() && (opening_came.is_none() || line.kind == Kind::Count) {
             opening_came = Some(when);
         }
@@ -1868,7 +1964,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     // Items known with nothing said of them yet (made by hand, a code read before its line came).
     for item in &supply.items {
         if !lots.iter().any(|l| l.item.id == item.id) {
-            lots.push(Lot { item: item.clone(), quantity: Qty::ZERO, came: i64::MAX });
+            lots.push(lot_of(&item.id, i64::MAX));
         }
     }
     let zone = crate::zone::current();
@@ -1887,9 +1983,9 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     lots
 }
 
-/// The nearest expiry among the items that hold something: "2027-01-31".
-pub fn nearest_expiry(lots: &[Lot]) -> Option<String> {
-    lots.iter().filter(|l| l.quantity > Qty::ZERO && !l.item.expiry.is_empty()).map(|l| l.item.expiry.clone()).min()
+/// The nearest limit among the items that hold something (`Supply::limit_of`): "2027-01-31".
+pub fn nearest_limit(lots: &[Lot]) -> Option<String> {
+    lots.iter().filter(|l| l.quantity > Qty::ZERO && !l.limit.is_empty()).map(|l| l.limit.clone()).min()
 }
 
 /// What an item's form changed, each field when it changed; an empty text takes its key out.
@@ -1912,19 +2008,26 @@ pub struct ItemChange {
     /// How many units it held when full, as typed: "30"; "" for not known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full: Option<String>,
+    /// The day it was opened; "" for not opened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened: Option<String>,
+    /// How many months it keeps once opened, as typed (`months_typed`); "" for its supply's usual.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keeps_months: Option<String>,
 }
 
 impl ItemChange {
     fn is_empty(&self) -> bool {
-        [&self.came_in, &self.expiry, &self.batch, &self.order, &self.order_mail, &self.serial, &self.full].iter().all(|v| v.as_deref().is_none_or(|t| t.trim().is_empty()))
+        [&self.came_in, &self.expiry, &self.batch, &self.order, &self.order_mail, &self.serial, &self.full, &self.opened, &self.keeps_months].iter().all(|v| v.as_deref().is_none_or(|t| t.trim().is_empty()))
     }
 }
 
 /// What is known of the item `item` of the supply `supply` changed key by
 /// key (its `[[supply.item]]` made when there is none yet), every other key
-/// kept, under the list's lock. None of it changes how many any lot holds.
+/// kept, under the list's lock. None of it changes how many any lot holds, `full` aside: what it
+/// held when full is a medicine's box's alone, and the agents' tool refuses it for any other.
 pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -> Result<(), Refused> {
-    change_item_at(root, supply, item, change, crate::zone::now().timestamp().as_second())
+    change_item_at(root, supply, item, change, now_second())
 }
 
 /// Whether the supplies of `root` are the plain list's: the health list (`healthsupplies`) keeps
@@ -1933,43 +2036,65 @@ fn is_plain(root: &Path) -> bool {
     !root.ends_with(crate::healthsupplies::FOLDER)
 }
 
-/// The expiries lot `item` had, as they are to be kept once `expiry` is its own from `now` on:
-/// what was shared out so far stays shared out by the expiry it had (`lots`), also a use another
-/// device wrote before this one knew it. One under which nothing was shared out between lots is
-/// left out, so that a date typed twice, or taken back, leaves no mark.
-fn expiries_kept(root: &Path, supply: &Supply, item: &str, expiry: &str, now: i64) -> Vec<ExpiryWas> {
-    let known = supply.items.iter().find(|i| i.id == item).cloned().unwrap_or_default();
-    let mut were = known.expiry_was;
-    if known.expiry == expiry {
-        return were;
+/// The limits each lot had, as they are to be kept once its supply `was` is as `will` from `now`
+/// on, for each lot whose limit it changes, by its id: what was shared out so far stays shared
+/// out by the limit it had (`lots`), also a use another device wrote before this one knew it. One
+/// under which nothing was shared out between lots is left out, so that a date typed twice, or
+/// taken back, leaves no mark.
+fn limits_kept(root: &Path, was: &Supply, will: &Supply, now: i64) -> Vec<(String, Vec<ExpiryWas>)> {
+    let mut changed = will.items.iter().filter_map(|item| {
+        let known = was.items.iter().find(|i| i.id == item.id).cloned().unwrap_or_default();
+        let (before, after) = (was.limit_of(&known), will.limit_of(item));
+        (before != after).then_some((item.id.clone(), known.expiry_was, before, after))
+    }).peekable();
+    if changed.peek().is_none() {
+        return Vec::new();
     }
     let moves = read_moves(root, "");
     let latest = latest(&moves.lines);
-    let lines = lines_of(&latest, &supply.id);
-    let there: Vec<Lot> = lots(supply, &lines, true).into_iter().filter(|l| l.came != i64::MAX).collect();
-    // One no line is about yet: nothing was ever taken from it.
-    if were.is_empty() && !there.iter().any(|l| l.item.id == item) {
-        return were;
-    }
+    let lines = lines_of(&latest, &was.id);
+    let there: Vec<Lot> = lots(was, &lines, true).into_iter().filter(|l| l.came != i64::MAX).collect();
     let upto = lines.last().map_or(now, |last| last.when().max(now));
-    if let Some(before) = were.last().map(|was| was.upto) {
-        if upto > before && there.len() > 1 && lines.iter().any(|l| l.kind != Kind::Received && l.when() > before) {
-            were.push(ExpiryWas { upto, expiry: known.expiry });
-        }
-    } else {
-        were.push(ExpiryWas { upto, expiry: known.expiry });
+    changed
+        // One no line is about yet: nothing was ever taken from it.
+        .filter(|(id, were, _, _)| !were.is_empty() || there.iter().any(|l| l.item.id == *id))
+        .map(|(id, mut were, before, after)| {
+            let shared = match were.last().map(|one| one.upto) {
+                Some(from) => upto > from && there.len() > 1 && lines.iter().any(|l| l.kind != Kind::Received && l.when() > from),
+                None => true,
+            };
+            if shared {
+                were.push(ExpiryWas { upto, expiry: before });
+            }
+            // The last one is this limit again: one span.
+            while were.last().is_some_and(|one| one.expiry == after) {
+                were.pop();
+            }
+            (id, were)
+        })
+        .collect()
+}
+
+/// A lot's limits kept (`limits_kept`) written in its table; none, the key taken out.
+fn put_limits(table: &mut toml_edit::Table, were: Vec<ExpiryWas>) {
+    if were.is_empty() {
+        table.remove("expiry_was");
+        return;
     }
-    // The last one is this expiry again: one span.
-    while were.last().is_some_and(|was| was.expiry == expiry) {
-        were.pop();
+    let mut kept = toml_edit::Array::new();
+    for was in were {
+        let mut one = toml_edit::InlineTable::new();
+        one.insert("upto", was.upto.into());
+        one.insert("expiry", was.expiry.into());
+        kept.push(one);
     }
-    were
+    put(table, "expiry_was", toml_edit::value(kept));
 }
 
 /// `change_item` at `now`, Unix seconds.
 fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, now: i64) -> Result<(), Refused> {
     let file = file_in(root);
-    for day in [&change.came_in, &change.expiry].into_iter().flatten() {
+    for day in [&change.came_in, &change.expiry, &change.opened].into_iter().flatten() {
         if !day.trim().is_empty() && day_of(day).is_none() {
             return Err(Refused::new("supplies-day-unreadable", day.trim()));
         }
@@ -1982,13 +2107,28 @@ fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, no
         Some("") => Some(None),
         Some(typed) => Some(Some(Qty::parse(typed).filter(|q| *q > Qty::ZERO).ok_or_else(|| Refused::new("supplies-number-unreadable", typed))?)),
     };
+    let months = match change.keeps_months.as_deref().map(str::trim) {
+        None => None,
+        Some("") => Some(None),
+        Some(typed) => Some(Some(months_typed(typed).ok_or_else(|| Refused::new("supplies-months-unreadable", typed))?)),
+    };
     edit_list(&file, |doc| {
-        let were = match &change.expiry {
-            Some(expiry) if is_plain(root) => {
-                let read = List::of_text(&doc.to_string()).map_err(|e| Refused::new("supplies-unreadable", e))?;
-                read.get(supply).filter(|s| s.medicine.is_empty()).map(|s| expiries_kept(root, s, item, expiry.trim(), now))
-            }
-            _ => None,
+        let were = if is_plain(root) && (change.expiry.is_some() || change.opened.is_some() || months.is_some()) {
+            let read = List::of_text(&doc.to_string()).map_err(|e| Refused::new("supplies-unreadable", e))?;
+            read.get(supply).filter(|s| s.medicine.is_empty()).map(|was| {
+                let mut will = was.clone();
+                if !will.items.iter().any(|i| i.id == item) {
+                    will.items.push(Item { id: item.to_string(), ..Item::default() });
+                }
+                if let Some(one) = will.items.iter_mut().find(|i| i.id == item) {
+                    let said = |given: &Option<String>, was: &str| given.as_deref().map_or(was, str::trim).to_string();
+                    (one.expiry, one.opened) = (said(&change.expiry, &one.expiry), said(&change.opened, &one.opened));
+                    one.keeps_months = months.unwrap_or(one.keeps_months);
+                }
+                limits_kept(root, was, &will, now)
+            })
+        } else {
+            None
         };
         let table = supply_table(doc, supply)?;
         if !table.contains_key("item") {
@@ -2001,7 +2141,7 @@ fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, no
             items.push(t);
         }
         let t = items.iter_mut().find(|t| t.get("id").and_then(Node::as_str) == Some(item)).ok_or_else(|| Refused::new("supplies-gone", item))?;
-        for (key, value) in [("in", &change.came_in), ("expiry", &change.expiry), ("batch", &change.batch), ("order", &change.order), ("order_mail", &change.order_mail), ("serial", &change.serial)] {
+        for (key, value) in [("in", &change.came_in), ("expiry", &change.expiry), ("batch", &change.batch), ("order", &change.order), ("order_mail", &change.order_mail), ("serial", &change.serial), ("opened", &change.opened)] {
             let Some(value) = value else { continue };
             if value.trim().is_empty() {
                 t.remove(key);
@@ -2009,19 +2149,13 @@ fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, no
                 put(t, key, toml_edit::value(value.trim()));
             }
         }
-        match were {
-            Some(were) if !were.is_empty() => {
-                let mut kept = toml_edit::Array::new();
-                for was in were {
-                    let mut one = toml_edit::InlineTable::new();
-                    one.insert("upto", was.upto.into());
-                    one.insert("expiry", was.expiry.into());
-                    kept.push(one);
-                }
-                put(t, "expiry_was", toml_edit::value(kept));
-            }
-            Some(_) => {
-                t.remove("expiry_was");
+        for (_, were) in were.into_iter().flatten().filter(|(id, _)| id == item) {
+            put_limits(t, were);
+        }
+        match months {
+            Some(Some(months)) => put(t, "keeps_months", toml_edit::value(i64::from(months))),
+            Some(None) => {
+                t.remove("keeps_months");
             }
             None => {}
         }
@@ -2042,7 +2176,12 @@ fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, no
 /// taken out again: an item with no line would count nothing, and its serial
 /// would refuse the same box the next time.
 pub fn add_item(root: &Path, device: &str, supply: &str, item: &ItemChange, quantity: Qty, now: i64) -> Result<String, Refused> {
-    let id = crate::ids::new();
+    add_item_as(root, device, supply, &crate::ids::new(), item, quantity, now)
+}
+
+/// `add_item` under the id `id`, made before (`boxes`): nothing of it is written yet.
+pub(crate) fn add_item_as(root: &Path, device: &str, supply: &str, id: &str, item: &ItemChange, quantity: Qty, now: i64) -> Result<String, Refused> {
+    let id = id.to_string();
     if !item.is_empty() {
         change_item_at(root, supply, &id, item, now)?;
     }
@@ -2059,7 +2198,7 @@ pub fn add_item(root: &Path, device: &str, supply: &str, item: &ItemChange, quan
 }
 
 /// The item `id` of `supply` taken out of the list, the rest as it was; not there: nothing done.
-fn drop_item(root: &Path, supply: &str, id: &str) -> Result<(), Refused> {
+pub(crate) fn drop_item(root: &Path, supply: &str, id: &str) -> Result<(), Refused> {
     edit_list(&file_in(root), |doc| {
         let table = supply_table(doc, supply)?;
         let Some(items) = table.get_mut("item").and_then(Node::as_array_of_tables_mut) else { return Ok(()) };
@@ -2170,7 +2309,7 @@ pub fn lots_held(supply: &Supply, lines: &[&Move]) -> Vec<Lot> {
     lots(supply, lines, false).into_iter().filter(|l| l.quantity > Qty::ZERO).collect()
 }
 
-/// The dates of a lot's row as the list keeps them; refused, before anything is written, when one
+/// The dates and the months of a lot's row as the list keeps them; refused, before anything is written, when one
 /// does not read.
 pub fn lot_change_read(change: &ItemChange) -> Result<ItemChange, Refused> {
     let read = |typed: &Option<String>, as_day: fn(&str) -> Option<String>, word: &'static str| match typed.as_deref().map(str::trim) {
@@ -2178,7 +2317,14 @@ pub fn lot_change_read(change: &ItemChange) -> Result<ItemChange, Refused> {
         Some("") => Ok(Some(String::new())),
         Some(typed) => as_day(typed).map(Some).ok_or_else(|| Refused::new(word, typed)),
     };
-    Ok(ItemChange { expiry: read(&change.expiry, expiry_typed, "supplies-expiry-unreadable")?, came_in: read(&change.came_in, day_typed, "supplies-came-in-unreadable")?, ..change.clone() })
+    let months = |typed: &str| months_typed(typed).map(|n| n.to_string());
+    Ok(ItemChange {
+        expiry: read(&change.expiry, expiry_typed, "supplies-expiry-unreadable")?,
+        came_in: read(&change.came_in, day_typed, "supplies-came-in-unreadable")?,
+        opened: read(&change.opened, day_typed, "supplies-came-in-unreadable")?,
+        keeps_months: read(&change.keeps_months, months, "supplies-months-unreadable")?,
+        ..change.clone()
+    })
 }
 
 /// Which lot a row of the inventory writes of: its id, and whether it begins one. None: nothing was
@@ -2252,6 +2398,8 @@ pub fn write_lot_row(root: &Path, device: &str, supply: &str, row: &LotRow, now:
                 expiry: before(&row.change.expiry, &was.expiry),
                 batch: before(&row.change.batch, &was.batch),
                 order: before(&row.change.order, &was.order),
+                opened: before(&row.change.opened, &was.opened),
+                keeps_months: before(&row.change.keeps_months, &months_text(was.keeps_months)),
                 ..ItemChange::default()
             },
             after: trimmed(&row.change),
@@ -2280,7 +2428,12 @@ pub fn write_lot_row(root: &Path, device: &str, supply: &str, row: &LotRow, now:
 /// What a row typed of a lot, as the list holds it once written.
 fn trimmed(change: &ItemChange) -> ItemChange {
     let t = |v: &Option<String>| v.as_deref().map(|v| v.trim().to_string());
-    ItemChange { came_in: t(&change.came_in), expiry: t(&change.expiry), batch: t(&change.batch), order: t(&change.order), ..ItemChange::default() }
+    ItemChange { came_in: t(&change.came_in), expiry: t(&change.expiry), batch: t(&change.batch), order: t(&change.order), opened: t(&change.opened), keeps_months: t(&change.keeps_months), ..ItemChange::default() }
+}
+
+/// A number of months as `ItemChange` says it; "" for none.
+fn months_text(months: Option<u32>) -> String {
+    months.map(|n| n.to_string()).unwrap_or_default()
 }
 
 /// A count's line taken out of this device's own file (`unrecord`), and the counts of one lot this
@@ -2311,7 +2464,7 @@ pub fn take_count_back(root: &Path, device: &str, supply: &str, id: &str) -> Res
 /// that still holds what it wrote as it was before, one changed again since left as it is; a lot
 /// it began, out of the list once nothing is known of it. Whether all of it went back.
 pub fn take_lot_row_back(root: &Path, device: &str, supply: &str, done: &LotDone) -> Result<bool, Refused> {
-    take_lot_row_back_at(root, device, supply, done, crate::zone::now().timestamp().as_second())
+    take_lot_row_back_at(root, device, supply, done, now_second())
 }
 
 /// `take_lot_row_back` at `now`, Unix seconds.
@@ -2335,6 +2488,8 @@ fn take_lot_row_back_at(root: &Path, device: &str, supply: &str, done: &LotDone,
         expiry: back(&done.before.expiry, &done.after.expiry, &now_is.expiry),
         batch: back(&done.before.batch, &done.after.batch, &now_is.batch),
         order: back(&done.before.order, &done.after.order, &now_is.order),
+        opened: back(&done.before.opened, &done.after.opened, &now_is.opened),
+        keeps_months: back(&done.before.keeps_months, &done.after.keeps_months, &months_text(now_is.keeps_months)),
         ..ItemChange::default()
     };
     if now_is.id.is_empty() {

@@ -20,6 +20,10 @@
 // count is that lot's. What is typed of a lot goes with its row
 // (`supplies::write_lot_row` says which lot, and makes it). A domain and a
 // project are chosen, never typed: chosen, the row is written at once.
+// A lot not opened yet offers « Aujourd'hui » under « Entamé le »: pressed, its
+// row is written at once. « Une fois ouvert » is the supply's usual months on its
+// own line, and a lot's on a lot's line, the usual one in pale. « Limite » is
+// read only: the earlier of the expiry and of the opening day with its months.
 //
 // One set of widths (`places`), worked out once for the head and every
 // row, by what each column holds; what is left over goes to the columns of words.
@@ -32,7 +36,8 @@
 // row and goes down in the column where the row was begun; Escape gives the
 // cell back its value. A code typed in any cell (a hand scanner types it,
 // then Enter) is never a count: it goes to its supply's row, the caret in «
-// Compté »; unknown, the last row begins with it as its EAN. Every supply is
+// Compté »; unknown, the last row begins with it as its EAN; the words the cell
+// held before it stay as they were. Every supply is
 // known here by its code (`known`), shown or not: one the page's filters leave
 // out is asked of the page (`hiddenAsked`), and never begun again.
 //
@@ -81,9 +86,9 @@ ColumnLayout {
     signal hiddenAsked(var supply)
 
     // The columns as they open (design §3.1).
-    readonly property var usualColumns: ["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"]
+    readonly property var usualColumns: ["name", "category", "area", "counted", "batch", "expiry", "opened", "keeps_months", "limit", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"]
     // What a lot says (`[[supply.item]]`), not its supply.
-    readonly property var lotFields: ["batch", "expiry", "in", "order"]
+    readonly property var lotFields: ["batch", "expiry", "in", "order", "opened", "limit"]
     // Every field of a supply a column may show: each one agents write (`sheets`' SUPPLY),
     // « Compté » for the count, its lot's, and the person's own fields. `head`: its name over
     // the column, when shorter. `least`, `most`: its room in digits, by what it holds; `grow`: its
@@ -95,6 +100,10 @@ ColumnLayout {
         { field: "counted", word: "supplies-counted", kind: "number", least: 7, most: 16, grow: 0 },
         { field: "batch", word: "supplies-col-batch", kind: "text", least: 10, most: 16, grow: 0.5 },
         { field: "expiry", word: "supplies-col-expiry", kind: "day", least: 10, most: 10, grow: 0 },
+        { field: "opened", word: "supplies-col-opened", kind: "day", least: 12, most: 12, grow: 0 },
+        { field: "keeps_months", word: "supplies-col-keeps", kind: "text", least: 8, most: 16, grow: 0 },
+        { field: "limit", word: "supplies-col-limit", kind: "day", least: 10, most: 10, grow: 0 },
+        { field: "place", word: "supplies-field-place", kind: "text", least: 10, most: 20, grow: 0.5 },
         { field: "low_at", word: "supplies-field-low-at", kind: "number", least: 5, most: 8, grow: 0 },
         { field: "unit", word: "supplies-field-unit", kind: "text", least: 7, most: 12, grow: 0 },
         { field: "packaging", word: "supplies-field-packaging", kind: "text", least: 10, most: 22, grow: 1 },
@@ -134,7 +143,7 @@ ColumnLayout {
                 const lots = supply.lots || []
                 out.push(Object.assign({}, supply, { group: group.category }))
                 if (table.lotsShown && lots.length > 1)
-                    lots.forEach((lot, at) => out.push({ id: supply.id, name: supply.name, unit: supply.unit, lot: lot, at: at + 1, of: lots.length }))
+                    lots.forEach((lot, at) => out.push({ id: supply.id, name: supply.name, unit: supply.unit, usual: supply.keeps_months || "", lot: lot, at: at + 1, of: lots.length }))
             }
         }
         out.push({ id: "", name: "", category: last ? last.category : table.freshCategory, unit: last ? last.unit : "", area: table.freshArea, lots: [], fresh: true })
@@ -264,7 +273,7 @@ ColumnLayout {
     // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
     // {field: text}, « Compté » among them; sent: what its order took, {field: text}, and its
     // `token`, until its own answer; lot: the lot its words are about; chosen, also: a choice
-    // made meanwhile}. Changed in place, by `keep` alone, which tells the row. Kept here, never in the rows:
+    // made meanwhile; awaited: a lot just begun, until the rows show it}. Changed in place, by `keep` alone, which tells the row. Kept here, never in the rows:
     // each row written says the supplies changed, the page reads them again, and what was typed in the next one
     // stays. A row sent shows what it sent until its own answer (`thingWritten`): Enter on it does nothing
     // meanwhile, never a second supply (review 36 R36-3); refused, Enter sends it again (R34-9);
@@ -303,20 +312,33 @@ ColumnLayout {
     // What a cell is: typed in, chosen in, or only read: a lot's line says its lot alone, and its
     // supply's line leaves its lots to theirs.
     function wayOf(row, column) {
+        if (column.field === "limit")
+            return "read"
+        if (column.field === "keeps_months")
+            return !row.lot && table.ownKeeps(row) !== "" ? "read" : "type"
         const ofLot = table.lotFields.indexOf(column.field) >= 0
         if (row.lot ? !ofLot && column.field !== "counted" : ofLot && (row.lots || []).length > 1)
             return "read"
         return column.kind === "choice" ? "choose" : "type"
     }
 
+    // The months a supply's only lot says for itself, which are not its supply's; "" for none.
+    function ownKeeps(row) {
+        return (row.lots || []).length === 1 ? row.lots[0].keeps_months || "" : ""
+    }
+
     // What a cell only read says: a lot's line its supply's name; its supply's, how many lots and the nearest date.
     function readOf(row, field) {
+        if (field === "limit")
+            return table.shownDay(row.lot ? row.lot.limit : row.expiry)
         if (row.lot)
             return field === "name" ? "↳ " + row.name : ""
+        if (field === "keeps_months")
+            return table.sioul.textWith("supplies-keeps-of-lot", "months", table.ownKeeps(row))
         if (field === "batch")
             return table.sioul.textCounted("supplies-lots", row.lots.length)
         if (field === "expiry")
-            return table.shownDay(row.expiry)
+            return table.shownDay(row.lots.map(l => l.expiry || "").filter(d => d !== "").sort()[0])
         return ""
     }
 
@@ -393,6 +415,15 @@ ColumnLayout {
     // words go to the line that shows that lot now, the caret with them; its lot gone, they are
     // said above the rows, never written for the lot that took its place.
     function follow() {
+        // What a lot's line wrote is put back from its supply's once that line is gone.
+        for (const key of Object.keys(table.written)) {
+            const id = key.split("/")[0]
+            if (id !== key && table.placeOf(key) < 0 && table.placeOf(id) >= 0) {
+                const all = (table.written[id] || []).concat(table.written[key])
+                table.keepWritten(key, [])
+                table.keepWritten(id, all.sort((a, b) => table.turnOf(a) - table.turnOf(b)))
+            }
+        }
         for (const key of Object.keys(table.pending)) {
             const kept = table.pending[key]
             const at = key.indexOf("/")
@@ -404,7 +435,15 @@ ColumnLayout {
             const lots = own.lots || []
             const lot = at < 0 ? kept.lot : key.slice(at + 1)
             const fields = at < 0 ? table.ofLot(kept.typed) : Object.keys(kept.typed)
+            // Just begun: the rows that show it are not read yet.
+            if (kept.awaited && kept.awaited === lot) {
+                if (!lots.some(l => l.id === lot))
+                    continue
+                kept.awaited = ""
+            }
             const there = lots.some(l => l.id === lot)
+            // A lot's own months have no cell on its supply's line, where they would be its usual ones.
+            const placed = field => field !== "keeps_months" || at < 0 || lots.length > 1
             const to = lots.length > 1 ? id + "/" + lot : id
             if (fields.length === 0 || (at < 0 && lot === "" && lots.length === 0) || (there && to === key))
                 continue
@@ -413,7 +452,7 @@ ColumnLayout {
             const moved = Object.assign({}, other.typed)
             const gone = []
             for (const field of fields) {
-                if (there && moved[field] === undefined)
+                if (there && placed(field) && moved[field] === undefined)
                     moved[field] = typed[field]
                 else
                     gone.push(field)
@@ -465,7 +504,9 @@ ColumnLayout {
         if ((said.problem || "") !== "") {
             table.keep(key, { typed: Object.assign({}, was.sent, was.typed), lot: was.lot })
         } else {
-            table.keep(key, { typed: was.typed, lot: table.ofLot(was.typed).length > 0 ? was.lot : undefined })
+            // Words typed meanwhile of a lot this order began are about that lot, known by its id now.
+            const begun = was.lot === "" && said.done && said.done.lot ? said.done.lot.item || "" : ""
+            table.keep(key, { typed: was.typed, lot: table.ofLot(was.typed).length > 0 ? begun || was.lot : undefined, awaited: begun })
             // A choice is written at once: one made meanwhile, now.
             if (was.chosen || was.also)
                 table.sendRow(key, was.also)
@@ -479,6 +520,11 @@ ColumnLayout {
         function onThingWritten(token, answer) {
             table.answered(token, answer)
         }
+    }
+
+    // The turn of an order among those this table sent, by its token ("row-12-…").
+    function turnOf(done) {
+        return Number(String(done.token || "").split("-")[1]) || 0
     }
 
     function keepWritten(id, list) {
@@ -509,12 +555,14 @@ ColumnLayout {
     function valueOf(row, field) {
         if (row.fresh)
             return field === "area" ? row.area || "" : ""
-        if (field === "counted")
+        if (field === "counted" || field === "limit")
             return ""
+        if (field === "keeps_months")
+            return (row.lot ? row.lot.keeps_months : row.keeps_months) || ""
         if (table.lotFields.indexOf(field) >= 0) {
             const lot = table.lotOf(row)
             const said = lot ? lot[field] || "" : ""
-            return field === "expiry" || field === "in" ? table.shownDay(said) : said
+            return field === "expiry" || field === "in" || field === "opened" ? table.shownDay(said) : said
         }
         if (field.startsWith("fields."))
             return row.fields && row.fields[field.slice(7)] !== undefined && row.fields[field.slice(7)] !== null ? String(row.fields[field.slice(7)]) : ""
@@ -528,35 +576,41 @@ ColumnLayout {
             return row.fresh ? "" : row.lot ? row.lot.quantity_text || "" : row.stock_text || ""
         if (row.fresh && (field === "category" || field === "unit"))
             return row[field] || ""
+        if (row.lot && field === "keeps_months")
+            return row.usual || ""
         return ""
     }
 
-    // Whether words typed are a product's code: 12 to 14 digits whose last is their check
-    // digit (GTIN), never a count.
-    function isCode(text) {
-        const digits = String(text || "").replace(/\s/g, "")
-        if (!/^\d{12,14}$/.test(digits))
-            return false
-        let sum = 0
-        for (let i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight)
-            sum += Number(digits[i]) * weight
-        return (10 - sum % 10) % 10 === Number(digits[digits.length - 1])
+    // Whether a row offers « Aujourd'hui » for its lot, not opened yet and nothing typed there.
+    function opens(row, shown) {
+        return shown === "" && table.lotOf(row) !== null
+    }
+    // One press: its lot opened today, its row written at once, as a choice is.
+    function openToday(key) {
+        table.choose(key, "opened", Qt.formatDate(new Date(), "dd/MM/yyyy"))
     }
 
-    // The same product's code, an EAN-13 and its GTIN-14 with a 0 before it alike.
-    function sameCode(a, b) {
-        const bare = t => String(t || "").replace(/\s/g, "").replace(/^0+/, "")
-        return bare(a) !== "" && bare(a) === bare(b)
+    // The code typed last in a cell that held words (ScannedCode.qml); "" for none. In words
+    // that may hold such a number, only a code a supply has.
+    function codeTyped(typing, field) {
+        const mayHold = ["batch", "ean", "note", "link", "reference", "sku"].indexOf(field) >= 0
+        return scanned.last(typing, mayHold, code => table.ownerOf(code) !== null)
+    }
+    ScannedCode {
+        id: scanned
+    }
+    function isCode(text) {
+        return scanned.isCode(text)
     }
 
     // The row of the supply that has a code; -1 for none.
     function rowOfCode(code) {
-        return table.rows.findIndex(r => !r.fresh && !r.lot && table.sameCode(r.ean, code))
+        return table.rows.findIndex(r => !r.fresh && !r.lot && scanned.same(r.ean, code))
     }
     // The supply that has a code, shown or not; null for none.
     function ownerOf(code) {
         const at = table.rowOfCode(code)
-        return at >= 0 ? table.rows[at] : (table.known || []).find(s => table.sameCode(s.ean, code)) || null
+        return at >= 0 ? table.rows[at] : (table.known || []).find(s => scanned.same(s.ean, code)) || null
     }
 
     // A code typed in a cell: the caret to its supply's « Compté » (its name when « Compté »
@@ -642,7 +696,7 @@ ColumnLayout {
         // A field of the person's own goes in « fields » as {id: value}, the others kept.
         const sent = {}
         for (const field of Object.keys(fields)) {
-            if (table.lotFields.indexOf(field) >= 0) {
+            if (table.lotFields.indexOf(field) >= 0 || (row.lot && field === "keeps_months")) {
                 sent.lot = sent.lot || about
                 sent.lot[field] = fields[field]
             } else if (field.startsWith("fields.")) {
@@ -1009,10 +1063,18 @@ ColumnLayout {
                             // could be a code is one only when a supply has it.
                             function entered(cell, field) {
                                 // The last row's EAN is a code to go to only when a supply has it.
-                                if ((field !== "ean" || line.row.fresh) && table.isCode(cell.text) && ((field !== "batch" && field !== "ean") || table.ownerOf(cell.text) !== null)) {
+                                if ((field !== "ean" || line.row.fresh) && scanned.isCode(cell.text) && ((field !== "batch" && field !== "ean") || table.ownerOf(cell.text) !== null)) {
                                     const code = cell.text
                                     table.forget(line.row, field)
                                     table.toCode(code)
+                                    return
+                                }
+                                // After words the cell held: they stay, and the code goes to its row.
+                                const read = table.codeTyped(cell.typing, field)
+                                if (read !== "") {
+                                    table.type(line.row, field, cell.typing.before)
+                                    cell.typing = null
+                                    table.toCode(read)
                                     return
                                 }
                                 const column = table.begun[line.key] || field
@@ -1041,7 +1103,7 @@ ColumnLayout {
                                     readonly property real room: table.narrow ? -1 : table.widths[slot.index] || 0
                                     readonly property string named: slot.modelData.word + (line.row.name ? ", " + line.row.name : "") + (line.row.lot && line.row.lot.batch ? ", " + line.row.lot.batch : "")
 
-                                    visible: !table.narrow || slot.way !== "read" || slot.field === "name"
+                                    visible: !table.narrow || slot.way !== "read" || slot.field === "name" || ((slot.field === "limit" || slot.field === "keeps_months") && table.readOf(line.row, slot.field) !== "")
                                     z: slot.index === 0 ? 1 : 0
                                     Layout.fillWidth: table.narrow
                                     Layout.minimumWidth: table.narrow ? 40 : slot.room
@@ -1150,6 +1212,9 @@ ColumnLayout {
                                         TextField {
                                             id: cell
 
+                                            // The digits being typed in it (`typedAfter`), null for none.
+                                            property var typing: null
+
                                             objectName: "inventoryCell-" + line.key + "-" + slot.field
                                             // Never set by hand: what was typed lives in the table's `pending`.
                                             text: slot.shown
@@ -1176,6 +1241,7 @@ ColumnLayout {
                                                 }
                                             }
                                             onActiveFocusChanged: {
+                                                cell.typing = null
                                                 if (cell.activeFocus) {
                                                     // By a key, the caret after the words; a press puts it where it fell.
                                                     if (cell.focusReason !== Qt.MouseFocusReason && cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason) {
@@ -1201,6 +1267,8 @@ ColumnLayout {
                                             onTextEdited: {
                                                 if (table.begun[line.key] === undefined)
                                                     table.begun[line.key] = slot.field
+                                                // What it held is still `shown`: what is typed is kept after.
+                                                cell.typing = scanned.after(cell.typing, slot.shown, cell.text, cell.cursorPosition)
                                                 table.type(line.row, slot.field, cell.text)
                                             }
                                             Keys.onReturnPressed: line.entered(cell, slot.field)
@@ -1213,6 +1281,28 @@ ColumnLayout {
                                                     event.accepted = true
                                             }
                                             Keys.onEscapePressed: table.forget(line.row, slot.field)
+
+                                            // The lot opened today, in one press; any other day is typed beside it.
+                                            Loader {
+                                                active: slot.field === "opened" && !cell.activeFocus && table.opens(line.row, slot.shown)
+                                                anchors.right: parent.right
+                                                height: parent.height
+                                                sourceComponent: Button {
+                                                    id: today
+
+                                                    objectName: "inventoryOpenToday-" + line.key
+                                                    width: Math.min(implicitWidth, cell.width)
+                                                    leftPadding: 6
+                                                    rightPadding: 6
+                                                    flat: true
+                                                    focusPolicy: Qt.NoFocus
+                                                    text: table.sioul.text("note-when-today")
+                                                    Accessible.name: table.sioul.text("supplies-open-today") + (line.row.name ? ", " + line.row.name : "")
+                                                    ToolTip.visible: today.hovered
+                                                    ToolTip.text: table.theme.plain(table.sioul.text("supplies-open-today"))
+                                                    onClicked: table.openToday(line.key)
+                                                }
+                                            }
                                         }
                                     }
                                 }

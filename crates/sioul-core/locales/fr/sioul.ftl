@@ -12975,6 +12975,88 @@ supplies-ean-unreadable = « { $what } » n’est pas un EAN : 8, 12, 13 o
 supplies-day-unreadable = « { $what } » n’est pas un jour : écrivez-le 2027-01-31, ou choisissez-le.
 supplies-expiry-unreadable = « { $what } » n’est pas une date : écrivez 31/10/2026, ou 10/2026 pour un mois entier.
 supplies-came-in-unreadable = « { $what } » n’est pas un jour : écrivez 31/10/2026.
+supplies-months = { $n ->
+    [one] { $n } mois
+   *[other] { $n } mois
+}
+supplies-item-opened = entamé le { $day }
+supplies-item-opened-label = Entamé le
+supplies-item-keeps-label = Une fois ouvert, se garde
+supplies-item-limit = À utiliser avant le { $day }, une fois ouvert
+supplies-col-opened = Entamé le
+supplies-col-keeps = Une fois ouvert
+supplies-col-limit = Limite
+supplies-open-today = Entamé aujourd’hui
+supplies-keeps-of-lot = { $months } · ce lot
+boxes-added = { $n ->
+    [one] { $n } boîte lue
+   *[other] { $n } boîtes lues
+}
+boxes-again = { $n ->
+    [one] { $n } code lu de nouveau
+   *[other] { $n } codes lus de nouveau
+}
+boxes-medicines = { $n ->
+    [one] { $n } médicament laissé de côté : lisez-le depuis Santé
+   *[other] { $n } médicaments laissés de côté : lisez-les depuis Santé
+}
+boxes-others = { $n ->
+    [one] { $n } code sans article laissé de côté
+   *[other] { $n } codes sans article laissés de côté
+}
+boxes-left = { $what } retiré des boîtes lues
+boxes-written-one = { $name } : boîte inscrite
+boxes-written = { $n ->
+    [one] { $n } boîte inscrite
+   *[other] { $n } boîtes inscrites
+}
+boxes-kept-supply = { $name } reste dans la liste : autre chose en a été écrit depuis.
+boxes-title = { $n ->
+    [one] { $n } boîte lue, pas encore inscrite
+   *[other] { $n } boîtes lues, pas encore inscrites
+}
+boxes-several = Lire plusieurs boîtes
+boxes-help = Chaque code lu attend ici comme une boîte. Dites son lot et sa date, puis inscrivez-la. Ce qui attend reste sur cet appareil, même si Sioul se ferme.
+boxes-code = Code
+boxes-code-hint = une douchette, un code après l’autre
+boxes-no-code = « { $what } » n’est pas le code d’un article.
+boxes-images = Ouvrir des images…
+boxes-write = Inscrire cette boîte
+boxes-write-all = Tout inscrire
+boxes-same = De même pour les autres
+boxes-same-help = Donne le domaine, l’emplacement et la catégorie de cette boîte à celles qui n’en disent pas.
+boxes-again-ask = { $n ->
+    [one] Ce code a été lu une fois de plus.
+   *[other] Ce code a été lu { $n } fois de plus.
+}
+boxes-again-units = { $n ->
+    [one] { $n } unité de ce lot
+   *[other] { $n } unités de ce lot
+}
+boxes-again-lots = Un autre lot
+boxes-again-box = La même boîte
+boxes-check = à vérifier
+boxes-check-help = Lu sur l’image : comparez avec la boîte.
+boxes-check-right = C’est juste
+boxes-archived = Archivé : inscrire cette boîte le remet en service.
+boxes-known = Connu : cette boîte en sera un lot.
+boxes-new = Nouvel article
+boxes-leave = Retirer cette boîte
+boxes-wait = { $n ->
+    [one] { $n } boîte lue attend dans l’inventaire
+   *[other] { $n } boîtes lues attendent dans l’inventaire
+}
+boxes-all-codes = Les { $n } codes
+boxes-scan-hint = Montrez les boîtes l’une après l’autre. Chaque code est gardé dès qu’il est lu. Fermez quand vous avez fini.
+boxes-scan-count = { $n ->
+    [one] { $n } code lu
+   *[other] { $n } codes lus
+}
+supplies-months-unreadable = « { $what } » n’est pas un nombre de mois : écrivez 24, 24M ou 2 ans.
+boxes-unreadable = Les boîtes lues ne s’ouvrent pas sur cet appareil : { $what }. Rien n’a été écrit par-dessus.
+boxes-gone = Cette boîte n’attend plus.
+boxes-again-first = { $what } : son code a été lu de nouveau. Dites d’abord si c’est la même boîte.
+boxes-check-first = { $what } : vérifiez d’abord ce qui a été lu sur son image.
 supplies-area-unreadable = « { $what } » n’est pas un domaine : travail, démarches, ménage ou loisirs.
 supplies-lot-gone = Ce lot de « { $what } » n’est plus là. Rien n’a été écrit.
 supplies-lot-needs-count = « { $what } » n’a rien en stock : tapez aussi combien il y en a, et le lot est créé avec eux.
@@ -13020,6 +13102,8 @@ supplies-field-reference = Référence du fournisseur
 supplies-field-sku = Votre propre code (SKU)
 supplies-field-link = Lien
 supplies-field-link-hint = la page du fournisseur
+supplies-field-place = Emplacement
+supplies-field-keeps = Une fois ouvert, en mois
 supplies-field-note = Note
 supplies-field-add = Ajouter un champ à tous les articles…
 supplies-field-add-name = Son nom

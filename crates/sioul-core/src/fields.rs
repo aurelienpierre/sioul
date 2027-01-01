@@ -560,13 +560,14 @@ const SUPPLY_FORM: &[FormRule] = &[
     ("ean", ReadWrite, "", "Checked as its card checks it (8, 12, 13 or 14 digits, its check digit right); \"\" for none."),
     ("picture", ReadWrite, "", "A data: address of an image (data:image/…); \"\" for none."),
     ("fields", ReadWrite, "", "By field id, as the supplies' own fields define them: a text, a number, true or false; \"\" takes a value out."),
-    ("items", ReadWrite, "", "What is known of each lot, by its id (lots gives them): in, expiry, batch, order, order_mail, and for a medicine's box serial and full (the units it held when full), each as its card writes it (supplies::change_item); a new lot comes in through supply_stock."),
+    ("items", ReadWrite, "", "What is known of each lot, by its id (lots gives them): in, expiry, batch, order, order_mail, opened (the day) and keeps_months (when not the supply's usual); for a medicine's box, serial and full (the units it held when full), not those two; each as its card writes it; a new lot comes in through supply_stock."),
     ("opening", Internal, "When the list moved to its second format with this supply in it: Sioul's own mark for its first lot.", ""),
     ("per_pack", ReadWrite, "", "A number above 0; null: unsaid."),
     ("ean_also", ReadWrite, "", "Codes, each checked as ean is; one another supply holds is refused."),
     ("medicine", ReadWrite, "", "A medicine's id (health gives them), for a supply of the health list alone, one supply a medicine (healthsupplies::tie); \"\" unties."),
     ("medicine_since", ReadOnly, "Stamped by Sioul when the tie to its medicine is made.", ""),
     ("per_take", ReadWrite, "", "A number above 0, for a supply of the health list; null: read from the take's amount."),
+    ("keeps_months", ReadWrite, "", "Months it keeps once opened, its lots' usual: 1 to 600, or null; not in the health list."),
 ];
 
 const STOCK: &str = "Worked out from its movements: supply_stock says a count or what came in; a task done says what it used.";
@@ -577,7 +578,7 @@ const SUPPLY_FACTS: &[Fact] = &[
     ("free", ReadOnly, "Qty", "The stock less what open tasks plan.", "Computed from stock and planned.", ""),
     ("low", ReadOnly, "bool", "What is free is at or under low_at.", "Computed from free and low_at.", ""),
     ("none_left", ReadOnly, "bool", "Nothing is free.", "Computed from free.", ""),
-    ("lots", ReadOnly, "Vec<Lot>", "Each lot as it stands, the first taken first: {id, quantity, in, expiry, batch, order, order_mail}, and for a medicine's box {serial, full}.", STOCK, ""),
+    ("lots", ReadOnly, "Vec<Lot>", "Each lot as it stands, the first taken first: {id, quantity, limit (the day to use it by: its printed expiry, or opened and its months, whichever comes first), in, expiry, batch, order, order_mail}, {opened, keeps_months} where said, and for a medicine's box {serial, full}.", STOCK, ""),
     ("moves", ReadOnly, "Vec<Move>", "Its movements, as said: {id, at, on, kind (count, received, used), quantity, task, for, item, holds (a count of that lot alone: how many it holds, quantity being the supply's total then)}.", STOCK, ""),
 ];
 
@@ -2149,7 +2150,7 @@ mod tests {
             other: crate::later::Later::default(),
         };
         check("contract", serde_json::to_value(contract).unwrap());
-        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into(), serial: "s".into(), full: Some(crate::supplies::Qty::whole(30)), expiry_was: Vec::new() };
+        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into(), serial: "s".into(), full: Some(crate::supplies::Qty::whole(30)), opened: "2030-02-03".into(), keeps_months: Some(24), expiry_was: Vec::new() };
         let supply = crate::supplies::Supply {
             id: "s".into(),
             name: "Stamps".into(),

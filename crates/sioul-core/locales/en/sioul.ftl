@@ -12482,6 +12482,88 @@ supplies-ean-unreadable = “{ $what }” is not an EAN: 8, 12, 13 or 14 digits,
 supplies-day-unreadable = “{ $what }” is not a day: write it as 2027-01-31, or pick it.
 supplies-expiry-unreadable = “{ $what }” is not a date: write 31/10/2026, or 10/2026 for a whole month.
 supplies-came-in-unreadable = “{ $what }” is not a day: write 31/10/2026.
+supplies-months = { $n ->
+    [one] { $n } month
+   *[other] { $n } months
+}
+supplies-item-opened = opened on { $day }
+supplies-item-opened-label = Opened on
+supplies-item-keeps-label = Once opened, keeps
+supplies-item-limit = Used by { $day }, once opened
+supplies-col-opened = Opened on
+supplies-col-keeps = Once opened
+supplies-col-limit = Limit
+supplies-open-today = Opened today
+supplies-keeps-of-lot = { $months } · this lot
+boxes-added = { $n ->
+    [one] { $n } box read
+   *[other] { $n } boxes read
+}
+boxes-again = { $n ->
+    [one] { $n } code read again
+   *[other] { $n } codes read again
+}
+boxes-medicines = { $n ->
+    [one] { $n } medicine left aside: read it from Health
+   *[other] { $n } medicines left aside: read them from Health
+}
+boxes-others = { $n ->
+    [one] { $n } code of no product left aside
+   *[other] { $n } codes of no product left aside
+}
+boxes-left = { $what } taken out of the boxes read
+boxes-written-one = { $name }: box written
+boxes-written = { $n ->
+    [one] { $n } box written
+   *[other] { $n } boxes written
+}
+boxes-kept-supply = { $name } stays in the list: something else was written of it since.
+boxes-title = { $n ->
+    [one] { $n } box read, not written yet
+   *[other] { $n } boxes read, not written yet
+}
+boxes-several = Read several boxes
+boxes-help = Each code read waits here as one box. Say its lot and its expiry, then write it. What waits stays on this device, even if Sioul closes.
+boxes-code = Code
+boxes-code-hint = a hand scanner, one code after another
+boxes-no-code = “{ $what }” is not a product's code.
+boxes-images = Open pictures…
+boxes-write = Write this box
+boxes-write-all = Write them all
+boxes-same = The same for the others
+boxes-same-help = Gives the domain, the place and the category of this box to those that say none.
+boxes-again-ask = { $n ->
+    [one] This code was read once more.
+   *[other] This code was read { $n } more times.
+}
+boxes-again-units = { $n ->
+    [one] { $n } unit of this lot
+   *[other] { $n } units of this lot
+}
+boxes-again-lots = Another lot
+boxes-again-box = The same box
+boxes-check = to check
+boxes-check-help = Read from the picture: compare it with the box.
+boxes-check-right = It is right
+boxes-archived = Archived: writing this box puts it back in use.
+boxes-known = Known: this box will be a lot of it.
+boxes-new = New supply
+boxes-leave = Take this box out
+boxes-wait = { $n ->
+    [one] { $n } box read waits in the inventory
+   *[other] { $n } boxes read wait in the inventory
+}
+boxes-all-codes = All { $n } codes
+boxes-scan-hint = Show the boxes one after another. Each code is kept as it is read. Close when you are done.
+boxes-scan-count = { $n ->
+    [one] { $n } code read
+   *[other] { $n } codes read
+}
+supplies-months-unreadable = “{ $what }” is not a number of months: write 24, 24M or 2 years.
+boxes-unreadable = The boxes read cannot be opened on this device: { $what }. Nothing was written over them.
+boxes-gone = This box waits no more.
+boxes-again-first = { $what }: its code was read again. Say first whether it is the same box.
+boxes-check-first = { $what }: check first what was read from its picture.
 supplies-area-unreadable = “{ $what }” is not a domain: work, admin, household or leisure.
 supplies-lot-gone = That lot of “{ $what }” is no longer there. Nothing was written.
 supplies-lot-needs-count = “{ $what }” has nothing in stock: type how many there are too, and the lot is made with them.
@@ -12527,6 +12609,8 @@ supplies-field-reference = Supplier's reference
 supplies-field-sku = Your own code (SKU)
 supplies-field-link = Link
 supplies-field-link-hint = the supplier's page
+supplies-field-place = Place
+supplies-field-keeps = Once opened, months
 supplies-field-note = Note
 supplies-field-add = Add a field to every supply…
 supplies-field-add-name = Its name

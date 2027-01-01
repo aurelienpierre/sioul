@@ -312,6 +312,8 @@ fn main() {
         // Supplies: the page, a supply's block on its side card, a task's lines of supplies, what a task done used.
         "qml/SuppliesPage.qml",
         "qml/SuppliesTable.qml",
+        "qml/BoxesRead.qml",
+        "qml/ScannedCode.qml",
         // Clients (docs/clients.md): the page, a client's own, the forms of a record and of a note, the templates.
         "qml/ClientsPage.qml",
         "qml/ClientFile.qml",

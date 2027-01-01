@@ -423,6 +423,9 @@ sioul-core/src/background.rs	change_in	1	crate::files::write_whole(&path, &path.
 # sioul-core/src/bank.rs: a bank statement's lines: no item.
 sioul-core/src/bank.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
+# sioul-core/src/boxes.rs: the boxes read that wait to come in, on this device alone (state): no item.
+sioul-core/src/boxes.rs	edit	1	crate::filelock::replace(path, written.as_bytes())
+
 # sioul-core/src/budget.rs: budgets, ledgers and presets (money files): no item.
 sioul-core/src/budget.rs	write_ledger	1	crate::files::write_whole(path, &temporary, crate::files::list_text(doc.to_string()))
 sioul-core/src/budget.rs	record_line_once	1	crate::files::write_whole(path, &temporary, doc.to_string())
@@ -1148,6 +1151,9 @@ sioul-sync/src/notify.rs	the_file_of_what_shows_reads_its_own_format_only	1	std:
 sioul-sync/src/notify.rs	notices_go_as_their_class_says_and_hear_every_press	2	std::fs::remove_dir_all(&dir)
 sioul-sync/src/notify.rs	what_shows_is_posted_again_on_a_server_started_anew	2	std::fs::remove_dir_all(&dir)
 
+# sioul-sync/src/ocr.rs: the picture around a barcode while its print is read (cache), then taken out: no item.
+sioul-sync/src/ocr.rs	print_of	1	crate::files::write(file, &bytes)
+sioul-sync/src/ocr.rs	print_of	1	crate::files::remove_file(file)
 # sioul-sync/src/ocr.rs: a scan's text read: no item.
 sioul-sync/src/ocr.rs	text_of	2	crate::files::remove_dir_all(work)
 

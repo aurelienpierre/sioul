@@ -160,6 +160,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **The supplies' inventory** is as wide as the window, each column straight under its name, with the lot number, the expiry and the area; Supplies filters by area on its three tabs ([Supplies](supplies.md#the-page)). Tried with stand-ins only.
 - **Lots keep their counts**: an expiry or a lot number typed on a lot no longer changes how many any lot holds, and a count typed on one lot changes that lot alone. Tried with stand-ins only.
 - **The columns you choose in the inventory** stay chosen: 0.7.1 showed its own again at once. Tried with stand-ins only.
+- **Supplies in lots**: several boxes read at once from a photo, or one after another, wait as rows to fill in; a lot keeps the day it was opened and how long it keeps then. Tried with stand-ins only.
 - **Words typed stay with what they were typed for**: in 0.7.1, words typed in what an event needs, or a place left open, could be saved into the next event opened. Tried with stand-ins only.
 
 ## Systems {#systems}

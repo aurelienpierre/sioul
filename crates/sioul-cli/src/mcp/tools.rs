@@ -1651,7 +1651,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List every view's display, or set one field of one." },
                     "view": { "type": "string", "enum": sioul_core::viewdisplay::VIEWS, "description": "For set: the view." },
-                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, household, leisure, or all); hours and reverse are yes or no; project, own and sort one word; passed hidden or only (views tasks and day); columns a list between commas (view supplies: name, category, area, counted, batch, expiry, low_at, unit, packaging, per_pack, ean, buy, buy_vat, sell, bought_by, reference, sku, link, project, in, order, note, fields.<id> for the person's own; batch, expiry, in and order are a lot's; nothing: the usual)." },
+                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, household, leisure, or all); hours and reverse are yes or no; project, own and sort one word; passed hidden or only (views tasks and day); columns a list between commas (view supplies: name, category, area, counted, batch, expiry, opened, keeps_months, limit, low_at, unit, packaging, per_pack, ean, buy, buy_vat, sell, bought_by, reference, sku, link, project, place, in, order, note, fields.<id> for the person's own; nothing: the usual)." },
                     "value": { "type": "string", "description": "For set: the field's value as text; empty: back to the view's usual state for that field." }
                 }),
                 &["action"],
@@ -2591,7 +2591,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "fields": super::fields::schema("supply"),
                     "quantity": { "type": ["number", "string"], "description": "Its first count, 0 or more: 12, 1.5." },
-                    "lot": { "type": "object", "description": "With quantity: what is known of that first lot, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…), serial.", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" }, "serial": { "type": "string" } } },
+                    "lot": { "type": "object", "description": "With quantity: what is known of that first lot, its days as 2027-01-31 (in: it came in), order_mail as mid:…, keeps_months once opened, when not the supply's usual.", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" }, "serial": { "type": "string" }, "opened": { "type": "string" }, "keeps_months": { "type": "integer" } } },
                 }),
                 &["fields"],
             )
@@ -2633,7 +2633,7 @@ pub const TOOLS: &[Tool] = &[
                     "left": { "type": ["number", "string"], "description": "With received: units left in one started box." },
                     "missing": { "type": ["number", "string"], "description": "With received: units missing from one such box." },
                     "item": { "type": "string", "description": "With count: the lot counted again, by its id (get_supply's lots)." },
-                    "lot": { "type": "object", "description": "With received: what is known of what came in, as add_supply takes it.", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" }, "serial": { "type": "string" } } },
+                    "lot": { "type": "object", "description": "With received: what is known of it, as add_supply takes it: in, expiry, batch, order, order_mail, serial, opened, keeps_months." },
                 }),
                 &["supply", "kind"],
             )

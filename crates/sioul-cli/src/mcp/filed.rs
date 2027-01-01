@@ -709,13 +709,19 @@ fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply, health: bool
     let lots: Vec<Value> = supplies::lots(supply, &lines, false)
         .iter()
         .map(|l| {
-            let mut lot = json!({ "id": l.item.id, "quantity": l.quantity, "in": l.item.came_in, "expiry": l.item.expiry, "batch": l.item.batch, "order": l.item.order, "order_mail": l.item.order_mail });
+            let mut lot = json!({ "id": l.item.id, "quantity": l.quantity, "limit": l.limit, "in": l.item.came_in, "expiry": l.item.expiry, "batch": l.item.batch, "order": l.item.order, "order_mail": l.item.order_mail });
             // A medicine's box: its serial and what it held when full, said only where there is one, as its item says them.
             if !l.item.serial.is_empty() {
                 lot["serial"] = json!(l.item.serial);
             }
             if let Some(full) = l.item.full {
                 lot["full"] = json!(full);
+            }
+            if !l.item.opened.is_empty() {
+                lot["opened"] = json!(l.item.opened);
+            }
+            if let Some(months) = l.item.keeps_months {
+                lot["keeps_months"] = json!(months);
             }
             lot
         })
@@ -856,13 +862,24 @@ fn custom_fields(s: &Session, value: &Value, was: &Value) -> Result<BTreeMap<Str
     Ok(out)
 }
 
+/// Why a medicine's box takes no opening day.
+const NOT_A_MEDICINE_S: &str = "“opened” and “keeps_months” are not said of a medicine's supply: a started box is one that holds less than its “full”.";
+
+/// Why a plain supply's lot takes no `full`: it would be taken from first in every use it knew.
+const A_MEDICINE_S: &str = "“full” is said of a medicine's box alone: for any other supply, say the day it was opened (“opened”), or count the lot again with supply_stock.";
+
+/// Whether a lot's change says when it was opened, or how long it then keeps.
+fn opening_said(change: &supplies::ItemChange) -> bool {
+    change.opened.is_some() || change.keeps_months.is_some()
+}
+
 /// What is known of a supply's lots, given (`items`): each lot by its id
 /// (one of its lots, or one it knows already), its known keys changed where
 /// they differ from what it holds; a lot left out stays as it is. Days are
 /// checked here, before anything is written.
 fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(String, supplies::ItemChange)>, String> {
-    const KEYS: [&str; 7] = ["in", "expiry", "batch", "order", "order_mail", "serial", "full"];
-    let wrong = || "“items” is a list of lots, each {id, in, expiry, batch, order, order_mail, serial, full}: the id of one of its lots (lots gives them); a new lot comes in through supply_stock.".to_string();
+    const KEYS: [&str; 9] = ["in", "expiry", "batch", "order", "order_mail", "serial", "full", "opened", "keeps_months"];
+    let wrong = || "“items” is a list of lots, each {id, in, expiry, batch, order, order_mail, serial, full, opened, keeps_months}: the id of one of its lots (lots gives them); a new lot comes in through supply_stock.".to_string();
     let items = match value {
         Value::Array(items) => items,
         Value::Null => return Ok(Vec::new()),
@@ -886,8 +903,8 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
             let text = match given {
                 Value::Null => String::new(),
                 Value::String(t) => one_line(t).trim().to_string(),
-                // What a box held when full is a number, read as its item says it.
-                Value::Number(n) if key == "full" => n.to_string(),
+                // What a box held when full is a number, read as its item says it, and so are its months.
+                Value::Number(n) if matches!(key, "full" | "keeps_months") => n.to_string(),
                 _ => return Err(format!("A lot's “{key}” is a text.")),
             };
             if key == "full" {
@@ -902,10 +919,20 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
                 change.full = Some(text);
                 continue;
             }
+            if key == "keeps_months" {
+                let months = supplies::months_typed(&text);
+                if !text.is_empty() && months.is_none() {
+                    return Err(format!("A lot's “keeps_months” is how many months it keeps once opened, 1 to 600, or null for the supply's usual; not “{}”.", one_line(&text)));
+                }
+                if there.and_then(|t| t[key].as_u64()) != months.map(u64::from) {
+                    change.keeps_months = Some(text);
+                }
+                continue;
+            }
             if there.is_some_and(|t| t[key].as_str().unwrap_or_default() == text) || (there.is_none() && text.is_empty()) {
                 continue;
             }
-            if matches!(key, "in" | "expiry") && !text.is_empty() && supplies::day_of(&text).is_none() {
+            if matches!(key, "in" | "expiry" | "opened") && !text.is_empty() && supplies::day_of(&text).is_none() {
                 return Err(format!("A lot's “{key}” is a day, as 2026-10-05; not “{}”.", one_line(&text)));
             }
             let slot = match key {
@@ -914,6 +941,7 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
                 "batch" => &mut change.batch,
                 "order" => &mut change.order,
                 "serial" => &mut change.serial,
+                "opened" => &mut change.opened,
                 _ => &mut change.order_mail,
             };
             *slot = Some(text);
@@ -989,6 +1017,17 @@ fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, gi
                     c.per_take = Some(typed);
                 }
             }
+            "place" => c.place = Some(line_given(key, value)?),
+            "keeps_months" => {
+                let typed = number_text(key, value)?;
+                if health {
+                    return Err(NOT_A_MEDICINE_S.into());
+                }
+                if !typed.is_empty() && supplies::months_typed(&typed).is_none() {
+                    return Err(format!("“keeps_months” is how many months it keeps once opened, 1 to 600, or null; not “{}”.", one_line(&typed)));
+                }
+                c.keeps_months = Some(typed);
+            }
             "ean_also" => c.ean_also = Some(codes_given(s, value, lists, &id)?),
             // The medicine it is the stock of: one of the health file's, for a supply of the health list.
             "medicine" => {
@@ -1025,7 +1064,15 @@ fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, gi
                 c.picture = Some(picture);
             }
             "fields" => c.fields = Some(custom_fields(s, value, record.get("fields").unwrap_or(&Value::Null))?),
-            "items" => asked.items = items_given(value, record.get("items").unwrap_or(&Value::Null), lots)?,
+            "items" => {
+                asked.items = items_given(value, record.get("items").unwrap_or(&Value::Null), lots)?;
+                if health && asked.items.iter().any(|(_, change)| opening_said(change)) {
+                    return Err(NOT_A_MEDICINE_S.into());
+                }
+                if !health && asked.items.iter().any(|(_, change)| change.full.is_some()) {
+                    return Err(A_MEDICINE_S.into());
+                }
+            }
             other => return Err(format!("“{other}” of a supply is not written through fields.")),
         }
     }
@@ -1197,7 +1244,7 @@ pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("{}  <{uri}>", said.join(" · ")));
         out.push(json!({
             "id": supply.id, "uri": uri, "name": supply.name, "unit": supply.unit, "category": supply.category, "project": supply.project, "archived": supply.archived,
-            "stock": standing.stock, "planned": standing.planned, "free": standing.free, "low": standing.low, "none_left": standing.none_left, "expiry": supplies::nearest_expiry(&lots),
+            "stock": standing.stock, "planned": standing.planned, "free": standing.free, "low": standing.low, "none_left": standing.none_left, "expiry": supplies::nearest_limit(&lots),
             // One of the health list: a medicine's boxes, and the medicine it is the stock of ("" none).
             "health": health, "medicine": supply.medicine,
         }));
@@ -1236,6 +1283,9 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let lists = Lists::read(s)?;
     // A medicine named: the supply is its stock, made in the health list, which is the person's own health.
     let health = given.get("medicine").and_then(Value::as_str).is_some_and(|m| !m.trim().is_empty());
+    if health && opening_said(&lot) {
+        return Err(NOT_A_MEDICINE_S.into());
+    }
     if health {
         super::health::open(s)?;
         if lists.shelves.health_root.is_none() {
@@ -1325,7 +1375,7 @@ fn quantity_given(args: &Args) -> Result<Qty, String> {
 /// checked as a lot's are.
 fn lot_given(value: Option<&Value>) -> Result<supplies::ItemChange, String> {
     let Some(value) = value else { return Ok(supplies::ItemChange::default()) };
-    let mut lot = value.as_object().cloned().ok_or("“lot” is what is known of what came in: {in, expiry, batch, order, order_mail, serial}.")?;
+    let mut lot = value.as_object().cloned().ok_or("“lot” is what is known of what came in: {in, expiry, batch, order, order_mail, serial, opened, keeps_months}.")?;
     lot.insert("id".into(), json!("new"));
     let changes = items_given(&Value::Array(vec![Value::Object(lot)]), &Value::Null, &["new".to_string()])?;
     Ok(changes.into_iter().next().map(|(_, change)| change).unwrap_or_default())
@@ -1365,6 +1415,9 @@ pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
                 return Err("“item” names a lot counted again (kind count); what came in is a lot of its own, said in “lot”.".into());
             }
             let lot = lot_given(args.raw("lot"))?;
+            if health && opening_said(&lot) {
+                return Err(NOT_A_MEDICINE_S.into());
+            }
             if by_box {
                 // Boxes, each an item of its own (`healthsupplies::receive`): full ones, or one already started.
                 if quantity.is_some() {
@@ -1397,7 +1450,7 @@ pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
                     let as_now = supplies::List::load(&root).map_err(|e| (false, e))?.get(&supply.id).cloned().unwrap_or_else(|| supply.clone());
                     let item = healthsupplies::receive(&root, &device, &as_now, &came, now).map_err(|r| (false, r.sentence(&s.tr)))?;
                     // What the receipt does not write, as `lot` says it: the day it came in, its order.
-                    let rest = supplies::ItemChange { came_in: lot.came_in.clone(), order: lot.order.clone(), order_mail: lot.order_mail.clone(), ..supplies::ItemChange::default() };
+                    let rest = supplies::ItemChange { came_in: lot.came_in.clone(), order: lot.order.clone(), order_mail: lot.order_mail.clone(), opened: lot.opened.clone(), keeps_months: lot.keeps_months.clone(), ..supplies::ItemChange::default() };
                     if rest != supplies::ItemChange::default() {
                         // The box is in by now: what could not be said of it is told, the box counted.
                         supplies::change_item(&root, &supply.id, &item, &rest).map_err(|r| (true, r.sentence(&s.tr)))?;

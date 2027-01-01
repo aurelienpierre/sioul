@@ -372,6 +372,9 @@ const SUPPLY: Sheet = Sheet {
         // How many a full box holds: what « Reçu… » proposes, and a medicine's boxes are counted by.
         detail("per_pack", Number, "supplies-field-per-pack", ""),
         detail("unit", Line, "supplies-field-unit", ""),
+        detail("place", Line, "supplies-field-place", ""),
+        // How many months it keeps once opened, « 24M » on the box: its lots' usual.
+        detail("keeps_months", Number, "supplies-field-keeps", ""),
         detail("ean", Line, "supplies-field-ean", ""),
         detail("buy", Amount, "supplies-field-buy-before-vat", ""),
         detail("buy_vat", Amount, "supplies-field-buy-vat", ""),

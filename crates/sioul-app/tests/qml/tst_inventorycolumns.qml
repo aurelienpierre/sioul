@@ -172,11 +172,11 @@ Item {
         }
         function test_heads_stand_over_their_cells(data) {
             if (data.every)
-                mock.display = { supplies: { columns: ["category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "per_pack", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "in", "order", "note", "fields.shade"] } }
+                mock.display = { supplies: { columns: ["category", "area", "counted", "batch", "expiry", "opened", "keeps_months", "limit", "place", "low_at", "unit", "packaging", "per_pack", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "in", "order", "note", "fields.shade"] } }
             const window = shown(data.width, data.size)
             const table = tableOf(window)
             verify(table !== null)
-            compare(table.shownColumns.length, data.every ? 23 : 12)
+            compare(table.shownColumns.length, data.every ? 27 : 15)
             verify(table.width > window.width - 60, "the page's whole width: " + table.width)
             const wrong = []
             for (const key of ["stamps", "cream", "powder", "powder/b", "powder/c", "gloss", "new"]) {

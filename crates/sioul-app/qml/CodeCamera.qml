@@ -15,6 +15,10 @@
 // middle lies in the aiming frame drawn in the view (`inAim`); those are outlined where
 // they are, and the view holds them (`held`: nothing more is read) until the card uses
 // one or asks to read again (`readAgain`). Calm: no sound, no vibration, no flash.
+//
+// Boxes shown one after another (`several`): nothing is held, each code is given as it
+// comes, outlined a moment, and given again only once it left the frame for a while
+// (`awayFor`): a code held still, or missed in a few frames, is one box.
 
 pragma ComponentBehavior: Bound
 
@@ -39,6 +43,12 @@ Item {
     // view ([x0, y0, … x3, y3]); none while it reads. The card's choice among them (`chosen`).
     property var held: []
     property int chosen: 0
+    property bool several: false
+    // How long a code is out of the frame before it counts again, in milliseconds.
+    property int awayFor: 2500
+    // When each code was last seen, by its content (`several`), and those just given, outlined.
+    readonly property var lastSeen: ({})
+    property var given: []
     // The aiming frame, in this view: a code counts when its middle lies inside.
     readonly property rect aim: Qt.rect(view.width * 0.15, view.height * 0.275, view.width * 0.7, view.height * 0.45)
 
@@ -90,9 +100,31 @@ Item {
         }
         if (aimed.length === 0)
             return
+        if (view.several) {
+            view.pass(aimed, Date.now())
+            return
+        }
         view.chosen = 0
         view.held = aimed
         view.found(aimed)
+    }
+
+    // Codes seen at `now` with the boxes shown one after another: those that were not there just before.
+    function pass(codes, now) {
+        const come = codes.filter(code => !(now - view.lastSeen[code.text] < view.awayFor))
+        for (const code of codes)
+            view.lastSeen[code.text] = now
+        if (come.length === 0)
+            return
+        view.given = come
+        givenShown.restart()
+        view.found(come)
+    }
+    Timer {
+        id: givenShown
+
+        interval: 900
+        onTriggered: view.given = []
     }
 
     // "Read again": the outlines gone, the reader looking again.
@@ -166,7 +198,7 @@ Item {
 
     // Each code held, outlined where it is; the one chosen drawn thicker.
     Repeater {
-        model: view.held
+        model: view.several ? view.given : view.held
 
         delegate: Shape {
             id: outline
@@ -199,7 +231,7 @@ Item {
         anchors.topMargin: 10
         width: parent.width - 24
         visible: view.granted
-        text: view.sioul ? view.sioul.text("supplies-camera-hint") : ""
+        text: view.sioul ? view.sioul.text(view.several ? "boxes-scan-hint" : "supplies-camera-hint") : ""
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         color: "white"

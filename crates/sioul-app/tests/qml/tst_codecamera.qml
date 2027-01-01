@@ -92,5 +92,27 @@ Item {
             compare(camera.held.length, 2)
             compare(camera.chosen, 0)
         }
+
+        // Boxes shown one after another: nothing is held; a code held still, or missed in a few
+        // frames, is given once, and again once it was away for a while.
+        function test_boxes_shown_one_after_another() {
+            const camera = createTemporaryObject(cameraMaker, root, { several: true })
+            foundSpy.target = camera
+            foundSpy.clear()
+            const given = () => foundSpy.signalArguments.map(a => a[0].map(c => c.text).join("+")).join(" ")
+            camera.seen([code("table", 0.06, 0.1), code("one", 0.5, 0.5)])
+            compare(given(), "one")
+            compare(camera.held.length, 0)
+            compare(camera.given.length, 1, "outlined")
+            const now = Date.now()
+            const pass = (texts, after) => camera.pass(texts.map(t => code(t, 0.5, 0.5)), now + after)
+            pass(["one"], 1000)
+            pass(["one"], 3000)
+            pass(["one", "two"], 5000)
+            compare(given(), "one two")
+            pass(["two"], 7000)
+            pass(["one", "two"], 8000)
+            compare(given(), "one two one", "away for three seconds")
+        }
     }
 }

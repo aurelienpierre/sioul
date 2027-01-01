@@ -683,19 +683,21 @@ Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): wh
 | `note` | read and written | | what |
 | `picture` | read and written | A `data:image/…` address. | what |
 | `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. | what |
-| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`), a medicine's box's `serial` and `full` among it; a new lot comes in through `supply_stock`. | inventory |
+| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`), `opened` and `keeps_months` among it, and a medicine's box's `serial` and `full`; a new lot comes in through `supply_stock`. | inventory |
 | `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. | identity |
 | `per_pack` | read and written | A number above 0, the units a full box holds; null: unsaid. | buying |
 | `ean_also` | read and written | A list of codes, each checked as `ean`; one another supply holds is refused. | buying |
 | `medicine` | read and written | A medicine's id, for a supply of the health list alone, through `healthsupplies::Shelves::tie`; "" unties. | inventory |
 | `medicine_since` | read only | Stamped by Sioul when the tie is made. | inventory |
 | `per_take` | read and written | A number above 0, for a supply of the health list; null: read from the take's amount. | inventory |
+| `place` | read and written | Where it is kept, in the person's words. | what |
+| `keeps_months` | read and written | How many months it keeps once opened, the usual for its lots, 1 to 600; null: not said. Refused for a supply of the health list. | inventory |
 | `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. | inventory |
 | `planned` | read only | Computed from the open tasks' supplies. | inventory |
 | `free` | read only | Computed. | inventory |
 | `low` | read only | Computed. | inventory |
 | `none_left` | read only | Computed. | inventory |
-| `lots` | read only | Worked out from its movements and items. | inventory |
+| `lots` | read only | Worked out from its movements and items; each one's `limit` is the day to use it by (`Supply::limit_of`). | inventory |
 | `moves` | read only | `supply_stock` says counts and arrivals; a task done says what it used. | inventory |
 
 ### Mail: every field
@@ -1074,7 +1076,7 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `contracts` | Contracts and subscriptions, each by its address (`sioul:contract/…`): with whom, its reference, when each renews, the notice it needs and the last day to send it, how to stop it, what it covers, when it ended. A contract follows the projects it is tied to. `get_contract` gives every field. |
 | `letters` | Paper letters as Sioul read their scans: sender, kind, received, amount, the date asked and why, an appointment, its project, its task. `get_letter` gives every field, its text as read among them. |
 | `get_paper`, `get_letter`, `get_contract`, `get_supply` | One paper, letter, contract or supply by its address or id, every field in `fields`, by the `groups` asked for ("Papers, letters, contracts, supplies: every field"). |
-| `supplies` | The supplies ([supplies.md](supplies.md)), each by its address (`sioul:supply/…`): name, unit, stock, what open tasks plan, what is free, low or none free, its nearest expiry, its project; the archived ones with `archived`. A supply follows its project; a medicine's (`health: true`, with its `medicine`) follows "Your own health" instead. |
+| `supplies` | The supplies ([supplies.md](supplies.md)), each by its address (`sioul:supply/…`): name, unit, stock, what open tasks plan, what is free, low or none free, the nearest limit of its lots (`expiry`: a printed expiry, or an opened lot's earlier one), its project; the archived ones with `archived`. A supply follows its project; a medicine's (`health: true`, with its `medicine`) follows "Your own health" instead. |
 | `time` | Time noted from a day to another (30 days by default), one project or all: by project, the time, its billable part, what is not billed yet; each stretch with its task and the invoice that billed it. |
 | `invoices` | Your invoice drafts first (a draft has no number, only its draft id; a sync app's copy of a draft says "a copy the sync made of draft …"), then the invoices, credit notes and deposit invoices you issued, newest first: number, kind, date, client, amount in its own currency, when payment is due, and where it stands in words ("draft, not numbered", "not paid yet", "partly paid, €120 left", "paid", "credited"; a credit note, never paid nor unpaid, "credits 2026-005", or, with money to pay back, "credits 2026-005, €120.00 to pay back"); as data, the same with the status's id (`credit-note` for a credit note, `to-pay-back` for one with money to pay back), what is left to pay (on a credit note, to pay back), the currency, the project, the client's kind (`client_kind`: business, consumer or public; a business when no client profile says otherwise) and the invoice a credit note corrects. Each kept by its project's consent: an invoice of a closed project is left out and counted, and one for a client whose file holds a health mark is health, always left out. Nothing is issued, sent or marked paid. |
 | `external_invoices` | The invoices an extension brought from a service (`invoice::external`, [projects.md](projects.md#external-invoices)), kept read only, never numbered nor counted in the books by Sioul: every field of each ("An external invoice's fields" above), newest first, or one by its `address`; a line each ("Pennylane F-2026-0042 · 2026-11-20 · Marie Exemple · €120.00 · not paid yet", never "late"). Each kept from agents as an invoice is: its project's consent (the one it is tied to by hand or found, or none while things outside projects are open), its address kept, or the file of a client it may be for holding a health mark: the one tied (by the person or a rule), each one offered (by its customer's card or a name, while the presets are off or have not run yet), the one its customer's card proves even after "not this one", and the client holding the card it bills (`mcp::external::allowed`, since 15 December 2026; before, only a tied client was checked); the rest counted. Nothing is written. |

@@ -20,7 +20,13 @@
 // product's card, which says what it filled, with Undo; for a product's code Sioul does not
 // know yet, it also asks the public bases at once (still only on that press, its help saying
 // what is sent); Read again goes on looking. Several codes: each listed, one chosen (the arrows and
-// Enter, or a tap). The camera counts only what lies in its aiming frame.
+// Enter, or a tap), or all of them taken as boxes to come in (`all`). The camera counts only what
+// lies in its aiming frame.
+//
+// Several boxes (`several`, docs/supplies.md, "Several boxes"): each code is given as it is read
+// (`all`), with no choice to make, since nothing is written before the boxes' own rows are; the
+// camera stays open until the person closes the card, which says how many codes it read and what
+// was done of the last. An image, or several, gives all of its codes, and the card closes.
 
 pragma ComponentBehavior: Bound
 
@@ -50,8 +56,18 @@ SafeDialog {
     // The code used, as the reader gave it ([one], {text, raw, symbology, format, gs1}); and
     // whether the person asked to look it up too.
     signal read(var codes, bool lookUp)
+    // Codes taken together as boxes to come in, each as the reader gave it.
+    signal all(var codes)
 
-    function begin() {
+    // Boxes read one after another; how many codes so far, and what was done of the last ones.
+    property bool several: false
+    property int count: 0
+    property string line: ""
+
+    function begin(several) {
+        scan.several = several === true
+        scan.count = 0
+        scan.line = ""
         scan.problem = ""
         scan.refused = false
         scan.codes = []
@@ -63,7 +79,13 @@ SafeDialog {
     function found(codes) {
         if (!scan.opened || codes.length === 0)
             return
-        const said = typeof scan.sioul.supplyCodesSaid === "function" ? JSON.parse(scan.sioul.supplyCodesSaid(JSON.stringify(codes)) || "[]") : []
+        if (scan.several) {
+            scan.count += codes.length
+            scan.problem = ""
+            scan.all(codes)
+            return
+        }
+        const said = typeof scan.sioul.supplyCodesSaid === "function" ? JSON.parse(scan.sioul.supplyCodesSaid(JSON.stringify(codes.map(code => scan.bare(code)))) || "[]") : []
         scan.codes = codes.map((code, i) => Object.assign({}, code, said[i] || { line: code.text, can_look_up: false }))
         scan.chosen = 0
         scan.problem = ""
@@ -76,6 +98,20 @@ SafeDialog {
             return
         }
         scan.found(codes)
+        // The last image read: their boxes are on the page.
+        if (scan.several && !scan.camera && !reader.reading)
+            scan.close()
+    }
+
+    // A code without its pictures nor its place.
+    function bare(code) {
+        return { text: code.text, raw: code.raw || "", symbology: code.symbology || "", format: code.format, gs1: code.gs1 === true }
+    }
+
+    // Every code found taken as a box to come in.
+    function takeAll() {
+        scan.all(scan.codes)
+        scan.close()
     }
 
     // One code chosen (a tap, the arrows), outlined thicker in the view.
@@ -95,8 +131,7 @@ SafeDialog {
         const code = scan.chosenCode
         if (!code)
             return
-        const given = { text: code.text, raw: code.raw || "", symbology: code.symbology || "", format: code.format, gs1: code.gs1 === true }
-        scan.read([given], code.can_look_up === true)
+        scan.read([scan.bare(code)], code.can_look_up === true)
         scan.close()
     }
 
@@ -124,7 +159,7 @@ SafeDialog {
     modal: true
     width: Math.min(520, (parent ? scan.roomWidth : 520) - 2 * scan.theme.gap)
     height: Math.min(implicitHeight, (parent ? scan.roomHeight : 760) - 2 * scan.theme.gap)
-    title: scan.sioul.text("supplies-code-title")
+    title: scan.sioul.text(scan.several ? "boxes-several" : "supplies-code-title")
 
     // Ctrl+V pastes an image on the card, never while a field has the keys.
     EditingShortcut {
@@ -180,6 +215,7 @@ SafeDialog {
                 const camera = cameraView.item as CodeCamera
                 camera.sioul = scan.sioul
                 camera.theme = scan.theme
+                camera.several = scan.several
                 camera.found.connect(codes => scan.found(codes))
                 camera.refused.connect(() => scan.refused = true)
             }
@@ -219,7 +255,8 @@ SafeDialog {
                 onDropped: event => {
                     if (event.hasUrls && event.urls.length > 0) {
                         scan.problem = ""
-                        reader.readImage(event.urls[0])
+                        for (const url of scan.several ? event.urls : [event.urls[0]])
+                            reader.readImage(url)
                     }
                 }
             }
@@ -244,6 +281,17 @@ SafeDialog {
                 icon.color: scan.theme.text
                 onClicked: scan.paste()
             }
+        }
+        // Boxes one after another: how many codes so far, and what was done of the last.
+        Label {
+            objectName: "codeCount"
+            visible: scan.several && scan.count > 0
+            Layout.fillWidth: true
+            text: scan.sioul.textCounted("boxes-scan-count", scan.count) + (scan.line !== "" ? " · " + scan.line : "")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.weight: Font.DemiBold
+            color: scan.theme.text
         }
         // What was found, in words, and the person's choice: nothing is filled before it.
         Label {
@@ -317,6 +365,13 @@ SafeDialog {
             text: scan.sioul.text("supplies-code-use-help")
         }
         Button {
+            objectName: "codeAll"
+            visible: scan.codes.length > 1
+            flat: true
+            text: scan.sioul.textCounted("boxes-all-codes", scan.codes.length)
+            onClicked: scan.takeAll()
+        }
+        Button {
             objectName: "codeAgain"
             visible: scan.codes.length > 0
             flat: true
@@ -328,11 +383,12 @@ SafeDialog {
     FileDialog {
         id: picker
 
-        fileMode: FileDialog.OpenFile
+        fileMode: scan.several ? FileDialog.OpenFiles : FileDialog.OpenFile
         nameFilters: [scan.sioul.text("supplies-code-images") + " (*.png *.jpg *.jpeg *.webp *.heic *.bmp *.gif)"]
         onAccepted: {
             scan.problem = ""
-            reader.readImage(picker.selectedFile)
+            for (const url of scan.several ? picker.selectedFiles : [picker.selectedFile])
+                reader.readImage(url)
         }
     }
 }

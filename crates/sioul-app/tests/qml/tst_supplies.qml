@@ -214,6 +214,13 @@ Item {
         return out
     }
 
+    SignalSpy {
+        id: allSpy
+
+        target: scan
+        signalName: "all"
+    }
+
     TestCase {
         name: "Supplies"
         when: windowShown
@@ -522,6 +529,55 @@ Item {
             keyClick(Qt.Key_Return)
             verify(!scan.gotLookUp, "nothing asked for it")
             tryVerify(() => !scan.opened)
+        }
+
+        // Several codes in one image: all of them in one press; asked for several boxes, all of them
+        // at once, and the card closes on a computer.
+        function test_every_code_of_an_image() {
+            allSpy.clear()
+            const two = [{ text: "4006381333931", raw: "4006381333931", symbology: "]E0", format: "EAN-13", gs1: false, near: ["AAAA"] }, { text: "9520123456788", format: "EAN-13", gs1: false }]
+            scan.begin()
+            tryVerify(() => scan.opened)
+            scan.found([two[0]])
+            verify(!find(scan.footer, "codeAll").visible, "one code: nothing else to take")
+            scan.found(two)
+            waitForRendering(scan.footer)
+            mouseClick(find(scan.footer, "codeAll"))
+            compare(allSpy.count, 1)
+            compare(allSpy.signalArguments[0][0].map(c => c.text), ["4006381333931", "9520123456788"])
+            compare(allSpy.signalArguments[0][0][0].near, ["AAAA"], "the picture beside its code goes with it")
+            tryVerify(() => !scan.opened)
+            scan.begin(true)
+            tryVerify(() => scan.opened)
+            scan.fromImage([])
+            verify(scan.opened && scan.problem !== "", "no code in it: said, the card stays")
+            scan.fromImage(two)
+            compare(allSpy.count, 2)
+            tryVerify(() => !scan.opened)
+            scan.several = false
+        }
+
+        // The boxes read: from any tab, over the inventory; on the others, one line leads to them.
+        function test_boxes_read_wait_over_the_inventory() {
+            const pile = find(page, "suppliesBoxes")
+            page.tab = "now"
+            verify(!pile.visible)
+            page.boxesFrom([{ text: "9520123456788" }])
+            compare(page.tab, "inventory")
+            verify(pile.visible)
+            const call = mock.calls.filter(c => c.what === "supplyAct" && c.act === "boxes" && c.args.do === "add").pop()
+            compare(call.args.codes, [{ text: "9520123456788" }])
+            mock.thingWritten("boxes", JSON.stringify({ kind: "supply", act: "boxes", problem: "", boxes: [{ id: "b1", code: "9520123456788", quantity: "1", supply: "", known: "" }] }))
+            page.tab = "all"
+            verify(!pile.visible)
+            const wait = find(page, "suppliesBoxesWait")
+            verify(wait.visible)
+            wait.clicked()
+            compare(page.tab, "inventory")
+            mock.thingWritten("boxes", JSON.stringify({ kind: "supply", act: "boxes", problem: "", boxes: [] }))
+            pile.opened = false
+            page.tab = "now"
+            page.inventoryMade = false
         }
 
         // What a task done used: a line changed, one added, one taken off, then saved.

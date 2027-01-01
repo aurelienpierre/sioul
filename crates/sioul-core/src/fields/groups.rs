@@ -208,9 +208,9 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "supply",
         &[
-            group("what", WHAT, &["name", "category", "area", "unit", "note", "picture", "link", "archived", "project", "fields"]),
+            group("what", WHAT, &["name", "category", "area", "unit", "note", "picture", "link", "archived", "project", "place", "fields"]),
             group("buying", "What it costs and how it is ordered.", &["buy", "sell", "buy_vat", "bought_by", "packaging", "per_pack", "ean", "ean_also", "sku", "reference"]),
-            group("inventory", "What there is, what is planned, and each lot.", &["low_at", "stock", "planned", "free", "low", "none_left", "lots", "moves", "items", "medicine", "medicine_since", "per_take"]),
+            group("inventory", "What there is, what is planned, and each lot.", &["low_at", "stock", "planned", "free", "low", "none_left", "lots", "moves", "items", "keeps_months", "medicine", "medicine_since", "per_take"]),
             group("identity", IDENTITY, &["id", "opening"]),
         ],
     ),
