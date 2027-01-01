@@ -110,6 +110,7 @@ SafeDialog {
                 objectName: "letterTime"
                 theme: form.theme
                 sioul: form.sioul
+                exact: true
                 Accessible.name: form.sioul.text("dated-letter-time")
             }
             Label {

@@ -1998,7 +1998,7 @@ pub(crate) fn day_typed(text: &str, field: &str, words: &Translator) -> Result<O
 /// hours: written as typed, its doses would never come; taken for now, the earlier hour would be lost
 /// in silence. None when it reads, or stays as the form found it (`loaded`).
 fn hour_refused(edit: &MedicineEdit, loaded: Option<&MedicineEdit>, words: &Translator) -> Option<String> {
-    let same = loaded.is_some_and(|l| l.every == edit.every && l.time == edit.time && l.from == edit.from);
+    let same = loaded.is_some_and(|l| l.every == edit.every && if edit.every == "days" { l.time == edit.time } else { l.from == edit.from });
     let hour = match edit.every.as_str() {
         "days" if !same && sioul_core::zone::hour_typed(&edit.time).is_none() => edit.time.trim(),
         // Its day, then the hour typed.

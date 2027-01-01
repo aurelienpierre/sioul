@@ -55,6 +55,8 @@ SafeDialog {
     // A medicine every few hours: its start as it came, and whether its first time was typed since.
     property string start: ""
     property bool startTyped: false
+    // That first time as the form opened on it.
+    property string startShown: ""
     // Whether it had been typed when its clock's panel opened: Esc there gives that back too.
     property bool typedBefore: false
     // A medicine every few days whose take is tied to a meal: the tie, {meal, when, minutes, said}; null none.
@@ -95,7 +97,8 @@ SafeDialog {
         // Today on this device's clock: toISOString would give the day in UTC, yesterday after midnight.
         from.date = schedule.every === "days" ? schedule.from : Qt.formatDate(new Date(), "yyyy-MM-dd")
         const start = schedule.every === "hours" ? new Date(schedule.from * 1000) : new Date()
-        hourFrom.text = start.toTimeString().slice(0, 5)
+        form.startShown = start.toTimeString().slice(0, 5)
+        hourFrom.text = form.startShown
         form.start = schedule.every === "hours" ? Qt.formatDateTime(start, "yyyy-MM-ddTHH:mm:ss") : ""
         form.startTyped = false
         form.typedBefore = false
@@ -312,6 +315,7 @@ SafeDialog {
 
                     theme: form.theme
                     sioul: form.sioul
+                    exact: true
                     Accessible.name: form.sioul.text("health-field-at")
                 }
             }
@@ -370,8 +374,14 @@ SafeDialog {
                     objectName: "medicineHourFrom"
                     theme: form.theme
                     sioul: form.sioul
+                    exact: true
                     Accessible.name: form.sioul.text("health-field-from-time")
-                    onTextEdited: form.startTyped = true
+                    // A phone's keyboard may take the hour out and write the same one again by itself:
+                    // typed, it goes through other texts on its way.
+                    onTextEdited: {
+                        if (/[0-9]/.test(hourFrom.text) && hourFrom.text !== form.startShown)
+                            form.startTyped = true
+                    }
                     onPanelOpenChanged: {
                         if (hourFrom.panelOpen)
                             form.typedBefore = form.startTyped

@@ -44,13 +44,13 @@ LinePopup {
         chooser.close()
     }
 
-    // « 16:00 », « 16h », « 9h30 » today: the instant, or 0 when it does not read.
+    // « 16:00 », « 16h », « 9h30 » today, never one half typed (« 20:4 »): the instant, or 0 when it does not read.
     function hourToday(text) {
-        const m = /^\s*(\d{1,2})\s*[:hH]\s*(\d{0,2})\s*$/.exec(text)
+        const m = /^\s*(\d{1,2})\s*(?:[hH]|[:hH]\s*(\d{2}))\s*$/.exec(text)
         if (!m)
             return 0
         const h = Number(m[1])
-        const min = m[2] === "" ? 0 : Number(m[2])
+        const min = Number(m[2] || 0)
         if (h > 23 || min > 59)
             return 0
         const at = new Date()

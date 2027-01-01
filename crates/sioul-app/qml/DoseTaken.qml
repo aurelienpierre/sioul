@@ -89,6 +89,7 @@ Dialog {
 
                 theme: dialog.theme
                 sioul: dialog.sioul
+                exact: true
                 inputMethodHints: Qt.ImhTime
                 Accessible.name: dialog.sioul.text("dose-taken-when")
                 // Enter on a dose marked already, its time unchanged: nothing rewritten, closed.

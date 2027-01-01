@@ -141,6 +141,8 @@ Popup {
         if (editor.writable && !allDay.checked) {
             startTime.refuse()
             endTime.refuse()
+            if (editor.askedOf === editor.whose && [startTime, endTime].some(one => !/[0-9]/.test(one.text)))
+                editor.sioul.status = editor.sioul.text("dose-time-wrong")
         }
         const now = editor.writable && editor.askedOf === editor.whose ? editor.times() : null
         if (now === null || JSON.stringify(now) === editor.was || now.end < now.start || (!now.all_day && now.end === now.start))

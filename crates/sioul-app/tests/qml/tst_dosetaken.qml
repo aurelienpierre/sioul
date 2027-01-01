@@ -76,6 +76,47 @@ Item {
             tryVerify(() => !dialog.visible, 2000)
         }
 
+        // An hour half typed is never read as another (« 204 » as 02:04), by Enter nor by the button.
+        function test_an_hour_half_typed_is_never_another_data() {
+            return [{ tag: "204" }, { tag: "143" }, { tag: "20" }, { tag: "9" }]
+        }
+        function test_an_hour_half_typed_is_never_another(data) {
+            mock.marked = false
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().forceActiveFocus()
+            field().selectAll()
+            for (const digit of data.tag)
+                keyClick(digit)
+            const shown = field().text
+            keyClick(Qt.Key_Return)
+            compare(mock.asked, ["corvan@1 " + shown], "Enter sends it as typed, which is refused in words")
+            mock.asked = []
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().selectAll()
+            for (const digit of data.tag)
+                keyClick(digit)
+            button("health-taken").clicked()
+            compare(mock.asked, ["corvan@1 " + shown], "the button too")
+            verify(!/^\d\d:\d\d$/.test(shown), shown)
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().selectAll()
+            for (const digit of "2045")
+                keyClick(digit)
+            keyClick(Qt.Key_Return)
+            compare(mock.asked[1], "corvan@1 20:45")
+            // Three digits that can be one hour alone.
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().selectAll()
+            for (const digit of "930")
+                keyClick(digit)
+            keyClick(Qt.Key_Return)
+            compare(mock.asked[2], "corvan@1 09:30")
+        }
+
         function test_an_open_dose_starts_from_now() {
             mock.marked = false
             dialog.ask("corvan@1")

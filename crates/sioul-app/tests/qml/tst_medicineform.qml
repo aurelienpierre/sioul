@@ -137,6 +137,21 @@ Item {
             compare(last().edit.loaded.from, "2026-10-03T08:00:00")
         }
 
+        // The hour taken out and the same one written again at once, as a phone's keyboard does by
+        // itself: nothing typed, the start as it came.
+        function test_a_first_time_written_again_by_the_keyboard_is_not_typed() {
+            const start = new Date(2026, 9, 3, 8, 0, 0)
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 36, from: start.getTime() / 1000 } }, [], { meals: meals })
+            const field = findChild(medicine.contentItem, "medicineHourFrom")
+            field.clear()
+            field.textEdited()
+            field.insert(0, "08:00")
+            field.textEdited()
+            medicine.save()
+            compare(last().edit.from, "2026-10-03T08:00:00")
+            compare(last().edit.typed, false)
+        }
+
         // An hour tried in the clock's panel and given up with Esc: nothing typed, its start as it came.
         function test_a_first_time_tried_and_given_up_is_not_typed() {
             const start = new Date(2026, 9, 3, 22, 0, 0)
