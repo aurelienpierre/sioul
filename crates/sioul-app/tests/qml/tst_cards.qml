@@ -2854,6 +2854,23 @@ Item {
             compare(panel.detail.edit.area, "", "another list presets nothing over the project")
         }
 
+        // A new routine: its title is enough, and it comes back « quand je veux », without a repeat.
+        function test_a_new_routine_takes_a_title_alone() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewRoutine(), "")
+            wait(20)
+            const panel = host.taskPanel
+            verify(panel.comesBack, "a routine from the start")
+            const title = root.find(panel, "taskTitle")
+            verify(title.activeFocus, "its title to type")
+            title.text = "Water the plants"
+            title.accepted()
+            const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
+            compare(made.length, 1)
+            compare([made[0].edit.title, made[0].edit.rhythm, made[0].edit.repeat || ""].join("|"), "Water the plants|when-wanted|")
+        }
+
         // A new task whose making failed (its list gone meanwhile, review F4): Back to the form
         // gives its form again, its title and fields kept, a list to choose; Leave it closes it
         // (review m2).

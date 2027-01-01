@@ -264,7 +264,8 @@ Item {
         page.window.openCard({ kind: "task", owner: uid })
     }
 
-    // « Nouveau… » ▸ « Routine » (chores-routines §5.2): the tab « Routines », its offer unfolded.
+    // « Nouveau… » ▸ « Routine », and the tab's « Nouvelle routine » (chores-routines §5.2): the tab
+    // « Routines », its offer unfolded, and over it the card of one of your own.
     function startRoutine() {
         page.mode = "routines"
         Qt.callLater(() => {
@@ -272,6 +273,8 @@ Item {
             if (view)
                 view.offeredOpen = true
         })
+        page.leaveForm()
+        page.window.cardHost.startNewRoutine()
     }
 
     // The card closed; a new task's form with a title typed makes the task first.
@@ -1664,6 +1667,7 @@ Item {
                                         page.window.playRoutine(model.admin_play)
                                 }
                                 onOpened: uid => page.open(uid)
+                                onNewAsked: page.startRoutine()
                                 onFormAsked: which => {
                                     if (which === "collections")
                                         binsForm.now().show()

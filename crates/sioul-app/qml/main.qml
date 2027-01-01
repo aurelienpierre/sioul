@@ -779,6 +779,8 @@ SioulWindow {
     // (a note, a line of the day, a letter, an invoice's draft), and
     // the routines Sioul offers, open there (tst_newmenu names each and why).
     function newThing(kind) {
+        // A phone's places put away first, whatever is made: they would stand over its form.
+        window.placesOpen = false
         if (kind === "mail") {
             window.compose("new", "")
         } else if (kind === "task") {
@@ -790,7 +792,7 @@ SioulWindow {
                 cardHost.startNewTask(null)
             }
         } else if (kind === "routine") {
-            // The tab « Routines », what Sioul offers unfolded (chores-routines §5.2).
+            // The tab « Routines », what Sioul offers unfolded, and a routine's card (chores-routines §5.2).
             window.page = 1
             tasksPage.startRoutine()
         } else if (kind === "event") {

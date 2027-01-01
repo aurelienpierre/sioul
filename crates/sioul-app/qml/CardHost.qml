@@ -382,6 +382,14 @@ Item {
         return problem
     }
 
+    // A new routine: a new task's card, back « quand je veux » until its rhythm is said.
+    function startNewRoutine() {
+        const problem = host.startNewTask(null)
+        if (problem === "")
+            host.taskPanel.change("rhythm", "when-wanted")
+        return problem
+    }
+
     // A new event's card (creation design §2), where you are, its times preset: `asked`
     // {day, hour, minutes, calendar}, or {start, end, all_day} given whole (a drag over hours);
     // `title`, `notes` and a tie (`tie`, an address) given when it comes from something.

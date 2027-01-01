@@ -195,6 +195,8 @@ ColumnLayout {
         font: probe.font
     }
 
+    // How high a field of a row stands, the room around it for a finger included.
+    readonly property real cellHeight: table.theme.rowHeight(letters.height, 0) + (table.theme.touch === true ? 12 : 0)
     // A head's words stand over its cells' words, as far in as a field's.
     readonly property int headSide: 8
 
@@ -873,6 +875,24 @@ ColumnLayout {
             y: Math.max(0, Math.min(table.above - heads.y, table.height - heads.height))
         }
 
+        // A finger on the heads moves the table sideways, as on its rows.
+        DragHandler {
+            property real from: 0
+
+            target: null
+            enabled: table.sideways
+            acceptedDevices: PointerDevice.TouchScreen
+            yAxis.enabled: false
+            onActiveChanged: {
+                if (active)
+                    from = side.contentX + activeTranslation.x
+            }
+            onActiveTranslationChanged: {
+                if (active)
+                    side.contentX = Math.max(0, Math.min(from - activeTranslation.x, table.wanted - table.width))
+            }
+        }
+
         Item {
             id: names
 
@@ -1106,8 +1126,11 @@ ColumnLayout {
                                     readonly property real room: table.narrow ? -1 : table.widths[slot.index] || 0
                                     readonly property string named: slot.modelData.word + (line.row.name ? ", " + line.row.name : "") + (line.row.lot && line.row.lot.batch ? ", " + line.row.lot.batch : "")
 
-                                    visible: !table.narrow || slot.way !== "read" || slot.field === "name" || ((slot.field === "limit" || slot.field === "keeps_months") && table.readOf(line.row, slot.field) !== "")
+                                    // On a phone, the limit has its place before there is one: nothing moves as it comes.
+                                    visible: !table.narrow || slot.way !== "read" || slot.field === "name" || slot.field === "keeps_months" || (slot.field === "limit" && !line.row.fresh)
                                     z: slot.index === 0 ? 1 : 0
+                                    // Two halves on a phone, whatever they hold: the same room asked by every cell.
+                                    Layout.alignment: table.narrow ? Qt.AlignTop : Qt.AlignVCenter
                                     Layout.fillWidth: table.narrow
                                     Layout.minimumWidth: table.narrow ? 40 : slot.room
                                     Layout.preferredWidth: table.narrow ? 60 : slot.room
@@ -1157,6 +1180,9 @@ ColumnLayout {
                                             elide: Text.ElideRight
                                             leftPadding: 8
                                             rightPadding: 8
+                                            // As high as a field on a phone, its words level with the ones beside it.
+                                            topPadding: table.narrow ? Math.max(0, (table.cellHeight - letters.height) / 2) : 0
+                                            bottomPadding: topPadding
                                             height: table.narrow ? implicitHeight : letters.height + 12
                                             verticalAlignment: Text.AlignVCenter
                                             color: table.theme.muted
@@ -1223,8 +1249,8 @@ ColumnLayout {
                                             text: slot.shown
                                             placeholderText: table.theme.plain(slot.pale !== "" ? slot.pale : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : "")
                                             horizontalAlignment: slot.modelData.kind === "number" ? TextInput.AlignRight : TextInput.AlignLeft
-                                            // A date has its slashes: no keyboard of numbers alone.
-                                            inputMethodHints: slot.modelData.kind === "number" || slot.modelData.kind === "code" ? Qt.ImhFormattedNumbersOnly : slot.modelData.kind === "day" ? Qt.ImhPreferNumbers : Qt.ImhNone
+                                            // A date's keys: digits and what separates them.
+                                            inputMethodHints: slot.modelData.kind === "number" || slot.modelData.kind === "code" ? Qt.ImhFormattedNumbersOnly : slot.modelData.kind === "day" ? Qt.ImhDate : Qt.ImhNone
                                             Accessible.name: slot.named
                                             // The start of its words in sight while no one types there, never their end.
                                             onTextChanged: {
@@ -1285,6 +1311,20 @@ ColumnLayout {
                                             }
                                             Keys.onEscapePressed: table.forget(line.row, slot.field)
 
+                                            // On a touch screen, a tap alone types in it: a press gave it the caret and
+                                            // the keyboard at once, and a drag begun on it never moved the table.
+                                            MouseArea {
+                                                objectName: "inventoryTap-" + line.key + "-" + slot.field
+                                                anchors.fill: parent
+                                                enabled: table.theme.touch === true && !cell.activeFocus
+                                                visible: enabled
+                                                onClicked: mouse => {
+                                                    const at = cell.positionAt(mouse.x - cell.leftPadding, mouse.y - cell.topPadding)
+                                                    cell.forceActiveFocus(Qt.MouseFocusReason)
+                                                    cell.cursorPosition = at
+                                                    Qt.inputMethod.show()
+                                                }
+                                            }
                                             // The lot opened today, in one press; any other day is typed beside it.
                                             Loader {
                                                 active: slot.field === "opened" && !cell.activeFocus && table.opens(line.row, slot.shown)
@@ -1321,9 +1361,13 @@ ColumnLayout {
                                 visible: !table.narrow || !line.row.fresh || line.begun
                                 z: 1
                                 implicitHeight: acts.implicitHeight
-                                Layout.minimumWidth: table.endWidth
-                                Layout.preferredWidth: table.endWidth
-                                Layout.maximumWidth: table.endWidth
+                                // On a phone, a line of its own, always the last: in one of the two columns, its
+                                // width was asked of that column, and its place went with the number of cells.
+                                Layout.columnSpan: table.narrow ? 2 : 1
+                                Layout.fillWidth: table.narrow
+                                Layout.minimumWidth: table.narrow ? 40 : table.endWidth
+                                Layout.preferredWidth: table.narrow ? 60 : table.endWidth
+                                Layout.maximumWidth: table.narrow ? Number.POSITIVE_INFINITY : table.endWidth
                                 Layout.alignment: Qt.AlignBottom
                                 transform: Translate {
                                     x: table.sideways ? side.contentX + table.width - table.wanted : 0

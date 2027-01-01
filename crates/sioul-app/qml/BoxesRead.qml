@@ -446,7 +446,7 @@ ColumnLayout {
                                     text: slot.shown
                                     placeholderText: boxes.theme.plain(boxes.paleOf(box.row, slot.field))
                                     horizontalAlignment: slot.field === "quantity" ? TextInput.AlignRight : TextInput.AlignLeft
-                                    inputMethodHints: slot.field === "quantity" ? Qt.ImhFormattedNumbersOnly : slot.field === "expiry" ? Qt.ImhPreferNumbers : Qt.ImhNone
+                                    inputMethodHints: slot.field === "quantity" ? Qt.ImhFormattedNumbersOnly : slot.field === "expiry" ? Qt.ImhDate : Qt.ImhNone
                                     Accessible.name: slot.word + (box.row.known || box.row.name ? ", " + (box.row.known || box.row.name) : "") + (slot.check ? ", " + boxes.sioul.text("boxes-check") : "")
                                     Component.onCompleted: boxes.cells[box.row.id + ":" + slot.field] = input
                                     Component.onDestruction: {

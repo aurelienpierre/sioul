@@ -266,6 +266,34 @@ Item {
             save("tasks-routines")
         }
 
+        // « Nouvelle routine », by a finger on a phone, the suggestions in sight or not, and
+        // « Nouveau » ▸ « Routine »: the card of one of your own opens each time.
+        function test_a_new_routine_opens_its_card_data() {
+            return [{ tag: "the suggestions in sight", resting: [] }, { tag: "folded", resting: [{ uid: "w", title: "Lessive", word: "quand je veux", play: null }] }]
+        }
+        function test_a_new_routine_opens_its_card(data) {
+            root.compact = true
+            win.width = 412
+            win.height = 800
+            let started = 0
+            shell.cardHost = { open: false, leaveTask: () => {}, startNewRoutine: () => { started += 1; return "" } }
+            const tasks = JSON.parse(mock.tasks)
+            tasks.routines = { today: [], resting: data.resting, stopped: [], today_said: "", offered: [{ id: "laundry", title: "Lessive", group: "Linge", said: "25 min" }] }
+            mock.tasks = JSON.stringify(tasks)
+            const page = open("routines")
+            const button = named(page, "routinesNew")
+            const touch = touchEvent(button)
+            touch.press(0, button, button.width / 2, button.height / 2).commit()
+            touch.release(0, button, button.width / 2, button.height / 2).commit()
+            tryVerify(() => started === 1, 1000, "its card")
+            tryVerify(() => named(page, "routineOffered_laundry") !== null, 1000, "the suggestions behind it")
+            page.mode = "now"
+            page.startRoutine()
+            compare(page.mode, "routines")
+            compare(started, 2, "from « Nouveau » too")
+            shell.cardHost = null
+        }
+
         // Review 23 R23-9: « Ménage » unticked holds (three domains kept), the four ticked are the
         // usual state (nothing kept).
         function test_household_unticked_holds() {

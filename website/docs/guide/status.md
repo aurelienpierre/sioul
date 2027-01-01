@@ -167,6 +167,10 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A signed message sent again by someone else** is no longer given to an AI agent as confirmed: when the check of its sender fails, the agent reads « Not confirmed », as you do ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **Undo of an agent's change to a draft letter** gives its PDF back too: it kept the agent's words ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **A file attached to a draft** is given to an AI agent by its name alone, never its place on your disk ([AI agents](ai-agent.md)). Tried with stand-ins only.
+- **A date typed on a phone** keeps every digit, with its dashes or without, and asks for the keys of a date; in **Supplies ▸ Inventory**, "31102028" is a day and "102028" a month. Tried with stand-ins only.
+- **New routine**, and **New ▸ A routine**, open a card for a routine of your own ([Tasks](tasks.md#routines)). Tried with stand-ins only.
+- **On a phone, the side menu closes** before the form that **New** opens. Tried with stand-ins only.
+- **The inventory on a phone**: its fields line up from one supply to the next and stay in place, and a drag that starts on a field or on a column's name moves the table. Tried with stand-ins only.
 
 ## Systems {#systems}
 

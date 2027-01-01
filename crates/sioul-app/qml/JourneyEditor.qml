@@ -166,6 +166,8 @@ Popup {
 
                 objectName: "journeyLeave"
                 inputMask: "99:99"
+                // The number keys, as ClockField: a phone's keyboard of letters loses digits in a mask.
+                inputMethodHints: Qt.ImhPreferNumbers
                 Accessible.name: editor.sioul.text("journey-leave")
             }
             Label {
@@ -177,6 +179,8 @@ Popup {
 
                 objectName: "journeyArrive"
                 inputMask: "99:99"
+                // The number keys, as ClockField: a phone's keyboard of letters loses digits in a mask.
+                inputMethodHints: Qt.ImhPreferNumbers
                 Accessible.name: editor.sioul.text("journey-arrive")
             }
         }

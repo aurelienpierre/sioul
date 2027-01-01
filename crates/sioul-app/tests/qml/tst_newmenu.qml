@@ -396,6 +396,39 @@ Item {
             })
         }
 
+        // A phone's places stand over the page until they are put away: whatever « Nouveau » makes,
+        // they go first, or the form would open under them and lose what is typed.
+        function test_the_places_go_before_anything_is_made() {
+            const main = read("../../qml/main.qml")
+            const start = main.indexOf("    function newThing(kind) {")
+            const body = main.slice(main.indexOf("{", start) + 1, main.indexOf("\n    }\n", start))
+            // The window's own function, every name it uses answered by a stand-in.
+            const kinds = []
+            for (const type of made([], false).types)
+                for (const way of type.ways || [type])
+                    kinds.push(way.kind)
+            verify(kinds.length > 15, kinds.join())
+            for (const kind of kinds) {
+                const shownAt = []
+                const window = { placesOpen: true, page: 17 }
+                const act = name => () => { shownAt.push(name + ":" + window.placesOpen); return { begin: act("begin"), edit: act("edit") } }
+                const cards = { leaveTask: () => {}, startNewTask: act("task"), startNewEvent: act("event"), startNew: act("card"), show: act("card") }
+                for (const name of ["compose", "makeInvoiceDraft", "askNeed", "fillForm"])
+                    window[name] = act(name)
+                window.bookmarksFolder = () => ""
+                window.inventoryShown = () => false
+                window.lettersPage = { place: "/letters", writeLetter: act("letter"), addScan: act("scan") }
+                const tasks = { startNew: act("task"), startRoutine: act("routine"), startLine: act("line") }
+                window.tasksPage = tasks
+                const notes = { startNew: act("note"), startMemo: act("memo") }
+                const later = { callLater: run => run() }
+                new Function("kind", "window", "cardHost", "tasksPage", "notesPage", "placeSearch", "ruleEditor", "sioul", "Qt", body.replace(/ as [A-Z][A-Za-z]+/g, ""))(kind, window, cards, tasks, notes, { now: act("search") }, { now: act("rule") }, { text: k => k }, later)
+                verify(shownAt.length > 0, kind + " makes something")
+                verify(shownAt.every(said => said.endsWith(":false")), kind + " opens once the places are away: " + shownAt)
+                compare(window.placesOpen, false, kind)
+            }
+        }
+
         // Card-unity step 14 (creation design, question 3): every kind of « Nouveau » that has a
         // card opens it where you are, `window.page` unchanged. Those written in their page keep
         // it, each named with why; one that stops changing page leaves this list, which only

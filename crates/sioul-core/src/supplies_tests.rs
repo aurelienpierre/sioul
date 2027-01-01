@@ -1184,14 +1184,31 @@ fn a_date_is_typed_as_people_write_it() {
         ("10/2026", "2026-10-31"),
         ("2/2028", "2028-02-29"),
         ("2026-10", "2026-10-31"),
+        // The number keys of a phone alone.
+        ("31102026", "2026-10-31"),
+        ("01022027", "2027-02-01"),
+        ("20102028", "2028-10-20"),
+        ("20261031", "2026-10-31"),
+        (" 102026 ", "2026-10-31"),
+        ("022028", "2028-02-29"),
+        ("202610", "2026-10-31"),
     ] {
         assert_eq!(expiry_typed(typed).as_deref(), Some(kept), "{typed}");
     }
-    for wrong in ["31/02/2026", "13/26", "2026", "10/202", "soon", "10/26 ?", "", "31/10/2026/1", "10/31/2026", "0/26"] {
+    for wrong in ["31/02/2026", "13/26", "2026", "10/202", "soon", "10/26 ?", "", "31/10/2026/1", "10/31/2026", "0/26", "31022026", "10312026", "132026", "311026", "201012", "1026", "3110202", "311020266"] {
         assert_eq!(expiry_typed(wrong), None, "{wrong}");
     }
     assert_eq!(day_typed("31/10/2026").as_deref(), Some("2026-10-31"));
+    assert_eq!(day_typed("31102026").as_deref(), Some("2026-10-31"));
     assert_eq!(day_typed("10/2026"), None, "a month is no day");
+    assert_eq!(day_typed("102026"), None, "nor typed in digits alone");
+    // No eight digits are a day both ways: the year is never read where a day was meant.
+    for year in 1900..2100i16 {
+        for day in jiff::civil::date(year, 1, 1).series(jiff::ToSpan::days(1)).take_while(|d| d.year() == year) {
+            assert_eq!(day_typed(&day.strftime("%Y%m%d").to_string()), Some(day.to_string()));
+            assert_eq!(day_typed(&day.strftime("%d%m%Y").to_string()), Some(day.to_string()));
+        }
+    }
 }
 
 /// A word that is no domain is refused and what was said stays; the words of each language read.

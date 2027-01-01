@@ -511,12 +511,12 @@ pub fn agreed(readings: &[Printed]) -> Printed {
 
 /// Whether a word can be a lot number: 3 to 20 letters, digits, dashes, one digit at least, and no date.
 fn is_batch(word: &str) -> bool {
-    (3..=20).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'/' | b'.')) && word.bytes().any(|b| b.is_ascii_digit()) && supplies::expiry_typed(word).is_none()
+    (3..=20).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'/' | b'.')) && word.bytes().any(|b| b.is_ascii_digit()) && supplies::expiry_apart(word).is_none()
 }
 
 /// A date printed after its word, as it is typed back, when it can be one.
 fn date_printed(word: &str, today: jiff::civil::Date) -> Option<String> {
-    let day: jiff::civil::Date = supplies::expiry_typed(word)?.parse().ok()?;
+    let day: jiff::civil::Date = supplies::expiry_apart(word)?.parse().ok()?;
     let years = i32::from(day.year()) - i32::from(today.year());
     if !(-10..=10).contains(&years) {
         return None;

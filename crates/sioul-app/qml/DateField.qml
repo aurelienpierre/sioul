@@ -7,6 +7,11 @@
 // the field on a computer, the focus left in the field; a bottom sheet on a touch
 // screen, with no soft keyboard. Tab goes past the button: the field does all it
 // does. Beside an hour (`hourField`), a day picked moves on to that hour.
+//
+// On a touch screen the field has no input mask. A phone's keyboard takes back what it believes it
+// typed and writes it again: a mask keeps its dashes and its places when that is taken out, so the
+// digits written again fell in other places and some were lost. There the text stays as it was typed
+// until the field is left, and `read` finds the date in it: digits alone, or with what separates them.
 
 pragma ComponentBehavior: Bound
 
@@ -45,6 +50,30 @@ Item {
         // A day without its year: any leap year's.
         const day = new Date(Date.UTC(parts[1] === "-" ? 2000 : Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])))
         return day.getUTCMonth() === Number(parts[2]) - 1 && day.getUTCDate() === Number(parts[3])
+    }
+    // The text on a touch screen, as it was typed.
+    property string raw: ""
+    // What the field shows: never rewritten under a phone's keyboard.
+    readonly property string shown: field.sheet && field.typed ? field.raw : field.date
+    // What was typed as a date, whole or on its way ("202810" is "2028-10"); "" without a digit.
+    // Year, month, day in this order. Digits too many stay, without dashes: no reader then takes
+    // the day at their start.
+    function read(typed): string {
+        const groups = String(typed).match(/[0-9]+/g)
+        if (groups === null)
+            return ""
+        const before = field.yearless ? "--" : ""
+        const places = field.yearless ? 2 : 3
+        const digits = groups.join("")
+        const year = field.yearless ? 0 : 4
+        if (digits.length > year + 4)
+            return before + digits
+        if (groups.length === places) {
+            // « 2028-1-31 »: the month is whole once the day comes. The day may have a digit to come.
+            groups[places - 2] = groups[places - 2].padStart(2, "0")
+            return before + groups.join("-")
+        }
+        return before + [digits.slice(0, year), digits.slice(year, year + 2), digits.slice(year + 2)].filter(part => part !== "").join("-")
     }
     function follow(): void {
         if (!Array.isArray(field.given) || field.given.length === 0)
@@ -131,7 +160,7 @@ Item {
     // `masking` keeps it from the date.
     property bool masking: false
     function remask() {
-        const mask = text.activeFocus || /[0-9]/.test(field.date) ? (field.yearless ? "--99-99" : "9999-99-99") : ""
+        const mask = field.sheet ? "" : text.activeFocus || /[0-9]/.test(field.date) ? (field.yearless ? "--99-99" : "9999-99-99") : ""
         if (text.inputMask.replace(/;.*$/, "") === mask)
             return
         field.masking = true
@@ -139,9 +168,14 @@ Item {
         field.masking = false
         // The date as it was given, the mask's blanks around it put back as before.
         if (text.text !== field.date)
-            text.text = Qt.binding(() => field.date)
+            text.text = Qt.binding(() => field.shown)
     }
-    onDateChanged: field.remask()
+    onDateChanged: {
+        // Given from outside while one types: shown in the place of what was typed.
+        if (field.sheet && field.typed && field.date !== field.read(field.raw))
+            field.typed = false
+        field.remask()
+    }
     onYearlessChanged: field.remask()
     onGivenChanged: field.follow()
 
@@ -160,10 +194,20 @@ Item {
         TextField {
             id: text
 
+            // A finger is on the field; `entered`: that same press gave it the caret.
+            property bool down: false
+            property bool entered: false
+            function selectHeld(): void {
+                if (text.activeFocus && !field.typed)
+                    text.selectAll()
+            }
+
             objectName: "dateText"
             // A phone's row has an hour beside it, and a date needs no more.
             Layout.preferredWidth: field.sheet ? 110 : 130
-            text: field.date
+            text: field.shown
+            // Digits, and what separates them: the keys of a date on a phone.
+            inputMethodHints: Qt.ImhDate | Qt.ImhNoPredictiveText
             // Its form, never a date of its own: an example date read as one asked (16 December 2026).
             placeholderText: field.sioul ? field.sioul.text("date-format-hint") : "YYYY-MM-DD"
             // The mask while a date is typed or held. An empty field at rest has none, and shows
@@ -174,6 +218,13 @@ Item {
             onTextEdited: {
                 if (field.masking)
                     return
+                if (field.sheet) {
+                    field.raw = text.text
+                    field.typed = true
+                    field.date = field.read(field.raw)
+                    field.edited()
+                    return
+                }
                 // Dashes alone are no date: the field was emptied, and is typed again from its first place.
                 field.typed = true
                 const emptied = !/[0-9]/.test(text.text)
@@ -193,17 +244,31 @@ Item {
                 field.remask()
                 // An empty field, however it was entered, is typed from its first place (a click
                 // puts the cursor where it fell, where the digits typed were lost: see onReleased).
-                if (text.activeFocus && !/[0-9]/.test(field.date))
+                if (!field.sheet && text.activeFocus && !/[0-9]/.test(field.date))
                     text.cursorPosition = field.firstPlace
+                // By a tap: whether its release has come yet or not, its cursor is placed first.
+                if (field.sheet && text.activeFocus)
+                    Qt.callLater(text.selectHeld)
+                text.entered = text.activeFocus && text.down
                 if (text.activeFocus && (text.focusReason === Qt.TabFocusReason || text.focusReason === Qt.BacktabFocusReason))
                     text.selectAll()
                 else if (!text.activeFocus && !field.sheet && field.monthOpen)
                     field.monthPopup.close()
             }
             // A click on an empty field: the cursor back to its first place, once the click placed it.
+            // On a touch screen, the tap that enters the field selects the date whole: with no mask,
+            // the digits typed would otherwise come beside those there. A later tap places the cursor.
+            onPressed: text.down = true
             onReleased: {
-                if (!/[0-9]/.test(field.date))
+                text.down = false
+                if (field.sheet) {
+                    // Once the tap has placed the cursor.
+                    if (text.entered)
+                        Qt.callLater(text.selectHeld)
+                    text.entered = false
+                } else if (!/[0-9]/.test(field.date)) {
                     text.cursorPosition = field.firstPlace
+                }
             }
             // Esc belongs to the month while it is open, not to the dialog around the field.
             Keys.onShortcutOverride: event => event.accepted = field.monthOpen && event.key === Qt.Key_Escape

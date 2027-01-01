@@ -1632,26 +1632,31 @@ ColumnLayout {
                         }
                     }
                 }
-                RowLayout {
+                Flow {
+                    Layout.fillWidth: true
                     spacing: 6
 
-                    TextField {
+                    DateField {
                         id: offFrom
 
-                        Layout.preferredWidth: 110
-                        placeholderText: "2026-12-24"
-                        inputMask: "9999-99-99;_"
+                        objectName: "vacationFrom"
+                        theme: field.theme
+                        sioul: field.sioul
+                        pickLabel: field.sioul.text("things-from")
                     }
                     Label {
+                        height: offFrom.height
+                        verticalAlignment: Text.AlignVCenter
                         text: "→"
                         color: field.theme.muted
                     }
-                    TextField {
+                    DateField {
                         id: offUntil
 
-                        Layout.preferredWidth: 110
-                        placeholderText: "2027-01-02"
-                        inputMask: "9999-99-99;_"
+                        objectName: "vacationUntil"
+                        theme: field.theme
+                        sioul: field.sioul
+                        pickLabel: field.sioul.text("things-to")
                     }
                 }
                 Flow {
@@ -1676,12 +1681,12 @@ ColumnLayout {
                     Button {
                         objectName: "vacationAdd"
                         text: field.sioul.text("set-time-off-add")
-                        enabled: /^\d{4}-\d\d-\d\d$/.test(offFrom.text) && /^\d{4}-\d\d-\d\d$/.test(offUntil.text)
+                        enabled: offFrom.date !== "" && offFrom.settled() && offUntil.date !== "" && offUntil.settled()
                         onClicked: {
                             const kind = vacations.kinds[offKind.currentIndex]
-                            field.save(field.setting.key, field.value.concat([{ from: offFrom.text, until: offUntil.text, label: offLabel.text, kind: kind === "vacation" ? "" : kind }]), field.value)
-                            offFrom.text = ""
-                            offUntil.text = ""
+                            field.save(field.setting.key, field.value.concat([{ from: offFrom.date, until: offUntil.date, label: offLabel.text, kind: kind === "vacation" ? "" : kind }]), field.value)
+                            offFrom.date = ""
+                            offUntil.date = ""
                             offLabel.text = ""
                             offKind.currentIndex = 0
                         }

@@ -102,13 +102,18 @@ Item {
             verify(lines[0].text.indexOf("vacations-kind-vacation") >= 0 && lines[0].text.indexOf("Summer") >= 0, lines[0].text)
             verify(lines[1].text.indexOf("vacations-kind-sick") >= 0, lines[1].text)
             // A new one with its kind.
-            const fields = root.all(row, c => c.placeholderText === "2026-12-24" || c.placeholderText === "2027-01-02")
-            fields[0].text = "2030-12-22"
-            fields[1].text = "2030-12-31"
+            const add = root.named(row, "vacationAdd")[0]
+            verify(!add.enabled, "no day yet")
+            for (const [name, digits] of [["vacationFrom", "20301222"], ["vacationUntil", "20301231"]]) {
+                root.all(root.named(row, name)[0], c => c.objectName === "dateText")[0].forceActiveFocus()
+                for (const digit of digits)
+                    keyClick(digit)
+            }
             root.named(row, "vacationLabel")[0].text = "Winter"
             root.named(row, "vacationKind")[0].currentIndex = 2
-            mouseClick(root.named(row, "vacationAdd")[0])
+            mouseClick(add)
             compare(root.saved.key, "time_off")
+            compare([root.saved.value[2].from, root.saved.value[2].until], ["2030-12-22", "2030-12-31"])
             compare(root.saved.value.length, 3)
             compare(root.saved.value[2].kind, "other")
             compare(root.saved.value[2].label, "Winter")

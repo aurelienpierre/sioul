@@ -91,8 +91,10 @@ Item {
 
             theme: Theme {
                 compact: window.width < 600
-                touch: window.width < 600
+                touch: window.width < 600 || window.turned
             }
+            // A phone held sideways.
+            property bool turned: false
             readonly property bool compact: window.width < 600
             readonly property alias page: supplies
             readonly property alias drawn: ground
@@ -366,6 +368,92 @@ Item {
                 }
             compare(wrong, [])
             verify(find(table, "inventoryCell-powder/b-expiry") !== null)
+        }
+
+        // Each card of a phone in two columns of one width, whatever they hold, from one supply to
+        // the next; nothing moves as a limit comes, as ✓ shows, nor as ↶ takes its place.
+        function test_a_phone_s_cells_line_up_and_stay() {
+            const window = shown(412, 15)
+            const table = tableOf(window)
+            const places = key => {
+                const row = find(table, "inventoryRow-" + key)
+                const out = {}
+                for (const column of table.shownColumns) {
+                    const cell = find(row, "inventoryCell-" + key + "-" + column.field) || find(row, "inventoryRead-" + key + "-" + column.field)
+                    if (cell && cell.visible)
+                        out[column.field] = [leftAt(cell, row), cell.width, cell.mapToItem(row, 0, 0).y].map(n => Math.round(n)).join(" ")
+                }
+                const end = find(row, "inventoryBack-" + key).parent
+                out.end = Math.round(leftAt(end, row)) + " " + Math.round(end.mapToItem(row, 0, 0).y)
+                return out
+            }
+            const cream = places("cream")
+            const widths = Object.keys(cream).filter(f => f !== "name" && f !== "end").map(f => cream[f].split(" ")[1])
+            verify(widths.length >= 14, widths.join())
+            verify(widths.every(w => Math.abs(w - widths[0]) <= 1), "one width: " + widths)
+            compare(Object.keys(cream).filter(f => f !== "name" && f !== "end").map(f => cream[f].split(" ")[0]).filter((x, i, all) => all.indexOf(x) === i).length, 2, "two places")
+            verify(cream.limit !== undefined, "its place kept with no limit")
+            compare(places("stamps"), cream, "the same on the next supply")
+            compare(places("gloss"), cream, "and on one that says nothing")
+            // Typed by a tap: ✓ comes in the place of ↶.
+            const cell = find(table, "inventoryCell-gloss-expiry")
+            verify((cell.inputMethodHints & Qt.ImhDate) !== 0, "a date's keys")
+            cell.forceActiveFocus()
+            for (const digit of "31102028")
+                keyClick(digit)
+            tryVerify(() => find(table, "inventoryWrite-gloss").visible, 1000)
+            compare(places("gloss"), cream, "typed")
+            // Written: its limit there, and ↶.
+            const page = window.page
+            const all = page.shown.all.map(g => Object.assign({}, g, { supplies: g.supplies.map(s => s.id === "gloss" ? Object.assign({}, s, { expiry: "2028-10-31", lots: [mock.lot("g", "", "2028-10-31", "4")] }) : s) }))
+            table.forget(table.rows[table.placeOf("gloss")], "expiry")
+            page.shown = Object.assign({}, page.shown, { all: all, calm: all })
+            table.written = { gloss: [{}] }
+            tryCompare(find(table, "inventoryRead-gloss-limit"), "text", "31/10/2028")
+            waitForRendering(window.contentItem)
+            verify(find(table, "inventoryBack-gloss").visible)
+            compare(places("gloss"), cream, "written")
+        }
+
+        // A phone held sideways: a finger that drags from a field, or from the heads, moves the
+        // table and brings no keyboard; a tap types where it fell.
+        function test_a_drag_goes_sideways_and_a_tap_types() {
+            const window = shown(900, 15)
+            window.turned = true
+            window.height = 412
+            waitForRendering(window.contentItem)
+            const table = tableOf(window)
+            tryVerify(() => table.sideways)
+            const side = find(table, "inventorySide")
+            const drag = item => {
+                const touch = touchEvent(item)
+                const x = item.width - 8
+                const y = item.height / 2
+                touch.press(0, item, x, y).commit()
+                for (let i = 1; i <= 10; ++i) {
+                    touch.move(0, item, x - 12 * i, y).commit()
+                    wait(10)
+                }
+                touch.release(0, item, x - 120, y).commit()
+            }
+            const cell = find(table, "inventoryCell-cream-category")
+            for (const from of [cell, find(table, "inventoryCell-cream-name"), find(table, "inventoryHead-category"), find(table, "inventoryHead-name")]) {
+                side.contentX = 0
+                drag(from)
+                tryVerify(() => side.contentX > 40, 1000, from.objectName + " moves the table")
+                verify(!window.activeFocusItem || window.activeFocusItem.cursorPosition === undefined, from.objectName + ": no caret, no keyboard")
+                tryVerify(() => !side.moving)
+            }
+            side.contentX = 0
+            const tap = touchEvent(cell)
+            tap.press(0, cell, 30, cell.height / 2).commit()
+            verify(!cell.activeFocus, "not before it is a tap")
+            tap.release(0, cell, 30, cell.height / 2).commit()
+            tryCompare(cell, "activeFocus", true)
+            verify(cell.cursorPosition > 0 && cell.cursorPosition < cell.text.length, "where it fell: " + cell.cursorPosition)
+            // Typed in, its field still lets a drag go by.
+            drag(cell)
+            tryVerify(() => side.contentX > 40, 1000, "from the field typed in")
         }
 
         // Domaine on the three tabs, kept on this device; a supply without a domain always shows.

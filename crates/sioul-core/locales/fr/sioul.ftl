@@ -12973,8 +12973,8 @@ set-supplies-list-help = La liste où une tâche pour réapprovisionner est cré
 set-supplies-list-usual = Comme les démarches de Santé
 supplies-ean-unreadable = « { $what } » n’est pas un EAN : 8, 12, 13 ou 14 chiffres, le dernier vérifiant les autres.
 supplies-day-unreadable = « { $what } » n’est pas un jour : écrivez-le 2027-01-31, ou choisissez-le.
-supplies-expiry-unreadable = « { $what } » n’est pas une date : écrivez 31/10/2026, ou 10/2026 pour un mois entier.
-supplies-came-in-unreadable = « { $what } » n’est pas un jour : écrivez 31/10/2026.
+supplies-expiry-unreadable = « { $what } » n’est pas une date : écrivez 31102026 ou 31/10/2026 ; pour un mois entier, 102026 ou 10/2026.
+supplies-came-in-unreadable = « { $what } » n’est pas un jour : écrivez 31102026 ou 31/10/2026.
 supplies-months = { $n ->
     [one] { $n } mois
    *[other] { $n } mois

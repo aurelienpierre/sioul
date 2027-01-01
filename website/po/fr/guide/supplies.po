@@ -100,8 +100,8 @@ msgstr "**Lire plusieurs boîtes**, au-dessus du tableau : ouvrez des photos q
 
 #. item
 #: docs/guide/supplies.md:29
-msgid "**Lot number** and **Expires on**: type what the box says, \"10/26\" for the end of October 2026. A supply you already counted keeps its count. One with several lots in stock has a line under it for each, with its own count."
-msgstr "**Numéro de lot** et **Expire le** : tapez ce que dit la boîte, « 10/26 » pour la fin d’octobre 2026. Un article déjà compté garde son compte. Celui qui a plusieurs lots en stock montre sous lui une ligne pour chacun, avec son propre compte."
+msgid "**Lot number** and **Expires on**: type what the box says, \"10/26\" for the end of October 2026. Digits alone do too: \"31102026\", or \"102026\" for the month. A supply you already counted keeps its count. One with several lots in stock has a line under it for each, with its own count."
+msgstr "**Numéro de lot** et **Expire le** : tapez ce que dit la boîte, « 10/26 » pour la fin d’octobre 2026. Les chiffres seuls suffisent aussi : « 31102026 », ou « 102026 » pour le mois. Un article déjà compté garde son compte. Celui qui a plusieurs lots en stock montre sous lui une ligne pour chacun, avec son propre compte."
 
 #. item
 #: docs/guide/supplies.md:30

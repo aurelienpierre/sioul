@@ -23,6 +23,12 @@ Item {
         id: testTheme
     }
 
+    Theme {
+        id: touchTheme
+
+        touch: true
+    }
+
     QtObject {
         id: mock
 
@@ -206,6 +212,97 @@ Item {
             date.date = "2026-03-04"
             compare(text.inputMask.replace(/;.*$/, ""), "9999-99-99", "a whole date's mask again")
             compare(text.text, "2026-03-04")
+        }
+
+        // What a phone's keyboard does to the text: `taken` characters before the cursor taken back,
+        // then `words` written in their place (Qt's input method events come to this).
+        function compose(text, taken, words) {
+            const at = text.cursorPosition - taken
+            text.remove(at, text.cursorPosition)
+            text.insert(at, words)
+            text.textEdited()
+        }
+
+        function touchDate(given) {
+            const date = createTemporaryObject(dateComponent, root, Object.assign({ theme: touchTheme }, given))
+            const text = find(date, "dateText")
+            compare(text.inputMask, "", "no mask under a phone's keyboard")
+            verify((text.inputMethodHints & Qt.ImhDate) !== 0, "the keys of a date")
+            mouseClick(text, 20, text.height / 2)
+            tryCompare(text, "activeFocus", true)
+            tryCompare(text, "selectedText", given.date, 2000, "what it holds is typed over")
+            return { date: date, text: text }
+        }
+
+        // On a touch screen, the digits are read whatever the way they come: one at a time, the word
+        // taken back and written again at each digit, whole at once, with what separates them or not.
+        function test_a_phone_s_keyboard_data() {
+            return [
+                { tag: "digits", typed: "20281031", again: false },
+                { tag: "the word written again at each digit", typed: "20281031", again: true },
+                { tag: "dashes", typed: "2028-10-31", again: false },
+                { tag: "dashes, written again", typed: "2028-10-31", again: true },
+                { tag: "slashes", typed: "2028/10/31", again: false },
+                { tag: "a month of one digit", typed: "2028-9-30", again: true, date: "2028-09-30" }
+            ]
+        }
+        function test_a_phone_s_keyboard(data) {
+            const want = data.date || "2028-10-31"
+            for (const held of ["", "2026-11-05"]) {
+                const { date, text } = touchDate({ date: held })
+                if (held !== "")
+                    keyClick(Qt.Key_Backspace)
+                for (let i = 0; i < data.typed.length; ++i) {
+                    compose(text, data.again ? i : 0, data.again ? data.typed.slice(0, i + 1) : data.typed[i])
+                    compare(text.text, data.typed.slice(0, i + 1), "never rewritten while one types")
+                }
+                compare(date.date, want)
+                verify(date.settled())
+                root.forceActiveFocus()
+                tryCompare(text, "text", want)
+                // Whole at once.
+                text.forceActiveFocus()
+                text.clear()
+                compose(text, 0, data.typed)
+                compare(date.date, want)
+                root.forceActiveFocus()
+                date.destroy()
+            }
+        }
+
+        // A date not whole is none, and one given meanwhile shows in the place of what was typed.
+        function test_a_phone_s_date_not_whole() {
+            const { date, text } = touchDate({ date: "2026-11-05" })
+            date.given = ["2026-11-05"]
+            for (const digit of "2028103")
+                keyClick(digit)
+            compare(date.date, "2028-10-3")
+            verify(!date.settled(), "not whole")
+            date.date = "2027-01-02"
+            compare(text.text, "2027-01-02", "given from outside")
+            text.selectAll()
+            for (const digit of "202810311")
+                keyClick(digit)
+            verify(!date.settled(), "a digit too many")
+            compare(date.date, "202810311", "no day at its start")
+            root.forceActiveFocus()
+            tryCompare(text, "text", "2026-11-05", 2000, "what its form holds")
+        }
+
+        // The same for a day without its year, and for a date emptied.
+        function test_a_phone_s_day_without_its_year() {
+            const { date, text } = touchDate({ date: "--05-12", yearless: true })
+            for (const digit of "0229")
+                keyClick(digit)
+            compare(date.date, "--02-29")
+            text.selectAll()
+            keyClick(Qt.Key_Backspace)
+            compare(date.date, "", "emptied")
+            for (const key of "--12-25")
+                keyClick(key)
+            compare(date.date, "--12-25")
+            root.forceActiveFocus()
+            tryCompare(text, "text", "--12-25")
         }
 
         function test_the_arrows_are_named() {

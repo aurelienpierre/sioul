@@ -32,6 +32,8 @@ ColumnLayout {
     signal played(var routine)
     // ▶ on « Le créneau des démarches », made by Sioul from what is there each time (R7).
     signal playAdmin()
+    // « Nouvelle routine »: one of your own, its card with a title to type.
+    signal newAsked()
     // « Ajouter » on a routine taken through a form (the bins: « Collectes »), by the form's name.
     signal formAsked(string form)
     // The routines taken here meanwhile, until the list says so: « ajoutée ». The tab made again
@@ -94,7 +96,7 @@ ColumnLayout {
             objectName: "routinesNew"
             text: view.sioul.text("routine-tab-new")
             icon.name: "list-add"
-            onClicked: view.offeredOpen = true
+            onClicked: view.newAsked()
         }
     }
 

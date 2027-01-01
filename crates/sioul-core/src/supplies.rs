@@ -819,9 +819,33 @@ pub fn day_of(text: &str) -> Option<String> {
     text.parse::<jiff::civil::Date>().ok().map(|d| d.to_string()).filter(|d| d == text)
 }
 
-/// A day as a person writes it, as the list keeps it: "31/10/2026", "31.10.26", "2026-10-31";
-/// the day first, as both languages of Sioul write it. None when it is not one.
+/// A day as a person writes it, as the list keeps it: "31/10/2026", "31.10.26", "2026-10-31",
+/// "31102026"; the day first, as both languages of Sioul write it. None when it is not one.
 pub fn day_typed(text: &str) -> Option<String> {
+    day_together(text.trim()).or_else(|| day_apart(text))
+}
+
+/// A day typed in eight digits alone, as the number keys of a phone give it: "31102026", or the
+/// year first, "20261031", which is never a day of the other kind too.
+fn day_together(digits: &str) -> Option<String> {
+    if digits.len() != 8 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    day_apart(&format!("{}/{}/{}", &digits[..2], &digits[2..4], &digits[4..])).or_else(|| day_apart(&format!("{}-{}-{}", &digits[..4], &digits[4..6], &digits[6..])))
+}
+
+/// A month typed in six digits alone: "102026", or the year first, "202610", unless they are a
+/// day of a year on two digits as well ("201012"): in doubt, none.
+fn month_together(digits: &str) -> Option<String> {
+    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let year_first = || day_apart(&format!("{}/{}/{}", &digits[..2], &digits[2..4], &digits[4..])).is_none().then(|| expiry_apart(&format!("{}-{}", &digits[..4], &digits[4..]))).flatten();
+    expiry_apart(&format!("{}/{}", &digits[..2], &digits[2..])).or_else(year_first)
+}
+
+/// `day_typed`, its numbers apart.
+fn day_apart(text: &str) -> Option<String> {
     let parts = numbers_typed(text)?;
     let [a, b, c] = parts.as_slice() else { return None };
     let (day, year) = if a.len() == 4 { (c, a) } else { (a, c) };
@@ -829,10 +853,16 @@ pub fn day_typed(text: &str) -> Option<String> {
 }
 
 /// An expiry as a person reads it on a box, as the list keeps it: a day (`day_typed`), or a
-/// month alone, "10/26", "10/2026", "2026-10", which is its last day. None when it is neither.
+/// month alone, "10/26", "10/2026", "2026-10", "102026", which is its last day. None when it is
+/// neither.
 pub fn expiry_typed(text: &str) -> Option<String> {
+    day_together(text.trim()).or_else(|| month_together(text.trim())).or_else(|| expiry_apart(text))
+}
+
+/// `expiry_typed`, its numbers apart: what a box prints, where digits alone may be a lot number.
+pub fn expiry_apart(text: &str) -> Option<String> {
     let parts = numbers_typed(text)?;
-    let [a, b] = parts.as_slice() else { return day_typed(text) };
+    let [a, b] = parts.as_slice() else { return day_apart(text) };
     let (month, year) = if a.len() == 4 { (b, a) } else { (a, b) };
     jiff::civil::Date::new(year_typed(year)?, two_digits(month)?, 1).ok().map(|d| d.last_of_month().to_string())
 }

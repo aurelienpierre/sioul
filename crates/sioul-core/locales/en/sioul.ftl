@@ -12480,8 +12480,8 @@ set-supplies-list-help = The task list a task to resupply is made in, when a sup
 set-supplies-list-usual = As Health's errands
 supplies-ean-unreadable = “{ $what }” is not an EAN: 8, 12, 13 or 14 digits, the last one checking the others.
 supplies-day-unreadable = “{ $what }” is not a day: write it as 2027-01-31, or pick it.
-supplies-expiry-unreadable = “{ $what }” is not a date: write 31/10/2026, or 10/2026 for a whole month.
-supplies-came-in-unreadable = “{ $what }” is not a day: write 31/10/2026.
+supplies-expiry-unreadable = “{ $what }” is not a date: write 31102026 or 31/10/2026; for a whole month, 102026 or 10/2026.
+supplies-came-in-unreadable = “{ $what }” is not a day: write 31102026 or 31/10/2026.
 supplies-months = { $n ->
     [one] { $n } month
    *[other] { $n } months
