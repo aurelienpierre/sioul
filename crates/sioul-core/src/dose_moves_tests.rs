@@ -269,6 +269,9 @@ impl Device {
         if old != new || typed.is_some() {
             self.backs.start_set("demo", new);
         }
+        if typed.is_some() {
+            self.backs.start_typed("demo", new, now);
+        }
         if typed.is_none() && step != new_step {
             self.backs.interval_changed("demo", step, now);
         }
@@ -857,6 +860,88 @@ fn a_shorter_interval_lost_keeps_the_last_dose_reminded() {
         here.tick(now);
         assert!(here.holds(three), "reminded, and maybe taken: it stays");
         assert_eq!(here.next(now), three + 24 * HOUR);
+        stands_still(&here, now, "both read");
+    }
+}
+
+/// A dose that one device reminded before it read the other, said not taken: it holds nothing any
+/// more, and the dose due an interval after the take comes.
+#[test]
+fn a_dose_reminded_elsewhere_then_said_not_taken_holds_nothing() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let at = |hour: i64| day + hour * HOUR;
+    let key = |hour: i64| format!("demo@{}", at(hour));
+    let mut first = Device::new(8, day);
+    first.written(1);
+    let mut second = first.clone();
+    first.passes(day - 1, at(1), true);
+    first.take(&key(0), at(1), at(1));
+    first.passes(at(1), at(9), true);
+    first.take(&key(9), at(9), at(9));
+    first.written(2);
+    second.passes(day - 1, at(16), true);
+    second.written(3);
+    let now = at(16) + 9 * MINUTE;
+    for (mut here, mut other) in [(first.clone(), second.clone()), (second, first)] {
+        here.reads(&other);
+        here.tick(now);
+        assert!(here.holds(at(16)), "reminded, and maybe taken: it stays");
+        here.refuse(&key(16), now);
+        assert_eq!(here.next(now + MINUTE), at(17), "said not taken, before any minute");
+        here.tick(now + MINUTE);
+        assert_eq!(here.next(now + MINUTE), at(17));
+        stands_still(&here, now + MINUTE, "said not taken");
+        here.written(4);
+        other.reads(&here);
+        other.tick(now + MINUTE);
+        assert_eq!(other.next(now + MINUTE), at(17), "on the other device");
+    }
+}
+
+/// A first time typed earlier than a dose already reminded, and its dose marked on time: the doses
+/// go on from it, here and on a device that reads it.
+#[test]
+fn a_first_time_typed_before_a_dose_reminded_stands() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let (typed, now) = (day + 7 * HOUR, day + 8 * HOUR + 10 * MINUTE);
+    let mut here = Device::new(8, day);
+    here.written(1);
+    let mut other = here.clone();
+    here.passes(day - 1, day + MINUTE, true);
+    here.passes(day + 8 * HOUR - 1, now, true);
+    assert!(here.state.reminded.contains_key(&format!("demo@{}", day + 8 * HOUR)));
+    here.save(8, Some(typed), now);
+    here.take(&format!("demo@{typed}"), typed, now + MINUTE);
+    here.tick(now + 2 * MINUTE);
+    here.written(2);
+    other.reads(&here);
+    other.tick(now + 2 * MINUTE);
+    for device in [&here, &other] {
+        assert_eq!(device.next(now + 2 * MINUTE), typed + 8 * HOUR);
+        stands_still(device, now + 2 * MINUTE, "typed");
+    }
+}
+
+/// A shorter interval read long after a dose was reminded by the longer one: the next dose is not
+/// put in the past, where nothing would remind it.
+#[test]
+fn a_shorter_interval_read_late_still_reminds_the_next_dose() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let now = day + 11 * HOUR - MINUTE;
+    let mut first = Device::new(6, day);
+    first.written(1);
+    let mut second = first.clone();
+    second.passes(day - 1, day, true);
+    second.take(&format!("demo@{day}"), day, day);
+    first.passes(day - 1, day + 4 * HOUR - MINUTE, true);
+    first.save(4, None, day + 4 * HOUR - MINUTE);
+    first.written(2);
+    second.passes(day, day + 6 * HOUR, true);
+    second.written(3);
+    for (mut here, other) in [(first.clone(), second.clone()), (second, first)] {
+        here.reads(&other);
+        here.tick(now);
+        assert_eq!(here.next(now), day + 12 * HOUR);
         stands_still(&here, now, "both read");
     }
 }

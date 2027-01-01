@@ -11,7 +11,8 @@
 //! a week. Every device puts the starts back from here
 //! (`Health::mend_shifts`), its health file read or not where it was decided.
 //!
-//! It also says when a medicine's interval changed (`DoseBacks::interval_changed`).
+//! It also says when a medicine's interval changed (`DoseBacks::interval_changed`), and when its
+//! first time was typed (`DoseBacks::start_typed`).
 //!
 //! A file of its own, as `health-reminders.toml` is: an older Sioul does not
 //! know it and leaves it alone; a table of `health-state.toml` would be
@@ -29,6 +30,9 @@ pub const FILE: &str = "health-back.toml";
 
 /// What stands for the dose's time in an interval's entry (`interval_changed`).
 const EVERY: &str = "every";
+
+/// What stands for it where a first time was typed (`start_typed`).
+const TYPED: &str = "typed";
 
 /// How long an entry is kept after it was decided.
 pub const KEPT_DAYS: i64 = 7;
@@ -138,6 +142,18 @@ impl DoseBacks {
     /// The start of the medicine `id` set at `start` in its form: nothing put back leads away from it.
     pub fn start_set(&mut self, id: &str, start: i64) {
         self.back.retain(|name, [before, after, _]| before == after || *after != start || name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_none_or(|(medicine, _)| medicine != id));
+    }
+
+    /// The start of the medicine `id` typed in its form at `at`, as `start`: it stands over the doses
+    /// reminded before (`HealthState::stands`). Written as a move that moves nothing,
+    /// `back."<medicine>@typed~<start>" = [start, start, at]`, as a change of interval is.
+    pub fn start_typed(&mut self, id: &str, start: i64, at: i64) {
+        self.back.insert(format!("{id}@{TYPED}~{start}"), [start, start, at]);
+    }
+
+    /// When a first time of the medicine `id` was last typed; none lately, or by an older Sioul.
+    pub fn typed_at(&self, id: &str) -> Option<i64> {
+        self.back.iter().filter(|(name, _)| name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')) == Some((id, TYPED))).map(|(_, [_, _, at])| *at).max()
     }
 
     /// The interval of the medicine `id` changed at `at` (Unix seconds) from `old` seconds, its
