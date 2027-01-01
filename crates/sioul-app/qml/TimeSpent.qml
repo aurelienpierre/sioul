@@ -35,7 +35,9 @@ LinePopup {
         spent.shown = Math.max(5, minutes)
         didField.text = ""
         spent.open()
-        didField.forceActiveFocus()
+        // Not with a finger: a phone's keyboard would rise over the minutes.
+        if (!spent.theme.touch)
+            didField.forceActiveFocus()
     }
 
     function keep() {

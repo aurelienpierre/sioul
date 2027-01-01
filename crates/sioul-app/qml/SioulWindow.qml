@@ -142,9 +142,15 @@ ApplicationWindow {
     property var focusTrail: []
 
     // What covers the window's bottom (a phone's keyboard, its safe area): once it came up, the
-    // pages are shorter, and the field being typed in is scrolled into view again.
+    // pages are shorter, and the field being typed in is scrolled into view again. Put away,
+    // nothing moves: the page may have been scrolled away from that field, to read.
     readonly property real coveredBelow: root.Overlay.overlay ? root.Overlay.overlay.SafeArea.margins.bottom : 0
-    onCoveredBelowChanged: revealAgain.restart()
+    property real coveredBefore: 0
+    onCoveredBelowChanged: {
+        if (root.coveredBelow > root.coveredBefore)
+            revealAgain.restart()
+        root.coveredBefore = root.coveredBelow
+    }
     Timer {
         id: revealAgain
 
@@ -199,7 +205,8 @@ ApplicationWindow {
     }
 
     // The item with the focus scrolled into view in each Flickable around it (a ScrollView's,
-    // a ListView), a few points of room around it; nothing moves when it shows already.
+    // a ListView), a few points of room around it; nothing moves when it shows already. Of a
+    // text taller than the room, the line being typed.
     function revealFocus() {
         const item = root.activeFocusItem
         if (item === null || !root.focusShows(item))
@@ -208,16 +215,18 @@ ApplicationWindow {
         for (let flick = item.parent; flick !== null; flick = flick.parent) {
             if (typeof flick.contentY !== "number" || typeof flick.flick !== "function" || flick.contentItem === undefined || flick.contentItem === null)
                 continue
-            if (flick.contentHeight <= flick.height || item.height > flick.height)
+            const tall = item.height > flick.height
+            if (flick.contentHeight <= flick.height || (tall && item.cursorRectangle === undefined))
                 continue
-            const at = item.mapToItem(flick.contentItem, 0, 0)
+            const part = tall ? item.cursorRectangle : Qt.rect(0, 0, item.width, item.height)
+            const at = item.mapToItem(flick.contentItem, 0, part.y)
             const top = flick.contentY
             const bottom = top + flick.height
             let to = top
             if (at.y < top)
                 to = at.y - room
-            else if (at.y + item.height > bottom)
-                to = at.y + item.height - flick.height + room
+            else if (at.y + part.height > bottom)
+                to = at.y + part.height - flick.height + room
             if (to !== top) {
                 const first = flick.originY
                 const last = flick.originY + flick.contentHeight - flick.height

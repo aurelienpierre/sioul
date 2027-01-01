@@ -31,6 +31,19 @@ Dialog {
     // cancel it (Qt's dialogs take Android's Back only while they hold the
     // focus: SafePopup.qml), rather than reaching the page under it.
     focus: true
+    // What held the focus in it lets it go as it closes: kept, a field would raise a phone's
+    // keyboard the next time it opens (docs/qt-quick.md, "The focus and a phone's keyboard").
+    // Back to its content where that declares `focus` for its keys, as at the first opening.
+    property bool contentHolds: false
+    Component.onCompleted: safe.contentHolds = safe.contentItem !== null && safe.contentItem.focus
+    onClosed: {
+        if (safe.contentHolds) {
+            safe.contentItem.focus = true
+        } else if (safe.background) {
+            safe.background.focus = true
+            safe.background.focus = false
+        }
+    }
 
     topMargin: (safe.safeArea ? safe.safeArea.top : 0) + safe.safeGap
     bottomMargin: (safe.safeArea ? safe.safeArea.bottom : 0) + safe.safeGap

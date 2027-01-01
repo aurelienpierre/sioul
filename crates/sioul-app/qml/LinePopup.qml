@@ -82,6 +82,14 @@ Popup {
     // elsewhere (`back`, below), where Qt would leave it to the page behind.
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    // What held the focus in it lets it go as it closes: kept, a field would raise a phone's
+    // keyboard the next time it opens (docs/qt-quick.md, "The focus and a phone's keyboard").
+    onClosed: {
+        if (popup.background) {
+            popup.background.focus = true
+            popup.background.focus = false
+        }
+    }
 
     background: PopupGround {
         theme: popup.theme

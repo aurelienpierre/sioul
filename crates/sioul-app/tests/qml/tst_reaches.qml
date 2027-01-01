@@ -586,6 +586,12 @@ Item {
             keyClick(Qt.Key_Return)
             tryVerify(() => asked("save").length === 1, 1000, "saved by Enter")
             verify(!card.opened)
+            // Opened again: Enter is heard as the first time.
+            tryVerify(() => !card.visible)
+            find(wide, "exceptionEdit-0").clicked()
+            tryVerify(() => card.opened)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => asked("save").length === 2, 1000, "saved by Enter again")
         }
 
         // On a phone: this phone's own switches for other apps under "Other apps on this phone"

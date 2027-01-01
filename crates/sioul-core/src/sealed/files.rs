@@ -725,6 +725,16 @@ pub fn written_over(path: &Path, mark: u64) -> Option<(Vec<u8>, i64)> {
     Some((opened.bytes, written_ms))
 }
 
+/// What a file whose current copy does not open reads as (`Metadata::is_behind`):
+/// the earlier version's bytes and when it was written, in milliseconds; `None`
+/// for a file that opens, or of which nothing does.
+pub fn read_behind(path: &Path) -> Option<(Vec<u8>, i64)> {
+    let Route::Sealed(store, logical) = route(path) else { return None };
+    let opened = store.read(&logical).ok()??;
+    let super::Source::Earlier { written_ms, .. } = opened.from else { return None };
+    Some((opened.bytes, written_ms))
+}
+
 /// The mark taken off, when it is still `mark` (`Store::settle_over`).
 pub fn settle_over(path: &Path, mark: u64) -> io::Result<()> {
     match route(path) {

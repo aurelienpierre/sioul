@@ -253,6 +253,11 @@ ColumnLayout {
                 padding: 10
                 // Escape, and a phone's Back, close it (SafePopup.qml).
                 focus: true
+                // Its field lets the focus go, as SafePopup.qml's.
+                onClosed: {
+                    datePopup.background.focus = true
+                    datePopup.background.focus = false
+                }
 
                 background: PopupGround {
                     theme: bar.theme

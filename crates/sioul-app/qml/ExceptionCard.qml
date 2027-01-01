@@ -163,6 +163,11 @@ SafeDialog {
     anchors.centerIn: parent
     modal: true
     focus: true
+    // The scrolling area keeps a focus of its own: its field lets it go too (SafeDialog.qml).
+    onClosed: {
+        column.focus = true
+        column.focus = false
+    }
     width: Math.min(560, (parent ? card.roomWidth : 560) - 2 * card.theme.gap)
     title: card.sioul.text(card.old ? "reach-card-edit" : "reach-card-add")
 

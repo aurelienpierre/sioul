@@ -59,6 +59,8 @@ Item {
             clip: true
 
             TextField {
+                id: formField
+
                 width: formScroll.availableWidth
             }
         }
@@ -202,6 +204,25 @@ Item {
                     return found
             }
             return item.contentItem && item.contentItem !== item ? named(item.contentItem, name) : null
+        }
+
+        // Opened again after its field was typed in: the field has let the focus go, which would
+        // raise a phone's keyboard by itself; Escape still cancels it.
+        function test_opened_again_no_field_holds_the_focus() {
+            for (let time = 0; time < 2; ++time) {
+                form.open()
+                tryVerify(() => form.opened)
+                wait(20)
+                verify(!formField.activeFocus, "time " + time)
+                formField.forceActiveFocus()
+                verify(formField.activeFocus)
+                form.close()
+                tryVerify(() => !form.visible)
+            }
+            form.open()
+            tryVerify(() => form.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !form.visible)
         }
 
         function cleanup() {

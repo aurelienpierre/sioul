@@ -249,12 +249,7 @@ LineButton {
             below: applet.below
             // Inside the window always (LinePopup.qml).
             wanted: 400
-            onClosed: {
-                // Its field lets the focus go: kept, it would raise a phone's keyboard over the
-                // forecast the next time it opens.
-                placeName.focus = false
-                applet.choosing = false
-            }
+            onClosed: applet.choosing = false
 
             // The forecast.
             ColumnLayout {

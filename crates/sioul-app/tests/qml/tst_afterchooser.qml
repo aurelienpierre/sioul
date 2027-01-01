@@ -100,5 +100,26 @@ Item {
             keyClick(Qt.Key_Escape)
             compare(mock.chosen, [], "nothing written")
         }
+
+        // Opened again after an hour was typed: the field holds no focus, so that no phone's
+        // keyboard rises over the choices; Escape still closes it.
+        function test_opened_again_its_field_has_let_the_focus_go() {
+            const chooser = createTemporaryObject(chooserComponent, root)
+            const hour = child(chooser.column, "afterHour")
+            for (let time = 0; time < 2; ++time) {
+                chooser.ask("zz-shop")
+                tryVerify(() => chooser.opened)
+                wait(20)
+                verify(!hour.activeFocus, "time " + time)
+                hour.forceActiveFocus()
+                verify(hour.activeFocus)
+                chooser.close()
+                tryVerify(() => !chooser.visible)
+            }
+            chooser.ask("zz-shop")
+            tryVerify(() => chooser.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !chooser.opened)
+        }
     }
 }

@@ -30,6 +30,7 @@ Item {
             property alias flick: flick
             property alias first: first
             property alias field: field
+            property alias area: area
 
             theme: testTheme
             width: 412
@@ -52,6 +53,13 @@ Item {
                     id: field
 
                     y: 700
+                }
+                TextArea {
+                    id: area
+
+                    y: 760
+                    height: 620
+                    text: "line\n".repeat(30)
                 }
             }
         }
@@ -84,6 +92,41 @@ Item {
             shown.Overlay.overlay.parent.SafeArea.additionalMargins.bottom = 350
             wait(150)
             compare(shown.flick.contentY, 0, "a field in sight moves nothing")
+        }
+
+        // The page scrolled away from the field, to read, then the keyboard put away: the page
+        // stays where it is.
+        function test_the_keyboard_put_away_moves_nothing() {
+            const shown = createTemporaryObject(windowComponent, root)
+            shown.requestActivate()
+            tryVerify(() => shown.active)
+            shown.first.forceActiveFocus()
+            shown.Overlay.overlay.parent.SafeArea.additionalMargins.bottom = 350
+            wait(150)
+            shown.flick.contentY = 600
+            for (const covered of [300, 0]) {
+                shown.Overlay.overlay.parent.SafeArea.additionalMargins.bottom = covered
+                wait(150)
+                compare(shown.flick.contentY, 600, "covered by " + covered)
+            }
+        }
+
+        // A text taller than the room the keyboard leaves: the line being typed is in sight.
+        function test_the_line_typed_in_a_tall_text_is_in_sight() {
+            const shown = createTemporaryObject(windowComponent, root)
+            shown.requestActivate()
+            tryVerify(() => shown.active)
+            const caret = () => shown.area.mapToItem(shown.flick, 0, shown.area.cursorRectangle.y + shown.area.cursorRectangle.height).y
+            shown.Overlay.overlay.parent.SafeArea.additionalMargins.bottom = 350
+            shown.area.cursorPosition = shown.area.length
+            shown.area.forceActiveFocus()
+            tryVerify(() => shown.flick.contentY > 0 && caret() <= shown.flick.height, 1000, "the last line: " + caret() + " of " + shown.flick.height)
+            const at = shown.flick.contentY
+            shown.revealFocus()
+            compare(shown.flick.contentY, at, "in sight already")
+            shown.area.cursorPosition = 0
+            shown.revealFocus()
+            verify(caret() > 0 && caret() <= shown.flick.height, "the first line: " + caret())
         }
     }
 }

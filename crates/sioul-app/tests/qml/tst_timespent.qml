@@ -21,6 +21,13 @@ Item {
         id: testTheme
     }
 
+    App.Theme {
+        id: phoneTheme
+
+        compact: true
+        touch: true
+    }
+
     QtObject {
         id: mock
 
@@ -96,6 +103,28 @@ Item {
             keyClick(Qt.Key_Escape)
             tryVerify(() => !spent.opened)
             compare(mock.kept, [], "nothing written")
+        }
+
+        // On a phone, opened the first time or again after a line was typed: no field holds the
+        // focus, which would raise the keyboard over the minutes. On a computer, the line has it.
+        function test_on_a_phone_its_field_waits_for_a_touch() {
+            const spent = createTemporaryObject(spentComponent, root)
+            spent.ask("zz-shop", 20)
+            tryVerify(() => child(spent.column, "timeSpentDid").activeFocus)
+            spent.close()
+            tryVerify(() => !spent.visible)
+            spent.theme = phoneTheme
+            const did = child(spent.column, "timeSpentDid")
+            for (let time = 0; time < 2; ++time) {
+                spent.ask("zz-shop", 20)
+                tryVerify(() => spent.opened)
+                wait(20)
+                verify(!did.activeFocus, "time " + time)
+                did.forceActiveFocus()
+                verify(did.activeFocus)
+                spent.close()
+                tryVerify(() => !spent.visible)
+            }
         }
     }
 }

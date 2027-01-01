@@ -337,7 +337,12 @@ SafePopup {
         focus: true
         visible: view.editing !== null
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        onClosed: view.editing = null
+        // Its field lets the focus go, as SafePopup.qml's.
+        onClosed: {
+            card.background.focus = true
+            card.background.focus = false
+            view.editing = null
+        }
 
         background: PopupGround {
             theme: view.theme

@@ -695,8 +695,8 @@ msgstr "**Un fichier partagé dont la dernière copie est abîmée** ne perd plu
 
 #. item
 #: docs/guide/status.md:148
-msgid "**On a phone, the keyboard no longer hides what you type in**: choosing the weather's place, and giving back two groups of a new recovery code, stay above it, and the forecast opened right after a place is chosen brings no keyboard up. Android's Back closes the forecast first. Tried with stand-ins only."
-msgstr "**Sur un téléphone, le clavier ne cache plus ce que vous écrivez** : le choix du lieu de la météo et les deux groupes d’un nouveau code de récupération à redonner restent au-dessus, et les prévisions ouvertes juste après le choix d’un lieu ne font plus monter le clavier. Le Retour d’Android ferme d’abord les prévisions. Essayé avec des doublures seulement."
+msgid "**On a phone, the keyboard no longer hides what you type in**: choosing the weather's place, and giving back two groups of a new recovery code, stay above it, and in a long text so does the line being typed. Putting the keyboard away leaves the page where you scrolled it, and a pop-up or a form opened again brings no keyboard up by itself. Android's Back closes the forecast first. Tried with stand-ins only."
+msgstr "**Sur un téléphone, le clavier ne cache plus ce que vous écrivez** : le choix du lieu de la météo et les deux groupes d’un nouveau code de récupération à redonner restent au-dessus, et dans un long texte la ligne que vous écrivez aussi. Ranger le clavier laisse la page là où vous l’avez fait défiler, et une fenêtre ou un formulaire rouvert ne fait pas monter le clavier de lui-même. Le Retour d’Android ferme d’abord les prévisions. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:149
