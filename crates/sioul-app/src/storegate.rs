@@ -313,6 +313,9 @@ pub(crate) fn said_of(e: &KeyError) -> String {
         KeyError::NoCard(_) => say("store-no-card"),
         KeyError::LastWay => say("store-last-way"),
         KeyError::NoStore => say("store-not-created"),
+        KeyError::NotKept => say("store-key-not-kept"),
+        KeyError::Carried(folder) => crate::backend::say("store-synced", &[("folder", folder.clone())]),
+        KeyError::Shut(why) => crate::backend::say("store-key-shut", &[("why", why.clone())]),
         KeyError::Other(why) => why.clone(),
     }
 }
@@ -725,7 +728,7 @@ pub(crate) fn save_code(url: &str, code: &str, pdf: &str) -> serde_json::Value {
     } else {
         match sioul_core::lines::base64_decode(pdf) {
             Some(bytes) if bytes.starts_with(b"%PDF-") => ("sioul.pdf", bytes),
-            _ => return not_saved("no page made".to_string()),
+            _ => return not_saved(say("store-way-code-no-page")),
         }
     };
     match crate::chosen::save_read_back(url, name, &bytes) {

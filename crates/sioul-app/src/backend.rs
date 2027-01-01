@@ -2950,6 +2950,18 @@ pub mod qobject {
         /// The code is written where a dialog chose by the act "store-code-save" (`act_off`).
         #[qinvokable]
         fn code_group_is(self: &Sioul, code: &QString, group: i32, typed: &QString) -> bool;
+
+        /// A recovery code put on a phone's clipboard, marked sensitive (Secrets.java): false
+        /// elsewhere, where the window copies it itself.
+        #[qinvokable]
+        #[cxx_name = "copySecret"]
+        fn copy_secret(self: &Sioul, text: &QString) -> bool;
+
+        /// A recovery code shows (or no longer): a phone's window kept from captures meanwhile
+        /// (Secrets.java). Nothing elsewhere.
+        #[qinvokable]
+        #[cxx_name = "secretShown"]
+        fn secret_shown(self: &Sioul, on: bool);
         /// A copy in clear into the folder `url` chose (clients' files with `clients`): begun on a thread.
         #[qinvokable]
         fn export_store_copy(self: &Sioul, url: &QString, clients: bool) -> bool;
@@ -14218,6 +14230,14 @@ impl qobject::Sioul {
 
     fn add_card_ways(&self) {
         crate::storesettings::add_cards();
+    }
+
+    fn copy_secret(&self, text: &QString) -> bool {
+        crate::steps::java("secret-copy", &serde_json::json!({ "text": text.to_string() }).to_string())["copied"] == true
+    }
+
+    fn secret_shown(&self, on: bool) {
+        let _ = crate::steps::java("secret-shown", &serde_json::json!({ "on": on }).to_string());
     }
 
     fn code_group_is(&self, code: &QString, group: i32, typed: &QString) -> bool {

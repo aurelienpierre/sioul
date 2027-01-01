@@ -446,12 +446,18 @@ fn person_to_agents(path: &Path, id: &str, value: &SettingValue) -> Result<(), S
 
 /// A client's row of Settings ▸ AI agents, written through the clients'
 /// `door`: "closed" (its mark "Kept from AI agents"), or "open".
-fn client_to_agents(door: &dyn crate::clients::door::Door, id: &str, value: &SettingValue) -> Result<(), String> {
+pub(crate) fn client_to_agents(door: &dyn crate::clients::door::Door, id: &str, value: &SettingValue) -> Result<(), String> {
     let kept = match value {
         SettingValue::Text(word) if word == "closed" => true,
         SettingValue::Text(word) if word == "open" => false,
         _ => return Err(format!("client.{id}: closed or open expected")),
     };
+    // Those joined into it are the same person: closed with it, should one stand by itself again.
+    if kept {
+        for joined in crate::clients::record::joined_into(door, id).map_err(|e| e.to_string())?.iter().filter(|c| !c.kept_from_agents) {
+            crate::clients::record::change(door, &joined.id, &crate::clients::record::Change { kept_from_agents: Some(true), ..Default::default() }).map_err(|e| e.to_string())?;
+        }
+    }
     crate::clients::record::change(door, id, &crate::clients::record::Change { kept_from_agents: Some(kept), ..Default::default() }).map(|_| ()).map_err(|e| e.to_string())
 }
 

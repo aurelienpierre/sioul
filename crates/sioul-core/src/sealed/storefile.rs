@@ -55,6 +55,11 @@ pub struct Way {
     /// The root key sealed: a nonce and XChaCha20-Poly1305's output in base64;
     /// for a security key, an OpenPGP message to its encryption key, armored.
     pub key: String,
+    /// A recovery code shown whole when it was made. A phone's Sioul 0.7.1 cut
+    /// its end on the screen, and wrote no such mark: without it, a copy made
+    /// from a phone's screen may be cut (`may_be_cut`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
     /// The security key's way: the card as Sioul knows it (TOML) and its
     /// certificate (armored, public): what opening the message needs when
     /// everything sealed is out of reach.
@@ -65,6 +70,14 @@ pub struct Way {
     /// What the person was told it was (the sharing's passphrase, a passphrase of their own).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub said: String,
+}
+
+impl Way {
+    /// Whether a copy of this recovery code made on a phone may lack its end:
+    /// nothing says that it was shown whole.
+    pub fn may_be_cut(&self) -> bool {
+        self.kind == "code" && !self.whole
+    }
 }
 
 fn is_zero(n: &u32) -> bool {

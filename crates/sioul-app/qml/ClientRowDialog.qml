@@ -88,7 +88,7 @@ SafeDialog {
         const visit = dialog.asked.visit
         const day = dayField.date
         const time = timeField.text.trim()
-        const asked = { client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id, fields: dialog.changed, event: visit ? visit.uri : "", start: visit ? visit.start : 0 }
+        const asked = { client: dialog.asked.client, kind: dialog.asked.kind, id: dialog.asked.id, fields: dialog.changed, event: visit ? visit.uri : "", start: visit ? visit.start : 0, rid: visit ? visit.rid || "" : "" }
         // Sent together, and only when one changed: written again, an hour of another time zone would move its day.
         if (dialog.asked.id === "" || day !== dialog.day || time !== dialog.time)
             Object.assign(asked, { day: day, time: time })

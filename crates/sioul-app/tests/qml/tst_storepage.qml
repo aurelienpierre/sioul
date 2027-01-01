@@ -76,6 +76,18 @@ Item {
         function viewFlag(name) {
             return false
         }
+        // A phone's clipboard, and its window kept from captures (Secrets.java).
+        property bool marks: false
+        property string copied: ""
+        property bool guarded: false
+        function copySecret(code) {
+            if (mock.marks)
+                mock.copied = code
+            return mock.marks
+        }
+        function secretShown(on) {
+            mock.guarded = on
+        }
         function storePage() {
             const looking = mock.looks > 0
             mock.looks = Math.max(0, mock.looks - 1)
@@ -442,6 +454,37 @@ Item {
         }
 
         // No line of the code ends inside a group, whatever the phone's width.
+        function test_a_code_is_copied_marked_and_kept_from_captures() {
+            mock.phone = true
+            mock.marks = true
+            const page = createTemporaryObject(phonePage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            verify(!mock.guarded, "nothing shows yet")
+            inCard(card, "storeSealCodeMake").clicked()
+            verify(mock.guarded, "while it shows")
+            inCard(card, "storeCodeCopy").clicked()
+            compare(mock.copied, "ABCD-EFGH-JKMN-PQRS", "by Android's marked copy")
+            compare(inCard(card, "storeCodeSaid").text, "ui-copied")
+            card.close()
+            tryVerify(() => !mock.guarded, 2000, "no longer once the card is closed")
+            mock.marks = false
+        }
+
+        // A phone's code that may lack its end is said, until a new one is kept.
+        function test_a_code_that_may_be_cut_is_said() {
+            mock.sealed = true
+            mock.phone = true
+            mock.ways = [{ kind: "code", made: "3 December 2026", sharing: false, card: "", cut: true }]
+            const page = createTemporaryObject(phonePage, root)
+            verify(showing(named(page, "storeCodeCut")))
+            compare(named(page, "storeCodeCut").text, "store-code-may-be-cut")
+            mock.ways = [{ kind: "code", made: "31 December 2026", sharing: false, card: "", cut: false }]
+            page.look()
+            verify(!showing(named(page, "storeCodeCut")), "a new one made")
+        }
+
         function test_the_code_s_lines_end_between_groups() {
             const page = createTemporaryObject(phonePage, root)
             named(page, "storeSealOpen").clicked()

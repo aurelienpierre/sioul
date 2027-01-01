@@ -25,6 +25,7 @@
 //! how = "appointment"
 //! day = "2026-11-03"           # what the event said, kept for when it is not here
 //! title = "Facial"
+//! rid = "20261103T130000Z"     # which time of a repeating event (`agenda::Turn::rid`), when it is one
 //! made = "2026-11-24T21:40:00Z"
 //!
 //! [shown]                      # reserved: absent unless written (below)
@@ -54,7 +55,7 @@ use super::record::Client;
 use super::{Error, Read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How a thing is tied to a client or to one of its rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -141,6 +142,8 @@ pub struct Tie {
     pub title: String,
     /// The real words Sioul keeps for a neutral event (`[shown]`), when written.
     pub shown: Option<Shown>,
+    /// Which time of a repeating event it was tied for (`agenda::Turn::rid`); "" when unsaid.
+    pub rid: String,
 }
 
 /// An appointment's real words, kept by Sioul over a neutral event (`[shown]`).
@@ -169,6 +172,8 @@ impl Tie {
 pub struct Said {
     pub day: Option<Date>,
     pub title: String,
+    /// Which time of a repeating event (`agenda::Turn::rid`); "" for any other.
+    pub rid: String,
 }
 
 /// A tie file's format.
@@ -188,6 +193,8 @@ struct TieFile {
     day: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     title: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    rid: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     made: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,6 +254,7 @@ pub fn tie(door: &dyn Door, at: &super::address::Address, other: &str, said: &Sa
         how: Some(TieHow::of(other)),
         day: said.day.map(|d| d.to_string()).unwrap_or_default(),
         title: said.title.replace(['\n', '\r'], " ").trim().to_string(),
+        rid: said.rid.trim().to_string(),
         made: jiff::Timestamp::now().to_string(),
         shown: None,
     };
@@ -317,6 +325,7 @@ pub fn ties_of(door: &dyn Door, id: &str) -> Result<Read<Vec<Tie>>, Error> {
                     day: f.day.parse().ok(),
                     title: f.title,
                     shown: f.shown,
+                    rid: f.rid,
                 }),
                 _ => out.damaged += 1,
             },
@@ -433,8 +442,12 @@ pub struct Index {
     card_client: HashMap<String, String>,
     /// Each client's rows' days, by row address.
     rows: HashMap<String, Option<Date>>,
-    /// The repeating events, not cancelled, tied to a client: when each last came (`Series`).
+    /// The repeating events tied to a client: when each last came (`Series`).
     series: HashMap<String, Series>,
+    /// The events of one time, cancelled: nobody came to them.
+    cancelled: HashSet<String>,
+    /// The last day a client came, as its record noted it (`Client::came`).
+    noted: HashMap<String, Date>,
     /// Tie files and notes that did not open.
     pub damaged: usize,
 }
@@ -446,6 +459,8 @@ struct Series {
     first: Option<Date>,
     came: Option<Date>,
     over: Option<Date>,
+    /// Cancelled whole: its times past before that are still a contact (`last_contact`).
+    cancelled: bool,
 }
 
 /// A day from Unix seconds where you are.
@@ -513,7 +528,7 @@ impl Index {
                 if let Some(key) = card_key(card) {
                     index.card_client.entry(key).or_insert_with(|| c.id.clone());
                 }
-                index.add(Tie { client: c.id.clone(), at: c.uri(), other: crate::links::contact_uri(card), how: TieHow::Card, kept: KeptIn::Record, day: None, title: String::new(), shown: None });
+                index.add(Tie { client: c.id.clone(), at: c.uri(), other: crate::links::contact_uri(card), how: TieHow::Card, kept: KeptIn::Record, day: None, title: String::new(), shown: None, rid: String::new() });
             }
         }
         let mut by_email: HashMap<String, String> = HashMap::new();
@@ -547,10 +562,10 @@ impl Index {
                     let note = super::address::Address::Note { client: c.id.clone(), note: head.id.clone() }.uri();
                     if let Some((kind, row)) = head.row.split_once('/') {
                         let row = super::address::row_uri(&c.id, kind, row);
-                        index.add(Tie { client: c.id.clone(), at: row, other: note.clone(), how: TieHow::Note, kept: KeptIn::NoteFront, day: day_of_text(&head.made), title: String::new(), shown: None });
+                        index.add(Tie { client: c.id.clone(), at: row, other: note.clone(), how: TieHow::Note, kept: KeptIn::NoteFront, day: day_of_text(&head.made), title: String::new(), shown: None, rid: String::new() });
                     }
                     for other in &head.ties {
-                        index.add(Tie { client: c.id.clone(), at: c.uri(), other: other.clone(), how: TieHow::Note, kept: KeptIn::NoteFront, day: day_of_text(&head.made), title: note.clone(), shown: None });
+                        index.add(Tie { client: c.id.clone(), at: c.uri(), other: other.clone(), how: TieHow::Note, kept: KeptIn::NoteFront, day: day_of_text(&head.made), title: note.clone(), shown: None, rid: String::new() });
                     }
                 }
             }
@@ -591,11 +606,11 @@ impl Index {
                 .or_else(|| card_of_address(&invoice.client_ref).and_then(|_| card_key(&invoice.client_ref)).and_then(|k| index.card_client.get(&k).cloned()))
                 .or_else(|| by_reference(&invoice.client_ref));
             if let Some(client) = &client {
-                index.add(Tie { client: client.clone(), at: super::address::client_uri(client), other: other.clone(), how: TieHow::Invoice, kept: KeptIn::Invoice, day, title: invoice.number.clone(), shown: None });
+                index.add(Tie { client: client.clone(), at: super::address::client_uri(client), other: other.clone(), how: TieHow::Invoice, kept: KeptIn::Invoice, day, title: invoice.number.clone(), shown: None, rid: String::new() });
             }
             for line in invoice.lines.iter().filter(|l| !l.row.is_empty()) {
                 if let Some((client, at)) = row_or_client(&index, &line.row) {
-                    index.add(Tie { client, at, other: other.clone(), how: TieHow::InvoiceLine, kept: KeptIn::InvoiceLine, day, title: invoice.number.clone(), shown: None });
+                    index.add(Tie { client, at, other: other.clone(), how: TieHow::InvoiceLine, kept: KeptIn::InvoiceLine, day, title: invoice.number.clone(), shown: None, rid: String::new() });
                 }
             }
         }
@@ -607,13 +622,13 @@ impl Index {
                 .or_else(|| card_of_address(named).and_then(|_| card_key(named)).and_then(|k| index.card_client.get(&k).cloned()))
                 .or_else(|| by_reference(named));
             if let Some(client) = client {
-                index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: crate::links::project_uri(&project.id), how: TieHow::Project, kept: KeptIn::Project, day: None, title: String::new(), shown: None });
+                index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: crate::links::project_uri(&project.id), how: TieHow::Project, kept: KeptIn::Project, day: None, title: String::new(), shown: None, rid: String::new() });
             }
         }
         // Supplies' movements for a row.
         for m in sources.supply_moves.iter().filter(|m| !m.for_row.is_empty()) {
             if let Some((client, at)) = row_or_client(&index, &m.for_row) {
-                index.add(Tie { client, at, other: format!("sioul:supply/{}", m.supply), how: TieHow::Supply, kept: KeptIn::SupplyMove, day: day_of(m.when()), title: String::new(), shown: None });
+                index.add(Tie { client, at, other: format!("sioul:supply/{}", m.supply), how: TieHow::Supply, kept: KeptIn::SupplyMove, day: day_of(m.when()), title: String::new(), shown: None, rid: String::new() });
             }
         }
         // Events: a card they name (CONTACT, which an extension's door writes too; a guest).
@@ -633,15 +648,21 @@ impl Index {
             }
             found.dedup_by(|a, b| a.0 == b.0);
             for (client, kept) in found {
-                index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: other.clone(), how: TieHow::Appointment, kept, day, title: event.summary.clone(), shown: None });
+                index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: other.clone(), how: TieHow::Appointment, kept, day, title: event.summary.clone(), shown: None, rid: String::new() });
             }
         }
         // A repeating one says its first day alone: when it last came is looked for.
         let (now, zone) = (jiff::Timestamp::now().as_second(), crate::zone::current());
-        for event in sources.events.iter().filter(|e| e.recurring && !e.cancelled) {
+        for event in sources.events.iter().filter(|e| e.recurring) {
             let uri = crate::links::event_uri(&event.uid);
             if index.by_other.contains_key(&uri) {
-                index.series.insert(uri, Series { first: day_of(event.start), came: crate::agenda::last_turn(event, now, &zone).and_then(day_of), over: day_of(event.over) });
+                index.series.insert(uri, Series { first: day_of(event.start), came: crate::agenda::last_turn(event, now, &zone).and_then(day_of), over: day_of(event.over), cancelled: event.cancelled });
+            }
+        }
+        index.cancelled = sources.events.iter().filter(|e| e.cancelled && !e.recurring).map(|e| crate::links::event_uri(&e.uid)).collect();
+        for c in clients {
+            if let Some((day, id)) = c.came.zip(resolve(&c.id)) {
+                index.noted.entry(id).and_modify(|d| *d = day.max(*d)).or_insert(day);
             }
         }
         // An appointment's tie file says the day it holds now, when the event is here; one tied
@@ -719,9 +740,10 @@ impl Index {
 
     /// The latest day a repeating event tied to client `id` came, by `today`:
     /// its latest time found, else the latest day it can have had one.
-    fn came_by(&self, id: &str, today: Date) -> Option<Date> {
+    /// One cancelled counts with `cancelled` alone.
+    fn came_by(&self, id: &str, today: Date, cancelled: bool) -> Option<Date> {
         let of = |tie: &Tie| {
-            let series = self.series.get(&tie.other)?;
+            let series = self.series.get(&tie.other).filter(|s| cancelled || !s.cancelled)?;
             // One that begins later has not come yet.
             if series.first.is_some_and(|first| first > today) {
                 return None;
@@ -731,8 +753,26 @@ impl Index {
         self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(of).max()
     }
 
+    /// The latest day the calendar itself says client `id` came, before today
+    /// for an appointment of one time: what its record notes (`keep::note_came`).
+    /// Never one cancelled, nor a repeating one whose times do not read.
+    pub fn came_on(&self, id: &str, today: Date) -> Option<Date> {
+        let of = |tie: &Tie| match self.series.get(&tie.other) {
+            Some(series) => series.came.filter(|_| !series.cancelled).filter(|d| *d <= today),
+            None => tie.day.filter(|d| *d < today && !self.cancelled.contains(&tie.other)),
+        };
+        self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(of).max()
+    }
+
+    /// The last contact the keeping time counts from: `facts`' last day, and
+    /// the last time of a repeating appointment cancelled since.
+    pub fn last_contact(&self, id: &str, today: Date) -> Option<Date> {
+        self.facts(id, today).last.max(self.came_by(id, today, true))
+    }
+
     /// Client since, last seen, next: from its rows', appointments' and
-    /// invoices' days, a repeating appointment's latest time among them.
+    /// invoices' days, a repeating appointment's latest time among them, and
+    /// the last day it came that its record noted.
     pub fn facts(&self, id: &str, today: Date) -> Facts {
         let prefix = format!("{}/", super::address::client_uri(id));
         let days = self.of_client(id).iter().filter(|t| matches!(t.how, TieHow::Appointment | TieHow::Invoice | TieHow::Time)).filter_map(|t| t.day).chain(self.rows.iter().filter(|(uri, _)| uri.starts_with(&prefix)).filter_map(|(_, d)| *d));
@@ -745,7 +785,7 @@ impl Index {
                 facts.next = Some(facts.next.map_or(day, |n| n.min(day)));
             }
         }
-        facts.last = facts.last.max(self.came_by(id, today));
+        facts.last = facts.last.max(self.came_by(id, today, false)).max(self.noted.get(id).copied().filter(|d| *d <= today));
         facts
     }
 }

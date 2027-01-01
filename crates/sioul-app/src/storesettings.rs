@@ -85,7 +85,7 @@ pub(crate) fn page_json(held: &Held) -> String {
         .map(|way| {
             let made = if way.made_ms > 0 { sioul_core::securitykey::full_date(tr(), way.made_ms / 1000) } else { String::new() };
             let card = if way.kind == "card" { storekey::card_of(way) } else { String::new() };
-            serde_json::json!({ "kind": way.kind, "made": made, "sharing": way.said == "sharing", "card": card, "stale": !card.is_empty() && stale.iter().any(|s| s.eq_ignore_ascii_case(&card)) })
+            serde_json::json!({ "kind": way.kind, "made": made, "cut": cfg!(target_os = "android") && way.may_be_cut(), "sharing": way.said == "sharing", "card": card, "stale": !card.is_empty() && stale.iter().any(|s| s.eq_ignore_ascii_case(&card)) })
         })
         .collect();
     let cards_known = sioul_core::pgp::cards_for_ways(&keys).len();

@@ -6304,21 +6304,31 @@ fn merged_note(sharing: &Sharing, base: &str, mine: &Path, theirs: &Path) -> Opt
 /// both held may not be known, or be gone from the folder: nothing either says
 /// is dropped then.
 fn merged_client_file(sharing: &Sharing, inside: &str, base: Option<&str>, mine: &Path, theirs: &Path) -> Option<sioul_core::clients::merging::Merged> {
-    let base = base.and_then(|base| agreed_text(sharing, base, mine));
-    sioul_core::clients::merging::merged(inside, base.as_deref(), &text_to_merge(mine)?, &text_to_merge(theirs)?)
+    let base = base.and_then(|base| agreed_read(sharing, base, mine, small_text));
+    sioul_core::clients::merging::merged(inside, base.as_deref(), &small_text(mine)?, &small_text(theirs)?)
 }
 
-/// The text of a file to merge; None when it is no text, or too long.
+/// The text of a file to merge line by line; None when it is no text, or too long.
 fn text_to_merge(path: &Path) -> Option<String> {
+    small_text(path).filter(|text| text.split('\n').count() <= MERGED_LINES)
+}
+
+/// The text of a file merged whatever its lines (a clients' file, key by key); None when it is no text, or too large.
+fn small_text(path: &Path) -> Option<String> {
     let small = crate::files::metadata(path).ok()?.len() <= MERGED_SIZE;
-    small.then(|| crate::files::read_to_string(path).ok()).flatten().filter(|text| text.split('\n').count() <= MERGED_LINES)
+    small.then(|| crate::files::read_to_string(path).ok()).flatten()
 }
 
 /// The last content both held (`base`), opened from the folder beside `mine`.
 fn agreed_text(sharing: &Sharing, base: &str, mine: &Path) -> Option<String> {
+    agreed_read(sharing, base, mine, text_to_merge)
+}
+
+/// The same, its text read by `read`.
+fn agreed_read(sharing: &Sharing, base: &str, mine: &Path, read: fn(&Path) -> Option<String>) -> Option<String> {
     let opened = temporary(mine);
     crate::blobs::get(sharing.folder, sharing.key, base, &opened).ok()?;
-    let text = text_to_merge(&opened);
+    let text = read(&opened);
     let _ = crate::files::remove_file(&opened);
     text
 }

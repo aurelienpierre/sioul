@@ -70,8 +70,8 @@ msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les app
 
 #. paragraph
 #: docs/guide/client-files.md:23
-msgid "**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file."
-msgstr "**Combien de temps vous gardez le dossier d’un client**, au même endroit, sert à ce que la loi ou votre profession vous demande : les années après le dernier contact. Une fois ce temps passé pour un client archivé, **Tous** le dit, et effacer son dossier reste votre choix. Si vous dites exercer une profession de santé tenue au secret, Sioul refuse d’effacer un dossier avant la fin de ce temps. La durée qui vous concerne dépend de votre pays et de votre métier ; en France, la CNIL indique vingt ans après les derniers soins pour le dossier d’un patient."
+msgid "**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file."
+msgstr "**Combien de temps vous gardez le dossier d’un client**, au même endroit, sert à ce que la loi ou votre profession vous demande : les années après le dernier contact. Le dernier rendez-vous compte même une fois supprimé, ou sa série arrêtée : Sioul note son jour, une fois par jour, tant que votre agenda le garde. Une fois ce temps passé pour un client archivé, **Tous** le dit, et effacer son dossier reste votre choix. Si vous dites exercer une profession de santé tenue au secret, Sioul refuse d’effacer un dossier avant la fin de ce temps. La durée qui vous concerne dépend de votre pays et de votre métier ; en France, la CNIL indique vingt ans après les derniers soins pour le dossier d’un patient."
 
 #. item
 #: docs/guide/client-files.md:25
@@ -85,8 +85,8 @@ msgstr "**Tous** : chaque client, avec son entreprise et le dernier jour où i
 
 #. paragraph
 #: docs/guide/client-files.md:28
-msgid "**New** ▸ **A client** makes one; so does a contact's card."
-msgstr "**Nouveau** ▸ **Un client** en crée un ; la carte d’un contact aussi."
+msgid "**New** ▸ **A client** makes one, from any page: a name is enough, and a contact card can be tied to it later. A contact's card makes one too."
+msgstr "**Nouveau** ▸ **Un client** en crée un, depuis n’importe quelle page : un nom suffit, et une carte de contact peut lui être liée plus tard. La carte d’un contact en crée un aussi."
 
 #. heading
 #: docs/guide/client-files.md:30
@@ -237,6 +237,9 @@ msgstr "Pas encore là"
 #: docs/guide/client-files.md:76
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
+
+#~ msgid "**New** ▸ **A client** makes one; so does a contact's card."
+#~ msgstr "**Nouveau** ▸ **Un client** en crée un ; la carte d’un contact aussi."
 
 #~ msgid "Counting across your clients' records (how many treatments this year, by whom)."
 #~ msgstr "Compter à travers les fiches de vos clients (combien de soins cette année, par qui)."

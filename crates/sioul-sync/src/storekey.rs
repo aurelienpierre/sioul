@@ -57,7 +57,24 @@ pub enum KeyError {
     /// The last way back would go, and the person has not said they accept
     /// losing what only this device holds if the keyring loses its key.
     LastWay,
+    /// The keyring did not keep the key it was given.
+    NotKept,
+    /// The folder a sync app carries, where nothing sealed is opened.
+    Carried(String),
+    /// The key is the right one, and what it opens does not: why, as the store says it.
+    Shut(String),
     Other(String),
+}
+
+/// Why the store did not open: a key that is not its own is as none (`Missing`).
+impl From<sioul_core::sealed::Error> for KeyError {
+    fn from(e: sioul_core::sealed::Error) -> KeyError {
+        match e {
+            sioul_core::sealed::Error::WrongKey => KeyError::Missing,
+            sioul_core::sealed::Error::Synced(folder) => KeyError::Carried(folder.display().to_string()),
+            other => KeyError::Shut(other.to_string()),
+        }
+    }
 }
 
 impl std::fmt::Display for KeyError {
@@ -73,6 +90,9 @@ impl std::fmt::Display for KeyError {
             KeyError::CodeCharacter(c) => write!(f, "\"{c}\" is in no recovery code."),
             KeyError::NoCard(why) => write!(f, "No security key opened Sioul's key: {why}"),
             KeyError::LastWay => f.write_str("This is the last way back: without it, a keyring that loses Sioul's key loses what only this device holds."),
+            KeyError::NotKept => f.write_str("The keyring did not keep the store's key."),
+            KeyError::Carried(folder) => write!(f, "{folder} is carried by a sync app: Sioul keeps nothing sealed there."),
+            KeyError::Shut(why) => write!(f, "The key is the right one, but what Sioul keeps here does not open: {why}"),
             KeyError::Other(why) => f.write_str(why),
         }
     }
@@ -239,7 +259,7 @@ pub fn begin(origin: &'static str) -> Begin {
     match sioul_core::sealed::finish_unsealing(&Folders::of_profile()) {
         Ok(sioul_core::sealed::Unsealing::None) => {}
         Ok(done) => eprintln!("Sioul: a putting back in clear stopped half way: {done:?}"),
-        Err(e) => return Begin::NeedsKey(KeyError::Other(e.to_string())),
+        Err(e) => return Begin::NeedsKey(e.into()),
     }
     // The sandbox's demo never reaches a keyring (its own D-Bus session): plain, unless the tests' key stands in.
     if std::env::var_os("SIOUL_DEMO").is_some() && test_key().is_none() {
@@ -363,7 +383,7 @@ impl Prepared {
         OsRng.fill_bytes(&mut secret[..]);
         let wrapping = code_key(&secret[..], &self.id);
         let sealed = seal_with(&wrapping, "code", &self.id, &self.key)?;
-        self.code = Some(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, ..Way::default() });
+        self.code = Some(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, whole: true, ..Way::default() });
         self.code_kept = false;
         Ok(code_text(&secret[..]))
     }
@@ -466,10 +486,7 @@ fn mount(store: Store) -> std::sync::Arc<Store> {
 
 /// The store opened with `key` (one the keyring gave, or a way back), installed for this process and mounted.
 pub fn opened_with(folders: &Folders, key: &RootKey, origin: &'static str) -> Result<std::sync::Arc<Store>, KeyError> {
-    let store = Store::open(folders, key, Options::for_profile(origin)).map_err(|e| match e {
-        sioul_core::sealed::Error::WrongKey => KeyError::Missing,
-        other => KeyError::Other(other.to_string()),
-    })?;
+    let store = Store::open(folders, key, Options::for_profile(origin))?;
     remember(key);
     Ok(mount(store))
 }
@@ -755,7 +772,7 @@ pub fn new_recovery_code(folders: &Folders, key: &RootKey) -> Result<(NewCode, S
     OsRng.fill_bytes(&mut secret[..]);
     let wrapping = code_key(&secret[..], &id);
     let sealed = seal_with(&wrapping, "code", &id, key)?;
-    Ok((NewCode(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, ..Way::default() }), code_text(&secret[..])))
+    Ok((NewCode(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, whole: true, ..Way::default() }), code_text(&secret[..])))
 }
 
 /// The new recovery code kept, in place of the one before, which opens nothing from now on.
@@ -924,18 +941,28 @@ pub fn keep_in_keyring(folders: &Folders, key: &RootKey) -> Result<(), KeyError>
 }
 
 /// The store here opened again by a way back where no screen stands before the window (a phone):
-/// the key it gives kept in the keyring again and read back, so that the next start opens by
-/// itself. An error leaves everything as it was: nothing sealed is read, written or set aside.
+/// what stops a start met first, as a start does (a putting back in clear stopped half way,
+/// `finish_unsealing`), then the store opened with the key it gives, then that key kept in the
+/// keyring again and read back, so that the next start opens by itself. An error says which of
+/// them failed; nothing sealed is written or set aside.
 pub fn open_again(folders: &Folders, given: Given) -> Result<(), KeyError> {
     let key = match given {
         Given::Passphrase(passphrase) => recover_with_passphrase(folders, passphrase)?,
         Given::Code(code) => recover_with_code(folders, code)?,
         Given::Card { pin, readers } => recover_with_card(folders, pin, readers)?,
     };
-    keep_in_keyring(folders, &key)?;
+    // Its copy in clear was whole: the profile is in clear from the next start, no key to keep.
+    if sioul_core::sealed::finish_unsealing(folders)? == sioul_core::sealed::Unsealing::Finished {
+        return Ok(());
+    }
+    drop(Store::open(folders, &key, Options::for_profile("window"))?);
+    keep_in_keyring(folders, &key).map_err(|e| {
+        eprintln!("Sioul: the keyring did not take the store's key again: {e}");
+        KeyError::NotKept
+    })?;
     match root_key(folders) {
         Ok(kept) if kept.bytes() == key.bytes() => Ok(()),
-        Ok(_) | Err(KeyError::Missing) => Err(KeyError::Other("the keyring did not keep the store's key".to_string())),
+        Ok(_) | Err(KeyError::Missing) => Err(KeyError::NotKept),
         Err(e) => Err(e),
     }
 }
@@ -978,7 +1005,7 @@ fn keep_new_key(id: &str, key: &RootKey) -> Result<(), KeyError> {
     match secret::named_bytes_quietly(&entry_name(id)) {
         Quiet::Found(bytes) if bytes.as_slice() == key.bytes() => Ok(()),
         Quiet::NoService => Err(KeyError::NoService),
-        _ => Err(KeyError::Other("the keyring did not keep the store's key".to_string())),
+        _ => Err(KeyError::NotKept),
     }
 }
 
@@ -1406,8 +1433,54 @@ mod tests {
         assert_eq!(open_again(&folders, Given::Code(&code[1..])).unwrap_err(), KeyError::CodeLength(51));
         assert_eq!(open_again(&folders, Given::Passphrase("four long words of mine")).unwrap_err(), KeyError::Missing, "none kept");
         // This build's keyring keeps nothing (`no-keyring`), or gives the tests' own key: not this store's.
-        assert!(matches!(open_again(&folders, Given::Code(&code)), Err(KeyError::Other(_))), "never said done");
+        assert_eq!(open_again(&folders, Given::Code(&code)).unwrap_err(), KeyError::NotKept, "never said done");
         assert_eq!(std::fs::read(folders.store_file()).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The right code of a store that does not open for another reason than its key is an error
+    /// that says so, before anything is kept.
+    #[test]
+    fn a_right_code_is_not_enough_where_the_store_does_not_open() {
+        let base = scratch("shut");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([10u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        let code = make_recovery_code(&folders, &key).unwrap();
+        // What a putting back in clear left, and that cannot be taken away: a file where its folder was.
+        let left = folders.of(sioul_core::sealed::Root::Data).join("sealed-unsealing");
+        std::fs::write(&left, b"").unwrap();
+        assert!(matches!(open_again(&folders, Given::Code(&code)), Err(KeyError::Shut(_))));
+        assert!(recover_with_code(&folders, &code).is_ok(), "the code is the right one all the same");
+        std::fs::remove_file(&left).unwrap();
+        assert_eq!(open_again(&folders, Given::Code(&code)).unwrap_err(), KeyError::NotKept, "opened, then not kept by this build's keyring");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A code made now says that it was shown whole; one written without that mark may be cut.
+    #[test]
+    fn a_code_made_before_may_be_cut() {
+        let base = scratch("whole");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([11u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        make_recovery_code(&folders, &key).unwrap();
+        let code = |folders: &Folders| ways(folders).into_iter().find(|w| w.kind == "code").unwrap();
+        assert!(!code(&folders).may_be_cut());
+        // As 0.7.1 wrote it.
+        let mut file = StoreFile::load(&folders).unwrap().unwrap();
+        file.ways.iter_mut().for_each(|w| w.whole = false);
+        file.save(&folders).unwrap();
+        assert!(!std::fs::read_to_string(folders.store_file()).unwrap().contains("whole"));
+        assert!(code(&folders).may_be_cut());
+        let (made, _) = new_recovery_code(&folders, &key).unwrap();
+        assert!(code(&folders).may_be_cut(), "shown, not said kept: the one before still counts");
+        keep_recovery_code(&folders, &key, made).unwrap();
+        assert!(!code(&folders).may_be_cut());
+        let mut prepared = Prepared::new();
+        prepared.make_code().unwrap();
+        assert!(prepared.code.as_ref().is_some_and(|w| !w.may_be_cut()));
+        assert!(!Way { kind: "passphrase".into(), ..Way::default() }.may_be_cut());
         let _ = std::fs::remove_dir_all(&base);
     }
 

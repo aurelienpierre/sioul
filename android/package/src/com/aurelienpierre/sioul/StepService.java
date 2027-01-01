@@ -308,6 +308,9 @@ public final class StepService extends Service
                 // A mail attachment opened in the app you choose, or saved where you choose (Attachments.java).
                 if (verb.startsWith("attachment-"))
                     return Attachments.call(context, verb, asked);
+                // A recovery code copied, marked sensitive, and the window kept from captures while one shows (Secrets.java).
+                if (verb.startsWith("secret-"))
+                    return Secrets.call(context, verb, asked);
                 // A file chosen in one of Sioul's dialogs, copied for Rust, or one saved where you chose (Chosen.java).
                 if (verb.startsWith("chosen-"))
                     return Chosen.call(context, verb, asked);

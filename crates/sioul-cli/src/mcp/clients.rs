@@ -59,6 +59,7 @@ pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profile
     out.insert("kept_from_agents".into(), json!(client.kept_from_agents));
     out.insert("archived".into(), day(client.archived));
     out.insert("brought_back".into(), day(client.brought_back));
+    out.insert("came".into(), day(client.came));
     out.insert("declined".into(), day(client.declined));
     out.insert("joined".into(), json!(client.joined));
     out.insert("freed".into(), client.freed.as_ref().map_or(Value::Null, |f| json!({ "from": f.from, "missing": f.missing, "read": f.read })));

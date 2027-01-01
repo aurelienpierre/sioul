@@ -75,7 +75,8 @@
 # - RecentsCheck: Recents' picture of Sioul off while a health card is open,
 #   read from the sources (android.jar's Activity is a stub): the bridge's
 #   Activity.setRecentsScreenshotEnabled on Android 13 and later only, on
-#   Android's main thread, never FLAG_SECURE (the security key's alone), the
+#   Android's main thread, never FLAG_SECURE (the security key's and the
+#   recovery code's), the
 #   doses' alarms untouched, and main.qml's guard of the Health page, a
 #   dose's question and a prescription's date.
 # - ChannelsCheck: no badge on Sioul's icon: every notification channel is

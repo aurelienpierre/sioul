@@ -18,6 +18,9 @@
 //! - **Archiving by itself** (`keep::archive_by_itself`), once the person set
 //!   the years: once a day, after a pass or an exchange that left nothing waiting, the
 //!   calendars synced once since the start; one line says how many, with Undo.
+//! - **The last day come** (`keep::note_came`), noted once a day in each client's
+//!   record while the calendar says it: an appointment deleted later leaves the
+//!   day the keeping time counts from.
 //! - **One copy or two**: once another device holds the clients' files (its
 //!   files sealed and its part on: `Outcome::client_files_elsewhere`), a
 //!   client's file is written once; until then twice, as it exists nowhere
@@ -37,6 +40,9 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 static THROUGH_GATE: AtomicBool = AtomicBool::new(false);
 /// The day clients were last archived by themselves here (`archive_due`): once a day.
 static ARCHIVED_ON: std::sync::Mutex<Option<jiff::civil::Date>> = std::sync::Mutex::new(None);
+/// The day the last days come were last noted here (`note_due`), and whether the calendars were
+/// synced since the start by then: once a day, once more when they are.
+static NOTED: std::sync::Mutex<Option<(jiff::civil::Date, bool)>> = std::sync::Mutex::new(None);
 /// Since when parts of joined clients wait for an exchange that brings everything (`bring_due`).
 static BRING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 /// An exchange beside the window's own brought clients' files (`came_beside`).
@@ -70,8 +76,11 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
     if open && (first || gate || came || late || beside || erase) {
         let (qt, shared, held) = (qt.clone(), Arc::clone(shared), outcome.client_files_held);
         crate::spawn_named("clientfiles", move || pass(&qt, &shared, held, whole));
-    } else if open && whole {
-        archive_soon(qt, shared);
+    } else if open {
+        note_soon(shared);
+        if whole {
+            archive_soon(qt, shared);
+        }
     }
 }
 
@@ -79,7 +88,39 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
 /// comes after them to archive what is due.
 pub(crate) fn calendars_came(qt: &QtThread, shared: &Arc<Shared>) {
     if STARTED.load(Ordering::SeqCst) && !crate::share::configured() {
+        note_soon(shared);
         archive_soon(qt, shared);
+    }
+}
+
+/// Whether the last days come are still to be noted today.
+fn notes_today() -> bool {
+    let noted = *NOTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    !noted.is_some_and(|(day, read)| day == sioul_core::zone::now().date() && (read || !crate::busytime::calendars_read()))
+}
+
+/// The last days come, noted when they are due, on a thread of its own.
+fn note_soon(shared: &Arc<Shared>) {
+    if matches!(door::opening(), Opening::Open(_)) && notes_today() {
+        let shared = Arc::clone(shared);
+        crate::spawn_named("clientfiles", move || {
+            let _one = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            note_due(&shared);
+        });
+    }
+}
+
+/// The last day each client came, noted (`keep::note_came`): whatever else waits, since it
+/// only goes forward. Called under `RUNNING`.
+fn note_due(shared: &Arc<Shared>) {
+    if !notes_today() {
+        return;
+    }
+    let Ok(door) = door::opened() else { return };
+    let (today, read) = (sioul_core::zone::now().date(), crate::busytime::calendars_read());
+    match crate::clientsview::note_came(shared, door.as_ref(), today) {
+        Ok(_) => *NOTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((today, read)),
+        Err(e) => eprintln!("sioul: clients: the last days clients came wait to be noted: {e}"),
     }
 }
 
@@ -163,9 +204,11 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool, whole: bool) {
         // Tried again at the next exchange's turn: nothing is made of a file that does not read.
         Err(e) => {
             eprintln!("sioul: clients: the move waits: {e}");
+            note_due(shared);
             return;
         }
     }
+    note_due(shared);
     // Another device's word on a client may still be on its way.
     if whole {
         archive_due(qt, shared);
@@ -244,6 +287,20 @@ mod tests {
         }
         let today = &code[code.find("fn archives_today(").unwrap()..];
         assert!(today[..today.find("\n}\n").unwrap()].contains("busytime::calendars_read()"));
+    }
+
+    /// The last days come are noted wherever a pass or an exchange ends, whatever waits, and
+    /// before anything is archived.
+    #[test]
+    fn the_last_days_come_are_noted_each_day() {
+        let source = include_str!("clientfiles.rs").replace("\r\n", "\n");
+        let of = |name: &str| source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let pass = of("\nfn pass(");
+        assert_eq!(pass.matches("note_due(shared);").count(), 2, "a move that waits too");
+        assert!(pass.rfind("note_due(shared);") < pass.find("archive_due(qt, shared);"));
+        for name in ["pub(crate) fn after_exchange(", "pub(crate) fn calendars_came("] {
+            assert!(of(name).find("note_soon(shared);").is_some_and(|at| Some(at) < of(name).find("archive_soon(qt, shared);")), "{name}");
+        }
     }
 
     /// Clients' files an exchange beside the window's own brought are remembered for its next pass.

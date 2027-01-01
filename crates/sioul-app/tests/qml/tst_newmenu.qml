@@ -93,7 +93,7 @@ Item {
                 verify(all.indexOf(type.ways ? "newSub:" + type.kind : "new:" + type.kind) >= 0, type.kind + " in " + all.join(","))
             verify(all.indexOf("newFilet") < 0, "no page type: no filet")
             verify(all.indexOf("new:bookmark") < 0 && all.indexOf("newSub:bookmark") >= 0, "a bookmark has its submenu")
-            for (const kind of ["bookmark", "supply", "invoice", "budget"])
+            for (const kind of ["bookmark", "supply", "invoice", "budget", "client"])
                 verify(menu.typeOf(kind) !== null, kind + " is offered")
             compare(menu.typeOf("project").icon, "folder-documents", "a project has the projects' icon, not a new folder's")
             // 16s: « Nouveau » holds data objects alone: no act (« Où j'en suis » is in the card

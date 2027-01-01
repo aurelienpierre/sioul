@@ -951,6 +951,7 @@ const CLIENT_FORM: &[FormRule] = &[
     ("kept_from_agents", ReadOnly, AGENTS_OWN_ACCESS, ""),
     ("archived", ReadWrite, "", "The day it left the lists; null brings it back."),
     ("brought_back", ReadOnly, "The day it last came back from the archive, noted by Sioul: archiving by itself counts from there.", ""),
+    ("came", ReadOnly, "The last day an appointment with them came, noted by Sioul while the calendar says it: the keeping time counts from it.", ""),
     ("declined", ReadWrite, "", "The day it was said to be no client, out of every list; null brings it back."),
     ("joined", ReadOnly, "Same as…, in the window, joins it into another client: the join moves its files and its ties with it.", ""),
     ("freed", ReadOnly, "Said by Sioul when it stands again after the erase of the client it was joined into: {from, missing, read}, the parts of its file not here yet; the person reads it on its page.", ""),

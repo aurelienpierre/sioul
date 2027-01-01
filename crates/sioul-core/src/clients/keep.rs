@@ -120,9 +120,29 @@ pub fn reached_end(clients: &[Client], index: &Index, settings: &Settings, today
     clients
         .iter()
         .filter(|c| c.listed() && c.archived.is_some())
-        .filter(|c| index.facts(&c.id, today).last.and_then(|l| years_after(l, years)).is_some_and(|end| end <= today))
+        .filter(|c| index.last_contact(&c.id, today).and_then(|l| years_after(l, years)).is_some_and(|end| end <= today))
         .map(|c| c.id.clone())
         .collect()
+}
+
+/// The last day each client with a file came to an appointment, noted in its
+/// record while the calendar says it (`Client::came`): an appointment deleted
+/// or let go at the end of a care leaves the day the keeping time counts
+/// from. It only goes forward. How many were noted.
+pub fn note_came(door: &dyn Door, clients: &[Client], index: &Index, today: Date) -> Result<usize, Error> {
+    let (mut noted, mut stopped) = (0, None);
+    for c in clients {
+        let Some(day) = index.came_on(&c.id, today).filter(|day| c.came < Some(*day)) else { continue };
+        let note = |id: &str| Ok(file::has_file(door, id)? && record::change(door, id, &record::Change { came: Some(day), ..record::Change::default() }).map(|_| true)?);
+        // One record that can't be written keeps no other waiting.
+        match note(&c.id) {
+            Ok(done) => noted += usize::from(done),
+            Err(e) => {
+                stopped.get_or_insert(e);
+            }
+        }
+    }
+    stopped.map_or(Ok(noted), Err)
 }
 
 // ---------------------------------------------------------------- erase
@@ -473,7 +493,14 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
         record::archive(door, keep, None)?;
     }
     // Redirected first: a join cut half way is finished by the next pass (`bring_late`).
-    record::change(door, other, &record::Change { joined: Some(keep.to_string()), ..record::Change::default() })?;
+    // One person now: kept from agents if either was, and the joined ones too, should one of them stand by itself again.
+    let kept = (into.kept_from_agents || from.kept_from_agents).then_some(true);
+    if kept.is_some() {
+        for c in record::joined_into(door, other)?.iter().filter(|c| !c.kept_from_agents) {
+            record::change(door, &c.id, &record::Change { kept_from_agents: kept, ..record::Change::default() })?;
+        }
+    }
+    record::change(door, other, &record::Change { joined: Some(keep.to_string()), kept_from_agents: kept, ..record::Change::default() })?;
     bring(door, other, keep)?;
     record::read(door, keep)?.ok_or(Error::NotFound)
 }
@@ -493,6 +520,7 @@ fn merge(door: &dyn Door, into: &Client, from: &Client) -> Result<(), Error> {
         mark: fill(&into.mark, &from.mark),
         kept_from_agents: (from.kept_from_agents && !into.kept_from_agents).then_some(true),
         agreed,
+        came: from.came,
         own_folders: from.own_folders.iter().filter(|(id, _)| !into.own_folders.contains_key(*id)).map(|(id, f)| (id.clone(), Some(f.clone()))).collect(),
         billing_whole: (into.billing == record::Billing::default() && from.billing != record::Billing::default()).then(|| from.billing.clone()),
         ..record::Change::default()
@@ -783,12 +811,20 @@ fn give_back(door: &dyn Door, erased: &BTreeSet<String>) -> Result<(BTreeSet<Str
         if !stands {
             continue;
         }
-        for doc in members.iter().filter_map(|id| docs.get(*id)).filter(|_| client.freed.is_none()) {
+        // Freed by this erase, whatever an earlier one left in its record; else only its own
+        // description may wait still, for the one there to open.
+        let now = !client.joined.is_empty();
+        let mut unsaid = String::new();
+        for doc in members.iter().filter(|id| now || ***id == client.id).filter_map(|id| docs.get(*id)) {
             if let Some(said) = doc.get(BROUGHT_DESCRIPTION).and_then(|v| v.as_str()) {
                 match file::say_below(door, &client.id, said) {
-                    Ok(_) | Err(Error::Damaged(_)) => {}
+                    Ok(_) => {}
+                    Err(Error::Damaged(_)) => unsaid = record::both_texts(&unsaid, said),
                     Err(e) => return Err(e),
                 }
+            }
+            if !now {
+                continue;
             }
             for (_, tie) in doc.get(BROUGHT_TIES).and_then(|v| v.as_table_like()).into_iter().flat_map(|t| t.iter()) {
                 if let Some(text) = tie.as_str() {
@@ -802,7 +838,13 @@ fn give_back(door: &dyn Door, erased: &BTreeSet<String>) -> Result<(BTreeSet<Str
             for key in ["joined", BROUGHT_DESCRIPTION, BROUGHT_TIES] {
                 doc.remove(key);
             }
-            if missing.is_empty() && !unlisted {
+            if now {
+                doc.remove(FREED_READ);
+            }
+            if !unsaid.is_empty() {
+                doc[BROUGHT_DESCRIPTION] = toml_edit::value(unsaid.as_str());
+            }
+            if missing.is_empty() && !unlisted && unsaid.is_empty() {
                 for key in [BROUGHT, FREED, FREED_READ] {
                     doc.remove(key);
                 }
@@ -876,7 +918,7 @@ fn last_said(door: &dyn Door, all: &[&Client], index: &Index, today: Date) -> Re
         let (notes, files) = (file::notes(door, &c.id)?, file::attachments(door, &c.id)?);
         unread |= notes.damaged + files.damaged > 0;
         let made = notes.items.iter().map(|n| n.made.as_str()).chain(files.items.iter().map(|a| a.made.as_str())).filter_map(|m| m.get(..10)?.parse::<Date>().ok()).filter(|d| *d <= today);
-        last = last.max(made.max()).max(index.facts(&c.id, today).last);
+        last = last.max(made.max()).max(c.came.filter(|d| *d <= today)).max(index.last_contact(&c.id, today));
     }
     Ok(held.then(|| if unread { today } else { last.or_else(|| all.iter().find_map(|c| c.archived)).unwrap_or(today) }))
 }
@@ -954,7 +996,7 @@ mod tests {
         let mut s = settings();
         let c = record::make(&door, "", &["c-1".into()], Billing::default()).unwrap();
         file::write_description(&door, &c.id, "x", None, &s).unwrap();
-        ties::tie(&door, &Address::Client { id: c.id.clone() }, "sioul:event/e-1", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into() }).unwrap();
+        ties::tie(&door, &Address::Client { id: c.id.clone() }, "sioul:event/e-1", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into(), ..Said::default() }).unwrap();
         let invoice = crate::invoice::Invoice { number: "2026-014".into(), date: "2026-11-03".into(), client_ref: c.uri(), ..Default::default() };
         let invoices = vec![invoice];
         let clients = record::list(&door).unwrap().items;
@@ -1215,7 +1257,7 @@ mod tests {
         let row = file::add_row(&door, stays, "treatment", "2026-11-03", [("skin".to_string(), toml::Value::from("Dry"))].into(), &settings()).unwrap();
         let at_row = Address::Row { client: stays.clone(), kind: "treatment".into(), row: row.id };
         ties::tie(&door, &Address::Client { id: stays.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
-        ties::tie(&door, &at_row, "sioul:event/e-2", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into() }).unwrap();
+        ties::tie(&door, &at_row, "sioul:event/e-2", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into(), ..Said::default() }).unwrap();
         ties::tie(&door, &Address::Client { id: gone.clone() }, "sioul:event/e-3", &Said::default()).unwrap();
         let of = |id: &str| {
             let mut all = ties::ties_of(&door, id).unwrap().items;
@@ -1229,6 +1271,81 @@ mod tests {
         apply_erased(&door).unwrap();
         assert_eq!(of(stays), before, "each as it was, none of the one erased");
         assert!(!door.read_text(&record::record_path(stays)).unwrap().unwrap().0.contains("brought"));
+    }
+
+    /// Freed once, joined again, then freed again: its description and its ties come back all the
+    /// same, and what an older Sioul left unsaid is told anew.
+    #[test]
+    fn a_client_freed_twice_has_its_words_and_ties_again() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        file::write_description(&door, stays, "Of the one that stays.", None, &settings()).unwrap();
+        ties::tie(&door, &Address::Client { id: stays.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
+        edit_record(&door, stays, &|doc| {
+            doc[FREED] = toml_edit::value("c-old");
+            doc[FREED_READ] = toml_edit::value(true);
+        })
+        .unwrap();
+        same_as(&door, gone, stays).unwrap();
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        assert_eq!(file::description(&door, stays).unwrap().unwrap().text, "Of the one that stays.");
+        assert_eq!(ties::ties_of(&door, stays).unwrap().items.len(), 1);
+        let text = door.read_text(&record::record_path(stays)).unwrap().unwrap().0;
+        assert!(!text.contains("brought") && !text.contains("freed"), "{text}");
+    }
+
+    /// A description of its own that does not open is no reason to lose the one it brought: that
+    /// one waits in the record, and is given back once the file opens.
+    #[test]
+    fn a_description_waits_for_the_one_there_to_open() {
+        let door = Memory::new();
+        let ids = made(&door, 2);
+        let (gone, stays) = (&ids[0], &ids[1]);
+        file::write_description(&door, stays, "Brought.", None, &settings()).unwrap();
+        ties::tie(&door, &Address::Client { id: stays.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
+        same_as(&door, gone, stays).unwrap();
+        let path = file::description_path(stays);
+        door.write(&path, b"Written elsewhere.", crate::clients::door::Expect::Any).unwrap();
+        door.damage(&path);
+        erased_elsewhere(&door, gone);
+        apply_erased(&door).unwrap();
+        let back = record::read(&door, stays).unwrap().unwrap();
+        assert_eq!((back.listed(), back.freed.and_then(|f| f.missing)), (true, Some(0)), "no part of it is missing");
+        assert!(door.read_text(&record::record_path(stays)).unwrap().unwrap().0.contains("Brought."));
+        assert!(ties::untie(&door, &Address::Client { id: stays.clone() }, "sioul:event/e-1").unwrap());
+        door.write(&path, b"Written elsewhere.", crate::clients::door::Expect::Any).unwrap();
+        apply_erased(&door).unwrap();
+        let text = file::description(&door, stays).unwrap().unwrap().text;
+        assert!(text.contains("Written elsewhere.") && text.contains("Brought."), "{text}");
+        assert!(ties::ties_of(&door, stays).unwrap().items.is_empty(), "a tie undone since stays undone");
+        assert_eq!(record::read(&door, stays).unwrap().unwrap().freed, None);
+    }
+
+    /// Kept from AI agents by the client it was joined into: a client that stands again keeps the mark.
+    #[test]
+    fn a_client_freed_stays_kept_from_agents() {
+        for after in [false, true] {
+            let door = Memory::new();
+            let ids = made(&door, 3);
+            let [gone, middle, stays] = [&ids[0], &ids[1], &ids[2]];
+            let mark = |id: &str| crate::settings::client_to_agents(&door, id, &crate::config::SettingValue::Text("closed".into())).unwrap();
+            if !after {
+                mark(gone);
+            }
+            same_as(&door, middle, stays).unwrap();
+            same_as(&door, gone, middle).unwrap();
+            if after {
+                mark(gone);
+            }
+            for id in [gone, middle] {
+                erased_elsewhere(&door, id);
+            }
+            apply_erased(&door).unwrap();
+            let back = record::read(&door, stays).unwrap().unwrap();
+            assert!(back.listed() && back.kept_from_agents, "{after}: {back:?}");
+        }
     }
 
     /// A part not there yet when the erase is carried out is given back when it comes, never
@@ -1378,6 +1495,57 @@ mod tests {
         let over = crate::agenda::EventRef { over: 1_290_000_000, ..weekly };
         assert_eq!(reached_end(&clients, &index(&over), &s, today), [c.id.clone()]);
         assert!(erase(&door, &c.id, &s, &index(&over), today, None).is_ok());
+    }
+
+    /// The care ends by its series deleted or cancelled: the last time come still holds the file.
+    #[test]
+    fn a_series_let_go_leaves_the_last_day_it_came() {
+        let folder = std::env::temp_dir().join(format!("sioul-clients-came-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file_of = folder.join("weekly.ics");
+        let ics = |status: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e-1\r\nDTSTART:20150105T100000Z\r\nDTEND:20150105T110000Z\r\nRRULE:FREQ=WEEKLY\r\n{status}SUMMARY:Care\r\nCONTACT;ALTREP=\"sioul:contact/c-1\":A\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let event = |status: &str| {
+            std::fs::write(&file_of, ics(status)).unwrap();
+            crate::agenda::event_ref(&ics(status), &file_of.display().to_string(), &crate::zone::current()).unwrap()
+        };
+        let door = Memory::new();
+        let mut s = settings();
+        s.protect.health_profession = "yes".into();
+        s.protect.kept_years = 10;
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        let bare = record::make(&door, "B", &["c-2".into()], Billing::default()).unwrap();
+        file::write_note(&door, &c.id, &file::Note { text: "x".into(), made: "2015-01-05T10:00:00Z".into(), ..Default::default() }, &s).unwrap();
+        let read = || record::list(&door).unwrap().items;
+        let index = |events: &[crate::agenda::EventRef]| ties::Index::build(&door, &read(), &Sources { events, ..Sources::default() });
+        let kept = |events: &[crate::agenda::EventRef]| match erase(&door, &c.id, &s, &index(events), today, None) {
+            Err(Error::KeptUntil(day)) => day > years_after(today, 10).unwrap().checked_sub(jiff::Span::new().days(9)).unwrap(),
+            other => panic!("{other:?}"),
+        };
+        // Cancelled whole, and nothing noted yet.
+        assert!(kept(&[event("STATUS:CANCELLED\r\n")]));
+        assert_eq!(index(&[event("STATUS:CANCELLED\r\n")]).came_on(&c.id, today), None);
+        // Seen by the pass while it is there, then deleted.
+        let live = event("");
+        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), Ok(1));
+        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), Ok(0), "written once a time");
+        assert_eq!(note_came(&door, &read(), &index(&[]), today), Ok(0));
+        assert!(kept(&[]));
+        let last = index(&[]).facts(&c.id, today).last.expect("said on the page");
+        assert!(last > today.checked_sub(jiff::Span::new().days(9)).unwrap());
+        archive(&door, &c.id, Some(today)).unwrap();
+        assert!(reached_end(&read(), &index(&[]), &s, today).is_empty());
+        // An appointment of one time, past, then deleted; one cancelled is no visit; a client without a file keeps no day.
+        let one = |cancelled: bool| crate::agenda::EventRef { uid: "e-2".into(), start: 1_700_000_000, cancelled, contacts: vec!["sioul:contact/c-2".into()], ..Default::default() };
+        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), Ok(0));
+        file::write_description(&door, &bare.id, "x", None, &s).unwrap();
+        assert_eq!(note_came(&door, &read(), &index(&[one(true)]), today), Ok(0));
+        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), Ok(1));
+        assert_eq!(record::read(&door, &bare.id).unwrap().unwrap().came, index(&[one(false)]).came_on(&bare.id, today));
+        // Joined, the client kept has the later day.
+        let joined = same_as(&door, &c.id, &bare.id).unwrap();
+        assert_eq!(joined.came, Some(last));
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     /// An active client joined with one put away stays in the lists.

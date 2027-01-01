@@ -82,6 +82,12 @@ public final class ChosenCheck
             folder.delete();
         }
 
+        // A document not written whole goes only when Android had just made it, empty, and it opened.
+        expect("made for it, cut", Attachments.removed(true, true), true);
+        expect("made for it, never opened", Attachments.removed(true, false), false);
+        expect("one replaced, cut", Attachments.removed(false, true), false);
+        expect("one replaced, never opened", Attachments.removed(false, false), false);
+
         // The names a provider gives, cleaned as a shared file's are (types null: Android's table is a stub here).
         expect("separators", ShareActivity.cleaned("Scans/2026\\avis.pdf", null), "Scans_2026_avis.pdf");
         expect("climbing", ShareActivity.cleaned("../../config.toml", null), "_.._config.toml");
@@ -100,6 +106,9 @@ public final class ChosenCheck
             expect("Chosen opens nothing itself (" + opener + ")", chosen.contains(opener), false);
         expect("the share sheet's reading", chosen.contains("ShareActivity.copy(") && chosen.contains("ShareActivity.name(") && chosen.contains("ShareActivity.cleaned("), true);
         expect("the attachments' writer", chosen.contains("Attachments.write("), true);
+        String writer = Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/Attachments.java").toPath());
+        expect("its size asked before the stream empties it", writer.indexOf("made = Chosen.size(") > 0 && writer.indexOf("made = Chosen.size(") < writer.indexOf("openOutputStream(target, \"wt\")"), true);
+        expect("taken away by that rule alone", writer.split("deleteDocument\\(", -1).length == 2 && writer.contains("if (removed(made, opened))"), true);
         String steps = Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/StepService.java").toPath());
         expect("StepService hands it its verbs", steps.contains("verb.startsWith(\"chosen-\")") && steps.contains("Chosen.call(context, verb, asked)"), true);
         String manifest = Files.readString(new File(root, "android/package/AndroidManifest.xml").toPath());

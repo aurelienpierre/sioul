@@ -82,19 +82,30 @@ pub(crate) fn archive_by_itself(shared: &Shared, door: &dyn Door, today: jiff::c
     with_base(shared, door, |base, _, _| keep::archive_by_itself(base.door, base.clients, base.index, base.settings, base.events, &projects.projects, today))
 }
 
+/// The last day clients came to an appointment, noted in their records (`clientfiles::note_due`).
+pub(crate) fn note_came(shared: &Shared, door: &dyn Door, today: jiff::civil::Date) -> Result<usize, String> {
+    with_base(shared, door, |base, _, _| keep::note_came(base.door, base.clients, base.index, today))
+}
+
 /// The profiles no client of the store names yet, as rows that open their
 /// side card (`profile:<id>`): a device whose files are not sealed holds these
-/// alone. Why, when their file does not read.
-fn profile_rows(shared: &Shared, listed: &[ClientRecord]) -> Result<Vec<Value>, String> {
+/// alone. While clients of the store do not open (`unread`), each says that
+/// it may be one of them. Why, when their file does not read.
+fn profile_rows(shared: &Shared, listed: &[ClientRecord], unread: usize) -> Result<Vec<Value>, String> {
     let hidden = crate::mail::hidden_later(shared);
-    let mut rows: Vec<Value> = profiles()?
-        .list
-        .iter()
-        .filter(|p| !crate::clientcard::removing(p, &hidden, listed) && !listed.iter().any(|c| c.profile == p.id))
-        .map(|p| json!({ "id": format!("{}{}", crate::clientcard::PROFILE, p.id), "name": p.name, "line": "", "card": true }))
+    let profiles = profiles()?;
+    Ok(rows_of(profiles.list.iter().filter(|p| !crate::clientcard::removing(p, &hidden, listed)), listed, unread))
+}
+
+/// The rows of these profiles, those a client of the store names left out.
+fn rows_of<'a>(profiles: impl Iterator<Item = &'a clients::Profile>, listed: &[ClientRecord], unread: usize) -> Vec<Value> {
+    let line = if unread > 0 { tr().text("clients-maybe-unread", None) } else { String::new() };
+    let mut rows: Vec<Value> = profiles
+        .filter(|p| !listed.iter().any(|c| c.profile == p.id))
+        .map(|p| json!({ "id": format!("{}{}", crate::clientcard::PROFILE, p.id), "name": p.name, "line": line, "card": true }))
         .collect();
     rows.sort_by_key(|r| r["name"].as_str().unwrap_or_default().to_lowercase());
-    Ok(rows)
+    rows
 }
 
 /// The page (`ask("clients-view")`): `{state, problem, word, visits, clients,
@@ -104,7 +115,7 @@ pub(crate) fn view(shared: &Shared) -> String {
     let config = load_config();
     let mut out = json!({ "state": "open", "problem": "", "word": config.clients.word.trim(), "visits": [], "clients": [], "archived": [], "counts": config.clients.kind.values().any(|k| k.archived == 0) });
     match clients::door::opening() {
-        Opening::Open(door) => match with_base(shared, door.as_ref(), |base, _, occurrences| Ok((view::page(base, occurrences), profile_rows(shared, base.clients)))) {
+        Opening::Open(door) => match with_base(shared, door.as_ref(), |base, _, occurrences| Ok((view::page(base, occurrences), profile_rows(shared, base.clients, base.unread)))) {
             Ok((page, rows)) => {
                 out["visits"] = json!(page.visits);
                 out["clients"] = json!(page.clients);
@@ -120,7 +131,7 @@ pub(crate) fn view(shared: &Shared) -> String {
         },
         Opening::NoStore => {
             out["state"] = json!("none");
-            match profile_rows(shared, &[]) {
+            match profile_rows(shared, &[], 0) {
                 Ok(rows) => out["clients"] = json!(rows),
                 Err(e) => out["problem"] = json!(e),
             }
@@ -495,7 +506,8 @@ fn tie_row(shared: &Shared, door: &dyn Door, at: &Address, asked: &Value) -> (Ve
     let found = loaded.events.iter().find(|e| sioul_core::links::event_uri(&e.uid) == event);
     let title = found.map(|e| e.summary.clone()).unwrap_or_default();
     let projects = found.map(|e| e.projects.iter().map(|p| sioul_core::links::project_uri(p)).collect::<Vec<_>>()).unwrap_or_default();
-    for (other, said) in std::iter::once((event, Said { day: start_day(asked), title })).chain(projects.into_iter().map(|p| (p, Said::default()))) {
+    let when = Said { day: start_day(asked), title, rid: text(asked, "rid") };
+    for (other, said) in std::iter::once((event, when)).chain(projects.into_iter().map(|p| (p, Said::default()))) {
         if let Err(e) = ties::tie(door, at, &other, &said) {
             return (tied, Some(words(&e)));
         }
@@ -759,7 +771,7 @@ fn tie_visit(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let door = door()?;
     let (id, uri) = (text(asked, "client"), text(asked, "uri"));
     let at = Address::parse(&clients::client_uri(&id)).ok_or_else(|| words(&Error::NotFound))?;
-    ties::tie(door.as_ref(), &at, &uri, &Said { day: start_day(asked), title: text(asked, "title") }).map_err(|e| words(&e))?;
+    ties::tie(door.as_ref(), &at, &uri, &Said { day: start_day(asked), title: text(asked, "title"), ..Said::default() }).map_err(|e| words(&e))?;
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     crate::mail::offer_back(qt, shared, tr().text("clients-said-tied", None), move |_, _| {
         let undone = self::door().and_then(|door| ties::untie(door.as_ref(), &at, &uri).map_err(|e| words(&e)));
@@ -831,6 +843,27 @@ mod tests {
         assert_eq!(whole.databases[0].rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["r-2"]);
         assert!(whole.folders[0].notes.is_empty() && whole.folders[0].files.is_empty());
         assert_eq!(whole.history.iter().map(|m| m.kind.as_str()).collect::<Vec<_>>(), ["event"]);
+    }
+
+    /// While a client does not open, a profile no client read names is not shown as a client
+    /// without a file: its row says that it may be that one.
+    #[test]
+    fn a_profile_says_its_client_may_not_open() {
+        let profile = |id: &str, name: &str| clients::Profile { id: id.into(), name: name.into(), ..clients::Profile::default() };
+        let profiles = [profile("shop", "The Shop"), profile("marie", "Marie Exemple")];
+        let listed = [ClientRecord { id: "c-1".into(), profile: "marie".into(), ..ClientRecord::default() }];
+        let rows = |unread: usize| rows_of(profiles.iter(), &listed, unread);
+        assert_eq!((rows(0).len(), rows(0)[0]["line"].as_str()), (1, Some("")));
+        assert_eq!((rows(1).len(), rows(1)[0]["line"].as_str()), (1, Some(tr().text("clients-maybe-unread", None).as_str())));
+        assert_ne!(rows(1)[0]["line"], "clients-maybe-unread");
+    }
+
+    /// The time of a series a record is written from is told to its tie, which finds it again by that name.
+    #[test]
+    fn a_record_s_tie_holds_the_time_s_name() {
+        let source = include_str!("clientsview.rs").split("#[cfg(test)]").next().unwrap();
+        let tie = source.split("fn tie_row(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(tie.contains("rid: text(asked, \"rid\")"), "{tie}");
     }
 
     /// A search leaves out what waits to be removed, each by its own address; the client stays.

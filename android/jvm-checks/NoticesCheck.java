@@ -224,7 +224,11 @@ public final class NoticesCheck
         expect("its calls' buttons only while calls are screened", service.contains("if (words != null && words.optBoolean(\"screening\"))"), true);
         expect("the phone's unlock heard while it runs, from SystemUI too", service.contains("Intent.ACTION_USER_PRESENT") && service.contains("Notices.seen(context.getApplicationContext())") && service.contains("unregisterReceiver(unlocks)") && service.contains("registerReceiver(unlocks, unlocked, Context.RECEIVER_EXPORTED)"), true);
         String receiver = code(read(sources.resolve("NoticeReceiver.java")));
-        expect("a code copied: sensitive, then its notice taken away", receiver.contains("ClipDescription.EXTRA_IS_SENSITIVE") && receiver.indexOf("setPrimaryClip(clip)") < receiver.indexOf("Notices.dismiss(context, tag)"), true);
+        expect("a code copied: sensitive, then its notice taken away", receiver.contains("Secrets.copy(context, text)") && receiver.indexOf("Secrets.copy(context, text)") < receiver.indexOf("Notices.dismiss(context, tag)"), true);
+        String secrets = code(read(sources.resolve("Secrets.java")));
+        expect("what is copied there marked before it is on the clipboard", secrets.contains("extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)") && secrets.indexOf("setExtras(extras)") > 0 && secrets.indexOf("setExtras(extras)") < secrets.indexOf("setPrimaryClip(clip)"), true);
+        expect("a recovery code copied that way, and the window told while one shows (Rust's secret-…)", service.contains("verb.startsWith(\"secret-\")") && secrets.contains("case \"secret-copy\":") && secrets.contains("case \"secret-shown\":"), true);
+        expect("nothing of a secret logged", !secrets.contains("Log."), true);
         expect("a code withdrawn once its message is read (Rust's notice-withdraw)", service.contains("case \"notice-withdraw\":") && service.contains("Notices.withdraw(context, asked.optString(\"about\", \"\"))"), true);
         String manifest = read(Paths.get(System.getProperty("sioul.root"), "android", "package", "AndroidManifest.xml"));
         int at = manifest.indexOf("android:name=\"com.aurelienpierre.sioul.NoticeReceiver\"");

@@ -1662,8 +1662,17 @@ pub(crate) fn set_client_traits(shared: &Arc<Shared>, id: &str, kind: &str, coun
         Ok(c) => c,
         Err(e) => return refused(e),
     };
-    if let Err(e) = clients::change_where_it_lives(&clients::file_in(&root), profile.map_or("", |p| p.id.as_str()), &change) {
-        return refused(if e == clients::GONE { tr().text("invoices-client-changed-elsewhere", None) } else { e });
+    let file = clients::file_in(&root);
+    match clients::change_where_it_lives(&file, profile.map_or("", |p| p.id.as_str()), &change) {
+        Err(e) => return refused(if e == clients::GONE { tr().text("invoices-client-changed-elsewhere", None) } else { e }),
+        // A new profile has its client at once; when that fails the next move makes it, the draft's change stands.
+        Ok(made) if profile.is_none() => {
+            let opening = clients::door::opening();
+            if crate::clientcard::client_of_new(&crate::clientcard::Where { file: &file, door: opening.door().ok().as_deref() }, &made).is_err() {
+                eprintln!("sioul: clients: the client of a new billing profile waits for the next move");
+            }
+        }
+        Ok(_) => {}
     }
     draft(shared, id)
 }

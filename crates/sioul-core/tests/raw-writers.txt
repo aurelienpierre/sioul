@@ -88,7 +88,9 @@ sioul-app/src/chosen.rs	gone	1	crate::files::remove_dir_all(hold)
 sioul-app/src/chosen.rs	keep_in	1	sioul_core::filelock::place_new(&self.path, folder, &names, true)
 sioul-app/src/chosen.rs	save_in	1	crate::files::write(&file, bytes)
 # sioul-app/src/chosen.rs: a recovery code written into the file the person chose in a dialog, read back, and taken away when it was not written whole: no item.
-sioul-app/src/chosen.rs	save_read_back_in	1	sioul_core::filelock::replace(path, bytes)
+sioul-app/src/chosen.rs	put	1	sioul_core::filelock::replace(path, bytes)
+sioul-app/src/chosen.rs	put_after	1	crate::files::write(path, bytes)
+sioul-app/src/chosen.rs	put_after	1	crate::files::write(path, before)
 sioul-app/src/chosen.rs	save_read_back_in	1	crate::files::remove_file(path)
 sioul-app/src/chosen.rs	set_aside	1	crate::files::rename(root, &aside)
 sioul-app/src/chosen.rs	sweep	1	crate::files::remove_dir_all(&folder)
@@ -1273,7 +1275,7 @@ sioul-sync/src/share.rs	put_back	2	crate::files::remove_file(&beside)
 sioul-sync/src/share.rs	put_back	1	crate::files::rename(&beside, &path)
 sioul-sync/src/share.rs	put_back	1	crate::files::remove_file(version)
 # A note or a client's file changed on two devices, merged: the version both held, opened aside, taken away once read; never an event.
-sioul-sync/src/share.rs	agreed_text	1	crate::files::remove_file(&opened)
+sioul-sync/src/share.rs	agreed_read	1	crate::files::remove_file(&opened)
 #   on_the_disk: a put back's bytes written to the disk before the lock.
 sioul-sync/src/share.rs	on_the_disk	1	crate::files::OpenOptions::new()
 #   write_piece: the sharing's records, a piece of an append at a time.

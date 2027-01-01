@@ -392,8 +392,15 @@ pub(crate) fn make(at: &Where, gate_open: bool, record: &Value, contacts: &[Cont
     }
     change.contact = Some(card).filter(|c| !c.is_empty()).map(|uid| sioul_core::links::contact_uri(&uid));
     let made = clients::change(at.file, "", &change)?;
+    client_of_new(at, &made)
+}
+
+/// The card's id of profile `made`, just written in the file: with a store, its client, made at
+/// once as the move makes it (`moving::make_of_profile`), so that its page opens now and not at
+/// the next move; its profile's else.
+pub(crate) fn client_of_new(at: &Where, made: &str) -> Result<String, String> {
     if let Some(door) = at.door {
-        let profile = profiles_of(at.file)?.get(&made).cloned().ok_or_else(gone)?;
+        let profile = profiles_of(at.file)?.get(made).cloned().ok_or_else(gone)?;
         if let Some(client) = clients::moving::make_of_profile(door, &profile).map_err(|e| words(&e))? {
             return Ok(client.id);
         }
@@ -953,6 +960,26 @@ mod tests {
         assert!(remove_now(&at, &marie.id, &none_here(), &[], day()).is_err(), "refused: its cards could not be noted");
         assert_eq!(record::read(&door, &marie.id).unwrap().unwrap().declined, None, "never said « Not a client »");
         assert!(!clients::extension::is_declined(&door, &mark).unwrap_or(false), "its mark not declined");
+    }
+
+    /// A billing profile made by an invoice's draft has its client of the store at once, so that
+    /// its page opens without a restart; one there is never made twice; with no store, its profile.
+    #[test]
+    fn a_profile_made_by_an_invoice_has_its_client_at_once() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("of-new");
+        let (door, file) = (Memory::new(), folder.file());
+        let made = clients::change_where_it_lives_with(&file, "", &ProfileChange { name: Some("Marie Exemple".into()), kind: Some("consumer".into()), ..ProfileChange::default() }, Some(&door as &dyn Door)).unwrap();
+        assert!(record::list(&door).unwrap().items.is_empty(), "the profile alone: its page would not open");
+        assert_eq!(client_of_new(&Where { file: &file, door: None }, &made).unwrap(), format!("{PROFILE}{made}"));
+        let at = Where { file: &file, door: Some(&door as &dyn Door) };
+        let id = client_of_new(&at, &made).unwrap();
+        let listed = record::list(&door).unwrap().items;
+        assert_eq!(listed.iter().map(|c| (c.id.as_str(), c.profile.as_str())).collect::<Vec<_>>(), [(id.as_str(), made.as_str())]);
+        assert_eq!(client_of_new(&at, &made).unwrap(), id, "once");
+        // The draft's editor takes that way.
+        let traits = include_str!("invoices.rs").split("pub(crate) fn set_client_traits(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(traits.contains("Ok(made) if profile.is_none() =>") && traits.contains("clientcard::client_of_new("), "{traits}");
     }
 
     /// Review 61 R61-1: an extension's client deleted is never made again by its set's next

@@ -159,26 +159,31 @@ fn make(qt: &QtThread, shared: &Arc<Shared>, given: &Value, message: Option<Stri
     {
         eprintln!("sioul: who helps with a project, not kept: {e}");
     }
-    // The page is kept already: a message that could not be made is said with it, and the page is never made twice.
-    let draft = if by_mail {
-        match mail(&config, project, helper, &letter.id, &dossier.title, message.unwrap_or(words), &rendered.pdf, &files) {
-            Ok(draft) => draft,
-            Err(problem) => return Ok(json!({ "letter": letter.id, "draft": "", "said": "", "problem": problem })),
+    let draft = if by_mail { mail(&config, project, helper, &letter.id, &dossier.title, message.unwrap_or(words), &rendered.pdf, &files) } else { Ok(String::new()) };
+    let hand = || {
+        if asked.handed.is_empty() {
+            crate::work::show_work(qt, shared);
+            return String::new();
         }
-    } else {
-        String::new()
-    };
-    if !asked.handed.is_empty() {
         let things: Vec<Value> = asked.handed.iter().map(|uid| json!({ "thing": "task", "uid": uid })).collect();
         let who = json!({ "assignee": { "name": label(helper), "address": address, "contact": uri } });
         let answer: Value = serde_json::from_str(&crate::batch::apply(qt, shared, &json!(things).to_string(), &who.to_string())).unwrap_or_default();
-        if let Some(problem) = answer["error"].as_str().filter(|e| !e.is_empty()) {
-            return Ok(json!({ "letter": letter.id, "draft": draft, "said": "", "problem": problem }));
-        }
-    } else {
-        crate::work::show_work(qt, shared);
-    }
-    Ok(json!({ "letter": letter.id, "draft": draft, "said": say("hand-letter-made", &[("name", label(helper))]) }))
+        answer["error"].as_str().unwrap_or_default().to_string()
+    };
+    Ok(answered(&letter.id, draft, hand, &say("hand-letter-made", &[("name", label(helper))])))
+}
+
+/// The answer once the page is kept as letter `letter`: the steps ticked are handed over whether
+/// the message could be made or not (the card closes on the page either way), and what failed is
+/// said with the page, which is never made twice.
+fn answered(letter: &str, draft: Result<String, String>, hand: impl FnOnce() -> String, said: &str) -> Value {
+    let not_handed = hand();
+    let (draft, not_made) = match draft {
+        Ok(draft) => (draft, String::new()),
+        Err(problem) => (String::new(), problem),
+    };
+    let problems: Vec<String> = [not_made, not_handed].into_iter().filter(|p| !p.is_empty()).collect();
+    if problems.is_empty() { json!({ "letter": letter, "draft": draft, "said": said }) } else { json!({ "letter": letter, "draft": draft, "said": "", "problem": problems.join(" ") }) }
 }
 
 /// « I need someone » on a task: a short message to who helps with its project, the page with it.
@@ -314,4 +319,25 @@ fn files_of(uris: &[String]) -> Result<Vec<(String, Vec<u8>)>, String> {
             Ok((name, bytes))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A message that could not be made keeps no ticked step back: they are handed over, and each
+    /// thing that failed is said.
+    #[test]
+    fn the_steps_go_whatever_became_of_the_message() {
+        let handed = std::cell::Cell::new(0);
+        let hand = |problem: &'static str| {
+            handed.set(handed.get() + 1);
+            problem.to_string()
+        };
+        assert_eq!(answered("l-1", Err("No room.".into()), || hand(""), "Made."), json!({ "letter": "l-1", "draft": "", "said": "", "problem": "No room." }));
+        assert_eq!(handed.get(), 1, "handed over all the same");
+        assert_eq!(answered("l-1", Err("No room.".into()), || hand("Not written."), "Made.")["problem"], "No room. Not written.");
+        assert_eq!(answered("l-1", Ok("d-1".into()), || hand("Not written."), "Made."), json!({ "letter": "l-1", "draft": "d-1", "said": "", "problem": "Not written." }));
+        assert_eq!(answered("l-1", Ok("d-1".into()), || hand(""), "Made."), json!({ "letter": "l-1", "draft": "d-1", "said": "Made." }));
+    }
 }

@@ -34,7 +34,7 @@ import java.io.IOException;
  * <p>A dialog that saves a file is answered the same way, a document made
  * where you chose: Rust writes the bytes in its cache, and the copy goes
  * there through the attachments' own writer (Attachments.write), which
- * removes the document again when the copy fails.
+ * removes the document again when the copy fails, unless it was there before.
  *
  * <p>The pure part ({@link #room}) is checked on a computer: android/jvm-checks,
  * ChosenCheck.
@@ -105,7 +105,7 @@ final class Chosen
     }
 
     /** The document's size as its provider says it, or -1. */
-    private static long size(ContentResolver resolver, Uri uri)
+    static long size(ContentResolver resolver, Uri uri)
     {
         try (Cursor row = resolver.query(uri, new String[] { OpenableColumns.SIZE }, null, null, null)) {
             if (row != null && row.moveToFirst() && !row.isNull(0))

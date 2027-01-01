@@ -799,6 +799,9 @@ SioulWindow {
         } else if (kind === "contact" || kind === "contact-card") {
             // Its side card where you are, its book the one Sioul chooses first (card-unity step 13e).
             cardHost.startNew("contact", {})
+        } else if (kind === "client") {
+            // Its side card where you are: a name is enough, a contact card may be tied to it or not.
+            cardHost.startNew("client", {})
         } else if (kind === "contact-place") {
             // A place's card from the map: made by the pick, then opened (places design §4).
             (placeSearch.now() as PlaceSearchDialog).begin("")
@@ -1153,7 +1156,7 @@ SioulWindow {
     // The types of the page shown, its own first (« Nouveau » hoists them, NewMenu.qml):
     // Budgets, the tab's type and then its two others.
     function pageTypes() {
-        const own = { 1: ["task"], 2: ["mail"], 4: ["event"], 5: ["contact"], 6: ["note"], 7: ["project"], 8: ["time"], 13: ["paper"], 15: ["letter"], 17: ["supply"], 18: ["bookmark"] }
+        const own = { 1: ["task"], 2: ["mail"], 4: ["event"], 5: ["contact"], 6: ["note"], 7: ["project"], 8: ["time"], 13: ["paper"], 15: ["letter"], 17: ["supply"], 18: ["bookmark"], 20: ["client"] }
         if (window.page === 9) {
             const tab = window.budgetsPage ? window.budgetsPage.tab : 0
             const first = tab === 1 ? "budget" : tab === 4 ? "invoice" : "movement"

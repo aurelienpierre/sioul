@@ -5,13 +5,9 @@ package com.aurelienpierre.sioul;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipDescription;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.PersistableBundle;
 import android.util.Log;
 
 /**
@@ -51,14 +47,8 @@ public final class NoticeReceiver extends BroadcastReceiver
         Uri data = intent.getData();
         String tag = data != null && SCHEME.equals(data.getScheme()) ? data.getSchemeSpecificPart() : "";
         String text = intent.getStringExtra(TEXT);
-        if (text != null && !text.isEmpty()) {
-            ClipData clip = ClipData.newPlainText("Sioul", text);
-            PersistableBundle extras = new PersistableBundle();
-            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-            clip.getDescription().setExtras(extras);
-            context.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+        if (Secrets.copy(context, text))
             Log.i(DoseAlarms.TAG, "Notices: a code copied.");
-        }
         Notices.dismiss(context, tag);
     }
 

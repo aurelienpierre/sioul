@@ -7,7 +7,8 @@
 // group missing, is found out now and not on the day it is needed. A file is said written only
 // once Sioul has read it back whole, and then nothing is asked back. In Settings ▸ Sealing
 // (StorePage.qml) and at a computer's first sealing (WaysBack.qml); whoever shows it lets the
-// sealing go on, or the code before stop, only once it is `proven`.
+// sealing go on, or the code before stop, only once it is `proven`. On a phone, Copy marks it
+// sensitive and the window is kept from captures while it shows (Secrets.java).
 
 pragma ComponentBehavior: Bound
 
@@ -49,6 +50,18 @@ ColumnLayout {
         midst.text = ""
         last.text = ""
     }
+
+    // While it shows, a phone's window is kept from captures and from the recent apps' picture.
+    property bool kept: false
+    function keep(on) {
+        if (shown.kept === on || typeof shown.sioul.secretShown !== "function")
+            return
+        shown.kept = on
+        shown.sioul.secretShown(on)
+    }
+    onVisibleChanged: shown.keep(shown.visible)
+    Component.onCompleted: shown.keep(shown.visible)
+    Component.onDestruction: shown.keep(false)
 
     // The code written where a dialog said, as a text or as a page (`pdf`, base64), off the
     // window's thread; `then` once it was read back there.
@@ -126,9 +139,11 @@ ColumnLayout {
             width: Math.min(implicitWidth, parent.width)
             text: shown.sioul.text("store-way-code-copy")
             onClicked: {
-                plain.selectAll()
-                plain.copy()
-                plain.deselect()
+                if (typeof shown.sioul.copySecret !== "function" || !shown.sioul.copySecret(shown.code)) {
+                    plain.selectAll()
+                    plain.copy()
+                    plain.deselect()
+                }
                 shown.said = shown.sioul.text("ui-copied")
             }
         }

@@ -165,7 +165,7 @@ pub fn plan(profiles: &Clients, drafts: &[Invoice], issued: &[Invoice], projects
             let Some(uid) = card_of(&link.uri) else { continue };
             let Some(client) = holder(&out, &uid) else { continue };
             let day = (event.start > 0).then(|| jiff::Timestamp::from_second(event.start).ok().map(|t| t.to_zoned(zone.clone()).date())).flatten();
-            out.event_ties.push((client, event.uid.clone(), Said { day, title: event.summary.clone() }));
+            out.event_ties.push((client, event.uid.clone(), Said { day, title: event.summary.clone(), ..Said::default() }));
             out.events.push((crate::links::event_uri(&event.uid), link.uri.clone()));
         }
     }

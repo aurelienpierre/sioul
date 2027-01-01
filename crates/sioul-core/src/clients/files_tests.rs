@@ -281,7 +281,7 @@ fn a_row_removed_leaves_its_ties_to_the_client() {
     let s = settings(&path);
     let row = file::add_row(&door, &client.id, &kind, "2026-11-03T16:00:00+01:00", fields(&[(&field, "x".into())]), &s).unwrap();
     let at = Address::Row { client: client.id.clone(), kind: kind.clone(), row: row.id.clone() };
-    let said = Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into() };
+    let said = Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into(), ..Said::default() };
     ties::tie(&door, &at, "sioul:event/e-1", &said).unwrap();
     ties::tie(&door, &at, "sioul:event/e-1", &said).unwrap();
     assert_eq!(ties::ties_of(&door, &client.id).unwrap().items.len(), 1, "made twice, one file");
@@ -329,7 +329,7 @@ fn a_tie_keeps_what_it_does_not_know_and_outlives_an_absent_event() {
     let s = settings(&path);
     let row = file::add_row(&door, &client.id, &kind, "2026-11-03", fields(&[(&field, "x".into())]), &s).unwrap();
     let at = Address::Row { client: client.id.clone(), kind: kind.clone(), row: row.id.clone() };
-    ties::tie(&door, &at, "sioul:event/e-1", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Appointment".into() }).unwrap();
+    ties::tie(&door, &at, "sioul:event/e-1", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Appointment".into(), ..Said::default() }).unwrap();
     let tie_path = door.paths().into_iter().find(|p| p.contains("/ties/")).unwrap();
     let text = door.read_text(&tie_path).unwrap().unwrap().0;
     assert!(text.contains("format = 1"), "{text}");
@@ -337,7 +337,7 @@ fn a_tie_keeps_what_it_does_not_know_and_outlives_an_absent_event() {
     door.write(&tie_path, format!("{text}future = \"kept\"\n\n[shown]\ntitle = \"Facial, Marie Exemple\"\n\n[later]\nflag = true\n").as_bytes(), Expect::Any).unwrap();
     // Made twice: the file there stays as it is.
     ties::tie(&door, &at, "sioul:event/e-1", &Said::default()).unwrap();
-    ties::refresh_said(&door, &at, "sioul:event/e-1", &Said { day: Some("2026-11-04".parse().unwrap()), title: "Appointment".into() }).unwrap();
+    ties::refresh_said(&door, &at, "sioul:event/e-1", &Said { day: Some("2026-11-04".parse().unwrap()), title: "Appointment".into(), ..Said::default() }).unwrap();
     let read = ties::ties_of(&door, &client.id).unwrap().items;
     assert_eq!((read[0].words(), read[0].title.as_str(), read[0].day.map(|d| d.to_string())), ("Facial, Marie Exemple", "Appointment", Some("2026-11-04".into())));
     let kept = |door: &Memory| {

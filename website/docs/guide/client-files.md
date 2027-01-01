@@ -20,12 +20,12 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 **Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students. **Archive a client by itself** puts away those you have not seen for the years you choose (never, until you say so). Sioul leaves in the list a client with an appointment to come or one that repeats, a project still open, or a newer note, and tells you how many it archived, with **Undo**. It never erases anything. A client you take out of the archive stays out for as many years again.
 
-**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
+**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
 
 - **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
 - **All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
 
-**New** ▸ **A client** makes one; so does a contact's card.
+**New** ▸ **A client** makes one, from any page: a name is enough, and a contact card can be tied to it later. A contact's card makes one too.
 
 ## A client's page {#a-clients-file}
 

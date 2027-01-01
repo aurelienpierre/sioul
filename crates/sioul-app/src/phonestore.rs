@@ -98,19 +98,47 @@ fn has_store() -> bool {
     sioul_core::sealed::Store::ids(&sioul_core::sealed::Folders::of_profile()).is_ok_and(|ids| !ids.is_empty())
 }
 
-/// A store here whose key the keyring no longer holds (the app's data moved
-/// to another phone, Android's KeyStore lost it): never while it merely
-/// waits. A phone has no screen before the window, so the page says it,
-/// takes a way back (`open_again`) and offers to start again (the review of
-/// 4 December 2026, S1).
-fn key_lost() -> bool {
-    not_open() && matches!(sioul_sync::storekey::root_key(&sioul_core::sealed::Folders::of_profile()), Err(sioul_sync::storekey::KeyError::Missing))
+/// Why the store did not open at this window's start on a phone though its key was had, in words;
+/// "" for none, and where the key was what lacked (given since, the next start opens it).
+static SHUT: Mutex<String> = Mutex::new(String::new());
+
+/// The start said why the store stays closed (lib.rs).
+pub(crate) fn stayed_shut(e: &sioul_sync::storekey::KeyError) {
+    use sioul_sync::storekey::KeyError;
+    let why = if matches!(e, KeyError::Shut(_) | KeyError::Carried(_) | KeyError::Other(_)) { crate::storegate::said_of(e) } else { String::new() };
+    *SHUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = why;
 }
 
-/// A store here that did not open in this window, whatever its keyring says of the key: a way
-/// back opens it (a KeyStore that lost its own key may answer with an error, not that it holds none).
-fn not_open() -> bool {
-    asked_here() && !sealed() && has_store()
+/// What stands between a store that did not open and its files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    /// The keyring no longer holds the key (the app's data moved to another phone, Android's
+    /// KeyStore lost it): a way back opens it, or the person starts again.
+    Lost,
+    /// Not given now, or not this store's: a way back opens it (a KeyStore that lost its own key
+    /// may answer with an error, not that it holds none).
+    Unknown,
+    /// Given, and the right one: something else keeps the store closed, which no way back opens.
+    Given,
+}
+
+fn key_of(root: &Result<bool, sioul_sync::storekey::KeyError>) -> Key {
+    match root {
+        Ok(true) => Key::Given,
+        Err(sioul_sync::storekey::KeyError::Missing) => Key::Lost,
+        Ok(false) | Err(_) => Key::Unknown,
+    }
+}
+
+/// The key of a store here that did not open in this window; none where there is no such store. A
+/// phone has no screen before the window, so the page says it, takes a way back (`open_again`)
+/// and offers to start again.
+fn shut() -> Option<Key> {
+    if !(asked_here() && !sealed() && has_store()) {
+        return None;
+    }
+    let folders = sioul_core::sealed::Folders::of_profile();
+    Some(key_of(&sioul_sync::storekey::root_key(&folders).map(|key| sioul_core::sealed::key_opens(&folders, &key))))
 }
 
 /// What the card needs: {line, offer, why, lost, way_back, unseal, busy, done, of, said, closing, stoppable, go_on}.
@@ -119,8 +147,13 @@ fn not_open() -> bool {
 /// already here that did not open in this window, or a start again under way.
 pub(crate) fn state_json() -> serde_json::Value {
     let state = state().clone();
-    let lost = state.busy.is_empty() && !state.closing && key_lost();
-    let why = why_not_offered(asked_here(), state.busy, state.closing, sealed(), lost, asked_here() && has_store());
+    let shut = if state.busy.is_empty() && !state.closing { shut() } else { None };
+    let lost = shut == Some(Key::Lost);
+    let mut why = why_not_offered(asked_here(), state.busy, state.closing, sealed(), lost, asked_here() && has_store());
+    let reason = SHUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    if shut == Some(Key::Given) && !reason.is_empty() {
+        why = crate::backend::say("store-phone-why-shut", &[("why", reason)]);
+    }
     // The progress in the person's words: "Sealing: 120 of 8000 files."
     let line = match state.busy {
         "sealing" => crate::backend::say("store-phone-sealing", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
@@ -135,7 +168,7 @@ pub(crate) fn state_json() -> serde_json::Value {
         "offer": asked_here() && !sealed() && !has_store() && state.busy.is_empty() && !state.closing,
         "why": why,
         "lost": lost,
-        "way_back": state.busy.is_empty() && !state.closing && not_open(),
+        "way_back": matches!(shut, Some(Key::Lost | Key::Unknown)),
         "unseal": asked_here() && sealed() && state.busy.is_empty() && !state.closing,
         "busy": state.busy,
         "done": state.done,
@@ -338,7 +371,7 @@ pub(crate) fn resume() {
 /// nothing changes nothing, and is said on the page (`result`). Whether it began.
 pub(crate) fn open_again(passphrase: bool, typed: String) -> bool {
     let typed = zeroize::Zeroizing::new(typed);
-    if typed.trim().is_empty() || !not_open() || !begin("opening") {
+    if typed.trim().is_empty() || !matches!(shut(), Some(Key::Lost | Key::Unknown)) || !begin("opening") {
         return false;
     }
     crate::spawn_named("phonestore", move || {
@@ -349,7 +382,7 @@ pub(crate) fn open_again(passphrase: bool, typed: String) -> bool {
             Err(e) => {
                 let said = match &e {
                     KeyError::Missing => crate::backend::tr().text("store-phone-no-such-way", None),
-                    KeyError::Locked | KeyError::NoService | KeyError::NoStore | KeyError::Other(_) => crate::backend::say("store-phone-not-opened", &[("why", crate::storegate::said_of(&e))]),
+                    KeyError::Locked | KeyError::NoService | KeyError::NoStore | KeyError::NotKept | KeyError::Carried(_) | KeyError::Shut(_) | KeyError::Other(_) => crate::backend::say("store-phone-not-opened", &[("why", crate::storegate::said_of(&e))]),
                     _ => crate::storegate::said_of(&e),
                 };
                 set_result(false, said);
@@ -381,7 +414,7 @@ fn closing(said: String) {
 /// agendas and contacts come back from their servers, and what the sharing
 /// carries once the phone joins it again. Whether it began.
 pub(crate) fn start_again() -> bool {
-    if !key_lost() || !begin("starting") {
+    if shut() != Some(Key::Lost) || !begin("starting") {
         return false;
     }
     crate::spawn_named("phonestore", || {
@@ -564,5 +597,35 @@ mod tests {
         assert_eq!(why_not_offered(true, "", true, false, false, true), "", "closing: what was said is shown");
         // A computer seals by itself: nothing is offered, nothing to explain.
         assert_eq!(why_not_offered(false, "", false, false, false, true), "");
+    }
+
+    /// A way back is asked only where the key is what lacks, and starting again offered only
+    /// where the keyring holds none.
+    #[test]
+    fn a_way_back_is_asked_where_the_key_is_what_lacks() {
+        use super::{Key, key_of};
+        use sioul_sync::storekey::KeyError;
+        assert_eq!(key_of(&Err(KeyError::Missing)), Key::Lost);
+        for unknown in [Err(KeyError::Locked), Err(KeyError::NoService), Err(KeyError::Other("KeyStoreException".into())), Ok(false)] {
+            assert_eq!(key_of(&unknown), Key::Unknown, "{unknown:?}");
+        }
+        assert_eq!(key_of(&Ok(true)), Key::Given, "the key given: a code would open nothing more");
+    }
+
+    /// Why a store stays closed is said in the language of the window, each reason of its own.
+    #[test]
+    fn a_reason_is_said_in_the_window_s_words() {
+        use sioul_sync::storekey::KeyError;
+        for (error, key) in [(KeyError::NotKept, "store-key-not-kept"), (KeyError::Carried("/f".into()), "store-synced"), (KeyError::Shut("w".into()), "store-key-shut")] {
+            let said = crate::storegate::said_of(&error);
+            assert!(!said.is_empty() && said != key, "{key}: {said}");
+            let french = sioul_core::i18n::Translator::new("fr").text(key, None);
+            for english in ["keyring", "the store", "the key"] {
+                assert!(!french.contains(english), "{key}: {french}");
+            }
+        }
+        for key in ["chosen-none", "store-way-code-no-page", "store-phone-why-shut", "chosen-detail-other", "chosen-detail-silent", "chosen-detail-denied", "chosen-detail-full", "chosen-detail-gone"] {
+            assert_ne!(sioul_core::i18n::Translator::new("fr").text(key, None), sioul_core::i18n::Translator::new("en").text(key, None), "{key}");
+        }
     }
 }

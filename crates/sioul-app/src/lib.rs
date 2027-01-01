@@ -870,7 +870,10 @@ pub fn run() -> i32 {
         sioul_sync::storekey::Begin::Move { .. } if resumes => phonestore::resume(),
         // A phone has no screen before the window: what Sioul keeps stays closed, never read
         // nor written in clear beside it, and the window says why on its card.
-        sioul_sync::storekey::Begin::NeedsKey(e) if cfg!(target_os = "android") => eprintln!("Sioul: what Sioul keeps here is not open: {e}"),
+        sioul_sync::storekey::Begin::NeedsKey(e) if cfg!(target_os = "android") => {
+            eprintln!("Sioul: what Sioul keeps here is not open: {e}");
+            phonestore::stayed_shut(e);
+        }
         _ => {}
     }
     // The screen before the window, when the keyring has not given the key yet

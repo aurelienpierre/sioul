@@ -181,7 +181,14 @@ public final class SecurityKeyLink {
             }
         }
         reading = null;
-        activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // A recovery code on the screen keeps it from captures still.
+        if (!Secrets.showing())
+            activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    /** Whether a key is wanted now, the screen kept from captures for it. Android's main thread. */
+    static boolean wanted() {
+        return reading != null;
     }
 
     /** The key held let go: ignored by Android until it has left the field, then closed. */

@@ -107,7 +107,7 @@ pub const LIST: [Entry; 9] = [
         id: "clients",
         needs: &[],
         places: &["ui-clients"],
-        kinds: &[],
+        kinds: &["client"],
         views: &["clients"],
         sections: &[],
         parts: &["clients"],

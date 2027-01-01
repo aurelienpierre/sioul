@@ -989,6 +989,7 @@ A rule for a bank account's movements (`[[split]]`, [accounting.md](accounting.m
 | `kept_from_agents` | read only | The person's own switch for agents (on the client's page): agents never change their own access. | identity |
 | `archived` | read and written | The day it left the lists; null brings it back. | history |
 | `brought_back` | read only | The day it last came back from the archive, noted by Sioul: archiving by itself counts from there. | history |
+| `came` | read only | The last day an appointment with them came, noted by Sioul while the calendar says it: the keeping time counts from it. | history |
 | `declined` | read and written | The day it was said to be no client, out of every list; null brings it back. | history |
 | `joined` | read only | Same as…, in the window, joins it into another client: the join moves its files and its ties with it. | history |
 | `freed` | read only | Said by Sioul when it stands again after the erase of the client it was joined into: {from, missing, read}, the parts of its file not here yet; the person reads it on its page. | history |

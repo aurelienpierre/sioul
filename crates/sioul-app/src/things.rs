@@ -2491,6 +2491,8 @@ mod tests {
     #[test]
     fn a_moved_type_s_new_card_stays_on_the_page() {
         let main = include_str!("../qml/main.qml");
+        // The Clients page offers a client first, and « Nouveau » makes one by its card.
+        assert!(main.contains("20: [\"client\"]") && main.contains("kind === \"client\") {\n            // Its side card") && include_str!("../qml/NewTypes.qml").contains("kind: \"client\", words: \"new-client\""));
         for function in ["    function newThing(", "    function addLinked("] {
             let Some(body) = main.split(function).nth(1).map(|b| b.split("\n    }\n").next().unwrap_or_default()) else { continue };
             // « Nouveau ▸ Routine » is a task's routine (the tab « Routines »), not a sequence.

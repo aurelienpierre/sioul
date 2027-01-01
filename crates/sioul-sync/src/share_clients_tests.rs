@@ -266,6 +266,17 @@ fn two_changes_to_one_record_are_both_kept() {
     if gone == id {
         renamed(&laptop_door, &id, "Studio Renamed again");
     }
+    // Joined with hundreds of ties, renamed on the other device: still joined, whatever the record's lines.
+    let ties: String = (0..300).map(|n| format!("\"{n}.toml\" = \"\"\"\nformat = 1\nat = \"a\"\nother = \"b\"\nhow = \"appointment\"\nday = \"2026-11-03\"\nmade = \"2026-11-03T10:00:00Z\"\n\"\"\"\n")).collect();
+    let (one, two) = (record::record_text(&desk_door, &gone).unwrap().unwrap(), record::record_text(&laptop_door, &gone).unwrap());
+    let long = base.join("long");
+    std::fs::create_dir_all(&long).unwrap();
+    let (mine, theirs) = (long.join("mine.toml"), long.join("theirs.toml"));
+    std::fs::write(&mine, format!("{one}\n[brought_ties]\n{ties}")).unwrap();
+    std::fs::write(&theirs, two.unwrap().replace("Studio", "Atelier")).unwrap();
+    let sharing = Sharing { folder: &folder, computer: &desk.id, key: &key, memory: &desk.memory, files: true, hurry: None };
+    let merged = super::merged_client_file(&sharing, &format!("{gone}/client.toml"), None, &mine, &theirs).expect("merged, past the notes' limit of lines");
+    assert!(merged.text.contains("joined") && merged.text.contains("299.toml"));
     // A question kept of Count on each, no list of them before.
     let question = |field: &str| sioul_core::clients::count::Question { kind: field.into(), ..Default::default() };
     for (door, name) in [(&desk_door, "By month"), (&laptop_door, "By choice")] {

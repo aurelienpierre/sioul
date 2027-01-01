@@ -18,7 +18,8 @@ import java.nio.file.Paths;
  * Activity.setRecentsScreenshotEnabled, on Android 13 and later only (its API
  * level read first), on Android's main thread, and never with FLAG_SECURE,
  * which would stop the person's own screenshots; FLAG_SECURE stays the
- * security key's alone (SecurityKeyLink.java). The doses' alarms
+ * security key's and the recovery code's (SecurityKeyLink.java, Secrets.java),
+ * each leaving it on while the other needs it. The doses' alarms
  * (DoseAlarms.java) do nothing of it. The window says when (main.qml's
  * RecentsGuard, and for the open card CardHost.qml's healthShown): the Health page,
  * a dose's question, a dose's card, a prescription's date, an errand's task card.
@@ -71,12 +72,15 @@ public final class RecentsCheck
         expect("on an activity alone", bridge.contains("IsInstanceOf(activity.object(), kind)"));
         expect("never FLAG_SECURE nor a window's flags", !bridge.contains("FLAG_SECURE") && !bridge.contains("addFlags") && !bridge.contains("setFlags"));
 
-        // FLAG_SECURE: the security key's alone, in all of Sioul's Java.
+        // FLAG_SECURE: the security key's and the recovery code's, in all of Sioul's Java; neither
+        // takes it away from the other.
+        expect("a key let go leaves a code's screen kept", read(root.resolve("android/package/src/com/aurelienpierre/sioul/SecurityKeyLink.java")).contains("if (!Secrets.showing())\n            activity.getWindow().clearFlags("));
+        expect("a code gone leaves a key's screen kept", read(root.resolve("android/package/src/com/aurelienpierre/sioul/Secrets.java")).contains("else if (!SecurityKeyLink.wanted())\n                activity.getWindow().clearFlags("));
         try (DirectoryStream<Path> sources = Files.newDirectoryStream(root.resolve("android/package/src/com/aurelienpierre/sioul"), "*.java")) {
             for (Path source : sources) {
                 String text = read(source);
                 String name = source.getFileName().toString();
-                if (!name.equals("SecurityKeyLink.java"))
+                if (!name.equals("SecurityKeyLink.java") && !name.equals("Secrets.java"))
                     expect(name + ": no FLAG_SECURE", !text.contains("FLAG_SECURE"));
                 if (name.equals("SiteScreen.java")) {
                     // A site's page, never pictured: its own screen, from Android 13, once (section 10 of the review of 19 November 2026).

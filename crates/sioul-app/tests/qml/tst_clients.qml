@@ -47,7 +47,7 @@ Item {
         property string status: ""
 
         function visit(more) {
-            return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", tomorrow: false, row: "" }, more)
+            return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", rid: "20260310T140000", tomorrow: false, row: "" }, more)
         }
         function page() {
             return Object.assign({ state: "open", problem: "", word: mock.word, counts: mock.counts, visits: [mock.visit({}), mock.visit({ client: "c-2", name: "Paul Exemple", offered: true, tomorrow: true, uri: "sioul:event/e-2" })], clients: [{ id: "c-1", name: "Marie Exemple", line: "Last on 3 November" }, { id: "c-2", name: "Paul Exemple", line: "" }, { id: "profile:shop", name: "The Shop", line: "", card: true }], archived: [{ id: "c-3", name: "Old Exemple", line: "" }] }, mock.pageMore)
@@ -399,6 +399,7 @@ Item {
             const sent = mock.calls[0].args
             compare(mock.calls[0].act, "row")
             compare(sent.event, "sioul:event/e-1")
+            compare(sent.rid, "20260310T140000", "which time of its series it is")
             compare(sent.day, "2026-12-30")
             compare(sent.time, "14:00")
             compare(JSON.stringify(sent.fields), JSON.stringify({ services: "Pe", skin: "oily", areas: ["hands"], photo: true }))

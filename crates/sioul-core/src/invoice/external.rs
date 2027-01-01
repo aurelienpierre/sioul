@@ -596,7 +596,7 @@ pub fn tie_client(door: &dyn crate::clients::door::Door, record: &Record, client
         crate::clients::ties::untie(door, &Address::Client { id: other.clone() }, &address).map_err(|e| e.to_string())?;
     }
     let title = if record.number.is_empty() { crate::extensions::category(&record.extension) } else { format!("{} {}", crate::extensions::category(&record.extension), record.number) };
-    crate::clients::ties::tie(door, &Address::Client { id: client.to_string() }, &address, &crate::clients::ties::Said { day: record.day(), title }).map_err(|e| e.to_string())
+    crate::clients::ties::tie(door, &Address::Client { id: client.to_string() }, &address, &crate::clients::ties::Said { day: record.day(), title, ..Default::default() }).map_err(|e| e.to_string())
 }
 
 /// Where a client's tie to an external invoice is kept, as a path Sioul's

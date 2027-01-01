@@ -68,6 +68,8 @@ pub struct Visit {
     pub tomorrow: bool,
     /// The row written on it (`<kind>/<row>`), "" none.
     pub row: String,
+    /// Which time of a repeating appointment (`agenda::Turn::rid`), for the row's tie; "" for any other.
+    pub rid: String,
 }
 
 /// The view's two lists.
@@ -317,15 +319,26 @@ fn facts_line(base: &Base, id: &str) -> String {
     .join(" · ")
 }
 
-/// The row written on `event`'s time of `day`, among the rows of `client`
-/// tied to it: a repeating event has one for each of its times, found by the
-/// row's own day or by the day it was tied for. "" when that time has none.
-fn row_on(base: &Base, event: &EventRef, client: &str, day: Date) -> String {
+/// The row written on `event`'s time `o`, on `day`, among the rows of
+/// `client` tied to it. A repeating event has one for each of its times: the
+/// row tied to that very time (its `rid`, which stays when the time is moved),
+/// else the one tied for the day that time was first on, or for the day it is
+/// on, else, tied without a time's name, the one whose own day it is. A row
+/// tied to another time shown (`shown`) is that one's. "" when that time has none.
+fn row_on(base: &Base, event: &EventRef, client: &str, o: &Occurrence, day: Date, shown: &[Occurrence]) -> String {
     let at = links::event_uri(&event.uid);
     let ties = base.index.ties_to(&at);
     let rows = || ties.iter().filter(|t| t.client == client && t.kept == KeptIn::TieFile && t.at != t.client_uri());
-    let of_day = |t: &&&Tie| base.index.row_day(&t.at) == Some(day) || t.day == Some(day);
-    let found = if event.recurring { rows().find(of_day) } else { rows().find(|t| base.index.row_exists(&t.at)).or_else(|| rows().next()) };
+    let first = crate::agenda::rid_instant(&o.rid, base.zone).and_then(|(at, _)| base.at(at)).map(|at| at.date());
+    let of_another = |t: &Tie| !t.rid.is_empty() && shown.iter().any(|s| s.uid == o.uid && s.rid == t.rid);
+    let found = if event.recurring {
+        let free = || rows().filter(|t| !of_another(t));
+        rows()
+            .find(|t| !o.rid.is_empty() && t.rid == o.rid)
+            .or_else(|| free().find(|t| first.is_some() && t.day == first))
+            .or_else(|| free().find(|t| t.day == Some(day)))
+            .or_else(|| free().find(|t| t.rid.is_empty() && base.index.row_day(&t.at) == Some(day)))
+    } else { rows().find(|t| base.index.row_exists(&t.at)).or_else(|| rows().next()) };
     found.map(|t| row_part(&t.at)).unwrap_or_default()
 }
 
@@ -348,7 +361,8 @@ fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
         let Some(who) = base.client(&client).filter(|c| c.listed()) else { continue };
         out.push(Visit {
             name: who.shown_name(base.contacts),
-            row: row_on(base, event, &client, day),
+            row: row_on(base, event, &client, o, day, occurrences),
+            rid: o.rid.clone(),
             client,
             offered,
             title: o.summary.clone(),
@@ -648,7 +662,7 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
         line: facts_line(base, id),
         cards: card_lines(base, client),
         billing: billing_lines(client, profiles),
-        freed: client.freed.as_ref().filter(|f| !f.read).map(|f| f.missing.map_or_else(|| base.tr.text("clients-freed-unknown", None), |n| base.tr.text("clients-freed-missing", Some(&base.tr.counted(n))))).unwrap_or_default(),
+        freed: client.freed.as_ref().filter(|f| !f.read).map(|f| f.missing.map_or_else(|| base.tr.text("clients-freed-unknown", None), |n| if n == 0 { String::new() } else { base.tr.text("clients-freed-missing", Some(&base.tr.counted(n))) })).unwrap_or_default(),
         ..Whole::default()
     };
     if let Some((kind, def)) = session_kind(base.settings) {
@@ -1089,7 +1103,7 @@ mod tests {
         let (first, second): (Date, Date) = ("2026-11-17".parse().unwrap(), "2026-11-24".parse().unwrap());
         let write = |day: Date| {
             let row = file::add_row(&door, &marie.id, "treatment", &day.to_string(), BTreeMap::from([("services".to_string(), toml::Value::from("Facial"))]), &settings).unwrap();
-            ties::tie(&door, &Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: row.id.clone() }, "sioul:event/e-1", &Said { day: Some(day), title: "Facial".into() }).unwrap();
+            ties::tie(&door, &Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: row.id.clone() }, "sioul:event/e-1", &Said { day: Some(day), title: "Facial".into(), ..Said::default() }).unwrap();
             row.id
         };
         ties::tie(&door, &Address::Client { id: marie.id.clone() }, "sioul:event/e-1", &Said::default()).unwrap();
@@ -1113,6 +1127,46 @@ mod tests {
         assert_eq!(on(&event, first).1, "2026-12-31".parse().ok());
         assert_eq!(on(&EventRef { over: at("2026-12-01"), ..event.clone() }, first).1, "2026-12-01".parse().ok());
         assert_eq!(on(&EventRef { cancelled: true, ..event }, first).1, Some(second));
+    }
+
+    /// A time moved to another day after its record was written keeps that record, and a record
+    /// whose day was corrected to another time's never opens there.
+    #[test]
+    fn a_time_moved_keeps_its_record() {
+        let door = Memory::new();
+        let (settings, tr, zone) = (templates(), Translator::new("en"), TimeZone::UTC);
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let at = |day: &str| day.parse::<Date>().unwrap().at(14, 0, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        let event = EventRef { uid: "e-1".into(), start: at("2026-11-17"), recurring: true, ..EventRef::default() };
+        let write = |when: &str, tied: &str, named: bool| {
+            let row = file::add_row(&door, &marie.id, "treatment", when, BTreeMap::from([("services".to_string(), toml::Value::from("Facial"))]), &settings).unwrap();
+            let rid = if named { crate::agenda::rid_of_start(at(tied), false, &zone) } else { String::new() };
+            ties::tie(&door, &Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: row.id.clone() }, "sioul:event/e-1", &Said { day: tied.parse().ok(), title: String::new(), rid }).unwrap();
+            format!("treatment/{}", row.id)
+        };
+        // Each time shown: the day it was first on, and the day it is on now.
+        let on = |times: &[(&str, &str)]| {
+            let clients = record::list(&door).unwrap().items;
+            let events = vec![event.clone()];
+            let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+            let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+            let shown: Vec<Occurrence> = times.iter().map(|(first, now)| Occurrence { uid: "e-1".into(), rid: crate::agenda::rid_of_start(at(first), false, &zone), start: at(now), end: at(now) + 3_600, recurring: true, ..Occurrence::default() }).collect();
+            visits(&base, &shown).into_iter().map(|v| v.row).collect::<Vec<_>>()
+        };
+        for named in [true, false] {
+            let of_24 = write("2026-11-24", "2026-11-24", named);
+            assert_eq!(on(&[("2026-11-24", "2026-11-25")]), [of_24.as_str()], "moved to the 25th: its own");
+            assert_eq!(on(&[("2026-11-24", "2026-11-25"), ("2026-11-25", "2026-11-25")]), [of_24.as_str(), ""], "the time of the 25th has none yet");
+            // Another record, its day corrected to the 24th by mistake.
+            let of_25 = write("2026-11-24", "2026-11-25", named);
+            assert_eq!(on(&[("2026-11-24", "2026-11-24"), ("2026-11-25", "2026-11-25")]), [of_24.as_str(), of_25.as_str()]);
+            for row in [of_24, of_25] {
+                file::remove_row(&door, &marie.id, "treatment", row.split_once('/').unwrap().1).unwrap();
+            }
+            for tie in ties::ties_of(&door, &marie.id).unwrap().items {
+                ties::untie(&door, &Address::parse(&tie.at).unwrap(), &tie.other).unwrap();
+            }
+        }
     }
 
     /// A client whose record does not open is said, on the list and in the search: never taken for none.

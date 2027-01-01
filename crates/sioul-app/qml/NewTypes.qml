@@ -35,6 +35,8 @@ QtObject {
             { kind: "contact-card", words: "new-contact-card", icon: "document-edit" },
             { kind: "contact-place", words: "new-contact-place", icon: "mark-location" }
         ] },
+        // The person or the body you work for: a name is enough, no contact card is needed.
+        { kind: "client", words: "new-client", icon: "address-book-new" },
         { kind: "note", words: "new-note", icon: "view-pim-notes", ways: [
             { kind: "note-written", words: "new-note-written", icon: "document-edit" },
             { kind: "memo", words: "new-note-memo", icon: "media-record" },

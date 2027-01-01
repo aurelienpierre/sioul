@@ -205,6 +205,16 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: store.ways.length === 0 ? store.theme.warm : store.theme.text
         }
+        // A phone's code made before one was known to be shown whole: said until a new one is kept.
+        Label {
+            objectName: "storeCodeCut"
+            visible: store.ways.some(w => w.kind === "code" && w.cut === true)
+            Layout.fillWidth: true
+            text: store.sioul.text("store-code-may-be-cut")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.warm
+        }
         // An act under way, and what the last one said.
         Label {
             objectName: "storeProgress"

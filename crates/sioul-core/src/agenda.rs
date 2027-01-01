@@ -4326,12 +4326,14 @@ fn over(text: &str, rule: &str, beside: bool, zone: &TimeZone) -> i64 {
 }
 
 /// The start of the latest time of a repeating event's file begun by `now`,
-/// never one cancelled; None when none is found in the 400 days before its
-/// end or before now.
+/// never one cancelled; of a series cancelled whole, the latest begun before it
+/// last changed (its cancelling, or later). None when none is found in the 400
+/// days before its end or before now.
 pub fn last_turn(event: &EventRef, now: i64, zone: &TimeZone) -> Option<i64> {
     let text = crate::files::read_to_string(std::path::Path::new(&event.key)).ok()?;
     let to = if event.over > 0 { now.min(event.over) } else { now };
-    turns(&text, to - 400 * 86_400, to + 1, zone).into_iter().filter(|t| t.start <= now && !t.cancelled).map(|t| t.start).max()
+    let to = if event.cancelled && event.modified > 0 { to.min(event.modified) } else { to };
+    turns(&text, to - 400 * 86_400, to + 1, zone).into_iter().filter(|t| t.start <= to && (event.cancelled || !t.cancelled)).map(|t| t.start).max()
 }
 
 /// The ties of every event, in every calendar.

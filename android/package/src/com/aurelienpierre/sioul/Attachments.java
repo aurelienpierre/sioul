@@ -350,31 +350,38 @@ public final class Attachments
      * The attachment at {@code path} copied where Android's question
      * answered ({@code target}, null when you closed it), then taken out of
      * the cache, saved or not: {path, name, saved, shown (the name it has
-     * there)} or {path, name, saved: false, problem}. A copy that fails
-     * midway is removed there. On a thread of its own.
+     * there)} or {path, name, saved: false, problem}, with {@code made}: it
+     * was empty before, as Android makes it. A copy that fails midway is
+     * removed there, a document that held something before never
+     * ({@link #removed}). On a thread of its own.
      */
     static JSONObject write(Context context, String path, Uri target, String name)
     {
         File source = path == null || path.isEmpty() ? null : new File(path);
+        boolean made = false;
+        boolean opened = false;
         try {
             if (target == null)
                 return said("path", path, "name", name, "saved", false);
             if (source == null || !source.isFile())
                 return said("path", path, "name", name, "saved", false, "problem", "gone");
+            made = Chosen.size(context.getContentResolver(), target) == 0;
             try (InputStream in = new FileInputStream(source); OutputStream out = context.getContentResolver().openOutputStream(target, "wt")) {
                 if (out == null)
                     throw new IOException("no stream");
+                opened = true;
                 byte[] buffer = new byte[64 * 1024];
                 for (int n = in.read(buffer); n > 0; n = in.read(buffer))
                     out.write(buffer, 0, n);
             }
-            return said("path", path, "name", name, "saved", true, "shown", shownName(context, target, name));
+            return said("path", path, "name", name, "saved", true, "shown", shownName(context, target, name), "made", made);
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "Attachments: not saved: " + e.getClass().getSimpleName());
             try {
-                DocumentsContract.deleteDocument(context.getContentResolver(), target);
+                if (removed(made, opened))
+                    DocumentsContract.deleteDocument(context.getContentResolver(), target);
             } catch (Exception gone) {
-                // Nothing written there, or the place keeps it: left.
+                // The place keeps it: left.
             }
             return said("path", path, "name", name, "saved", false, "problem", e.getClass().getSimpleName());
         } finally {
@@ -385,6 +392,17 @@ public final class Attachments
             if (source != null && !source.delete() && source.exists())
                 Log.w(TAG, "Attachments: the copy in the cache stays until tomorrow.");
         }
+    }
+
+    /**
+     * Whether a document not written whole is taken away: only one that was
+     * empty before ({@code made}: its size said, and none), whose stream
+     * opened. One you replaced, or whose size its place does not say, stays:
+     * it may be the only copy of what it held.
+     */
+    static boolean removed(boolean made, boolean opened)
+    {
+        return made && opened;
     }
 
     /**
