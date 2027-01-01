@@ -42,9 +42,11 @@ Item {
     // Nothing, or a day that exists: what a form that keeps each digit may keep. Half typed over, a
     // date has its form and is no day ("2026-19-15").
     function settled(): bool {
-        if (!/[0-9]/.test(field.date))
-            return true
-        const parts = /^([0-9]{4}|-)-([0-9]{2})-([0-9]{2})$/.exec(field.date)
+        return !/[0-9]/.test(field.date) || field.isDay(field.date)
+    }
+    // A day that exists, written whole.
+    function isDay(said): bool {
+        const parts = /^([0-9]{4}|-)-([0-9]{2})-([0-9]{2})$/.exec(said)
         if (parts === null)
             return false
         // A day without its year: any leap year's.
@@ -53,12 +55,16 @@ Item {
     }
     // The text on a touch screen, as it was typed.
     property string raw: ""
+    // Emptied on a touch screen, its form not told yet: a phone's keyboard takes the date selected
+    // out before it writes the first digit over it. Told once the field is left empty.
+    property bool untold: false
     // What the field shows: never rewritten under a phone's keyboard.
     readonly property string shown: field.sheet && field.typed ? field.raw : field.date
     // What was typed as a date, whole or on its way ("202810" is "2028-10"); "" without a digit.
     // Year, month, day in this order. Digits too many stay, without dashes: no reader then takes
-    // the day at their start.
-    function read(typed): string {
+    // the day at their start. `left`: nothing more comes, and a month on one digit is whole, as is
+    // the day after it (« 2028-1-5 »).
+    function read(typed, left = false): string {
         const groups = String(typed).match(/[0-9]+/g)
         if (groups === null)
             return ""
@@ -68,12 +74,35 @@ Item {
         const year = field.yearless ? 0 : 4
         if (digits.length > year + 4)
             return before + digits
+        const split = before + [digits.slice(0, year), digits.slice(year, year + 2), digits.slice(year + 2)].filter(part => part !== "").join("-")
+        // Eight digits that are no day year first, and are one day first (« 31/10/2026 »): that day,
+        // as the inventory reads them.
+        if (digits.length === 8 && !field.yearless && !field.isDay(split)) {
+            const turned = [digits.slice(4), digits.slice(2, 4), digits.slice(0, 2)].join("-")
+            // Of a year one types today: a day that is none (« 2011-02-29 ») is not one of the year 229.
+            if (/^(19|20)/.test(turned) && field.isDay(turned))
+                return turned
+        }
         if (groups.length === places) {
-            // « 2028-1-31 »: the month is whole once the day comes. The day may have a digit to come.
-            groups[places - 2] = groups[places - 2].padStart(2, "0")
+            if (left && groups[places - 2].length === 1)
+                for (const at of [places - 2, places - 1])
+                    groups[at] = groups[at].padStart(2, "0")
             return before + groups.join("-")
         }
-        return before + [digits.slice(0, year), digits.slice(year, year + 2), digits.slice(year + 2)].filter(part => part !== "").join("-")
+        return split
+    }
+    // The field is left, or Enter typed: what was typed is read whole, and an emptied date is told.
+    function finish(): void {
+        if (!field.sheet || !field.typed)
+            return
+        const whole = field.read(field.raw, true)
+        const fuller = whole !== field.date && field.isDay(whole)
+        const emptied = field.untold && field.date === ""
+        field.untold = false
+        if (fuller)
+            field.date = whole
+        if (fuller || emptied)
+            field.edited()
     }
     function follow(): void {
         if (!Array.isArray(field.given) || field.given.length === 0)
@@ -172,8 +201,10 @@ Item {
     }
     onDateChanged: {
         // Given from outside while one types: shown in the place of what was typed.
-        if (field.sheet && field.typed && field.date !== field.read(field.raw))
+        if (field.sheet && field.typed && field.date !== field.read(field.raw) && field.date !== field.read(field.raw, true)) {
             field.typed = false
+            field.untold = false
+        }
         field.remask()
     }
     onYearlessChanged: field.remask()
@@ -222,7 +253,9 @@ Item {
                     field.raw = text.text
                     field.typed = true
                     field.date = field.read(field.raw)
-                    field.edited()
+                    field.untold = field.date === ""
+                    if (!field.untold)
+                        field.edited()
                     return
                 }
                 // Dashes alone are no date: the field was emptied, and is typed again from its first place.
@@ -235,7 +268,10 @@ Item {
             }
             // By Tab the whole date is selected, so that the first digit starts over: the
             // mask keeps every place and a cursor at its end would swallow what is typed.
+            onAccepted: field.finish()
             onActiveFocusChanged: {
+                if (!text.activeFocus)
+                    field.finish()
                 // Left: what its form holds is shown, also where what was typed is no day.
                 const shows = !text.activeFocus && (field.waiting || field.typed && !field.settled())
                 field.typed = false
@@ -394,6 +430,7 @@ Item {
                                 month: field.shownMonth
                                 onClicked: day => {
                                     field.typed = false
+                                    field.untold = false
                                     field.date = field.iso(day)
                                     field.edited()
                                     picker.close()

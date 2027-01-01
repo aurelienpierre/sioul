@@ -910,10 +910,8 @@ Item {
                                 pickLabel: page.sioul.text("things-" + end.modelData)
                                 given: [page.criteria[end.modelData]]
                                 onEdited: {
-                                    if (date.length === 10 && date.indexOf("_") < 0)
-                                        page.ask({ [end.modelData]: date })
-                                    else if (date.replace(/[-_ ]/g, "") === "")
-                                        page.ask({ [end.modelData]: "" })
+                                    if (settled())
+                                        page.ask({ [end.modelData]: /[0-9]/.test(date) ? date : "" })
                                 }
                             }
                         }

@@ -444,8 +444,12 @@ pub(crate) fn change_line(qt: &QtThread, shared: &Arc<Shared>, uri: &str, shown:
     let Some(root) = load_config().records_root() else { return tr().text("error-no-store", None) };
     let path = root.join(budget::LEDGER);
     let today = sioul_core::zone::now().date();
+    let day = match crate::health::day_typed(date, "budget-add-date", tr()) {
+        Ok(day) => day.unwrap_or(today),
+        Err(problem) => return problem,
+    };
     let result = match budget::SeenLine::from_page(uri, shown) {
-        Some((place, seen)) => budget::change_line(&path, place, &seen, label, amount, date.parse().unwrap_or(today), today),
+        Some((place, seen)) => budget::change_line(&path, place, &seen, label, amount, day, today),
         None => Ok(false),
     };
     crate::backend::show(qt, shared);

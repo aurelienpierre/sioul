@@ -880,7 +880,10 @@ ColumnLayout {
                         sioul: block.sioul
                         given: [lot.modelData.came_in]
                         pickLabel: block.sioul.text("supplies-item-in-label")
-                        onEdited: block.itemChange(lot.modelData.id, "in", date)
+                        onEdited: {
+                            if (settled())
+                                block.itemChange(lot.modelData.id, "in", date)
+                        }
                     }
                     Label {
                         text: block.sioul.text("supplies-item-expiry")
@@ -893,7 +896,10 @@ ColumnLayout {
                         sioul: block.sioul
                         given: [lot.modelData.expiry]
                         pickLabel: block.sioul.text("supplies-item-expiry")
-                        onEdited: block.itemChange(lot.modelData.id, "expiry", date)
+                        onEdited: {
+                            if (settled())
+                                block.itemChange(lot.modelData.id, "expiry", date)
+                        }
                     }
                     // Once opened, and how long it keeps then: a medicine's box has neither.
                     Label {
@@ -909,7 +915,10 @@ ColumnLayout {
                         sioul: block.sioul
                         given: [lot.modelData.opened || ""]
                         pickLabel: block.sioul.text("supplies-item-opened-label")
-                        onEdited: block.itemChange(lot.modelData.id, "opened", date)
+                        onEdited: {
+                            if (settled())
+                                block.itemChange(lot.modelData.id, "opened", date)
+                        }
                     }
                     Label {
                         visible: !block.health

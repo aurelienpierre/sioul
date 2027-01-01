@@ -256,16 +256,18 @@ Item {
                     compose(text, data.again ? i : 0, data.again ? data.typed.slice(0, i + 1) : data.typed[i])
                     compare(text.text, data.typed.slice(0, i + 1), "never rewritten while one types")
                 }
+                // A month on one digit may have another to come until the field is left.
+                compare(date.settled(), data.date === undefined)
+                root.forceActiveFocus()
                 compare(date.date, want)
                 verify(date.settled())
-                root.forceActiveFocus()
                 tryCompare(text, "text", want)
                 // Whole at once.
                 text.forceActiveFocus()
                 text.clear()
                 compose(text, 0, data.typed)
-                compare(date.date, want)
                 root.forceActiveFocus()
+                compare(date.date, want)
                 date.destroy()
             }
         }
@@ -287,6 +289,88 @@ Item {
             compare(date.date, "202810311", "no day at its start")
             root.forceActiveFocus()
             tryCompare(text, "text", "2026-11-05", 2000, "what its form holds")
+        }
+
+        // A phone's keyboard takes the date selected out before it writes the first digit over it: its
+        // form is told nothing until a day is there, and nothing at all when it is left half typed.
+        function test_a_date_typed_over_is_never_told_empty() {
+            const { date, text } = touchDate({ date: "2026-11-30" })
+            date.given = ["2026-11-30"]
+            const told = []
+            date.edited.connect(() => {
+                if (date.settled())
+                    told.push(date.date)
+            })
+            const over = digits => {
+                // Each of the two is an edit told by Qt itself.
+                text.remove(text.selectionStart, text.selectionEnd)
+                for (const digit of digits)
+                    text.insert(text.cursorPosition, digit)
+            }
+            over("202")
+            root.forceActiveFocus()
+            tryCompare(text, "text", "2026-11-30", 2000, "left half typed: the date held")
+            compare(told, [], "nothing told")
+            text.forceActiveFocus()
+            tryCompare(text, "selectedText", "2026-11-30")
+            over("20270115")
+            compare(told, ["2027-01-15"], "the day alone")
+            root.forceActiveFocus()
+            compare(told, ["2027-01-15"], "once")
+            // Emptied, and left so: told then.
+            date.given = ["2027-01-15"]
+            text.forceActiveFocus()
+            tryCompare(text, "selectedText", "2027-01-15")
+            over("")
+            compare(told.length, 1, "not yet")
+            root.forceActiveFocus()
+            compare(told, ["2027-01-15", ""], "the date taken out")
+        }
+
+        // What is read as the field is left: a month and a day on one digit each; eight digits day
+        // first. A month corrected in place is no other month on its way.
+        function test_a_phone_s_date_as_it_is_left_data() {
+            return [
+                { tag: "one digit each", typed: "2027-1-5", typing: "", left: "2027-01-05" },
+                { tag: "a day with a digit to come", typed: "2027-01-5", typing: "", left: "2026-11-05" },
+                { tag: "day first", typed: "31102026", typing: "2026-10-31", left: "2026-10-31" },
+                { tag: "day first, slashes", typed: "31/12/2026", typing: "2026-12-31", left: "2026-12-31" },
+                { tag: "a day that is none, never one of the year 229", typed: "2011-02-29", typing: "", left: "2026-11-05" },
+                { tag: "ten digits", typed: "2026101512", typing: "", left: "2026-11-05" }
+            ]
+        }
+        function test_a_phone_s_date_as_it_is_left(data) {
+            const { date, text } = touchDate({ date: "2026-11-05" })
+            date.given = ["2026-11-05"]
+            keyClick(Qt.Key_Backspace)
+            compose(text, 0, data.typed)
+            compare(date.settled() ? date.date : "", data.typing)
+            root.forceActiveFocus()
+            compare(date.date, data.left)
+            tryCompare(text, "text", data.left)
+        }
+        function test_a_digit_corrected_in_place_is_no_other_day() {
+            const { date, text } = touchDate({ date: "2011-04-03" })
+            const told = []
+            date.edited.connect(() => {
+                if (date.settled())
+                    told.push(date.date)
+            })
+            text.deselect()
+            text.cursorPosition = 9
+            compose(text, 1, "")
+            compose(text, 0, "1")
+            compare(date.date, "2011-04-13")
+            verify(told.every(day => day === "2011-04-13"), told.join(" "))
+        }
+        function test_a_month_corrected_in_place() {
+            const { date, text } = touchDate({ date: "2026-10-05" })
+            text.deselect()
+            text.cursorPosition = 7
+            compose(text, 1, "")
+            verify(!date.settled(), "2026-1-05 is not January yet")
+            compose(text, 0, "2")
+            compare(date.date, "2026-12-05")
         }
 
         // The same for a day without its year, and for a date emptied.

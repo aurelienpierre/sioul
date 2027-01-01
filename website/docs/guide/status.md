@@ -168,6 +168,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Undo of an agent's change to a draft letter** gives its PDF back too: it kept the agent's words ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **A file attached to a draft** is given to an AI agent by its name alone, never its place on your disk ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **A date typed on a phone** keeps every digit, with its dashes or without, and asks for the keys of a date; in **Supplies ▸ Inventory**, "31102028" is a day and "102028" a month. Tried with stand-ins only.
+- **A date of a medicine or a prescription that is no day** is refused when you save, and the form says which one; it used to be left out without a word. Tried with stand-ins only.
 - **New routine**, and **New ▸ A routine**, open a card for a routine of your own ([Tasks](tasks.md#routines)). Tried with stand-ins only.
 - **On a phone, the side menu closes** before the form that **New** opens. Tried with stand-ins only.
 - **Encrypted mail (OpenPGP)**: a hardening of its library and of how an encrypted block is found in a message. Your keys, and the messages you already have, open as before. Tried with stand-ins only.
