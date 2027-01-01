@@ -171,6 +171,7 @@ Popup {
                 objectName: "journeyLeave"
                 theme: editor.theme
                 sioul: editor.sioul
+                exact: true
                 Accessible.name: editor.sioul.text("journey-leave")
             }
             Label {
@@ -183,6 +184,7 @@ Popup {
                 objectName: "journeyArrive"
                 theme: editor.theme
                 sioul: editor.sioul
+                exact: true
                 Accessible.name: editor.sioul.text("journey-arrive")
             }
         }

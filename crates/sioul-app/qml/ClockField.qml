@@ -88,6 +88,9 @@ TextField {
 
     // What the text reads as, half typed or not ("14:30"); "" while it reads as no time.
     readonly property string clock: field.readClock(field.text)
+    // What is typed is taken as it is or refused, on a computer too: a form that closes on it (a dose
+    // taken, a journey) never shows what « 204 » or « 20 » would have been read as.
+    property bool exact: false
     // Its hour and minute, -1 while it reads as no time.
     readonly property int hour: field.clock === "" ? -1 : parseInt(field.clock.slice(0, 2), 10)
     readonly property int minute: field.clock === "" ? -1 : parseInt(field.clock.slice(3), 10)
@@ -113,10 +116,10 @@ TextField {
     // "14h30", "930" (three digits are H:MM), "14", "14:", "9:30". An input mask leaves
     // blanks and its colon in what was typed: "93:0" is 930 and "14:" is 14. One minute
     // digit after a separator of its own ("9:5") could mean :05 or :50 and reads as no time.
-    // On a touch screen, with no mask, what may be an hour on its way reads as no time either:
+    // On a touch screen, or where it must be `exact`, what may be an hour on its way reads as no time either:
     // "20", "20:", "20:4", and three digits that a fourth would make another hour ("143").
     function readClock(typed) {
-        if (field.sheet && !/^\s*(\d{1,2}[:hH.]\d\d|[3-9]\d\d|\d{4})\s*$/.test(String(typed)))
+        if ((field.sheet || field.exact) && !/^\s*(\d{1,2}[:hH.]\d\d|[3-9]\d\d|\d{4})\s*$/.test(String(typed)))
             return ""
         const kept = String(typed).replace(/[\s_]/g, "")
         let parts = /^(\d{1,2})(?:[:hH.](\d\d)?)?$/.exec(kept)
@@ -298,6 +301,9 @@ TextField {
             field.focus = false
         else
             field.forceActiveFocus()
+        // Half typed, the hour its form holds is back by now: that one is what Esc gives back.
+        field.putBack()
+        field.earlier = field.text
         field.panel.open()
     }
 

@@ -566,7 +566,8 @@ SafeDialog {
 
     function save() {
         // An hour that does not read, or half typed: refused here, before the guests are spoken of.
-        const unread = allDay.checked ? "" : startTime.refusal() || endTime.refusal()
+        const empty = [startTime, endTime].some(one => !/[0-9]/.test(one.text))
+        const unread = allDay.checked ? "" : startTime.refusal() || endTime.refusal() || (empty ? dialog.sioul.text("dose-time-wrong") : "")
         if (unread !== "") {
             dialog.problem = unread
             return

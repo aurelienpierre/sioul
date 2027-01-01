@@ -31,6 +31,9 @@ Popup {
     }
 
     function move() {
+        form.problem = from.refusal() || to.refusal()
+        if (form.problem !== "")
+            return
         const said = form.sioul.forYouDay(JSON.stringify({ key: form.key, date: form.date, action: "move", from: from.clock, to: to.clock }))
         form.problem = said
         if (said === "")
@@ -127,7 +130,8 @@ Popup {
             }
             Button {
                 objectName: "forYouMoveDo"
-                enabled: from.clock !== "" && to.clock !== ""
+                // Half typed, it says so rather than wait in silence.
+                enabled: /[0-9]/.test(from.text) && /[0-9]/.test(to.text)
                 text: form.sioul.text("need-move")
                 onClicked: form.move()
             }

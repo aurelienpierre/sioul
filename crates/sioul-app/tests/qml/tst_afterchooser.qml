@@ -94,6 +94,8 @@ Item {
             compare([at.getHours(), at.getMinutes()], [9, 30])
             verify(chooser.hourToday("16:00") > 0)
             compare(chooser.hourToday("25:00"), 0)
+            compare(chooser.hourToday("20:4"), 0, "half typed")
+            verify(chooser.hourToday("16h") > 0)
             compare(chooser.hourToday("soon"), 0)
             chooser.ask("zz-call")
             tryVerify(() => chooser.opened)
