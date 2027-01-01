@@ -28,7 +28,9 @@ SafeDialog {
 
     required property var sioul
     required property var theme
+    // The card's file, kept as it opens: it stays open when the card shows another thing.
     property string key: ""
+    readonly property bool keepsItsThing: true
     // The card's section as it was (`contact-hours`): its name, what it would send, to whom.
     property var shown: null
     // "ask", "asking", "answered", "picked".

@@ -555,6 +555,20 @@ Item {
             compare(mock.status, "no room")
             compare(mock.acts, [])
         }
+        // A save refused for good (a full folder): the note can be left all the same, by its button alone.
+        function test_a_note_that_cannot_be_saved_can_be_left() {
+            typing()
+            mock.saveProblem = "no room"
+            verify(!named(page, "noteStuck").visible)
+            page.back()
+            const leave = named(page, "noteLeaveUnsaved")
+            verify(leave.visible)
+            leave.clicked()
+            mock.saveProblem = ""
+            compare(page.path, "")
+            verify(!page.dirty && !page.editing)
+            compare(mock.acts, [])
+        }
         // Sent to the trash or removed with its folder: what was typed goes with it, for the Undo.
         function test_what_is_typed_goes_to_the_trash_with_its_note() {
             typing()

@@ -638,8 +638,11 @@ CardFrame {
     // the title or notes being written saved now.
     function goneAway() {
         if (panel.making) {
-            if (title.text.trim() !== "")
+            if (title.text.trim() !== "") {
+                // A place or another pop-up being typed in: given to the new task before it is made.
+                panel.endTyping()
                 panel.make()
+            }
             return
         }
         panel.commit()

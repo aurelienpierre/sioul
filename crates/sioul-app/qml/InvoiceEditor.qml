@@ -178,6 +178,13 @@ Item {
         editor.fields = fresh
     }
 
+    // The service's period, once both dates are days or none: the core takes one readable day
+    // alone for both ends, and a date half typed over is no day.
+    function sendPeriod(to): void {
+        if (serviceFrom.settled() && serviceTo.settled())
+            editor.send({ period_from: serviceFrom.date, period_to: to })
+    }
+
     // What was typed and not sent yet, sent with `change` (a choice, a line
     // added or taken out, the client): only what changed, lines by their
     // ids, the draft's revision as read. Returns whether it was kept.
@@ -685,7 +692,14 @@ Item {
                     sioul: editor.sioul
                     width: 170
                     given: [editor.view ? editor.view.period_from : ""]
-                    onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date < serviceFrom.date ? serviceFrom.date : serviceTo.date })
+                    // The other date as the typing began: a day passed through on the way ("08"
+                    // before "03") never moves it.
+                    property string other: ""
+                    onTypedChanged: serviceFrom.other = serviceTo.date
+                    onEdited: {
+                        const to = serviceFrom.typed ? serviceFrom.other : serviceTo.date
+                        editor.sendPeriod(to < serviceFrom.date ? serviceFrom.date : to)
+                    }
                 }
                 Label {
                     height: serviceFrom.height
@@ -696,11 +710,12 @@ Item {
                 DateField {
                     id: serviceTo
 
+                    objectName: "invoicePeriodTo"
                     theme: editor.theme
                     sioul: editor.sioul
                     width: 170
                     given: [editor.view ? editor.view.period_to : ""]
-                    onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date })
+                    onEdited: editor.sendPeriod(serviceTo.date)
                 }
             }
             Label {
