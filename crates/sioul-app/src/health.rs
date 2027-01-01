@@ -2242,7 +2242,7 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
 /// follows ends there. The record not written: the start goes back to where the take moved it,
 /// later, never sooner. Its interval changed (`step`: the one it had, the one it has, in seconds),
 /// its first time not typed: said to every device, for a dose marked there before the change was
-/// read (`DoseBacks::interval_changed`).
+/// read (`DoseBacks::interval_changed`); typed, that too (`DoseBacks::start_typed`).
 fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool, now: i64) {
     let (changed, records) = (backs().changed(id), records());
     let marked_at = |key: &str| records.marked_at(key);
@@ -2250,6 +2250,9 @@ fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step
     let said = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| {
         if old != new || typed {
             all.start_set(id, new);
+        }
+        if typed {
+            all.start_typed(id, new, now);
         }
         if !typed && step.0 != step.1 {
             all.interval_changed(id, step.0, now);

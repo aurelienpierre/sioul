@@ -1983,15 +1983,18 @@ impl HealthState {
     /// device that had not read the others reminded it by another schedule, and it may have been
     /// taken. The doses go on from it, and the next one comes a whole interval after it. Later than
     /// every take marked and than every dose said not taken, that is; none later than `now`, as a
-    /// clock far ahead would have it; and never against a first time typed.
+    /// clock far ahead would have it; none due before a first time was last typed
+    /// (`DoseBacks::typed_at`), which stands. Nor one whose next dose is past by more than the half
+    /// hour in which it is reminded: the marks lead then, and what comes is later still. And with no take marked nothing could
+    /// keep the move, for an older Sioul to follow it: the doses go on as the marks leave them.
     fn stands(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks, now: i64) -> (i64, Option<(String, [i64; 2])>) {
         let (start, held) = self.by_marks(id, step, from, backs);
         let due = |key: &String| key.rsplit_once('@').filter(|(medicine, _)| *medicine == id).and_then(|(_, due)| due.parse::<i64>().ok());
         let Some((key, at)) = self.taken.iter().filter(|(key, _)| due(key).is_some()).max_by_key(|(_, at)| **at) else { return (start, held) };
-        let after = self.not_taken.keys().filter_map(due).chain([*at, start]).max().unwrap_or(start);
+        let after = self.not_taken.keys().filter_map(due).chain([*at]).chain(backs.typed_at(id)).chain([start]).max().unwrap_or(start);
         let told = self.reminded.keys().chain(self.unshown.keys()).filter_map(due).filter(|due| *due > after && *due <= now && self.rang(id, *due)).max();
         match told {
-            Some(told) if step > 0 && (told - start) % step != 0 && self.moved.get(key) != Some(&[start, start]) && !self.typed(id, step, from, backs) => (told, Some((key.clone(), [start, told]))),
+            Some(told) if step > 0 && (told - start) % step != 0 && now <= told + step + REMIND_LATE && self.moved.get(key) != Some(&[start, start]) && !self.typed(id, step, from, backs) => (told, Some((key.clone(), [start, told]))),
             _ => (start, held),
         }
     }
@@ -2045,6 +2048,8 @@ impl HealthState {
             })
             .filter(|m| m.before != m.after)
             .collect();
+        // The moves that only a dose since said not taken held (`move_now`): each leads back to its dose.
+        let gone: Vec<(i64, i64)> = self.moved.iter().filter(|(key, [before, after])| mine(key) && before != after && self.taken.contains_key(*key)).filter_map(|(key, [_, then])| self.move_now(key, step, backs).filter(|[before, after]| before == after).map(|[before, _]| (*then, before))).collect();
         // What was taken back; a move written elsewhere meanwhile goes with its mark.
         let over = self.moved.iter().filter(|(key, _)| mine(key)).filter_map(|(key, [before, after])| self.taken_back_at(key, backs).filter(|_| !backs.says(key, *after)).map(|at| [*before, *after, at]));
         let restores: Vec<[i64; 3]> = backs.of(id).chain(over).filter(|[before, after, _]| before != after).collect();
@@ -2054,6 +2059,9 @@ impl HealthState {
         let next = |start: i64| -> Option<(i64, i64)> {
             if let Some(m) = moves.iter().find(|m| m.then == start && m.after != start) {
                 return Some((m.after, i64::MIN));
+            }
+            if let Some((_, before)) = gone.iter().find(|(then, before)| *then == start && *before != start) {
+                return Some((*before, i64::MIN));
             }
             // Moved from there since: the latest mark's.
             if let Some(m) = moves.iter().filter(|m| m.before == start).max_by_key(|m| (m.taken, m.after)) {
@@ -2130,6 +2138,9 @@ impl HealthState {
     /// - It ends after it, made under another interval, here or on a device that had not read the
     ///   change yet: the interval of now after that take, never before the change.
     ///
+    /// - It was there only for a dose reminded elsewhere, after a dose taken at its very time
+    ///   (`stands`), and that dose was said not taken since: it moves nothing any more.
+    ///
     /// What it was moved from is then the dose itself, as it is for a move made under another
     /// interval whose schedule of now, counted from there, does not hold it: taken back, the dose
     /// is open again and the next one a whole interval after it.
@@ -2140,6 +2151,9 @@ impl HealthState {
             return Some([before, after]);
         }
         let changed = backs.changed(id);
+        if changed.is_none() && (taken - due).abs() <= 60 && (after - taken - step).abs() > 60 && self.not_taken.contains_key(&format!("{id}@{after}")) {
+            return Some([before, before]);
+        }
         let due_then = after > *taken && changed.is_some_and(|at| after < at);
         // No whole number of hours after its mark: one of the two was written last by another device,
         // or the mark's time was corrected. Only the last take has its interval, never sooner; and
