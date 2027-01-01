@@ -871,7 +871,7 @@ ColumnLayout {
                                 given: [condition.modelData.value || ""]
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
-                                    if (date.length === 10)
+                                    if (date !== "" && settled())
                                         condition.setValue(date)
                                 }
                             }
@@ -890,7 +890,7 @@ ColumnLayout {
                                 given: [condition.modelData.until || ""]
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
-                                    if (date.length === 10)
+                                    if (date !== "" && settled())
                                         condition.setValue(filters.draft.conditions[condition.index].value, date)
                                 }
                             }

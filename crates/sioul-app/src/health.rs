@@ -1984,6 +1984,16 @@ fn take_problem(problem: &TakeProblem, name: Option<&str>, words: &Translator) -
     }
 }
 
+/// A day as a form's field gives it: none where nothing was typed. What was typed and is no day is
+/// refused, the field named in words (`field`, its label's key): never dropped in silence.
+fn day_typed(text: &str, field: &str, words: &Translator) -> Result<Option<Date>, String> {
+    let text = text.trim();
+    if !text.contains(|c: char| c.is_ascii_digit()) {
+        return Ok(None);
+    }
+    text.parse().map(Some).map_err(|_| said(words, "health-day-unreadable", &[("field", words.text(field, None)), ("day", text.to_string())]))
+}
+
 /// A medicine as a form's fields say it, under `id`: what is wrong, in words.
 fn medicine_said(id: &str, edit: MedicineEdit, now: &Zoned, words: &Translator) -> Result<Medicine, String> {
     // Its name, else its generic name: reminders always have one, and so does an older Sioul.
@@ -1991,21 +2001,20 @@ fn medicine_said(id: &str, edit: MedicineEdit, now: &Zoned, words: &Translator) 
     if name.is_empty() {
         return Err(words.text("health-no-name", None));
     }
-    let day = |text: &str| text.trim().parse::<Date>().ok();
     let mut medicine = Medicine {
         id: id.to_string(),
         name,
         generic: edit.generic.trim().to_string(),
         strength: edit.strength.trim().to_string(),
-        since: day(&edit.since),
+        since: day_typed(&edit.since, "health-field-since", words)?,
         dose: edit.dose.trim().to_string(),
         schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() },
         prescription: Some(edit.prescription).filter(|p| !p.is_empty()),
-        until: day(&edit.until),
+        until: day_typed(&edit.until, "health-field-until", words)?,
         paused: edit.paused,
     };
     match edit.every.as_str() {
-        "days" => medicine.schedule = Schedule::Days { days: edit.days.max(1), time: edit.time.trim().to_string(), from: day(&edit.from).unwrap_or(now.date()) },
+        "days" => medicine.schedule = Schedule::Days { days: edit.days.max(1), time: edit.time.trim().to_string(), from: day_typed(&edit.from, "health-field-from", words)?.unwrap_or(now.date()) },
         "hours" => {
             let from = edit.from.trim().parse::<jiff::civil::DateTime>().ok().and_then(|d| d.to_zoned(now.time_zone().clone()).ok()).map_or(now.timestamp().as_second(), |z| z.timestamp().as_second());
             medicine.schedule = Schedule::Hours { hours: edit.hours.max(1), from };
@@ -2499,9 +2508,9 @@ fn apply_prescription(health: &mut Health, id: &str, mut edit: PrescriptionEdit,
         id: id.clone(),
         title: edit.title.trim().to_string(),
         prescriber: edit.prescriber.trim().to_string(),
-        until: edit.until.trim().parse().ok(),
+        until: day_typed(&edit.until, "health-field-valid-until", words)?,
         refill_days: Some(edit.refill_days).filter(|d| *d > 0),
-        last_refill: edit.last_refill.trim().parse().ok(),
+        last_refill: day_typed(&edit.last_refill, "health-field-last-refill", words)?,
         note: edit.note.trim().to_string(),
         paper: match &edit.paper {
             Some(paper) => paper.trim().to_string(),
@@ -9297,6 +9306,41 @@ mod tests {
         assert_eq!(health.medicines.iter().find(|m| m.id == zinc).unwrap().takes(), [take("12:00", ""), take("18:00", "")]);
         let wrong: MedicineEdit = serde_json::from_value(serde_json::json!({ "name": "Zinc", "every": "day", "takes": [{ "time": "noon", "amount": "" }] })).unwrap();
         assert_eq!(apply_medicine(&mut health, &zinc, wrong, &HealthState::default(), &now, &english), Err("“noon” is not a time of day.".into()));
+    }
+
+    /// A day typed that is none is refused, its field named, and the day kept stays: a medicine whose
+    /// last day were dropped would be asked for ever.
+    #[test]
+    fn a_day_that_does_not_read_is_refused_and_the_day_kept_stays() {
+        let english = Translator::new("en");
+        let now: Zoned = "2026-10-08T10:00[Europe/Paris]".parse().unwrap();
+        let mut health = Health::default();
+        let form = |change: serde_json::Value| -> MedicineEdit {
+            let mut form = serde_json::json!({ "name": "Demo", "dose": "1 tablet", "every": "days", "days": 2, "time": "08:00", "from": "2026-10-08", "since": "", "until": "2027-01-10" });
+            for (key, value) in change.as_object().unwrap() {
+                form[key] = value.clone();
+            }
+            serde_json::from_value(form).unwrap()
+        };
+        let id = apply_medicine(&mut health, "", form(serde_json::json!({})), &HealthState::default(), &now, &english).unwrap();
+        let kept = health.clone();
+        for (field, label) in [("until", "Until"), ("since", "Taken since"), ("from", "From")] {
+            for day in ["2027-01-5", "31-12-2026", "2026101512", "2026-13-01"] {
+                let wrong = apply_medicine(&mut health, &id, form(serde_json::json!({ field: day })), &HealthState::default(), &now, &english);
+                assert_eq!(wrong, Err(format!("{label}: “{day}” is not a day.")));
+                assert_eq!(health, kept);
+            }
+        }
+        // Emptied, in the field's own mask too: none.
+        apply_medicine(&mut health, &id, form(serde_json::json!({ "until": "____-__-__" })), &HealthState::default(), &now, &english).unwrap();
+        assert_eq!(health.medicines[0].until, None);
+        // A prescription's two days.
+        let prescription = |until: &str, refill: &str| -> PrescriptionEdit { serde_json::from_value(serde_json::json!({ "title": "Demo", "until": until, "last_refill": refill, "medicines": [] })).unwrap() };
+        let id = apply_prescription(&mut health, "", prescription("2027-01-10", "2026-10-07"), &english).unwrap();
+        let kept = health.prescriptions.clone();
+        assert_eq!(apply_prescription(&mut health, &id, prescription("2027-01-5", "2026-10-07"), &english), Err("Valid until: “2027-01-5” is not a day.".into()));
+        assert_eq!(apply_prescription(&mut health, &id, prescription("2027-01-10", "2026-10-7"), &english), Err("Last fetched: “2026-10-7” is not a day.".into()));
+        assert_eq!(health.prescriptions, kept);
     }
 
     /// A medicine's form open while another device changes it: only what the form changed is

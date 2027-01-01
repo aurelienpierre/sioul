@@ -4588,7 +4588,7 @@ CardFrame {
                             pickLabel: panel.sioul.text("event-pick-day")
                             hourField: dueHour
                             onEdited: {
-                                if (date.length === 10 || date.replace(/[-_ ]/g, "") === "")
+                                if (settled())
                                     panel.change("due", panel.dueOf(date, dueHour.text))
                             }
                         }
@@ -4775,7 +4775,7 @@ CardFrame {
                         opacity: panel.keeps("start") ? 1 : 0.45
                         pickLabel: panel.sioul.text("event-pick-day")
                         onEdited: {
-                            if (date.length === 10 || date.replace(/[-_ ]/g, "") === "")
+                            if (settled())
                                 panel.change("start", date.replace(/[-_ ]/g, "") === "" ? "" : date)
                         }
                     }
@@ -5152,7 +5152,7 @@ CardFrame {
                 // The lengths offered: the usual ones, and the block's own.
                 property var shown: doAtForm.lengths
                 property string problem: ""
-                readonly property bool ready: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(timeField.text) && dayField.date.length === 10
+                readonly property bool ready: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(timeField.text) && dayField.date !== "" && dayField.settled()
 
                 function pad(n) {
                     return n < 10 ? "0" + n : String(n)

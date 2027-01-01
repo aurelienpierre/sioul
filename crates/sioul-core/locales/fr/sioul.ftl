@@ -4413,6 +4413,7 @@ health-valid-until = valable jusqu’au { $day }
 health-until = jusqu’au { $day }
 health-covers = pour { $names }
 health-no-name = Un nom est nécessaire.
+health-day-unreadable = { $field } : « { $day } » n’est pas un jour.
 health-field-brand = Nom commercial, ou votre mot
 health-field-brand-hint = Comme sur la boîte, ou comme vous l’appelez
 health-field-generic = DCI (dénomination commune internationale)

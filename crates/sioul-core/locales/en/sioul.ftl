@@ -4385,6 +4385,7 @@ health-valid-until = valid until { $day }
 health-until = until { $day }
 health-covers = for { $names }
 health-no-name = A name is needed.
+health-day-unreadable = { $field }: “{ $day }” is not a day.
 health-field-brand = Brand name, or your word
 health-field-brand-hint = As the box says, or as you call it
 health-field-generic = Generic name (INN)
