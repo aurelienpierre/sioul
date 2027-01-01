@@ -354,7 +354,7 @@ sioul-core/src/addressbooks.rs	mark_groups_told	1	crate::filelock::replace(&path
 
 # sioul-core/src/clients.rs: client profiles, in the notes folder beside the projects: no item.
 sioul-core/src/clients.rs	save	1	crate::files::write_whole(file, &temporary, doc.to_string())
-sioul-core/src/clients.rs	remove	1	crate::files::write_whole(file, &temporary, doc.to_string())
+sioul-core/src/clients.rs	remove	1	crate::files::write_whole(file, &temporary, crate::files::list_text(doc.to_string()))
 sioul-core/src/clients.rs	change	1	crate::files::write_whole(file, &temporary, doc.to_string())
 
 # sioul-core/src/wiring/preview_request.rs: the app's private-preview request queue (state): only the requested rule, no preview result or calendar item.
@@ -424,7 +424,7 @@ sioul-core/src/background.rs	change_in	1	crate::files::write_whole(&path, &path.
 sioul-core/src/bank.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
 # sioul-core/src/budget.rs: budgets, ledgers and presets (money files): no item.
-sioul-core/src/budget.rs	write_ledger	1	crate::files::write_whole(path, &temporary, doc.to_string())
+sioul-core/src/budget.rs	write_ledger	1	crate::files::write_whole(path, &temporary, crate::files::list_text(doc.to_string()))
 sioul-core/src/budget.rs	record_line_once	1	crate::files::write_whole(path, &temporary, doc.to_string())
 sioul-core/src/budget.rs	record_preset	1	crate::files::write_whole(path, &temporary, doc.to_string())
 sioul-core/src/budget.rs	change_linked	1	crate::files::write_whole(path, &temporary, changed)
@@ -791,7 +791,7 @@ sioul-core/src/porch.rs	rewrite	1	crate::files::write(&temporary, kept.join("\n"
 sioul-core/src/porch.rs	append	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/projects.rs: projects' files and their renames: no item.
-sioul-core/src/projects.rs	write_doc	1	crate::files::write_whole(file, &temporary, doc.to_string())
+sioul-core/src/projects.rs	write_doc	1	crate::files::write_whole(file, &temporary, crate::files::list_text(doc.to_string()))
 sioul-core/src/projects.rs	rename_file	1	crate::files::write(new.with_extension("toml.new"), &renamed)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(new.with_extension("toml.new"), &new)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
@@ -872,7 +872,6 @@ sioul-core/src/state.rs	save	1	crate::filelock::save_state_merged_by(path, &self
 sioul-core/src/state.rs	save	1	crate::filelock::save_merged(path, &self.read, self)
 
 # sioul-core/src/stopped.rs: what was stopped (state): no item.
-sioul-core/src/stopped.rs	keep	1	crate::files::remove_file(path)
 sioul-core/src/stopped.rs	keep	1	crate::filelock::replace(path, toml::to_string(&stopped).map_err(|e| e.to_string())?.as_bytes())
 
 # sioul-core/src/texts.rs: the texts' logs: no item.
@@ -1559,8 +1558,6 @@ sioul-core/src/agendaview.rs	owner_given_in	1	crate::filelock::replace(path, wri
 # sioul-core/src/days.rs: a day's page (Markdown in the notes) and the copy it joined: no item.
 sioul-core/src/days.rs	write_join	1	crate::files::write(&path, page)
 sioul-core/src/days.rs	write_join	1	crate::files::remove_file(copy)
-# sioul-core/src/meeting_lines.rs: the record of a meeting's own lines kept apart (TOML, under its lock), put back by Undo: no item; the meeting itself is never written.
-sioul-core/src/meeting_lines.rs	put_back	1	crate::files::remove_file(path)
 # sioul-core/src/pairs.rs: the lists of preparations already swept, a TOML record in the state folder: no item.
 sioul-core/src/pairs.rs	note_swept	1	crate::files::write(path, &text)
 # sioul-core/src/routines.rs: the sequences' marks (converted or kept), written next to the TOML file under its lock: no item.
@@ -1572,7 +1569,7 @@ sioul-core/src/readings.rs	write_year	1	crate::files::write_whole(path, &tempora
 # sioul-core/src/readings.rs: the last corrected waking this device read (readings.corrected, beside the readings' folder, its own, never shared): no item.
 sioul-core/src/readings.rs	note_corrected	1	crate::filelock::replace(&corrected_path(dir), format!("{} {}\n", known.0, known.1).as_bytes())
 # sioul-core/src/supplies.rs: the supplies' own TOML lists (a supply taken out and put back by Undo, a count taken back): no item.
-sioul-core/src/supplies.rs	take_supply	1	write_whole(&file, &doc.to_string())
+sioul-core/src/supplies.rs	take_supply	1	write_whole(&file, &crate::files::list_text(doc.to_string()))
 sioul-core/src/supplies.rs	put_supply_back	1	write_whole(&file, &written)
 sioul-core/src/supplies.rs	unrecord	1	write_whole(&file, &doc.to_string())
 # sioul-core/src/tasks.rs: the routines' repair cutoff (`RepairCutoff`, TOML in the state folder): no item.

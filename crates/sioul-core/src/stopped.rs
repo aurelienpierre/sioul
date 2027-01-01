@@ -33,18 +33,16 @@ impl Stopped {
         crate::files::read_to_string(path).ok().and_then(|t| toml::from_str::<Stopped>(&t).ok()).filter(|s| !s.text.trim().is_empty())
     }
 
-    /// A line left (an empty one takes it away: done).
+    /// A line left (an empty one takes it away: done). Taken away, the file stays and says so: a
+    /// file gone reads in the sharing as one not read, and the line would stay on the other devices.
     pub fn keep(path: &Path, text: &str, task: &str, at: i64) -> Result<(), String> {
         let stopped = Stopped { text: text.trim().to_string(), at, task: task.to_string() };
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+        if stopped.text.is_empty() && Stopped::load(path).is_none() {
+            return Ok(());
+        }
         if let Some(parent) = path.parent() {
             crate::files::create_dir_all(parent).map_err(fail)?;
-        }
-        if stopped.text.is_empty() {
-            return match crate::files::remove_file(path) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(e)),
-                _ => Ok(()),
-            };
         }
         // Written beside, then renamed: the sharing never reads it empty (it reads without the lock).
         crate::filelock::with_lock(path, || crate::filelock::replace(path, toml::to_string(&stopped).map_err(|e| e.to_string())?.as_bytes()).map_err(fail))
@@ -65,6 +63,7 @@ mod tests {
         assert_eq!(Stopped::load(&path), Some(Stopped { text: "the second paragraph, after the quote".into(), at: 100, task: "t1".into() }));
         Stopped::keep(&path, "", "", 200).unwrap();
         assert_eq!(Stopped::load(&path), None, "done: taken away");
+        assert!(path.exists(), "said so by a file there, which the sharing carries");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

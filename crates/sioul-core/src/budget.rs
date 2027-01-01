@@ -1250,7 +1250,7 @@ fn text_or_none(path: &Path) -> Result<String, String> {
 fn write_ledger(path: &Path, doc: &DocumentMut) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     let temporary = path.with_extension("toml.new");
-    crate::files::write_whole(path, &temporary, doc.to_string()).map_err(fail)?;
+    crate::files::write_whole(path, &temporary, crate::files::list_text(doc.to_string())).map_err(fail)?;
     // Every view of money reads it again (Budgets, a person's page, the dates asked).
     crate::changes::said(crate::changes::Kind::Money);
     Ok(())

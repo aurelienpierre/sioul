@@ -4694,7 +4694,8 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
     let path = target.as_deref().unwrap_or(path);
     let old = crate::files::read_to_string(path).ok();
     let before: Option<DocumentMut> = old.as_deref().and_then(|old| old.parse().ok());
-    let text = keep_comments_on_top(before.as_ref(), doc);
+    // Never blank once its last setting is taken out: as Sioul's own lists.
+    let text = crate::files::list_text(keep_comments_on_top(before.as_ref(), doc));
     // What Sioul could read before, it reads after: a value of the wrong kind
     // (a number with decimals where a whole one goes) is refused, never written.
     if let Err(e) = toml::from_str::<Config>(&text)
@@ -5275,6 +5276,31 @@ mod tests {
         let ended: DocumentMut = "[a]\nx = 1\n# end\n".parse().unwrap();
         assert_eq!(keep_comments_on_top(Some(&ended), &ended), ended.to_string());
         assert_eq!(keep_comments_on_top(None, &doc), doc.to_string(), "no file before");
+    }
+
+    /// The last setting taken out leaves a file of no setting that is not
+    /// blank: the sharing takes a blank one for settings lost, and brings
+    /// the setting back. A comment of the person's alone is enough.
+    #[test]
+    fn the_last_setting_taken_out_never_leaves_a_blank_file() {
+        let dir = std::env::temp_dir().join(format!("sioul-last-setting-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("config.toml");
+        for (held, kept) in [("history_weeks = 4\n", None), ("# mine\nhistory_weeks = 4\n# end\n", Some("# end"))] {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&path, held).unwrap();
+            let mut doc = read_document(&path).unwrap();
+            doc.remove("history_weeks");
+            write_document(&path, &doc).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.starts_with('#') && kept.is_none_or(|kept| text.contains(kept)), "{text:?}");
+            assert!(read_document(&path).unwrap().as_table().is_empty());
+            // A setting said again: one comment at most beside it.
+            set_history(&path, 6).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains("history_weeks = 6") && text.matches('#').count() == 1, "{text:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

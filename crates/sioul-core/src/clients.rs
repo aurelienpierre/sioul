@@ -505,7 +505,7 @@ pub fn remove(file: &Path, id: &str) -> Result<bool, String> {
         let Some(at) = list.iter().position(|t| t.get("id").and_then(Item::as_str) == Some(id)) else { return Ok(false) };
         list.remove(at);
         let temporary = file.with_extension("toml.new");
-        crate::files::write_whole(file, &temporary, doc.to_string()).map_err(|e| fail(e.to_string()))?;
+        crate::files::write_whole(file, &temporary, crate::files::list_text(doc.to_string())).map_err(|e| fail(e.to_string()))?;
         crate::changes::said(crate::changes::Kind::Invoices);
         Ok(true)
     })

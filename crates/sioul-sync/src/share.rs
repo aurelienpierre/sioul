@@ -3848,20 +3848,79 @@ fn flatten(path: Vec<String>, value: &toml::Value, rules: &Rules, out: &mut Vec<
 
 // ---------------------------------------------------------------- writing entries
 
+/// What an exchange's look read of the entries that come for a file: what the
+/// file holds otherwise when they are written was said here meanwhile, and is
+/// never written over.
+#[derive(Default)]
+struct AtTheLook<'a> {
+    /// Each entry's value then, by hash; none for one that was not there.
+    held: BTreeMap<&'a str, Option<&'a str>>,
+    /// The file is written again from every device's records (`rebuild`): any
+    /// other value than the look's stays, and one that does not read holds nothing.
+    rebuilt: bool,
+    /// A file carried whole whose current copy did not open: written since, it
+    /// waits; else what comes is written over it.
+    behind: bool,
+}
+
+/// What `write_entries` did.
+struct Wrote {
+    /// What the file holds, entry by entry, by hash.
+    hashes: BTreeMap<String, String>,
+    /// The entries left as they are: changed here since the look (`AtTheLook`).
+    /// What came for them waits, and the next look sends what was said here.
+    left: BTreeSet<String>,
+}
+
+/// The entries of `changes` whose value in the file is no longer the look's.
+/// One that holds already what comes is not among them.
+fn said_since(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], look: &AtTheLook) -> BTreeSet<String> {
+    let all = || changes.iter().map(|(entry, _)| (*entry).to_string()).collect();
+    let read = match crate::files::read_current(path) {
+        Ok(_) if look.behind => return all(),
+        Ok(bytes) => entries_of(store, &bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Vec::new()),
+        Err(_) if look.behind => return BTreeSet::new(),
+        Err(_) => None,
+    };
+    let read = match read {
+        Some(read) => read,
+        None if look.rebuilt => Vec::new(),
+        // Read at the look, and no longer: what comes waits.
+        None => return all(),
+    };
+    let wanted: BTreeSet<&str> = changes.iter().map(|(entry, _)| *entry).collect();
+    let now: BTreeMap<String, String> = read.into_iter().filter(|(entry, _)| wanted.contains(entry.as_str())).map(|(entry, value)| (entry, hash(&value))).collect();
+    let moved = |entry: &str| now.get(entry).map(String::as_str) != look.held.get(entry).copied().flatten();
+    changes.iter().filter(|(entry, value)| moved(entry) && (look.rebuilt || now.get(*entry) != value.map(hash).as_ref())).map(|(entry, _)| (*entry).to_string()).collect()
+}
+
 /// Writes entries into one file: each `(entry, value)`, `None` taking it out;
 /// under the file's lock, as the window writes some of these files too
 /// (the doses' record: `sioul_core::filelock`). Before the file changes, or
 /// goes, `keep` keeps it as it was (`history`), then `landed` notes what each
 /// entry holds once written (by hash, `journal`): either failing, nothing is
 /// written. Lines that come for a sealed log that only grows are added at its
-/// end instead (`lines_appended`).
-fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], released: bool, keep: impl FnOnce() -> Result<(), String>, landed: impl FnOnce(&BTreeMap<String, String>) -> Result<(), String>) -> Result<BTreeMap<String, String>, String> {
+/// end instead (`lines_appended`). An entry changed here since the exchange's
+/// look (`look`; none: not asked) is left as it is, under the same lock; a
+/// file whose writers take no lock (a contact, an event) is asked once more
+/// just before it is replaced.
+fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], look: Option<&AtTheLook>, released: bool, keep: impl FnOnce() -> Result<(), String>, landed: impl FnOnce(&Wrote) -> Result<(), String>) -> Result<Wrote, String> {
     // Each step said in the log once it lasts (`sioul_core::stages`): which
     // of them turned for minutes on a phone on 15 December 2026 was not known.
     let waiting = sioul_core::stages::enter("share: waiting for the file's lock");
     sioul_core::filelock::with_lock(path, || {
         drop(waiting);
         let mut _step = sioul_core::stages::enter("share: entries placed in the file");
+        // Its size and its time alone: nothing read or copied below moves them.
+        let standing = || crate::files::metadata(path).ok().map(|meta| (meta.len(), modified_ns(&meta)));
+        let asked = look.map(|_| standing());
+        let left = look.map(|look| said_since(store, path, changes, look)).unwrap_or_default();
+        let coming: Vec<(&str, Option<&str>)> = changes.iter().filter(|(entry, _)| !left.contains(*entry)).copied().collect();
+        if coming.is_empty() && !left.is_empty() {
+            return Ok(Wrote { hashes: BTreeMap::new(), left });
+        }
+        let changes = coming.as_slice();
         if let Some(added) = lines_to_append(store, path, changes)? {
             return lines_appended(path, added, landed);
         }
@@ -3872,8 +3931,10 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
         _step = sioul_core::stages::enter("share: the file as it was read");
         // An earlier version in its place is not it: the same content is written over the damaged copy.
         let old = crate::files::read_current(path).ok();
+        let wrote = Wrote { hashes: written, left };
+        let written = &wrote.hashes;
         if old == new {
-            return Ok(written);
+            return Ok(wrote);
         }
         // The health file as it would be once written: one that would not read
         // as medicines, would go, or would lose every medicine at once (two or
@@ -3895,15 +3956,19 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
         // came): nothing written. Written empty, with its witness, it would
         // read as lost and be repaired again and again.
         if old.is_none() && of_the_doses(store) && written.is_empty() {
-            return Ok(written);
+            return Ok(wrote);
         }
         if old.is_some() {
             _step = sioul_core::stages::enter("share: the file kept among its versions");
             keep()?;
         }
         _step = sioul_core::stages::enter("share: the file noted in the journal");
-        landed(&written)?;
+        landed(&wrote)?;
         _step = sioul_core::stages::enter("share: the file written");
+        if asked.is_some_and(|asked| asked != standing()) {
+            // Noted in the journal, never written: a note that no file matches says nothing.
+            return Ok(Wrote { hashes: BTreeMap::new(), left: wrote.left.into_iter().chain(changes.iter().map(|(entry, _)| (*entry).to_string())).collect() });
+        }
         match new {
             // The doses' records as the window writes them (`write_witnessed`):
             // their bytes on the disk before they take the name, and their
@@ -3925,7 +3990,7 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
                 _ => {}
             },
         }
-        Ok(written)
+        Ok(wrote)
     })
 }
 
@@ -3974,9 +4039,10 @@ fn lines_to_append<'a>(store: &Store, path: &Path, changes: &[(&'a str, Option<&
 /// then, entry by entry, by hash, as `write_entries` says it: from the lines
 /// known and those added, the log never read again for it. A log that only
 /// grew has nothing to put back: no copy of it is kept before (`history`).
-fn lines_appended(path: &Path, added: Added<'_>, landed: impl FnOnce(&BTreeMap<String, String>) -> Result<(), String>) -> Result<BTreeMap<String, String>, String> {
+fn lines_appended(path: &Path, added: Added<'_>, landed: impl FnOnce(&Wrote) -> Result<(), String>) -> Result<Wrote, String> {
     let h = hash("");
-    let written: BTreeMap<String, String> = added.known.iter().map(String::as_str).chain(added.lines.iter().copied()).map(|line| (line.to_string(), h.clone())).collect();
+    let hashes: BTreeMap<String, String> = added.known.iter().map(String::as_str).chain(added.lines.iter().copied()).map(|line| (line.to_string(), h.clone())).collect();
+    let written = Wrote { hashes, left: BTreeSet::new() };
     if added.lines.is_empty() {
         return Ok(written);
     }
@@ -4015,7 +4081,10 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
             // A file here under another name than its record's (the projects'
             // file renamed): a list new to it takes its other name.
             let renamed = path.file_name() != Path::new(&store.name).file_name();
-            Ok(Some(toml_write(&text, rules, changes, renamed)?.into_bytes()))
+            let written = toml_write(&text, rules, changes, renamed)?;
+            // One of Sioul's own lists whose last entry is taken out is an empty list, never a blank file (`lists_lost`).
+            let emptied = is_list(&store.name) && !text.trim().is_empty();
+            Ok(Some(if emptied { crate::files::list_text(written) } else { written }.into_bytes()))
         }
     }
 }
@@ -10037,11 +10106,24 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
 
     // A file sealed apart found empty that was not at the last look (an
     // editor writing it in place, a crash): held as it was, a while.
+    // One of Sioul's own lists there (`is_list`), of blanks alone too: held
+    // until it is written again, or forgotten here to be rebuilt (`lists_lost`).
     let mut held_empty: BTreeSet<String> = BTreeSet::new();
-    let emptied_now: Vec<String> = found.files.iter().filter(|(file, stat)| file.starts_with(FILES) && stat.size == 0 && memory.files.get(*file).is_some_and(|before| before.size > 0)).map(|(file, _)| file.clone()).collect();
+    let emptied_now: Vec<String> = found
+        .files
+        .iter()
+        .filter(|(file, stat)| {
+            let blanked = || {
+                let key = format!("{file}#");
+                is_list(file) && found.hashes.get(&key) != memory.entries.get(&key).map(|known| &known.h) && locate(stores, file).is_some_and(|(_, path)| blank(&path))
+            };
+            file.starts_with(FILES) && memory.files.get(*file).is_some_and(|before| before.size > 0) && (!is_list(file) || known_here(&memory, file)) && (stat.size == 0 || blanked())
+        })
+        .map(|(file, _)| file.clone())
+        .collect();
     for file in emptied_now {
         let since = *memory.emptied.entry(file.clone()).or_insert(now_ms);
-        if now_ms - since < EMPTIED_WAIT {
+        if now_ms - since < EMPTIED_WAIT || is_list(&file) {
             found.hashes.remove(&format!("{file}#"));
             found.unknown.insert(file.clone());
             if let Some(before) = memory.files.get(&file) {
@@ -10292,10 +10374,13 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         let held: BTreeSet<String> = memory.entries.iter().filter(|(_, k)| !k.h.is_empty()).map(|(key, _)| file_of(key).to_string()).filter(|file| settings(file).is_some()).collect();
         let mut waiting: BTreeSet<String> = BTreeSet::new();
         for file in held {
-            let nothing = settings(&file).is_some_and(|s| crate::files::metadata(&s.path).map_or(true, |m| m.len() == 0));
-            if !nothing || found.hashes.keys().any(|k| file_of(k) == file) {
+            // One of Sioul's own lists of blanks alone too, and however long it stays so: an
+            // empty one says so (`files::list_text`), and a blank one is written again (`lists_lost`).
+            let list = is_list(&file);
+            let nothing = of_file(&found.hashes, &file).next().is_none() && settings(&file).is_some_and(|s| crate::files::metadata(&s.path).map_or(true, |m| m.len() == 0) || (list && blank(&s.path)));
+            if !nothing {
                 memory.emptied.remove(&file);
-            } else if now_ms - *memory.emptied.entry(file.clone()).or_insert(now_ms) < EMPTIED_WAIT {
+            } else if now_ms - *memory.emptied.entry(file.clone()).or_insert(now_ms) < EMPTIED_WAIT || list {
                 outcome.problems.push(format!("share-emptied:{file}"));
                 waiting.insert(file);
             }
@@ -10971,6 +11056,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let mut order: Vec<&String> = by_file.keys().collect();
     order.sort_by_key(|file| !(file.starts_with(FILES) && by_file[*file].first().is_some_and(|(_, value)| value.is_none())));
     let mut written_keys: BTreeSet<String> = BTreeSet::new();
+    // Those left as they are here, changed since the look (`AtTheLook`).
+    let mut left_keys: BTreeSet<String> = BTreeSet::new();
     // What was written, by key: what the next look compares with, whatever happens to the file after.
     let mut written_hashes: BTreeMap<String, String> = BTreeMap::new();
     // Files written: as they are now (a note, a paper: read next time only if it changes), or to read again.
@@ -11334,23 +11421,21 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                 continue;
             }
         }
-        // A file written again from every device's records (`rebuild`): an entry changed in it
-        // since this exchange's look (a press written meanwhile over a days' file set aside) is
-        // never written over with an older record; it waits, and the next look sends the press
-        // at a fresh clock (review 95 D-1). Not the doses' records, whose sync stays as it is.
-        let changed_since: BTreeSet<&str> = if rebuilt(file) && !of_the_doses(store) && matches!(store.shape, Shape::Toml(_)) {
-            let now: BTreeMap<String, String> = crate::files::read(&path).ok().and_then(|bytes| entries_of(store, &bytes)).unwrap_or_default().into_iter().map(|(entry, value)| (entry, hash(&value))).collect();
-            entries.iter().filter(|(entry, _)| now.get(*entry) != found.hashes.get(&format!("{file}#{entry}"))).map(|(entry, _)| *entry).collect()
-        } else {
-            BTreeSet::new()
-        };
-        if !changed_since.is_empty() {
-            entries.retain(|(entry, _)| !changed_since.contains(*entry));
-            if entries.is_empty() {
-                continue;
-            }
-        }
-        let held_here = |key: &str| held_there.contains(entry_of(key)) || held_lists.contains(entry_of(key)) || held_days.contains(entry_of(key)) || changed_since.contains(entry_of(key));
+        // What the look read of these entries: one changed here since is never written over with
+        // another device's word, said before it; that word waits, and the next look sends what was
+        // said here, at a later clock. From what the look read of the file itself, never from what
+        // is held for it in `found.hashes` (the medicines'), but for a file written again from
+        // every device's records, whose entries were forgotten there. Not the doses' records, whose
+        // sync stays as it is, nor the logs, which only grow; a file unknown then keeps its own way.
+        let toml = matches!(store.shape, Shape::Toml(_));
+        let of_hashes = (rebuilt(file) && toml) || matches!(store.shape, Shape::Lines);
+        let behind = matches!(store.shape, Shape::Whole) && found.behind.contains(file);
+        let look = (!of_the_doses(store) && !store.appended && ((rebuilt(file) && toml) || behind || !found.is_unknown(file))).then(|| {
+            let read: BTreeMap<&str, &str> = found.files.get(file).filter(|_| !of_hashes).map(|stat| stat.entries.iter().map(|(entry, h)| (entry.as_str(), h.as_str())).collect()).unwrap_or_default();
+            let held = entries.iter().map(|(entry, _)| (*entry, if of_hashes { found.hashes.get(&format!("{file}#{entry}")).map(String::as_str) } else { read.get(entry).copied() })).collect();
+            AtTheLook { held, rebuilt: rebuilt(file) && toml, behind }
+        });
+        let held_here = |key: &str| held_there.contains(entry_of(key)) || held_lists.contains(entry_of(key)) || held_days.contains(entry_of(key));
         // The file as it was, kept to be put back; never a log of calls, which
         // has nothing to put back and leaves every device after its month.
         let keep = || {
@@ -11365,31 +11450,37 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         // not written, and what came waits for the next exchange. Marked done
         // once written.
         let mut noted: Vec<Landed> = Vec::new();
-        let landed = |hashes: &BTreeMap<String, String>| {
+        let landed = |wrote: &Wrote| {
             noted = changes
                 .iter()
-                .filter(|(key, _)| !held_here(key))
-                .filter_map(|(key, _)| winners.get(key).map(|(_, c, w)| Landed::new(key, *c, w, hashes.get(entry_of(key)).cloned().unwrap_or_default())))
+                .filter(|(key, _)| !held_here(key) && !wrote.left.contains(entry_of(key)))
+                .filter_map(|(key, _)| winners.get(key).map(|(_, c, w)| Landed::new(key, *c, w, wrote.hashes.get(entry_of(key)).cloned().unwrap_or_default())))
                 .collect();
             journal.note(noted.clone())
         };
-        let wrote = write_entries(store, &path, &entries, memory.medicines_released.contains(file), keep, landed);
-        if wrote.is_ok() {
-            journal.done(&noted);
-            wrote_one = true;
-        }
+        let wrote = write_entries(store, &path, &entries, look.as_ref(), memory.medicines_released.contains(file), keep, landed);
         match wrote {
-            Ok(hashes) => {
-                outcome.written.insert(store.name.clone());
-                outcome.paths.insert(path.clone());
-                for (key, _) in changes.iter().filter(|(key, _)| !held_here(key)) {
+            Ok(Wrote { hashes, left }) => {
+                let placed = |key: &str| !held_here(key) && !left.contains(entry_of(key));
+                if changes.iter().any(|(key, _)| placed(key)) {
+                    journal.done(&noted);
+                    wrote_one = true;
+                    outcome.written.insert(store.name.clone());
+                    outcome.paths.insert(path.clone());
+                }
+                if !left.is_empty() {
+                    *outcome.waits.entry("changed".into()).or_default() += left.len();
+                    left_keys.extend(left.iter().map(|entry| format!("{file}#{entry}")));
+                }
+                for (key, _) in changes.iter().filter(|(key, _)| placed(key)) {
                     outcome.received += 1;
                     written_keys.insert(key.clone());
                     written_hashes.insert(key.clone(), hashes.get(entry_of(key)).cloned().unwrap_or_default());
                 }
+                // Read again at the next look, written or not: what was said here meanwhile is found there.
                 written_files.insert(file.clone(), None);
                 if !store.appended && path.present() {
-                    let entries = changes.iter().filter(|(key, _)| !held_here(key)).map(|(key, _)| entry_of(key).to_string()).collect();
+                    let entries = changes.iter().filter(|(key, _)| placed(key)).map(|(key, _)| entry_of(key).to_string()).collect();
                     rewritten_now.insert(file.clone(), Rewritten { look: clock, at: clock_ms(), entries });
                 }
             }
@@ -11448,7 +11539,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // sent again from here, under that id, and the name a device holding none
     // of it would give taken out, so that every device, one joining later
     // too, holds it once.
-    for (name, fallback) in again.into_iter().filter(|(name, _)| written_keys.contains(name)) {
+    // One changed here since the look goes as it is here now, under that id too.
+    for (name, fallback) in again.into_iter().filter(|(name, _)| written_keys.contains(name) || left_keys.contains(name)) {
         let value = value_of(stores, &name);
         let clock = memory.tick(now_ms);
         memory.entries.insert(name.clone(), Known { c: clock, w: sharing.computer.to_string(), h: value.as_deref().map(hash).unwrap_or_default(), b: String::new(), r: Vec::new() });
@@ -13109,7 +13201,7 @@ pub fn put_back(memory: &Path, vault: Option<(&Path, &[u8; 32])>, stores: &[Stor
             return Ok(());
         }
         // A put back is a change made here, found at the next look: nothing to note.
-        let written = write_entries(store, &path, &back, false, || crate::history::keep(&root, part, file, &path, now_ms), |_| Ok(())).map(|_| ());
+        let written = write_entries(store, &path, &back, None, false, || crate::history::keep(&root, part, file, &path, now_ms), |_| Ok(())).map(|_| ());
         // The lock let go: the versions too many taken out (`history::keep` takes nothing out under it).
         drop(_running);
         crate::history::tidy_file(&root, part, file, now_ms);

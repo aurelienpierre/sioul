@@ -740,7 +740,7 @@ fn write_doc(file: &Path, doc: &DocumentMut) -> Result<(), String> {
     let temporary = file.with_extension("toml.new");
     let mut doc = doc.clone();
     kinds_migrated(&mut doc);
-    crate::files::write_whole(file, &temporary, doc.to_string()).map_err(fail)?;
+    crate::files::write_whole(file, &temporary, crate::files::list_text(doc.to_string())).map_err(fail)?;
     crate::changes::said(crate::changes::Kind::Projects);
     Ok(())
 }

@@ -960,7 +960,7 @@ pub fn take_supply(root: &Path, id: &str) -> Result<String, Refused> {
         let at = list.iter().position(|t| t.get("id").and_then(Node::as_str) == Some(id)).ok_or_else(|| Refused::new("supplies-gone", id))?;
         let table = list.get(at).cloned().ok_or_else(|| Refused::new("supplies-gone", id))?;
         list.remove(at);
-        write_whole(&file, &doc.to_string()).map_err(|e| Refused::new("supplies-unreadable", e))?;
+        write_whole(&file, &crate::files::list_text(doc.to_string())).map_err(|e| Refused::new("supplies-unreadable", e))?;
         crate::changes::said(crate::changes::Kind::Supplies);
         let mut kept = DocumentMut::new();
         let mut one = ArrayOfTables::new();

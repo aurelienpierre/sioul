@@ -574,6 +574,25 @@ fn last_words<'a>(made: &'a [Made], exchanges: &Exchanges, (kind, n): Entry) -> 
     (told[1], told[0], untold)
 }
 
+/// The exchange that told a word, or would have: the first of its device that read the file after it.
+fn told_at(exchanges: &Exchanges, one: &Made) -> usize {
+    exchanges.iter().filter(|(at, desk, reads)| *at > one.step && *desk == one.desk && (!one.desk || reads[one.entry.0])).map(|(at, ..)| *at).next().unwrap_or(usize::MAX)
+}
+
+/// Whether the device that said `then` had read `first`, the other's word, when it said it.
+fn had_read(exchanges: &Exchanges, first: &Made, then: &Made) -> bool {
+    exchanges.iter().filter(|(at, desk, _)| *at > first.step && *desk == first.desk).any(|(at, ..)| exchanges.iter().any(|(got, desk, reads)| got > at && *got < then.step && *desk == then.desk && (!then.desk || reads[then.entry.0])))
+}
+
+/// The later of each device's last word; both when which one is later is not known.
+fn latest<'a>(exchanges: &Exchanges, here: Option<&'a Made>, there: Option<&'a Made>) -> Vec<&'a Made> {
+    match (here, there) {
+        (Some(here), Some(there)) if had_read(exchanges, here, there) || there.step > told_at(exchanges, here) => vec![there],
+        (Some(here), Some(there)) if had_read(exchanges, there, here) || here.step > told_at(exchanges, there) => vec![here],
+        (here, there) => here.into_iter().chain(there).collect(),
+    }
+}
+
 /// One generated sequence, every kind of file at once: changes, take-outs and
 /// exchanges on two devices, a change made between an exchange's look and its
 /// writes, the desk's copies damaged, mended by the check or by an edit over
@@ -594,9 +613,6 @@ fn last_words<'a>(made: &'a [Made], exchanges: &Exchanges, (kind, n): Entry) -> 
 /// one the phone had made without reading it; an entry changed over an earlier version, then put as that version had
 /// it before any exchange read the file, counts as not changed (the file holds
 /// what was read: what was lost comes back).
-///
-/// What an exchange writes over a change made to the same entry since its look
-/// is lost on a healthy profile too: that change is not asked for.
 fn sequence(seed: u64, steps: usize, damage: bool) {
     let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA5A5);
     let mut pair = Pair::new(&format!("mended-{seed}-{damage}"), true);
@@ -667,11 +683,20 @@ fn sequence(seed: u64, steps: usize, damage: bool) {
                 made.push(Made { step, entry: (kind, n), value, desk, lost: undone, over, hit: false, again });
             }
             9..=11 => {
-                // Changed between this exchange's look and its writes, one time in three.
-                let pressed = (dice.of(3) == 0).then(|| {
+                // Changed between this exchange's look and its writes, one time in three; on a
+                // healthy profile, the very entry the phone said something of last.
+                let theirs = made.iter().rfind(|one| !one.desk).map(|one| one.entry).filter(|_| !damage);
+                let kind = theirs.map_or(kind, |(kind, _)| kind);
+                let pressed = (theirs.is_some() || dice.of(3) == 0).then(|| {
                     let mut now = held(kind, &read(&pair.desk, KINDS[kind]));
                     number += 1;
                     let (n, value) = another(&mut dice, kind, &now, number);
+                    // That entry, whichever was drawn.
+                    let (n, value) = match theirs {
+                        Some((_, n)) if kind == 0 => (n, now[n].is_none().then_some(0)),
+                        Some((_, theirs)) => (theirs, value),
+                        None => (n, value),
+                    };
                     now[n] = value;
                     let (path, text) = (pair.desk.path(KINDS[kind]), worded(kind, now));
                     let written = text.clone();
@@ -703,8 +728,9 @@ fn sequence(seed: u64, steps: usize, damage: bool) {
                     last[kind] = (after == text).then_some(made.len());
                     let again = out_already(&made, (kind, n), value);
                     // A bookmark changed before what the version lacked was written here: over that version too.
-                    made.push(Made { step: step + 1, entry: (kind, n), value, desk: true, lost: undone || held(kind, &after)[n] != value, over: over || (kind == 4 && looked_for), hit: false, again });
+                    made.push(Made { step: step + 1, entry: (kind, n), value, desk: true, lost: undone, over: over || (kind == 4 && looked_for), hit: false, again });
                     said.push(format!("{step}: while it ran, desk sets {}/{n} to {value:?}", KINDS[kind]));
+                    assert_eq!(held(kind, &after)[n], value, "{}/{n}: written over by the exchange\nseed {seed}, damage {damage}:\n{}", KINDS[kind], said.join("\n"));
                 }
                 // A file carried whole takes what came over its damaged copy.
                 behind[3] &= files::read_current(&pair.desk.path(ADDRESSES)).is_err();
@@ -766,23 +792,16 @@ fn sequence(seed: u64, steps: usize, damage: bool) {
         let (desk, phone) = (held(kind, &read(&pair.desk, file)), held(kind, &read(&pair.phone, file)));
         for n in 0..if kind < 3 { 3 } else { 1 } {
             let words = || made.iter().filter(|one| one.entry == (kind, n) && !one.lost);
-            // The exchange that told a word, or would have: the first of its device that read the file after it.
-            let told = |one: &Made| exchanges.iter().filter(|(at, desk, reads)| *at > one.step && *desk == one.desk && (!one.desk || reads[kind])).map(|(at, ..)| *at).next().unwrap_or(usize::MAX);
-            // Whether one device had read the other's word when it said its own.
-            let seen = |first: &Made, then: &Made| exchanges.iter().filter(|(at, desk, _)| *at > first.step && *desk == first.desk).any(|(at, ..)| exchanges.iter().any(|(got, desk, reads)| got > at && *got < then.step && *desk == then.desk && (!then.desk || reads[kind])));
+            let told = |one: &Made| told_at(&exchanges, one);
             let (here, there, untold) = last_words(&made, &exchanges, (kind, n));
-            let last: Vec<&Made> = match (here, there) {
-                (Some(here), Some(there)) if seen(here, there) || there.step > told(here) => vec![there],
-                (Some(here), Some(there)) if seen(there, here) || here.step > told(there) => vec![here],
-                (here, there) => here.into_iter().chain(there).collect(),
-            };
+            let last = latest(&exchanges, here, there);
             // Nobody's word is left: never there.
             let mut allowed: Vec<Option<u32>> = if last.is_empty() { vec![None] } else { last.iter().map(|one| one.value).collect() };
             if kind == 4 {
                 // Of two last words, one is kept beside the other, whichever holds the name.
                 let all: Vec<Option<u32>> = pages(&pair.desk).iter().chain(&pages(&pair.phone)).map(|text| held(4, text)[0]).collect();
                 let apart: Vec<&Made> = match (here, there) {
-                    (Some(here), Some(there)) if !seen(here, there) && !seen(there, here) => [here, there].into_iter().filter(|one| !one.hit || allowed == [one.value]).collect(),
+                    (Some(here), Some(there)) if !had_read(&exchanges, here, there) && !had_read(&exchanges, there, here) => [here, there].into_iter().filter(|one| !one.hit || allowed == [one.value]).collect(),
                     _ => last.clone(),
                 };
                 assert!(apart.iter().all(|one| all.contains(&one.value)), "{file}: {:?} not all in {all:?}\n{}", apart.iter().map(|one| one.value).collect::<Vec<_>>(), story());
@@ -805,7 +824,440 @@ fn generated_sequences_with_damage_lose_nothing() {
 
 #[test]
 fn the_same_sequences_on_a_healthy_profile_hold_the_same() {
-    for seed in seeds(1..=12, 2, &[]) {
+    for seed in seeds(1..=12, 2, &[3]) {
         sequence(seed, 40, false);
     }
+}
+
+/// Something done on `device` between the next exchange's look and its writes.
+fn while_it_runs(press: impl FnOnce() + 'static) {
+    super::super::tests::PRESS_BEFORE_WRITES.with(|hook| *hook.borrow_mut() = Some(Box::new(press)));
+}
+
+/// An entry changed or taken out here after an exchange looked at its file and
+/// before it writes there what the other device said of that entry: what is
+/// said here, last, stays in the file, and goes to both devices. What the
+/// other device said of another entry of the file is written at once.
+#[test]
+fn what_is_said_here_between_the_look_and_the_write_is_never_written_over() {
+    let card = |name: &str| format!("FN:{name}\n");
+    // The file; what both hold, what the phone says (none: the file removed), what is said here meanwhile; what both hold then, and do not.
+    let (first, phone) = (medicine("iron", "one") + &medicine("zinc", "one"), medicine("iron", "phone") + &medicine("zinc", "one"));
+    let cases: Vec<(&str, String, Option<String>, Option<String>, &[&str], &[&str])> = vec![
+        (SETTINGS, "[planning]\nwindow_days = 5\n".into(), Some("[planning]\nwindow_days = 6\nmorning = 61\n".into()), Some("[planning]\nwindow_days = 7\n".into()), &["window_days = 7", "morning = 61"], &[]),
+        (SETTINGS, "[planning]\nwindow_days = 5\nevening = 81\n".into(), Some("[planning]\nevening = 81\n".into()), Some("[planning]\nwindow_days = 7\nevening = 81\n".into()), &["window_days = 7", "evening = 81"], &[]),
+        (SETTINGS, "[planning]\nwindow_days = 5\nevening = 81\n".into(), Some("[planning]\nwindow_days = 6\nevening = 81\n".into()), Some("[planning]\nevening = 81\n".into()), &["evening = 81"], &["window_days"]),
+        (MEDICINES, first.clone(), Some(phone), Some(medicine("iron", "here") + &medicine("zinc", "one")), &["\"here\"", "zinc"], &["\"phone\""]),
+        (ADDRESSES, card("First"), Some(card("Phone")), Some(card("Here")), &["Here"], &[]),
+        (ADDRESSES, card("First"), None, Some(card("Here")), &["Here"], &[]),
+        (ADDRESSES, card("First"), Some(card("Phone")), None, &[], &[]),
+    ];
+    for sealed in [false, true] {
+        for (n, (file, both, phone, here, held, not)) in cases.iter().enumerate() {
+            let what = format!("{file}, case {n}, sealed {sealed}");
+            let pair = Pair::new(&format!("between-{n}-{sealed}"), sealed);
+            let say = |device: &Computer, text: &Option<String>| match text {
+                Some(text) => put(device, file, text),
+                None => files::remove_file(device.path(file)).unwrap(),
+            };
+            put(&pair.desk, file, both);
+            pair.settle();
+            say(&pair.phone, phone);
+            pair.exchange(&pair.phone);
+            let (path, text) = (pair.desk.path(file), here.clone());
+            while_it_runs(move || match text {
+                Some(text) => files::write(&path, text).unwrap(),
+                None => files::remove_file(&path).unwrap(),
+            });
+            let desk = pair.exchange(&pair.desk);
+            assert_eq!(desk.pending, 1, "{what}: it waits: {desk:?}");
+            pair.settle();
+            if here.is_none() {
+                assert!([&pair.desk, &pair.phone].iter().all(|device| !files::metadata(device.path(file)).is_ok()), "{what}: taken out on both");
+                continue;
+            }
+            both_hold(&pair, file, held, not, &what);
+        }
+    }
+}
+
+/// The same of a list of lines: a line taken out here while another device's
+/// older word on it comes, and one added here while its older take-out comes.
+#[test]
+fn a_line_taken_out_or_added_between_the_look_and_the_write_stays_so() {
+    for added in [false, true] {
+        let pair = Pair::new(&format!("between-lines-{added}"), true);
+        let (with, without) = ("a@example.org\nb@example.org\n", "a@example.org\n");
+        let (here, there) = if added { (with, without) } else { (without, with) };
+        put(&pair.desk, BLOCKED, there);
+        pair.settle();
+        // Said otherwise there, then as it was: a later word, the same value.
+        for text in [here, there] {
+            put(&pair.phone, BLOCKED, text);
+            pair.exchange(&pair.phone);
+        }
+        let path = pair.desk.path(BLOCKED);
+        while_it_runs(move || files::write(&path, here).unwrap());
+        pair.exchange(&pair.desk);
+        assert_eq!(read(&pair.desk, BLOCKED), here, "added {added}");
+        pair.settle();
+        assert_eq!((read(&pair.desk, BLOCKED).as_str(), read(&pair.phone, BLOCKED).as_str()), (here, here), "added {added}");
+    }
+}
+
+/// The same value said here and there: written once, nothing left waiting nor sent again.
+#[test]
+fn the_same_word_said_here_between_the_look_and_the_write_is_settled_at_once() {
+    let pair = Pair::new("between-same", true);
+    put(&pair.desk, SETTINGS, "[planning]\nwindow_days = 5\n");
+    pair.settle();
+    let same = "[planning]\nwindow_days = 6\n";
+    put(&pair.phone, SETTINGS, same);
+    pair.exchange(&pair.phone);
+    let path = pair.desk.path(SETTINGS);
+    while_it_runs(move || files::write(&path, same).unwrap());
+    let desk = pair.exchange(&pair.desk);
+    assert_eq!((desk.pending, desk.sent), (0, 0), "{desk:?}");
+    assert_eq!(pair.exchange(&pair.desk).sent, 0);
+    both_hold(&pair, SETTINGS, &["window_days = 6"], &[], "the same");
+}
+
+/// One of Sioul's own lists, changed by the functions that the window and agents use.
+struct List {
+    /// Its file below the data folder's `records/`.
+    file: &'static str,
+    /// Its entries' table, and the field each one's words are in.
+    table: &'static str,
+    words: &'static str,
+    /// An entry made or changed: the folder, its id, its words.
+    set: fn(&Path, &str, &str),
+    remove: fn(&Path, &str),
+}
+
+const LISTS_HERE: [List; 6] = [
+    List {
+        file: "sioul-clients.toml",
+        table: "client",
+        words: "name",
+        set: |root, id, words| {
+            let profile: sioul_core::clients::Profile = toml::from_str(&format!("id = \"{id}\"\nname = \"{words}\"\n")).unwrap();
+            sioul_core::clients::save(&root.join("sioul-clients.toml"), &profile).unwrap();
+        },
+        remove: |root, id| assert!(sioul_core::clients::remove(&root.join("sioul-clients.toml"), id).unwrap()),
+    },
+    List {
+        file: "sioul-projects.toml",
+        table: "project",
+        words: "title",
+        set: |root, id, words| {
+            let edit = sioul_core::projects::ProjectEdit { title: words.into(), ..Default::default() };
+            sioul_core::projects::save_project(&sioul_core::projects::file_in(root), id, &edit).unwrap();
+        },
+        remove: |root, id| sioul_core::projects::remove_project(&sioul_core::projects::file_in(root), id).unwrap(),
+    },
+    List {
+        file: "sioul-budgets.toml",
+        table: "budget",
+        words: "title",
+        set: |root, id, words| {
+            let edit = sioul_core::budget::BudgetEdit { title: words.into(), ..Default::default() };
+            sioul_core::budget::save_budget(&root.join("sioul-budgets.toml"), id, &edit).unwrap();
+        },
+        remove: |root, id| sioul_core::budget::remove_budget(&root.join("sioul-budgets.toml"), id).unwrap(),
+    },
+    List {
+        file: "sioul-supplies.toml",
+        table: "supply",
+        words: "name",
+        set: |root, id, words| {
+            let change = sioul_core::supplies::Change { name: Some(words.into()), ..Default::default() };
+            let there = sioul_core::supplies::List::load(root).is_ok_and(|list| list.get(id).is_some());
+            if there { sioul_core::supplies::change(root, id, &change).unwrap() } else { sioul_core::supplies::add_as(root, id, &change, &[]).unwrap() };
+        },
+        remove: |root, id| drop(sioul_core::supplies::take_supply(root, id).unwrap()),
+    },
+    List {
+        file: "sioul-contracts.toml",
+        table: "contract",
+        words: "title",
+        set: |root, id, words| {
+            let contract = sioul_core::contracts::Contract { id: id.into(), title: words.into(), ..Default::default() };
+            sioul_core::contracts::Contracts::change(root, |all| all.put(contract)).unwrap();
+        },
+        remove: |root, id| assert!(sioul_core::contracts::Contracts::change(root, |all| all.remove(id)).unwrap()),
+    },
+    List {
+        file: "sioul-papers.toml",
+        table: "paper",
+        words: "title",
+        set: |root, id, words| {
+            let mut papers = sioul_core::papers::Wallet::load(root).unwrap();
+            papers.put(sioul_core::papers::Paper { id: id.into(), title: words.into(), ..Default::default() });
+            papers.save().unwrap();
+        },
+        remove: |root, id| {
+            let mut papers = sioul_core::papers::Wallet::load(root).unwrap();
+            assert!(papers.remove(id));
+            papers.save().unwrap();
+        },
+    },
+];
+
+impl List {
+    /// Its file's last change put ten seconds back: no longer one being written (`LIST_SETTLES`).
+    fn settled(&self, root: &Path) {
+        let back = std::time::SystemTime::now() - std::time::Duration::from_secs(10);
+        std::fs::File::options().write(true).open(root.join(self.file)).unwrap().set_modified(back).unwrap();
+    }
+
+    /// Each entry's words, by its id.
+    fn held(&self, device: &Computer) -> BTreeMap<String, String> {
+        let text = files::read_to_string(device.path("data/records").join(self.file)).unwrap_or_default();
+        let doc: toml::Table = text.parse().unwrap();
+        doc.get(self.table).and_then(toml::Value::as_array).into_iter().flatten().map(|entry| (entry["id"].as_str().unwrap().to_string(), entry[self.words].as_str().unwrap().to_string())).collect()
+    }
+}
+
+/// An exchange of a device whose lists are in its data folder, every list's store shared.
+fn exchange_lists(pair: &Pair, device: &Computer) -> Outcome {
+    lists_exchanged(pair, device).unwrap()
+}
+
+fn lists_exchanged(pair: &Pair, device: &Computer) -> Result<Outcome, String> {
+    let config = Config { storage: sioul_core::storage::Storage { moved: 1_700_000_000, ..Default::default() }, ..Config::default() };
+    let stores = stores_of(&config, &device.roots, &|_| true);
+    exchange(&Sharing { folder: &pair.folder, computer: &device.id, key: &pair.key, memory: &device.memory, files: true, hurry: None }, &stores, pair.now.get())
+}
+
+/// Two devices in clear whose lists are in their data folder.
+fn lists_pair(name: &str) -> Pair {
+    let pair = Pair::new(name, false);
+    for device in [&pair.desk, &pair.phone] {
+        crate::devices::change(&crate::devices::own_path(&device.roots.state), Some((&pair.folder, &pair.key)), |entry| {
+            (entry.movements, entry.clients, entry.supplies, entry.persons) = (MOVEMENTS_SHARED, CLIENTS_SHARED, SUPPLIES_SHARED, PERSONS_SHARED);
+            (entry.storage, entry.format) = (crate::devices::STORAGE_KNOWS, FORMAT);
+        })
+        .unwrap();
+        files::create_dir_all(device.path("data/records")).unwrap();
+    }
+    pair
+}
+
+/// The last entry of each list removed on one device, in a file made there or
+/// by the sharing: gone on both for good, never taken for a list lost, and an
+/// entry made afterwards is held by both.
+#[test]
+fn the_last_entry_of_a_list_removed_is_gone_everywhere() {
+    for made_here in [true, false] {
+        let pair = lists_pair(&format!("lists-emptied-{made_here}"));
+        let turns = |n: usize| {
+            for _ in 0..n {
+                for device in [&pair.desk, &pair.phone] {
+                    pair.now.set(pair.now.get() + MINUTE);
+                    let out = exchange_lists(&pair, device);
+                    assert!(!out.problems.iter().any(|p| p.starts_with("share-list-back") || p.starts_with("share-emptied")), "{:?}", out.problems);
+                }
+            }
+        };
+        let (maker, remover) = if made_here { (&pair.desk, &pair.desk) } else { (&pair.phone, &pair.desk) };
+        let (made, root) = (maker.path("data/records"), remover.path("data/records"));
+        for again in ["one", "two"] {
+            for list in &LISTS_HERE {
+                (list.set)(&made, "only", again);
+                list.settled(&made);
+            }
+            turns(2);
+            for list in &LISTS_HERE {
+                assert_eq!((list.held(&pair.desk).len(), list.held(&pair.phone).len()), (1, 1), "{} {again}: on both first", list.file);
+                (list.remove)(&root, "only");
+                list.settled(&root);
+            }
+            turns(10);
+            for list in &LISTS_HERE {
+                assert!(list.held(&pair.desk).is_empty() && list.held(&pair.phone).is_empty(), "{} {again}, made here {made_here}: the desk {:?}, the phone {:?}", list.file, list.held(&pair.desk), list.held(&pair.phone));
+            }
+        }
+    }
+}
+
+/// A generated sequence on Sioul's own lists, two entries each, so that each
+/// list is often emptied: entries made, changed and removed on two devices by
+/// Sioul's own functions, some of them between an exchange's look and its
+/// writes. At the end both hold the same, each entry as it was last left.
+fn lists_sequence(seed: u64, steps: usize) {
+    let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5A5A);
+    let pair = lists_pair(&format!("lists-{seed}"));
+    // Both have joined: what a device joining holds otherwise gives way to the records, by rule.
+    for device in [&pair.desk, &pair.phone] {
+        exchange_lists(&pair, device);
+    }
+    let mut made: Vec<Made> = Vec::new();
+    let mut said: Vec<String> = Vec::new();
+    let mut exchanges: Vec<(usize, bool, [bool; 5])> = Vec::new();
+    let most = (seed % 5) as usize;
+    for step in (2..2 * steps + 2).step_by(2) {
+        let desk = dice.of(2) == 0;
+        let device = if desk { &pair.desk } else { &pair.phone };
+        let run = dice.of(2) == 0;
+        // A change, made alone or while an exchange of its device runs.
+        let change = (!run || dice.of(3) == 0).then(|| {
+            let kind = if dice.of(3) > 0 { most } else { dice.of(5) };
+            let n = dice.of(2);
+            let there = LISTS_HERE[kind].held(device).contains_key(["a", "b"][n]);
+            (kind, n, (!there || dice.of(2) == 0).then_some(step as u32))
+        });
+        let root = device.path("data/records");
+        let apply = move |(kind, n, value): (usize, usize, Option<u32>)| {
+            let (list, id) = (&LISTS_HERE[kind], ["a", "b"][n]);
+            match value {
+                Some(value) => (list.set)(&root, id, &value.to_string()),
+                None => (list.remove)(&root, id),
+            }
+            list.settled(&root);
+        };
+        let who = if desk { "desk" } else { "phone" };
+        let mut done = change;
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        if run {
+            if let Some(change) = change {
+                while_it_runs(move || apply(change));
+            }
+            pair.now.set(clock_ms() - MINUTE);
+            let out = exchange_lists(&pair, device);
+            exchanges.push((step, desk, [true; 5]));
+            said.push(format!("{step}: {who} exchanges: sent {}, received {}, {:?}", out.sent, out.received, out.problems));
+            if super::super::tests::PRESS_BEFORE_WRITES.with(|hook| hook.borrow_mut().take()).is_some() {
+                done = None;
+            }
+        } else if let Some(change) = change {
+            apply(change);
+        }
+        if let Some((kind, n, value)) = done {
+            let again = out_already(&made, (kind, n), value);
+            made.push(Made { step: step + usize::from(run), entry: (kind, n), value, desk, lost: false, over: false, hit: false, again });
+            said.push(format!("{step}: {who} sets {}/{n} to {value:?}{}", LISTS_HERE[kind].file, if run { ", while it ran" } else { "" }));
+            assert_eq!(LISTS_HERE[kind].held(device).get(["a", "b"][n]).cloned(), value.map(|v| v.to_string()), "written over\nseed {seed}:\n{}", said.join("\n"));
+        }
+    }
+    for round in 0..4 {
+        for desk in [true, false] {
+            std::thread::sleep(std::time::Duration::from_millis(3));
+            pair.now.set(clock_ms() - MINUTE);
+            let out = exchange_lists(&pair, if desk { &pair.desk } else { &pair.phone });
+            exchanges.push((2 * steps + 4 + 2 * round + usize::from(!desk), desk, [true; 5]));
+            said.push(format!("end: {} sent {}, received {}, {:?}", if desk { "desk" } else { "phone" }, out.sent, out.received, out.problems));
+            assert!(round < 3 || (out.sent, out.received, out.pending) == (0, 0, 0), "never at rest\nseed {seed}:\n{}", said.join("\n"));
+        }
+    }
+    for (kind, list) in LISTS_HERE.iter().enumerate().take(5) {
+        let (desk, phone) = (list.held(&pair.desk), list.held(&pair.phone));
+        assert_eq!(desk, phone, "{}\nseed {seed}:\n{}", list.file, said.join("\n"));
+        for (n, id) in ["a", "b"].into_iter().enumerate() {
+            let (here, there, _) = last_words(&made, &exchanges, (kind, n));
+            let last = latest(&exchanges, here, there);
+            let allowed: Vec<Option<String>> = if last.is_empty() { vec![None] } else { last.iter().map(|one| one.value.map(|v| v.to_string())).collect() };
+            assert!(allowed.contains(&desk.get(id).cloned()), "{}/{id}: {:?}, not one of {allowed:?}\nseed {seed}:\n{}", list.file, desk.get(id), said.join("\n"));
+        }
+    }
+}
+
+#[test]
+fn generated_sequences_that_empty_lists_lose_nothing() {
+    for seed in seeds(1..=60, 6, &[]) {
+        lists_sequence(seed, 40);
+    }
+}
+
+/// An emptied list received by an exchange that ends before its memory is
+/// saved: still an empty list at the next, never one lost, on both devices.
+#[test]
+fn an_emptied_list_received_by_an_exchange_cut_short_stays_empty() {
+    let pair = lists_pair("lists-emptied-cut");
+    let (desk, phone) = (pair.desk.path("data/records"), pair.phone.path("data/records"));
+    let exchange_both = || {
+        for device in [&pair.desk, &pair.phone] {
+            pair.now.set(pair.now.get() + MINUTE);
+            exchange_lists(&pair, device);
+        }
+    };
+    for list in &LISTS_HERE {
+        (list.set)(&desk, "only", "one");
+        list.settled(&desk);
+    }
+    exchange_both();
+    exchange_both();
+    for list in &LISTS_HERE {
+        (list.remove)(&desk, "only");
+        list.settled(&desk);
+    }
+    pair.now.set(pair.now.get() + MINUTE);
+    exchange_lists(&pair, &pair.desk);
+    ENDS_BEFORE_SAVE.with(|ends| ends.set(true));
+    let ended = lists_exchanged(&pair, &pair.phone);
+    ENDS_BEFORE_SAVE.with(|ends| ends.set(false));
+    assert!(ended.is_err(), "ended before its memory was saved");
+    for list in &LISTS_HERE {
+        assert!(list.held(&pair.phone).is_empty() && !files::read_to_string(phone.join(list.file)).unwrap().trim().is_empty(), "{}: emptied, never blank", list.file);
+        list.settled(&phone);
+    }
+    pair.now.set(pair.now.get() + MINUTE);
+    let back = exchange_lists(&pair, &pair.phone);
+    assert!(!back.problems.iter().any(|p| p.starts_with("share-list-back")) && back.sent == 0, "{back:?}");
+    exchange_both();
+    exchange_both();
+    for list in &LISTS_HERE {
+        assert!(list.held(&pair.desk).is_empty() && list.held(&pair.phone).is_empty(), "{}", list.file);
+    }
+}
+
+/// A writer that takes no lock (a contact's, an event's) writes while the file
+/// is kept among its versions, after it was compared: what it wrote stays.
+#[test]
+fn a_file_written_while_it_is_kept_is_never_replaced() {
+    let pair = Pair::new("between-kept", true);
+    put(&pair.desk, ADDRESSES, "FN:First\n");
+    let (_, stores) = desk_here(&pair);
+    let (store, path) = locate(&stores, ADDRESSES).unwrap();
+    let first = entries_of(store, b"FN:First\n").unwrap().remove(0).1;
+    let h = hash(&first);
+    let look = AtTheLook { held: [("", Some(h.as_str()))].into(), ..AtTheLook::default() };
+    let theirs = entries_of(store, b"FN:Phone\n").unwrap().remove(0).1;
+    let writes = || {
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        files::write(&path, "FN:Here\n").map_err(|e| e.to_string())
+    };
+    for value in [Some(theirs.as_str()), None] {
+        put(&pair.desk, ADDRESSES, "FN:First\n");
+        let wrote = write_entries(store, &path, &[("", value)], Some(&look), false, writes, |_| Ok(())).unwrap();
+        assert_eq!((wrote.left.len(), read(&pair.desk, ADDRESSES).as_str()), (1, "FN:Here\n"));
+    }
+    // Nothing written meanwhile: what came takes its place.
+    put(&pair.desk, ADDRESSES, "FN:First\n");
+    let wrote = write_entries(store, &path, &[("", Some(theirs.as_str()))], Some(&look), false, || Ok(()), |_| Ok(())).unwrap();
+    assert_eq!((wrote.left.len(), read(&pair.desk, ADDRESSES).as_str()), (0, "FN:Phone\n"));
+}
+
+/// The line left at a stop marked done, and a meeting's own lines taken back:
+/// gone on the other device too, though nothing else is left in their files.
+#[test]
+fn a_line_left_done_and_a_take_undone_reach_the_other_device() {
+    use sioul_core::stopped::Stopped;
+    let pair = Pair::new("emptied-others", true);
+    let lines = pair.desk.path(MEETING_LINES);
+    let stopped = pair.desk.path("state/stopped.toml");
+    files::create_dir_all(lines.parent().unwrap()).unwrap();
+    for device in [&pair.desk, &pair.phone] {
+        crate::devices::change(&crate::devices::own_path(&device.roots.state), Some((&pair.folder, &pair.key)), |entry| entry.meeting_lines = MEETING_LINES_SHARED).unwrap();
+    }
+    Stopped::keep(&stopped, "the second paragraph", "t1", NOW / 1000).unwrap();
+    sioul_core::meeting_lines::add(&lines, "m-1", &[(String::new(), "X-SIOUL-TAKEN-BY;CN=Sam:mailto:sam@example.org".into())]).unwrap();
+    pair.settle();
+    let there = || (Stopped::load(&pair.phone.path("state/stopped.toml")), files::read_to_string(pair.phone.path(MEETING_LINES)).unwrap_or_default());
+    assert!(there().0.is_some() && there().1.contains("sam@example.org"), "{:?}", there());
+    Stopped::keep(&stopped, "", "", NOW / 1000 + 60).unwrap();
+    let after = files::read_to_string(&lines).unwrap();
+    assert!(sioul_core::meeting_lines::put_back(&lines, None, Some(&after)).unwrap());
+    pair.settle();
+    assert!(there().0.is_none() && !there().1.contains("sam@example.org"), "{:?}", there());
+    assert_eq!(Stopped::load(&stopped), None);
 }

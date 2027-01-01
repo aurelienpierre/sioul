@@ -1354,6 +1354,14 @@ pub fn read_list_in(path: &Path, root: &Path) -> io::Result<Option<String>> {
     }
 }
 
+/// What one of Sioul's lists is written as: `text`, or one comment line once
+/// its last entry is taken out. Never no bytes nor blanks alone, which read as
+/// a list lost (sioul-sync's `share::lists_lost`) and come back whole from the
+/// other devices.
+pub fn list_text(text: String) -> String {
+    if text.trim().is_empty() { "# One of Sioul's own lists (docs/database.md).\n".into() } else { text }
+}
+
 /// The folder and its parents, as `std::fs::create_dir_all`: in a store, remembered by this process until a file lives there.
 pub fn create_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     again(path.as_ref(), |routed| match routed {

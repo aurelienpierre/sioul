@@ -35,21 +35,19 @@ pub struct Stopped {
 
 - **`Stopped::default_path()`** is `stopped.toml` in Sioul's state folder (`sioul_core::config::state_dir()`: `$XDG_STATE_HOME/sioul`, else `~/.local/state/sioul`).
 - **`Stopped::load(path)`** returns the line, or `None` when there is none, the file is missing, or it does not read.
-- **`Stopped::keep(path, text, task, at)`** writes the line, or removes the file when the line is empty:
+- **`Stopped::keep(path, text, task, at)`** writes the line; an empty one is written over the line that was there, the file staying:
 
     ```rust
-    /// A line left (an empty one takes it away: done).
+    /// A line left (an empty one takes it away: done). Taken away, the file stays and says so: a
+    /// file gone reads in the sharing as one not read, and the line would stay on the other devices.
     pub fn keep(path: &Path, text: &str, task: &str, at: i64) -> Result<(), String> {
         let stopped = Stopped { text: text.trim().to_string(), at, task: task.to_string() };
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+        if stopped.text.is_empty() && Stopped::load(path).is_none() {
+            return Ok(());
+        }
         if let Some(parent) = path.parent() {
             crate::files::create_dir_all(parent).map_err(fail)?;
-        }
-        if stopped.text.is_empty() {
-            return match crate::files::remove_file(path) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(e)),
-                _ => Ok(()),
-            };
         }
         // Written beside, then renamed: the sharing never reads it empty (it reads without the lock).
         crate::filelock::with_lock(path, || crate::filelock::replace(path, toml::to_string(&stopped).map_err(|e| e.to_string())?.as_bytes()).map_err(fail))
