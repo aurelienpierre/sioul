@@ -79,21 +79,26 @@ fn name_of(file: &Path) -> String {
     file.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default()
 }
 
-/// The files asked of a draft: one it carries already, by its name as `get_draft` gives it, stays as
-/// it is; any other is a file added, by its whole path (`attachable`). Several of one name and fewer
-/// given back: which one goes is not said, so nothing is changed.
+/// The files asked of a draft: one it carries already, by its whole path or by its name as
+/// `get_draft` gives it, stays as it is; any other is a file added, by its whole path
+/// (`attachable`). Several of one name, those said by their path aside, and fewer given back by
+/// that name: which one goes is not said, so nothing is changed.
 fn files_asked(s: &Session, consent: &sioul_core::consent::Consent, draft: &Draft, asked: &[String]) -> Result<Vec<PathBuf>, String> {
     let mut carried: Vec<&PathBuf> = draft.attachments.iter().collect();
-    for name in draft.attachments.iter().map(|file| name_of(file)) {
-        let (held, given) = (draft.attachments.iter().filter(|file| name_of(file) == name).count(), asked.iter().filter(|given| **given == name).count());
+    // By their whole paths first: a name then counts for those left.
+    let by_path: Vec<Option<PathBuf>> = asked.iter().map(|given| carried.iter().position(|file| file.as_path() == Path::new(given)).map(|at| carried.remove(at).clone())).collect();
+    for name in carried.iter().map(|file| name_of(file)) {
+        let held = carried.iter().filter(|file| name_of(file) == name).count();
+        let given = asked.iter().zip(&by_path).filter(|(given, found)| found.is_none() && **given == name).count();
         if held > 1 && given > 0 && given < held {
             return Err(format!("This draft carries {held} files named “{}”: which one goes can't be said by its name. Take them all off, or the person takes one off in Sioul's window. Nothing was changed.", one_line(&name)));
         }
     }
     asked
         .iter()
-        .map(|given| match carried.iter().position(|file| name_of(file) == *given || file.as_path() == Path::new(given)) {
-            Some(at) => Ok(carried.remove(at).clone()),
+        .zip(by_path)
+        .map(|(given, found)| match found.or_else(|| carried.iter().position(|file| name_of(file) == *given).map(|at| carried.remove(at).clone())) {
+            Some(file) => Ok(file),
             None => attachable(s, consent, Path::new(given)),
         })
         .collect()

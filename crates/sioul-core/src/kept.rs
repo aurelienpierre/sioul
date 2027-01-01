@@ -1477,6 +1477,8 @@ impl Kept {
         let (tasks, mut events) = self.made_tasks.clone().unwrap_or_default();
         // The person's own needs for each event, from their file as it is now (review 27 R27-8).
         crate::own_time::fill_own_needs(&mut events);
+        // A meeting's place, from the person's own store too, as it is now.
+        crate::meeting_lines::fill_place_cards(&mut events);
         let me = crate::persons::Persons::load(&crate::persons::Persons::default_path()).me;
         Loaded {
             tasks,

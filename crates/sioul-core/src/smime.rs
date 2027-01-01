@@ -859,7 +859,7 @@ impl Kept {
 pub struct Certificates {
     /// The authorities recognised: the system's or Mozilla's list, and those chosen.
     authorities: Vec<TrustAnchor<'static>>,
-    /// Others' certificates, kept for their addresses.
+    /// Others' certificates, kept for their addresses; an authority chosen that may be someone's own among them.
     pub kept: Vec<Kept>,
     between: Vec<Vec<u8>>,
     /// Those the person stopped keeping, by fingerprint.
@@ -914,7 +914,14 @@ impl Certificates {
             match kept.role {
                 Role::Sender => read.kept.push(kept),
                 Role::Between => read.between.push(kept.certificate.der),
-                Role::Authority => read.authorities.extend(anchors(&[kept.certificate.der])),
+                // One that may be someone's own too, chosen by the person: theirs for the addresses
+                // it names, as `webpki` takes no authority's certificate for a signer's.
+                Role::Authority => {
+                    read.authorities.extend(anchors(&[kept.certificate.der.clone()]));
+                    if kept.chosen && kept.certificate.may_be_own() {
+                        read.kept.push(Kept { serves: kept.certificate.addresses.clone(), ..kept });
+                    }
+                }
                 Role::Refused => read.refused.push(kept.certificate.fingerprint),
             }
         }

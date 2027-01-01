@@ -101,6 +101,7 @@ fn words(e: &Error) -> String {
     match e {
         Error::Refused(capture::NOT_ALL_HERE) => return tr().text("bookmarks-capture-not-all-here", None),
         Error::Refused(capture::ON_ELSEWHERE) => return tr().text("bookmarks-capture-on-elsewhere", None),
+        Error::Refused(capture::IN_PART) => return tr().text("bookmarks-capture-in-part", None),
         Error::Refused(capture::UNREADABLE) => return tr().text("bookmarks-capture-unreadable", None),
         _ => {}
     }

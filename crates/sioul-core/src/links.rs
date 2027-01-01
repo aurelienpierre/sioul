@@ -1740,6 +1740,8 @@ impl Loaded {
         let mut events = crate::agenda::event_refs();
         // The person's own needs for each event, read here with them (review 27 R27-8): never by a card.
         crate::own_time::fill_own_needs(&mut events);
+        // A meeting's place, from the person's own store too.
+        crate::meeting_lines::fill_place_cards(&mut events);
         timed(&mut times.events, &mut step);
         let contacts = crate::contacts::all();
         timed(&mut times.contacts, &mut step);

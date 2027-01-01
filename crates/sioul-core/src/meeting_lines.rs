@@ -624,6 +624,34 @@ pub fn merged(text: &str) -> String {
     }
 }
 
+/// The place this device keeps of the meeting `uid` (`X-SIOUL-PLACE`), while its words (`location`)
+/// are those it was written for (`location::of_event_lines`); none otherwise.
+pub fn place_kept(store: &MeetingLines, uid: &str, location: &str) -> crate::location::Place {
+    let Some(mine) = store.events.get(uid).and_then(|kept| kept.times.get("")).and_then(|lines| lines.get(crate::location::PLACE_LINE)) else { return Default::default() };
+    let event: Vec<String> = std::iter::once(format!("LOCATION:{}", lines::escape(location))).chain(mine.iter().cloned()).collect();
+    crate::location::of_event_lines(&event)
+}
+
+/// The card each event's place points to (`EventRef::place_card`), for a meeting with others, whose
+/// file never says it: from the person's own store as it is now, read here (a loader's thread).
+pub fn fill_place_cards(events: &mut [crate::agenda::EventRef]) {
+    let store = load(&default_path());
+    for event in events.iter_mut().filter(|e| e.place_card.is_empty()) {
+        event.place_card = place_kept(&store, &event.uid, &event.location).contact;
+    }
+}
+
+/// Each occurrence's place (`Occurrence::place`), the same way.
+pub fn fill_places(occurrences: &mut [crate::agenda::Occurrence]) {
+    if occurrences.iter().all(|o| o.place.is_some() || o.location.is_empty()) {
+        return;
+    }
+    let store = load(&default_path());
+    for occurrence in occurrences.iter_mut().filter(|o| o.place.is_none() && !o.location.is_empty()) {
+        occurrence.place = Some(place_kept(&store, &occurrence.uid, &occurrence.location)).filter(|p| !p.is_empty());
+    }
+}
+
 /// An event as a reader of Sioul's other lines reads it on this device
 /// (`read`).
 #[derive(Debug, Clone, PartialEq, Eq)]

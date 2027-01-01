@@ -15051,6 +15051,7 @@ bookmarks-capture-go-on = Go on for 200 more
 bookmarks-capture-left = Go on from page { $n }
 bookmarks-capture-not-all-here = Not every page of this capture is on this device yet. Try again after the next exchange with your other devices.
 bookmarks-capture-on-elsewhere = Another of your devices went on with this capture. Its pages are still on their way here.
+bookmarks-capture-in-part = The next page of this capture is only partly here: another of your devices may still be sending it. If the rest has not come in a day, this button takes the page again.
 bookmarks-capture-unreadable = A page of this capture can't be read, so Sioul can't tell where it stopped. Nothing was changed.
 bookmarks-capture-stop = Stop
 bookmarks-capture-ended = { $n ->

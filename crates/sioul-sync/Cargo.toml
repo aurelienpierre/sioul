@@ -154,7 +154,7 @@ sioul-core = { path = "../sioul-core", features = ["test-hooks", "stand-in-guard
 # The phone's backend tested against a stand-in card (securitykey/phone_tests.rs).
 sequoia-openpgp.workspace = true
 # X25519 lent to the stand-in card's Curve25519 key (phone_tests.rs): in the lock already (Sequoia's RustCrypto side).
-x25519-dalek = "=2.0.1"
+x25519-dalek = "=3.0.0"
 
 [features]
 # Accepts any server certificate when SIOUL_TEST_INSECURE_TLS is set: for tests

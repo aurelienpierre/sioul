@@ -310,6 +310,11 @@ fn a_certificate_made_by_its_holder_is_kept_as_theirs() {
     assert!(one(mail!("self-made-gives"), &load()).author);
     learn_at(folder.path(), text, &open(text, &load()).unwrap().1, "2026-10-03");
     assert!(one(mail!("self-made-gives"), &load()).author);
+    // And its holder's own mail is confirmed, and may be encrypted to them.
+    assert!(one(text, &load()).author);
+    let mine = own::Mine { certificates: load(), own: Vec::new() };
+    assert!(mine.for_address("lou@example.org", arrival(&mail_parser::MessageParser::default().parse(text).unwrap())).is_some());
+    assert!(mine.for_address("ana@example.org", arrival(&mail_parser::MessageParser::default().parse(text).unwrap())).is_none(), "its own addresses alone");
     // One without an address is an authority alone.
     let Err(NotKept::Authorities(asked)) = import_at(folder.path(), UNKNOWN_ROOT, Answer::Own, "2026-10-01") else { panic!("nobody's own") };
     assert!(!asked[0].may_be_own());

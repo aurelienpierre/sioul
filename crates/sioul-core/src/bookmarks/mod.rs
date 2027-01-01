@@ -36,6 +36,7 @@ pub mod extract;
 pub mod keep;
 pub mod mhtml;
 pub mod pager;
+mod part;
 
 use crate::clients::door::{self, Door, Expect};
 use serde::{Deserialize, Serialize};

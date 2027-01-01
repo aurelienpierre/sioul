@@ -371,6 +371,12 @@ fn two_files_of_one_name_in_a_draft_are_never_told_apart_by_guess() {
     let one = set(json!(["plum-list.txt"]));
     assert!(one["isError"] == true && text(&one).contains("2 files named"), "{one}");
     assert_eq!(Draft::by_id(&id).unwrap().attachments, files, "nothing changed");
+    // One by its whole path, the other by its name, in any order: each is said.
+    for asked in [json!(["plum-list.txt", files[1].display().to_string()]), json!([files[0].display().to_string(), "plum-list.txt"])] {
+        let both = set(asked);
+        assert_eq!(both["isError"], false, "{both}");
+        assert_eq!(Draft::by_id(&id).unwrap().attachments, files);
+    }
     // All of them taken off, or all kept: said whole.
     assert_eq!(set(json!(["plum-list.txt", "plum-list.txt"]))["structuredContent"]["changed"], false);
     assert_eq!(set(json!([]))["isError"], false);

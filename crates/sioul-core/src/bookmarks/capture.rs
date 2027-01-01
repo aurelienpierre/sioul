@@ -36,7 +36,7 @@
 //!   (`skip`, `Record::skipped`), never the end of the run.
 //!
 //! Every file is written through the store's door, sealed, never over a
-//! file there. Pace and settling are the window's (a page every 6 to 8 s):
+//! file there, but a part of the same page left behind (`Run::resume`). Pace and settling are the window's (a page every 6 to 8 s):
 //! nothing here waits.
 
 use super::challenge;
@@ -44,12 +44,14 @@ use super::dom::Dom;
 use super::extract;
 use super::mhtml;
 use super::pager::{self, Rule};
+use super::part::{Files, Mark};
 pub use super::keep::{mark_keep, prune, remove, set_agents, set_keep};
 use super::{Error, FOLDER, FORMAT};
 use crate::clients::door::{self, Door, Expect};
 use ammonia::url::Url;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The most pages a capture takes before it asks to go on.
@@ -423,7 +425,11 @@ pub fn gunzip(bytes: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn hash(text: &str) -> String {
-    let digest = sha2::Sha256::digest(text.as_bytes());
+    hash_of(text.as_bytes())
+}
+
+fn hash_of(bytes: &[u8]) -> String {
+    let digest = sha2::Sha256::digest(bytes);
     format!("sha256:{}", digest.iter().map(|b| format!("{b:02x}")).collect::<String>())
 }
 
@@ -436,6 +442,8 @@ fn stamp_now() -> (String, String) {
 pub const NOT_ALL_HERE: &str = "a capture whose pages are not all on this device yet";
 /// Pages are there that its record does not name.
 pub const ON_ELSEWHERE: &str = "a capture another device went on with";
+/// Its next page is there in part, not written here as far as is known: taken again once it has waited a day.
+pub const IN_PART: &str = "a capture whose next page is there in part";
 /// A page's file does not read.
 pub const UNREADABLE: &str = "a capture with a page that does not read";
 
@@ -526,6 +534,33 @@ pub struct Run {
     asked: Option<String>,
     /// Just taken up again: no page kept since.
     resuming: bool,
+    /// Where this device notes the page it is writing (`Mark::path`).
+    mark: std::path::PathBuf,
+    /// The next page's files that are there in part, to write over: by ending, the generation
+    /// read and the content's hash.
+    over: BTreeMap<String, (u64, String)>,
+}
+
+/// A page's files by their endings, in the order they are written.
+const ENDS: [&str; 3] = ["html.gz", "mhtml.gz", "md"];
+
+/// The files of page `n` there, by ending, with their generations and their contents' hashes.
+/// Refused when one does not read: nothing is ever written over it.
+fn part_of(door: &dyn Door, folder: &str, n: usize) -> Result<BTreeMap<String, (u64, String)>, Error> {
+    let mut part = BTreeMap::new();
+    for end in ENDS {
+        let opened = match door.read(&format!("{folder}/{n:03}.{end}")) {
+            Ok(Some(opened)) => opened,
+            Ok(None) => continue,
+            Err(crate::clients::Error::Damaged(_)) => return Err(Error::Refused(UNREADABLE)),
+            Err(e) => return Err(e.into()),
+        };
+        if end.ends_with(".gz") && gunzip(&opened.bytes).is_none() {
+            return Err(Error::Refused(UNREADABLE));
+        }
+        part.insert(end.to_string(), (opened.generation, hash_of(&opened.bytes)));
+    }
+    Ok(part)
 }
 
 impl Run {
@@ -561,7 +596,8 @@ impl Run {
         };
         let folder = format!("{}/{id}", captures_of(bookmark));
         write_record(door.as_ref(), &folder, &record)?;
-        Ok(Run { door, folder, record, learned: None, hashes: Vec::new(), addresses: Vec::new(), after_a_list: false, limit: LIMIT, same: 0, waiting: None, site: String::new(), queue: Default::default(), known: Default::default(), depth: 0, bytes: 0, began: std::time::Instant::now(), asked: None, resuming: false })
+        let mark = Mark::path(bookmark, &id);
+        Ok(Run { mark, over: Default::default(), door, folder, record, learned: None, hashes: Vec::new(), addresses: Vec::new(), after_a_list: false, limit: LIMIT, same: 0, waiting: None, site: String::new(), queue: Default::default(), known: Default::default(), depth: 0, bytes: 0, began: std::time::Instant::now(), asked: None, resuming: false })
     }
 
     /// The device it runs on, in its record: that device alone knows at once that it stopped.
@@ -592,9 +628,16 @@ impl Run {
     /// pages seen, a list's step, a website's pages still to see) is learned again from the pages
     /// kept. `session`: the pinned site whose sign-in it goes on in, if it had none. Refused while
     /// a page it kept is not on this device (its files come one by one), or while pages its record
-    /// does not name are (another device went on with it), one in part included unless this
-    /// device was writing it as Sioul ended: nothing is written then.
+    /// does not name are (another device went on with it): nothing of the capture is written then.
+    /// One page alone, there in part, is taken again when this device was writing it as Sioul
+    /// ended, or when its rest has not come for a day: nothing is removed, its files are written
+    /// over once the page is there whole again.
     pub fn resume(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str) -> Result<(Run, Option<String>), Error> {
+        Run::resume_noted(door, bookmark, id, session, device, Mark::path(bookmark, id))
+    }
+
+    /// [`Run::resume`], with what this device noted of the capture's pages in `mark`.
+    fn resume_noted(door: Arc<dyn Door>, bookmark: &str, id: &str, session: Option<String>, device: &str, mark: std::path::PathBuf) -> Result<(Run, Option<String>), Error> {
         let Found { folder, mut record } = list(door.as_ref(), bookmark)?.into_iter().find(|f| f.record.id == id).ok_or(Error::NotFound)?;
         if !record.can_go_on(device) {
             return Err(Error::Refused("a capture that is over"));
@@ -605,19 +648,24 @@ impl Run {
             return Err(Error::Refused(NOT_ALL_HERE));
         }
         // One page may be there without its record, Sioul having ended between the two; more were kept elsewhere.
-        let mut beyond: Vec<(usize, &String)> = files.iter().filter_map(|path| Some((door::name_of(path).split('.').next()?.parse::<usize>().ok()?, path))).filter(|(n, _)| *n > record.pages.len()).collect();
-        if beyond.iter().any(|(n, _)| *n > record.pages.len() + 1) {
+        let next = record.pages.len() + 1;
+        let beyond: Vec<usize> = files.iter().filter_map(|path| door::name_of(path).split('.').next()?.parse::<usize>().ok()).filter(|n| *n >= next).collect();
+        if beyond.iter().any(|n| *n > next) {
             return Err(Error::Refused(ON_ELSEWHERE));
         }
+        let mut over = BTreeMap::new();
         if !beyond.is_empty() {
-            // Whole, it is the next page, whoever kept it: named, never taken away. In part, it is
-            // what this device was writing as Sioul ended, its record still running here, or
-            // another's that has not all arrived: a capture that ended left no page in part.
-            if let Some(page) = unnamed_page(door.as_ref(), &folder, record.pages.len() + 1)? {
+            // Whole, it is the next page, whoever kept it: named. In part, it is what this device
+            // was writing, or another's that has not all arrived.
+            if let Some(page) = unnamed_page(door.as_ref(), &folder, next)? {
                 record.pages.push(page);
-                beyond.clear();
-            } else if record.ended_by != EndedBy::Running || record.device != device {
-                return Err(Error::Refused(ON_ELSEWHERE));
+            } else {
+                over = part_of(door.as_ref(), &folder, next)?;
+                let part: Files = over.iter().map(|(end, (_, hash))| (end.clone(), hash.clone())).collect();
+                let mut noted = Mark::of(&mark, next);
+                if !noted.wrote(&part) && !noted.waited(&mark, &part, crate::zone::now().timestamp().as_second()) {
+                    return Err(Error::Refused(IN_PART));
+                }
             }
         }
         record.ended = String::new();
@@ -650,6 +698,8 @@ impl Run {
             began: std::time::Instant::now(),
             asked: None,
             resuming: true,
+            mark,
+            over,
             door,
             folder,
             record,
@@ -677,10 +727,6 @@ impl Run {
             } else {
                 last = pager::next(&dom, &page.address, run.learned.as_ref()).map(|next| next.address).filter(|next| !run.addresses.contains(next));
             }
-        }
-        // Its number is taken again.
-        for (_, path) in beyond {
-            run.door.remove(path)?;
         }
         let next = if run.record.how == How::Site { run.next_site() } else { last };
         // Its word on agents first, whatever is written after (`write` reads it again).
@@ -776,19 +822,34 @@ impl Run {
         let html = gzip(read.html.as_bytes());
         let mht = gzip(archive);
         let folder = self.folder.clone();
-        let [dom_file, archive_file, text_file] = ["html.gz", "mhtml.gz", "md"].map(|end| format!("{folder}/{n:03}.{end}"));
-        // One that can't be written takes away those written just before it: the capture ends
-        // there, and a page in part would be taken for another device's (`resume`).
-        self.door.write_unversioned(&dom_file, &html, Expect::Absent)?;
-        if let Err(e) = self.door.write_unversioned(&archive_file, &mht, Expect::Absent) {
-            let _ = self.door.remove(&dom_file);
-            return Err(e.into());
+        // Noted here first: a page cut by Sioul's end is then known as this device's (`resume`).
+        let contents: [&[u8]; 3] = [&html, &mht, md.as_bytes()];
+        let mut mark = Mark { page: n, ..Mark::default() };
+        for (end, bytes) in ENDS.iter().zip(contents) {
+            let there = self.over.get(*end).map(|(_, hash)| hash.clone());
+            mark.writing.insert(end.to_string(), std::iter::once(hash_of(bytes)).chain(there).collect());
         }
-        if let Err(e) = self.door.write(&text_file, md.as_bytes(), Expect::Absent) {
-            let _ = self.door.remove(&archive_file);
-            let _ = self.door.remove(&dom_file);
-            return Err(e.into());
+        mark.save(&self.mark);
+        let mut made = Vec::new();
+        for (end, bytes) in ENDS.iter().zip(contents) {
+            let path = format!("{folder}/{n:03}.{end}");
+            let expect = self.over.get(*end).map_or(Expect::Absent, |(generation, _)| Expect::Generation(*generation));
+            let written = if *end == "md" { self.door.write(&path, bytes, expect) } else { self.door.write_unversioned(&path, bytes, expect) };
+            match written {
+                Ok(generation) => match self.over.get_mut(*end) {
+                    Some(was) => *was = (generation, hash_of(bytes)),
+                    None => made.push(path),
+                },
+                // One that can't be written takes away those this call made; one written over stays.
+                Err(e) => {
+                    for path in made.iter().rev() {
+                        let _ = self.door.remove(path);
+                    }
+                    return Err(e.into());
+                }
+            }
         }
+        self.over.clear();
         let rows = extract::table_rows(&text);
         self.bytes += (html.len() + mht.len() + md.len()) as u64;
         self.record.pages.push(Page { n, address: address.clone(), title: dom.title(), saved, text_hash: hashed.clone(), rows, bytes: Bytes { html: html.len() as u64, mhtml: mht.len() as u64, md: md.len() as u64 }, asked, depth: self.depth });
@@ -800,6 +861,7 @@ impl Run {
         }
         self.after_a_list = dom.first("table").is_some();
         self.write()?;
+        Mark::forget(&self.mark);
         if self.record.how == How::Page {
             return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r)));
         }
@@ -1145,22 +1207,96 @@ mod tests {
         write_record(door.as_ref(), &folder, &stopped).unwrap();
         door.remove(&format!("{folder}/003.md")).unwrap();
         for device in ["phone", "desk"] {
-            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(ON_ELSEWHERE)), "{device}");
+            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(IN_PART)), "{device}");
             assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some() && door.read(&format!("{folder}/003.mhtml.gz")).unwrap().is_some());
             assert_eq!(find(door.as_ref(), &id, "last").unwrap().record, stopped, "nothing written");
         }
-        // In part, its record still running on this device: what it was writing as Sioul ended.
-        // Another device, or a record that names none, leaves it.
+        // In part, its record still running, on whichever device: the record does not say whose
+        // the part is, and it is left alone.
         let cut = |device: &str| Record { ended: String::new(), ended_by: EndedBy::Running, started: "2026-01-01T10:00:00+00:00".into(), resumed: String::new(), device: device.into(), pages: stopped.pages.iter().map(|p| Page { saved: "2026-01-01T10:01:00+00:00".into(), ..p.clone() }).collect(), ..stopped.clone() };
-        for (written, device) in [("desk", "phone"), ("", "desk")] {
+        for (written, device) in [("desk", "phone"), ("", "desk"), ("desk", "desk")] {
             write_record(door.as_ref(), &folder, &cut(written)).unwrap();
-            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(ON_ELSEWHERE)), "{written} {device}");
+            assert_eq!(Run::resume(door.clone(), &id, &stopped.id, None, device).err(), Some(Error::Refused(IN_PART)), "{written} {device}");
             assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_some());
         }
-        write_record(door.as_ref(), &folder, &cut("desk")).unwrap();
-        let (_, next) = Run::resume(door.clone(), &id, &stopped.id, None, "desk").unwrap();
-        assert_eq!(next.as_deref(), Some(address(2).as_str()));
-        assert!(door.read(&format!("{folder}/003.html.gz")).unwrap().is_none());
+    }
+
+    /// A store that fails once a page's first file is written, as Sioul ending there.
+    struct Cut(Arc<Memory>);
+
+    impl Door for Cut {
+        fn read(&self, path: &str) -> Result<Option<crate::clients::door::Opened>, crate::clients::Error> {
+            self.0.read(path)
+        }
+        fn write(&self, path: &str, bytes: &[u8], expect: Expect) -> Result<u64, crate::clients::Error> {
+            if path.ends_with(".mhtml.gz") { Err(crate::clients::Error::Refused("cut")) } else { self.0.write(path, bytes, expect) }
+        }
+        fn remove(&self, _: &str) -> Result<bool, crate::clients::Error> {
+            Err(crate::clients::Error::Refused("cut"))
+        }
+        fn list(&self, folder: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.list(folder)
+        }
+        fn folders(&self, under: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.folders(under)
+        }
+        fn purge(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.purge(path)
+        }
+        fn purge_under(&self, folder: &str) -> Result<usize, crate::clients::Error> {
+            self.0.purge_under(folder)
+        }
+    }
+
+    /// A page cut by Sioul's end is taken again on the device that was writing it, and nothing is
+    /// removed; another's part, at the same page, is left alone until it has waited a day.
+    #[test]
+    fn a_page_in_part_is_taken_again_by_the_device_that_was_writing_it() {
+        let door: Arc<Memory> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let archive = |n: usize| mhtml::make(&address(n), &list_page(n, 5), &[]);
+        let mut run = Run::start(door.clone(), &id, How::Follow, None, "test").unwrap();
+        run.made_on("desk").unwrap();
+        run.page(&archive(0), &address(0)).unwrap();
+        let (folder, capture, desk) = (run.folder.clone(), run.record.id.clone(), run.mark.clone());
+        assert!(!desk.exists(), "a page named leaves no mark");
+        run.door = Arc::new(Cut(door.clone()));
+        assert!(run.page(&archive(1), &address(1)).is_err());
+        let part = format!("{folder}/002.html.gz");
+        let ours = door.read(&part).unwrap().unwrap().bytes;
+        // Another device has no such mark.
+        let phone = desk.with_extension("phone");
+        let on = |device: &str, mark: &std::path::Path| Run::resume_noted(door.clone(), &id, &capture, None, device, mark.to_path_buf());
+        let record = door.read(&format!("{folder}/capture.toml")).unwrap().unwrap().bytes;
+        let old = String::from_utf8(record).unwrap().replace("ended_by = \"running\"", "ended_by = \"closed\"");
+        door.write(&format!("{folder}/capture.toml"), old.as_bytes(), Expect::Any).unwrap();
+        assert_eq!(on("phone", &phone).err(), Some(Error::Refused(IN_PART)));
+        // Here, twice over: nothing is taken away until the page is there whole.
+        for _ in 0..2 {
+            let (_, next) = on("desk", &desk).unwrap();
+            assert_eq!(next.as_deref(), Some(address(1).as_str()));
+            assert_eq!(door.read(&part).unwrap().unwrap().bytes, ours);
+        }
+        // Another device's part in its place: not what was being written here.
+        let theirs = gzip(b"<html><body>theirs</body></html>");
+        door.write(&part, &theirs, Expect::Any).unwrap();
+        assert_eq!(on("desk", &desk).err(), Some(Error::Refused(IN_PART)));
+        assert_eq!(door.read(&part).unwrap().unwrap().bytes, theirs);
+        // Still alone a day later, its page is taken again; changed meanwhile, it waits again.
+        let mut mark = Mark::of(&desk, 2);
+        mark.since -= crate::bookmarks::part::WAIT;
+        mark.save(&desk);
+        let (mut run, next) = on("desk", &desk).unwrap();
+        assert_eq!(next.as_deref(), Some(address(1).as_str()));
+        assert!(matches!(run.page(&archive(1), &address(1)).unwrap(), Step::Saved { page: 2, .. }));
+        assert_eq!(door.read(&part).unwrap().unwrap().bytes, ours);
+        assert!(!desk.exists());
+        // A part that grew since is a page on its way.
+        let mut mark = Mark { page: 3, since: 1, waiting: Files::from([("md".into(), "other".into())]), ..Mark::default() };
+        assert!(!mark.waited(&desk, &Files::from([("md".into(), "one".into())]), 1_000_000));
+        assert!(mark.waited(&desk, &Files::from([("md".into(), "one".into())]), 1_000_000 + crate::bookmarks::part::WAIT));
+        Mark::forget(&desk);
+        Mark::forget(&phone);
     }
 
     /// A page one of whose files can't be written leaves none of them: the capture, ended there,

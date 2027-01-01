@@ -789,6 +789,8 @@ impl Desk {
         }
         let mut seen = std::collections::BTreeSet::new();
         found.retain(|o| seen.insert((o.key.clone(), o.uid.clone(), o.start)));
+        // A meeting's place is in the person's own store, never in its file: without it, its words would be shown.
+        sioul_core::meeting_lines::fill_places(&mut found);
         found.sort_by(|a, b| (a.start, !a.all_day, &a.summary).cmp(&(b.start, !b.all_day, &b.summary)));
         found
     }

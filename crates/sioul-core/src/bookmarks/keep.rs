@@ -52,6 +52,7 @@ pub fn remove(door: &dyn Door, bookmark: &str, capture: &str) -> Result<(), Erro
     for path in door.list(&found.folder)? {
         door.remove(&path)?;
     }
+    super::part::Mark::forget(&super::part::Mark::path(bookmark, &found.record.id));
     Ok(())
 }
 
@@ -71,6 +72,7 @@ pub fn prune(door: &dyn Door, bookmark: &str) -> Result<usize, Error> {
         for path in door.list(&found.folder)? {
             door.remove(&path)?;
         }
+        super::part::Mark::forget(&super::part::Mark::path(bookmark, &found.record.id));
         gone += 1;
     }
     Ok(gone)

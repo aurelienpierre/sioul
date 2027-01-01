@@ -15540,6 +15540,7 @@ bookmarks-capture-go-on = Continuer pour 200 de plus
 bookmarks-capture-left = Reprendre à la page { $n }
 bookmarks-capture-not-all-here = Toutes les pages de cette capture ne sont pas encore sur cet appareil. Réessayez après le prochain échange avec vos autres appareils.
 bookmarks-capture-on-elsewhere = Un autre de vos appareils a continué cette capture. Ses pages sont encore en route.
+bookmarks-capture-in-part = La page suivante de cette capture n’est ici qu’en partie : un autre de vos appareils est peut-être en train de l’envoyer. Si le reste n’est pas arrivé dans un jour, ce bouton reprendra la page.
 bookmarks-capture-unreadable = Une page de cette capture est illisible : Sioul ne peut pas savoir où elle s’est arrêtée. Rien n’a été changé.
 bookmarks-capture-stop = Arrêter
 bookmarks-capture-ended = { $n ->

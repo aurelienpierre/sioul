@@ -140,8 +140,8 @@ msgstr "Elle s’arrête d’elle-même à la fin de la liste, à une page que l
 
 #. item
 #: docs/guide/bookmarks.md:43
-msgid "A list or a website stopped before its end (by you, by the 200 pages, by a page that did not load, or because Sioul was closed) is taken up later in the same capture: open the bookmark and press **Go on from page 13**."
-msgstr "Une liste ou un site arrêté avant sa fin (par vous, par les 200 pages, par une page qui ne s'est pas chargée, ou parce que Sioul a été fermé) se reprend plus tard dans la même capture : ouvrez le signet et appuyez sur **Reprendre à la page 13**."
+msgid "A list or a website stopped before its end (by you, by the 200 pages, by a page that did not load, or because Sioul was closed) is taken up later in the same capture: open the bookmark and press **Go on from page 13**. When only a part of that page is on this device, another of yours may still be sending it: Sioul waits, and after a day the same button takes the page again."
+msgstr "Une liste ou un site arrêté avant sa fin (par vous, par les 200 pages, par une page qui ne s’est pas chargée, ou parce que Sioul a été fermé) se reprend plus tard dans la même capture : ouvrez le signet et appuyez sur **Reprendre à la page 13**. Quand une partie seulement de cette page est sur cet appareil, un autre des vôtres est peut-être en train de l’envoyer : Sioul attend, et après un jour le même bouton reprend la page."
 
 #. item
 #: docs/guide/bookmarks.md:44

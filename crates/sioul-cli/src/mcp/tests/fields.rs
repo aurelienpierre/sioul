@@ -1907,6 +1907,26 @@ fn a_place_on_a_kept_card_is_neither_read_nor_overwritten() {
     for read in [&agenda_read, &today] {
         assert!(!read.to_string().contains("Zz street"), "no kept card's words: {read}");
     }
+    // The same card as the place of a meeting with a guest: its file never says the card, the person's own store does.
+    let text = agenda::new_event(&EventEdit { title: "Zz kept place meeting".into(), ..visit }, &zone).unwrap();
+    let text = text.replace("END:VEVENT", "ORGANIZER:mailto:jane@example.org\r\nATTENDEE:mailto:lou@example.org\r\nEND:VEVENT");
+    let (meeting, _) = sioul_core::organizer::set_aside(&text);
+    let meeting_uid = sioul_core::meeting_lines::uid_of(&meeting);
+    assert!(meeting.contains("Zz street") && !meeting.contains("zeugma-ltd") && agenda::place_of(&meeting).is_empty(), "{meeting}");
+    let store = sioul_core::meeting_lines::default_path();
+    sioul_core::meeting_lines::set_from(&store, &meeting_uid, &text).unwrap();
+    std::fs::write(&event_path, &meeting).unwrap();
+    let agenda_read = call(&mut server, "agenda", json!({ "days": 3 }));
+    assert!(agenda_read.to_string().contains("Zz kept place meeting"), "the meeting is listed: {agenda_read}");
+    let today = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    for read in [&agenda_read, &today] {
+        assert!(!read.to_string().contains("Zz street"), "no kept card's words: {read}");
+    }
+    // What the dossier reads of it.
+    let loaded = sioul_core::links::Loaded::read(&sioul_core::config::Config::default());
+    let card = loaded.events.iter().find(|e| e.uid == meeting_uid).map(|e| e.place_card.clone());
+    assert_eq!(card.as_deref(), Some("urn:uuid:zeugma-ltd"));
+    sioul_core::meeting_lines::forget(&store, &meeting_uid).unwrap();
     let _ = std::fs::remove_file(&event_path);
     let _ = std::fs::remove_file(&path);
 }

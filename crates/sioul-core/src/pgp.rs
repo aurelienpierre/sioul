@@ -32,7 +32,7 @@ use crate::config::data_dir;
 use crate::securitykey::{self, CardAccess, CardDecryptor, KnownCard};
 use openpgp::cert::prelude::*;
 use openpgp::crypto::{self, Password, SessionKey, mpi};
-use openpgp::packet::{PKESK, SKESK, key};
+use openpgp::packet::{Key, PKESK, SKESK, key};
 use openpgp::parse::Parse;
 use openpgp::parse::stream::{DecryptionHelper, DecryptorBuilder, DetachedVerifierBuilder, MessageLayer, MessageStructure, VerificationHelper};
 use openpgp::policy::StandardPolicy;
@@ -589,7 +589,7 @@ fn summary(cert: &Cert, own: bool) -> KeySummary {
     KeySummary {
         fingerprint: cert.fingerprint().to_hex(),
         // The user IDs bound to it, as matching reads them (`names`).
-        names: valid.as_ref().map(|v| v.userids().revoked(false).map(|u| String::from_utf8_lossy(u.userid().value()).to_string()).collect()).unwrap_or_default(),
+        names: valid.as_ref().map(|v| v.userids().revoked(false).map(|u| u.userid().to_string()).collect()).unwrap_or_default(),
         own,
         created: date(cert.primary_key().key().creation_time()),
         expires: valid.as_ref().and_then(|v| v.primary_key().key_expiration_time()).map(date).unwrap_or_default(),
@@ -794,15 +794,24 @@ pub fn certificates_of(bytes: &[u8]) -> Result<Vec<Cert>, String> {
             None => certs.push(cert),
         }
     }
+    // Sequoia reads a number written long as it came: each signature is then there both ways. Kept
+    // shortest alone, as an older Sioul and other programs read no other.
+    for cert in &mut certs {
+        let written = cert.as_tsk().to_vec().ok();
+        if let Some(shortest) = written.and_then(|bytes| Cert::from_bytes(&shortened(&bytes)?).ok()) {
+            *cert = shortest;
+        }
+    }
     Ok(certs)
 }
 
 /// `bytes` (armored or binary) with the numbers of each signature written in
-/// their shortest form, as RFC 9580 (3.2) asks and Sequoia insists
+/// their shortest form, as RFC 9580 (3.2) asks and Sequoia before 2.5 insisted
 /// (`certificates_of` reads with it). GnuPG 2.4.4, Ubuntu 24.04's, writes
 /// about one key signature in 128 with a number one octet too long (a
-/// leading zero octet counted in its length); Sequoia then read that
-/// signature as none, and the subkey it binds, or the whole key, as missing.
+/// leading zero octet counted in its length); such a Sequoia read that
+/// signature as none, and the subkey it binds, or the whole key, as missing
+/// (a key given to another program, or to an older Sioul, still meets one).
 /// A signature's numbers are not part of what it signs: written shorter they
 /// are the same numbers, and Sequoia still checks the signature. Only ever
 /// shorter: a length said too short is left as it came. Armor is read block
@@ -1045,7 +1054,7 @@ pub fn opens(fingerprint: &str, passphrase: &str) -> bool {
     let Some(cert) = keys.own.iter().find(|c| c.fingerprint().to_hex() == fingerprint) else { return false };
     let policy = policy();
     let password = Password::from(passphrase);
-    cert.keys().secret().with_policy(&policy, None).for_signing().next().is_some_and(|k| k.key().clone().decrypt_secret(&password).is_ok())
+    cert.keys().secret().with_policy(&policy, None).for_signing().next().is_some_and(|k| unlocked(k.key().clone(), &password).is_ok())
 }
 
 /// A long random passphrase for a key made here: nobody types it, the keyring keeps it.
@@ -1103,7 +1112,7 @@ fn revocation_text(cert: &Cert, revocation: openpgp::packet::Signature) -> Resul
         openpgp::Packet::from(revocation).serialize(&mut writer).map_err(|e| e.to_string())?;
         writer.finalize().map_err(|e| e.to_string())?;
     }
-    let names: Vec<String> = cert.userids().map(|u| String::from_utf8_lossy(u.userid().value()).to_string()).collect();
+    let names: Vec<String> = cert.userids().map(|u| u.userid().to_string()).collect();
     Ok(format!(
         "This is the revocation certificate of the OpenPGP key\n{}\n{}\n\n\
          Published, it tells everyone that this key must no longer be used, for\n\
@@ -1219,12 +1228,22 @@ pub(crate) fn remove_in(root: &std::path::Path, fingerprint: &str) -> Result<(),
 /// on a security key ([`securitykey::CardSigner`]).
 pub type Signing<'a> = dyn crypto::Signer + Send + Sync + 'a;
 
+/// A key's secret part opened with `password`, when the work its protection asks is within the
+/// policy's (a key's file may come from elsewhere).
+fn unlocked<R: key::KeyRole>(key: Key<key::SecretParts, R>, password: &Password) -> openpgp::Result<Key<key::SecretParts, R>> {
+    match key {
+        Key::V4(key) => key.decrypt_secret_with_policy(password, &policy()).map(Key::V4),
+        Key::V6(key) => key.decrypt_secret_with_policy(password, &policy()).map(Key::V6),
+        _ => Err(openpgp::Error::InvalidOperation("a key of an unknown version".into()).into()),
+    }
+}
+
 /// Your key here that signs, its secret part opened with `passphrase`: the
 /// signer of a key kept on this device.
 pub fn here_signer(cert: &Cert, passphrase: &str) -> Result<crypto::KeyPair, String> {
     let policy = policy();
     let key = cert.keys().secret().with_policy(&policy, None).alive().revoked(false).for_signing().next().ok_or("no signing key")?.key().clone();
-    let key = if key.has_unencrypted_secret() { key } else { key.decrypt_secret(&Password::from(passphrase)).map_err(|_| "wrong passphrase".to_string())? };
+    let key = if key.has_unencrypted_secret() { key } else { unlocked(key, &Password::from(passphrase)).map_err(|_| "wrong passphrase".to_string())? };
     key.into_keypair().map_err(|e| e.to_string())
 }
 
@@ -1474,7 +1493,7 @@ impl VerificationHelper for Helper<'_> {
                     Ok(good) if matches!(good.ka.cert().revocation_status(&policy(), None), openpgp::types::RevocationStatus::CouldBe(_)) && !self.keys.usable(good.ka.cert()) => Checked { good: false, signer: String::new(), fingerprint: good.ka.cert().fingerprint().to_hex(), problem: "revoked key".into(), author: false },
                     Ok(good) => Checked {
                         good: true,
-                        signer: good.ka.cert().userids().next().map(|u| String::from_utf8_lossy(u.userid().value()).to_string()).unwrap_or_default(),
+                        signer: good.ka.cert().userids().next().map(|u| u.userid().to_string()).unwrap_or_default(),
                         fingerprint: good.ka.cert().fingerprint().to_hex(),
                         problem: String::new(),
                         author: false,
@@ -1535,7 +1554,7 @@ impl DecryptionHelper for Helper<'_> {
                         continue;
                     }
                     let secret = key.key().clone();
-                    let secret = if secret.has_unencrypted_secret() { secret } else if let Ok(s) = secret.decrypt_secret(&Password::from(passphrase.as_str())) { s } else { continue };
+                    let secret = if secret.has_unencrypted_secret() { secret } else if let Ok(s) = unlocked(secret, &Password::from(passphrase.as_str())) { s } else { continue };
                     let Ok(mut pair) = secret.into_keypair() else { continue };
                     if let Some((algo, session)) = pkesk.decrypt(&mut pair, sym_algo)
                         && decrypt(algo, &session)
@@ -1623,6 +1642,26 @@ pub fn open_with_card(message: &str, cert_armored: &str, card: &str, readers: &d
 /// a few kilobytes of compressed data can inflate to gigabytes.
 const LARGEST_DECRYPTED: u64 = 256 * 1024 * 1024;
 
+/// Someone's message or signature (armored or not) from its first well-formed block of this
+/// `kind` ("MESSAGE", "SIGNATURE"): the header line alone on its line, as every program finds it,
+/// whatever comes before. Without one, the bytes as they came, which Sequoia reads tolerantly (a
+/// block quoted or indented). Sequoia's own strict reader passes over a block after an empty line.
+fn first_block<'a>(bytes: &'a [u8], kind: &str) -> &'a [u8] {
+    let header = format!("-----BEGIN PGP {kind}-----");
+    let mut at = 0;
+    // Packets as they are hold no armor.
+    if bytes.first().is_some_and(|b| b & 0x80 != 0) {
+        return bytes;
+    }
+    for line in bytes.split_inclusive(|b| *b == b'\n') {
+        if line.trim_ascii_end() == header.as_bytes() {
+            return &bytes[at..];
+        }
+        at += line.len();
+    }
+    bytes
+}
+
 /// Decrypts an OpenPGP message (armored or not) with your keys, checking the
 /// signatures inside. `unlock` gives the passphrase of a key of yours here,
 /// the session keys kept, and your security key when you asked to use it.
@@ -1630,7 +1669,7 @@ pub fn decrypt(message: &[u8], keys: &Keys, unlock: &Unlock) -> Result<Opened, S
     use std::io::Read as _;
     let policy = policy();
     let helper = Helper { keys, unlock, id: message_id(message), checked: Vec::new() };
-    let mut decryptor = DecryptorBuilder::from_bytes(message).map_err(|e| e.to_string())?.with_policy(&policy, None, helper).map_err(|e| e.to_string())?;
+    let mut decryptor = DecryptorBuilder::from_bytes(first_block(message, "MESSAGE")).map_err(|e| e.to_string())?.with_policy(&policy, None, helper).map_err(|e| e.to_string())?;
     let mut data = Vec::new();
     (&mut decryptor).take(LARGEST_DECRYPTED + 1).read_to_end(&mut data).map_err(|e| e.to_string())?;
     if data.len() as u64 > LARGEST_DECRYPTED {
@@ -1647,7 +1686,7 @@ pub fn verify_detached(data: &[u8], signature: &[u8], keys: &Keys) -> Vec<Checke
     let sessions = SessionKeys::new();
     let unlock = Unlock::new(&none, &sessions);
     let helper = Helper { keys, unlock: &unlock, id: None, checked: Vec::new() };
-    let Ok(builder) = DetachedVerifierBuilder::from_bytes(signature) else { return Vec::new() };
+    let Ok(builder) = DetachedVerifierBuilder::from_bytes(first_block(signature, "SIGNATURE")) else { return Vec::new() };
     let Ok(mut verifier) = builder.with_policy(&policy, None, helper) else { return Vec::new() };
     let _ = verifier.verify_bytes(data);
     verifier.into_helper().checked
@@ -2002,7 +2041,7 @@ pub fn recipients_of(raw: &[u8]) -> Vec<String> {
     let Some(message) = mail_parser::MessageParser::default().parse(raw) else { return Vec::new() };
     let payload = message.parts.iter().find(|p| kind_of(p).0 == "application/octet-stream").map(|p| p.contents().to_vec()).unwrap_or_else(|| raw.to_vec());
     let mut out = Vec::new();
-    let Ok(mut parsing) = openpgp::parse::PacketParser::from_bytes(&payload) else { return out };
+    let Ok(mut parsing) = openpgp::parse::PacketParser::from_bytes(first_block(&payload, "MESSAGE")) else { return out };
     while let openpgp::parse::PacketParserResult::Some(packet) = parsing {
         if let openpgp::Packet::PKESK(pkesk) = &packet.packet {
             out.push(pkesk.recipient().map(|r| r.to_hex()).unwrap_or_default());
@@ -2166,6 +2205,90 @@ mod tests {
         assert!(!tampered[0].good);
         let stranger = verify_detached(b"signed part", signature.as_bytes(), &Keys::default());
         assert_eq!(stranger[0].problem, "unknown key");
+    }
+
+    /// What Sequoia 2.4.1 wrote, by the calls Sioul makes: two keys under the password « secret
+    /// words » (Curve25519 and RSA), one's revocation certificate, a message from each to the
+    /// other, signed and encrypted, and each one's detached signature.
+    fn written_before(name: &str) -> Vec<u8> {
+        std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pgp/sequoia-2.4.1").join(name)).unwrap()
+    }
+
+    #[test]
+    fn what_an_earlier_library_wrote_still_opens() {
+        let [lou, ana] = ["lou.asc", "ana.asc"].map(|name| Cert::from_bytes(&written_before(name)).unwrap());
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        for (own, other, message, signature) in [(&lou, &ana, "to-lou.asc", "to-lou.sig"), (&ana, &lou, "to-ana.asc", "to-ana.sig")] {
+            let keys = Keys { own: vec![own.clone()], others: vec![other.clone().strip_secret_key_material()], ..Keys::default() };
+            let opened = decrypt(&written_before(message), &keys, &Unlock::new(&passphrase, &sessions)).unwrap();
+            assert_eq!(opened.data, b"Content-Type: text/plain\r\n\r\nThe harbour opens at nine.\r\n", "{message}");
+            assert!(opened.signatures.len() == 1 && opened.signatures[0].good, "{message}");
+            assert!(verify_detached(b"signed part", &written_before(signature), &keys)[0].good, "{signature}");
+            assert!(!verify_detached(b"signed part!", &written_before(signature), &keys)[0].good, "{signature}");
+            // The password opens the key, another does not, and it signs again.
+            assert!(here_signer(own, "other words").is_err());
+            let (again, _) = sign_detached(b"again", &mut here_signer(own, "secret words").unwrap()).unwrap();
+            let theirs = Keys { others: vec![own.clone().strip_secret_key_material()], ..Keys::default() };
+            assert!(verify_detached(b"again", again.as_bytes(), &theirs)[0].good);
+        }
+        // Its revocation certificate still revokes it.
+        let text = String::from_utf8(written_before("lou.rev")).unwrap();
+        let revocation = openpgp::Packet::from_bytes(text[text.find(":-----BEGIN").unwrap() + 1..].as_bytes()).unwrap();
+        let (revoked, _) = lou.insert_packets(vec![revocation]).unwrap();
+        assert!(revoked_whole(&revoked));
+    }
+
+    /// A message said twice in one text, the first time in a block that is not well formed: the
+    /// well-formed one is read, as every program does. Alone, one quoted, indented or folded
+    /// otherwise still reads.
+    #[test]
+    fn a_well_formed_block_is_read_before_any_other() {
+        let me = key("me@example.org");
+        let keys = Keys { own: vec![me.clone()], ..Keys::default() };
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        let read = |text: &str| decrypt(text.as_bytes(), &keys, &Unlock::new(&passphrase, &sessions)).map(|opened| String::from_utf8(opened.data).unwrap());
+        let [first, second] = ["the other", "the one"].map(|words| encrypt(words.as_bytes(), &[&me], None).unwrap());
+        let quoted: String = first.lines().map(|line| format!("> {line}\n")).collect();
+        assert_eq!(read(&quoted).as_deref(), Ok("the other"));
+        assert_eq!(read(&format!("{quoted}\n{second}")).as_deref(), Ok("the one"));
+        assert_eq!(read(&first.lines().map(|line| format!("  {line}\r\n")).collect::<String>()).as_deref(), Ok("the other"));
+        // The same after one empty line, several, or none.
+        for between in ["", "\n\n", "\r\n"] {
+            assert_eq!(read(&format!("{quoted}{between}{second}")).as_deref(), Ok("the one"), "{between:?}");
+        }
+        // Its whole body on one line.
+        let long = encrypt(&(0..9000u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect::<Vec<u8>>(), &[&me], None).unwrap();
+        let (head, body) = long.split_once("\n\n").unwrap();
+        let (body, foot) = body.split_once("\n-----END").unwrap();
+        let (body, sum) = match body.rsplit_once("\n=") {
+            Some((body, sum)) => (body, format!("\n={sum}")),
+            None => (body, String::new()),
+        };
+        let one_line = format!("{head}\n\n{}{sum}\n-----END{foot}", body.replace('\n', ""));
+        assert!(one_line.lines().any(|line| line.len() > 8000));
+        assert!(decrypt(one_line.as_bytes(), &keys, &Unlock::new(&passphrase, &sessions)).is_ok_and(|opened| opened.data.len() == 9000));
+        // A signature, the same.
+        let mut signer = here_signer(&me, "secret words").unwrap();
+        let (signature, _) = sign_detached(b"signed part", &mut signer).unwrap();
+        let quoted: String = sign_detached(b"another", &mut signer).unwrap().0.lines().map(|line| format!("> {line}\n")).collect();
+        assert!(!verify_detached(b"signed part", quoted.as_bytes(), &keys)[0].good);
+        assert!(verify_detached(b"signed part", format!("{quoted}\n{signature}").as_bytes(), &keys)[0].good);
+    }
+
+    /// A key whose protection asks a work beyond the policy's is not opened, at once.
+    #[test]
+    fn a_key_that_asks_too_much_work_is_not_opened() {
+        let me = key("me@example.org");
+        let secret = me.primary_key().key().clone().parts_into_secret().unwrap();
+        let Key::V4(held) = secret else { panic!("version 4") };
+        let (public, _) = held.take_secret();
+        let costly = openpgp::crypto::S2K::argon2(255, 1, 24).unwrap();
+        let asked = key::Encrypted::new_aead(costly, SymmetricAlgorithm::AES256, openpgp::types::AEADAlgorithm::OCB, vec![0; 15].into(), vec![0; 48].into());
+        let (held, _) = public.add_secret(asked.into());
+        let refused = unlocked(Key::V4(held), &Password::from("secret words")).unwrap_err();
+        assert!(matches!(refused.downcast_ref::<openpgp::Error>(), Some(openpgp::Error::PolicyViolation(..))), "{refused}");
     }
 
     /// A key a message brings in its own header does not confirm that
@@ -3209,14 +3332,14 @@ mod tests {
     /// first a zero, its length said as 256 bits.
     const GNUPG_2_4_4: &[u8] = include_bytes!("../tests/fixtures/pgp/gnupg-2.4.4-non-minimal-mpi.asc");
 
-    /// The CI's GnuPG wrote about one key signature in 128 so: Sequoia alone
-    /// drops it, and a subkey (or the whole key, when it is the user ID's)
-    /// reads as missing (securitykey's test failed once in a while on CI).
+    /// The CI's GnuPG wrote about one key signature in 128 so: Sequoia before
+    /// 2.5 dropped it, and a subkey (or the whole key, when it is the user
+    /// ID's) read as missing.
     /// Read here as its value, every signature still checked by Sequoia.
     #[test]
     fn a_signature_gnupg_wrote_long_is_read_as_its_value() {
         let strict = Cert::from_bytes(GNUPG_2_4_4).unwrap();
-        assert_eq!(securitykey::parts(&strict).len(), 2, "Sequoia alone: the primary key and one subkey, the other's binding dropped");
+        assert_eq!(securitykey::parts(&strict).len(), 3, "Sequoia alone reads it too, since 2.5");
         let read = certificates_in(GNUPG_2_4_4);
         assert_eq!(read.len(), 1);
         let parts = securitykey::parts(&read[0]);
@@ -3227,7 +3350,8 @@ mod tests {
         let policy = policy();
         let valid = read[0].with_policy(&policy, None).unwrap();
         assert_eq!(valid.keys().subkeys().count(), 2);
-        // Read once, it is written shortest: nothing left to change.
+        // Read once, it is written shortest, each signature once: nothing left to change.
+        assert!(valid.keys().subkeys().all(|k| k.self_signatures().count() == 1));
         let written = read[0].to_vec().unwrap();
         assert!(matches!(minimal_mpis(&written), std::borrow::Cow::Borrowed(_)));
         assert!(matches!(minimal_mpis(GNUPG_2_4_4), std::borrow::Cow::Owned(_)));
@@ -3245,7 +3369,7 @@ mod tests {
         assert!(matches!(minimal_mpis(&binary), std::borrow::Cow::Borrowed(_)));
         assert!(matches!(minimal_mpis(armored.as_bytes()), std::borrow::Cow::Borrowed(_)));
         let long = written_long(&binary);
-        assert!(Cert::from_bytes(&long).ok().is_none_or(|strict| securitykey::parts(&strict).is_empty()), "Sequoia alone refuses what is written long");
+        assert_eq!(securitykey::parts(&Cert::from_bytes(&long).unwrap()), securitykey::parts(&alice), "Sequoia alone reads it too, since 2.5");
         assert_eq!(minimal_mpis(&long).as_ref(), binary.as_slice());
         assert_eq!(certificates_in(&long), [alice]);
         // Nothing to read, or cut short: as it came.
@@ -3390,7 +3514,7 @@ mod tests {
     }
 
     /// The binding's back-signature written long, as GnuPG 2.4.4 may write
-    /// any of its signatures: Sequoia alone drops the binding, and the
+    /// any of its signatures: Sequoia before 2.5 dropped the binding, and the
     /// signing subkey with it; read here, the key is whole again. The same
     /// number written long in the hashed area, which the binding signs, is
     /// left as it came.
@@ -3403,7 +3527,7 @@ mod tests {
         std::io::Read::read_to_end(&mut openpgp::armor::Reader::from_bytes(SIGNING_SUBKEY, openpgp::armor::ReaderMode::Tolerant(None)), &mut binary).unwrap();
         let binding = |to_hashed: bool| move |body: &[u8]| if body[1] == 0x18 { embedded_as(body, |inner| last_number_as(inner, one_octet_long), to_hashed) } else { body.to_vec() };
         let long = signatures_as(&binary, binding(false));
-        assert!(Cert::from_bytes(&long).ok().is_none_or(|strict| !signs(&strict)), "Sequoia alone drops the signing subkey");
+        assert!(signs(&Cert::from_bytes(&long).unwrap()), "Sequoia alone reads it too, since 2.5");
         assert!(matches!(minimal_mpis(&long), std::borrow::Cow::Owned(_)));
         assert_eq!(Cert::from_bytes(minimal_mpis(&long).as_ref()).unwrap(), canonical);
         let read = certificates_in(&long);

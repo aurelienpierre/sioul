@@ -108,7 +108,7 @@ chrono-tz = "0.10"
 roxmltree = "0.21"
 directories = "6"
 # OpenPGP with its pure-Rust cryptography, the same on Linux, Windows and macOS.
-sequoia-openpgp = { version = "2.4", default-features = false, features = ["crypto-rust", "allow-experimental-crypto", "allow-variable-time-crypto", "compression-deflate"] }
+sequoia-openpgp = { version = "2.6", default-features = false, features = ["crypto-rust", "allow-experimental-crypto", "allow-variable-time-crypto", "compression-deflate"] }
 # Sync: IMAP over TLS with ring as the only crypto provider, the system's certificates.
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
 tokio = { version = "1", features = ["rt", "net", "time", "io-util", "macros"] }

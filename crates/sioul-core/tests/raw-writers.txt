@@ -1510,6 +1510,9 @@ sioul-app/src/bookmarks.rs	empty_held	1	crate::files::remove_file(&path)
 # sioul-cli/src/spam/jobs.rs: a spam job's log, written through the store's door (state): no item.
 sioul-cli/src/spam/jobs.rs	log	1	crate::files::write_whole(&path, &file(id, "log.new"), text)
 
+# sioul-core/src/bookmarks/part.rs: the captured page this device is writing, noted for itself alone (state): no item.
+sioul-core/src/bookmarks/part.rs	save	1	crate::filelock::replace(path, text.as_bytes())
+sioul-core/src/bookmarks/part.rs	forget	1	crate::files::remove_file(path)
 # sioul-core/src/bookmarks/mod.rs: the bookmarks written in clear into a folder the person chose, on demand (the export): no item.
 sioul-core/src/bookmarks/mod.rs	export	1	crate::files::write(free_place(to, "bookmarks.html"), browser::page(&listed))
 sioul-core/src/bookmarks/mod.rs	export	1	crate::files::write(own.join("bookmark.toml"), text)

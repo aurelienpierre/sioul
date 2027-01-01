@@ -1,0 +1,22 @@
+This is the revocation certificate of the OpenPGP key
+D9D02C308882F94C50344DDA0B2858C68521591E
+Lou <lou@example.org>
+
+Published, it tells everyone that this key must no longer be used, for
+good: it cannot be taken back. Keep a copy where only you can reach it,
+apart from the key, for the day the key is lost or stolen.
+
+A colon stands before the five dashes below, so that the certificate
+cannot be imported by mistake: take it away with a text editor before
+you import the certificate and publish it.
+
+:-----BEGIN PGP PUBLIC KEY BLOCK-----
+Comment: This is a revocation certificate
+
+wsALBCAWCgB9BYJrOALPCRALKFjGhSFZHkcUAAAAAAAeACBzYWx0QG5vdGF0aW9u
+cy5zZXF1b2lhLXBncC5vcmcQOuLkCepY0OQrsBLyV7Do6nWj0/ckIPEpD6WPwdmq
+GQ0dAFVuc3BlY2lmaWVkFiEE2dAsMIiC+UxQNE3aCyhYxoUhWR4AAGS9AP9fV8xA
+caYG0mqiOt5eIv+eo8kH1GK40G3m6e8765ktlgD+N0QaLQs7jNUHt9Wsh4e7RC57
+GqMEHb+5VwAwvFA+VQg=
+=UY9o
+-----END PGP PUBLIC KEY BLOCK-----

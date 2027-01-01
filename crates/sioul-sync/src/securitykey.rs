@@ -862,7 +862,7 @@ mod tests {
         assert!(String::from_utf8_lossy(&exported).starts_with("-----BEGIN PGP PUBLIC KEY BLOCK-----"));
         // Failed once on CI, never here: GnuPG 2.4.4 (Ubuntu 24.04's) writes
         // about one key signature in 128 with a number one octet long, which
-        // Sequoia alone refuses; read as its value since (`pgp::minimal_mpis`).
+        // Sequoia before 2.5 refused; read as its value since (`pgp::minimal_mpis`).
         // What GnuPG kept, should it happen again.
         let (_, check) = securitykey::certificate_in(&exported, &card.info).unwrap_or_else(|e| panic!("{e:?}; the import said: {imported}; GnuPG holds: {}; exported: {}", home.gpg(&["--with-colons", "--list-keys"]), String::from_utf8_lossy(&exported)));
         assert_eq!(check.addresses, vec!["me@example.org".to_string()]);
@@ -910,7 +910,7 @@ mod tests {
     /// Each step of GnuPG's must succeed (`ThrowawayHome::gpg`). It failed on
     /// CI now and then, a part or every part missing: GnuPG 2.4.4 (Ubuntu
     /// 24.04's) wrote one of the key's signatures with a number one octet
-    /// long, which Sequoia alone refuses (`pgp::minimal_mpis`). Run 300 times
+    /// long, which Sequoia before 2.5 refused (`pgp::minimal_mpis`). Run 300 times
     /// against that GnuPG on 14 October 2026: 8 failures before, none after.
     #[test]
     fn subkeys_expired_are_said_and_renewed_one_by_one() {

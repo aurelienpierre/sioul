@@ -31,7 +31,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Your bookmarks on your other computers**, their folders, files and captures with them, sealed on the way: a part of its own in **Settings ▸ Sharing** ([Sharing](sharing.md#what-travels-from-this-device)). Tried between stand-in devices only.
 - **Your bookmarks on the phone**, once its files are sealed: your folders, your list, what your computers captured, and a new web address kept ([Bookmarks](bookmarks.md#on-a-phone)). Tried with stand-ins only.
 - **Bookmarks from your browser**: bring in the file Firefox, Chrome or Safari exports, folders kept, and write yours out to a file any browser imports ([Bookmarks](bookmarks.md)). Tried on sample files only.
-- **A capture stopped goes on later**: a list or a website stopped before its end is taken up from its next page, in the same capture ([Bookmarks](bookmarks.md)); while a page another of your devices captured is still on its way, it waits, and nothing is taken away. Tried with stand-ins only.
+- **A capture stopped goes on later**: a list or a website stopped before its end is taken up from its next page, in the same capture ([Bookmarks](bookmarks.md)); while a page another of your devices captured is still on its way, it waits; if the rest has not come in a day, it takes the page again. Nothing is taken away meanwhile. Tried with stand-ins only.
 - **Your own S/MIME certificate**, from a `.p12` file, signs and encrypts your mail and opens what is encrypted for you: **Import a certificate…** in Accounts, then the same **Sign** and **Encrypt** boxes ([Mail](mail.md#s-mime)). Tried with OpenSSL only, not yet with Outlook nor Apple Mail.
 - **Mail signed with a certificate** (S/MIME) is checked when you open it: the shield says **Author confirmed** when the certificate is the sender's, and the full head shows the certificate. A signed message whose text was inside its signature now shows its text ([Mail](mail.md#s-mime)). Tried on messages signed by OpenSSL only, not yet on real ones.
 - **Each check of a sender** has its line under **Why it is here**, in the open message's full head ([Mail](mail.md#how-a-sender-is-checked)).
@@ -62,7 +62,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A task's time in another agenda** no longer names the people you care for when the task's own list is marked so. Tried with stand-ins only.
 - **A settings file that can't be read for a moment** no longer makes your agendas forget whose they are. Tried with stand-ins only.
 - **Refresh** leaves alone a subscribed calendar whose server asked to come back later. Tried with stand-ins only.
-- **A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. A certificate someone made for themselves can be kept for their address alone. Tried with made-up certificates only.
+- **A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. A certificate someone made for themselves can be kept for their address alone; recognised as an authority, it confirms their own mail too. Tried with made-up certificates only.
 - **A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself, and confirms nobody, even when its authority is recognised. Tried on messages signed by OpenSSL only.
 - **A client seen through a repeating appointment** has a record for each time: the second week no longer opens the first week's. Tried with stand-ins only.
 - **A client's record** keeps its own day when another one's was changed before, and a note opened from the search keeps its folder. Tried with stand-ins only.
@@ -170,6 +170,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A date typed on a phone** keeps every digit, with its dashes or without, and asks for the keys of a date; in **Supplies ▸ Inventory**, "31102028" is a day and "102028" a month. Tried with stand-ins only.
 - **New routine**, and **New ▸ A routine**, open a card for a routine of your own ([Tasks](tasks.md#routines)). Tried with stand-ins only.
 - **On a phone, the side menu closes** before the form that **New** opens. Tried with stand-ins only.
+- **Encrypted mail (OpenPGP)**: a hardening of its library and of how an encrypted block is found in a message. Your keys, and the messages you already have, open as before. Tried with stand-ins only.
+- **The place of a meeting with guests**, when it is a contact you keep from your AI agents, is no longer given to them in your agenda, your day or a project's page ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **The inventory on a phone**: its fields line up from one supply to the next and stay in place, and a drag that starts on a field or on a column's name moves the table. Tried with stand-ins only.
 
 ## Systems {#systems}
