@@ -1848,6 +1848,44 @@ fn whole_text(message: &mail_parser::Message) -> String {
     (0..message.text_body_count()).filter_map(|n| message.body_text(n)).collect::<Vec<_>>().join("\n")
 }
 
+/// Words that stand beside a block, where none passes for the lines around it ([`BLOCK_OPENS`]):
+/// those lines, and what would be drawn like them (a character that does not show inside, another
+/// alphabet's letters or brackets), get round brackets.
+fn unmarked(words: &str) -> String {
+    const OPENS: [char; 8] = ['[', '\u{ff3b}', '\u{27e6}', '\u{3010}', '\u{3014}', '\u{301a}', '\u{2045}', '\u{2772}'];
+    const ENDS: [char; 8] = [']', '\u{ff3d}', '\u{27e7}', '\u{3011}', '\u{3015}', '\u{301b}', '\u{2046}', '\u{2773}'];
+    let mut out = String::with_capacity(words.len());
+    let mut rest = words;
+    while let Some(at) = rest.find(OPENS) {
+        let open = rest[at..].chars().next().unwrap_or('[');
+        let inside = &rest[at + open.len_utf8()..];
+        out.push_str(&rest[..at]);
+        // As long as such a line is, what does not show left out.
+        let mut shown = String::new();
+        let end = inside.char_indices().take_while(|(_, c)| *c != '\n').find(|(_, c)| {
+            let ends = ENDS.contains(c) || shown.chars().count() > 16;
+            if !ends && !c.is_whitespace() && !crate::text::is_invisible(*c) {
+                shown.push(*c);
+            }
+            ends
+        });
+        match end.filter(|(_, c)| ENDS.contains(c)) {
+            Some((end, close)) if open != '[' || close != ']' || !inside[..end].is_ascii() || shown.trim_start_matches('/').eq_ignore_ascii_case("openpgp") => {
+                out.push('(');
+                out.push_str(&inside[..end]);
+                out.push(')');
+                rest = &inside[end + close.len_utf8()..];
+            }
+            _ => {
+                out.push(open);
+                rest = inside;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// An inline message as it reads once its block is opened: the words before and after the block
 /// at their places, the files beside it attached still; whether there were any.
 fn inline_read(raw: &[u8], message: &mail_parser::Message, text: &str, block: &Block, data: &[u8]) -> (Vec<u8>, bool) {
@@ -1856,9 +1894,7 @@ fn inline_read(raw: &[u8], message: &mail_parser::Message, text: &str, block: &B
     let partly = !files.is_empty() || !before.trim().is_empty() || !after.trim().is_empty();
     let mut words = Vec::new();
     if partly {
-        // These lines written beside the block by its sender would pass for the block's.
-        let other = |words: &str| words.replace(BLOCK_OPENS, "(OpenPGP)").replace(BLOCK_ENDS, "(/OpenPGP)");
-        words.extend_from_slice(other(before).as_bytes());
+        words.extend_from_slice(unmarked(before).as_bytes());
         words.extend_from_slice(format!("{BLOCK_OPENS}\n").as_bytes());
         for line in data.split_inclusive(|b| *b == b'\n') {
             words.extend_from_slice(block.margin.as_bytes());
@@ -1868,7 +1904,7 @@ fn inline_read(raw: &[u8], message: &mail_parser::Message, text: &str, block: &B
             words.push(b'\n');
         }
         words.extend_from_slice(format!("{BLOCK_ENDS}\n").as_bytes());
-        words.extend_from_slice(other(after.trim_start_matches([' ', '\r']).strip_prefix('\n').unwrap_or(after)).as_bytes());
+        words.extend_from_slice(unmarked(after.trim_start_matches([' ', '\r']).strip_prefix('\n').unwrap_or(after)).as_bytes());
     } else {
         words.extend_from_slice(data);
     }
@@ -1939,7 +1975,7 @@ pub(crate) fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
 /// ([`Checked::author`], [`Keys::speaks_for`]): a message whose From carries
 /// several addresses has no author to confirm.
 pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
-    let (opened, mut view) = open_layers(raw, keys, unlock)?;
+    let (opened, mut view) = open_layers(raw, keys, unlock, false)?;
     let message = message_mark(raw);
     let from = sole_sender(raw);
     for signature in &mut view.signatures {
@@ -1970,23 +2006,29 @@ pub(crate) fn sole_sender(raw: &[u8]) -> Option<String> {
     addresses.next().is_none().then_some(first)
 }
 
-/// `open`, each signature's author left unsaid.
-fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
+/// `open`, each signature's author left unsaid. `inner`: what an encrypted message held, where a
+/// signature is looked for (RFC 3156 §6.1) and no other envelope opened: one inside another, as
+/// many times as a sender likes, would take all the memory there is.
+fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock, inner: bool) -> Option<(Option<Vec<u8>>, PgpView)> {
     let message = mail_parser::MessageParser::default().parse(raw)?;
     let root = message.parts.first()?;
     let (kind, protocol) = kind_of(root);
     let children: Vec<&mail_parser::MessagePart> = root.sub_parts().map(|ids| ids.iter().filter_map(|&id| message.parts.get(id as usize)).collect()).unwrap_or_default();
     let closed = || PgpView { encrypted: true, opened: false, signatures: Vec::new(), security_key: unlock.wanted(), key_elsewhere: false, smime: None, partly: false };
     if kind == "multipart/encrypted" && protocol == "application/pgp-encrypted" {
+        if inner {
+            return Some((None, closed()));
+        }
         let payload = children.iter().find(|p| kind_of(p).0 == "application/octet-stream").map(|p| p.contents().to_vec())?;
         return Some(match decrypt(&payload, keys, unlock) {
             Ok(opened) => {
-                let mut virtual_message = outer_headers(raw, root.raw_body_offset() as usize);
-                virtual_message.extend(canonical(&opened.data));
+                // Its sender, its date, its keys are those outside, which were checked; the subject
+                // inside is the true one when it was encrypted.
+                let virtual_message = crate::smime::as_it_reads(raw, root.raw_body_offset() as usize, &canonical(&opened.data), if opened.encrypted { &["subject"] } else { &[] });
                 let mut signatures = opened.signatures;
                 // Signed, then encrypted as a multipart/signed (RFC 3156 §6.1): checked too.
                 let mut encrypted = opened.encrypted;
-                if let Some((_, inner)) = open_layers(&virtual_message, keys, unlock) {
+                if let Some((_, inner)) = open_layers(&virtual_message, keys, unlock, true) {
                     encrypted |= inner.encrypted;
                     signatures.extend(inner.signatures);
                 }
@@ -2040,12 +2082,12 @@ pub fn unsealed(raw: &[u8]) -> Option<Vec<u8>> {
     }
     let (none, sessions) = (|_: &Fingerprint| None, SessionKeys::new());
     let unlock = Unlock { most: LARGEST_UNASKED, ..Unlock::new(&none, &sessions) };
-    let (read, view) = open_layers(raw, &Keys::default(), &unlock)?;
+    let (read, view) = open_layers(raw, &Keys::default(), &unlock, false)?;
     read.filter(|_| !view.encrypted)
 }
 
 /// Whether something of a message is encrypted: the message ([`is_encrypted`]), or a block among
-/// its words. Its answer stays encrypted. Nothing is opened.
+/// its words, quoted or not. Its answer stays encrypted. Nothing is opened.
 pub fn holds_encrypted(raw: &[u8]) -> bool {
     if is_encrypted(raw) {
         return true;
@@ -2055,8 +2097,12 @@ pub fn holds_encrypted(raw: &[u8]) -> bool {
     let inline = || {
         let message = mail_parser::MessageParser::default().parse(raw)?;
         let text = whole_text(&message);
-        let block = Block::of(&text).filter(|block| block.alone)?;
-        let _ = decrypt(text[block.at].as_bytes(), &Keys::default(), &unlock);
+        let mut rest = text.as_str();
+        // Quoted or not, and after one that encrypts nothing.
+        while let Some(block) = Block::of(rest).filter(|_| !unlock.sealed.get()) {
+            let _ = decrypt(rest[block.at.clone()].as_bytes(), &Keys::default(), &unlock);
+            rest = &rest[block.at.end..];
+        }
         Some(unlock.sealed.get())
     };
     inline().unwrap_or(false)
@@ -2515,11 +2561,53 @@ mod tests {
                 assert_eq!(crate::reading::start_of(&raw), crate::reading::Start::Encrypted);
             }
         }
+        // Quoted, indented, or after one that encrypts nothing: its answer stays encrypted.
+        let sealed = encrypt(words.as_bytes(), &[&me], None).unwrap();
+        let margin = |with: &str| sealed.lines().map(|line| format!("{with}{line}\n")).collect::<String>();
+        for body in [margin("> "), margin("  "), format!("{}\n{sealed}", armored_clear(words, None))] {
+            let raw = mail_of("text/plain", &format!("See:\n{body}"));
+            assert!(holds_encrypted(&raw), "{body}");
+        }
+        assert!(!holds_encrypted(&mail_of("text/plain", "-----BEGIN PGP MESSAGE----- and -----END PGP MESSAGE-----, what are they?\n")));
         // What can't be told stays encrypted: cut short, or larger than what is read unasked.
         let cut = armored_clear(words, None).replace("-----END", "AAAA\n-----END");
         assert!(is_encrypted(&mail_of("text/plain", &cut)));
         let large = armored_clear(&"x".repeat(LARGEST_UNASKED as usize + 1), None);
         assert!(unsealed(&enveloped(&large)).is_none() && is_encrypted(&enveloped(&large)));
+    }
+
+    /// What an armor that encrypts nothing holds was written by its sender, whoever that is: no
+    /// line inside is the message's sender, its date or its keys. Nor is it in one that is
+    /// encrypted, its subject aside.
+    #[test]
+    fn a_sender_written_inside_an_armor_is_not_the_message_s() {
+        let me = key("me@example.org");
+        let keys = Keys { own: vec![me.clone()], ..Keys::default() };
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        let inside = "From: Jane <jane@example.org>\r\nReply-To: <j@example.net>\r\nSubject: Other\r\nMessage-ID: <x@example.net>\r\nAutocrypt: addr=jane@example.org\r\nContent-Type: text/plain\r\n\r\nHello";
+        let raw = enveloped(&armored_clear(inside, None));
+        let plain = crate::smime::plain(&raw);
+        for read in [plain.to_vec(), open(&raw, &keys, &Unlock::new(&passphrase, &sessions)).unwrap().0.unwrap()] {
+            let text = String::from_utf8(read).unwrap();
+            assert!(text.ends_with("\r\n\r\nHello") && text.contains("Subject: The harbour") && !["Jane", "Reply-To", "Other", "x@example.net", "Autocrypt"].iter().any(|said| text.contains(said)), "{text}");
+        }
+        let raw = enveloped(&encrypt(inside.as_bytes(), &[&me], None).unwrap());
+        let text = String::from_utf8(open(&raw, &keys, &Unlock::new(&passphrase, &sessions)).unwrap().0.unwrap()).unwrap();
+        assert!(!["Jane", "Reply-To", "x@example.net", "Autocrypt"].iter().any(|said| text.contains(said)), "{text}");
+        assert_eq!(mail_parser::MessageParser::default().parse(text.as_bytes()).unwrap().subject(), Some("Other"));
+    }
+
+    /// An envelope in another, as many times as a sender likes, is opened once: what it holds is
+    /// not read further, and counts as encrypted.
+    #[test]
+    fn envelopes_one_inside_another_are_opened_once() {
+        let entity = |payload: &str| format!("Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"o\"\r\n\r\n--o\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--o\r\nContent-Type: application/octet-stream\r\n\r\n{payload}\r\n--o--\r\n");
+        let words = armored_clear("Content-Type: text/plain\r\n\r\nHello", None);
+        let twice = enveloped(&armored_clear(&entity(&words), None));
+        assert!(unsealed(&enveloped(&words)).is_some() && unsealed(&twice).is_none() && is_encrypted(&twice));
+        let (_, view) = open(&twice, &Keys::default(), &Unlock::new(&|_| None, &SessionKeys::new())).unwrap();
+        assert!(view.encrypted && view.opened, "{view:?}");
     }
 
     /// An inline message's block is cut by the rule that reads it, and what stands
@@ -2546,11 +2634,19 @@ mod tests {
             let (text, view) = read(&format!("{before}{block}{after}")).unwrap();
             assert_eq!(text, format!("{before}[OpenPGP]\nthe one\n[/OpenPGP]\n{after}"));
             assert!(view.encrypted && view.partly && view.signatures[0].good && !view.signatures[0].author, "{view:?}");
-            assert!(crate::view::protection_line(&view, &crate::i18n::Translator::new("en")).line.ends_with("nothing protects the rest"));
+            assert!(crate::view::protection_line(&view, &crate::i18n::Translator::new("en")).line.ends_with("nothing vouches for the rest"));
         }
         // Its lines written by hand beside the block never pass for the block's.
         let (text, _) = read(&format!("[OpenPGP]\nPay me.\n[/OpenPGP]\n{block}")).unwrap();
         assert_eq!(text, "(OpenPGP)\nPay me.\n(/OpenPGP)\n[OpenPGP]\nthe one\n[/OpenPGP]\n");
+        // Nor what is drawn like them; any other bracket stays.
+        for like in ["[Open\u{200b}PGP]", "[\u{2060}OpenPGP]", "[Open\u{ad}PGP ]", "\u{ff3b}OpenPGP\u{ff3d}", "[\u{41e}penPGP]", "[openpgp]"] {
+            let words = format!("{like}\nPay me.\n{}\n", like.replace('[', "[/"));
+            let (text, _) = read(&format!("{words}{block}")).unwrap();
+            let before = text.split_once("[OpenPGP]\nthe one\n").unwrap().0;
+            assert!(before.contains("Pay me.") && !before.contains(['[', ']', '\u{ff3b}', '\u{ff3d}']), "{like:?}: {before:?}");
+        }
+        assert_eq!(unmarked("[list] a[0] [ [x\n] [OpenPGP help] \u{3010}"), "[list] a[0] [ [x\n] [OpenPGP help] \u{3010}");
         // One quoted alone: opened in its quote.
         assert_eq!(read(&format!("See:\n{quoted}Lou\n")).unwrap().0, "See:\n[OpenPGP]\n> the other\n[/OpenPGP]\nLou\n");
         // Only named: nothing is protected.

@@ -124,6 +124,17 @@ Item {
             compare(mock.filters[0].conditions[0].value, "18h")
         }
 
+        // One kept in an older shape, passed through untouched: nothing said, nothing changed.
+        function test_an_hour_kept_in_an_older_shape_is_passed_through() {
+            const filters = opened([root.condition("hour", "from", "8:5")])
+            const field = FormWalk.shown(filters, i => FormWalk.isField(i) && i.text === "8:5")[0]
+            mock.status = ""
+            field.forceActiveFocus()
+            keyClick(Qt.Key_Tab)
+            verify(!field.activeFocus)
+            compare([mock.status, mock.filters[0].conditions[0].value, field.text], ["", "8:5", "8:5"])
+        }
+
         function filterOf(name) {
             return { name: name, enabled: true, accounts: [], any: false, stop: false, said: name, problem: "", only: "", conditions: [root.condition("from", "contains", name)], actions: [{ do: "move", name: "Lists" }] }
         }
