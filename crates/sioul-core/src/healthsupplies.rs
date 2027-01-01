@@ -337,8 +337,8 @@ fn number_in_letters(word: &str) -> Option<i64> {
 /// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm
 /// (« 3x/jour », "every 8 hrs"), nor what it is taken with (« dans 200 ml d'eau ») or holds
 /// (« 1 ampoule de 10 ml »), nor a strength said without its unit, right after the thing
-/// (« 1 comprimé 1000 ») or after a name with a capital (« 1 Doliprane effervescent 1000 »), but for
-/// drops, millilitres and units, taken by tens. What stands in brackets says what one is ("one spoon (5 ml)").
+/// (« 1 comprimé 1000 ») or after a name with a capital (« 1 Doliprane effervescent 1000 »; the thing's
+/// own, « 1 Comprimé », is none), but for drops, millilitres, units and injections, taken by tens. What stands in brackets says what one is ("one spoon (5 ml)").
 fn says_another(amount: &str) -> bool {
     let mut depth = 0;
     let bare: String = amount
@@ -375,9 +375,15 @@ fn says_another(amount: &str) -> bool {
     };
     // Words of a name alone between the first number and this one.
     let named = |i: usize| {
-        let name = |word: &&str| word.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’')) && word.starts_with(char::is_alphabetic) && !counts_nothing(word) && !matches!(plain_word(word).as_str(), "puis" | "ensuite" | "then" | "jusqu'a" | "jusqu’a" | "jusque" | "up" | "until" | "plus");
-        let by_tens = liquid(thing) || matches!(plain_word(thing).as_str(), "goutte" | "gouttes" | "gtt" | "gttes" | "drop" | "drops" | "unite" | "unites" | "unit" | "units");
-        i > 1 && !by_tens && words[1..i].iter().all(name) && (i == 2 || words[1..i].iter().any(|word| word.starts_with(char::is_uppercase)))
+        let name = |word: &&str| word.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’')) && word.starts_with(char::is_alphabetic) && !counts_nothing(word) && !matches!(plain_word(word).as_str(), "puis" | "ensuite" | "then" | "jusqu'a" | "jusqu’a" | "jusque" | "up" | "until" | "plus" | "max" | "maxi" | "maximum" | "augmenter" | "augmentez" | "monter" | "diminuer" | "reduire" | "increase" | "raise" | "reduce" | "decrease");
+        let by_tens = |word: &&str| {
+            let word = plain_word(word);
+            liquid(&word) || matches!(unit_word(&word).as_str(), "goutte" | "gtt" | "gte" | "gtte" | "drop" | "unite" | "unit" | "cc" | "injection" | "piqure" | "stylo" | "pen" | "shot" | "seringue" | "syringe")
+        };
+        // The thing itself written with a capital is no name.
+        let form = matches!(unit_word(&plain_word(thing)).as_str(), "comprime" | "cp" | "cpr" | "gelule" | "capsule" | "cachet" | "pilule" | "tablet" | "pill" | "sachet" | "ampoule" | "dose" | "bouffee" | "puff" | "suppositoire" | "patch" | "cuillere" | "spoon");
+        let capital = |from: usize| words[from..i].iter().any(|word| word.starts_with(char::is_uppercase));
+        i > 1 && !words[1..i].iter().any(by_tens) && words[1..i].iter().all(name) && (i == 2 || capital(if form { 2 } else { 1 }))
     };
     words.iter().enumerate().skip(1).any(|(i, word)| {
         // The minutes of a time of day (« 8 h 30 »).

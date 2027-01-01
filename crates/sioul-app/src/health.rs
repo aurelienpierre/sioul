@@ -2217,7 +2217,8 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
 /// its first time not typed: said to every device, for a dose marked there before the change was
 /// read (`DoseBacks::interval_changed`).
 fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool, now: i64) {
-    let ended = record().start_set(id, (old, new), step.0, typed, now);
+    let changed = backs().changed(id);
+    let ended = record().start_set(id, (old, new), step, typed, changed, now);
     let said = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| {
         if old != new || typed {
             all.start_set(id, new);
@@ -2233,7 +2234,7 @@ fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step
         eprintln!("sioul: a medicine's new start is not said to the other devices: {e:?}");
     }
     change(hours, |state| {
-        state.start_set(id, (old, new), step.0, typed, now);
+        state.start_set(id, (old, new), step, typed, changed, now);
     });
 }
 
@@ -5097,13 +5098,14 @@ fn pace(hours: &crate::hours::Hours) {
 /// A move taken back with its mark (`HealthState::take_back`): put back here at once where the
 /// file reads, and on every device by its word (`DoseBacks`), its file read or not where it was
 /// taken back; a later dose still marked holds the start where it is.
-fn put_back(hours: &crate::hours::Hours, key: &str, [before, after]: [i64; 2], now: i64) {
-    restore_everywhere(key, before, after, now);
+fn put_back(hours: &crate::hours::Hours, key: &str, back: &sioul_core::health::Back, now: i64) {
+    // Not written (the file does not read, a full disk): put back here only.
+    let _ = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |b| b.put_back(key, back, now));
     // A dose taken since at its very time may hold the start now: its move is kept first.
     pace(hours);
     let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
     let _ = change_health(hours, |health| {
-        let back = health.taken_back(key, before, after);
+        let back = health.put_back(key, back);
         Ok(read.as_ref().is_some_and(|read| health.mend_shifts(read, &backs)) || back)
     });
 }
@@ -5126,7 +5128,8 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
     let now = Timestamp::now().as_second();
     // Times said to the minute: the mark's own minute is the same take.
     let same = marked.is_some_and(|then| at.div_euclid(60) == then.div_euclid(60));
-    // A later time: the dose's move made again, where the file reads, else recorded alone.
+    // A later time: the dose's move made again, where the file reads, else recorded alone; but never
+    // once a dose after it was reminded or answered: that one stays where it is.
     let later = marked.is_some_and(|then| !same && at > then);
     let at = match marked {
         Some(then) if same => then + 1,
@@ -5134,7 +5137,7 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
     };
     let step = load_known().and_then(|(health, _)| health.step_of(key));
     let again: Option<([i64; 2], Option<i64>)> = match (later, step, state.moved.get(key).copied()) {
-        (true, Some(step), Some([before, after])) if at + step != after => {
+        (true, Some(step), Some([before, after])) if before != after && at + step != after && !key.rsplit_once('@').is_some_and(|(id, _)| state.met_from(id, at, after, step)) => {
             let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
             let _ = change_health(hours, |health| {
                 // Mended only from a record that reads, as `load_known` mends (the A4 check, #11).
@@ -5145,8 +5148,9 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
             });
             Some(([before, at + step], Some(after)))
         }
-        // Taken at its very time first (nothing moved then): moved now, as a first take moves.
-        (true, Some(_), None) => match moved_by(hours, key, at) {
+        // Nothing moved then (taken at its very time, or a dose after it stayed): moved now, as a
+        // first take moves.
+        (true, Some(_), moved) if moved.is_none_or(|[before, after]| before == after) => match moved_by(hours, key, at) {
             Ok(Some((before, after))) => Some(([before, after], None)),
             Ok(None) => None,
             Err(e) => return e,
@@ -5215,7 +5219,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
     } else {
         None
     };
-    let (health, backs) = (load_known().map(|(health, _)| health), backs());
+    let (health, backs, said) = (load_known().map(|(health, _)| health), backs(), records().marked_at(key));
     let moved = std::sync::Mutex::new(None);
     let problem = change(hours, |state| {
         if taken {
@@ -5225,7 +5229,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
                 state.moved.insert(key.to_string(), [before, after]);
             }
         } else {
-            let back = state.take_back(key, health.as_ref(), &backs, now);
+            let back = state.take_back(key, health.as_ref(), &backs, said, now);
             state.not_taken.insert(key.to_string(), now);
             if let (Some(back), Ok(mut moved)) = (back, moved.lock()) {
                 *moved = Some(back);
@@ -5233,7 +5237,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
         }
     });
     if let Some(back) = moved.into_inner().ok().flatten() {
-        put_back(hours, key, back, now);
+        put_back(hours, key, &back, now);
     }
     // Not marked: the doses its take moved go back, as `taken_late` does.
     if !problem.is_empty()
@@ -5338,15 +5342,15 @@ fn moved_by(hours: &crate::hours::Hours, key: &str, at: i64) -> Result<Option<(i
     // and moved nothing). Only from a record that reads, as `load_known`
     // mends: a record repaired to nothing would put back every take back's
     // start over moves still marked (the A4 check, #11).
-    let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
+    let (read, backs, now) = (HealthState::read(&HealthState::default_path()).ok(), backs(), Timestamp::now().as_second());
     match change_health(hours, |health| {
         if let Some(read) = &read {
             health.mend_shifts(read, &backs);
         }
-        Ok(health.take(key, at))
+        Ok(health.take(key, at, read.as_ref().unwrap_or(&HealthState::default()), now))
     }) {
         Ok(moved) => Ok(moved),
-        Err(_) if Health::read(&Health::default_path()).is_err() => Ok(load_known().and_then(|(mut copy, _)| copy.take(key, at))),
+        Err(_) if Health::read(&Health::default_path()).is_err() => Ok(load_known().and_then(|(mut copy, _)| copy.take(key, at, &record(), now))),
         Err(e) => Err(e),
     }
 }
@@ -5418,7 +5422,7 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
     } else {
         None
     };
-    let (health, backs) = (if taken { None } else { load_known().map(|(health, _)| health) }, backs());
+    let (health, backs, said) = (if taken { None } else { load_known().map(|(health, _)| health) }, backs(), records().marked_at(key));
     let moved = std::sync::Mutex::new(None);
     if taken {
         // Taken anew: a move taken back before is passed.
@@ -5431,13 +5435,13 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
                 state.moved.insert(key.to_string(), [before, after]);
             }
         } else {
-            if let (Some(back), Ok(mut moved)) = (state.take_back(key, health.as_ref(), &backs, now), moved.lock()) {
+            if let (Some(back), Ok(mut moved)) = (state.take_back(key, health.as_ref(), &backs, said, now), moved.lock()) {
                 *moved = Some(back);
             }
         }
     });
     if let Some(back) = moved.into_inner().ok().flatten() {
-        put_back(hours, key, back, now);
+        put_back(hours, key, &back, now);
     }
     // Not marked: the doses its take moved go back, as `taken_late` does (review of 36002ea, low 19).
     if !problem.is_empty()

@@ -202,6 +202,10 @@ fn look(dose: Dose, all: &[Dose], state: &HealthState, records: &DoseRecords, re
     let first = first_shown(&dose.key, state, reminders);
     let every = health.extras.repeat_of(&dose.medicine);
     let decision = decide(first, every, memory.last(&dose.key), due, next_due, answered, true, now);
+    // An earlier dose taken late, for a medicine taken every few hours: no sooner than its interval.
+    let last = state.taken.iter().filter(|(key, at)| **at <= now && key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == dose.medicine)).map(|(_, at)| *at).max();
+    let allowed = last.zip(health.step_of(&dose.key)).map(|(at, step)| at + step).filter(|at| *at > now);
+    let decision = held(decision, allowed);
     Look { dose, first, every, decision }
 }
 

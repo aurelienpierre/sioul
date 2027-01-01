@@ -174,6 +174,11 @@ pub fn answered(key: &str, state: &HealthState, records: &DoseRecords) -> Answer
 }
 
 impl DoseRecords {
+    /// When the dose `key` was first said taken, whenever it was taken; none: no record says.
+    pub fn marked_at(&self, key: &str) -> Option<i64> {
+        self.dose.get(key)?.answer.values().filter(|answer| answer.state == TAKEN && answer.noted > 0).map(|answer| answer.noted).min()
+    }
+
     pub fn default_path() -> PathBuf {
         crate::config::state_dir().join(FILE)
     }

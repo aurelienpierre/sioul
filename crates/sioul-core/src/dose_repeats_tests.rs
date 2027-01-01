@@ -305,3 +305,20 @@ fn a_repeat_that_could_not_be_noted_is_not_tried_again() {
     assert!(text.contains("corvan@1") && text.contains("lumiel@1"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A medicine taken every few hours, an earlier dose said taken late after the next one was
+/// reminded: that one is not repeated before the interval after that take.
+#[test]
+fn a_dose_is_not_repeated_before_the_interval_after_an_earlier_one_taken_late() {
+    let mut lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
+    lumiel.schedule = crate::health::Schedule::Hours { hours: 12, from: DUE - 12 * 3600 };
+    let health = Health { medicines: vec![lumiel], ..Health::default() };
+    let (first, key) = (format!("lumiel@{}", DUE - 12 * 3600), format!("lumiel@{DUE}"));
+    let mut state = HealthState::default();
+    state.reminded.insert(key.clone(), DUE);
+    let look = |state: &HealthState, now: i64| of_key(&key, &health, state, &DoseRecords::default(), None, &Repeats::default(), &jiff::Timestamp::from_second(now).unwrap().to_zoned(jiff::tz::TimeZone::UTC)).unwrap().decision;
+    assert_eq!(look(&state, DUE + 20 * MIN), Decision::Repeat);
+    state.taken.insert(first, DUE - 11 * 3600);
+    assert_eq!(look(&state, DUE + 20 * MIN), Decision::Wait(DUE + 3600));
+    assert_eq!(look(&state, DUE + 61 * MIN), Decision::Repeat);
+}

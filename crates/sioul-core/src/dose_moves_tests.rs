@@ -22,6 +22,8 @@ struct Device {
     older: bool,
     /// The doses that fell due here by the schedule of their time, whether Sioul ran or not.
     fell: std::collections::BTreeSet<i64>,
+    /// When each mark was made, as the doses' records keep it.
+    said: BTreeMap<String, i64>,
 }
 
 fn secs(text: &str) -> i64 {
@@ -76,6 +78,7 @@ impl Device {
 
     /// Reads what `other` wrote later, entry by entry, as the sharing does.
     fn reads(&mut self, other: &Device) {
+        self.said.extend(other.said.clone());
         for (name, (value, stamp)) in &other.known {
             if self.known.get(name).is_some_and(|(_, here)| here >= stamp) {
                 continue;
@@ -191,24 +194,26 @@ impl Device {
         let again = self.state.taken.get(key) == Some(&(at - 1));
         match (self.state.taken.get(key).copied(), self.state.moved.get(key).copied()) {
             _ if again => (),
-            (Some(then), Some([before, after])) if at > then && at + step != after => {
+            (Some(then), Some([before, after])) if !self.older && at > then && before != after && self.state.met_from("demo", at, after, step) => (),
+            (Some(then), Some([before, after])) if at > then && at + step != after && (self.older || before != after) => {
                 self.health.moved_on(key, after, at + step);
                 self.backs.restore(key, before, after, now);
                 self.state.moved.insert(key.into(), [before, at + step]);
             }
-            (Some(then), Some(_)) if at > then => (),
+            (Some(then), Some([before, after])) if at > then && (self.older || before != after) => (),
             (Some(then), _) if at <= then => (),
             (marked, _) => {
                 if marked.is_none() {
                     self.backs.passed(key);
                 }
-                let moved = if self.older { self.health.taken_at(key, at) } else { self.health.take(key, at) };
+                let moved = if self.older { self.health.taken_at(key, at) } else { self.health.take(key, at, &self.state, now) };
                 if let Some((before, after)) = moved {
                     self.state.moved.insert(key.into(), [before, after]);
                 }
             }
         }
         self.state.taken.insert(key.into(), at);
+        self.said.entry(key.into()).or_insert(now);
         self.state.not_taken.remove(key);
     }
 
@@ -229,9 +234,11 @@ impl Device {
         }
         self.pace(now);
         let view = self.view();
-        if let Some([before, after]) = self.state.take_back(key, Some(&view), &self.backs, now) {
-            self.backs.restore(key, before, after, now);
-            self.tick(now);
+        if let Some(back) = self.state.take_back(key, Some(&view), &self.backs, self.said.remove(key), now) {
+            self.backs.put_back(key, &back, now);
+            self.pace(now);
+            self.health.put_back(key, &back);
+            self.health = self.view();
         }
     }
 
@@ -253,7 +260,7 @@ impl Device {
         if (old, step) == (new, new_step) {
             return;
         }
-        let ended = self.state.start_set("demo", (old, new), step, typed.is_some(), now);
+        let ended = self.state.start_set("demo", (old, new), (step, new_step), typed.is_some(), self.backs.changed("demo"), now);
         if old != new || typed.is_some() {
             self.backs.start_set("demo", new);
         }
@@ -555,6 +562,122 @@ fn a_mark_taken_back_after_a_longer_interval_opens_its_dose_again() {
     }
 }
 
+/// A mark taken back after a later dose was reminded: that one may have been taken, and the next one
+/// comes a whole interval after it, here, on a device that reads it and on an earlier Sioul.
+#[test]
+fn a_mark_taken_back_after_the_next_reminder_leaves_that_dose_open() {
+    let due = secs("2026-10-22T08:00[UTC]");
+    let at = |clock: i64| due + (clock / 100 - 8) * HOUR + clock % 100 * MINUTE;
+    let key = format!("demo@{due}");
+    // When 08:00 was said taken, an interval set since, when its mark goes, and the dose that stays.
+    for (taken, change, back, stays, hours) in [(840, None, 1700, 1640, 8), (1300, None, 2110, 2100, 8), (1300, Some((1400, 6)), 1910, 1900, 6)] {
+        let mut device = Device::new(8, due);
+        device.take(&key, at(taken), at(taken));
+        if let Some((when, hours)) = change {
+            device.save(hours, None, at(when));
+        }
+        device.passes(at(taken), at(back), true);
+        let mut other = [device.clone(), Device { older: true, ..device.clone() }];
+        device.written(1);
+        device.take_back(&key, at(back));
+        assert_eq!(stands_still(&device, at(back), "taken back"), at(stays), "{taken}");
+        assert_eq!(device.next(at(back)), at(stays) + hours * HOUR, "{taken}");
+        device.written(2);
+        for other in &mut other {
+            other.reads(&device);
+            assert_eq!(other.start(), at(stays), "{taken}, older {}", other.older);
+        }
+    }
+    // The dose it led to said not taken: the next one reminded stays, or 16:00 is not asked for again.
+    let mut device = Device::new(8, due);
+    device.take(&key, at(810), at(810));
+    device.passes(at(810), at(1611), true);
+    device.refuse(&format!("demo@{}", at(1610)), at(1612));
+    let mut later = device.clone();
+    device.take_back(&key, at(1620));
+    assert!(device.open(at(1550), at(1620)).is_empty() && device.next(at(1620)) == at(2410));
+    later.passes(at(1620), at(2430), true);
+    later.take_back(&key, at(2430));
+    assert_eq!(stands_still(&later, at(2430), "a later one"), at(2410));
+}
+
+/// A dose marked ahead by mistake, a longer interval set, the mark taken back: the next dose counts
+/// from the last one that was due, marked or not, Sioul running at its time or not.
+#[test]
+fn a_mark_made_early_taken_back_after_a_longer_interval_follows_it() {
+    let due = secs("2026-10-22T08:00[UTC]");
+    for (marked, runs) in [(true, true), (false, true), (false, false)] {
+        let mut device = Device::new(4, due);
+        device.passes(due - 1, due + MINUTE, runs);
+        if marked {
+            device.take(&format!("demo@{due}"), due, due + MINUTE);
+        }
+        let (early, now) = (format!("demo@{}", due + 4 * HOUR), due + 3 * HOUR);
+        device.take(&early, now, now);
+        device.save(8, None, now + 5 * MINUTE);
+        device.take_back(&early, now + 10 * MINUTE);
+        stands_still(&device, now + 10 * MINUTE, "taken back");
+        assert_eq!(device.next(now + 10 * MINUTE), due + 8 * HOUR, "marked {marked}, running {runs}");
+    }
+}
+
+/// An earlier dose said taken late, or its time corrected, once the next one was reminded, or asked
+/// about: that one stays where it is, and is not reminded again.
+#[test]
+fn an_earlier_dose_marked_late_never_rings_the_next_one_again() {
+    let due = secs("2026-10-22T08:00[UTC]");
+    let (one, second, now) = (format!("demo@{due}"), due + 12 * HOUR, due + 13 * HOUR);
+    for runs in [true, false] {
+        for first in [None, Some(0), Some(20)] {
+            let mut device = Device::new(12, due);
+            if let Some(minutes) = first {
+                device.take(&one, due + minutes * MINUTE, due + minutes * MINUTE);
+            }
+            let next = device.next(second - MINUTE);
+            device.passes(due, now, runs);
+            device.take(&one, due + 33 * MINUTE, now);
+            let what = format!("running {runs}, first said {first:?}");
+            if runs || first != Some(20) {
+                stands_still(&device, now, &what);
+                assert_eq!(device.open(now - REMIND_LATE - 1, now).into_iter().filter(|due| !device.state.reminded.contains_key(&format!("demo@{due}"))).count(), 0, "{what}");
+                assert!(device.holds(next) && device.next(now) == next + 12 * HOUR, "{what}");
+            }
+            // The mark taken back: as it began, or the dose reminded.
+            device.take_back(&one, now + MINUTE);
+            let stays = if runs { next } else { second };
+            assert!(device.holds(stays) && device.next(now) == stays + 12 * HOUR, "{what}, taken back");
+        }
+    }
+    // Due a moment ago and not reminded yet: it moves, and comes no sooner than the interval.
+    let mut device = Device::new(4, due);
+    device.take(&one, due + 30 * MINUTE, due + 4 * HOUR + 5 * MINUTE);
+    assert_eq!(device.start(), due + 4 * HOUR + 30 * MINUTE);
+}
+
+/// A first time typed on an earlier version, its files as that version leaves them: it stands.
+#[test]
+fn a_first_time_typed_before_an_update_stands() {
+    let day = secs("2026-10-22T08:00[UTC]");
+    let (one, two, typed) = (format!("demo@{day}"), day + 24 * HOUR + 20 * MINUTE, day + 36 * HOUR);
+    let second = format!("demo@{two}");
+    // The move of the take it followed is to be put back to the time typed.
+    let mut device = Device::new(24, typed);
+    device.state.taken = BTreeMap::from([(one.clone(), day + 20 * MINUTE), (second.clone(), two)]);
+    device.state.moved = BTreeMap::from([(one.clone(), [typed, typed])]);
+    device.backs.restore(&one, typed, two, two + HOUR);
+    // Another mark taken back a few hours before the time typed.
+    let mut other = Device::new(24, typed);
+    other.state.taken = BTreeMap::from([(second, two)]);
+    other.backs.restore(&format!("demo@{}", day - 24 * HOUR), day - 24 * HOUR, day, typed - 3 * HOUR);
+    for device in [device, other] {
+        assert!(!device.health.clone().mend_shifts(&device.state, &device.backs));
+        assert_eq!(device.start(), typed);
+        let mut ticked = device.clone();
+        ticked.tick(two + 2 * HOUR);
+        assert_eq!(ticked.entries(), device.entries());
+    }
+}
+
 /// Numbers that look drawn at random, the same at every run (xorshift).
 struct Drawn(u64);
 
@@ -586,7 +709,8 @@ fn the_next_dose_holds_over_generated_sequences() {
 ///   later than that or than now;
 /// - a first time typed stands, on whichever version it was typed;
 /// - where no interval changed, no time was typed and each device read the other before it marked,
-///   every mark taken back leaves the medicine as it began, whatever the order.
+///   every mark taken back leaves the medicine as it began, whatever the order, or at a later dose
+///   reminded or past by then, which may have been taken.
 ///
 /// A device on an earlier Sioul notes no change of interval: the moves are followed as it wrote
 /// them, and the bounds are not looked at.
@@ -695,16 +819,19 @@ pub(super) fn sequence(seed: u64) {
             devices[0].take_back(&key, now);
             devices[0].written(stamp);
         }
-        assert_eq!(devices[0].start(), begin, "{what}\nall taken back");
+        // As it began; or at a later dose reminded or past by then, which may have been taken.
+        let start = devices[0].start();
+        let told = devices[0].state.reminded.contains_key(&format!("demo@{start}")) || start + REMIND_LATE < now;
+        assert!(start == begin || (told && start > begin), "{what}\nall taken back: {start}");
     }
 }
 
 /// A first time typed: that start, here and as each version reads the files left.
 fn typed_stands(device: &Device, typed: i64, now: i64, what: &str) {
     // An earlier Sioul itself goes back to a move still marked that ends later; and a start it was
-    // given before the last take, or where a move or a take back leads, or that a mark since gone
-    // could have led to, reads here as one never typed.
-    if device.older && (device.start() != typed || device.state.taken.values().any(|at| *at >= typed) || device.state.moved.values().any(|[_, after]| *after == typed) || device.backs.back.values().any(|[before, after, at]| *before == typed || *after == typed || at + hours_of(&device.health).0 >= typed)) {
+    // given before the last take, or where a move or a take back leads, or that a mark
+    // gone since a change of interval could have led to, reads here as one never typed.
+    if device.older && (device.start() != typed || device.state.taken.values().any(|at| *at >= typed) || device.state.moved.values().any(|[_, after]| *after == typed) || device.backs.back.values().any(|[before, after, at]| *before == typed || *after == typed || (before == after && at + hours_of(&device.health).0 >= typed))) {
         return;
     }
     let here = Device { older: false, ..device.clone() };
@@ -776,6 +903,194 @@ fn together(devices: &mut [Device; 2], now: i64, stamp: &mut u64, typing: bool, 
             *stamp += 1;
             device.tick(now + round * MINUTE);
             device.written(*stamp);
+        }
+    }
+}
+
+/// A device watched over one generated sequence: what it reminds, and when.
+#[derive(Clone)]
+struct Watched {
+    device: Device,
+    /// How many times the interval changed, and how many when each dose was reminded.
+    changes: usize,
+    at_change: BTreeMap<i64, usize>,
+    /// As if one mark had never been made, for as long as nothing later than its dose fell due.
+    twins: Vec<(String, Device)>,
+}
+
+impl Watched {
+    /// The dose due at `due` reminded at `at`: no sooner than the interval after the last take
+    /// known here, nor than after a dose already reminded, which may have been taken; and never
+    /// another time for a dose already said not taken.
+    fn rings(&mut self, due: i64, at: i64, what: &str) {
+        let (key, state) = (format!("demo@{due}"), &self.device.state);
+        if state.reminded.contains_key(&key) {
+            return;
+        }
+        // A dose that fell due before the interval changed, in its half hour still, is due by the one of then.
+        let (step, _) = hours_of(&self.device.health);
+        let step = self.device.backs.intervals("demo").filter(|(_, changed)| *changed > due).map(|(was, _)| was).chain([step]).min().unwrap();
+        let told = || format!("{what}\n{due} reminded at {at}\n{:?}\n{:?}\n{:?}", self.device.health.medicines[0].schedule, state, self.device.backs);
+        if let Some(last) = state.taken.values().max() {
+            assert!(due.max(at) + MINUTE >= last + step, "{}\ntoo soon after the take of {last}", told());
+        }
+        for before in state.reminded.keys().filter(|key| !state.taken.contains_key(*key)) {
+            let (refused, before) = (state.not_taken.contains_key(before), due_of(before));
+            if refused {
+                assert!(self.at_change.get(&before) != Some(&self.changes) || due - before >= step / 2, "{}\nthe dose of {before}, said not taken, is reminded again", told());
+            } else {
+                assert!(due - before + MINUTE >= step, "{}\ntoo soon after {before}, reminded and maybe taken", told());
+            }
+        }
+        self.device.state.reminded.insert(key, at);
+        self.at_change.insert(due, self.changes);
+        self.twins.clear();
+    }
+
+    /// The minute of `now`: what fell due in the last half hour is reminded.
+    fn minute(&mut self, now: i64, what: &str) {
+        self.device.tick(now);
+        for due in self.device.open(now - REMIND_LATE - 1, now) {
+            self.rings(due, now, what);
+        }
+    }
+
+    /// The time from `then` to `now`, nothing done; Sioul running or not.
+    fn passes(&mut self, then: i64, now: i64, runs: bool, what: &str) {
+        let due = self.device.open(then, now);
+        if !due.is_empty() || self.twins.iter().any(|(_, twin)| !twin.open(then, now).is_empty()) {
+            self.twins.clear();
+        }
+        if runs {
+            due.into_iter().for_each(|due| self.rings(due, due, what));
+            self.minute(now, what);
+        }
+    }
+
+    /// The last dose not answered that the person was told of, or that is half an hour past, later
+    /// than every take marked and than every dose said not taken, which left it behind.
+    fn told_open(&self, now: i64) -> Option<i64> {
+        let state = &self.device.state;
+        let last = state.taken.values().max().copied().unwrap_or(i64::MIN);
+        let rang = state.reminded.keys().filter(|key| !state.taken.contains_key(*key) && !state.not_taken.contains_key(*key)).map(|key| due_of(key));
+        // One that only the last change of interval put in the past was never due.
+        let (changed, start) = (self.device.backs.changed("demo"), self.device.start());
+        let past = self.device.open(now - 48 * HOUR, now).into_iter().filter(|due| now > due + REMIND_LATE && changed.is_none_or(|at| *due > at || *due == start));
+        let refused = state.not_taken.keys().map(|key| due_of(key)).max().unwrap_or(i64::MIN);
+        rang.chain(past).filter(|due| *due > last && *due > refused && *due <= now).max()
+    }
+}
+
+/// Over generated sequences, on one device or on two that read each other before anything is done:
+/// doses marked on time, late, early, earlier ones marked after later ones, said not taken; marks
+/// taken back; the interval made longer, shorter, put back; reminders passing, Sioul running or not.
+/// At each step:
+///
+/// - a dose is never reminded sooner than the interval of now after the last take marked, nor after
+///   a dose reminded and not answered;
+/// - a dose reminded, or past, and not answered never leaves the schedule in silence;
+/// - a dose reminded is not reminded again under another time;
+/// - a mark of a dose that no change of interval put there, taken back before anything later fell due leaves the doses as they would be had it never
+///   been made, whatever intervals were set meanwhile;
+/// - both devices have the same start, which stands still.
+#[test]
+fn what_a_person_was_told_holds_over_generated_sequences() {
+    for seed in 1..=10_000_u64 {
+        told_sequence(seed);
+    }
+}
+
+fn told_sequence(seed: u64) {
+    let mut drawn = Drawn(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let begin = secs(["2026-10-22T08:00[UTC]", "2026-12-31T20:00[Europe/Paris]", "2026-10-24T18:00[Europe/Paris]"][drawn.below(3) as usize]);
+    let all_hours = [4_u32, 6, 8, 12, 24];
+    let hours = all_hours[drawn.below(5) as usize];
+    let new = || Watched { device: Device::new(hours, begin), changes: 0, at_change: BTreeMap::new(), twins: Vec::new() };
+    let mut devices = if seed.is_multiple_of(2) { vec![new(), new()] } else { vec![new()] };
+    let (mut now, mut stamp, mut story) = (begin - MINUTE, 0_u64, vec![format!("seed {seed}, every {hours} h from {begin}, {} device(s)", devices.len())]);
+    for _ in 0..12 {
+        let then = now;
+        now += [MINUTE, 12 * MINUTE, 50 * MINUTE, 3 * HOUR, 7 * HOUR][drawn.below(5) as usize];
+        let (who, runs) = (drawn.below(devices.len() as u64) as usize, drawn.below(3) > 0);
+        devices[who].passes(then, now, runs, &story.join("\n"));
+        let minute = (now - begin) / MINUTE;
+        let here = &mut devices[who];
+        let open = here.told_open(now);
+        let before = story.len();
+        'act: {
+            match drawn.below(10) {
+            0..=3 => {
+                let doses: Vec<String> = here.device.doses(now).into_iter().filter(|key| due_of(key) <= now + HOUR && !here.device.state.taken.contains_key(key) && !here.device.state.not_taken.contains_key(key)).collect();
+                let Some(key) = doses.get(drawn.below(doses.len().max(1) as u64) as usize).cloned() else { break 'act };
+                let due = due_of(&key);
+                let at = [now, due.min(now), (due + 33 * MINUTE).min(now), (due - 20 * MINUTE).min(now)][drawn.below(4) as usize];
+                story.push(format!("+{minute} {who}: {} marked, taken at +{}", (due - begin) / MINUTE, (at - begin) / MINUTE));
+                let alone = here.device.view().open_after(&key, at, &here.device.state, now).is_none() && here.device.backs.changed("demo").is_none_or(|at| due > at || due == here.device.start());
+                here.twins = Some((key.clone(), here.device.clone())).filter(|_| alone).into_iter().collect();
+                here.device.take(&key, at, now);
+                if let Some(open) = open.filter(|open| *open > at && *open != due) {
+                    assert!(here.device.holds(open), "{}\nthe dose of {open} is lost by an earlier one marked\n{:?}\n{:?}\n{:?}", story.join("\n"), here.device.health.medicines[0].schedule, here.device.state, here.device.backs);
+                }
+            }
+            4 | 5 => {
+                let marked: Vec<String> = here.device.state.taken.keys().cloned().collect();
+                let Some(key) = marked.get(drawn.below(marked.len().max(1) as u64) as usize).cloned() else { break 'act };
+                story.push(format!("+{minute} {who}: {} taken back", (due_of(&key) - begin) / MINUTE));
+                here.device.take_back(&key, now);
+                // Its own dose, a later one and past too, is then the last one open.
+                let own = Some(due_of(&key)).filter(|due| due + REMIND_LATE < now && here.device.holds(*due));
+                if let Some(open) = here.told_open(now).filter(|open| own.is_none_or(|own| own < *open)) {
+                    assert!(here.device.holds(open), "{}\nthe dose of {open} is lost by a mark taken back\n{:?}\n{:?}\n{:?}", story.join("\n"), here.device.health.medicines[0].schedule, here.device.state, here.device.backs);
+                }
+                if let Some((_, twin)) = std::mem::take(&mut here.twins).into_iter().find(|(marked, _)| *marked == key) {
+                    let doses = |device: &Device| (device.open(now - 12 * HOUR, now), device.next(now));
+                    assert_eq!(doses(&here.device), doses(&twin), "{}\nas if never marked\n{:?}\n{:?}\n{:?}\nnever marked: {:?}", story.join("\n"), here.device.health.medicines[0].schedule, here.device.state, here.device.backs, twin.health.medicines[0].schedule);
+                }
+            }
+            6 | 7 => {
+                let hours = all_hours[drawn.below(5) as usize];
+                story.push(format!("+{minute} {who}: every {hours} h"));
+                here.device.save(hours, None, now);
+                here.changes += 1;
+                here.twins.iter_mut().for_each(|(_, twin)| twin.save(hours, None, now));
+                if let Some(open) = open {
+                    // Or a later one that has just fallen due.
+                    let start = here.device.start();
+                    assert!(here.device.holds(open) || (open < start && start <= now), "{}\nthe dose of {open} is lost by a change of interval\n{:?}\n{:?}\n{:?}", story.join("\n"), here.device.health.medicines[0].schedule, here.device.state, here.device.backs);
+                }
+            }
+            8 => {
+                let Some(open) = open else { break 'act };
+                story.push(format!("+{minute} {who}: {} not taken", (open - begin) / MINUTE));
+                here.device.refuse(&format!("demo@{open}"), now);
+                here.twins.clear();
+            }
+            _ => (),
+        }
+        }
+        let what = story.join("\n");
+        if before != story.len() || runs {
+            here.minute(now, &what);
+        }
+        let start = stands_still(&here.device, now, &what);
+        stamp += 1;
+        here.device.written(stamp);
+        let (read, changes, at_change) = (here.device.clone(), here.changes, here.at_change.clone());
+        for other in devices.iter_mut().enumerate().filter(|(n, _)| *n != who).map(|(_, other)| other) {
+            other.device.reads(&read);
+            (other.changes, other.at_change) = (changes, at_change.clone());
+            other.twins.clear();
+            assert_eq!(other.device.start(), start, "{what}\non the other device");
+            let was = other.device.entries();
+            other.device.tick(now);
+            stamp += 1;
+            other.device.written(stamp);
+            assert_eq!(other.device.start(), start, "{what}\non the other device, a minute later");
+            if was != other.device.entries() {
+                let written = other.device.clone();
+                devices[who].device.reads(&written);
+                break;
+            }
         }
     }
 }

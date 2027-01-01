@@ -92,6 +92,23 @@ impl DoseBacks {
         }
     }
 
+    /// What a mark of the dose `key` taken back leaves (`HealthState::take_back`), said at `at`. A
+    /// dose left open, where the doses stay (`Back::stays`): nothing put back before leads away from
+    /// it, nor a move of that mark that another device wrote meanwhile. That is said as a move from
+    /// that dose to itself, which an older Sioul keeps and passes over.
+    pub fn put_back(&mut self, key: &str, back: &crate::health::Back, at: i64) {
+        let Some((id, _)) = key.rsplit_once('@') else { return };
+        // What was said for another dose the other way round is passed: an older Sioul would go to and fro.
+        self.back.retain(|name, [before, after, _]| before == after || *after != back.start || !back.leads.contains(before) || name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_none_or(|(medicine, _)| medicine != id));
+        if back.stays {
+            self.start_set(id, back.start);
+            self.back.insert(format!("{key}~{}", back.start), [back.start, back.start, at]);
+        }
+        for after in &back.leads {
+            self.restore(key, back.start, *after, at);
+        }
+    }
+
     /// The start of the medicine `id` set at `start` in its form: nothing put back leads away from it.
     pub fn start_set(&mut self, id: &str, start: i64) {
         self.back.retain(|name, [before, after, _]| before == after || *after != start || name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_none_or(|(medicine, _)| medicine != id));
