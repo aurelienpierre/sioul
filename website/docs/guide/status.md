@@ -129,7 +129,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **AI agents** can no longer change the folder where scans arrive, and read of a file attached to a letter its name, never where it is on the disk ([Using an AI agent](ai-agent.md)). Tried with stand-ins only.
 - **Hardening** of what Sioul writes outside its own folders.
 - **A medicine's form left open** no longer writes old times over what changed meanwhile on another device; a medicine every few hours keeps its rhythm when you save its form; a new medicine is never made twice ([Health](health.md)). Tried with stand-ins only.
-- **A medicine every few hours whose interval you change** goes on from its last dose: the next one comes one new interval after it ([Health](health.md)). Tried with stand-ins only.
+- **A medicine every few hours whose interval you change** goes on from its last dose: the next one comes one new interval after it, or now when that is past, whichever of your devices marked the last one ([Health](health.md)). Tried with stand-ins only.
 - **A dose's reminder says when its medicine was last marked taken** when that is close, for medicines at set times too ([Health](health.md)). Tried with stand-ins only.
 - **A waking your watch measures too early** no longer moves breakfast and the medicines tied to it; a reading you correct always wins over the watch's ([Health](health.md#your-watch)). Tried with stand-ins only.
 - **On the phone, an earlier dose's reminder goes** when the next dose of the same medicine is reminded, and a meal, a tie or a repeat changed on your computer reaches the phone's alarms at its next exchange ([Health](health.md)). Tried with stand-ins only.
@@ -147,6 +147,11 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A shared file whose last copy is damaged** no longer loses its last changes on your other devices. Sioul shows its earlier version, says so among its problems and in Settings ▸ Sealing, and sends nothing of it as taken out; once **Check and mend…** has mended it, your other devices give those changes back, and what they changed meanwhile wins. Putting everything back in clear waits for that ([Settings](settings.md#sealing)). Tried with stand-ins only.
 - **Bookmarks imported into a folder you have just deleted** are kept: the deletion is finished first. Tried with stand-ins only.
 - **The air in the status line is the air now**, or the worse air to come with its hour: "Air: moderate from 12:00". The line for effort says worse air later too; a wind that turns slowly over a part of a day says "changing direction"; an old forecast says when it was fetched. On a phone's narrow line, bad air now shows even when the worse air to come does not fit ([The weather and the air](weather.md)). Tried with stand-ins only.
+- **A medicine you just added** asks nothing of the doses due before you added it, nor one started again of those of its pause ([Health](health.md)). Tried with stand-ins only.
+- **On a narrow phone**, the long boxes, choices and buttons of Health stay whole, in large or wide letters too. Tried with stand-ins only.
+- **When your phone changes time zone**, a dose that comes again at the same hour there is reminded once, with no second notice to check in Sioul ([Health](health.md)). Tried with stand-ins only.
+- **A link that resets a password or signs you in** is hidden from your AI agents however the page writes it ([AI agents](ai-agent.md)). Tried with stand-ins only.
+- **When what is sealed can't be opened**, Sioul says why: a file in use, a full disk, a damaged file, or a newer Sioul. Tried with stand-ins only.
 
 ## Systems {#systems}
 

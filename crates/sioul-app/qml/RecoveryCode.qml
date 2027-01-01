@@ -97,6 +97,17 @@ ColumnLayout {
         })
     }
 
+    // The code, or what is selected of it, copied; on a phone marked sensitive (Secrets.java).
+    function copied(words) {
+        if (typeof shown.sioul.copySecret !== "function" || !shown.sioul.copySecret(words)) {
+            plain.text = words
+            plain.selectAll()
+            plain.copy()
+            plain.text = ""
+        }
+        shown.said = shown.sioul.text("ui-copied")
+    }
+
     readonly property ActsOff acts: ActsOff {
         sioul: shown.sioul
     }
@@ -113,6 +124,8 @@ ColumnLayout {
     }
     // Selectable, with the fields' menu (Copy, Select all) on a right click or a long press.
     TextArea {
+        id: codeText
+
         objectName: "storeCodeText"
         Layout.fillWidth: true
         readOnly: true
@@ -122,13 +135,22 @@ ColumnLayout {
         font.pixelSize: 18
         wrapMode: TextEdit.WordWrap
         color: shown.theme.text
+        // The menu's Copy and the keyboard's: what is selected, marked sensitive as the button marks it.
+        function copyHere() {
+            shown.copied(codeText.selectedText.replace(/ /g, ""))
+        }
+        Keys.onPressed: event => {
+            if (event.matches(StandardKey.Copy) && codeText.selectedText !== "") {
+                codeText.copyHere()
+                event.accepted = true
+            }
+        }
     }
     // What Copy takes: the code alone, without the spaces that part its lines.
     TextEdit {
         id: plain
 
         visible: false
-        text: shown.code
     }
     Flow {
         Layout.fillWidth: true
@@ -138,14 +160,7 @@ ColumnLayout {
             objectName: "storeCodeCopy"
             width: Math.min(implicitWidth, parent.width)
             text: shown.sioul.text("store-way-code-copy")
-            onClicked: {
-                if (typeof shown.sioul.copySecret !== "function" || !shown.sioul.copySecret(shown.code)) {
-                    plain.selectAll()
-                    plain.copy()
-                    plain.deselect()
-                }
-                shown.said = shown.sioul.text("ui-copied")
-            }
+            onClicked: shown.copied(shown.code)
         }
         Button {
             objectName: "storeCodeSave"

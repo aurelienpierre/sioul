@@ -487,6 +487,7 @@ ColumnLayout {
             Button {
                 objectName: "supplyCodeItem"
                 visible: block.codeLot
+                width: Math.min(implicitWidth, parent.width)
                 // A medicine's box: « Ajouter cette boîte »; with no serial and the lot and expiry
                 // of a box at home, « Ajouter une autre boîte de ce lot ». Else a lot, the place
                 // for an expiry: said so when the code holds one or a batch.
@@ -619,8 +620,9 @@ ColumnLayout {
         }
     }
     // A medicine's box received already started: one line, closed until pressed.
-    CheckBox {
+    WrapCheckBox {
         objectName: "supplyBoxStarted"
+        Layout.fillWidth: true
         visible: block.asking === "received" && block.health
         text: block.sioul.text("supplies-box-started")
         checked: block.started
@@ -1123,6 +1125,7 @@ ColumnLayout {
         }
         Button {
             objectName: "supplyFieldAdd"
+            width: Math.min(implicitWidth, parent.width)
             flat: true
             text: block.sioul.text("supplies-field-add")
             icon.name: "list-add"

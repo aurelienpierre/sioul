@@ -61,8 +61,8 @@ pub enum KeyError {
     NotKept,
     /// The folder a sync app carries, where nothing sealed is opened.
     Carried(String),
-    /// The key is the right one, and what it opens does not: why, as the store says it.
-    Shut(String),
+    /// The key is the right one, and what it opens does not: why (`shut_words`).
+    Shut(sioul_core::sealed::Error),
     Other(String),
 }
 
@@ -72,8 +72,21 @@ impl From<sioul_core::sealed::Error> for KeyError {
         match e {
             sioul_core::sealed::Error::WrongKey => KeyError::Missing,
             sioul_core::sealed::Error::Synced(folder) => KeyError::Carried(folder.display().to_string()),
-            other => KeyError::Shut(other.to_string()),
+            other => KeyError::Shut(other),
         }
+    }
+}
+
+/// Why a store whose key is had stays closed, as a sentence: what `text` says of a message's
+/// key, and the system's own words for a refusal of the system alone.
+pub fn shut_words(e: &sioul_core::sealed::Error, text: &dyn Fn(&str) -> String) -> String {
+    use sioul_core::sealed::Error;
+    match e {
+        Error::Locked(_) | Error::Changed { .. } => text("store-shut-locked"),
+        Error::NoRoom => text("store-shut-room"),
+        Error::Damaged { .. } | Error::Absent | Error::NotText => text("store-shut-damaged"),
+        Error::Io(why) => format!("{}.", why.trim().trim_end_matches('.')),
+        _ => text("store-shut-refused"),
     }
 }
 

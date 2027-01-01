@@ -334,8 +334,10 @@ fn number_in_letters(word: &str) -> Option<i64> {
 
 /// Whether an amount that starts with 1 says more than one of the thing
 /// after its number: « ou » or "or" right after it, or another number
-/// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm. What
-/// stands in brackets says what one is ("one spoon (5 ml)").
+/// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm
+/// (« 3x/jour », "every 8 hrs"), nor what it is taken with (« dans 200 ml d'eau »), nor a strength
+/// said without its unit (« 1 Doliprane 1000 »). What stands in brackets says what one is ("one
+/// spoon (5 ml)").
 fn says_another(amount: &str) -> bool {
     let mut depth = 0;
     let bare: String = amount
@@ -351,27 +353,54 @@ fn says_another(amount: &str) -> bool {
     if words.get(1).is_some_and(|word| matches!(plain_word(word).as_str(), "ou" | "or")) {
         return true;
     }
-    // What a number may count beside the thing taken: a strength, a time of day, how often, how long.
-    let beside = |word: &str| is_strength(word) || matches!(plain_word(word).as_str(), "h" | "am" | "pm" | "min" | "fois" | "times" | "x" | "heure" | "heures" | "hour" | "hours" | "minutes" | "jour" | "jours" | "day" | "days" | "semaines" | "weeks" | "mois" | "months");
+    // What a number may count beside the thing taken: a strength, a time of day, how often, how
+    // long. What follows a slash says how often ("x/jour", "times/day").
+    let beside = |word: &str| {
+        let word = word.split_once('/').map_or(word, |(before, _)| before);
+        is_strength(word)
+            || matches!(
+                plain_word(word).as_str(),
+                "h" | "hr" | "hrs" | "am" | "pm" | "min" | "mn" | "mins" | "fois" | "times" | "x" | "heure" | "heures" | "hour" | "hours" | "minute" | "minutes" | "jour" | "jours" | "day" | "days" | "semaine" | "semaines" | "week" | "weeks" | "mois" | "month" | "months"
+            )
+    };
+    // What it is taken with, never after « ou » or "or" (« 1 cuillère ou 5 ml »).
+    let taken_with = |word: &str| matches!(plain_word(word).as_str(), "ml" | "cl" | "dl" | "l" | "verre" | "verres" | "glass" | "glasses" | "tasse" | "cup");
     words.iter().enumerate().skip(1).any(|(i, word)| {
         // The minutes of a time of day (« 8 h 30 »).
-        if plain_word(words[i - 1]) == "h" {
+        let previous = plain_word(words[i - 1]);
+        if previous == "h" {
             return false;
         }
+        let either = matches!(previous.as_str(), "ou" | "or");
         let next = words.get(i + 1).copied().unwrap_or_default();
         let digits: String = word.trim_start_matches(|c: char| !c.is_alphanumeric()).chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '/')).collect();
         if digits.starts_with(|c: char| c.is_ascii_digit()) {
             let after = word.trim_start_matches(|c: char| !c.is_alphanumeric()).strip_prefix(digits.as_str()).unwrap_or_default();
             let after = after.trim_end_matches([')', ';', '.']);
-            return if after.is_empty() { digits.trim_end_matches([',', '.']) != "1" && !beside(next) } else { !beside(after) && !after.starts_with([':', 'h']) };
+            let number = digits.trim_end_matches([',', '.', '/']);
+            if !either && taken_with(if after.is_empty() { next } else { after }) {
+                return false;
+            }
+            return if after.is_empty() {
+                // No amount of a take is so large: a strength without its unit.
+                let strength = next.is_empty() && !either && !matches!(previous.as_str(), "a" | "to" | "") && number.parse::<u32>().is_ok_and(|n| n >= 20);
+                number != "1" && !beside(next) && !strength
+            } else {
+                !beside(after) && !after.starts_with([':', 'h'])
+            };
         }
-        number_in_letters(word).is_some_and(|number| number != 1) && !beside(next)
+        number_in_letters(word).is_some_and(|number| number != 1) && !beside(next) && (either || !taken_with(next))
     })
 }
 
-/// Whether an amount says a half beside its number (« un comprimé et demi »).
+/// Whether an amount says a half beside its number (« un comprimé et demi »): never half an hour,
+/// nor half a glass of water.
 fn says_a_half(amount: &str) -> bool {
-    amount.split_whitespace().skip(1).any(|word| matches!(plain_word(word).as_str(), "demi" | "demie" | "demis" | "half" | "halves"))
+    let words: Vec<String> = amount.split_whitespace().map(plain_word).collect();
+    words.iter().enumerate().skip(1).any(|(i, word)| {
+        let of = words[i + 1..].iter().find(|word| !matches!(word.as_str(), "a" | "an" | "de" | "of"));
+        matches!(word.as_str(), "demi" | "demie" | "demis" | "half" | "halves") && !of.is_some_and(|of| matches!(of.as_str(), "heure" | "heures" | "hour" | "hours" | "verre" | "glass" | "tasse" | "cup"))
+    })
 }
 
 /// Whether a word after a number counts nothing: when, how, or a small word
@@ -1477,6 +1506,34 @@ const OLDER_BEFORE: i64 = 2;
 /// It makes that errand's task a week before that day.
 const OLDER_AHEAD: i64 = OLDER_BEFORE + 7;
 
+/// The errand an older Sioul makes for `p` by its rhythm alone, while it makes it: its key, and the day it says to go.
+fn older_errand(p: &crate::health::Prescription, today: Date) -> Option<(String, Date)> {
+    let days = |n: i64| Span::new().days(n);
+    let out_of = p.last_refill?.checked_add(days(i64::from(p.refill_days?))).ok()?;
+    let near = out_of >= today && out_of <= today.checked_add(days(OLDER_AHEAD)).unwrap_or(today) && p.until.is_none_or(|until| out_of <= until);
+    near.then(|| (format!("refill:{}:{}", p.id, out_of), out_of.checked_sub(days(OLDER_BEFORE)).unwrap_or(out_of)))
+}
+
+/// The keys of an older Sioul's errands (`older_errand`) to record now beside an errand by stock
+/// made before that day came near: its task, still open (`open`), is the same visit. Each key with
+/// that task. Only where this device makes no errand by rhythm for that prescription.
+pub fn older_keys_owed(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets, record: &BTreeMap<String, String>, today: Date, open: impl Fn(&str) -> bool) -> Vec<(String, String)> {
+    let by_rhythm: BTreeSet<String> = errands(health, extras, stocks, presets, record, today).into_iter().map(|e| e.key).collect();
+    let mut owed = Vec::new();
+    for p in &health.prescriptions {
+        let Some((key, _)) = older_errand(p, today).filter(|(key, _)| !record.contains_key(key) && !by_rhythm.contains(key)) else { continue };
+        let task = health
+            .medicines
+            .iter()
+            .filter(|m| m.prescription.as_deref() == Some(p.id.as_str()) && extras.needs_prescription(m))
+            .filter_map(|m| stocks.iter().find(|s| s.medicine == m.id))
+            .filter_map(|s| record.get(&format!("stock:{}:{}", s.supply, s.counted?)))
+            .find(|task| open(task));
+        owed.extend(task.map(|task| (key, task.clone())));
+    }
+    owed
+}
+
 /// The pharmacy and the doctor, as errands, from the prescriptions' dates
 /// and the medicines' stocks: what the health minute makes tasks from, in
 /// place of `Health::errands`, which reads the dates alone.
@@ -1510,7 +1567,9 @@ const OLDER_AHEAD: i64 = OLDER_BEFORE + 7;
 /// is not made there too; and once the older device made it, a stock that
 /// lasts until that errand's day is left out. That key recorded beside an
 /// errand by stock (the same task) says nothing of the other stocks: each
-/// still makes its own. Pure. `extras` says which medicine needs a
+/// still makes its own. A key `record` has is never in `also`: the task it
+/// has there is the older device's. An errand by stock made before those
+/// days records the key later (`older_keys_owed`). Pure. `extras` says which medicine needs a
 /// prescription and how many days ahead one bought freely is kept.
 pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &Presets, record: &BTreeMap<String, String>, today: Date) -> Vec<Errand> {
     let made = |key: &str| record.contains_key(key);
@@ -1551,14 +1610,7 @@ pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &P
         // The errand an older Sioul makes for this prescription by its rhythm alone (0.7.1 knows no
         // stock), while this device makes none by rhythm: its key, and the day it says to go. Only from
         // when that device makes it until its day: further off, it is another visit than the one by stock.
-        let older: Option<(String, Date)> = match (by_rhythm, p.refill_days, p.last_refill) {
-            (false, Some(every), Some(last)) => last
-                .checked_add(days(i64::from(every)))
-                .ok()
-                .filter(|out_of| *out_of >= today && *out_of <= today.checked_add(days(OLDER_AHEAD)).unwrap_or(today) && p.until.is_none_or(|until| *out_of <= until))
-                .map(|out_of| (format!("refill:{}:{}", p.id, out_of), out_of.checked_sub(days(OLDER_BEFORE)).unwrap_or(out_of))),
-            _ => None,
-        };
+        let older: Option<(String, Date)> = if by_rhythm { None } else { older_errand(p, today) };
         // Made by that device: its task is no errand by stock's own, which records the key beside it.
         let older_made: Option<Date> = older.as_ref().filter(|(key, _)| record.get(key).is_some_and(|task| !record.iter().any(|(k, uid)| k.starts_with("stock:") && uid == task))).map(|(_, day)| *day);
         // By stock: each counted medicine, its stock ending soon.
@@ -1591,7 +1643,7 @@ pub fn errands(health: &Health, extras: &Extras, stocks: &[StockOf], presets: &P
         low.sort_by(|a, b| (a.0, &a.3).cmp(&(b.0, &b.3)));
         if let Some((day, _, stock, key)) = low.first() {
             let note = if low.len() == 1 && tied.len() == 1 { stock.order.clone() } else { low.iter().map(|(_, m, stock, _)| note_of(m, stock)).collect::<Vec<_>>().join("\n") };
-            out.push(Errand { key: key.clone(), prescription: p.id.clone(), kind: ErrandKind::Refill, day: *day, title: p.title.clone(), note, supply: stock.supply.clone(), also: low.iter().skip(1).map(|l| l.3.clone()).chain(older.iter().map(|(key, _)| key.clone())).collect() });
+            out.push(Errand { key: key.clone(), prescription: p.id.clone(), kind: ErrandKind::Refill, day: *day, title: p.title.clone(), note, supply: stock.supply.clone(), also: low.iter().skip(1).map(|l| l.3.clone()).chain(older.iter().map(|(key, _)| key.clone()).filter(|key| !made(key))).collect() });
         }
     }
     // Bought freely, or on a prescription not kept here: by stock alone.

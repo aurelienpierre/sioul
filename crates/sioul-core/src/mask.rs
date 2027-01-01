@@ -269,7 +269,9 @@ fn without_links(text: &str) -> String {
 /// marks, so that they are never written back (`mark_in`). When its words say
 /// a phrase alone (an address to confirm, a reset, a sign-in link), with no
 /// link, it is given as it is, its tags' own links hidden: the phrase is no
-/// secret. `subject`, masked already; `raw`, the text before any mask.
+/// secret. Where a tag still holds an address the masks could not hide whole
+/// (`htmlwords::leads_somewhere`), a tag cutting the phrase or not, its words
+/// alone are given. `subject`, masked already; `raw`, the text before any mask.
 fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, mask: Mask) -> String {
     if mask == Mask::NONE || hidden == PASSWORD {
         return hidden;
@@ -281,6 +283,13 @@ fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, m
     if crate::htmlwords::tagged(&hidden) {
         // What the text says as it is written is hidden already, or open to agents.
         let known = secrets(words, subject, raw).kinds;
+        const LINKED: [CodeKind; 3] = [CodeKind::PasswordReset, CodeKind::SignInLink, CodeKind::Confirmation];
+        // The words alone, the link said hidden where none of them says it.
+        let alone = || {
+            let text = message_plain(words, subject, &crate::htmlwords::words(raw), mask).1;
+            masked(&if mark_in(&text).is_some() { text } else { format!("{text} {LINK}") })
+        };
+        let leads = |text: &str| mask.numbers && crate::htmlwords::leads_somewhere(text, LINK);
         let shows = |text: &str, known: &[CodeKind]| crate::htmlwords::readings(text).iter().any(|read| shows_through(words, subject, read, known, mask));
         if shows(&hidden, &known) {
             // Its links as its words show them: one that a tag cuts is hidden whole, or the words alone are given.
@@ -288,11 +297,14 @@ fn marks_hide_nothing(words: &Words, subject: &str, raw: &str, hidden: String, m
             let unlinked = if mask.numbers { hide_links(&hidden) } else { hidden };
             let whole = crate::htmlwords::readings(&unlinked) == shown;
             // What a phrase about a link says is hidden with the links; a password's never is.
-            let linked: Vec<CodeKind> = known.into_iter().chain([CodeKind::PasswordReset, CodeKind::SignInLink, CodeKind::Confirmation]).collect();
+            let linked: Vec<CodeKind> = known.into_iter().chain(LINKED).collect();
             if !shows(&unlinked, &linked) && (!mask.numbers || whole) {
-                return unlinked;
+                return if leads(&unlinked) { alone() } else { unlinked };
             }
             return masked(&crate::htmlwords::words(raw));
+        }
+        if mask.codes && known.iter().any(|kind| LINKED.contains(kind)) && leads(&hidden) {
+            return alone();
         }
     }
     if hidden.contains(['*', '_', '~', '`', '\\', '|']) {
@@ -1253,6 +1265,39 @@ mod carried_tests {
         let numbers = Mask { codes: true, numbers: false };
         let link = "Reset your password: <a href=\"https://bank.example/reset/9fK2a8Lm\">https://bank.example/reset/9fK2a8Lm</a>";
         assert_eq!(message_as(words, "", link, numbers).1, link);
+    }
+
+    /// A tag's address the masks do not hide whole, however it is written: the words alone, whether
+    /// a tag cuts the phrase or not. One hidden whole, or a tag with no address: as it is.
+    #[test]
+    fn an_address_left_in_a_tag_is_not_given_beside_a_phrase() {
+        let words = Words::builtin_ref();
+        let addresses = [
+            "https:&#x2F;&#x2F;bank.example&#x2F;reset&#x2F;9fK2xQ7LmA",
+            "https&#58;//bank.example/reset/9fK2xQ7LmA",
+            "//bank.example/reset/9fK2xQ7LmA",
+            "reset/9fK2xQ7LmA",
+            "https://bank.example/reset?a[]=1&t=9fK2xQ7LmA",
+            "https://bank.example/reset?a={1}&t=9fK2xQ7LmA",
+            "https://bank.example/reset?a=\"b&t=9fK2xQ7LmA",
+            "https://bank.example/reset?a= b&t=9fK2xQ7LmA",
+            "https://bank.example/reset?a=\nb&t=9fK2xQ7LmA",
+        ];
+        for phrase in ["Reset <b>your password</b>", "Reset your password"] {
+            for address in addresses {
+                let text = format!("<p>{phrase} <a class=\"b\" href=\"{address}\">here</a></p>");
+                let shown = message(words, "", &text).1;
+                assert!(!shown.contains("9fK2xQ7LmA") && shown.contains("Reset") && mark_in(&shown).is_some(), "{text}: {shown}");
+                assert!(!carried(words, "", &[&text]).hide(&text).contains("9fK2xQ7LmA"), "{text}");
+            }
+            let whole = format!("<p>{phrase} <a href=\"https://bank.example/reset/9fK2xQ7LmA\">here</a></p>");
+            assert_eq!(message(words, "", &whole).1, whole.replace("https://bank.example/reset/9fK2xQ7LmA", LINK));
+            let none = format!("<p class=\"note\">{phrase} in the settings</p>");
+            assert_eq!(message(words, "", &none).1, none);
+        }
+        // No phrase about a link: a page's own pictures and links as they are.
+        let plain = "<p>Lunch <a href=\"menu.html\">here</a></p>";
+        assert_eq!(message(words, "", plain).1, plain);
     }
 
     /// A valid IBAN of a country, its account's characters `account`.

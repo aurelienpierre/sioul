@@ -55,6 +55,8 @@ SafeDialog {
     // A medicine every few hours: its start as it came, and whether its first time was typed since.
     property string start: ""
     property bool startTyped: false
+    // Whether it had been typed when its clock's panel opened: Esc there gives that back too.
+    property bool typedBefore: false
     // A medicine every few days whose take is tied to a meal: the tie, {meal, when, minutes, said}; null none.
     property var tie: null
     readonly property var everies: ["day", "days", "hours"]
@@ -96,6 +98,7 @@ SafeDialog {
         hourFrom.text = start.toTimeString().slice(0, 5)
         form.start = schedule.every === "hours" ? Qt.formatDateTime(start, "yyyy-MM-ddTHH:mm:ss") : ""
         form.startTyped = false
+        form.typedBefore = false
         form.tie = schedule.every === "days" && medicine.tie ? medicine.tie : null
         until.date = medicine && medicine.until ? medicine.until : ""
         link.currentIndex = medicine && medicine.prescription ? Math.max(0, form.prescriptions.findIndex(p => p.id === medicine.prescription) + 1) : 0
@@ -135,6 +138,7 @@ SafeDialog {
             // Its first time not typed: its start as it came, and Sioul sets the rhythm. Typed,
             // even the same: that time today.
             from: kind !== "hours" ? from.date : form.start !== "" && !form.startTyped ? form.start : today + "T" + hourFrom.text,
+            typed: kind === "hours" && form.startTyped,
             until: until.date,
             prescription: link.currentIndex > 0 ? form.prescriptions[link.currentIndex - 1].id : "",
             paused: paused.checked
@@ -368,6 +372,11 @@ SafeDialog {
                     sioul: form.sioul
                     Accessible.name: form.sioul.text("health-field-from-time")
                     onTextEdited: form.startTyped = true
+                    onPanelOpenChanged: {
+                        if (hourFrom.panelOpen)
+                            form.typedBefore = form.startTyped
+                    }
+                    onGivenBack: form.startTyped = form.typedBefore
                 }
             }
 
@@ -472,9 +481,10 @@ SafeDialog {
                 visible: grid.columns > 1
                 Layout.preferredHeight: 1
             }
-            CheckBox {
+            WrapCheckBox {
                 id: paused
 
+                Layout.fillWidth: true
                 visible: form.medicineId !== ""
                 text: form.sioul.text("health-pause")
             }

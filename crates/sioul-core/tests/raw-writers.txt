@@ -89,11 +89,10 @@ sioul-app/src/chosen.rs	keep_in	1	sioul_core::filelock::place_new(&self.path, fo
 sioul-app/src/chosen.rs	save_in	1	crate::files::write(&file, bytes)
 # sioul-app/src/chosen.rs: a recovery code written into the file the person chose in a dialog, read back, and taken away when it was not written whole: no item.
 sioul-app/src/chosen.rs	put	1	sioul_core::filelock::replace(path, bytes)
-sioul-app/src/chosen.rs	put_after	1	crate::files::write(path, bytes)
-sioul-app/src/chosen.rs	put_after	1	crate::files::write(path, before)
 sioul-app/src/chosen.rs	save_read_back_in	1	crate::files::remove_file(path)
 sioul-app/src/chosen.rs	set_aside	1	crate::files::rename(root, &aside)
 sioul-app/src/chosen.rs	sweep	1	crate::files::remove_dir_all(&folder)
+sioul-app/src/chosen.rs	write_into	1	crate::files::File::create(path)
 
 # sioul-app/src/contactexport.rs: cards exported as one vCard file where you chose, never into the address books: no item.
 sioul-app/src/contactexport.rs	export	1	sioul_core::filelock::replace(path, text.as_bytes())
@@ -1570,6 +1569,8 @@ sioul-core/src/routines.rs	mark	1	crate::files::write(&temporary, doc.to_string(
 sioul-core/src/sleep.rs	write_year	1	crate::files::write_whole(path, &temporary, format!("{HEADER}{text}"))
 # sioul-core/src/readings.rs: the readings of the body's charge, one file a year (TOML in Sioul's data, the sharing's part health), written whole as the record of sleep (files::write_whole); a file that does not read set aside by filelock::set_aside_if_unreadable: no calendar's item.
 sioul-core/src/readings.rs	write_year	1	crate::files::write_whole(path, &temporary, format!("{HEADER}{text}"))
+# sioul-core/src/readings.rs: the last corrected waking this device read (readings.corrected, beside the readings' folder, its own, never shared): no item.
+sioul-core/src/readings.rs	note_corrected	1	crate::filelock::replace(&corrected_path(dir), format!("{} {}\n", known.0, known.1).as_bytes())
 # sioul-core/src/supplies.rs: the supplies' own TOML lists (a supply taken out and put back by Undo, a count taken back): no item.
 sioul-core/src/supplies.rs	take_supply	1	write_whole(&file, &doc.to_string())
 sioul-core/src/supplies.rs	put_supply_back	1	write_whole(&file, &written)

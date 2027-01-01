@@ -12350,6 +12350,13 @@ supplies-medicine-not-health = Only a supply of the medicines' list can follow a
 supplies-code-taken = This code is “{ $what }”'s already.
 supplies-box-there = Box already recorded on { $what }.
 supplies-box-size-needed = Say how many are left in this box, or how many a full box holds.
+supplies-boxes-partly = { $done } of the { $count } boxes { $done ->
+        [one] is
+       *[other] are
+    } in the stock. The next one could not be added: { $why } Add { $rest ->
+        [one] the last one
+       *[other] the { $rest } others
+    }, not all of them again.
 supplies-boxes = { $boxes ->
     [one] 1 box
    *[other] { $boxes } boxes
@@ -14139,6 +14146,10 @@ store-exists = What Sioul keeps on this device is sealed already.
 store-wrong-key = This key does not open what Sioul keeps on this device: nothing was read or changed.
 store-key-not-kept = This device's keyring did not keep the key.
 store-key-shut = The key is the right one, but what Sioul keeps here does not open: { $why }
+store-shut-locked = One of its files is in use, or its lock could not be taken: try again in a moment.
+store-shut-room = The disk is full: make some room, then open Sioul again.
+store-shut-damaged = A file it needs is damaged, and none of its copies opens.
+store-shut-refused = A newer Sioul may have written it, or it is not as Sioul expects it.
 store-key-locked = Sioul waits for your keyring to open.
 store-key-no-service = This system has no keyring: Sioul's passphrase opens what it keeps.
 store-key-missing = Your keyring holds no key for what Sioul keeps here: a way back is needed.
@@ -14373,7 +14384,7 @@ store-phone-lost = What Sioul keeps on this phone is sealed, and Android no long
 store-phone-way-back = A way back you kept opens what is sealed here. Nothing is changed if it does not open. Tried with stand-ins only, not yet on a phone whose key is lost.
 store-phone-opened = It opens, and Android keeps the key again. Sioul closes now: open it again.
 store-phone-no-such-way = No way back of this kind was kept for what is sealed here.
-store-phone-not-opened = What is sealed here stays closed ({ $why }). Nothing was changed.
+store-phone-not-opened = What is sealed here stays closed, and nothing was changed. { $why }
 store-phone-code-note = If Android loses the key, this code is typed here, in Settings ▸ Sealing. This was tried with stand-ins only, not yet on a phone whose key is lost: keep a copy elsewhere of what only this phone holds.
 store-phone-lost-short = Android no longer holds the key: nothing sealed can be read here until the recovery code you kept opens it. Start again sets it aside, never removes it, and Sioul opens empty.
 store-phone-start-again = Start again from your servers and your other devices

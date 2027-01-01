@@ -125,24 +125,32 @@ pub fn reached_end(clients: &[Client], index: &Index, settings: &Settings, today
         .collect()
 }
 
-/// The last day each client with a file came to an appointment, noted in its
-/// record while the calendar says it (`Client::came`): an appointment deleted
-/// or let go at the end of a care leaves the day the keeping time counts
-/// from. It only goes forward. How many were noted.
-pub fn note_came(door: &dyn Door, clients: &[Client], index: &Index, today: Date) -> Result<usize, Error> {
-    let (mut noted, mut stopped) = (0, None);
+/// The last day each client with a file came to an appointment, noted beside
+/// its record while the calendar says it (`super::came`): an appointment
+/// deleted or let go at the end of a care leaves the day the keeping time
+/// counts from. It only goes forward. Every client is tried: one whose day
+/// can't be noted costs the others nothing, and is said. How many were noted.
+pub fn note_came(door: &dyn Door, clients: &[Client], index: &Index, today: Date) -> usize {
+    let mut noted = 0;
     for c in clients {
-        let Some(day) = index.came_on(&c.id, today).filter(|day| c.came < Some(*day)) else { continue };
-        let note = |id: &str| Ok(file::has_file(door, id)? && record::change(door, id, &record::Change { came: Some(day), ..record::Change::default() }).map(|_| true)?);
-        // One record that can't be written keeps no other waiting.
+        let Some(day) = index.came_on(&c.id, today).filter(|day| index.noted(&c.id) < Some(*day)) else { continue };
+        let note = |id: &str| -> Result<bool, Error> {
+            // A description that does not open is a file all the same.
+            let held = file::has_file(door, id).or_else(|e| if matches!(e, Error::Damaged(_)) { Ok(true) } else { Err(e) })?;
+            // Erased or deleted meanwhile: nothing of it is written again.
+            let stands = || match record::read(door, id) {
+                Ok(there) => Ok(there.is_some()),
+                Err(Error::Damaged(_)) => Ok(true),
+                Err(e) => Err(e),
+            };
+            Ok(held && stands()? && super::came::note(door, id, day)?)
+        };
         match note(&c.id) {
             Ok(done) => noted += usize::from(done),
-            Err(e) => {
-                stopped.get_or_insert(e);
-            }
+            Err(e) => eprintln!("sioul: clients: the last day a client came is not noted: {e}"),
         }
     }
-    stopped.map_or(Ok(noted), Err)
+    noted
 }
 
 // ---------------------------------------------------------------- erase
@@ -279,7 +287,7 @@ pub fn apply_erased(door: &dyn Door) -> Result<Vec<String>, Error> {
         // A copy a sharing kept beside a part is one of its files too, though no list names it.
         let back = !door.list(&folder)?.is_empty() || !door.folders(&folder)?.is_empty() || !door.copies(&folder)?.is_empty();
         // What is left there may be what a client whose record does not open brought: it waits for it.
-        if unread && files_of(door, &id)?.len() > 1 {
+        if unread && holds_parts(door, &id)? {
             continue;
         }
         // A part another client brought that does not open is not taken with the rest: everything
@@ -520,7 +528,6 @@ fn merge(door: &dyn Door, into: &Client, from: &Client) -> Result<(), Error> {
         mark: fill(&into.mark, &from.mark),
         kept_from_agents: (from.kept_from_agents && !into.kept_from_agents).then_some(true),
         agreed,
-        came: from.came,
         own_folders: from.own_folders.iter().filter(|(id, _)| !into.own_folders.contains_key(*id)).map(|(id, f)| (id.clone(), Some(f.clone()))).collect(),
         billing_whole: (into.billing == record::Billing::default() && from.billing != record::Billing::default()).then(|| from.billing.clone()),
         ..record::Change::default()
@@ -552,7 +559,8 @@ fn bring(door: &dyn Door, other: &str, keep: &str) -> Result<usize, Error> {
     note_brought(door, other, &files)?;
     for path in files {
         let rest = &path[src.len()..];
-        if rest == "/client.toml" || rest.starts_with("/ties/") || rest == "/rows.toml" {
+        // The last day it came stays its own: the index reads it through the join, and it has it again if freed.
+        if rest == "/client.toml" || rest == CAME || rest.starts_with("/ties/") || rest == "/rows.toml" {
             continue;
         }
         let bytes = match door.read(&path) {
@@ -630,6 +638,15 @@ const BROUGHT_TIES: &str = "brought_ties";
 const FREED: &str = "freed";
 const FREED_READ: &str = "freed_read";
 
+/// The note of the last day a client came, under its folder (`super::came`): no
+/// part of its file, never brought by a join here.
+const CAME: &str = "/came.toml";
+
+/// Whether client `id`'s folder holds anything beside its record and that note.
+fn holds_parts(door: &dyn Door, id: &str) -> Result<bool, Error> {
+    Ok(files_of(door, id)?.iter().any(|p| !p.ends_with("/client.toml") && !p.ends_with(CAME)))
+}
+
 /// The record of client `id` changed key by key, while it is there and reads.
 fn edit_record(door: &dyn Door, id: &str, how: &dyn Fn(&mut toml_edit::DocumentMut)) -> Result<bool, Error> {
     let path = record::record_path(id);
@@ -650,7 +667,7 @@ fn list_of(parts: &BTreeSet<String>) -> toml_edit::Item {
 /// The parts client `other` is about to bring, noted in its record.
 fn note_brought(door: &dyn Door, other: &str, files: &[String]) -> Result<(), Error> {
     let src = record::folder(other);
-    let kept: Vec<&str> = files.iter().map(|p| &p[src.len()..]).filter(|r| !matches!(*r, "/client.toml" | "/rows.toml" | "/description.md") && !r.starts_with("/ties/")).collect();
+    let kept: Vec<&str> = files.iter().map(|p| &p[src.len()..]).filter(|r| !matches!(*r, "/client.toml" | "/rows.toml" | "/description.md" | CAME) && !r.starts_with("/ties/")).collect();
     let text_of = |path: &str| match door.read_text(path) {
         Ok(found) => Ok(found.map(|(text, _)| text).filter(|t| !t.trim().is_empty())),
         Err(Error::Damaged(_)) => Ok(None),
@@ -800,8 +817,8 @@ fn give_back(door: &dyn Door, erased: &BTreeSet<String>) -> Result<(BTreeSet<Str
                 Err(Error::Damaged(_)) => Ok(true),
                 Err(e) => Err(e),
             };
-            // A text read from an attachment is read again: never missed.
-            if !found && !rest.ends_with(".text") && !there()? {
+            // A text read from an attachment is read again, a day come noted again: never missed.
+            if !found && !rest.ends_with(".text") && rest != CAME && !there()? {
                 missing.insert(rest);
             }
         }
@@ -874,7 +891,7 @@ pub fn bring_late(door: &dyn Door) -> Result<usize, Error> {
             Ok(_) | Err(Error::Damaged(_)) => continue,
             Err(e) => return Err(e),
         };
-        if files_of(door, &client.id)?.len() > 1 || !door.copies(&record::folder(&client.id))?.is_empty() {
+        if holds_parts(door, &client.id)? || !door.copies(&record::folder(&client.id))?.is_empty() {
             // One client whose parts can't be moved keeps no other waiting.
             match bring(door, &client.id, &end) {
                 Ok(n) => moved += n,
@@ -916,9 +933,17 @@ fn last_said(door: &dyn Door, all: &[&Client], index: &Index, today: Date) -> Re
     for c in all {
         held |= file::has_file(door, &c.id)?;
         let (notes, files) = (file::notes(door, &c.id)?, file::attachments(door, &c.id)?);
+        let came = match super::came::read(door, &c.id, today) {
+            Ok(day) => day,
+            Err(Error::Damaged(_)) => {
+                unread = true;
+                None
+            }
+            Err(e) => return Err(e),
+        };
         unread |= notes.damaged + files.damaged > 0;
         let made = notes.items.iter().map(|n| n.made.as_str()).chain(files.items.iter().map(|a| a.made.as_str())).filter_map(|m| m.get(..10)?.parse::<Date>().ok()).filter(|d| *d <= today);
-        last = last.max(made.max()).max(c.came.filter(|d| *d <= today)).max(index.last_contact(&c.id, today));
+        last = last.max(made.max()).max(came).max(index.last_contact(&c.id, today));
     }
     Ok(held.then(|| if unread { today } else { last.or_else(|| all.iter().find_map(|c| c.archived)).unwrap_or(today) }))
 }
@@ -927,6 +952,7 @@ fn last_said(door: &dyn Door, all: &[&Client], index: &Index, today: Date) -> Re
 mod tests {
     use super::*;
     use crate::clients::address::Address;
+    use crate::clients::came;
     use crate::clients::door::Memory;
     use crate::clients::record::Billing;
     use crate::clients::ties::{self, Said, Sources};
@@ -1527,9 +1553,9 @@ mod tests {
         assert_eq!(index(&[event("STATUS:CANCELLED\r\n")]).came_on(&c.id, today), None);
         // Seen by the pass while it is there, then deleted.
         let live = event("");
-        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), Ok(1));
-        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), Ok(0), "written once a time");
-        assert_eq!(note_came(&door, &read(), &index(&[]), today), Ok(0));
+        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), 1);
+        assert_eq!(note_came(&door, &read(), &index(std::slice::from_ref(&live)), today), 0, "written once a time");
+        assert_eq!(note_came(&door, &read(), &index(&[]), today), 0);
         assert!(kept(&[]));
         let last = index(&[]).facts(&c.id, today).last.expect("said on the page");
         assert!(last > today.checked_sub(jiff::Span::new().days(9)).unwrap());
@@ -1537,15 +1563,57 @@ mod tests {
         assert!(reached_end(&read(), &index(&[]), &s, today).is_empty());
         // An appointment of one time, past, then deleted; one cancelled is no visit; a client without a file keeps no day.
         let one = |cancelled: bool| crate::agenda::EventRef { uid: "e-2".into(), start: 1_700_000_000, cancelled, contacts: vec!["sioul:contact/c-2".into()], ..Default::default() };
-        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), Ok(0));
+        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), 0);
         file::write_description(&door, &bare.id, "x", None, &s).unwrap();
-        assert_eq!(note_came(&door, &read(), &index(&[one(true)]), today), Ok(0));
-        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), Ok(1));
-        assert_eq!(record::read(&door, &bare.id).unwrap().unwrap().came, index(&[one(false)]).came_on(&bare.id, today));
+        assert_eq!(note_came(&door, &read(), &index(&[one(true)]), today), 0);
+        assert_eq!(note_came(&door, &read(), &index(&[one(false)]), today), 1);
+        assert_eq!(came::read(&door, &bare.id, today).unwrap(), index(&[one(false)]).came_on(&bare.id, today));
         // Joined, the client kept has the later day.
         let joined = same_as(&door, &c.id, &bare.id).unwrap();
-        assert_eq!(joined.came, Some(last));
+        assert_eq!(index(&[]).facts(&joined.id, today).last, Some(last));
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Each day noted leaves the client's record as the person left it, so that its earlier versions stay theirs.
+    #[test]
+    fn a_day_noted_never_writes_the_record() {
+        let door = Memory::new();
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        file::write_description(&door, &c.id, "x", None, &settings()).unwrap();
+        let before = door.read(&record::record_path(&c.id)).unwrap();
+        for (n, back) in [(1, 21), (2, 14), (3, 7)] {
+            let clients = record::list(&door).unwrap().items;
+            let start = jiff::Timestamp::now().as_second() - back * 86_400;
+            let event = crate::agenda::EventRef { uid: format!("e-{n}"), start, contacts: vec!["sioul:contact/c-1".into()], ..Default::default() };
+            let index = ties::Index::build(&door, &clients, &Sources { events: std::slice::from_ref(&event), ..Sources::default() });
+            assert_eq!(note_came(&door, &clients, &index, today), 1);
+        }
+        assert_eq!(door.read(&record::record_path(&c.id)).unwrap(), before);
+    }
+
+    /// A day written while the clock was ahead gives way to the real one; a description that does
+    /// not open keeps no day from being noted; an appointment no longer there is no visit.
+    #[test]
+    fn the_real_day_is_noted_whatever_stands_in_its_way() {
+        let door = Memory::new();
+        let today: Date = jiff::Zoned::now().date();
+        let c = record::make(&door, "A", &["c-1".into()], Billing::default()).unwrap();
+        file::write_description(&door, &c.id, "x", None, &settings()).unwrap();
+        door.damage(&file::description_path(&c.id));
+        door.write(&came::path(&c.id), format!("day = \"{}\"\n", years_after(today, 10).unwrap()).as_bytes(), crate::clients::door::Expect::Any).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let start = jiff::Timestamp::now().as_second() - 7 * 86_400;
+        let event = crate::agenda::EventRef { uid: "e-1".into(), start, ..Default::default() };
+        // Tied by hand, and called off by its removal from the calendar.
+        let at = Address::parse(&c.uri()).unwrap();
+        ties::tie(&door, &at, "sioul:event/e-1", &ties::Said { day: Some(today.checked_sub(jiff::Span::new().days(7)).unwrap()), ..Default::default() }).unwrap();
+        let index = |events: &[crate::agenda::EventRef]| ties::Index::build(&door, &clients, &Sources { events, ..Sources::default() });
+        assert_eq!(index(&[]).facts(&c.id, today).last, Some(today.checked_sub(jiff::Span::new().days(7)).unwrap()), "its tie says its day still");
+        assert_eq!(index(&[]).came_on(&c.id, today), None);
+        assert_eq!(note_came(&door, &clients, &index(&[]), today), 0);
+        assert_eq!(note_came(&door, &clients, &index(std::slice::from_ref(&event)), today), 1);
+        assert_eq!(came::read(&door, &c.id, today).unwrap(), index(std::slice::from_ref(&event)).came_on(&c.id, today));
     }
 
     /// An active client joined with one put away stays in the lists.

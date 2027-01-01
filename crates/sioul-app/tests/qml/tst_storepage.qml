@@ -238,6 +238,11 @@ Item {
     }
 
     Component {
+        id: fieldMenu
+
+        FieldMenu {}
+    }
+    Component {
         id: computerPage
 
         StorePage {
@@ -467,6 +472,14 @@ Item {
             inCard(card, "storeCodeCopy").clicked()
             compare(mock.copied, "ABCD-EFGH-JKMN-PQRS", "by Android's marked copy")
             compare(inCard(card, "storeCodeSaid").text, "ui-copied")
+            // Selected and copied from the text itself, by its menu: marked too.
+            mock.copied = ""
+            const text = inCard(card, "storeCodeText")
+            text.selectAll()
+            const menu = fieldMenu.createObject(text, { field: text })
+            menu.itemAt(1).triggered()
+            compare(mock.copied, "ABCD-EFGH-JKMN-PQRS", "the menu's Copy")
+            menu.destroy()
             card.close()
             tryVerify(() => !mock.guarded, 2000, "no longer once the card is closed")
             mock.marks = false

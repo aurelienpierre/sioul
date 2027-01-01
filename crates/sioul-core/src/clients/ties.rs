@@ -444,10 +444,12 @@ pub struct Index {
     rows: HashMap<String, Option<Date>>,
     /// The repeating events tied to a client: when each last came (`Series`).
     series: HashMap<String, Series>,
-    /// The events of one time, cancelled: nobody came to them.
-    cancelled: HashSet<String>,
-    /// The last day a client came, as its record noted it (`Client::came`).
+    /// The events of one time the calendar holds, not cancelled: a client came to them.
+    single: HashSet<String>,
+    /// The last day a client came, as it was noted (`super::came`), its own alone.
     noted: HashMap<String, Date>,
+    /// The same, those of the clients joined into it with it.
+    noted_all: HashMap<String, Date>,
     /// Tie files and notes that did not open.
     pub damaged: usize,
 }
@@ -653,16 +655,20 @@ impl Index {
         }
         // A repeating one says its first day alone: when it last came is looked for.
         let (now, zone) = (jiff::Timestamp::now().as_second(), crate::zone::current());
+        let today = crate::zone::now().date();
         for event in sources.events.iter().filter(|e| e.recurring) {
             let uri = crate::links::event_uri(&event.uid);
             if index.by_other.contains_key(&uri) {
                 index.series.insert(uri, Series { first: day_of(event.start), came: crate::agenda::last_turn(event, now, &zone).and_then(day_of), over: day_of(event.over), cancelled: event.cancelled });
             }
         }
-        index.cancelled = sources.events.iter().filter(|e| e.cancelled && !e.recurring).map(|e| crate::links::event_uri(&e.uid)).collect();
+        index.single = sources.events.iter().filter(|e| !e.cancelled && !e.recurring).map(|e| crate::links::event_uri(&e.uid)).collect();
         for c in clients {
-            if let Some((day, id)) = c.came.zip(resolve(&c.id)) {
-                index.noted.entry(id).and_modify(|d| *d = day.max(*d)).or_insert(day);
+            // One that does not read says nothing here; an erase then counts it as today (`keep`).
+            let Ok(Some(day)) = super::came::read(door, &c.id, today) else { continue };
+            index.noted.insert(c.id.clone(), day);
+            if let Some(id) = resolve(&c.id) {
+                index.noted_all.entry(id).and_modify(|d| *d = day.max(*d)).or_insert(day);
             }
         }
         // An appointment's tie file says the day it holds now, when the event is here; one tied
@@ -754,14 +760,19 @@ impl Index {
     }
 
     /// The latest day the calendar itself says client `id` came, before today
-    /// for an appointment of one time: what its record notes (`keep::note_came`).
-    /// Never one cancelled, nor a repeating one whose times do not read.
+    /// for an appointment of one time: what is noted (`keep::note_came`).
+    /// Never one cancelled or no longer there, nor a repeating one whose times do not read.
     pub fn came_on(&self, id: &str, today: Date) -> Option<Date> {
         let of = |tie: &Tie| match self.series.get(&tie.other) {
             Some(series) => series.came.filter(|_| !series.cancelled).filter(|d| *d <= today),
-            None => tie.day.filter(|d| *d < today && !self.cancelled.contains(&tie.other)),
+            None => tie.day.filter(|d| *d < today && self.single.contains(&tie.other)),
         };
         self.of_client(id).iter().filter(|t| t.how == TieHow::Appointment).filter_map(of).max()
+    }
+
+    /// The last day client `id` came as it was noted beside its own record (`super::came`).
+    pub(super) fn noted(&self, id: &str) -> Option<Date> {
+        self.noted.get(id).copied()
     }
 
     /// The last contact the keeping time counts from: `facts`' last day, and
@@ -772,7 +783,7 @@ impl Index {
 
     /// Client since, last seen, next: from its rows', appointments' and
     /// invoices' days, a repeating appointment's latest time among them, and
-    /// the last day it came that its record noted.
+    /// the last day it came that was noted.
     pub fn facts(&self, id: &str, today: Date) -> Facts {
         let prefix = format!("{}/", super::address::client_uri(id));
         let days = self.of_client(id).iter().filter(|t| matches!(t.how, TieHow::Appointment | TieHow::Invoice | TieHow::Time)).filter_map(|t| t.day).chain(self.rows.iter().filter(|(uri, _)| uri.starts_with(&prefix)).filter_map(|(_, d)| *d));
@@ -785,7 +796,7 @@ impl Index {
                 facts.next = Some(facts.next.map_or(day, |n| n.min(day)));
             }
         }
-        facts.last = facts.last.max(self.came_by(id, today, false)).max(self.noted.get(id).copied().filter(|d| *d <= today));
+        facts.last = facts.last.max(self.came_by(id, today, false)).max(self.noted_all.get(id).copied().filter(|d| *d <= today));
         facts
     }
 }

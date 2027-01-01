@@ -236,10 +236,15 @@ TextField {
             field.panel.close()
     }
 
+    // Esc gave the earlier text back: what the panel wrote meanwhile was only tried.
+    signal givenBack
+
     // Esc: the earlier value back, the panel closed.
     function cancelPanel() {
-        if (field.text !== field.earlier)
+        if (field.text !== field.earlier) {
             field.write(field.earlier)
+            field.givenBack()
+        }
         field.closePanel()
     }
 

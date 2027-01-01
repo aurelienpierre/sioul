@@ -191,7 +191,7 @@ fn key_said(s: &Session, e: &KeyError) -> String {
         KeyError::LastWay => s.say("store-last-way", &[]),
         KeyError::NotKept => s.say("store-key-not-kept", &[]),
         KeyError::Carried(folder) => s.say("store-synced", &[("folder", folder.clone())]),
-        KeyError::Shut(why) => s.say("store-key-shut", &[("why", why.clone())]),
+        KeyError::Shut(why) => s.say("store-key-shut", &[("why", storekey::shut_words(why, &|key| s.say(key, &[])))]),
         KeyError::Other(why) => s.say("store-refused", &[("why", why.clone())]),
     }
 }

@@ -137,6 +137,33 @@ Item {
             compare(last().edit.loaded.from, "2026-10-03T08:00:00")
         }
 
+        // An hour tried in the clock's panel and given up with Esc: nothing typed, its start as it came.
+        function test_a_first_time_tried_and_given_up_is_not_typed() {
+            const start = new Date(2026, 9, 3, 22, 0, 0)
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            const field = findChild(medicine.contentItem, "medicineHourFrom")
+            field.openPanel()
+            tryVerify(() => field.panelOpen)
+            field.pickHour(23)
+            compare(field.clock, "23:00")
+            field.cancelPanel()
+            compare(field.clock, "22:00")
+            medicine.save()
+            compare(last().edit.from, "2026-10-03T22:00:00")
+            compare(last().edit.typed, false)
+            // Typed first, then a panel given up: typed still, even beside a new interval.
+            medicine.edit({ id: "syrup", name: "Syrup", schedule: { every: "hours", hours: 8, from: start.getTime() / 1000 } }, [], { meals: meals })
+            field.pickHour(21)
+            field.openPanel()
+            tryVerify(() => field.panelOpen)
+            field.pickHour(23)
+            field.cancelPanel()
+            medicine.save()
+            compare(last().edit.from, Qt.formatDate(new Date(), "yyyy-MM-dd") + "T21:00")
+            compare(last().edit.typed, true)
+            compare(last().edit.loaded.typed, false)
+        }
+
         function test_every_few_days_shows_and_keeps_its_meal() {
             const patch = { id: "patch", name: "Patch", schedule: { every: "days", days: 3, time: "07:00", from: "2026-10-01" }, tie: { meal: "0", when: "before", minutes: 30, said: "30 min before Breakfast" } }
             medicine.edit(patch, [], { meals: meals })

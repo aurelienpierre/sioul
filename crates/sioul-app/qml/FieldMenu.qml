@@ -39,7 +39,8 @@ Menu {
         objectName: "fieldMenuCopy"
         text: menu.plain(menu.words.copy)
         enabled: menu.selected && !menu.hidden
-        onTriggered: menu.field.copy()
+        // A field with a copy of its own (RecoveryCode.qml: marked sensitive).
+        onTriggered: typeof menu.field.copyHere === "function" ? menu.field.copyHere() : menu.field.copy()
     }
     MenuItem {
         objectName: "fieldMenuPaste"

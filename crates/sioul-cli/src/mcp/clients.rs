@@ -23,7 +23,9 @@ use crate::{Session, one_line};
 use serde_json::{Map, Value, json};
 use sioul_core::agentwrites::FileChange;
 use sioul_core::clients::door::Door;
+use sioul_core::agenda::EventRef;
 use sioul_core::clients::record::{self, Billing, Client};
+use sioul_core::clients::ties::{Index, Sources};
 use sioul_core::clients::{self as profiles, ProfileChange, extension, template};
 use sioul_core::consent::Consent;
 use sioul_core::fields::{self as table, Access};
@@ -45,7 +47,8 @@ fn profiles_file(s: &Session) -> Option<PathBuf> {
 /// where it lives now; what its service says of it and the parts filled
 /// from it once (`clients::extension`), read through `door`: a file of
 /// theirs that does not read says nothing; masked as every answer goes out.
-pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profiles::Clients, masked: mask::Mask) -> Map<String, Value> {
+/// `came`: the last day they came, from the appointments open to agents alone (`Visits`).
+pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profiles::Clients, came: Option<jiff::civil::Date>, masked: mask::Mask) -> Map<String, Value> {
     let day = |d: Option<jiff::civil::Date>| d.map_or(Value::Null, |d| json!(d.to_string()));
     let mut out = Map::new();
     out.insert("id".into(), json!(client.id));
@@ -59,7 +62,7 @@ pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profile
     out.insert("kept_from_agents".into(), json!(client.kept_from_agents));
     out.insert("archived".into(), day(client.archived));
     out.insert("brought_back".into(), day(client.brought_back));
-    out.insert("came".into(), day(client.came));
+    out.insert("came".into(), day(came));
     out.insert("declined".into(), day(client.declined));
     out.insert("joined".into(), json!(client.joined));
     out.insert("freed".into(), client.freed.as_ref().map_or(Value::Null, |f| json!({ "from": f.from, "missing": f.missing, "read": f.read })));
@@ -73,6 +76,23 @@ pub(super) fn client_record(door: &dyn Door, client: &Client, profiles: &profile
     }
 }
 
+/// The last days clients came as agents may know them: from the appointments
+/// in the calendar that reach an agent, never from the day Sioul noted
+/// (`clients::came`), which may be that of an appointment kept from them.
+pub(super) struct Visits(Index, jiff::civil::Date);
+
+impl Visits {
+    pub(super) fn of(door: &dyn Door, clients: &[Client], loaded: &Loaded, consent: &Consent) -> Visits {
+        let events: Vec<EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
+        let sources = Sources { contacts: &loaded.contacts, events: &events, ..Sources::default() };
+        Visits(Index::build(door, clients, &sources), sioul_core::zone::now().date())
+    }
+
+    pub(super) fn last(&self, client: &Client) -> Option<jiff::civil::Date> {
+        self.0.came_on(&client.id, self.1)
+    }
+}
+
 /// Whether an agent may see a client: not kept from agents, by its mark or by the person's switch for what is tied to a client.
 fn shows(consent: &Consent, client: &Client) -> bool {
     consent.allows(&client.uri())
@@ -81,10 +101,13 @@ fn shows(consent: &Consent, client: &Client) -> bool {
 /// The clients, each whole: those kept from agents left out and counted.
 pub fn clients(s: &Session, args: &Args) -> Result<Answer, String> {
     let door = door(s)?;
-    let consent = access::of(s, &Loaded::read(&s.config));
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
     let profiles = s.config.records_root().and_then(|r| profiles::Clients::read_file(&r).ok()).unwrap_or_default();
     let only = args.text("client")?.map(|c| c.strip_prefix("sioul:client/").map(str::to_string).unwrap_or(c));
     let read = record::list(door.as_ref()).map_err(|e| e.to_string())?;
+    let asked: Vec<Client> = read.items.iter().filter(|c| only.as_deref().is_none_or(|id| id == c.id) && shows(&consent, c)).cloned().collect();
+    let visits = Visits::of(door.as_ref(), &asked, &loaded, &consent);
     let mut lines = Vec::new();
     let mut out = Vec::new();
     let mut kept = 0;
@@ -93,7 +116,7 @@ pub fn clients(s: &Session, args: &Args) -> Result<Answer, String> {
             kept += 1;
             continue;
         }
-        let fields = client_record(door.as_ref(), client, &profiles, mask::of(s));
+        let fields = client_record(door.as_ref(), client, &profiles, visits.last(client), mask::of(s));
         lines.push(format!("{} <{}>{}", one_line(if client.name.is_empty() { "(its card's name)" } else { &client.name }), client.uri(), if client.archived.is_some() { ", archived" } else { "" }));
         out.push(json!({ "client": client.uri(), "fields": fields }));
     }
@@ -169,7 +192,8 @@ pub fn update_client(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// `update_client` through `door` (the store's, or a test's).
 pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Result<Answer, String> {
-    let consent = access::of(s, &Loaded::read(&s.config));
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
     let asked = args.needed("client")?;
     let id = asked.strip_prefix("sioul:client/").unwrap_or(&asked).to_string();
     let given = fields::given(args)?.ok_or("“fields” is needed: the fields to change, as clients gives them.")?;
@@ -179,7 +203,8 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
     }
     let file = profiles_file(s);
     let profiles = file.as_deref().and_then(|f| f.parent()).and_then(|r| profiles::Clients::read_file(r).ok()).unwrap_or_default();
-    let record_now = client_record(door, &client, &profiles, mask::of(s));
+    let came = |client: &Client| Visits::of(door, std::slice::from_ref(client), &loaded, &consent).last(client);
+    let record_now = client_record(door, &client, &profiles, came(&client), mask::of(s));
     let changed = fields::changed("client", &record_now, &given)?;
     if changed.is_empty() {
         return Ok(Answer { text: "Nothing changed: every field given reads so already.".into(), data: json!({ "client": client.uri(), "changed": false, "fields": record_now }) });
@@ -230,7 +255,7 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
     if !files.is_empty() {
         say_in_window(line.clone(), files);
     }
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "changed": true, "fields": client_record(door, &now, &profiles, mask::of(s)) }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "changed": true, "fields": client_record(door, &now, &profiles, came(&now), mask::of(s)) }) })
 }
 
 /// One client made from `fields`, as the clients' page makes one: a name,
@@ -243,7 +268,8 @@ pub fn add_client(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// `add_client` through `door` (the store's, or a test's).
 pub(super) fn add_client_in(s: &Session, door: &dyn Door, args: &Args) -> Result<Answer, String> {
-    let consent = access::of(s, &Loaded::read(&s.config));
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
     let given = fields::given(args)?.ok_or("“fields” is needed: the client's name, its cards and its billing identity, as clients gives them.")?;
     if !consent.outside {
         return Err(access::kept("A new client, in no project,"));
@@ -281,7 +307,8 @@ pub(super) fn add_client_in(s: &Session, door: &dyn Door, args: &Args) -> Result
     let line = s.say("agent-client-made", &[("name", one_line(if name.is_empty() { &made.id } else { &name }))]);
     say_in_window(line.clone(), vec![FileChange { path: record::undo_path(&made.id), before: None, after }]);
     let now = record::find(door, &made.id).map_err(|e| e.to_string())?.unwrap_or(made);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "fields": client_record(door, &now, &profiles::Clients::default(), mask::of(s)) }) })
+    let came = Visits::of(door, std::slice::from_ref(&now), &loaded, &consent).last(&now);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "fields": client_record(door, &now, &profiles::Clients::default(), came, mask::of(s)) }) })
 }
 
 /// The template's actions, as Settings ▸ Clients offers them.

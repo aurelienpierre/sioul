@@ -11,6 +11,8 @@
 //! a week. Every device puts the starts back from here
 //! (`Health::mend_shifts`), its health file read or not where it was decided.
 //!
+//! It also says when a medicine's interval changed (`DoseBacks::interval_changed`).
+//!
 //! A file of its own, as `health-reminders.toml` is: an older Sioul does not
 //! know it and leaves it alone; a table of `health-state.toml` would be
 //! dropped by its next save, and the sharing would then take it out on every
@@ -24,6 +26,9 @@ use std::path::{Path, PathBuf};
 
 /// The file's name, in Sioul's state folder.
 pub const FILE: &str = "health-back.toml";
+
+/// What stands for the dose's time in an interval's entry (`interval_changed`).
+const EVERY: &str = "every";
 
 /// How long an entry is kept after it was decided.
 pub const KEPT_DAYS: i64 = 7;
@@ -80,6 +85,19 @@ impl DoseBacks {
         if before != after {
             self.back.insert(format!("{key}~{after}"), [before, after, at]);
         }
+    }
+
+    /// The interval of the medicine `id` changed at `at` (Unix seconds) from `old` seconds, its
+    /// first time not typed: a dose marked under it, on a device that had not read the change, is
+    /// followed by the new one (`HealthState::move_now`). Written as a move that moves nothing,
+    /// `back."<medicine>@every~<old>" = [old, old, at]`: an older Sioul keeps it and does nothing of it.
+    pub fn interval_changed(&mut self, id: &str, old: i64, at: i64) {
+        self.back.insert(format!("{id}@{EVERY}~{old}"), [old, old, at]);
+    }
+
+    /// The intervals the medicine `id` had lately, in seconds, each with when it was changed.
+    pub fn intervals<'a>(&'a self, id: &'a str) -> impl Iterator<Item = (i64, i64)> + 'a {
+        self.back.iter().filter(move |(name, _)| name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_some_and(|(medicine, every)| medicine == id && every == EVERY)).map(|(_, [old, _, at])| (*old, *at))
     }
 
     /// The dose `key` taken anew: what was to be put back of it is passed.

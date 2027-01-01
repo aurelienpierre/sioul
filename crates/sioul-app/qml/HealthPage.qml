@@ -733,6 +733,8 @@ Item {
                 }
                 Button {
                     objectName: "healthNeedsSet"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     visible: scroll.day !== null && scroll.day.items.length === 0 && !page.shown.any
                     flat: true
                     icon.name: "go-next"
@@ -934,6 +936,8 @@ Item {
                 Button {
                     visible: scroll.editable
                     Layout.topMargin: 4
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     flat: true
                     icon.name: "list-add"
                     icon.color: page.theme.text

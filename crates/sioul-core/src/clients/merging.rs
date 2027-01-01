@@ -3,7 +3,8 @@
 
 //! Two devices' changes to one file of the clients', in one text
 //! (docs/clients.md, "Between devices"): a client's record, key by key, and
-//! the questions of Count kept by a name, question by question. The version
+//! the questions of Count kept by a name, question by question, and the last
+//! day a client came (`super::came`). The version
 //! that stands is the later one, what the other device changed written on it.
 //! What both changed otherwise stays as the later one says, and is told by
 //! `apart`, so that the sharing keeps the other version beside it. The last
@@ -21,9 +22,9 @@ pub struct Merged {
     pub apart: bool,
 }
 
-/// Whether a file of the clients' folder (`<id>/client.toml`, `questions.toml`) merges here.
+/// Whether a file of the clients' folder (`<id>/client.toml`, `<id>/came.toml`, `questions.toml`) merges here.
 pub fn merges(in_the_folder: &str) -> bool {
-    in_the_folder == questions_name() || record_of(in_the_folder).is_some()
+    in_the_folder == questions_name() || record_of(in_the_folder).is_some() || is_came(in_the_folder)
 }
 
 fn questions_name() -> &'static str {
@@ -34,12 +35,19 @@ fn record_of(in_the_folder: &str) -> Option<&str> {
     in_the_folder.strip_suffix("/client.toml").filter(|id| super::address::valid_id(id))
 }
 
+fn is_came(in_the_folder: &str) -> bool {
+    in_the_folder.split_once('/').is_some_and(|(id, name)| name == super::came::NAME && super::address::valid_id(id))
+}
+
 /// `mine` and `theirs`, both changed since `base` (None when it is not
 /// known), as one text; None when one does not read, or says a later format:
 /// both are then kept whole.
 pub fn merged(in_the_folder: &str, base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
     if in_the_folder == questions_name() {
         return questions(base, mine, theirs);
+    }
+    if is_came(in_the_folder) {
+        return super::came::merged(mine, theirs).map(|text| Merged { text, apart: false });
     }
     let id = record_of(in_the_folder)?;
     for text in [mine, theirs] {
@@ -121,6 +129,29 @@ fn join_of<'a>(base: &toml::Table, mine: (&'a toml::Table, &'a DocumentMut), the
     }
 }
 
+/// The last content both held not known: the side freed from the very client the other still
+/// says joined stands, since that client was erased and no join into it can come after.
+fn freed_of<'a>(mine: (&'a toml::Table, &'a DocumentMut), theirs: (&'a toml::Table, &'a DocumentMut)) -> Option<&'a DocumentMut> {
+    let said = |table: &'a toml::Table, key: &str| table.get(key).and_then(toml::Value::as_str).filter(|id| !id.is_empty());
+    let freed = |side: &toml::Table, other: &'a toml::Table| side.get("joined").is_none() && said(other, "joined").is_some_and(|from| side.get("freed").and_then(toml::Value::as_str) == Some(from));
+    if freed(mine.0, theirs.0) {
+        return Some(mine.1);
+    }
+    freed(theirs.0, mine.0).then_some(theirs.1)
+}
+
+/// What the other device had the client bring since `base`, while this one gave it everything
+/// back: the erased client to look for it in, its parts, and the words of its description.
+fn late_of(base: &toml::Table, other: &toml::Table) -> Option<(String, Vec<String>, String)> {
+    let parts = |table: &toml::Table| table.get("brought").and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect::<BTreeSet<_>>();
+    let words = |table: &toml::Table| table.get("brought_description").and_then(toml::Value::as_str).unwrap_or_default().trim().to_string();
+    let from = ["joined", "freed"].iter().find_map(|key| other.get(*key).and_then(toml::Value::as_str).filter(|id| !id.is_empty()))?;
+    let late: Vec<String> = parts(other).difference(&parts(base)).cloned().collect();
+    let (was, now) = (words(base), words(other));
+    let said = if now == was { String::new() } else { now.strip_prefix(&was).unwrap_or(&now).trim().to_string() };
+    (!late.is_empty() || !said.is_empty()).then(|| (from.to_string(), late, said))
+}
+
 fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
     let read = |text: &str| Some((toml::from_str::<toml::Table>(text).ok()?, text.parse::<DocumentMut>().ok()?));
     let ((of_mine, mine), (of_theirs, their_doc)) = (read(mine)?, read(theirs)?);
@@ -131,7 +162,17 @@ fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
     let of_base = base.and_then(|text| toml::from_str::<toml::Table>(text).ok());
     let all: BTreeSet<Key> = keys(&of_mine).into_iter().chain(keys(&of_theirs)).chain(of_base.iter().flat_map(keys)).collect();
     let mut apart = false;
-    let join = of_base.as_ref().and_then(|base| join_of(base, (&of_mine, &mine), (&of_theirs, &their_doc))).cloned();
+    let sides = ((&of_mine, &mine), (&of_theirs, &their_doc));
+    let join = match &of_base {
+        Some(base) => join_of(base, sides.0, sides.1),
+        None => freed_of(sides.0, sides.1),
+    };
+    // Given everything back on one device while the other brought more: that waits still.
+    let late = match (&of_base, join) {
+        (Some(base), Some(whole)) if whole.get("joined").is_none() && whole.get("freed").is_none() => late_of(base, if std::ptr::eq(whole, &mine) { &of_theirs } else { &of_mine }),
+        _ => None,
+    };
+    let join = join.cloned();
     for key in all {
         if join.is_some() && JOIN.contains(&key.0.as_str()) {
             continue;
@@ -151,8 +192,6 @@ fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
             }
         }
         match (key.0.as_str(), m, t) {
-            // The last day an appointment came: it only goes forward.
-            ("came", Some(toml::Value::String(m)), Some(toml::Value::String(t))) => out["came"] = toml_edit::value(m.max(t).as_str()),
             // What a joined client brought: every part either names.
             ("brought", ..) => {
                 let list = |v: Option<&toml::Value>| v.and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect::<BTreeSet<_>>();
@@ -165,7 +204,8 @@ fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
             // Said by one side alone, and not known to have been taken out by the other: it stays.
             (_, Some(_), None) if of_base.is_none() => put(&mut out, &mine, &key)?,
             (_, None, Some(_)) if of_base.is_none() => {}
-            ("folders_version" | "brought_back" | "format", ..) => {}
+            // `came` is no key of a record (`super::came`): one a record holds all the same is nobody's word.
+            ("folders_version" | "brought_back" | "format" | "came", ..) => {}
             // Kept from agents, joined, by one of two that changed it: never let go by the other.
             ("kept_from_agents", ..) => {
                 out["kept_from_agents"] = toml_edit::value(true);
@@ -177,6 +217,13 @@ fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
     for key in join.iter().flat_map(|_| JOIN) {
         put(&mut out, join.as_ref()?, &(key.to_string(), None))?;
     }
+    if let Some((from, parts, said)) = late {
+        out["freed"] = toml_edit::value(from);
+        out["brought"] = toml_edit::value(parts.iter().map(String::as_str).collect::<toml_edit::Array>());
+        if !said.is_empty() {
+            out["brought_description"] = toml_edit::value(said);
+        }
+    }
     Some(Merged { text: out.to_string(), apart })
 }
 
@@ -185,11 +232,6 @@ fn record_keys(base: Option<&str>, mine: &str, theirs: &str) -> Option<Merged> {
 /// version said them.
 pub(super) fn standing(now: &str, other: &str) -> String {
     let (Ok(from), Ok(mut out)) = (now.parse::<DocumentMut>(), other.parse::<DocumentMut>()) else { return other.to_string() };
-    let came = |doc: &DocumentMut| doc.get("came").and_then(Item::as_str).unwrap_or_default().to_string();
-    let last = came(&from).max(came(&out));
-    if !last.is_empty() {
-        out["came"] = toml_edit::value(last);
-    }
     for key in ["kept_from_agents"].into_iter().chain(JOIN) {
         if let Some(item) = from.get(key) {
             out[key] = item.clone();
@@ -302,18 +344,45 @@ mod tests {
         }
     }
 
-    /// The last day an appointment came: the later one, whichever version says it.
+    /// Freed on one device, still joined on the other, the last content both held gone: freed, its
+    /// description and ties not to be given back a second time.
     #[test]
-    fn the_last_day_come_only_goes_forward() {
-        let came = |day: &str| with(&format!("came = \"{day}\""));
-        for (mine, theirs) in [("2026-10-01", "2026-10-08"), ("2026-10-08", "2026-10-01")] {
-            for base in [Some(came("2026-09-24")), None] {
-                let (out, apart) = both(base.as_deref(), &came(mine), &came(theirs));
-                assert_eq!((out["came"].as_str(), apart), (Some("2026-10-08"), false));
-            }
+    fn a_client_freed_is_not_joined_again_by_an_older_version() {
+        let joined = with("joined = \"c-0\"\nbrought = [\"/notes/n.md\"]\nbrought_description = \"old\"") + "\n[brought_ties]\n\"t.toml\" = \"x\"\n";
+        let freed = with("freed = \"c-0\"\nbrought = [\"/notes/n.md\"]");
+        for (mine, theirs) in [(&joined, &freed), (&freed, &joined)] {
+            let (out, _) = both(None, mine, theirs);
+            assert!(["joined", "brought_description", "brought_ties"].iter().all(|key| !out.contains_key(*key)), "{out}");
+            assert_eq!(out["freed"].as_str(), Some("c-0"));
         }
-        let out: toml::Table = toml::from_str(&standing(&came("2026-10-08"), &came("2026-10-01"))).unwrap();
-        assert_eq!(out["came"].as_str(), Some("2026-10-08"));
+        // Joined into another client: nothing says which came last, and the join stays.
+        assert_eq!(both(None, &freed, &joined.replace("c-0", "c-9")).0["joined"].as_str(), Some("c-9"));
+    }
+
+    /// A part brought on one device after the other gave the client everything back: it is waited for.
+    #[test]
+    fn a_part_brought_late_is_waited_for() {
+        let joined = |parts: &str, said: &str| with(&format!("joined = \"c-0\"\nbrought = [{parts}]\nbrought_description = \"{said}\""));
+        let (base, more) = (joined("\"/notes/a.md\"", "One."), joined("\"/notes/a.md\", \"/notes/b.md\"", "One.\\n\\nTwo."));
+        for (mine, theirs) in [(BASE, more.as_str()), (more.as_str(), BASE)] {
+            let (out, _) = both(Some(&base), mine, theirs);
+            assert_eq!((out["freed"].as_str(), out["brought_description"].as_str()), (Some("c-0"), Some("Two.")));
+            assert_eq!(out["brought"].as_array().unwrap().iter().filter_map(toml::Value::as_str).collect::<Vec<_>>(), ["/notes/b.md"]);
+            assert!(!out.contains_key("joined"));
+        }
+    }
+
+    /// A record that holds a `came` of its own: no version is kept beside for it, and nothing else is lost.
+    #[test]
+    fn a_stray_day_come_in_a_record_says_nothing() {
+        let came = |day: &str| with(&format!("came = \"{day}\""));
+        for base in [Some(BASE), None] {
+            let (out, apart) = both(base, &came("2026-10-01").replace("a@example.org", "b@example.org"), &came("2037-10-08"));
+            assert_eq!((out["name"].as_str(), apart), (Some("Studio"), base.is_none()), "the address alone, when no last content is known");
+        }
+        assert!(merges("c-1/came.toml") && !merges("came.toml") && !merges("c-1/x/came.toml"));
+        let out = merged("c-1/came.toml", None, "day = \"2026-10-08\"\n", "day = \"2026-10-01\"\n").unwrap();
+        assert_eq!((out.text.as_str(), out.apart), ("day = \"2026-10-08\"\n", false));
     }
 
     /// Another version chosen: what keeps the client from agents is never let go with it.

@@ -166,10 +166,6 @@ pub struct Client {
     pub archived: Option<Date>,
     /// The day it last came back from the archive: `archive_by_itself` counts its years from there again.
     pub brought_back: Option<Date>,
-    /// The last day an appointment with them came, noted while the calendar
-    /// says it (`keep::note_came`), so that it holds once the appointment is
-    /// gone; none while nothing noted it.
-    pub came: Option<Date>,
     /// No longer a client ("Not a client", "They are not my clients"): out of every list.
     pub declined: Option<Date>,
     /// Joined into another by Same as…: that one's id; this record only redirects.
@@ -230,8 +226,6 @@ struct Record {
     archived: Option<Date>,
     #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
     brought_back: Option<Date>,
-    #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
-    came: Option<Date>,
     #[serde(deserialize_with = "lenient_day", skip_serializing_if = "Option::is_none")]
     declined: Option<Date>,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -378,7 +372,6 @@ impl Client {
             kept_from_agents: record.kept_from_agents,
             archived: record.archived,
             brought_back: record.brought_back,
-            came: record.came,
             declined: record.declined,
             joined: record.joined,
             folders_version: record.folders_version,
@@ -405,7 +398,6 @@ impl Client {
             kept_from_agents: self.kept_from_agents,
             archived: self.archived,
             brought_back: self.brought_back,
-            came: self.came,
             declined: self.declined,
             joined: self.joined.clone(),
             folders_version: self.folders_version,
@@ -609,6 +601,8 @@ pub fn remove(door: &dyn Door, id: &str) -> Result<Vec<Client>, Error> {
     super::moving::note_moved(door, &all.iter().map(|c| format!("client:{}", c.id)).collect::<Vec<_>>())?;
     for c in &all {
         door.remove(&record_path(&c.id))?;
+        // Sioul's own note of it goes too: nothing of a client deleted is left.
+        door.remove(&super::came::path(&c.id))?;
     }
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(all)
@@ -638,8 +632,6 @@ pub struct Change {
     /// Some(None) takes the day out.
     pub agreed: Option<Option<Date>>,
     pub archived: Option<Option<Date>>,
-    /// The last day an appointment came: written over an earlier one alone.
-    pub came: Option<Date>,
     pub declined: Option<Option<Date>>,
     pub joined: Option<String>,
     /// An extension's person's mark, noted on a client already holding its card.
@@ -752,10 +744,6 @@ fn apply(doc: &mut DocumentMut, change: &Change) {
     }
     day(doc, "archived", &change.archived);
     day(doc, "declined", &change.declined);
-    let noted = doc.get("came").and_then(Item::as_str).and_then(|d| d.parse::<Date>().ok());
-    if let Some(came) = change.came.filter(|came| noted < Some(*came)) {
-        doc["came"] = toml_edit::value(came.to_string());
-    }
     if let Some(joined) = &change.joined {
         text(doc, "joined", joined);
     }

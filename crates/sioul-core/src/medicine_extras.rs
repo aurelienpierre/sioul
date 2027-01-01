@@ -89,14 +89,26 @@ pub struct Extra {
     /// Its takes tied to a meal, by the take's time as the health file has it ("07:30").
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub take: BTreeMap<String, TakeTie>,
+    /// Doses its schedule did not hold before it was added, restarted or changed, by their time on
+    /// the clock (Unix seconds), each with when that was: those due before it are never asked
+    /// about (`asked`). Kept `UNASKED_DAYS`; not there (an older Sioul made the change): asked.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unasked: BTreeMap<String, i64>,
+    /// When it was paused (Unix seconds), while it is: the doses due before are still asked about
+    /// once it starts again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused_at: Option<i64>,
     /// What a later version writes, kept as it is.
     #[serde(flatten)]
     pub other: toml::Table,
 }
 
+/// How long a dose not to ask about is kept (`Extra::unasked`): no question looks further back.
+pub const UNASKED_DAYS: i64 = 3;
+
 impl Extra {
     fn says_nothing(&self) -> bool {
-        self.repeat.is_none() && self.needs_prescription.is_none() && self.ahead_days.is_none() && self.take.is_empty() && self.other.is_empty()
+        self.repeat.is_none() && self.needs_prescription.is_none() && self.ahead_days.is_none() && self.take.is_empty() && self.unasked.is_empty() && self.paused_at.is_none() && self.other.is_empty()
     }
 }
 
@@ -399,6 +411,47 @@ impl Extras {
     pub fn ties_adrift(&self, medicine: &Medicine) -> Vec<String> {
         let times = take_times(medicine);
         self.medicine.get(&medicine.id).map(|e| e.take.keys().filter(|time| !times.contains(time)).cloned().collect()).unwrap_or_default()
+    }
+
+    /// Whether a dose of `medicine`, set for `clock` and due at `due` (Unix seconds), may be asked
+    /// about afterwards: not when its schedule came to hold it `grace` seconds or more past its
+    /// time (a medicine added at 16:41, every 8 hours from 09:10: nothing was missed at 09:10).
+    pub fn asked(&self, medicine: &str, clock: i64, due: i64, grace: i64) -> bool {
+        self.medicine.get(medicine).and_then(|e| e.unasked.get(&clock.to_string())).is_none_or(|since| due > since - grace)
+    }
+
+    /// A medicine saved at `now`, from `before` (none: added) to `after`: the doses of the last two
+    /// days that its schedule holds now and did not hold are noted as not to ask about
+    /// (`Extra::unasked`), and when it was paused (`Extra::paused_at`). One that starts again keeps
+    /// the questions on the doses due before its pause; when it was paused is not known, none.
+    pub fn saved(&mut self, before: Option<&Medicine>, after: &Medicine, now: &jiff::Zoned) {
+        let stamp = now.timestamp().as_second();
+        let mut one = self.medicine.get(&after.id).cloned().unwrap_or_default();
+        one.unasked.retain(|_, since| *since >= stamp - UNASKED_DAYS * 86_400);
+        let paused_at = one.paused_at;
+        if !after.paused {
+            one.paused_at = None;
+            // A take tied to a meal may fall due before its time on the clock.
+            let tied = one.take.values().any(TakeTie::known);
+            let (start, end) = (now.saturating_sub(jiff::Span::new().hours(48)), if tied { now.saturating_add(jiff::Span::new().hours(24)) } else { now.clone() });
+            let held: std::collections::BTreeSet<i64> = before.map(|m| m.clocks(&start, &end)).unwrap_or_default().into_iter().collect();
+            let until = match before {
+                Some(before) if before.paused => paused_at.unwrap_or(i64::MIN),
+                _ => i64::MAX,
+            };
+            for clock in after.clocks(&start, &end) {
+                if !held.contains(&clock) || clock >= until {
+                    one.unasked.insert(clock.to_string(), stamp);
+                }
+            }
+        } else if before.is_none_or(|m| !m.paused) {
+            one.paused_at = Some(stamp);
+        }
+        if one.says_nothing() {
+            self.medicine.remove(&after.id);
+        } else {
+            self.medicine.insert(after.id.clone(), one);
+        }
     }
 
     /// The minutes between two reminders for every medicine that says none: 15, 30, or 0 for never again.

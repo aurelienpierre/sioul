@@ -12844,6 +12844,13 @@ supplies-medicine-not-health = Seule une fiche de la liste des médicaments peut
 supplies-code-taken = Ce code est déjà celui de « { $what } ».
 supplies-box-there = Boîte déjà enregistrée le { $what }.
 supplies-box-size-needed = Dites combien il reste dans cette boîte, ou combien contient une boîte pleine.
+supplies-boxes-partly = { $done } des { $count } boîtes { $done ->
+        [one] est
+       *[other] sont
+    } dans le stock. La suivante n’a pas pu être ajoutée : { $why } Ajoutez { $rest ->
+        [one] la dernière
+       *[other] les { $rest } autres
+    }, sans les entrer toutes à nouveau.
 supplies-boxes = { $boxes ->
     [one] 1 boîte
    *[other] { $boxes } boîtes
@@ -14630,6 +14637,10 @@ store-exists = Ce que Sioul garde sur cet appareil est déjà scellé.
 store-wrong-key = Cette clé n’ouvre pas ce que Sioul garde sur cet appareil : rien n’a été lu ni changé.
 store-key-not-kept = Le trousseau de cet appareil n’a pas gardé la clé.
 store-key-shut = La clé est la bonne, mais ce que Sioul garde ici ne s’ouvre pas : { $why }
+store-shut-locked = Un de ses fichiers est occupé, ou son verrou n’a pas pu être pris : réessayez dans un instant.
+store-shut-room = Le disque est plein : libérez de la place, puis ouvrez Sioul de nouveau.
+store-shut-damaged = Un fichier nécessaire est abîmé, et aucune de ses copies ne s’ouvre.
+store-shut-refused = Un Sioul plus récent l’a peut-être écrit, ou il n’est pas tel que Sioul l’attend.
 store-key-locked = Sioul attend que votre trousseau s’ouvre.
 store-key-no-service = Ce système n’a pas de trousseau : la phrase de passe de Sioul ouvre ce qu’il garde.
 store-key-missing = Votre trousseau ne garde aucune clé pour ce que Sioul garde ici : il faut un moyen de la retrouver.
@@ -14863,7 +14874,7 @@ store-phone-lost = Ce que Sioul garde sur ce téléphone est scellé, et Android
 store-phone-way-back = Un moyen de retour que vous avez gardé ouvre ce qui est scellé ici. S’il ne l’ouvre pas, rien n’est changé. Essayé avec des doublures seulement, pas encore sur un téléphone dont la clé est perdue.
 store-phone-opened = Cela s’ouvre, et Android garde de nouveau la clé. Sioul se ferme maintenant : rouvrez-le.
 store-phone-no-such-way = Aucun moyen de retour de cette sorte n’a été gardé pour ce qui est scellé ici.
-store-phone-not-opened = Ce qui est scellé ici reste fermé ({ $why }). Rien n’a été changé.
+store-phone-not-opened = Ce qui est scellé ici reste fermé, et rien n’a été changé. { $why }
 store-phone-code-note = Si Android perd la clé, ce code se tape ici, dans Paramètres ▸ Scellement. Essayé avec des doublures seulement, pas encore sur un téléphone dont la clé est perdue : gardez ailleurs une copie de ce que seul ce téléphone détient.
 store-phone-lost-short = Android n’a plus la clé : rien de ce qui est scellé ne peut être lu ici, sauf si votre code de récupération l’ouvre. Repartir le met de côté, sans jamais l’effacer, et Sioul s’ouvre à vide.
 store-phone-start-again = Repartir de vos serveurs et de vos autres appareils

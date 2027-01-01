@@ -315,7 +315,7 @@ pub(crate) fn said_of(e: &KeyError) -> String {
         KeyError::NoStore => say("store-not-created"),
         KeyError::NotKept => say("store-key-not-kept"),
         KeyError::Carried(folder) => crate::backend::say("store-synced", &[("folder", folder.clone())]),
-        KeyError::Shut(why) => crate::backend::say("store-key-shut", &[("why", why.clone())]),
+        KeyError::Shut(why) => crate::backend::say("store-key-shut", &[("why", sioul_sync::storekey::shut_words(why, &say))]),
         KeyError::Other(why) => why.clone(),
     }
 }

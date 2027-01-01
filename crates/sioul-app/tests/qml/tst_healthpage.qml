@@ -427,7 +427,7 @@ Item {
             compare(whens(oldForm).filter(c => c.visible).length, 0)
             oldForm.save()
             compare(mock.saved[2].edit.takes, [{ time: "08:00", amount: "" }, { time: "12:30", amount: "" }])
-            compare(Object.keys(mock.saved[2].edit).sort().join(" "), "days dose drop_lost every from generic hours loaded name paused prescription since strength takes time until", "no other setting sent; the form as it was filled beside it, and the ties said gone")
+            compare(Object.keys(mock.saved[2].edit).sort().join(" "), "days dose drop_lost every from generic hours loaded name paused prescription since strength takes time typed until", "no other setting sent; the form as it was filled beside it, and the ties said gone")
             old.destroy()
         }
 

@@ -58,6 +58,61 @@ pub(crate) fn tagged(text: &str) -> bool {
     bytes[..last].windows(2).any(|two| two[0] == b'<' && (two[1].is_ascii_alphabetic() || two[1] == b'/'))
 }
 
+/// Attributes that hold an address, `data-…` and a style's `url(` beside them.
+const ADDRESSES: &[&str] = &["href", "src", "srcset", "action", "formaction", "data", "cite", "poster", "background", "longdesc", "ping", "manifest", "xlink:href", "content"];
+
+/// Whether an attribute of a text's tags still holds an address, whatever way it is written (its
+/// signs as entities, no scheme, relative to the page's base): any value but none, "#" or `hidden`
+/// alone, what hides an address. What stands against a value's closing quote is a part of it.
+pub(crate) fn leads_somewhere(html: &str, hidden: &str) -> bool {
+    let bytes = html.as_bytes();
+    let mut ahead = Ahead::default();
+    let mut at = 0;
+    while let Some(next) = bytes[at..].iter().position(|b| *b == b'<').map(|n| at + n) {
+        let Some(end) = markup_end(html, next, &mut ahead) else {
+            at = next + 1;
+            continue;
+        };
+        at = end;
+        let inside = &html[next + 1..end - 1];
+        if inside.starts_with(|c: char| c.is_ascii_alphabetic()) && an_address_left(inside, hidden) {
+            return true;
+        }
+    }
+    false
+}
+
+/// `leads_somewhere`, of one tag ("a href=…").
+fn an_address_left(tag: &str, hidden: &str) -> bool {
+    let parts = |c: char| c.is_whitespace() || c == '/';
+    let mut rest = tag.trim_start_matches(|c: char| !parts(c));
+    loop {
+        rest = rest.trim_start_matches(parts);
+        if rest.is_empty() {
+            return false;
+        }
+        let name_end = rest.find(|c: char| c == '=' || parts(c)).unwrap_or(rest.len()).max(rest.chars().next().map_or(1, char::len_utf8));
+        let name = rest[..name_end].to_ascii_lowercase();
+        rest = rest[name_end..].trim_start();
+        let Some(value) = rest.strip_prefix('=').map(str::trim_start) else { continue };
+        let value_end = match value.chars().next() {
+            Some(quote @ ('"' | '\'')) => value[1..].find(quote).map_or(value.len(), |n| n + 2),
+            _ if value.starts_with(hidden) => hidden.len(),
+            _ => value.find(char::is_whitespace).unwrap_or(value.len()),
+        };
+        let (said, after) = value.split_at(value_end);
+        rest = after;
+        let said = said.trim_matches(['"', '\'']).trim();
+        let holds = match name.as_str() {
+            "style" => said.to_ascii_lowercase().replace(hidden, "").contains("url(") && !said.contains(&format!("url({hidden})")),
+            name => (ADDRESSES.contains(&name) || name.starts_with("data-")) && (!matches!(said, "" | "#") && said != hidden || (said == hidden && after.starts_with(|c: char| !parts(c)))),
+        };
+        if holds {
+            return true;
+        }
+    }
+}
+
 /// Tags that start and end a line.
 const BLOCKS: &[&str] = &[
     "address", "article", "aside", "blockquote", "body", "caption", "center", "dd", "details", "dialog", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6",

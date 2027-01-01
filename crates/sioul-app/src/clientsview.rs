@@ -82,9 +82,9 @@ pub(crate) fn archive_by_itself(shared: &Shared, door: &dyn Door, today: jiff::c
     with_base(shared, door, |base, _, _| keep::archive_by_itself(base.door, base.clients, base.index, base.settings, base.events, &projects.projects, today))
 }
 
-/// The last day clients came to an appointment, noted in their records (`clientfiles::note_due`).
+/// The last day clients came to an appointment, noted beside their records (`clientfiles::note_due`).
 pub(crate) fn note_came(shared: &Shared, door: &dyn Door, today: jiff::civil::Date) -> Result<usize, String> {
-    with_base(shared, door, |base, _, _| keep::note_came(base.door, base.clients, base.index, today))
+    with_base(shared, door, |base, _, _| Ok(keep::note_came(base.door, base.clients, base.index, today)))
 }
 
 /// The profiles no client of the store names yet, as rows that open their

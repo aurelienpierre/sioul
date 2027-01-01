@@ -221,6 +221,15 @@ fn read_year(path: &Path) -> Option<Year> {
     toml::from_str::<Year>(&crate::files::read_to_string(path).ok()?).ok()
 }
 
+/// A year's file as it reads, none when it is not there; an error when it is there and does not read.
+fn year_there(path: &Path) -> Result<Option<Year>, String> {
+    match crate::files::read_to_string(path) {
+        Ok(text) => toml::from_str(&text).map(Some).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// A year's file written whole (`files::write_whole`): beside its place,
 /// private from its creation, put on the disk, then moved over it.
 fn write_year(path: &Path, year: &mut Year) -> Result<(), String> {
@@ -501,9 +510,40 @@ pub const STARTS_DAY: &str = "reading-starts-day";
 /// module on every device (`short_night`), on unless turned off.
 pub const SHORT_NIGHT: &str = "short-night-said";
 
-/// The last corrected waking this process read in each record's folder: its day, its moment
+/// The last corrected waking this device read in each record's folder: its day, its moment
 /// (Unix seconds). What tells a correction taken back from one not there yet (`start_day`).
+/// Kept on this device too (`corrected_path`): a correction may be undone while Sioul is stopped.
 static CORRECTED: std::sync::Mutex<BTreeMap<PathBuf, (String, i64)>> = std::sync::Mutex::new(BTreeMap::new());
+
+/// Where the last corrected waking read in `dir` is kept: beside the folder, never in it, whose
+/// files your devices share. One line, its day and its moment.
+fn corrected_path(dir: &Path) -> PathBuf {
+    dir.with_extension("corrected")
+}
+
+/// The last corrected waking this device read in `dir`; none when it read none.
+fn corrected(dir: &Path) -> Option<(String, i64)> {
+    let mut seen = CORRECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(known) = seen.get(dir) {
+        return Some(known.clone());
+    }
+    let text = crate::files::read_to_string(corrected_path(dir)).ok()?;
+    let (day, at) = text.trim().split_once(' ')?;
+    let known = (day.to_string(), at.parse().ok()?);
+    seen.insert(dir.to_path_buf(), known.clone());
+    Some(known)
+}
+
+/// `known` is the last corrected waking read in `dir`.
+fn note_corrected(dir: &Path, known: (String, i64)) {
+    if corrected(dir).as_ref() == Some(&known) {
+        return;
+    }
+    if let Err(e) = crate::filelock::replace(&corrected_path(dir), format!("{} {}\n", known.0, known.1).as_bytes()) {
+        eprintln!("sioul: a corrected waking is known until Sioul stops only: {e}");
+    }
+    CORRECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(dir.to_path_buf(), known);
+}
 
 /// Last night's waking as measured, put on the night's block of the days'
 /// file at `path` (`DayBlock::woke`), from which the day then starts
@@ -524,9 +564,10 @@ static CORRECTED: std::sync::Mutex<BTreeMap<PathBuf, (String, i64)>> = std::sync
 /// correction travels with the readings, so that every device ends on it. One
 /// corrected to before the expected waking gives the night back its planned
 /// end. **A correction taken back** (its Undo, `kept` set back to false) goes
-/// from the night too: this process saw the reading corrected (`CORRECTED`)
-/// and reads it so no more, where a device the correction has not reached yet
-/// never saw it. The night then follows the reading as it is again, at any
+/// from the night too: this device saw the reading corrected (`corrected`)
+/// and reads it so no more, or corrected to another waking, where a device the
+/// correction has not reached yet never saw it. A year's file that is there
+/// and does not read says nothing of it: the night is left. The night then follows the reading as it is again, at any
 /// hour of the day. Whether the file changed.
 /// Never on the window's thread.
 pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool, now: &Zoned) -> Result<bool, String> {
@@ -534,23 +575,24 @@ pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool,
     let Ok(evening) = today.yesterday() else { return Ok(false) };
     let zone = now.time_zone();
     // As kept, one deleted too. No reading here: another device may have one, and its word stays.
-    let reading = path_of(dir, &today.to_string()).ok().and_then(|p| read_year(&p)).and_then(|mut y| y.days.remove(&today.to_string())).map(|stored| Reading { day: today.to_string(), stored });
+    let Ok(year) = path_of(dir, &today.to_string()).map(|p| year_there(&p)) else { return Ok(false) };
+    // There and not read: what it says is not known, and the night stays as it is.
+    let Ok(year) = year else { return Ok(false) };
+    let reading = year.and_then(|mut y| y.days.remove(&today.to_string())).map(|stored| Reading { day: today.to_string(), stored });
     let off = !on || reading.as_ref().is_some_and(|r| r.stored.struck || r.stored.gone);
     let kept = reading.as_ref().is_some_and(|r| r.stored.kept);
     let woke = reading.and_then(|r| r.night(zone)).map(|night| night.woke).filter(|woke| *woke <= *now);
-    // Corrected when this process last looked, and no more: that waking is to leave the night.
-    let taken_back = {
-        let mut seen = CORRECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        match &woke {
-            Some(woke) if kept => {
-                seen.insert(dir.to_path_buf(), (today.to_string(), woke.timestamp().as_second()));
-                None
-            }
-            _ => seen.get(dir).filter(|(day, _)| *day == today.to_string()).map(|(_, at)| *at),
+    let correct = woke.as_ref().filter(|_| kept).map(|woke| (today.to_string(), woke.timestamp().as_second()));
+    // Corrected when this device last looked, and no more, or to another waking: that one is to leave the night.
+    let taken_back = corrected(dir).filter(|seen| seen.0 == today.to_string() && Some(seen) != correct.as_ref()).map(|(_, at)| at);
+    let noted = || {
+        if let Some(correct) = &correct {
+            note_corrected(dir, correct.clone());
         }
     };
     let morning = now.time() < NOON;
     if taken_back.is_none() && (!morning || (!off && woke.is_none())) {
+        noted();
         return Ok(false);
     }
     let instant = |t: jiff::Timestamp| t.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
@@ -585,13 +627,17 @@ pub fn start_day(path: &Path, dir: &Path, needs: &crate::needs::Needs, on: bool,
     };
     // Looked at first without the lock: most passes write nothing.
     if wanted(&crate::needs::Days::load(path)).is_none() {
+        noted();
         return Ok(false);
     }
-    crate::needs::Days::change_file(path, today, |days| {
+    let changed = crate::needs::Days::change_file(path, today, |days| {
         let Some((woke, past, kept)) = wanted(days) else { return false };
         days.change(evening, "sleep", |b| (b.woke, b.woke_past, b.woke_kept) = (woke, past, kept));
         true
-    })
+    })?;
+    // Once the night says it: a write that failed is made again, the one before still known.
+    noted();
+    Ok(changed)
 }
 
 /// A last night shorter than this many minutes slept is a short one, and so
@@ -939,6 +985,45 @@ mod tests {
         std::fs::remove_dir_all(&alone).unwrap();
         assert!(start_day(&path, &alone, &needs, true, &now).unwrap());
         assert_eq!(woke(), None);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Two corrections, the second taken back after noon: the night is the first's. Sioul stopped
+    /// between a correction and its Undo: the next start takes it off. A year's file that does not
+    /// read takes nothing off.
+    #[test]
+    fn a_correction_taken_back_is_known_after_another_and_after_a_stop() {
+        use crate::needs::{Days, Needs, Sleep};
+        let base = dir("taken-back-twice");
+        let (desk, path) = (base.join("desk"), base.join("days.toml"));
+        std::fs::create_dir_all(&base).unwrap();
+        let needs = Needs { sleep_on: true, sleep: Sleep { bed: "23:00".into(), wake: "07:00".into(), ..Sleep::default() }, ..Needs::default() };
+        let (now, later) = (paris("2026-12-28T11:30:00"), paris("2026-12-28T12:20:00"));
+        let woke = || Days::load(&path).get("2026-12-27".parse().unwrap(), "sleep").map(|b| (b.woke.clone(), b.woke_kept));
+        let said = |at: &str, kept: bool| Some((format!("2026-12-28T{at}:00+01:00"), kept));
+        record_in(&desk, &night("2026-12-28", "2026-12-27T23:00:00+01:00", "2026-12-28T07:10:00+01:00", None)).unwrap();
+        change_in(&desk, "2026-12-28", "woke", "2026-12-28T08:00:00+01:00").unwrap();
+        assert!(start_day(&path, &desk, &needs, true, &now).unwrap());
+        let second = change_in(&desk, "2026-12-28", "woke", "2026-12-28T11:00:00+01:00").unwrap();
+        assert!(start_day(&path, &desk, &needs, true, &now).unwrap());
+        assert_eq!(woke(), said("11:00", true));
+        assert!(put_back_if(&desk, &second).unwrap());
+        assert!(start_day(&path, &desk, &needs, true, &later).unwrap());
+        assert_eq!(woke(), said("08:00", true));
+        assert!(!start_day(&path, &desk, &needs, true, &later).unwrap(), "settled");
+        // Sioul stops, and the correction is undone meanwhile.
+        CORRECTED.lock().unwrap().remove(&desk);
+        change_in(&desk, "2026-12-28", "woke", "2026-12-28T07:10:00+01:00").unwrap();
+        change_in(&desk, "2026-12-28", "kept", "false").unwrap();
+        // The year's file does not read at one look: nothing is taken off.
+        let file = path_of(&desk, "2026-12-28").unwrap();
+        let text = std::fs::read(&file).unwrap();
+        std::fs::write(&file, "format = [").unwrap();
+        assert!(!start_day(&path, &desk, &needs, true, &later).unwrap());
+        assert_eq!(woke(), said("08:00", true));
+        std::fs::write(&file, text).unwrap();
+        assert!(start_day(&path, &desk, &needs, true, &later).unwrap());
+        assert_eq!(woke(), said("07:10", false));
         std::fs::remove_dir_all(&base).unwrap();
     }
 

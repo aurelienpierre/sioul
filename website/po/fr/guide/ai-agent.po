@@ -352,8 +352,8 @@ msgstr "**Codes à usage unique et mots de passe** : masqués tant que vous ne
 
 #. item
 #: docs/guide/ai-agent.md:138
-msgid "**Account, card and social security numbers, and sign-in links**: masked until you turn it on. Off, an agent sees the last four characters of an account or a card, no social security number, and `[link hidden]` for a link that signs in, resets a password or confirms an address."
-msgstr "**Numéros de compte, de carte et de sécurité sociale, et liens de connexion** : masqués tant que vous ne l’activez pas. Désactivé, un agent voit les quatre derniers caractères d’un compte ou d’une carte, aucun numéro de sécurité sociale, et `[link hidden]` pour un lien qui connecte, réinitialise un mot de passe ou confirme une adresse."
+msgid "**Account, card and social security numbers, and sign-in links**: masked until you turn it on. Off, an agent sees the last four characters of an account or a card, no social security number, and `[link hidden]` for a link that signs in, resets a password or confirms an address; when such a link can't be hidden whole in the page, the agent reads the message's words alone."
+msgstr "**Numéros de compte, de carte et de sécurité sociale, et liens de connexion** : masqués tant que vous ne l’activez pas. Désactivé, un agent voit les quatre derniers caractères d’un compte ou d’une carte, aucun numéro de sécurité sociale, et `[link hidden]` pour un lien qui connecte, réinitialise un mot de passe ou confirme une adresse ; quand un tel lien ne peut pas être masqué en entier dans la page, l’agent ne lit que les mots du message."
 
 #. item
 #: docs/guide/ai-agent.md:139

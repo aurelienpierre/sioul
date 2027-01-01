@@ -616,12 +616,22 @@ mod tests {
     #[test]
     fn a_reason_is_said_in_the_window_s_words() {
         use sioul_sync::storekey::KeyError;
-        for (error, key) in [(KeyError::NotKept, "store-key-not-kept"), (KeyError::Carried("/f".into()), "store-synced"), (KeyError::Shut("w".into()), "store-key-shut")] {
+        for (error, key) in [(KeyError::NotKept, "store-key-not-kept"), (KeyError::Carried("/f".into()), "store-synced"), (KeyError::Shut(sioul_core::sealed::Error::Io("w".into())), "store-key-shut")] {
             let said = crate::storegate::said_of(&error);
             assert!(!said.is_empty() && said != key, "{key}: {said}");
             let french = sioul_core::i18n::Translator::new("fr").text(key, None);
             for english in ["keyring", "the store", "the key"] {
                 assert!(!french.contains(english), "{key}: {french}");
+            }
+        }
+        // Why it stays closed, each reason in French: nothing of the store's own English sentences.
+        use sioul_core::sealed::Error;
+        let french = sioul_core::i18n::Translator::new("fr");
+        for error in [Error::Locked("a lock".into()), Error::NoRoom, Error::Damaged { path: "data/x".into(), what: "cut".into() }, Error::Refused("a newer format".into())] {
+            let said = sioul_sync::storekey::shut_words(&error, &|key| french.text(key, None));
+            assert!(said.ends_with('.') && !said.starts_with("store-"), "{said}");
+            for english in [" the ", "lock", "disk", "damaged", "Refused", "format"] {
+                assert!(!said.contains(english), "{english}: {said}");
             }
         }
         for key in ["chosen-none", "store-way-code-no-page", "store-phone-why-shut", "chosen-detail-other", "chosen-detail-silent", "chosen-detail-denied", "chosen-detail-full", "chosen-detail-gone"] {

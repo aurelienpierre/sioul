@@ -124,7 +124,8 @@ final class DoseAlarms
     /**
      * Rust's tag on a dose no longer in the schedule for one reason, the
      * phone's zone that changed since its time came: nothing to arm, and its
-     * reminder to check in Sioul stays, since no other alarm asks for it.
+     * reminder to check in Sioul stays, since no other alarm asks for it
+     * (Rust tags none whose take comes again in the new zone: that one rings).
      */
     static final String ZONED = "zoned";
     /** Rust's tag on a dose reminded already, listed at its next repeat. */

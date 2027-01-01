@@ -80,7 +80,8 @@ ColumnLayout {
     }
 
     // Meals.
-    Switch {
+    WrapSwitch {
+        Layout.fillWidth: true
         text: section.sioul.text("needs-meals")
         checked: section.shown.needs.meals_on
         onToggled: section.edit(needs => needs.meals_on = checked)
@@ -109,6 +110,8 @@ ColumnLayout {
     }
     Button {
         visible: section.shown.needs.meals_on
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         icon.name: "list-add"
         icon.color: section.theme.text
@@ -117,7 +120,8 @@ ColumnLayout {
     }
 
     // Naps.
-    Switch {
+    WrapSwitch {
+        Layout.fillWidth: true
         text: section.sioul.text("needs-naps")
         checked: section.shown.needs.naps_on
         onToggled: section.edit(needs => needs.naps_on = checked)
@@ -145,7 +149,8 @@ ColumnLayout {
     }
 
     // The night.
-    Switch {
+    WrapSwitch {
+        Layout.fillWidth: true
         text: section.sioul.text("needs-sleep")
         checked: section.shown.needs.sleep_on
         onToggled: section.edit(needs => needs.sleep_on = checked)
@@ -170,7 +175,8 @@ ColumnLayout {
             value: section.shown.needs.sleep.wind_down
             onChosen: minutes => section.edit(needs => needs.sleep.wind_down = minutes)
         }
-        CheckBox {
+        WrapCheckBox {
+            width: Math.min(implicitWidth, parent.width)
             text: section.sioul.text("needs-notices")
             checked: section.shown.needs.sleep.notices
             onToggled: section.edit(needs => needs.sleep.notices = checked)
@@ -244,8 +250,9 @@ ColumnLayout {
             }
         }
         // Whether it vibrates as it rings: off unless set (kept with the night, rung by a phone).
-        CheckBox {
+        WrapCheckBox {
             objectName: "wakeVibrate"
+            Layout.fillWidth: true
             text: section.sioul.text("wake-vibrate")
             checked: section.shown.needs.sleep.vibrate === true
             onToggled: {
@@ -529,13 +536,15 @@ ColumnLayout {
                         onToggled: editor.change(block => block.days[day.index] = checked)
                     }
                 }
-                CheckBox {
+                WrapCheckBox {
+                    width: Math.min(implicitWidth, parent.width)
                     text: section.sioul.text("needs-notices")
                     checked: editor.block.notices
                     onToggled: editor.change(block => block.notices = checked)
                 }
-                CheckBox {
+                WrapCheckBox {
                     objectName: "napAlarm"
+                    width: Math.min(implicitWidth, parent.width)
                     visible: editor.kind === "nap"
                     text: section.sioul.text("needs-nap-alarm")
                     checked: editor.block.alarm === true

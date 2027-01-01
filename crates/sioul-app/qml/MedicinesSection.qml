@@ -116,8 +116,11 @@ ColumnLayout {
 
     // All the medicines taken now, for a doctor or a pharmacist to read.
     Button {
+        objectName: "medicinesShow"
         visible: section.medicines.length > 0
         Layout.leftMargin: 6
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         text: section.sioul.text("health-pro-show")
@@ -200,6 +203,8 @@ ColumnLayout {
                 Button {
                     visible: (prescription.modelData.paper_title || "") !== ""
                     enabled: (prescription.modelData.paper_file || "") !== ""
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     flat: true
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     text: section.theme.plain(section.sioul.textWith("health-paper-open", "title", prescription.modelData.paper_title || ""))
@@ -209,6 +214,8 @@ ColumnLayout {
                 // of its own, under its words, however narrow the section.
                 Button {
                     visible: (prescription.modelData.medicines || []).length > 0
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
                     flat: true
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     text: section.sioul.text("health-pro-show")
@@ -244,7 +251,9 @@ ColumnLayout {
     }
 
     // A group's name, and the button that adds to it; the medicines' also reads a box.
-    component Heading: RowLayout {
+    // The title and its buttons, one under the other where a line is too
+    // narrow for them.
+    component Heading: GridLayout {
         id: heading
 
         property alias text: name.text
@@ -255,9 +264,14 @@ ColumnLayout {
         signal add
         signal read
 
+        readonly property real asked: name.implicitWidth + add.implicitWidth + columnSpacing
+            + (readBox.visible ? readBox.implicitWidth + columnSpacing : 0)
+
         Layout.fillWidth: true
         Layout.leftMargin: 6
-        spacing: 8
+        columns: asked > width ? 1 : 3
+        columnSpacing: 8
+        rowSpacing: 0
 
         Label {
             id: name
@@ -268,8 +282,12 @@ ColumnLayout {
             color: section.theme.text
         }
         Button {
+            id: readBox
+
             objectName: "medicinesReadBox"
             visible: heading.reading !== ""
+            Layout.fillWidth: heading.columns === 1
+            Layout.maximumWidth: implicitWidth
             flat: true
             implicitWidth: implicitContentWidth + leftPadding + rightPadding
             icon.name: "view-barcode-qr"
@@ -280,6 +298,8 @@ ColumnLayout {
         Button {
             id: add
 
+            Layout.fillWidth: heading.columns === 1
+            Layout.maximumWidth: implicitWidth
             flat: true
             implicitWidth: implicitContentWidth + leftPadding + rightPadding
             icon.name: "list-add"

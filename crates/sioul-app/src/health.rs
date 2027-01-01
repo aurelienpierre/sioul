@@ -612,6 +612,12 @@ impl Stock {
         let stocks = sioul_core::healthsupplies::stocks(health, &self.list, &self.latest, now, tr());
         sioul_core::healthsupplies::errands(health, &health.extras, &stocks, &sioul_core::healthsupplies::Presets::of(&crate::backend::load_config()), record, now.date())
     }
+
+    /// The keys of an older Sioul's errands to record beside one made here (`healthsupplies::older_keys_owed`).
+    fn older_keys(&self, health: &Health, record: &std::collections::BTreeMap<String, String>, now: &Zoned, open: impl Fn(&str) -> bool) -> Vec<(String, String)> {
+        let stocks = sioul_core::healthsupplies::stocks(health, &self.list, &self.latest, now, tr());
+        sioul_core::healthsupplies::older_keys_owed(health, &health.extras, &stocks, &sioul_core::healthsupplies::Presets::of(&crate::backend::load_config()), record, now.date(), open)
+    }
 }
 
 /// The errands a view shows: every one, made or not (`Stock::errands`).
@@ -1790,8 +1796,9 @@ fn missed_title(missed: &[sioul_core::health::Dose], state: &HealthState, told: 
 /// shown, those that surely could not be, and those sent whose fate is not
 /// known, both `unshown` (the question on the past says Sioul ran; an older
 /// Sioul reminds them; which of the two, and what each device did, is in
-/// `dose_reminders`), and the errands' tasks made.
-fn note_minute(record: &mut HealthState, reminded: &[String], unshown: &[String], maybe: &[String], made: &[(String, String)], stamp: i64) {
+/// `dose_reminders`), and the errands' tasks made; `beside`, the other errands each stands for,
+/// never written over one that has its own task.
+fn note_minute(record: &mut HealthState, reminded: &[String], unshown: &[String], maybe: &[String], made: &[(String, String)], beside: &[(String, String)], stamp: i64) {
     for key in reminded {
         record.reminded.insert(key.clone(), stamp);
     }
@@ -1800,6 +1807,9 @@ fn note_minute(record: &mut HealthState, reminded: &[String], unshown: &[String]
     }
     for (key, uid) in made {
         record.errands.insert(key.clone(), uid.clone());
+    }
+    for (key, uid) in beside {
+        record.errands.entry(key.clone()).or_insert_with(|| uid.clone());
     }
 }
 
@@ -1936,6 +1946,9 @@ struct MedicineEdit {
     prescription: String,
     #[serde(default)]
     paused: bool,
+    /// For hours: its first time was typed, even the same as the one shown: it is the start, as it says.
+    #[serde(default)]
+    typed: bool,
     /// The same form as it was filled when it opened, for a medicine that
     /// exists: only what differs from it is written (`apply_medicine`). Not
     /// given: the form's every field is written, as before.
@@ -2015,10 +2028,11 @@ fn start_of(medicine: &Medicine) -> Option<i64> {
 /// it was filled when it opened. What the form left as it found it stays as
 /// the file has it, changed meanwhile on another device or not. Its times and
 /// amounts changed both here and in the file, not alike: refused in words,
-/// nothing written (`Medicine::set_plan_from_form`).
-fn set_changed(slot: &mut Medicine, was: &Medicine, wanted: Medicine, state: &HealthState, now: &Zoned, words: &Translator) -> Result<(), String> {
+/// nothing written (`Medicine::set_plan_from_form`). `typed`: its first time
+/// was typed, even the same.
+fn set_changed(slot: &mut Medicine, was: &Medicine, wanted: Medicine, typed: bool, state: &HealthState, now: &Zoned, words: &Translator) -> Result<(), String> {
     let moved = start_of(slot).is_some_and(|from| state.start_moved(&slot.id, from).is_some());
-    slot.set_plan_from_form(was, &wanted, now.timestamp().as_second(), moved).map_err(|_| words.text("health-medicine-changed", None))?;
+    slot.set_plan_from_form(was, &wanted, now.timestamp().as_second(), moved, typed).map_err(|_| words.text("health-medicine-changed", None))?;
     if wanted.name != was.name {
         slot.name = wanted.name;
     }
@@ -2060,6 +2074,7 @@ fn apply_medicine(health: &mut Health, id: &str, mut edit: MedicineEdit, state: 
     } else {
         id.to_string()
     };
+    let typed = edit.typed;
     let medicine = medicine_said(&id, edit, now, words)?;
     match health.medicines.iter_mut().find(|m| m.id == id) {
         Some(slot) => match loaded {
@@ -2067,7 +2082,7 @@ fn apply_medicine(health: &mut Health, id: &str, mut edit: MedicineEdit, state: 
                 // A form whose times did not read when it opened gave none: whatever it says now is its change.
                 let without_times = MedicineEdit { every: "hours".into(), ..(*loaded).clone() };
                 let was = medicine_said(&id, *loaded, now, words).or_else(|_| medicine_said(&id, without_times, now, words))?;
-                set_changed(slot, &was, medicine, state, now, words)?;
+                set_changed(slot, &was, medicine, typed, state, now, words)?;
             }
             None => *slot = medicine,
         },
@@ -2198,9 +2213,23 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
 /// A medicine's start set in its form, from `old` to `new` (`HealthState::start_set`), on every
 /// device (`DoseBacks`): only where a take still marked had moved it, to a dose still to come, or
 /// where its first time was typed. The record not written: the start goes back to where the take
-/// moved it, later, never sooner.
-fn start_set(hours: &crate::hours::Hours, id: &str, old: i64, new: i64, typed: bool) {
+/// moved it, later, never sooner. Its interval changed (`step`: the one it had, the one it has, in
+/// seconds), its first time not typed: said to every device, for a dose marked there before the
+/// change was read (`DoseBacks::interval_changed`).
+fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool) {
     let now = Timestamp::now().as_second();
+    if !typed && step.0 != step.1 {
+        if let Err(e) = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.interval_changed(id, step.0, now)) {
+            eprintln!("sioul: a medicine's new interval is not said to the other devices: {e:?}");
+        }
+        if old == new || old <= now || record().start_moved(id, old).is_none() {
+            change(hours, |state| state.start_set(id, old, old, false));
+            return;
+        }
+    }
+    if old == new {
+        return;
+    }
     let Some(key) = record().start_moved(id, old).map(str::to_string) else {
         if typed {
             change(hours, |state| state.start_set(id, old, new, true));
@@ -2225,35 +2254,65 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
         Ok(extras) => extras,
         Err(e) => return answer(Err(e)),
     };
-    // Its start before and after, and whether its first time was typed.
-    let mut start: Option<(i64, i64, bool)> = None;
+    // Its start and its interval before and after, and whether its first time was typed.
+    let mut start: Option<((i64, i64), (i64, i64), bool)> = None;
+    let mut before: Option<Medicine> = None;
     let result = serde_json::from_str::<MedicineEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
-        let typed = edit.loaded.as_ref().is_none_or(|loaded| loaded.every != edit.every || loaded.from != edit.from);
+        let typed = edit.typed || edit.loaded.as_ref().is_none_or(|loaded| loaded.every != edit.every || loaded.from != edit.from);
         change_health(hours, |health| {
             // Mended only from a record that reads, as `load_known` mends: the start the form showed.
             if let Some(read) = &read {
                 health.mend_shifts(read, &backs);
             }
-            let starts = |health: &Health, id: &str| health.medicines.iter().find(|m| m.id == id).and_then(start_of);
+            let starts = |health: &Health, id: &str| health.medicines.iter().find(|m| m.id == id).and_then(|m| if let Schedule::Hours { hours, from } = m.schedule { Some((from, i64::from(hours) * 3600)) } else { None });
+            before = health.medicines.iter().find(|m| m.id == id).cloned();
             let old = starts(health, id);
             let id = apply_medicine(health, id, edit, read.as_ref().unwrap_or(&HealthState::default()), &Zoned::now(), tr())?;
-            start = old.zip(starts(health, &id)).filter(|(old, new)| old != new).map(|(old, new)| (old, new, typed));
+            start = old.zip(starts(health, &id)).filter(|(old, new)| old != new).map(|(old, new)| ((old.0, new.0), (old.1, new.1), typed));
             if let Some(extras) = &extras {
                 extras_tried(health, &[(id.clone(), extras.clone())])?;
             }
             Ok(id)
         })
     });
-    if let (Ok(id), Some((old, new, typed))) = (&result, start) {
-        start_set(hours, id, old, new, typed);
+    if let (Ok(id), Some((from, step, typed))) = (&result, start) {
+        start_set(hours, id, from, step, typed);
     }
-    match (result, &extras) {
+    let answered = match (&result, &extras) {
         (Ok(id), Some(extras)) => match extras_written(hours, &[(id.clone(), extras.clone())]) {
-            Ok(()) => answer(Ok(id)),
+            Ok(()) => answer(Ok(id.clone())),
             Err(error) => serde_json::json!({ "error": error, "id": id }).to_string(),
         },
-        (result, _) => answer(result),
+        _ => answer(result.clone()),
+    };
+    if let Ok(id) = result {
+        unasked_noted(&[(id, before)], &Zoned::now());
+    }
+    answered
+}
+
+/// Medicines just saved by a form, each with what it was (none: added), noted in their settings
+/// (`Extras::saved`): the doses due before it had these times are not asked about, here or on
+/// another device. Not written (the settings do not read, a full disk): they are asked about.
+fn unasked_noted(saved: &[(String, Option<Medicine>)], now: &Zoned) {
+    let Ok(health) = Health::read(&Health::default_path()) else { return };
+    let changed: Vec<(&Medicine, Option<&Medicine>)> = saved
+        .iter()
+        .filter_map(|(id, was)| health.medicines.iter().find(|m| m.id == *id).map(|is| (is, was.as_ref())))
+        .filter(|(is, was)| was.is_none_or(|was| was.schedule != is.schedule || was.until != is.until || was.paused != is.paused))
+        .collect();
+    if changed.is_empty() {
+        return;
+    }
+    let written = sioul_core::medicine_extras::Extras::change_in(&sioul_core::medicine_extras::Extras::default_path(), Some(&health), |all| {
+        for (is, was) in &changed {
+            all.saved(*was, is, now);
+        }
+        Ok(())
+    });
+    if let Err(e) = written {
+        eprintln!("sioul: the doses due before a medicine was saved are asked about: {e:?}");
     }
 }
 
@@ -2423,7 +2482,7 @@ fn apply_prescription(health: &mut Health, id: &str, mut edit: PrescriptionEdit,
                     wanted.set_takes(&row.dose, &row.takes).map_err(|problem| take_problem(&problem, Some(name), words))?;
                     before.set_takes(&was.dose, &was.takes).map_err(|problem| take_problem(&problem, Some(name), words))?;
                 }
-                medicine.set_plan_from_form(&before, &wanted, Timestamp::now().as_second(), false).map_err(|_| said(words, "health-medicine-changed-of", &[("name", name.to_string())]))?;
+                medicine.set_plan_from_form(&before, &wanted, Timestamp::now().as_second(), false, false).map_err(|_| said(words, "health-medicine-changed-of", &[("name", name.to_string())]))?;
             }
             None if matches!(medicine.schedule, Schedule::Day { .. }) => medicine.set_takes(&row.dose, &row.takes).map_err(|problem| take_problem(&problem, Some(name), words))?,
             None => medicine.dose = row.dose.trim().to_string(),
@@ -2519,10 +2578,13 @@ pub(crate) fn save_prescription(hours: &crate::hours::Hours, id: &str, edit: &st
     }
     let mut edits: Vec<(String, sioul_core::medicine_extras::Edit)> = Vec::new();
     let mut made: Vec<serde_json::Value> = Vec::new();
+    let mut saved: Vec<(String, Option<Medicine>)> = Vec::new();
     let result = serde_json::from_str::<PrescriptionEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         change_health(hours, |health| {
-            let before: Vec<String> = health.medicines.iter().map(|m| m.id.clone()).collect();
+            let was = health.medicines.clone();
+            let before: Vec<String> = was.iter().map(|m| m.id.clone()).collect();
             let id = apply_prescription(health, id, edit, tr())?;
+            saved = health.medicines.iter().map(|m| (m.id.clone(), was.iter().find(|was| was.id == m.id).cloned())).collect();
             for (medicine, name, ties) in &rows {
                 // Two rows added under one name (two strengths): each its own medicine, in the rows' order.
                 let found = if medicine.is_empty() { health.medicines.iter().find(|m| !before.contains(&m.id) && !edits.iter().any(|(id, _)| *id == m.id) && m.name == *name && m.prescription.as_deref() == Some(id.as_str())).map(|m| m.id.clone()) } else { Some(medicine.clone()) };
@@ -2534,10 +2596,14 @@ pub(crate) fn save_prescription(hours: &crate::hours::Hours, id: &str, edit: &st
         })
     });
     match result {
-        Ok(id) => match extras_written(hours, &edits) {
-            Ok(()) => answer(Ok(id)),
-            Err(error) => serde_json::json!({ "error": error, "id": id, "made": made }).to_string(),
-        },
+        Ok(id) => {
+            let written = extras_written(hours, &edits);
+            unasked_noted(&saved, &Zoned::now());
+            match written {
+                Ok(()) => answer(Ok(id)),
+                Err(error) => serde_json::json!({ "error": error, "id": id, "made": made }).to_string(),
+            }
+        }
         Err(error) => answer(Err(error)),
     }
 }
@@ -3099,7 +3165,9 @@ fn named(dose: &sioul_core::health::Dose) -> String {
 /// A dose keyed in a zone in force before, its time come before that zone
 /// ended, not answered, is listed with `"zoned": true` and no time: Android
 /// arms nothing for it, and leaves its reminder to check in Sioul, never
-/// noted reminded, where it is (`gone_with_zone` does so for a reminder).
+/// noted reminded, where it is (`gone_with_zone` does so for a reminder);
+/// unless the same take is still to come in the zone of now, within twelve
+/// hours: that one rings, and the first one's notice goes.
 /// A dose reminded and still open is listed again while its repeats go on
 /// (docs/health.md, "Reminded again"): under its own key, at its next
 /// repeat, with `"repeat": true`.
@@ -3168,8 +3236,18 @@ pub(crate) fn alarms_coming() -> Option<String> {
     }
     let past = |key: &str, until: i64| due_of(key).is_some_and(|due| due >= from && due < until);
     let mut left: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
-    for (keys, until) in &zoned {
-        left.extend(keys.iter().map(String::as_str).filter(|key| past(key, *until) && !scheduled.contains(key) && !answered(key)));
+    for (keys, until, zone) in &zoned {
+        // The same take comes again in the zone of now, within the twelve hours its notice stays
+        // (a zone westward, an hour or two): that dose rings, and two notices would invite two takes.
+        let again = |key: &str| {
+            let (Some((id, _)), Some(due)) = (key.rsplit_once('@'), due_of(key)) else { return false };
+            let Ok(there) = Timestamp::from_second(due).map(|t| t.to_zoned(zone.clone())) else { return false };
+            all.iter().any(|d| {
+                let clock = Timestamp::from_second(d.clock()).map(|t| t.to_zoned(d.at.time_zone().clone()).time());
+                d.medicine == id && clock.is_ok_and(|clock| clock == there.time()) && d.at.timestamp().as_second() > *until && d.at.timestamp().as_second() <= due + MISSED_HOURS * 3600
+            })
+        };
+        left.extend(keys.iter().map(String::as_str).filter(|key| past(key, *until) && !scheduled.contains(key) && !answered(key) && !again(key)));
     }
     rows.extend(left.into_iter().map(|key| serde_json::json!({ "key": key, "zoned": true })));
     Some(serde_json::Value::Array(rows).to_string())
@@ -3252,17 +3330,17 @@ pub(crate) fn reminded_gone() -> Option<Vec<(String, i64)>> {
 
 /// The doses as the schedule keyed them in each zone in force before the
 /// one in force now, within the last day (`alarms::ZoneSaid::earlier`), over
-/// `start..end`, each with when that zone ended; none when no change of zone
+/// `start..end`, each with when that zone ended, and that zone; none when no change of zone
 /// is known. A set time is a time of the day in the zone in force: its key
 /// changes with the zone.
-fn keyed_before_zone(health: &Health, start: &Zoned, end: &Zoned) -> Vec<(std::collections::BTreeSet<String>, i64)> {
+fn keyed_before_zone(health: &Health, start: &Zoned, end: &Zoned) -> Vec<(std::collections::BTreeSet<String>, i64, TimeZone)> {
     let said = crate::alarms::zone_said();
     said.earlier
         .iter()
         .filter(|earlier| earlier.zone != said.zone)
         .filter_map(|earlier| {
             let zone = jiff::tz::TimeZone::get(&earlier.zone).ok()?;
-            Some((health.doses(&start.with_time_zone(zone.clone()), &end.with_time_zone(zone)).into_iter().map(|d| d.key).collect(), earlier.until))
+            Some((health.doses(&start.with_time_zone(zone.clone()), &end.with_time_zone(zone.clone())).into_iter().map(|d| d.key).collect(), earlier.until, zone))
         })
         .collect()
 }
@@ -3273,8 +3351,8 @@ fn keyed_before_zone(health: &Health, start: &Zoned, end: &Zoned) -> Vec<(std::c
 /// 18:00 in Tokyo, the 08:00 dose of Tokyo's day rang at once for 08:00 in
 /// Paris, answered there, and 20:00 rang two hours later; the A6 check, L4:
 /// with a stop at Dubai between).
-fn gone_with_zone(zoned: &[(std::collections::BTreeSet<String>, i64)], key: &str, reminded: i64) -> bool {
-    zoned.iter().any(|(keys, until)| reminded < *until && keys.contains(key))
+fn gone_with_zone(zoned: &[(std::collections::BTreeSet<String>, i64, TimeZone)], key: &str, reminded: i64) -> bool {
+    zoned.iter().any(|(keys, until, _)| reminded < *until && keys.contains(key))
 }
 
 /// The reminders a hand took away as gone (`reminded_gone`), noted beside
@@ -4990,6 +5068,32 @@ pub(crate) fn unmoved_note() -> Option<String> {
     load_known().is_none().then(|| tr().text("dose-next-unmoved", None))
 }
 
+/// The moves of the medicines taken every few hours set as their intervals of now have them
+/// (`HealthState::paced`), and said to every device: a dose marked on a device that had not read a
+/// new interval, or an interval changed by an older Sioul, which leaves the moves as they were.
+fn pace(hours: &crate::hours::Hours) {
+    let (Some((health, _)), Ok(mut state)) = (load_plain(), HealthState::read(&HealthState::default_path())) else { return };
+    let (backs, was) = (backs(), state.moved.clone());
+    let ends = state.paced(&health, &backs);
+    if state.moved == was {
+        return;
+    }
+    let now = Timestamp::now().as_second();
+    for (key, then, end) in ends {
+        restore_everywhere(&key, end, then, now);
+    }
+    change(hours, |state| {
+        state.paced(&health, &backs);
+    });
+}
+
+/// Whether a later dose of the medicine of `key` is marked taken: what `key`'s take moved then
+/// stays as it is when its mark goes, or the next dose would count from before that later take.
+fn taken_since(key: &str) -> bool {
+    let (Some((id, _)), Some(due)) = (key.rsplit_once('@'), due_of(key)) else { return false };
+    record().taken.keys().any(|other| other.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id) && due_of(other).is_some_and(|other| other > due))
+}
+
 /// A dose marked taken already, Taken again at `at`: this device's TAKEN
 /// answer anew, and its mark written again, a newer word than a take back
 /// written elsewhere before it, which then never leaves the dose open
@@ -5077,6 +5181,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
         return problem;
     }
     let _held = state_held();
+    pace(hours);
     let now = Timestamp::now().as_second();
     let first_taken = match sioul_core::doses::answered(key, &record(), &records()) {
         Answered::Taken(given) => Some(given.at),
@@ -5097,7 +5202,9 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
             }
         }
     });
-    if let Some([before, after]) = moved.into_inner().ok().flatten() {
+    if let Some([before, after]) = moved.into_inner().ok().flatten()
+        && !taken_since(key)
+    {
         restore_everywhere(key, before, after, now);
         let _ = change_health(hours, |health| Ok(health.taken_back(key, before, after)));
     }
@@ -5148,6 +5255,7 @@ pub(crate) fn taken_late(hours: &crate::hours::Hours, key: &str, time: &str) -> 
         at -= 86_400;
     }
     let _held = state_held();
+    pace(hours);
     // Marked already (the phone's "Taken at 08:03" line tapped later, or a
     // time corrected): the mark written again at the time said, and this
     // device's answer anew, no second move (review of 36002ea, can-wait 1;
@@ -5263,6 +5371,7 @@ pub(crate) fn dose_info(key: &str) -> String {
 /// Returns what went wrong, else "".
 pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> String {
     let _held = state_held();
+    pace(hours);
     let now = Timestamp::now().as_second();
     // Marked already: the same take said again, its time kept (`taken_again`).
     if taken && let Some(then) = HealthState::read(&HealthState::default_path()).ok().and_then(|state| state.taken.get(key).copied()) {
@@ -5298,7 +5407,9 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
     });
     // Put back here at once where the file reads, and on every device by its
     // word (`DoseBacks`), its file read or not where it was taken back.
-    if let Some([before, after]) = moved.into_inner().ok().flatten() {
+    if let Some([before, after]) = moved.into_inner().ok().flatten()
+        && !taken_since(key)
+    {
         restore_everywhere(key, before, after, now);
         let _ = change_health(hours, |health| Ok(health.taken_back(key, before, after)));
     }
@@ -7488,6 +7599,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
     let (keeper, claim_failed) = crate::share::keeper("health", sioul_sync::lease::Rule::FollowsYou, active, false);
     let _held = state_held();
+    pace(&shared.hours);
     let state = record();
     // A dose taken late moved the next ones; the medicine, changed meanwhile
     // on another device, came back with its start as it was: moved again,
@@ -7715,9 +7827,11 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     // the phone has; those made on this computer before move there, once.
     let target = errands_list(&health);
     let mut made: Vec<(String, String)> = Vec::new();
+    let mut beside: Vec<(String, String)> = Vec::new();
     // As the stock and the six presets make them (`healthsupplies::errands`): by the stock
     // when it is counted, by the rhythm else; one task for the medicines of one prescription.
-    for errand in Stock::read().errands(&health, &state.errands, &now).into_iter().filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
+    let stock = Stock::read();
+    for errand in stock.errands(&health, &state.errands, &now).into_iter().filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
         if state.errands.contains_key(&errand.key) {
             continue;
         }
@@ -7732,9 +7846,14 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         };
         if let Ok(uid) = task {
             // The other medicines this one task stands for are recorded made with it (`Errand::also`).
-            made.extend(errand.also.iter().map(|also| (also.clone(), uid.clone())));
+            beside.extend(errand.also.iter().map(|also| (also.clone(), uid.clone())));
             made.push((errand.key, uid));
         }
+    }
+    // One made by stock before an older Sioul's own errand came near: that key recorded with it, while its task is open.
+    if state.errands.keys().any(|key| key.starts_with("stock:")) {
+        let loaded = work::loaded(shared);
+        beside.extend(stock.older_keys(&health, &state.errands, &now, |uid| loaded.tasks.iter().any(|t| t.uid == uid && t.status.is_open())));
     }
     // The errands made before Sioul marked them (12 December 2026): their mark written once
     // from the record, through the window's own writes (Undo), so that other devices and a
@@ -7784,7 +7903,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let _held = state_held();
     // What this minute did, written over nothing anyone else wrote meanwhile.
-    let problem = change(&shared.hours, |record| note_minute(record, &reminded, &unshown, &maybe, &made, stamp));
+    let problem = change(&shared.hours, |record| note_minute(record, &reminded, &unshown, &maybe, &made, &beside, stamp));
     if !problem.is_empty() && (!reminded.is_empty() || !unshown.is_empty() || !maybe.is_empty() || !made.is_empty()) {
         tell(qt, shared, problem);
     }
@@ -8313,6 +8432,14 @@ mod tests {
         assert_eq!(zoned(), Vec::<String>::new(), "no change of zone");
         crate::alarms::ZONE_SAID.with(|said| *said.borrow_mut() = Some(crate::alarms::ZoneSaid { zone: "Asia/Tokyo".into(), said: stamp - 60, earlier: vec![crate::alarms::EarlierZone { zone: "Europe/Paris".into(), until: stamp - 60 }] }));
         assert_eq!(zoned(), vec![in_paris.clone()]);
+        // London, an hour westward, said twenty minutes after the time: the same take is still to come there.
+        let due = Timestamp::from_second(stamp - 1200 - stamp % 60).unwrap().to_zoned(TimeZone::get("Europe/Paris").unwrap());
+        let health = std::fs::read_to_string(&health_path).unwrap();
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"lumiel\"\nname = \"Lumiel\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"{}\"]\n", due.strftime("%H:%M"))).unwrap();
+        let tokyo = crate::alarms::ZONE_SAID.with(|said| said.borrow_mut().replace(crate::alarms::ZoneSaid { zone: "Europe/London".into(), said: stamp - 60, earlier: vec![crate::alarms::EarlierZone { zone: "Europe/Paris".into(), until: stamp - 60 }] }));
+        assert_eq!(zoned(), Vec::<String>::new(), "it rings in London");
+        std::fs::write(&health_path, health).unwrap();
+        crate::alarms::ZONE_SAID.with(|said| *said.borrow_mut() = tokyo);
         HealthState::update(&state_path, stamp, |state| {
             state.taken.insert(in_paris.clone(), stamp);
         })
@@ -9279,6 +9406,101 @@ mod tests {
         // Its first time typed: that start, whatever take moved it before.
         let typed = now + 7200;
         assert_eq!(save((6, taken + 21_600), 6, &clock(typed)), typed);
+        // The same first time typed again beside a new interval: the start, as it says.
+        let mut edit = form(10, &clock(typed));
+        edit["typed"] = true.into();
+        edit["loaded"] = form(6, &clock(typed));
+        save_medicine(&hours, "demo", &edit.to_string());
+        assert_eq!(load_known().unwrap().0.medicines[0].schedule, Schedule::Hours { hours: 10, from: typed });
+    }
+
+    /// The interval changed, then a mark of before it: taken back, the next dose comes the new
+    /// interval after the dose itself; come from a device that had not read the change, the new
+    /// interval after its take.
+    #[test]
+    fn a_mark_of_before_a_new_interval_moves_the_next_dose_by_the_new_one() {
+        let _files = health_files();
+        let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
+        std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
+        let hours = crate::hours::Hours::default();
+        let now = Zoned::now().timestamp().as_second();
+        let (first, due, taken) = (now - 20 * 86_400 - 3600, now - 3600, now - 1800);
+        let clock = |at: i64| Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        let write = |from: i64| std::fs::write(&health_path, format!("[[medicine]]\nid = \"demo\"\nname = \"Demo\"\ndose = \"1 tablet\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 8\nfrom = {from}\n")).unwrap();
+        let ten = |from: i64| {
+            let form = |every: u32| serde_json::json!({ "name": "Demo", "dose": "1 tablet", "every": "hours", "hours": every, "from": clock(from) });
+            let mut edit = form(10);
+            edit["loaded"] = form(8);
+            save_medicine(&hours, "demo", &edit.to_string());
+        };
+        let start = || start_of(&load_known().unwrap().0.medicines[0]).unwrap();
+        let key = format!("demo@{due}");
+        let mark = || {
+            HealthState::update(&state_path, now, |state| {
+                state.taken.insert(key.clone(), taken);
+                state.moved.insert(key.clone(), [first, taken + 8 * 3600]);
+            })
+            .unwrap();
+        };
+        // Marked here, then the interval, then the mark taken back.
+        write(taken + 8 * 3600);
+        mark();
+        ten(taken + 8 * 3600);
+        assert_eq!(start(), taken + 36_000);
+        assert_eq!(set_taken(&hours, &key, false), "");
+        assert_eq!(start(), due);
+        // The interval here, then the mark made elsewhere comes.
+        sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.back.clear()).unwrap();
+        write(first);
+        ten(first);
+        assert_eq!(start(), due);
+        mark();
+        assert_eq!(start(), taken + 36_000);
+        pace(&hours);
+        assert_eq!(record().moved[&key], [due, taken + 36_000], "as an older Sioul reads it");
+        // A later dose marked since: the mark of before taken back leaves the start where it is.
+        HealthState::update(&state_path, now, |state| state.taken.insert(format!("demo@{}", taken + 36_000), taken + 36_000)).unwrap();
+        assert_eq!(set_taken(&hours, &key, false), "");
+        assert_eq!(start(), taken + 36_000);
+    }
+
+    /// A medicine added, by its form or its prescription's, asks nothing of the doses due before.
+    #[test]
+    fn a_medicine_added_asks_nothing_of_the_doses_due_before() {
+        let _files = health_files();
+        std::fs::create_dir_all(Health::default_path().parent().unwrap()).unwrap();
+        let hours = crate::hours::Hours::default();
+        let now = Zoned::now();
+        let before = now.checked_sub(Span::new().hours(7)).unwrap().strftime("%Y-%m-%dT%H:%M").to_string();
+        let edit = serde_json::json!({ "name": "Demo", "dose": "1 tablet", "every": "hours", "hours": 8, "from": before }).to_string();
+        let said: serde_json::Value = serde_json::from_str(&save_medicine(&hours, "", &edit)).unwrap();
+        assert_eq!(said["id"], "demo", "{said}");
+        let asked = || {
+            let (health, _) = load_known().unwrap();
+            HealthState::default().unanswered(&health, &now, MISSED_HOURS, GRACE_MINUTES).len() + HealthState::default().due_today(&health, &now, MISSED_HOURS, GRACE_MINUTES).len()
+        };
+        assert_eq!(asked(), 0);
+        // The same medicine with nothing noted (an older Sioul added it): asked.
+        sioul_core::medicine_extras::Extras::change_in(&sioul_core::medicine_extras::Extras::default_path(), None, |all| {
+            all.medicine.clear();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(asked(), 1);
+        let row = serde_json::json!({ "title": "Demo", "medicines": [{ "name": "Other", "dose": "1 tablet", "takes": [{ "time": now.checked_sub(Span::new().hours(2)).unwrap().strftime("%H:%M").to_string(), "amount": "" }] }] }).to_string();
+        let said: serde_json::Value = serde_json::from_str(&save_prescription(&hours, "", &row)).unwrap();
+        assert!(said["error"].is_null(), "{said}");
+        assert_eq!(asked(), 1, "the one of before alone");
+    }
+
+    /// The other errands a task stands for are never written over one that has its own task.
+    #[test]
+    fn an_errand_s_other_keys_leave_the_tasks_already_there() {
+        let mut state = HealthState::default();
+        state.errands.insert("refill:p:2030-03-31".into(), "there".into());
+        let pair = |key: &str| (key.to_string(), "here".to_string());
+        note_minute(&mut state, &[], &[], &[], &[pair("stock:demo:1")], &[pair("refill:p:2030-03-31"), pair("stock:other:1")], 0);
+        assert_eq!(state.errands.values().map(String::as_str).collect::<Vec<_>>(), ["there", "here", "here"]);
     }
 
     /// What a form says of the medicines' other settings as it found them is not written; ties
@@ -9511,7 +9733,7 @@ mod tests {
         let noon = at("2026-10-06T12:00[Europe/Paris]");
         // The minute at 08:00: Demo A's notification failed. Not reminded: noted apart.
         let mut state = HealthState::default();
-        note_minute(&mut state, &[], std::slice::from_ref(&a), &[], &[], at("2026-10-06T08:00:30[Europe/Paris]").timestamp().as_second());
+        note_minute(&mut state, &[], std::slice::from_ref(&a), &[], &[], &[], at("2026-10-06T08:00:30[Europe/Paris]").timestamp().as_second());
         assert!(state.reminded.is_empty() && state.reminder_unshown(&a));
         // Demo B, at 07:00, due while Sioul ran nowhere: the usual question, first.
         let view = serde_json::to_value(porch_doses(&health, &state, &DoseRecords::default(), &DoseReminders::default(), "desk-id", &alone, &noon, false, true, &english)).unwrap();
@@ -9540,7 +9762,7 @@ mod tests {
         assert_eq!(missed_title(&missed[..1], &state, &DoseReminders::default(), &english), "While Sioul was closed");
         assert_eq!(missed_title(&missed[1..], &state, &DoseReminders::default(), &french), "Un rappel n’a pas pu s’afficher");
         // Reminded later (another device, or notifications back): no question at all.
-        note_minute(&mut state, std::slice::from_ref(&a), &[], &[], &[], at("2026-10-06T08:05[Europe/Paris]").timestamp().as_second());
+        note_minute(&mut state, std::slice::from_ref(&a), &[], &[], &[], &[], at("2026-10-06T08:05[Europe/Paris]").timestamp().as_second());
         let rows = missed_rows(&health, &state, &DoseReminders::default(), &alone, &noon, &english);
         assert_eq!(rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), [b.as_str()]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -9594,7 +9816,7 @@ mod tests {
         // `unshown` for an older Sioul (what each device did is in its own file);
         // answered late, a reminder.
         let mut minute = HealthState::default();
-        note_minute(&mut minute, &[], &[], std::slice::from_ref(&key), &[], 1_791_360_002);
+        note_minute(&mut minute, &[], &[], std::slice::from_ref(&key), &[], &[], 1_791_360_002);
         assert!(minute.unshown.contains_key(&key) && minute.reminder_unshown(&key) && !minute.reminded.contains_key(&key));
         late_reminded(&mut minute, &key, 1_791_360_004);
         assert!(!minute.reminder_unshown(&key), "answered late: shown, upgraded");
@@ -10465,7 +10687,7 @@ mod tests {
         let noon = at("2026-10-06T12:00[Europe/Paris]");
         let mut state = HealthState::default();
         let sent = at("2026-10-06T08:00:02[Europe/Paris]").timestamp().as_second();
-        note_minute(&mut state, &[], &[], std::slice::from_ref(&a), &[], sent);
+        note_minute(&mut state, &[], &[], std::slice::from_ref(&a), &[], &[], sent);
         // The desk's notice went (recorded before it went), not known shown.
         let mut told = DoseReminders::default();
         told.entry(&a, "desk-id").maybe = sent;

@@ -339,7 +339,7 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     let made = super::super::clients::add_client_in(&s, &door, &super::super::tools::Args::of(&args)).unwrap();
     let uri = made.data["client"].as_str().unwrap().to_string();
     let id = uri.trim_start_matches("sioul:client/").to_string();
-    let record_now = |door: &Memory| complete(&Value::Object(super::super::clients::client_record(door, &record::find(door, &id).unwrap().unwrap(), &sioul_core::clients::Clients::default(), sioul_core::mask::Mask::ALL)), "client");
+    let record_now = |door: &Memory| complete(&Value::Object(super::super::clients::client_record(door, &record::find(door, &id).unwrap().unwrap(), &sioul_core::clients::Clients::default(), None, sioul_core::mask::Mask::ALL)), "client");
     let read = record_now(&door);
     // No service yet: nothing said, nothing filled.
     assert_eq!((read["service"].clone(), read["service_filled"].clone()), (Value::Null, json!({ "address": false, "ids": false })), "{read:?}");
@@ -769,4 +769,24 @@ fn a_phone_s_faster_code_fetch_is_reached_by_devices() {
     assert!(wrong["isError"] == true && text(&wrong).contains("on, off, or usual"), "{wrong}");
     let not_a_phone = call(&mut server, "devices", json!({ "action": "set", "device": id, "field": "code_fetch", "value": "on" }));
     assert!(not_a_phone["isError"] == true && text(&not_a_phone).contains("no phone"), "{not_a_phone}");
+}
+
+/// The last day a client came reaches an agent from an appointment open to it
+/// alone: the day noted beside the record never does.
+#[test]
+fn the_last_day_come_is_an_open_appointments_alone() {
+    use sioul_core::clients::door::{Door as _, Expect, Memory};
+    use sioul_core::clients::{came, record};
+    let door = Memory::new();
+    let client = record::make(&door, "Zz Guard Atelier", &["c-guard-1".into()], record::Billing::default()).unwrap();
+    door.write(&came::path(&client.id), b"day = \"2026-01-05\"\n", Expect::Any).unwrap();
+    let event = |uid: &str, start: i64| sioul_core::agenda::EventRef { uid: uid.into(), start, contacts: vec!["sioul:contact/c-guard-1".into()], ..Default::default() };
+    let loaded = sioul_core::links::Loaded { events: vec![event("e-1", 1_700_000_000)], ..Default::default() };
+    let mut consent = sioul_core::consent::Consent::of(&loaded, true, None);
+    let last = |loaded: &sioul_core::links::Loaded, consent: &sioul_core::consent::Consent| super::super::clients::Visits::of(&door, std::slice::from_ref(&client), loaded, consent).last(&client);
+    assert!(last(&loaded, &consent).is_some_and(|day| day.year() == 2023), "the appointment's own day");
+    assert_eq!(last(&sioul_core::links::Loaded::default(), &consent), None, "an appointment gone says nothing");
+    let off = toml::from_str::<sioul_core::config::Config>("[mcp]\nopen_unsaid = true\n[mcp.reach]\nagenda = \"off\"\n").unwrap();
+    consent.follow(&sioul_core::agents::Access::of(&off));
+    assert_eq!(last(&loaded, &consent), None, "the agenda kept from agents");
 }

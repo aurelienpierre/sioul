@@ -169,8 +169,9 @@ ColumnLayout {
                             }
                         }
                     }
-                    CheckBox {
+                    WrapCheckBox {
                         objectName: "gestureNotice"
+                        width: Math.min(implicitWidth, parent.width)
                         text: gestures.sioul.text("gesture-notice")
                         checked: editor.one.notice
                         onToggled: editor.change({ notice: checked })
@@ -181,6 +182,8 @@ ColumnLayout {
     }
     Button {
         objectName: "gestureAdd"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         icon.name: "list-add"
         icon.color: gestures.theme.text

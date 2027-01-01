@@ -319,8 +319,8 @@ struct Android<'a> {
 }
 
 /// `bytes` written at `path`: beside it, then put in its place; where its folder takes no file
-/// beside it (its rights, a portal that hands one file alone), into the file itself, what it held
-/// put back when that fails.
+/// beside it (its rights, a portal that hands one file alone), into the file itself: a caller
+/// that must not lose what it held keeps that (`save_read_back_in`).
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     put_after(sioul_core::filelock::replace(path, bytes), path, bytes)
 }
@@ -329,21 +329,26 @@ fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 fn put_after(beside: std::io::Result<()>, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     match beside {
         Err(e) if matches!(e.kind(), std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::Unsupported) => {
-            let before = crate::files::read(path).ok();
-            crate::files::write(path, bytes).inspect_err(|_| {
-                if let Some(before) = &before {
-                    let _ = crate::files::write(path, before);
-                }
-            })
+            write_into(path, bytes)
         }
         done => done,
     }
 }
 
+/// `bytes` written into the file at `path`, and on the disk: a share that says only then that it
+/// has no room is heard.
+fn write_into(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = crate::files::File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
 /// `save`, then what is there read again: said written only when it holds `bytes`, whole. What
 /// could not be written or read back is taken away where that can be, so that no empty or cut
 /// file is left under the name of what it does not hold; never a file or a document that was
-/// there before, which may be the only copy of what it held.
+/// there before, which may be the only copy of what it held: a file of this device holds it
+/// again after any failure, what is read back being other included.
 pub(crate) fn save_read_back(url: &str, name: &str, bytes: &[u8]) -> Result<String, String> {
     let android = Android {
         write: &|path, uri| crate::steps::java("chosen-save", &json!({ "path": path.display().to_string(), "uri": uri, "name": name }).to_string()),
@@ -353,11 +358,12 @@ pub(crate) fn save_read_back(url: &str, name: &str, bytes: &[u8]) -> Result<Stri
             let _ = crate::steps::java("chosen-remove", &json!({ "uri": uri }).to_string());
         },
     };
-    save_read_back_in(&root(), url, name, bytes, &android)
+    save_read_back_in(&root(), url, name, bytes, &android, &put)
 }
 
-/// `save_read_back`, the bytes held in `root` meanwhile, on `android`.
-fn save_read_back_in(root: &Path, url: &str, name: &str, bytes: &[u8], android: &Android) -> Result<String, String> {
+/// `save_read_back`, the bytes held in `root` meanwhile, on `android`, a file of this device
+/// written by `put`.
+fn save_read_back_in(root: &Path, url: &str, name: &str, bytes: &[u8], android: &Android, put: &dyn Fn(&Path, &[u8]) -> std::io::Result<()>) -> Result<String, String> {
     let not_saved = |detail: String| say("chosen-not-saved", &[("name", called(url, name)), ("detail", detail)]);
     let words = |key: &str| crate::backend::tr().text(key, None);
     let address = address(url);
@@ -365,6 +371,11 @@ fn save_read_back_in(root: &Path, url: &str, name: &str, bytes: &[u8], android: 
         return Err(words("chosen-none"));
     }
     let new = matches!(&address, Address::Path(path) if !crate::files::exists(path));
+    // What a file of this device holds. One that can't be read is not written over: nothing could put it back.
+    let before = match &address {
+        Address::Path(path) if !new => Some(crate::files::read(path).map_err(|e| not_saved(why(&e)))?),
+        _ => None,
+    };
     // Whether Android had just made the document, empty (Attachments.java): that one alone may go.
     let made = std::cell::Cell::new(false);
     let write = |path: &Path, uri: &str| {
@@ -385,7 +396,11 @@ fn save_read_back_in(root: &Path, url: &str, name: &str, bytes: &[u8], android: 
             Address::Path(path) if new => {
                 let _ = crate::files::remove_file(path);
             }
-            Address::Path(_) => {}
+            Address::Path(path) => {
+                if let Some(before) = before.filter(|before| crate::files::read(path).ok().as_ref() != Some(before)) {
+                    let _ = put(path, &before).or_else(|_| write_into(path, &before));
+                }
+            }
             Address::Storage { uri, .. } | Address::Content(uri) if made.get() => (android.remove)(uri),
             Address::Storage { .. } | Address::Content(_) => {}
         }
@@ -576,7 +591,7 @@ mod tests {
                 assert_eq!(given, uri);
                 std::fs::remove_file(&there).unwrap();
             };
-            let done = save_read_back_in(&root, uri, "sioul.txt", b"ABCD-EFGH", &Android { write: &write, copy: &copy, remove: &remove });
+            let done = save_read_back_in(&root, uri, "sioul.txt", b"ABCD-EFGH", &Android { write: &write, copy: &copy, remove: &remove }, &put);
             assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0, "nothing held after");
             done
         };
@@ -596,13 +611,18 @@ mod tests {
         // A file of this device; none chosen; one that cannot be written, what was there before kept.
         let never = Android { write: &|_, _| panic!("a file of this device"), copy: &|_, _| panic!("a file of this device"), remove: &|_| panic!("a file of this device") };
         let mine = own.0.join("mine.txt");
-        assert!(save_read_back_in(&root, &crate::backend::file_url(&mine), "sioul.txt", b"ABCD", &never).is_ok());
+        assert!(save_read_back_in(&root, &crate::backend::file_url(&mine), "sioul.txt", b"ABCD", &never, &put).is_ok());
         assert_eq!(std::fs::read(&mine).unwrap(), b"ABCD");
-        assert!(save_read_back_in(&root, "", "sioul.txt", b"ABCD", &never).is_err(), "no file chosen");
+        assert!(save_read_back_in(&root, "", "sioul.txt", b"ABCD", &never, &put).is_err(), "no file chosen");
         let folder = own.0.join("a-folder");
         std::fs::create_dir(&folder).unwrap();
-        assert!(save_read_back_in(&root, &crate::backend::file_url(&folder), "sioul.txt", b"ABCD", &never).is_err());
+        assert!(save_read_back_in(&root, &crate::backend::file_url(&folder), "sioul.txt", b"ABCD", &never, &put).is_err());
         assert!(folder.is_dir());
+        // A share that cuts what it is given and says nothing: « not saved », and the file holds what it held.
+        std::fs::write(&mine, b"the code before").unwrap();
+        let cuts = |path: &Path, bytes: &[u8]| std::fs::write(path, if bytes == b"ABCD-EFGH-JKMN" { &bytes[..8] } else { bytes });
+        assert!(save_read_back_in(&root, &crate::backend::file_url(&mine), "sioul.txt", b"ABCD-EFGH-JKMN", &never, &cuts).is_err());
+        assert_eq!(std::fs::read(&mine).unwrap(), b"the code before");
     }
 
     /// A folder that takes no file beside the one chosen: written into that file; any other failure

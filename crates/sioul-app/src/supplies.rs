@@ -1049,16 +1049,36 @@ fn received(qt: &QtThread, shared: &Arc<Shared>, id: &str, asked: &serde_json::V
         return problem;
     }
     let now = sioul_core::zone::now().timestamp().as_second();
-    for n in 0..count {
+    let (done, problem) = boxes_in(count, tr(), |n| {
         // A serial is one box's: the others of the same press carry none.
         let one = if n == 0 { came.clone() } else { healthsupplies::BoxIn { serial: String::new(), ..came.clone() } };
-        if let Err(refused) = healthsupplies::receive(root, &device(), supply, &one, now) {
-            return refused.sentence(tr());
+        healthsupplies::receive(root, &device(), supply, &one, now).map(|_| ()).map_err(|refused| refused.sentence(tr()))
+    });
+    if done > 0 {
+        crate::work::show_work(qt, shared);
+        crate::health::stock_changed(qt, shared);
+    }
+    problem
+}
+
+/// `count` boxes received one by one (`receive`, by its place from 0), until one is refused: how
+/// many are in, and what went wrong, else "". Some in, then one refused: the sentence says how
+/// many, so that they are not entered again.
+fn boxes_in(count: i64, words: &sioul_core::i18n::Translator, mut receive: impl FnMut(i64) -> Result<(), String>) -> (i64, String) {
+    for n in 0..count {
+        if let Err(why) = receive(n) {
+            if n == 0 {
+                return (0, why);
+            }
+            let mut args = sioul_core::i18n::args();
+            args.set("done", n);
+            args.set("count", count);
+            args.set("rest", count - n);
+            args.set("why", why);
+            return (n, words.text("supplies-boxes-partly", Some(&args)));
         }
     }
-    crate::work::show_work(qt, shared);
-    crate::health::stock_changed(qt, shared);
-    String::new()
+    (count, String::new())
 }
 
 /// The full boxes typed in a recount of `supply`: none typed is no answer ("0" is), and boxes
@@ -1864,6 +1884,21 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Six boxes received, the fourth refused: three are in, and the sentence says so.
+    #[test]
+    fn a_run_of_boxes_cut_short_says_how_many_are_in() {
+        let english = sioul_core::i18n::Translator::new("en");
+        let mut tried = 0;
+        let (done, problem) = boxes_in(6, &english, |n| {
+            tried += 1;
+            if n == 3 { Err("The disk is full.".into()) } else { Ok(()) }
+        });
+        assert_eq!((done, tried), (3, 4));
+        assert!(problem.contains("3 of the 6 boxes") && problem.contains("The disk is full.") && problem.contains("the 3 others"), "{problem}");
+        assert_eq!(boxes_in(6, &english, |_| Err("No.".into())), (0, "No.".to_string()));
+        assert_eq!(boxes_in(6, &english, |_| Ok(())), (6, String::new()));
+    }
 
     /// A medicine's code never goes to a web search: « Comparer » gets no address for it.
     #[test]

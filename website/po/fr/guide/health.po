@@ -284,8 +284,8 @@ msgstr "**Pris en retard** : plus d’une demi-heure après son heure, **Pris�
 
 #. paragraph
 #: docs/guide/health.md:99
-msgid "**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back. Change the hours, and the next dose comes that many hours after the last one."
-msgstr "**Deux types de médicaments.** Ceux pris à heures fixes dans la journée gardent leurs heures. Ceux pris toutes les quelques heures gardent les heures entre deux fois, dont le corps a besoin pour éliminer l’une avant la suivante : chaque fois que vous marquez, à l’heure, en avance ou en retard, place la suivante autant d’heures après. Retirer la marque remet les suivantes à leur place. Changez l’intervalle, et la suivante vient autant d’heures après la dernière."
+msgid "**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back. Change the hours, and the next dose comes that many hours after the last one; if that time is past, it is due now, and Sioul reminds you at once."
+msgstr "**Deux types de médicaments.** Ceux pris à heures fixes dans la journée gardent leurs heures. Ceux pris toutes les quelques heures gardent les heures entre deux fois, dont le corps a besoin pour éliminer l’une avant la suivante : chaque fois que vous marquez, à l’heure, en avance ou en retard, place la suivante autant d’heures après. Retirer la marque remet les suivantes à leur place. Changez l’intervalle, et la suivante vient autant d’heures après la dernière ; si cette heure est passée, c’est maintenant, et Sioul vous le rappelle aussitôt."
 
 #. heading
 #: docs/guide/health.md:101
@@ -304,8 +304,8 @@ msgstr "**Sur un téléphone**, Android arrête les applications qu’il ne mont
 
 #. paragraph
 #: docs/guide/health.md:107
-msgid "If Sioul was closed at the time, a dose of the last twelve hours that was neither marked nor reminded is asked about on the Porch at the next start, and on this page: with **Taken…** (when you took it) and **Not taken**. It is a question about the past, never a reminder to take one now."
-msgstr "Si Sioul était fermé à ce moment-là, un médicament des douze dernières heures qui n’a été ni marqué ni rappelé est demandé sur le Porche au démarrage suivant, et sur cette page : avec **Pris…** (quand vous l’avez pris) et **Pas pris**. C’est une question sur le passé, jamais un rappel d’en prendre une maintenant."
+msgid "If Sioul was closed at the time, a dose of the last twelve hours that was neither marked nor reminded is asked about on the Porch at the next start, and on this page: with **Taken…** (when you took it) and **Not taken**. It is a question about the past, never a reminder to take one now. It never comes for a dose the medicine did not have then: one due before you added it, while it was paused, or at a time you have just set."
+msgstr "Si Sioul était fermé à ce moment-là, un médicament des douze dernières heures qui n’a été ni marqué ni rappelé est demandé sur le Porche au démarrage suivant, et sur cette page : avec **Pris…** (quand vous l’avez pris) et **Pas pris**. C’est une question sur le passé, jamais un rappel d’en prendre une maintenant. Elle ne vient jamais pour une fois que le médicament n’avait pas alors : prévue avant son ajout, pendant sa pause, ou à une heure que vous venez de choisir."
 
 #. paragraph
 #: docs/guide/health.md:109

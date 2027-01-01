@@ -140,6 +140,30 @@ fn what_a_take_uses() {
     for dose in ["un comprimé de 75 µg", "1 comprimé de 75µg", "un comprimé à 8 h 30", "1 comprimé à 8h", "one comprimé at 8:00", "un comprimé 2 fois par jour", "one comprimé every six hours", "un comprimé pendant 7 jours", "une le matin", "1 comprimé à jeun"] {
         assert_eq!(per_take(&supply, &medicine("thyrolan", dose, &["08:00"]), None), PerTake { units: q("1"), guessed: false }, "{dose}");
     }
+    // How often, how long before a meal, and what it is taken with say nothing of how many.
+    let sachets = Supply { unit: "sachet".into(), ..supply.clone() };
+    let english = Supply { unit: "tablet".into(), ..supply.clone() };
+    for (supply, dose, units) in [
+        (&supply, "1 comprimé 3x/jour", "1"),
+        (&supply, "1 comprimé 2 fois/jour", "1"),
+        (&supply, "1 comprimé 3/jour", "1"),
+        (&supply, "1 comprimé une demi heure avant le repas", "1"),
+        (&supply, "1 comprimé une demi-heure avant le repas", "1"),
+        (&supply, "1 Doliprane 1000", "1"),
+        (&english, "1 tablet 3 times/day", "1"),
+        (&english, "1 tablet half an hour before breakfast", "1"),
+        (&english, "2 tablets half an hour before meals", "2"),
+        (&english, "1 tablet every 8 hrs", "1"),
+        (&sachets, "1 sachet dans 1/2 verre d'eau", "1"),
+        (&sachets, "1 sachet dans un demi verre d'eau", "1"),
+        (&sachets, "1 sachet dans 200 ml d'eau", "1"),
+    ] {
+        assert_eq!(per_take(supply, &medicine("thyrolan", dose, &["08:00"]), None), PerTake { units: q(units), guessed: false }, "{dose}");
+    }
+    // Another amount said beside the first one: asked still.
+    for dose in ["1 comprimé matin, 2 comprimés soir", "1 comprimé puis 2", "1 cuillère ou 5 ml", "1 comprimé x 2", "1 comprimé et un demi comprimé"] {
+        assert!(per_take(&supply, &medicine("thyrolan", dose, &["08:00"]), None).guessed, "{dose}");
+    }
     // One take of several not understood: asked. « Per take » said: never asked.
     let mut mixed = medicine("thyrolan", "", &["08:00", "20:00"]);
     mixed.set_takes("1 comprimé", &[crate::health::Take { time: "08:00".into(), amount: String::new() }, crate::health::Take { time: "20:00".into(), amount: "2 cp".into() }]).unwrap();
@@ -1699,11 +1723,55 @@ fn an_errand_by_stock_silences_no_other_of_its_prescription() {
     let near = [a_stock("corvan", 101, Some(day(3, 29)), ""), a_stock("lumiel", 201, Some(day(4, 1)), "")];
     let older = "refill:p:2030-03-31".to_string();
     assert_eq!(make(&health_, &near, day(3, 23)), [("stock:corvan:101".to_string(), vec![older.clone()])]);
-    assert_eq!(make(&health_, &near, day(3, 26)), [("stock:lumiel:201".to_string(), vec![older.clone()])]);
+    assert_eq!(make(&health_, &near, day(3, 26)), [("stock:lumiel:201".to_string(), vec![])], "recorded with the first already");
     // Made by the older device: a stock that ends before that errand says to go has its own all the same.
     let there = recorded([&older]);
     let ending = [a_stock("corvan", 102, Some(day(3, 28)), ""), a_stock("lumiel", 202, Some(day(3, 30)), "")];
-    assert_eq!(keys(&errands(&health_, &extras, &ending, &presets, &there, day(3, 24))), [("stock:corvan:102".to_string(), vec![older])]);
+    assert_eq!(keys(&errands(&health_, &extras, &ending, &presets, &there, day(3, 24))), [("stock:corvan:102".to_string(), vec![])], "its key stays with its own task");
+}
+
+/// One visit, one task, day by day, with a device on an older Sioul beside this one: an errand by
+/// stock made before the older device's day came near records its key then, while its task is open;
+/// and the key of an errand made there stays with its task, so that a stock it covers makes none.
+#[test]
+fn an_older_device_s_errand_is_one_visit_day_by_day() {
+    let mut health_ = health(vec![prescribed("corvan", "p"), prescribed("lumiel", "p")]);
+    health_.prescriptions.push(prescription("p", None, Some((30, day(3, 1)))));
+    let (presets, extras) = (Presets::shipped(), Extras::default());
+    let older = "refill:p:2030-03-31".to_string();
+    // As the window's minute records them: what is made, then the keys owed.
+    let minute = |record: &mut BTreeMap<String, String>, stocks: &[StockOf], day: Date, open: bool| {
+        let made = errands(&health_, &extras, stocks, &presets, record, day);
+        for errand in &made {
+            record.insert(errand.key.clone(), format!("task {}", errand.key));
+            for key in &errand.also {
+                record.entry(key.clone()).or_insert(format!("task {}", errand.key));
+            }
+        }
+        for (key, task) in older_keys_owed(&health_, &extras, stocks, &presets, record, day, |_| open) {
+            record.entry(key).or_insert(task);
+        }
+        made.into_iter().map(|e| e.key).collect::<Vec<_>>()
+    };
+    // The stock ends on the 27th, the older device's errand is for the 31st, eleven days off.
+    let stocks = [a_stock("corvan", 100, Some(day(3, 27)), ""), a_stock("lumiel", 200, Some(day(6, 1)), "")];
+    let mut record = nothing();
+    assert_eq!(minute(&mut record, &stocks, day(3, 20), true), ["stock:corvan:100"]);
+    assert!(!record.contains_key(&older));
+    assert!(minute(&mut record, &stocks, day(3, 21), true).is_empty());
+    assert!(!record.contains_key(&older), "another visit, ten days off");
+    let mut done = record.clone();
+    minute(&mut record, &stocks, day(3, 22), true);
+    assert_eq!(record.get(&older).map(String::as_str), Some("task stock:corvan:100"), "the older device makes none");
+    minute(&mut done, &stocks, day(3, 22), false);
+    assert!(!done.contains_key(&older), "its task done: another visit");
+    // The older device made its own: a stock that ends before has its errand, and one it covers none.
+    let stocks = [a_stock("corvan", 101, Some(day(3, 28)), ""), a_stock("lumiel", 201, Some(day(3, 30)), "")];
+    let mut record = nothing();
+    record.insert(older.clone(), "task of the older device".into());
+    let made: Vec<String> = (22..=28).flat_map(|d| minute(&mut record, &stocks, day(3, d), true)).collect();
+    assert_eq!(made, ["stock:corvan:101"]);
+    assert_eq!(record[&older], "task of the older device");
 }
 
 #[test]

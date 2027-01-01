@@ -18,7 +18,7 @@
 //! - **Archiving by itself** (`keep::archive_by_itself`), once the person set
 //!   the years: once a day, after a pass or an exchange that left nothing waiting, the
 //!   calendars synced once since the start; one line says how many, with Undo.
-//! - **The last day come** (`keep::note_came`), noted once a day in each client's
+//! - **The last day come** (`keep::note_came`), noted once a day beside each client's
 //!   record while the calendar says it: an appointment deleted later leaves the
 //!   day the keeping time counts from.
 //! - **One copy or two**: once another device holds the clients' files (its
