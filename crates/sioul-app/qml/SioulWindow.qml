@@ -151,6 +151,15 @@ ApplicationWindow {
             revealAgain.restart()
         root.coveredBefore = root.coveredBelow
     }
+    // More than a phone's own buttons ever cover: its keyboard is up.
+    readonly property bool keyboardUp: root.coveredBelow > 100
+    // The phone turned with its keyboard up: less room, though the keyboard is lower.
+    property real heightBefore: 0
+    onHeightChanged: {
+        if (root.height < root.heightBefore && root.keyboardUp)
+            revealAgain.restart()
+        root.heightBefore = root.height
+    }
     Timer {
         id: revealAgain
 
@@ -206,7 +215,8 @@ ApplicationWindow {
 
     // The item with the focus scrolled into view in each Flickable around it (a ScrollView's,
     // a ListView), a few points of room around it; nothing moves when it shows already. Of a
-    // text taller than the room, the line being typed.
+    // text taller than the room, the line being typed, with a phone's keyboard up alone: else
+    // a long text being read would go back to its caret each time the window is come back to.
     function revealFocus() {
         const item = root.activeFocusItem
         if (item === null || !root.focusShows(item))
@@ -216,7 +226,7 @@ ApplicationWindow {
             if (typeof flick.contentY !== "number" || typeof flick.flick !== "function" || flick.contentItem === undefined || flick.contentItem === null)
                 continue
             const tall = item.height > flick.height
-            if (flick.contentHeight <= flick.height || (tall && item.cursorRectangle === undefined))
+            if (flick.contentHeight <= flick.height || (tall && (!root.keyboardUp || item.cursorRectangle === undefined || item.readOnly === true)))
                 continue
             const part = tall ? item.cursorRectangle : Qt.rect(0, 0, item.width, item.height)
             const at = item.mapToItem(flick.contentItem, 0, part.y)

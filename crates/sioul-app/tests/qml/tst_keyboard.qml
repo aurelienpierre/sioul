@@ -127,6 +127,44 @@ Item {
             shown.area.cursorPosition = 0
             shown.revealFocus()
             verify(caret() > 0 && caret() <= shown.flick.height, "the first line: " + caret())
+            // Only read: it stays where it was scrolled.
+            shown.area.readOnly = true
+            shown.flick.contentY = 900
+            shown.revealFocus()
+            compare(shown.flick.contentY, 900)
+        }
+
+        // A long text scrolled away from its caret, to read: it stays there when the focus comes
+        // back to it, from a pop-up or another window.
+        function test_a_long_text_stays_where_it_was_scrolled() {
+            const shown = createTemporaryObject(windowComponent, root)
+            shown.requestActivate()
+            tryVerify(() => shown.active)
+            shown.area.height = 820
+            shown.area.cursorPosition = shown.area.length
+            shown.area.forceActiveFocus()
+            wait(50)
+            shown.flick.contentY = 0
+            shown.first.forceActiveFocus()
+            shown.area.forceActiveFocus()
+            wait(50)
+            compare(shown.flick.contentY, 0)
+        }
+
+        // The phone turned with its keyboard up: the field is in sight in what room is left.
+        function test_the_phone_turned_keeps_the_field_in_sight() {
+            const shown = createTemporaryObject(windowComponent, root)
+            shown.requestActivate()
+            tryVerify(() => shown.active)
+            const margins = shown.Overlay.overlay.parent.SafeArea.additionalMargins
+            const bottom = () => shown.field.mapToItem(shown.flick, 0, shown.field.height).y
+            shown.field.y = 400
+            shown.field.forceActiveFocus()
+            margins.bottom = 350
+            wait(150)
+            shown.height = 412
+            margins.bottom = 220
+            tryVerify(() => bottom() > 0 && bottom() <= shown.flick.height, 1000, bottom() + " of " + shown.flick.height)
         }
     }
 }

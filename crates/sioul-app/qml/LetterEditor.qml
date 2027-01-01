@@ -418,12 +418,24 @@ SafeDialog {
     }
 
     // Closed by its button, Escape or the phone's Back: a letter that could not be written comes back
-    // with why, and may then be closed without being saved.
+    // with why, and may then be closed without being saved; what was typed in holds the focus again.
+    property Item typedIn: null
+    readonly property Item focused: editor.contentItem ? editor.contentItem.Window.activeFocusItem : null
+    onFocusedChanged: {
+        for (let at = editor.focused; at !== null; at = at.parent)
+            if (at === editor.contentItem)
+                editor.typedIn = editor.focused
+    }
     onClosed: {
         const written = editor.save()
         editor.unwritten = !written
         if (!written)
-            Qt.callLater(editor.open)
+            Qt.callLater(editor.openAgain)
+    }
+    function openAgain() {
+        editor.open()
+        if (editor.typedIn !== null)
+            editor.typedIn.forceActiveFocus()
     }
     onDirtyChanged: {
         if (!editor.dirty)

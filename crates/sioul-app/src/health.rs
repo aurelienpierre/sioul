@@ -2219,7 +2219,7 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
 fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool, now: i64) {
     let ended = record().start_set(id, (old, new), step.0, typed, now);
     let said = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| {
-        if old != new {
+        if old != new || typed {
             all.start_set(id, new);
         }
         if !typed && step.0 != step.1 {
@@ -5076,9 +5076,10 @@ pub(crate) fn unmoved_note() -> Option<String> {
 /// (`HealthState::paced`), and said to every device: a dose marked on a device that had not read a
 /// new interval, or an interval changed by an older Sioul, which leaves the moves as they were.
 fn pace(hours: &crate::hours::Hours) {
-    // The schedules as the file has them, not mended: what a move starts from is there.
-    let path = Health::default_path();
-    let (Some(health), Ok(mut state)) = (Health::read(&path).ok().or_else(|| last_read(&path)), HealthState::read(&HealthState::default_path())) else { return };
+    // The schedules as the file has them, not mended: what a move starts from is there. One that
+    // does not read says nothing here: its last read may hold an interval changed since elsewhere,
+    // and two devices would write the same moves against each other.
+    let (Ok(health), Ok(mut state)) = (Health::read(&Health::default_path()), HealthState::read(&HealthState::default_path())) else { return };
     let (backs, was) = (backs(), state.moved.clone());
     let now = Timestamp::now().as_second();
     let ends = state.paced(&health, &backs, now);
@@ -5214,7 +5215,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
     } else {
         None
     };
-    let health = load_known().map(|(health, _)| health);
+    let (health, backs) = (load_known().map(|(health, _)| health), backs());
     let moved = std::sync::Mutex::new(None);
     let problem = change(hours, |state| {
         if taken {
@@ -5224,7 +5225,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
                 state.moved.insert(key.to_string(), [before, after]);
             }
         } else {
-            let back = state.take_back(key, health.as_ref(), now);
+            let back = state.take_back(key, health.as_ref(), &backs, now);
             state.not_taken.insert(key.to_string(), now);
             if let (Some(back), Ok(mut moved)) = (back, moved.lock()) {
                 *moved = Some(back);
@@ -5417,7 +5418,7 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
     } else {
         None
     };
-    let health = if taken { None } else { load_known().map(|(health, _)| health) };
+    let (health, backs) = (if taken { None } else { load_known().map(|(health, _)| health) }, backs());
     let moved = std::sync::Mutex::new(None);
     if taken {
         // Taken anew: a move taken back before is passed.
@@ -5430,7 +5431,7 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
                 state.moved.insert(key.to_string(), [before, after]);
             }
         } else {
-            if let (Some(back), Ok(mut moved)) = (state.take_back(key, health.as_ref(), now), moved.lock()) {
+            if let (Some(back), Ok(mut moved)) = (state.take_back(key, health.as_ref(), &backs, now), moved.lock()) {
                 *moved = Some(back);
             }
         }
@@ -9526,6 +9527,35 @@ mod tests {
         assert_eq!(save(6, 12), taken + 43_200);
         pace(&hours);
         assert_eq!((start(), record().moved[&key]), (taken + 43_200, [due, taken + 43_200]));
+    }
+
+    /// A health file that does not read, its last read of another interval: the moves another device
+    /// wrote by the interval of now stay as they are, minute after minute.
+    #[test]
+    fn a_health_file_that_does_not_read_rewrites_no_move() {
+        let _files = health_files();
+        let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
+        std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
+        let hours = crate::hours::Hours::default();
+        let now = Zoned::now().timestamp().as_second();
+        let (due, taken) = (now - 7200, now - 3600);
+        let key = format!("demo@{due}");
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"demo\"\nname = \"Demo\"\ndose = \"1 tablet\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 12\nfrom = {due}\n")).unwrap();
+        assert_eq!(load_said().0.medicines.len(), 1, "read: its copy kept");
+        std::fs::write(&health_path, "[[medicine]\nid = ").unwrap();
+        HealthState::update(&state_path, now, |state| {
+            state.taken.insert(key.clone(), taken);
+            state.moved.insert(key.clone(), [due, taken + 6 * 3600]);
+        })
+        .unwrap();
+        sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| all.interval_changed("demo", 12 * 3600, now - 1800)).unwrap();
+        let said = backs();
+        pace(&hours);
+        assert_eq!((record().moved[&key], backs()), ([due, taken + 6 * 3600], said));
+        // It reads again, the interval of now in it: nothing to change either.
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"demo\"\nname = \"Demo\"\ndose = \"1 tablet\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = {due}\n")).unwrap();
+        pace(&hours);
+        assert_eq!(record().moved[&key], [due, taken + 6 * 3600]);
     }
 
     /// A medicine added, by its form or its prescription's, asks nothing of the doses due before.

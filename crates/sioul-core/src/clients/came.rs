@@ -3,10 +3,11 @@
 
 //! The last day a client came to an appointment, as Sioul notes it while the
 //! calendar says it (`keep::note_came`): `data/clients/<id>/came.toml`: `day`,
-//! `of`, the appointment that says it, and `before`, the day another one said
-//! until then. A file of its own beside the record, so that what Sioul writes
-//! by itself never takes the place of the record's earlier versions, which are
-//! the person's, nor meets another device's change of the record.
+//! `of`, the appointment that says it, `before`, the day another one said
+//! until then, and `before_of`, that one. A file of its own beside the record,
+//! so that what Sioul writes by itself never takes the place of the record's
+//! earlier versions, which are the person's, nor meets another device's change
+//! of the record.
 //!
 //! It only goes forward, and **a day to come is none**: one written while a
 //! clock was ahead is read by nobody, and the next real day takes its place.
@@ -61,26 +62,38 @@ pub(super) fn note(door: &dyn Door, id: &str, day: Date, of: &str) -> Result<boo
             return Ok(None);
         }
         // What to go back to once this appointment is untied.
-        let before = if word(there, "of") == of { word(there, "before") } else { noted.map(|day| day.to_string()).unwrap_or_default() };
-        let mut file = toml::Table::from_iter([("day".to_string(), day.to_string().into()), ("of".to_string(), of.into())]);
-        if before.parse::<Date>().is_ok() {
-            file.insert("before".into(), before.into());
-        }
-        Ok(Some(file.to_string().into_bytes()))
+        let (before, before_of) = if word(there, "of") == of { (word(there, "before"), word(there, "before_of")) } else { (noted.map(|day| day.to_string()).unwrap_or_default(), word(there, "of")) };
+        Ok(Some(file(&day.to_string(), of, &before, &before_of).into_bytes()))
     })
 }
 
+/// The file's text: a day and the appointment that says it, and the same of before it; "" none.
+fn file(day: &str, of: &str, before: &str, before_of: &str) -> String {
+    let mut file = toml::Table::from_iter([("day".to_string(), day.into())]);
+    let before_of = if before.parse::<Date>().is_ok() { before_of } else { "" };
+    let before = if before.parse::<Date>().is_ok() { before } else { "" };
+    for (key, said) in [("of", of), ("before", before), ("before_of", before_of)] {
+        if !said.is_empty() {
+            file.insert(key.into(), said.into());
+        }
+    }
+    file.to_string()
+}
+
 /// The appointment `of` untied from client `id`: the day it says goes, and the one noted before it
-/// comes back; a day another appointment said stays. Whether one went.
+/// comes back, or goes too when it was that one's; a day another appointment said stays. Whether
+/// one went.
 pub(super) fn let_go(door: &dyn Door, id: &str, of: &str) -> Result<bool, Error> {
     let Some((text, generation)) = door.read_text(&path(id))? else { return Ok(false) };
-    if of.is_empty() || word(&text, "of") != of {
+    let write = |text: String| door.write(&path(id), text.as_bytes(), super::door::Expect::Generation(generation)).map(|_| true);
+    let (before, before_of) = (word(&text, "before"), word(&text, "before_of"));
+    if of.is_empty() || ![word(&text, "of"), before_of.clone()].iter().any(|said| said == of) {
         return Ok(false);
     }
-    match word(&text, "before").parse::<Date>() {
-        Ok(before) => door.write(&path(id), format!("day = \"{before}\"\n").as_bytes(), super::door::Expect::Generation(generation)).map(|_| true),
-        Err(_) => door.remove(&path(id)),
+    if word(&text, "of") != of {
+        return write(file(&word(&text, "day"), &word(&text, "of"), "", ""));
     }
+    if before.parse::<Date>().is_ok() { write(file(&before, &before_of, "", "")) } else { door.remove(&path(id)) }
 }
 
 /// The appointment `event` untied from the contact card `card`: as `let_go`, for the clients that
@@ -110,7 +123,7 @@ mod tests {
     use crate::clients::door::{Expect, Memory};
 
     fn file(day: Date) -> String {
-        format!("day = \"{day}\"\n")
+        super::file(&day.to_string(), "", "", "")
     }
 
     /// The later of two days, whichever version says it; one written by a clock ahead is none.
@@ -157,12 +170,23 @@ mod tests {
         assert_eq!(note(&door, "c-1", days[1], "sioul:event/two"), Ok(true));
         // The same one again, on a later day: what was before it stays what it was.
         assert_eq!(note(&door, "c-1", days[0], "sioul:event/two"), Ok(true));
-        assert_eq!(let_go(&door, "c-1", "sioul:event/one"), Ok(false));
+        assert_eq!(let_go(&door, "c-1", "sioul:event/other"), Ok(false));
         assert_eq!(read(&door, "c-1", today), Ok(Some(days[0])));
         assert_eq!(let_go(&door, "c-1", "sioul:event/two"), Ok(true));
         assert_eq!(read(&door, "c-1", today), Ok(Some(days[2])));
-        // Which one said it is no longer known: it stays.
-        assert_eq!(let_go(&door, "c-1", "sioul:event/one"), Ok(false));
+        // The one of before untied too: none is left.
+        assert_eq!(let_go(&door, "c-1", "sioul:event/one"), Ok(true));
+        assert_eq!(read(&door, "c-1", today), Ok(None));
+        // In the other order: the day of before goes first, and never comes back.
+        assert_eq!(note(&door, "c-3", days[2], "sioul:event/one"), Ok(true));
+        assert_eq!(note(&door, "c-3", days[1], "sioul:event/two"), Ok(true));
+        assert_eq!(let_go(&door, "c-3", "sioul:event/one"), Ok(true));
+        assert_eq!(read(&door, "c-3", today), Ok(Some(days[1])));
+        assert_eq!(let_go(&door, "c-3", "sioul:event/two"), Ok(true));
+        assert_eq!(read(&door, "c-3", today), Ok(None));
+        // Which one said it is not known (an earlier file): it stays.
+        door.write(&path("c-4"), file(days[2]).as_bytes(), Expect::Any).unwrap();
+        assert_eq!(let_go(&door, "c-4", "sioul:event/one"), Ok(false));
         assert_eq!(note(&door, "c-2", days[0], "sioul:event/two"), Ok(true));
         assert_eq!(let_go(&door, "c-2", "sioul:event/two"), Ok(true));
         assert_eq!(read(&door, "c-2", today), Ok(None));

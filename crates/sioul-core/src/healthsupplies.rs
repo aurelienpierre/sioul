@@ -336,8 +336,9 @@ fn number_in_letters(word: &str) -> Option<i64> {
 /// after its number: « ou » or "or" right after it, or another number
 /// (« un à deux comprimés », "1 to 2 tablets") that is no strength, no time and no rhythm
 /// (« 3x/jour », "every 8 hrs"), nor what it is taken with (« dans 200 ml d'eau ») or holds
-/// (« 1 ampoule de 10 ml »), nor a strength said without its unit, right after the thing's name
-/// (« 1 Doliprane 1000 »). What stands in brackets says what one is ("one spoon (5 ml)").
+/// (« 1 ampoule de 10 ml »), nor a strength said without its unit, right after the thing
+/// (« 1 comprimé 1000 ») or after a name with a capital (« 1 Doliprane effervescent 1000 »), but for
+/// drops, millilitres and units, taken by tens. What stands in brackets says what one is ("one spoon (5 ml)").
 fn says_another(amount: &str) -> bool {
     let mut depth = 0;
     let bare: String = amount
@@ -375,7 +376,8 @@ fn says_another(amount: &str) -> bool {
     // Words of a name alone between the first number and this one.
     let named = |i: usize| {
         let name = |word: &&str| word.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '\'' | '’')) && word.starts_with(char::is_alphabetic) && !counts_nothing(word) && !matches!(plain_word(word).as_str(), "puis" | "ensuite" | "then" | "jusqu'a" | "jusqu’a" | "jusque" | "up" | "until" | "plus");
-        i > 1 && words[1..i].iter().all(name)
+        let by_tens = liquid(thing) || matches!(plain_word(thing).as_str(), "goutte" | "gouttes" | "gtt" | "gttes" | "drop" | "drops" | "unite" | "unites" | "unit" | "units");
+        i > 1 && !by_tens && words[1..i].iter().all(name) && (i == 2 || words[1..i].iter().any(|word| word.starts_with(char::is_uppercase)))
     };
     words.iter().enumerate().skip(1).any(|(i, word)| {
         // The minutes of a time of day (« 8 h 30 »).

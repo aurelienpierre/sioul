@@ -96,7 +96,7 @@ Each dose of the day, in the day's list with **Taken**, and in the agenda's Day 
 
 **Taken late**: more than half an hour past its time, **Taken…** asks when you took it (now, unless you change it), or lets you say it was not taken.
 
-**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back. Change the hours, and the next dose comes that many hours after the last one; if that time is past, it is due now, and Sioul reminds you at once.
+**Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back. Change the hours, and the next dose comes that many hours after the last one you took; if that time is past, it is due now, and Sioul reminds you at once. A dose you were reminded of and have not marked stays open, and the next one is counted from it, since you may have taken it.
 
 ### Reminders {#reminders}
 

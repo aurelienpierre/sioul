@@ -252,20 +252,21 @@ pub fn take_times(medicine: &Medicine) -> Vec<String> {
     }
 }
 
-/// Whether a dose of `medicine` due after `at` is marked or reminded in `state`.
+/// Whether a dose of `medicine` due after `at` was answered after it in `state`: taken a little
+/// early, before `at`, or reminded by a device that had not read the pause, it says nothing.
 fn answered_since(state: &crate::health::HealthState, medicine: &str, at: i64) -> bool {
-    [&state.taken, &state.not_taken, &state.reminded].into_iter().flat_map(|marks| marks.keys()).any(|key| key.rsplit_once('@').is_some_and(|(id, due)| id == medicine && due.parse::<i64>().is_ok_and(|due| due > at)))
+    [&state.taken, &state.not_taken].into_iter().flatten().any(|(key, said)| *said > at && key.rsplit_once('@').is_some_and(|(id, due)| id == medicine && due.parse::<i64>().is_ok_and(|due| due > at)))
 }
 
 /// The doses of the last two days and of today that the schedule of `was` held and that of `is`
 /// does not, each with the one that takes its place, by their times on the clock (Unix seconds):
-/// day by day, in their order; for a medicine taken every few hours, the last one due of each.
+/// day by day, in their order, as their marks are carried, those left over with none; for a
+/// medicine taken every few hours, the last one due of each.
 fn moved_times(was: &Medicine, is: &Medicine, now: &jiff::Zoned) -> Vec<(i64, i64)> {
     let day = |days: i64| now.saturating_add(jiff::Span::new().days(days)).start_of_day().unwrap_or_else(|_| now.clone());
     let pairs = |old: Vec<i64>, new: Vec<i64>| -> Vec<(i64, i64)> {
-        let gone: Vec<i64> = old.iter().filter(|at| !new.contains(at)).copied().collect();
-        let came: Vec<i64> = new.iter().filter(|at| !old.contains(at)).copied().collect();
-        if gone.len() == came.len() { gone.into_iter().zip(came).collect() } else { Vec::new() }
+        let gone = old.iter().filter(|at| !new.contains(at));
+        gone.copied().zip(new.iter().filter(|at| !old.contains(at)).copied()).collect()
     };
     if let (Schedule::Hours { .. }, Schedule::Hours { .. }) = (&was.schedule, &is.schedule) {
         let last = |m: &Medicine| m.clocks(&day(-2), now).into_iter().next_back();
@@ -474,7 +475,7 @@ impl Extras {
     ///   hours, the last of each. One whose pair was due and is not answered in `state` is asked
     ///   about, unless its pair was not to be.
     /// - **Started again**, it keeps the questions on the doses due before its pause; when it was
-    ///   paused is not known, none. A dose marked or reminded since that pause: it was started
+    ///   paused is not known, none. A dose due and answered since that pause: it was started
     ///   again and paused once more by an older Sioul, which says neither; in doubt, all are asked
     ///   about.
     pub fn saved(&mut self, before: Option<&Medicine>, after: &Medicine, state: &crate::health::HealthState, now: &jiff::Zoned) {

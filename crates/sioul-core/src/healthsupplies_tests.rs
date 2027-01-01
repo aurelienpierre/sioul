@@ -160,6 +160,8 @@ fn what_a_take_uses() {
         (&sachets, "1 sachet dans deux verres d'eau", "1"),
         (&sachets, "1 sachet de 10 ml", "1"),
         (&supply, "1 Doliprane effervescent 1000", "1"),
+        (&supply, "1 comprimé 1000", "1"),
+        (&supply, "1 comprimé Doliprane 1000", "1"),
     ] {
         assert_eq!(per_take(supply, &medicine("thyrolan", dose, &["08:00"]), None), PerTake { units: q(units), guessed: false }, "{dose}");
     }
@@ -172,7 +174,10 @@ fn what_a_take_uses() {
         ("ml", ["1 à 2 ml", "1 to 2 ml", "1 - 2 ml", "1 ml à 2 ml", "1 ml matin et 2 ml soir", "1 ml le matin, 2 ml le soir", "1 ml, puis 2 ml après 3 jours"].as_slice()),
         ("verre", ["1 verre, 2 verres le soir", "1 verre le matin et deux verres le soir"].as_slice()),
         ("goutte", ["1 goutte puis 25", "1 goutte jusqu'à 25", "1 goutte, 25", "1 goutte le matin, augmenter de 1 par jour jusqu'à 20", "1 goutte le matin, augmenter de 2 ml"].as_slice()),
-        ("drop", ["1 drop then 25", "1 drop up to 25", "1 drop and 25"].as_slice()),
+        ("drop", ["1 drop then 25", "1 drop up to 25", "1 drop and 25", "1 drop increase 25", "1 drop 25"].as_slice()),
+        ("goutte", ["1 goutte max 30", "1 goutte augmenter 25", "1 Goutte Augmenter 25"].as_slice()),
+        ("unité", ["1 unité dîner 22", "1 unité 22"].as_slice()),
+        ("comprimé", ["1 comprimé augmenter 25"].as_slice()),
     ] {
         let counted = Supply { unit: unit.into(), ..supply.clone() };
         for dose in doses {

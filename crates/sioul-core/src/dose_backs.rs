@@ -110,6 +110,11 @@ impl DoseBacks {
         self.back.iter().filter(move |(name, _)| name.rsplit_once('~').and_then(|(dose, _)| dose.rsplit_once('@')).is_some_and(|(medicine, every)| medicine == id && every == EVERY)).map(|(_, [old, _, at])| (*old, *at))
     }
 
+    /// When the interval of the medicine `id` last changed; none lately, or by an older Sioul alone.
+    pub fn changed(&self, id: &str) -> Option<i64> {
+        self.intervals(id).map(|(_, at)| at).max()
+    }
+
     /// The dose `key` taken anew: what was to be put back of it is passed.
     pub fn passed(&mut self, key: &str) {
         self.back.retain(|name, _| name.rsplit_once('~').is_none_or(|(dose, _)| dose != key));

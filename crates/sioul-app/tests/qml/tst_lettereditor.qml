@@ -572,9 +572,12 @@ Item {
             findChild(editor.header, "letterClose").clicked()
             tryVerify(() => editor.opened && editor.unwritten)
             compare([editor.problem, editor.fields.subject, editor.dirty], ["The disk is full.", "Ten minutes of writing", true])
+            const body = findChild(editor.contentItem, "letterBody")
+            body.forceActiveFocus()
             keyClick(Qt.Key_Escape)
             tryVerify(() => mock.saved.length === 2)
             tryVerify(() => editor.opened)
+            tryVerify(() => body.activeFocus, 1000, "typed in again")
             const unsaved = findChild(editor.header, "letterCloseUnsaved")
             verify(unsaved.visible)
             // The disk has room again: closing writes it.
