@@ -277,6 +277,9 @@ styled() {
     for name in $(sed -n '/ours = {/,/};/p' "$repo/crates/sioul-app/cpp/style.cpp" | grep -o '"[A-Za-z]*\.qml"' | tr -d '"'); do
         cp "$repo/crates/sioul-app/qml/style/Style$name" "$run/QtQuick/Controls/Basic/$name"
     done
+    # The tip attached to an item (`ToolTip.visible: …`) is made by Qt up to 6.11 from `import
+    # QtQuick.Controls`: that name leads to the folder above too, as the program's own does.
+    printf 'module QtQuick.Controls\nimport QtQuick.Controls.Basic\n' > "$run/QtQuick/Controls/qmldir"
     status=0
     # The path in the environment too: the runner first reads the test file without its own `-import`.
     env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \

@@ -479,7 +479,7 @@ Item {
                 mock.status = words
                 tryVerify(() => sentence.text === words, 2000)
                 tryVerify(() => sentence.lineCount > 1 && !sentence.truncated, 2000, "whole: " + sentence.lineCount + " lines")
-                verify(line.aboveRoom >= sentence.contentHeight && line.aboveRoom > 40, "its room: " + line.aboveRoom)
+                verify(line.aboveRoom >= sentence.contentHeight + 12, "its room: " + line.aboveRoom + " for " + sentence.contentHeight)
                 verify(sentence.contentWidth <= sentence.width + 0.5)
             }
             mock.status = ""
