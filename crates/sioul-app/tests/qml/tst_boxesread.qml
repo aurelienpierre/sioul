@@ -158,6 +158,9 @@ Item {
                     { tag: "a Data Matrix before a count", field: "quantity", was: "1", at: 0, scan: "0109520123456801172810311012" },
                     { tag: "a Data Matrix that says its weight", field: "batch", was: "", scan: "01095201234568013103001250" },
                     { tag: "a Data Matrix", field: "batch", was: "", scan: "0109520123456801172810311012" },
+                    { tag: "a Data Matrix after L20260115", field: "batch", was: "L20260115", scan: "0109520123456801172810311012" },
+                    { tag: "a Data Matrix after K01", field: "batch", was: "K01", scan: "0109520123456801172810311012" },
+                    { tag: "a Data Matrix after K0123", field: "batch", was: "K0123", scan: "0109520123456801172810311012" },
                     { tag: "a Data Matrix with a lot of letters, after words", field: "batch", was: "K7", scan: "0109520123456801172810311012AB" }]
         }
         function test_a_scan_in_a_row_writes_nothing(row) {
