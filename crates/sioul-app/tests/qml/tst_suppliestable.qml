@@ -416,6 +416,38 @@ Item {
             compare(mock.rows[0].fields.lot.batch, "4006381333931")
         }
 
+        // An order's number that ends as a code does, typed by hand or read: the order's, whole.
+        function test_an_order_number_is_never_cut() {
+            const table = made()
+            table.columns = ["counted", "order"]
+            waitForRendering(table)
+            typed(table, "inventoryCell-stamps-order", "2026000001234507")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields.lot.order, "2026000001234507")
+            // By hand in another field, no supply having such a code.
+            mock.rows = []
+            const name = find(table, "inventoryCell-envelopes-name")
+            name.forceActiveFocus()
+            name.cursorPosition = name.text.length
+            for (const digit of "2026000001234507") {
+                keyClick(digit)
+                wait(100)
+            }
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            verify(mock.rows[0].fields.name.endsWith("2026000001234507"))
+            table.destroy()
+            // One that is a whole code's length, its last digit the right one.
+            const other = made()
+            other.columns = ["counted", "order"]
+            waitForRendering(other)
+            mock.rows = []
+            typed(other, "inventoryCell-stamps-order", "9520123456801")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.map(r => r.fields.lot.order), ["9520123456801"])
+        }
+
         // A hand scanner types at the caret, wherever it is: after the words of a cell, the code
         // goes to its supply's row and the words stay; after digits typed by hand too.
         function test_a_code_typed_after_words_leaves_them() {

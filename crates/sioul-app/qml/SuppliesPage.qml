@@ -713,6 +713,7 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onRead: (codes, lookUp) => page.fromCode(codes, lookUp)
+                takesAll: true
                 onAll: codes => page.boxesFrom(codes)
             }
         }

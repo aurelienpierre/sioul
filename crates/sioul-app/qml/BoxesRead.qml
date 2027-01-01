@@ -89,7 +89,7 @@ ColumnLayout {
     // A code typed, by a hand scanner or by hand.
     function addTyped(code) {
         const digits = String(code).replace(/\s/g, "")
-        boxes.add([{ text: digits, raw: digits, symbology: "", format: "", gs1: false }])
+        boxes.add([codes.given(digits)])
     }
 
     function heard(token, text) {
@@ -103,13 +103,15 @@ ColumnLayout {
         }
         if (answer.act !== "boxes")
             return
-        // The words this answer kept are the box's own now; those typed since stay.
+        // The words this answer kept are the box's own now; those typed since stay, and those it
+        // could not keep, sent again the next time.
+        const kept = (answer.problem || "") === ""
         const typed = Object.assign({}, boxes.typed)
         for (const id of Object.keys(boxes.sent)) {
             for (const field of Object.keys(boxes.sent[id])) {
                 if (boxes.sent[id][field].token !== token)
                     continue
-                if (typed[id] && typed[id][field] === boxes.sent[id][field].words) {
+                if (kept && typed[id] && typed[id][field] === boxes.sent[id][field].words) {
                     typed[id] = Object.assign({}, typed[id])
                     delete typed[id][field]
                     if (Object.keys(typed[id]).length === 0)
@@ -194,14 +196,15 @@ ColumnLayout {
         return boxes.areaIds.filter(a => value.split("+").indexOf(a) >= 0).map(a => boxes.sioul.text("area-filter-" + a)).join(" · ")
     }
 
-    // One box written, or all: what is typed first.
+    // One box written, or all: what is typed first, and with the order too, for a word that could
+    // not be kept a moment before: never written without it.
     function write(id) {
         boxes.flush()
-        boxes.act("write", { box: id })
+        boxes.act("write", { box: id, typed: { [id]: boxes.typed[id] || {} } })
     }
     function writeAll() {
         boxes.flush()
-        boxes.act("write-all")
+        boxes.act("write-all", { typed: boxes.typed })
     }
     // An act about one box, after what is typed of it.
     function about(what, id, more) {
@@ -216,7 +219,16 @@ ColumnLayout {
     // Enter in a field: a code typed there is a box read, and the field's words stay; else the box
     // is written, and the caret goes to the next one.
     function entered(id, field, input) {
-        const read = codes.last(input.typing, field === "batch", code => boxes.owned(code))
+        // What a Data Matrix says whole, lot and date with it: Rust reads it as the field at the top's.
+        // Typed at the caret: what the field held after it is its own.
+        const whole = codes.gs1(input.text.slice(0, input.cursorPosition))
+        if (whole !== null) {
+            boxes.type(id, field, whole.before + input.text.slice(input.cursorPosition))
+            input.typing = null
+            boxes.add([codes.given(whole.text)])
+            return
+        }
+        const read = codes.box(input.typing, code => boxes.owned(code))
         if (read !== "") {
             boxes.type(id, field, input.typing.before)
             input.typing = null
@@ -293,7 +305,7 @@ ColumnLayout {
                     return
                 }
                 scanner.clear()
-                boxes.add([{ text: typed, raw: typed, symbology: "", format: "", gs1: false }])
+                boxes.add([codes.given(typed)])
             }
         }
         Button {

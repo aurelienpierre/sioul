@@ -12,7 +12,7 @@
 //! proposed to check (`boxes::propose`). Nothing of it leaves the computer.
 
 use crate::backend::{QtThread, Shared, load_config, say, tr};
-use crate::supplies::{asked_text, device, health_ids, months_words, root, shelves};
+use crate::supplies::{asked_text, device, health_ids, months_words, root};
 use serde::Serialize;
 use sioul_core::boxes::{self, BoxRead, Printed, Written};
 use sioul_core::supplies::{List, Refused};
@@ -76,7 +76,7 @@ fn tell_page(qt: &QtThread) {
 
 /// The act "boxes" {do, …}: "read"; "add" {codes, as a reader gives them, each with `near`, the
 /// pictures around it, when the computer made them}; "set" {box, field, words}; "checked" {box};
-/// "answer" {box, what}; "leave" {box}; "spread" {box}; "write" {box}; "write-all". What went
+/// "answer" {box, what}; "leave" {box}; "spread" {box}; "write" {box, typed: {box: {field: words}}}; "write-all" {typed}. What went
 /// wrong, and {boxes: those that wait now, line: what was done, in words, added: each code's box}.
 pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, asked: &serde_json::Value) -> (String, serde_json::Value) {
     let Some(root) = root() else { return (tr().text("error-no-store", None), serde_json::json!({})) };
@@ -93,7 +93,15 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, asked: &serde_json::Value
         "leave" => leave(qt, shared, &path, &one),
         "write" | "write-all" => {
             let ids: Result<Vec<String>, Refused> = if what == "write" { Ok(vec![one]) } else { boxes::read(&path).map(|all| all.into_iter().map(|b| b.id).collect()) };
-            ids.map(|ids| write(qt, shared, &path, &root, &ids))
+            ids.and_then(|ids| {
+                // What is typed, kept first: a word that cannot be kept holds the writing back.
+                for id in &ids {
+                    for (field, words) in asked["typed"][id.as_str()].as_object().into_iter().flatten() {
+                        boxes::set(&path, id, field, words.as_str().unwrap_or_default())?;
+                    }
+                }
+                Ok(write(qt, shared, &path, &root, &ids))
+            })
         }
         _ => Ok(serde_json::json!({ "problem": tr().text("task-save-failed-unknown", None) })),
     };
@@ -113,8 +121,16 @@ fn add(qt: &QtThread, path: &Path, asked: &serde_json::Value) -> Result<serde_js
     let codes = asked["codes"].as_array().cloned().unwrap_or_default();
     let today = sioul_core::zone::now().date();
     let readings: Vec<sioul_core::barcodes::Reading> = codes.iter().map(|code| crate::supplies::reading_of(code, today)).collect();
-    let of_health: Vec<String> = shelves().health.supplies.iter().flat_map(|s| std::iter::once(&s.ean).chain(&s.ean_also)).filter(|code| !code.is_empty()).cloned().collect();
+    let of_health = match crate::supplies::health_root() {
+        Some(health) => boxes::codes_of(&health)?,
+        None => Vec::new(),
+    };
     let done = boxes::add(path, &readings, &of_health)?;
+    for ((code, reading), id) in codes.iter().zip(&readings).zip(&done.boxes) {
+        if code["typed"] == true && !reading.batch.is_empty() && !id.is_empty() {
+            boxes::doubt(path, id, "batch")?;
+        }
+    }
     let counted = |word: &str, n: usize| (n > 0).then(|| tr().text(word, Some(&tr().counted(n))));
     let line = [counted("boxes-added", done.new), counted("boxes-again", done.again), counted("boxes-medicines", done.medicines), counted("boxes-others", done.others)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let near = codes.iter().zip(&done.boxes).filter(|(_, id)| !id.is_empty()).map(|(code, id)| (id.clone(), code["near"].as_array().into_iter().flatten().filter_map(|p| p.as_str()).filter(|p| !p.is_empty()).map(str::to_string).collect())).filter(|(_, pictures): &(String, Vec<String>)| !pictures.is_empty()).collect();

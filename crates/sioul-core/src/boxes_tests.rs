@@ -83,6 +83,32 @@ fn a_code_read_again_is_what_the_person_says() {
     assert_eq!(shown(), [row("B1", "1")]);
 }
 
+/// A Data Matrix typed by a hand scanner: its code, its date, and its lot to check.
+#[test]
+fn a_matrix_typed_is_a_box_with_its_lot_to_check() {
+    let dir = folder("matrix-typed");
+    let path = dir.join("boxes-read.toml");
+    let text = format!("010{RICE}1728103110K7A");
+    let done = add(&path, &[barcodes::read(&text, "", "", "DataMatrix", false, day("2027-01-01"))], &[]).unwrap();
+    doubt(&path, &done.boxes[0], "batch").unwrap();
+    doubt(&path, &done.boxes[0], "place").unwrap();
+    let one = read(&path).unwrap().remove(0);
+    assert_eq!((one.code.trim_start_matches('0'), one.batch.as_str(), one.expiry.as_str(), one.unchecked), (RICE, "K7A", "31/10/2028", vec!["batch".to_string()]));
+}
+
+/// Months read from print and not said right are no other box's.
+#[test]
+fn what_is_not_checked_goes_to_no_other_lot() {
+    let dir = folder("unchecked-lots");
+    let path = dir.join("boxes-read.toml");
+    let id = add(&path, &[ean(BALM)], &[]).unwrap().boxes.remove(0);
+    propose(&path, &id, &Printed { keeps_months: "24".into(), ..Printed::default() }).unwrap();
+    add(&path, &[ean(BALM)], &[]).unwrap();
+    answer(&path, &id, "lots").unwrap();
+    let boxes = read(&path).unwrap();
+    assert_eq!(boxes.iter().map(|b| (b.keeps_months.as_str(), b.unchecked.len())).collect::<Vec<_>>(), [("24", 1), ("", 0)]);
+}
+
 /// A box written: a lot of the supply that has its code, one archived brought back, or a new
 /// supply with its first lot; nothing before, and each Undo puts all of it back.
 #[test]
@@ -155,6 +181,8 @@ fn what_is_printed_waits_to_be_checked() {
     let now_is = || read(&path).unwrap().remove(0);
     assert_eq!((now_is().batch, now_is().expiry, now_is().unchecked), ("MINE".into(), "10/2023".into(), vec!["expiry".to_string(), "keeps_months".to_string()]));
     assert_eq!(write(&path, &root, "desk", &id, 200, &[]).unwrap_err().word, "boxes-check-first");
+    set(&path, &id, "expiry", "10/2023").unwrap();
+    assert_eq!(now_is().unchecked.len(), 2, "the same words given back are not a word of the person");
     set(&path, &id, "expiry", "11/2023").unwrap();
     assert_eq!(write(&path, &root, "desk", &id, 200, &[]).unwrap_err().word, "boxes-check-first");
     checked(&path, &id).unwrap();

@@ -207,8 +207,23 @@ pub fn set(path: &Path, id: &str, field: &str, words: &str) -> Result<(), Refuse
         if let Some(one) = boxes.iter_mut().find(|b| b.id == id)
             && let Some(slot) = one.slot(field)
         {
-            *slot = words.to_string();
-            one.unchecked.retain(|f| f != field);
+            // The same words given back (a code scanned over them) say nothing of their being right.
+            if slot != words {
+                *slot = words.to_string();
+                one.unchecked.retain(|f| f != field);
+            }
+        }
+    })
+}
+
+/// A box's field is to be checked by the person before the box is written.
+pub fn doubt(path: &Path, id: &str, field: &str) -> Result<(), Refused> {
+    edit(path, |boxes| {
+        if let Some(one) = boxes.iter_mut().find(|b| b.id == id)
+            && !one.field(field).trim().is_empty()
+            && !one.unchecked.iter().any(|f| f == field)
+        {
+            one.unchecked.push(field.to_string());
         }
     })
 }
@@ -234,7 +249,13 @@ pub fn answer(path: &Path, id: &str, what: &str) -> Result<(), Refused> {
                 boxes[at].quantity = (now + Qty::whole(i64::from(again))).text();
             }
             "lots" => {
-                let like = BoxRead { batch: String::new(), expiry: String::new(), quantity: Qty::whole(1).text(), unchecked: Vec::new(), ..boxes[at].clone() };
+                let mut like = BoxRead { batch: String::new(), expiry: String::new(), quantity: Qty::whole(1).text(), ..boxes[at].clone() };
+                // What was read from print and not said right yet goes to no other box.
+                for field in std::mem::take(&mut like.unchecked) {
+                    if let Some(slot) = like.slot(&field) {
+                        slot.clear();
+                    }
+                }
                 for _ in 0..again {
                     boxes.insert(at + 1, BoxRead { id: crate::ids::new(), ..like.clone() });
                 }
@@ -276,6 +297,13 @@ pub fn spread(path: &Path, root: &Path, id: &str) -> Result<(), Refused> {
             }
         }
     })
+}
+
+/// Every code of the health list (`root`): one that is there and does not read refuses, as its
+/// codes would be taken for new supplies', in the list agents may read.
+pub fn codes_of(root: &Path) -> Result<Vec<String>, Refused> {
+    let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
+    Ok(list.supplies.into_iter().flat_map(|s| std::iter::once(s.ean).chain(s.ean_also)).filter(|code| !code.is_empty()).collect())
 }
 
 /// What a supply says itself in one of `SAME`.
@@ -502,6 +530,11 @@ fn date_printed(word: &str, today: jiff::civil::Date) -> Option<String> {
 pub fn propose(path: &Path, id: &str, printed: &Printed) -> Result<(), Refused> {
     edit(path, |boxes| {
         let Some(one) = boxes.iter_mut().find(|b| b.id == id) else { return };
+        // Read already beside one code: another box of the same product may be the one in this
+        // picture, and one's lot never goes with the other's date.
+        if !one.unchecked.is_empty() {
+            return;
+        }
         for (field, words) in [("batch", &printed.batch), ("expiry", &printed.expiry), ("keeps_months", &printed.keeps_months)] {
             if words.is_empty() || !one.field(field).trim().is_empty() {
                 continue;
