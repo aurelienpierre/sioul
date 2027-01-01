@@ -15,7 +15,7 @@
 
 use crate::dose_reminders::DoseReminders;
 use crate::doses::{Answered, DoseRecords};
-use crate::health::{Dose, Health, HealthState};
+use crate::health::{Dose, Health, HealthState, REMIND_LATE};
 use jiff::{Span, Zoned};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -41,8 +41,10 @@ pub const FILE: &str = "dose-repeats.toml";
 pub const KEPT: i64 = 2 * 86_400;
 
 /// How far around now a dose is looked for by its key (`of_key`): the
-/// ceiling, and a day and a half more each way for a take its meal moved.
-const AROUND: i64 = CEILING + 36 * 3600;
+/// ceiling, and a day and a half more each way for a take its meal moved. As
+/// far back as a dose may be reminded again, so that no notice of one marked
+/// or gone outlasts it (`answered_lately`, `reminded_lately`).
+pub const AROUND: i64 = CEILING + 36 * 3600;
 
 /// What to do about one dose now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,8 +215,9 @@ fn look(dose: Dose, all: &[Dose], state: &HealthState, records: &DoseRecords, re
     let allowed = last.zip(health.step_of(&dose.key)).map(|(at, step)| at + step).filter(|at| first.is_some_and(|first| *at > first));
     let from = allowed.map_or(due, |at| at.max(due));
     let decision = match allowed.zip(first) {
-        // Never reminded again: its first reminder came before it may be taken, to the minute; once then.
-        Some((at, first)) if every == 0 && at > first + 60 => match decide(Some(first), 1, 0, from, next_due, answered, true, now) {
+        // Never reminded again: its first reminder came half an hour or more before it may be taken,
+        // too early to be of use; once then.
+        Some((at, first)) if every == 0 && at >= first + REMIND_LATE => match decide(Some(first), 1, 0, from, next_due, answered, true, now) {
             Decision::Repeat if last_here >= from => Decision::Over(Stop::Off),
             other => other,
         },
@@ -248,6 +251,24 @@ pub fn next_told(dose: &Dose, health: &Health, state: &HealthState, records: &Do
         .iter()
         .filter(|d| d.medicine == dose.medicine && d.at > dose.at && d.at <= *now)
         .any(|d| first_shown(&d.key, state, reminders).is_some() || !matches!(crate::doses::answered(&d.key, state, records), Answered::Open))
+}
+
+/// Whether the dose `key` was due within `AROUND` before `now` or later.
+fn due_lately(key: &str, now: i64) -> bool {
+    key.rsplit_once('@').and_then(|(_, due)| due.parse::<i64>().ok()).is_some_and(|due| due > now - AROUND)
+}
+
+/// The doses marked taken or said not taken that may still show a notice on a phone, each with
+/// when it was last reminded (0 never): due since as far back as one may be reminded again.
+pub fn answered_lately(state: &HealthState, now: i64) -> Vec<(String, i64)> {
+    state.taken.keys().chain(state.not_taken.keys()).filter(|key| due_lately(key, now)).map(|key| (key.clone(), state.reminded.get(key).copied().unwrap_or(0))).collect()
+}
+
+/// The doses reminded, neither marked nor said not taken, that may still show a notice, as far
+/// back, each with when it was; never one whose reminder a hand took away already.
+pub fn reminded_lately(state: &HealthState, now: i64) -> Vec<(String, i64)> {
+    let open = |key: &String| !state.taken.contains_key(key) && !state.not_taken.contains_key(key);
+    state.reminded.iter().filter(|(key, at)| now - **at < AROUND && due_lately(key, now) && open(key) && state.taken_away.get(*key) != Some(*at)).map(|(key, at)| (key.clone(), *at)).collect()
 }
 
 /// Every dose whose first reminder is known shown and that fell due within

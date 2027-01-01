@@ -464,6 +464,9 @@ pub struct Rhythm {
     pub reminded: Vec<i64>,
     /// Its doses said not taken, by when they were due.
     pub refused: Vec<i64>,
+    /// Whether the doses of `reminded` are all those that were due: no other time of its schedule
+    /// was, a mark having moved them (`HealthState::start_set`).
+    pub told: bool,
 }
 
 impl Rhythm {
@@ -473,7 +476,7 @@ impl Rhythm {
     /// before it, which the change left there.
     fn fell_due(&self, due: i64, from: i64, now: i64) -> bool {
         let held = |at: i64| due > at || (due == from && due != at) || (due + REMIND_LATE >= at && now > due + REMIND_LATE);
-        self.reminded.contains(&due) || (due < now && self.changed.is_none_or(held))
+        self.reminded.contains(&due) || (!self.told && due < now && self.changed.is_none_or(held))
     }
 }
 
@@ -904,12 +907,13 @@ impl Health {
     /// other take (the floor of the check of 1b6795e, H2; the A3 dose model).
     /// Each move as the interval of now has it (`HealthState::move_now`): a dose marked on a
     /// device that had not read a new interval is followed by the next one a new interval after it.
+    /// At `now`: a dose reminded since and not answered stays (`HealthState::stands`).
     /// Returns whether one moved.
-    pub fn mend_shifts(&mut self, state: &HealthState, backs: &crate::dose_backs::DoseBacks) -> bool {
+    pub fn mend_shifts(&mut self, state: &HealthState, backs: &crate::dose_backs::DoseBacks, now: i64) -> bool {
         let mut mended = false;
         for medicine in &mut self.medicines {
             let Schedule::Hours { hours, from } = medicine.schedule else { continue };
-            let (stands, _) = state.stands(&medicine.id, i64::from(hours) * 3600, from, backs);
+            let (stands, _) = state.stands(&medicine.id, i64::from(hours) * 3600, from, backs, now);
             mended |= stands != from;
             medicine.schedule = Schedule::Hours { hours, from: stands };
         }
@@ -1954,6 +1958,7 @@ impl HealthState {
             changed,
             reminded: self.reminded.keys().chain(self.unshown.keys()).filter(|key| !self.taken.contains_key(*key)).filter_map(due).collect(),
             refused: self.not_taken.keys().filter_map(due).collect(),
+            told: false,
         }
     }
 
@@ -1971,11 +1976,31 @@ impl HealthState {
             && backs.changed(id).is_none_or(|at| at + step < from)
     }
 
-    /// Where the medicine `id` starts (`led_to`), its last take marked where the interval of now was
+    /// Where the medicine `id` starts at `now`, its doses `step` seconds apart from `from` in its file,
+    /// and the move to keep with a mark when one holds it there: where its marks lead (`by_marks`).
+    ///
+    /// But **the last dose reminded and not answered is never left out by a start before it**: a
+    /// device that had not read the others reminded it by another schedule, and it may have been
+    /// taken. The doses go on from it, and the next one comes a whole interval after it. Later than
+    /// every take marked and than every dose said not taken, that is; none later than `now`, as a
+    /// clock far ahead would have it; and never against a first time typed.
+    fn stands(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks, now: i64) -> (i64, Option<(String, [i64; 2])>) {
+        let (start, held) = self.by_marks(id, step, from, backs);
+        let due = |key: &String| key.rsplit_once('@').filter(|(medicine, _)| *medicine == id).and_then(|(_, due)| due.parse::<i64>().ok());
+        let Some((key, at)) = self.taken.iter().filter(|(key, _)| due(key).is_some()).max_by_key(|(_, at)| **at) else { return (start, held) };
+        let after = self.not_taken.keys().filter_map(due).chain([*at, start]).max().unwrap_or(start);
+        let told = self.reminded.keys().chain(self.unshown.keys()).filter_map(due).filter(|due| *due > after && *due <= now && self.rang(id, *due)).max();
+        match told {
+            Some(told) if step > 0 && (told - start) % step != 0 && self.moved.get(key) != Some(&[start, start]) && !self.typed(id, step, from, backs) => (told, Some((key.clone(), [start, told]))),
+            _ => (start, held),
+        }
+    }
+
+    /// Where the medicine `id` starts by its marks alone (`led_to`), its last take marked where the interval of now was
     /// not read yet included: a later dose had been reminded there, which that mark left where it was
     /// (`Health::take`), and which the schedule of now does not hold. The last dose reminded since
     /// and not answered stays; none, the doses come no sooner than the interval of now after that take.
-    fn stands(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks) -> (i64, Option<(String, [i64; 2])>) {
+    fn by_marks(&self, id: &str, step: i64, from: i64, backs: &crate::dose_backs::DoseBacks) -> (i64, Option<(String, [i64; 2])>) {
         let (start, held) = self.led_to(id, step, from, backs);
         let mine = |key: &String| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id);
         let last = self.taken.iter().filter(|(key, _)| mine(key)).max_by_key(|(_, at)| **at);
@@ -2148,7 +2173,7 @@ impl HealthState {
             .medicines
             .iter()
             .filter_map(|m| match m.schedule {
-                Schedule::Hours { hours, from } => self.stands(&m.id, i64::from(hours) * 3600, from, backs).1,
+                Schedule::Hours { hours, from } => self.stands(&m.id, i64::from(hours) * 3600, from, backs, at).1,
                 _ => None,
             })
             .collect();
@@ -2180,11 +2205,12 @@ impl HealthState {
     /// changed: the move of the take the new start follows (`Schedule::next_with`) ends there, and
     /// what each marked dose was moved from is the dose itself, never a start counted by the
     /// interval of before; the last take's, where the change would have put the start had it not
-    /// been marked. `changed`: when its interval last changed before (`DoseBacks::changed`).
+    /// been marked. `changed`: when its interval last changed before (`DoseBacks::changed`); `said`:
+    /// when the mark of a dose was made, where its record says (`doses::DoseRecords::marked_at`).
     ///
     /// Returns the dose whose move ended elsewhere, and where: to put back on every device
     /// (`DoseBacks::restore`).
-    pub fn start_set(&mut self, id: &str, (old, new): (i64, i64), (step, new_step): (i64, i64), typed: bool, changed: Option<i64>, now: i64) -> Option<(String, i64)> {
+    pub fn start_set(&mut self, id: &str, (old, new): (i64, i64), (step, new_step): (i64, i64), typed: bool, (changed, said): (Option<i64>, &dyn Fn(&str) -> Option<i64>), now: i64) -> Option<(String, i64)> {
         if typed {
             let was = self.start_moved(id, old).map(|key| (key.to_string(), old));
             let mine: Vec<String> = self.moved.keys().chain(self.taken.keys()).filter(|key| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id)).cloned().collect();
@@ -2194,15 +2220,21 @@ impl HealthState {
         let last = self.last_take(id, old, step).map(|(key, taken, start)| (key.to_string(), taken, start));
         // Where the change would have put the start, had the last take not been marked; and the moves
         // of the takes before it, as they would then be: each goes on from the one before.
-        let unmarked = self.taken.iter().filter(|(key, _)| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id)).max_by_key(|(_, at)| **at).and_then(|(key, _)| {
+        let unmarked = self.taken.iter().filter(|(key, _)| key.rsplit_once('@').is_some_and(|(medicine, _)| medicine == id)).max_by_key(|(_, at)| **at).and_then(|(key, taken)| {
             let [began, after] = *self.moved.get(key).filter(|[before, after]| before != after)?;
             let mut without = self.clone();
             without.taken.remove(key);
             without.moved.remove(key);
             let schedule = Schedule::Hours { hours: u32::try_from(step / HOUR).ok()?, from: began };
-            let start = schedule.next_with(u32::try_from(new_step / HOUR).ok()?, now, &without.rhythm_from(id, began, step, changed))?;
+            // The mark moved the doses: of those that its schedule holds without it, the ones reminded
+            // were due, its own, and those that came before the mark was made. At the others' times none was.
+            let known = without.rhythm_from(id, began, step, changed);
+            let own = key.rsplit_once('@').and_then(|(_, due)| due.parse::<i64>().ok());
+            let past = (0..=(now - began).div_euclid(step)).rev().take(1_000).map(|n| began + n * step).filter(|due| (Some(*due) == own || *due < said(key).unwrap_or(*taken)) && known.fell_due(*due, began, now) && !without.taken.contains_key(&format!("{id}@{due}")));
+            let rhythm = Rhythm { told: true, reminded: known.reminded.iter().copied().chain(past).collect(), ..known.clone() };
+            let start = schedule.next_with(u32::try_from(new_step / HOUR).ok()?, now, &rhythm)?;
             (start < after.max(new) && start != new).then(|| {
-                without.start_set(id, (began, start), (step, new_step), false, changed, now);
+                without.start_set(id, (began, start), (step, new_step), false, (changed, said), now);
                 (key.clone(), start, without.moved)
             })
         });
@@ -2257,7 +2289,8 @@ impl HealthState {
         if let Some(back) = &back {
             all.put_back(key, back, now);
         }
-        let (start, _) = then.stands(id, step, before.filter(|[_, after]| *after == from).map_or(from, |[start, _]| start), &all);
+        // By the marks alone: a dose reminded that it leaves out is said to every device (`open_without`).
+        let (start, _) = then.by_marks(id, step, before.filter(|[_, after]| *after == from).map_or(from, |[start, _]| start), &all);
         let Some(open) = self.open_without(id, due, (from, step), before.map(|[start, _]| start), start, (backs.changed(id), said), now) else {
             *self = then;
             return back;
@@ -3746,15 +3779,15 @@ mod tests {
         let mut state = HealthState::default();
         let mut backs = crate::dose_backs::DoseBacks::default();
         backs.restore(&format!("antibiotic@{start}"), start, after, late + 600);
-        assert!(health.mend_shifts(&state, &backs));
+        assert!(health.mend_shifts(&state, &backs, i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == start), "put back");
-        assert!(!health.mend_shifts(&state, &backs), "once");
+        assert!(!health.mend_shifts(&state, &backs, i64::MAX), "once");
         // Moved again since (the next dose taken late, its move recorded): left where that move put it.
         let mut health = Health { medicines: vec![medicine(after)], ..Health::default() };
         let next = after + 3600 + 8 * 3600;
         state.moved.insert(format!("antibiotic@{after}"), [after, next]);
         state.taken.insert(format!("antibiotic@{after}"), after + 3600);
-        assert!(health.mend_shifts(&state, &backs));
+        assert!(health.mend_shifts(&state, &backs, i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == next), "the later move holds");
         // Kept a week, in a file of its own.
         let backs_path = dir.join(crate::dose_backs::FILE);
@@ -3786,9 +3819,9 @@ mod tests {
         state.moved.insert(format!("corvan@{h08}"), [h20, h16]);
         for start in [h16, h20] {
             let mut health = Health { medicines: vec![medicine(start)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), h16, "from {start}: the 08:00 dose's move holds");
-            assert!(!health.mend_shifts(&state, &backs), "stands still");
+            assert!(!health.mend_shifts(&state, &backs, i64::MAX), "stands still");
         }
         // The 08:00 dose's time corrected to 11:30: its move replaced, the start it had moved to put back first.
         let h1730 = day + 17 * 3600 + 1800;
@@ -3797,7 +3830,7 @@ mod tests {
         backs.restore(&format!("corvan@{h08}"), h20, h16, h10 + 600);
         for start in [h16, h20, h1730] {
             let mut health = Health { medicines: vec![medicine(start)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), h1730, "from {start}: moved from the corrected time");
         }
         // Then taken back: where it was, from either start a device holds.
@@ -3806,7 +3839,7 @@ mod tests {
         backs.restore(&format!("corvan@{h08}"), h20, h1730, h10 + 900);
         for start in [h16, h1730] {
             let mut health = Health { medicines: vec![medicine(start)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), h20, "from {start}: put back");
         }
         // Taken anew: what was to be put back of that dose is passed.
@@ -3834,9 +3867,9 @@ mod tests {
         state.moved.insert(format!("corvan@{h08}"), [h08, h1430]);
         for start in [h08, h1430, h20] {
             let mut health = Health { medicines: vec![medicine(start)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), h20, "from {start}: six hours after the latest take");
-            assert!(!health.mend_shifts(&state, &backs), "stands still");
+            assert!(!health.mend_shifts(&state, &backs, i64::MAX), "stands still");
         }
         // The 14:00 dose taken back: its move put back; the phone's take of 08:30 alone moves it.
         state.taken.remove(&format!("corvan@{h14}"));
@@ -3844,7 +3877,7 @@ mod tests {
         backs.restore(&format!("corvan@{h14}"), h08, h20, h14 + 600);
         for start in [h1430, h20] {
             let mut health = Health { medicines: vec![medicine(start)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), h1430, "from {start}: six hours after the take that holds");
         }
     }
@@ -3862,14 +3895,14 @@ mod tests {
         let mut state = HealthState::default();
         let late = start + 90 * 60;
         state.moved.insert(format!("antibiotic@{start}"), [start, late + 8 * 3600]);
-        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()));
+        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == late + 8 * 3600));
         assert_eq!(health.medicines[0].dose, "1 tablet, with food", "its other changes kept");
-        assert!(!health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()), "mended once");
+        assert!(!health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX), "mended once");
         let next = late + 8 * 3600;
         state.moved.insert(format!("antibiotic@{next}"), [next, next + 3600 + 8 * 3600]);
         health.medicines[0].schedule = Schedule::Hours { hours: 8, from: start };
-        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()));
+        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == next + 3600 + 8 * 3600), "both moves");
     }
 
@@ -3888,7 +3921,7 @@ mod tests {
         state.taken.insert(first, start + 90 * 60);
         state.taken.insert(second, start + 8 * 3600 + 45 * 60);
         let mut health = Health { medicines: vec![medicine.clone()], ..Health::default() };
-        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()));
+        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == start + 8 * 3600 + 45 * 60 + 8 * 3600), "the latest mark's move");
         // Marked in the other order, each move its own take's: the same, whatever the keys' order.
         let (one, two) = (state.taken.keys().next().unwrap().clone(), state.taken.keys().nth(1).unwrap().clone());
@@ -3899,7 +3932,7 @@ mod tests {
         state.moved.insert(one, moved_two);
         state.moved.insert(two, moved_one);
         let mut health = Health { medicines: vec![medicine], ..Health::default() };
-        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default()));
+        assert!(health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX));
         assert!(matches!(health.medicines[0].schedule, Schedule::Hours { from, .. } if from == start + 8 * 3600 + 45 * 60 + 8 * 3600), "the latest mark's move, whatever its key");
     }
 
@@ -3970,20 +4003,20 @@ mod tests {
         state.moved.insert(key.clone(), [before, after]);
         assert_eq!(state.start_moved("demo", after), Some(key.as_str()));
         assert_eq!(state.start_moved("demo", before), None);
-        assert_eq!(state.start_set("demo", (after, new), (8 * 3600, 6 * 3600), false, None, now), Some((key.clone(), after)));
+        assert_eq!(state.start_set("demo", (after, new), (8 * 3600, 6 * 3600), false, (None, &|_| None), now), Some((key.clone(), after)));
         assert_eq!(state.moved[&key], [before, new]);
         let mut backs = crate::dose_backs::DoseBacks::default();
         backs.restore(&key, new, after, now);
         for from in [new, after] {
             let mut health = Health { medicines: vec![medicine(&every(6, from))], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(health.medicines[0].schedule, every(6, new));
         }
         // A first time typed, earlier than where the take moved it: it holds, and the mark taken back leaves it.
         let typed = secs("2026-10-22T08:00[UTC]");
-        state.start_set("demo", (new, typed), (6 * 3600, 6 * 3600), true, None, now);
+        state.start_set("demo", (new, typed), (6 * 3600, 6 * 3600), true, (None, &|_| None), now);
         let mut health = Health { medicines: vec![medicine(&every(6, typed))], ..Health::default() };
-        health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default());
+        health.mend_shifts(&state, &crate::dose_backs::DoseBacks::default(), i64::MAX);
         assert_eq!(health.medicines[0].schedule, every(6, typed));
     }
 
@@ -4003,7 +4036,7 @@ mod tests {
         let changed = secs("2026-10-22T09:00[UTC]");
         let new = medicine(8, old).schedule.next_with(10, changed, &state.rhythm(&medicine(8, old), &backs)).unwrap();
         let mut here = state.clone();
-        here.start_set("demo", (old, new), (8 * 3600, 10 * 3600), false, None, changed);
+        here.start_set("demo", (old, new), (8 * 3600, 10 * 3600), false, (None, &|_| None), changed);
         assert_eq!(here.moved[&key], [due, new]);
         let mut older = state.clone();
         older.paced(&Health { medicines: vec![medicine(10, old)], ..Health::default() }, &backs, old);
@@ -4023,7 +4056,7 @@ mod tests {
         here.moved.clear();
         backs.restore(&key, before, after, taken + 1_500);
         let mut health = Health { medicines: vec![medicine(10, new)], ..Health::default() };
-        assert!(health.mend_shifts(&here, &backs));
+        assert!(health.mend_shifts(&here, &backs, i64::MAX));
         let next: Vec<i64> = health.doses(&at("2026-10-22T00:00[UTC]"), &at("2026-10-23T00:00[UTC]")).iter().map(|d| d.at.timestamp().as_second()).collect();
         assert_eq!(next, [due, due + 10 * 3600]);
         assert!(health.taken_at(&key, taken).is_some(), "taken again, it moves the next one again");
@@ -4047,23 +4080,23 @@ mod tests {
             backs.interval_changed("demo", old * 3600, changed);
             for start in [due, end, taken + new * 3600] {
                 let mut health = Health { medicines: vec![medicine(new as u32, start)], ..Health::default() };
-                health.mend_shifts(&state, &backs);
+                health.mend_shifts(&state, &backs, i64::MAX);
                 assert_eq!(from_of(&health), taken + new * 3600, "{old} to {new}, from {start}");
-                assert!(!health.mend_shifts(&state, &backs), "stands still");
+                assert!(!health.mend_shifts(&state, &backs, i64::MAX), "stands still");
                 // Written in the record: an older Sioul, which knows no change of interval, follows it.
                 let mut kept = state.clone();
                 assert_eq!(kept.paced(&health, &backs, due), [(key.clone(), end, taken + new * 3600, due)]);
                 let mut older = Health { medicines: vec![medicine(new as u32, due)], ..Health::default() };
-                older.mend_shifts(&kept, &crate::dose_backs::DoseBacks::default());
+                older.mend_shifts(&kept, &crate::dose_backs::DoseBacks::default(), i64::MAX);
                 assert_eq!(from_of(&older), taken + new * 3600);
             }
             // The device that has not read the change yet keeps its own.
             let mut there = Health { medicines: vec![medicine(old as u32, end)], ..Health::default() };
-            assert!(!there.mend_shifts(&state, &backs));
+            assert!(!there.mend_shifts(&state, &backs, i64::MAX));
             // A later first time typed since stays.
             let typed = taken + 20 * 3600;
             let mut health = Health { medicines: vec![medicine(new as u32, typed)], ..Health::default() };
-            health.mend_shifts(&state, &backs);
+            health.mend_shifts(&state, &backs, i64::MAX);
             assert_eq!(from_of(&health), typed);
         }
         // The next dose taken meanwhile, at its very time: the one after it never comes sooner than the interval.
@@ -4074,7 +4107,7 @@ mod tests {
         let mut backs = crate::dose_backs::DoseBacks::default();
         backs.interval_changed("demo", 12 * 3600, changed);
         let mut health = Health { medicines: vec![medicine(6, due)], ..Health::default() };
-        health.mend_shifts(&state, &backs);
+        health.mend_shifts(&state, &backs, i64::MAX);
         assert_eq!(from_of(&health), due + 12 * 3600);
         // A move over before the change is as it was made.
         backs = crate::dose_backs::DoseBacks::default();

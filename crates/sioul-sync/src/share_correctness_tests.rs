@@ -352,7 +352,7 @@ fn a_late_dose_s_move_survives_an_edit_of_the_medicine_elsewhere() {
     // The window's minute on each device, then the sharing.
     let mend = |c: &Computer| {
         let state = HealthState::read(&c.path("state/health-state.toml")).unwrap();
-        Health::change(&c.path("data/health.toml"), |h| Ok(h.mend_shifts(&state, &sioul_core::dose_backs::DoseBacks::default()))).unwrap()
+        Health::change(&c.path("data/health.toml"), |h| Ok(h.mend_shifts(&state, &sioul_core::dose_backs::DoseBacks::default(), i64::MAX))).unwrap()
     };
     for (n, c) in [&desk, &phone, &desk, &phone].into_iter().enumerate() {
         mend(c);

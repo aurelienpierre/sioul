@@ -24,6 +24,8 @@ struct Device {
     fell: std::collections::BTreeSet<i64>,
     /// When each mark was made, as the doses' records keep it.
     said: BTreeMap<String, i64>,
+    /// Its clock, as last looked at.
+    now: i64,
 }
 
 fn secs(text: &str) -> i64 {
@@ -112,7 +114,7 @@ impl Device {
         if self.older {
             set_start(&mut health, earlier(self));
         } else {
-            health.mend_shifts(&self.state, &self.backs);
+            health.mend_shifts(&self.state, &self.backs, self.now);
         }
         health
     }
@@ -123,6 +125,7 @@ impl Device {
 
     /// The window's `pace`.
     fn pace(&mut self, now: i64) {
+        self.now = now;
         if self.older {
             return;
         }
@@ -146,6 +149,7 @@ impl Device {
 
     /// The time from `then` to `now`, nothing done: the doses due since, reminded when Sioul runs.
     fn passes(&mut self, then: i64, now: i64, runs: bool) {
+        self.now = now;
         let due = self.open(then, now);
         // One whose half hour was not over when the interval changed is due by the new one.
         self.fell.extend(self.open(then - REMIND_LATE - 1, now).iter().filter(|at| **at < now && **at > then || now > **at + REMIND_LATE));
@@ -261,7 +265,7 @@ impl Device {
         if (old, step) == (new, new_step) {
             return;
         }
-        let ended = self.state.start_set("demo", (old, new), (step, new_step), typed.is_some(), self.backs.changed("demo"), now);
+        let ended = self.state.start_set("demo", (old, new), (step, new_step), typed.is_some(), (self.backs.changed("demo"), &|key| self.said.get(key).copied()), now);
         if old != new || typed.is_some() {
             self.backs.start_set("demo", new);
         }
@@ -303,8 +307,8 @@ fn earlier(device: &Device) -> i64 {
 
 /// The start stays where it is however many times the minute comes round.
 fn stands_still(device: &Device, now: i64, what: &str) -> i64 {
-    let start = device.start();
-    let mut ticked = device.clone();
+    let mut ticked = Device { now, ..device.clone() };
+    let start = ticked.start();
     for minute in 1..=5 {
         ticked.tick(now + minute * MINUTE);
         assert_eq!(ticked.start(), start, "{what}: after {minute} minutes\n{:?}\n{:?}\n{:?}", device.health.medicines[0].schedule, device.state, device.backs);
@@ -535,7 +539,7 @@ fn a_first_time_typed_on_an_earlier_sioul_stands() {
         older.save(24, Some(typed), due + HOUR);
         assert_eq!(older.start(), typed);
         let mut here = Device { older: false, ..older.clone() };
-        assert!(!here.health.mend_shifts(&here.state, &here.backs));
+        assert!(!here.health.mend_shifts(&here.state, &here.backs, i64::MAX));
         let before = here.entries();
         here.tick(due + 2 * HOUR);
         assert_eq!(here.entries(), before, "nothing to write");
@@ -791,11 +795,147 @@ fn a_first_time_typed_before_an_update_stands() {
     other.state.taken = BTreeMap::from([(second, two)]);
     other.backs.restore(&format!("demo@{}", day - 24 * HOUR), day - 24 * HOUR, day, typed - 3 * HOUR);
     for device in [device, other] {
-        assert!(!device.health.clone().mend_shifts(&device.state, &device.backs));
+        assert!(!device.health.clone().mend_shifts(&device.state, &device.backs, i64::MAX));
         assert_eq!(device.start(), typed);
         let mut ticked = device.clone();
         ticked.tick(two + 2 * HOUR);
         assert_eq!(ticked.entries(), device.entries());
+    }
+}
+
+/// Two devices that did not read each other for longer than the interval, which nobody changed: the
+/// dose each reminded may have been taken, and the next one comes no sooner than the interval after
+/// the later of the two.
+#[test]
+fn two_devices_read_late_keep_the_interval_after_the_last_dose_reminded() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let (one, now) = (format!("demo@{day}"), day + 17 * HOUR);
+    let mut first = Device::new(8, day);
+    first.passes(day - 1, day + 5 * HOUR, true);
+    let mut second = first.clone();
+    first.take(&one, day + 5 * HOUR, day + 5 * HOUR);
+    first.passes(day + 5 * HOUR, now, true);
+    second.passes(day + 5 * HOUR, day + 14 * HOUR, true);
+    second.take(&format!("demo@{}", day + 8 * HOUR), day + 8 * HOUR, day + 14 * HOUR);
+    second.passes(day + 14 * HOUR, now, true);
+    let rang = |device: &Device, hour: i64| device.state.reminded.contains_key(&format!("demo@{}", day + hour * HOUR));
+    assert!(rang(&first, 13) && rang(&second, 16) && !rang(&second, 13));
+    first.written(1);
+    second.written(2);
+    for (mut here, other) in [(first.clone(), second.clone()), (second, first)] {
+        here.reads(&other);
+        here.tick(now);
+        assert!(here.holds(day + 16 * HOUR), "reminded, and maybe taken: it stays");
+        assert_eq!(here.next(now), day + 24 * HOUR);
+        stands_still(&here, now, "both read");
+    }
+}
+
+/// A shorter interval lost to the medicine as an older writing of it has it: the next dose comes the
+/// interval of now after the last dose reminded, not a day after a take long followed by others.
+#[test]
+fn a_shorter_interval_lost_keeps_the_last_dose_reminded() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let (taken, now) = (day + HOUR + 39 * MINUTE, day + 27 * HOUR);
+    let mut first = Device::new(24, day);
+    first.written(1);
+    let mut second = first.clone();
+    second.passes(day - 1, taken, true);
+    second.take(&format!("demo@{day}"), taken, taken);
+    second.passes(taken, taken + 6 * HOUR, true);
+    second.save(8, None, taken + 6 * HOUR);
+    second.passes(taken + 6 * HOUR, day + 26 * HOUR, true);
+    let [one, two, three] = [8, 16, 24].map(|hours| taken + hours * HOUR);
+    assert!([one, two, three].iter().all(|due| second.state.reminded.contains_key(&format!("demo@{due}"))));
+    second.take(&format!("demo@{two}"), two, day + 26 * HOUR);
+    second.passes(day + 26 * HOUR, now, true);
+    second.written(2);
+    // The medicine written anew here for its note: its schedule of before wins everywhere.
+    first.known.get_mut("medicine").unwrap().1 = 3;
+    for (mut here, other) in [(first.clone(), second.clone()), (second, first)] {
+        here.reads(&other);
+        here.tick(now);
+        assert!(here.holds(three), "reminded, and maybe taken: it stays");
+        assert_eq!(here.next(now), three + 24 * HOUR);
+        stands_still(&here, now, "both read");
+    }
+}
+
+/// A clock far ahead reminded a dose of a time still to come here, by another schedule: no dose is
+/// held back until then.
+#[test]
+fn a_dose_reminded_by_a_clock_ahead_moves_nothing() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let mut here = Device::new(8, day);
+    here.passes(day - 1, day + HOUR, true);
+    here.take(&format!("demo@{day}"), day + HOUR, day + HOUR);
+    here.state.reminded.insert(format!("demo@{}", day + 72 * HOUR), day + 72 * HOUR);
+    here.tick(day + 2 * HOUR);
+    assert_eq!(here.next(day + 2 * HOUR), day + 9 * HOUR);
+}
+
+/// Marks of two doses taken back, one here and one on an earlier Sioul, whose words lead to each
+/// other: the start stands still on both, at each minute.
+#[test]
+fn marks_of_two_doses_taken_back_on_two_versions_stand_still() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let [one, two] = [0, 12].map(|hours| format!("demo@{}", day + hours * HOUR));
+    let mut here = Device::new(12, day);
+    here.passes(day - 1, day + 3 * HOUR, true);
+    here.take(&one, day, day + 3 * HOUR);
+    here.passes(day + 3 * HOUR, day + 17 * HOUR, true);
+    here.take(&two, day + 12 * HOUR - 20 * MINUTE, day + 17 * HOUR);
+    here.take(&one, day + 25 * MINUTE, day + 18 * HOUR);
+    here.take_back(&two, day + 21 * HOUR);
+    here.written(1);
+    let mut older = Device { older: true, known: BTreeMap::new(), ..here.clone() };
+    older.reads(&here);
+    older.take(&one, day + 21 * HOUR + 12 * MINUTE, day + 21 * HOUR + 12 * MINUTE);
+    older.written(2);
+    here.reads(&older);
+    let now = day + 22 * HOUR;
+    here.take_back(&one, now);
+    here.written(3);
+    older.reads(&here);
+    for minute in 1..=5 {
+        here.tick(now + minute * MINUTE);
+        here.written(3 + minute as u64);
+        older.reads(&here);
+        older.health = older.view();
+        assert!(here.holds(day + 12 * HOUR));
+        assert_eq!((here.start(), older.start()), (day, day), "after {minute} minutes\n{:?}", here.backs);
+    }
+}
+
+/// Marks taken back after a longer interval: the doses go on from the last one reminded, never from
+/// a time at which none was, which the marks had moved.
+#[test]
+fn marks_taken_back_after_a_longer_interval_open_the_dose_reminded() {
+    let day = secs("2026-10-22T00:00[UTC]");
+    let [one, two] = [0, 4].map(|hours| format!("demo@{}", day + hours * HOUR));
+    // One dose, marked late.
+    let mut here = Device::new(4, day);
+    here.passes(day - 1, day + 2 * HOUR + 59 * MINUTE, true);
+    here.take(&one, day + 2 * HOUR + 59 * MINUTE, day + 2 * HOUR + 59 * MINUTE);
+    here.passes(day + 2 * HOUR + 59 * MINUTE, day + 4 * HOUR + 31 * MINUTE, true);
+    here.save(12, None, day + 4 * HOUR + 31 * MINUTE);
+    here.take_back(&one, day + 6 * HOUR + 49 * MINUTE);
+    assert_eq!(here.start(), day);
+    assert_eq!(here.next(day + 6 * HOUR + 49 * MINUTE), day + 12 * HOUR);
+    stands_still(&here, day + 6 * HOUR + 49 * MINUTE, "one mark");
+    // Two, both reminded, in either order.
+    for keys in [[&one, &two], [&two, &one]] {
+        let mut here = Device::new(4, day);
+        here.passes(day - 1, day + 5 * HOUR, true);
+        here.take(&one, day, day + 5 * HOUR);
+        here.take(&two, day + 5 * HOUR, day + 5 * HOUR);
+        here.passes(day + 5 * HOUR, day + 8 * HOUR + 40 * MINUTE, true);
+        here.save(24, None, day + 8 * HOUR + 40 * MINUTE);
+        let now = day + 8 * HOUR + 50 * MINUTE;
+        keys.iter().for_each(|key| here.take_back(key, now));
+        assert!(here.state.reminded.len() == 2 && here.holds(day + 4 * HOUR), "{:?}", here.health.medicines[0].schedule);
+        assert_eq!(here.next(now), day + 28 * HOUR);
+        stands_still(&here, now, "two marks");
     }
 }
 
@@ -996,8 +1136,8 @@ fn changed(before: &Device, after: &Device, now: i64, what: &str) {
 
 /// What holds on one device at any moment.
 fn held(device: &Device, now: i64, typing: bool, what: &str) {
-    let start = device.start();
-    let mut ticked = device.clone();
+    let mut ticked = Device { now, ..device.clone() };
+    let start = ticked.start();
     for _ in 0..3 {
         ticked.tick(now);
         assert_eq!(ticked.start(), start, "{what}\nmoved by a tick\n{:?}\n{:?}\n{:?}", device.health.medicines[0].schedule, device.state, device.backs);
@@ -1023,13 +1163,14 @@ fn together(devices: &mut [Device; 2], now: i64, stamp: &mut u64, typing: bool, 
         let (one, two) = (devices[0].clone(), devices[1].clone());
         devices[0].reads(&two);
         devices[1].reads(&one);
+        devices.iter_mut().for_each(|device| device.now = now + round * MINUTE);
         assert_eq!(devices[0].entries(), devices[1].entries(), "{what}: round {round}");
         // An earlier Sioul follows once it has read what this version writes at its minutes.
         if round > 1 || !devices[1].older {
             assert_eq!(devices[0].start(), devices[1].start(), "{what}: round {round}\n{:?}\n{:?}\n{:?}", devices[0].health.medicines[0].schedule, devices[0].state, devices[0].backs);
         }
         for device in devices.iter_mut() {
-            held(device, now, typing, &format!("{what}, round {round}"));
+            held(device, now + round * MINUTE, typing, &format!("{what}, round {round}"));
             *stamp += 1;
             device.tick(now + round * MINUTE);
             device.written(*stamp);
@@ -1222,6 +1363,7 @@ fn told_sequence(seed: u64) {
         let (read, changes, at_change) = (here.device.clone(), here.changes, here.at_change.clone());
         for other in devices.iter_mut().enumerate().filter(|(n, _)| *n != who).map(|(_, other)| other) {
             other.device.reads(&read);
+            other.device.now = now;
             (other.changes, other.at_change) = (changes, at_change.clone());
             other.twins.clear();
             assert_eq!(other.device.start(), start, "{what}\non the other device");

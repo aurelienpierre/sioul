@@ -139,7 +139,7 @@ fn load_plain() -> Option<(Health, bool)> {
             let mut copy = last_read(&path)?;
             copy.medicines.retain(|m| !health.removed.contains_key(&m.id));
             if let Ok(state) = HealthState::read(&HealthState::default_path()) {
-                copy.mend_shifts(&state, &backs());
+                copy.mend_shifts(&state, &backs(), Timestamp::now().as_second());
             }
             Some((copy, true))
         }
@@ -157,7 +157,7 @@ fn load_plain() -> Option<(Health, bool)> {
             // phone's background step, its alarm's decision), and the tick
             // writes it (the check of 1b6795e, H4).
             if let Ok(state) = HealthState::read(&HealthState::default_path()) {
-                health.mend_shifts(&state, &backs());
+                health.mend_shifts(&state, &backs(), Timestamp::now().as_second());
             }
             Some((health, false))
         }
@@ -170,7 +170,7 @@ fn load_plain() -> Option<(Health, bool)> {
             // 36002ea's check, must-fix 2). One structural rule: the record
             // holds every move; each device, its file read or not, follows it.
             if let Ok(state) = HealthState::read(&HealthState::default_path()) {
-                copy.mend_shifts(&state, &backs());
+                copy.mend_shifts(&state, &backs(), Timestamp::now().as_second());
             }
             Some((copy, true))
         }
@@ -2243,8 +2243,9 @@ fn extras_changed(mut said: serde_json::Value) -> serde_json::Value {
 /// its first time not typed: said to every device, for a dose marked there before the change was
 /// read (`DoseBacks::interval_changed`).
 fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step: (i64, i64), typed: bool, now: i64) {
-    let changed = backs().changed(id);
-    let ended = record().start_set(id, (old, new), step, typed, changed, now);
+    let (changed, records) = (backs().changed(id), records());
+    let marked_at = |key: &str| records.marked_at(key);
+    let ended = record().start_set(id, (old, new), step, typed, (changed, &marked_at), now);
     let said = sioul_core::dose_backs::DoseBacks::update(&sioul_core::dose_backs::DoseBacks::default_path(), now, |all| {
         if old != new || typed {
             all.start_set(id, new);
@@ -2260,7 +2261,7 @@ fn start_set(hours: &crate::hours::Hours, id: &str, (old, new): (i64, i64), step
         eprintln!("sioul: a medicine's new start is not said to the other devices: {e:?}");
     }
     change(hours, |state| {
-        state.start_set(id, (old, new), step, typed, changed, now);
+        state.start_set(id, (old, new), step, typed, (changed, &marked_at), now);
     });
 }
 
@@ -2289,7 +2290,7 @@ pub(crate) fn save_medicine(hours: &crate::hours::Hours, id: &str, edit: &str) -
         change_health(hours, |health| {
             // Mended only from a record that reads, as `load_known` mends: the start the form showed.
             if let Some(read) = &read {
-                health.mend_shifts(read, &backs);
+                health.mend_shifts(read, &backs, now.timestamp().as_second());
             }
             let starts = |health: &Health, id: &str| health.medicines.iter().find(|m| m.id == id).and_then(|m| if let Schedule::Hours { hours, from } = m.schedule { Some((from, i64::from(hours) * 3600)) } else { None });
             before = health.medicines.iter().find(|m| m.id == id).cloned();
@@ -3318,23 +3319,23 @@ pub(crate) fn reminded_passed() -> Vec<(String, i64)> {
         .collect()
 }
 
-/// The doses of the last day marked taken or not taken, each with when it
+/// The doses of the last two days, as long as one may be reminded again,
+/// marked taken or not taken (`dose_repeats::answered_lately`), each with when it
 /// was last reminded (0 never): their reminders, if shown on a phone, are
 /// taken away (`alarms::schedule`), again when reminded anew since.
 pub(crate) fn marked_lately() -> Vec<(String, i64)> {
     let Ok(state) = HealthState::read(&HealthState::default_path()) else { return Vec::new() };
-    let since = Timestamp::now().as_second() - 26 * 3600;
-    state.taken.keys().chain(state.not_taken.keys()).filter(|key| due_of(key).is_some_and(|due| due >= since)).map(|key| (key.clone(), state.reminded.get(key).copied().unwrap_or(0))).collect()
+    sioul_core::dose_repeats::answered_lately(&state, Timestamp::now().as_second())
 }
 
-/// The doses reminded in the last day (here or elsewhere, `HealthState::reminded`)
+/// The doses reminded in the last two days (here or elsewhere, `dose_repeats::reminded_lately`)
 /// that the schedule no longer holds, as it reads now, mended from the
 /// record (`load_known`): moved away by a correction, a late Taken or a
 /// change of their medicine on another device, or their medicine taken out
 /// or paused; each with when it was reminded. Their reminders, if shown on a
 /// phone, are taken away (`alarms::schedule`), as an alarm of theirs finds
 /// them (`alarm_decide`), and noted so (`note_taken_away`), so that they come
-/// back with their dose. Only doses due within the day the schedule is read
+/// back with their dose. Only doses due within the two days the schedule is read
 /// over: one reminded late, its time before that, is never taken for gone
 /// (the A4 check, #4); one taken away already is not listed again. None
 /// when nothing reads here: what Android shows stays, as its alarms do.
@@ -3343,24 +3344,16 @@ pub(crate) fn reminded_gone() -> Option<Vec<(String, i64)>> {
     let state = HealthState::read(&HealthState::default_path()).ok()?;
     let now = crate::alarms::now_here();
     let stamp = now.timestamp().as_second();
-    let start = now.checked_sub(Span::new().hours(26)).unwrap_or_else(|_| now.clone());
+    let start = now.checked_sub(Span::new().seconds(sioul_core::dose_repeats::AROUND)).unwrap_or_else(|_| now.clone());
     let end = now.checked_add(Span::new().hours(ALARMS_AHEAD_HOURS)).unwrap_or_else(|_| now.clone());
     let held: std::collections::BTreeSet<String> = health.doses(&start, &end).into_iter().map(|d| d.key).collect();
-    let from = start.timestamp().as_second();
     // Keyed in the zone before its change, and reminded then: gone with the zone, its reminder left as it is (M3).
     let zoned = keyed_before_zone(&health, &start, &end);
-    Some(
-        state
-            .reminded
-            .iter()
-            .filter(|(key, at)| stamp - **at < 26 * 3600 && due_of(key).is_some_and(|due| due >= from) && !held.contains(*key) && !state.taken.contains_key(*key) && !state.not_taken.contains_key(*key) && state.taken_away.get(*key) != Some(at) && !gone_with_zone(&zoned, key, **at))
-            .map(|(key, at)| (key.clone(), *at))
-            .collect(),
-    )
+    Some(sioul_core::dose_repeats::reminded_lately(&state, stamp).into_iter().filter(|(key, at)| !held.contains(key) && !gone_with_zone(&zoned, key, *at)).collect())
 }
 
 /// The doses as the schedule keyed them in each zone in force before the
-/// one in force now, within the last day (`alarms::ZoneSaid::earlier`), over
+/// one in force now, within the last two days (`alarms::ZoneSaid::earlier`), over
 /// `start..end`, each with when that zone ended, and that zone; none when no change of zone
 /// is known. A set time is a time of the day in the zone in force: its key
 /// changes with the zone.
@@ -5137,7 +5130,7 @@ fn put_back(hours: &crate::hours::Hours, key: &str, back: &sioul_core::health::B
     let (read, backs) = (HealthState::read(&HealthState::default_path()).ok(), backs());
     let _ = change_health(hours, |health| {
         let back = health.put_back(key, back);
-        Ok(read.as_ref().is_some_and(|read| health.mend_shifts(read, &backs)) || back)
+        Ok(read.as_ref().is_some_and(|read| health.mend_shifts(read, &backs, now)) || back)
     });
 }
 
@@ -5173,7 +5166,7 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
             let _ = change_health(hours, |health| {
                 // Mended only from a record that reads, as `load_known` mends (the A4 check, #11).
                 if let Some(read) = &read {
-                    health.mend_shifts(read, &backs);
+                    health.mend_shifts(read, &backs, now);
                 }
                 Ok(health.moved_on(key, after, at + step))
             });
@@ -5376,7 +5369,7 @@ fn moved_by(hours: &crate::hours::Hours, key: &str, at: i64) -> Result<Option<(i
     let (read, backs, now) = (HealthState::read(&HealthState::default_path()).ok(), backs(), Timestamp::now().as_second());
     match change_health(hours, |health| {
         if let Some(read) = &read {
-            health.mend_shifts(read, &backs);
+            health.mend_shifts(read, &backs, now);
         }
         Ok(health.take(key, at, read.as_ref().unwrap_or(&HealthState::default()), now))
     }) {
@@ -7667,11 +7660,11 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     // and sent (review of 5 October 2026, F23).
     // Its write refused (the file does not read here): the mended copy kept all the same (review of 36002ea's check, must-fix 2).
     // The file's own words mended and written, once (`load_known` mends in memory everywhere).
-    let backs = backs();
+    let (backs, at) = (backs(), Timestamp::now().as_second());
     if let Ok(mut own) = Health::read(&Health::default_path())
-        && own.mend_shifts(&state, &backs)
+        && own.mend_shifts(&state, &backs, at)
     {
-        let _ = change_health(&shared.hours, |h| Ok(h.mend_shifts(&state, &backs)));
+        let _ = change_health(&shared.hours, |h| Ok(h.mend_shifts(&state, &backs, at)));
     }
     let knowledge = know();
     let now = Zoned::now();
@@ -8922,6 +8915,23 @@ mod tests {
         })
         .unwrap();
         assert_eq!(reminded_gone(), Some(Vec::new()));
+        // Every two days, reminded again more than a day after its time, then marked, or moved away, elsewhere.
+        let old = stamp - 28 * 3600;
+        let long = format!("corvan@{old}");
+        let every = |from: i64| file(from).replace("hours = 6", "hours = 48");
+        std::fs::write(&health_path, every(old)).unwrap();
+        HealthState::update(&state_path, stamp, |state| {
+            state.reminded.insert(long.clone(), old);
+        })
+        .unwrap();
+        assert!(reminded_gone().unwrap().is_empty() && !marked_lately().iter().any(|(key, _)| *key == long), "still open");
+        std::fs::write(&health_path, every(old + 3600)).unwrap();
+        assert_eq!(reminded_gone(), Some(vec![(long.clone(), old)]));
+        HealthState::update(&state_path, stamp, |state| {
+            state.taken.insert(long.clone(), stamp);
+        })
+        .unwrap();
+        assert!(reminded_gone().unwrap().is_empty() && marked_lately().contains(&(long.clone(), old)));
         // Nothing reads: nothing taken away.
         std::fs::write(&health_path, "not toml [").unwrap();
         let _ = std::fs::remove_file(last_read_path(&health_path));
@@ -8990,7 +9000,7 @@ mod tests {
         assert!(load().medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: after }), "this device's last read follows the record");
         // Another device's file, as this one last read it: the move not made there yet.
         let mut reading = last_read(&health_path).unwrap();
-        assert!(reading.mend_shifts(&state, &backs()) && reading.medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: after }), "a device whose file reads makes it");
+        assert!(reading.mend_shifts(&state, &backs(), Timestamp::now().as_second()) && reading.medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: after }), "a device whose file reads makes it");
         assert_eq!(std::fs::read_to_string(&health_path).unwrap(), broken, "never written over");
         assert_eq!(std::fs::read_to_string(health_path.with_extension("toml.unreadable")).unwrap(), broken, "copied aside as it is");
         // Taken back here: its move kept in the record as taken back, put back
@@ -9000,7 +9010,7 @@ mod tests {
         assert!(!state.taken.contains_key(&key) && !state.moved.contains_key(&key), "{state:?}");
         assert!(backs().back.values().any(|b| [b[0], b[1]] == [before, after]), "kept as taken back, in its own file: {:?}", backs());
         assert!(load().medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: before }), "put back here too");
-        assert!(reading.mend_shifts(&state, &backs()) && reading.medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: before }), "and where the file reads");
+        assert!(reading.mend_shifts(&state, &backs(), Timestamp::now().as_second()) && reading.medicines.iter().any(|m| m.schedule == Schedule::Hours { hours: 6, from: before }), "and where the file reads");
         assert_eq!(set_setting(&crate::hours::Hours::default(), "movement.minutes", "5"), tr().text("health-not-written", None), "every writer refuses, saying why");
         assert_eq!(std::fs::read_to_string(&health_path).unwrap(), broken);
     }

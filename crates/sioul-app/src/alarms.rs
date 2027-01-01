@@ -105,8 +105,8 @@ pub(crate) struct EarlierZone {
     pub until: i64,
 }
 
-/// How long an earlier zone is kept: the day the doses' reminders are judged over (`health::reminded_gone`).
-const EARLIER_KEPT: i64 = 26 * 3600;
+/// How long an earlier zone is kept: as far back as the doses' reminders are judged (`health::reminded_gone`).
+const EARLIER_KEPT: i64 = sioul_core::dose_repeats::AROUND;
 
 /// The zone's file, beside the doses' record.
 fn zone_path() -> std::path::PathBuf {
@@ -139,7 +139,7 @@ fn write_zone(path: &std::path::Path, said: &ZoneSaid) {
 
 /// Android says its zone, at a change of zone or of the clock, at an update
 /// and at the first unlock: kept, the one it replaces kept among the earlier
-/// with when it ended, those older than a day forgotten (none kept yet: the
+/// with when it ended, those older than two days forgotten (none kept yet: the
 /// one this process reads, `system`, which may be the new one already: hence
 /// `seed_zone`); written whole, under the file's lock, its bytes on the disk
 /// before its name (the A6 check, L3: TIME_SET and TIMEZONE_CHANGED together
@@ -556,9 +556,9 @@ mod tests {
     /// The A5 check, L2 and M3, and the A6 check, L3 and L4: the zone Android
     /// says is kept in one file, under its lock, which the other process reads
     /// as it is (its own cache of the system's zone never in the way), with
-    /// the zones it replaced within the last day and when each ended (a stop
+    /// the zones it replaced within the last two days and when each ended (a stop
     /// at Dubai between Paris and Tokyo); the same zone said again (the clock
-    /// set) changes nothing but when it was said; a day on, the earlier are
+    /// set) changes nothing but when it was said; two days on, the earlier are
     /// forgotten.
     #[test]
     fn the_zone_is_kept_for_both_processes_with_when_it_changed() {
@@ -578,8 +578,9 @@ mod tests {
         // The clock set: the zone said again, no change.
         let set = note_zone(&path, "Asia/Tokyo", 4_000);
         assert_eq!((set.earlier, set.said), (earlier, 4_000));
-        // A day on, the zones before forgotten.
-        assert!(note_zone(&path, "Asia/Tokyo", 3_000 + 26 * 3600).earlier.is_empty());
+        // Kept as long as a dose may be reminded again; then the zones before forgotten.
+        assert_eq!(note_zone(&path, "Asia/Tokyo", 2_999 + super::EARLIER_KEPT).earlier.len(), 1);
+        assert!(note_zone(&path, "Asia/Tokyo", 3_000 + super::EARLIER_KEPT).earlier.is_empty());
         let _ = std::fs::remove_file(&path);
     }
 

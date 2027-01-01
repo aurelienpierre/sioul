@@ -92,18 +92,28 @@ impl DoseBacks {
         }
     }
 
-    /// Two words of one dose that lead to each other, as two devices leave them that each took the
-    /// same mark back before they read each other: the later alone is kept, which is where the start
-    /// stands (`HealthState::stands`); an older Sioul would go to and fro. Returns whether one went.
+    /// Two words of one medicine that lead to each other, as two devices leave them that each took
+    /// a mark back before they read each other: the later alone leads, which is where the start
+    /// stands (`HealthState::stands`); an older Sioul would go to and fro. The earlier, and what was
+    /// said before the later and leads away from there, is said as a move that moves nothing, from
+    /// where it ended to itself, which an older Sioul passes over: its mark stays taken back.
+    /// Returns whether one changed.
     pub fn settle(&mut self) -> bool {
+        let words: Vec<(&str, [i64; 3])> = self.back.iter().filter(|(_, [before, after, _])| before != after).filter_map(|(name, word)| Some((name.rsplit_once('~')?.0.rsplit_once('@')?.0, *word))).collect();
         let passed: Vec<String> = self
             .back
             .iter()
-            .filter(|(name, [before, after, at])| before != after && name.rsplit_once('~').and_then(|(key, _)| self.back.get(&format!("{key}~{before}"))).is_some_and(|[to, from, later]| (to, from) == (after, before) && (later, to) > (at, before)))
+            .filter(|(name, [before, after, at])| {
+                let medicine = name.rsplit_once('~').and_then(|(key, _)| key.rsplit_once('@')).map(|(medicine, _)| medicine);
+                // The later word of two that lead to each other ends where this one leads away from.
+                before != after && words.iter().any(|(id, [to, from, later])| Some(*id) == medicine && to == after && (later, to) > (at, before) && words.iter().any(|(other, [back, start, then])| other == id && (back, start) == (from, to) && (later, to) > (then, back)))
+            })
             .map(|(name, _)| name.clone())
             .collect();
         for name in &passed {
-            self.back.remove(name);
+            if let Some([before, after, _]) = self.back.get_mut(name) {
+                *before = *after;
+            }
         }
         !passed.is_empty()
     }

@@ -364,17 +364,47 @@ fn a_dose_that_waits_for_its_interval_is_reminded_when_it_may_be_taken() {
             }
         }
     }
-    // On time, or a few seconds after its reminder: never reminded again stays so.
+    // On time, or less than half an hour after its reminder: never reminded again stays so.
     let mut lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
     lumiel.schedule = crate::health::Schedule::Hours { hours: 8, from: DUE - 8 * 3600 };
     let mut extras = Extras::default();
     extras.apply(&lumiel, &Edit { repeat: Some(Some(0)), ..Edit::default() }, &[]).unwrap();
     let health = Health { medicines: vec![lumiel], extras: crate::dosemeals::Beside(extras), ..Health::default() };
-    for seconds in [0, 30] {
+    for (seconds, again) in [(0, false), (30, false), (5 * MIN, false), (30 * MIN - 1, false), (30 * MIN, true)] {
         let mut state = HealthState::default();
         state.reminded.insert(format!("lumiel@{DUE}"), DUE);
         state.taken.insert(format!("lumiel@{}", DUE - 8 * 3600), DUE - 8 * 3600 + seconds);
-        let now = jiff::Timestamp::from_second(DUE + 20 * MIN).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
-        assert_eq!(of_key(&format!("lumiel@{DUE}"), &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap().decision, Decision::Over(Stop::Off));
+        for minutes in [20, 35] {
+            let now = jiff::Timestamp::from_second(DUE + minutes * MIN).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let said = match (again, minutes) {
+                (false, _) => Decision::Over(Stop::Off),
+                (true, 20) => Decision::Wait(DUE + 30 * MIN),
+                _ => Decision::Repeat,
+            };
+            assert_eq!(of_key(&format!("lumiel@{DUE}"), &health, &state, &DoseRecords::default(), None, &Repeats::default(), &now).unwrap().decision, said, "{seconds} s, {minutes} min later");
+        }
+    }
+}
+
+/// A dose reminded again more than a day after its time, then marked, or gone, elsewhere: its notice
+/// is among those a phone takes away, as long as a dose may be reminded again.
+#[test]
+fn a_dose_more_than_a_day_old_still_has_its_notice_taken_away() {
+    let (key, older, now) = (format!("lumiel@{DUE}"), format!("lumiel@{}", DUE - 24 * 3600), DUE + 28 * 3600);
+    let mut state = HealthState::default();
+    state.reminded.insert(older.clone(), DUE - 24 * 3600);
+    state.reminded.insert(key.clone(), DUE);
+    assert_eq!(reminded_lately(&state, now), [(key.clone(), DUE)], "the one before is past being reminded");
+    assert!(answered_lately(&state, now).is_empty());
+    // Its reminder taken away already: once.
+    state.taken_away.insert(key.clone(), DUE);
+    assert!(reminded_lately(&state, now).is_empty());
+    state.taken_away.clear();
+    for taken in [true, false] {
+        let mut state = state.clone();
+        let marks = if taken { &mut state.taken } else { &mut state.not_taken };
+        marks.extend([(key.clone(), now), (older.clone(), DUE)]);
+        assert_eq!(answered_lately(&state, now), [(key.clone(), DUE)]);
+        assert!(reminded_lately(&state, now).is_empty());
     }
 }
