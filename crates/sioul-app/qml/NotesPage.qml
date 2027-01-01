@@ -283,6 +283,9 @@ Item {
             return false
         }
         page.stuckFor = null
+        // Opened now: not once more at the next reading.
+        if (path === page.pending)
+            page.pending = ""
         // Another note opened while one is being made: that one made first if it has a title.
         if (page.making)
             page.leaveMaking()
@@ -306,6 +309,7 @@ Item {
         // Read again, even where its own file did not change.
         page.shownStamp = ""
         page.dirty = false
+        page.pending = ""
         page.open(path)
     }
 

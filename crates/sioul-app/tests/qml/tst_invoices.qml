@@ -472,6 +472,7 @@ Item {
                     { tag: "through a month that is none", field: "invoicePeriodTo", at: 5, typed: "1015", was: ["2026-09-01", "2026-09-15"], is: ["2026-09-01", "2026-10-15"] },
                     { tag: "the first day, past the last on the way", field: "invoicePeriodFrom", at: 8, typed: "03", was: ["2026-09-08", "2026-09-09"], is: ["2026-09-03", "2026-09-09"] },
                     { tag: "the first day after the last", field: "invoicePeriodFrom", at: 5, typed: "1002", was: ["2026-09-08", "2026-09-09"], is: ["2026-10-02", "2026-10-02"] },
+                    { tag: "the last day, before the first on the way", field: "invoicePeriodTo", at: 8, typed: "15", was: ["2026-11-12", "2026-11-30"], is: ["2026-11-12", "2026-11-15"] },
                     { tag: "left half typed", field: "invoicePeriodTo", at: 5, typed: "19", was: ["2026-09-01", "2026-09-15"], is: ["2026-09-01", "2026-09-15"] }]
         }
         function test_a_period_typed_over_is_the_one_typed(row) {
@@ -490,6 +491,24 @@ Item {
             compare(mock.period, row.is)
             tab.forceActiveFocus()
             compare([named(editor, "invoicePeriodFrom")[0].date, named(editor, "invoicePeriodTo")[0].date], row.is)
+            mock.period = null
+        }
+
+        // Both dates emptied, one after the other: the day of issue again.
+        function test_a_period_emptied_is_none() {
+            mock.period = ["2026-11-02", "2026-11-30"]
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            for (const name of ["invoicePeriodFrom", "invoicePeriodTo"]) {
+                const text = named(named(editor, name)[0], "dateText")[0]
+                text.forceActiveFocus()
+                text.selectAll()
+                keyClick(Qt.Key_Delete)
+            }
+            tab.forceActiveFocus()
+            compare(mock.period, ["", ""])
+            compare(named(editor, "invoicePeriodFrom")[0].date, "")
             mock.period = null
         }
 
