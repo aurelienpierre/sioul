@@ -919,14 +919,9 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: table.theme.text
             }
-            Button {
+            RemoveButton {
                 objectName: "inventoryLostAway"
-                icon.name: "window-close"
-                icon.color: table.theme.text
-                display: AbstractButton.IconOnly
-                Accessible.name: table.sioul.text("notice-dismiss")
-                ToolTip.visible: hovered
-                ToolTip.text: table.theme.plain(table.sioul.text("notice-dismiss"))
+                what: table.sioul.text("notice-dismiss")
                 onClicked: table.lost = table.lost.filter((one, at) => at !== note.index)
             }
         }
