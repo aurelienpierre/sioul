@@ -4193,6 +4193,8 @@ pub struct EventRef {
     /// Its place (`LOCATION`), as written: the places used before, which the
     /// event form suggests from this device alone; "" for none.
     pub location: String,
+    /// The card its place is (`location::Place::contact`); "" for none: its words name that card.
+    pub place_card: String,
     /// Its notes (`DESCRIPTION`), as written: what the search looks in (`thingsearch`).
     pub notes: String,
     /// Its categories (`CATEGORIES`).
@@ -4242,6 +4244,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
         None => (event_ranges(&source).into_iter().next()?, true),
     };
     let mut found = EventRef { key: key.to_string(), recurring: times_alone, ..EventRef::default() };
+    found.place_card = crate::location::of_event_lines(&source[master.clone()]).contact;
     let (mut last_modified, mut stamped): (Option<i64>, Option<i64>) = (None, None);
     let mut nested = 0usize;
     let (mut rule, mut dates) = (String::new(), false);

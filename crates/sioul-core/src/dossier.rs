@@ -200,7 +200,9 @@ fn dates(project: &Project, tasks: &[&Task], letters: &[&Letter], loaded: &Loade
     for event in loaded.events.iter().filter(|e| !e.cancelled && e.start > now && (e.projects.iter().any(|p| p == &project.id) || is_tied(&links::event_uri(&e.uid))) && allowed(&links::event_uri(&e.uid))) {
         let day = day_of(event.start);
         let hour = if event.all_day { String::new() } else { Timestamp::from_second(event.start).map(|t| t.to_zoned(crate::zone::current()).strftime("%H:%M").to_string()).unwrap_or_default() };
-        out.push((day, Line { words: joined([event.summary.clone(), tr.day_in(day, today), hour, event.location.lines().collect::<Vec<_>>().join(", ")]), uri: links::event_uri(&event.uid) }));
+        // A place whose card is kept from who asks: its words name that card.
+        let place = if card_allowed(&loaded.contacts, &event.place_card, allowed) { event.location.as_str() } else { "" };
+        out.push((day, Line { words: joined([event.summary.clone(), tr.day_in(day, today), hour, place.lines().collect::<Vec<_>>().join(", ")]), uri: links::event_uri(&event.uid) }));
     }
     // What a letter asks, unless its own task says the date already.
     for letter in letters.iter().filter(|l| !asked.contains(l.task.as_str())) {

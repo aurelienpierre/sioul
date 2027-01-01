@@ -155,7 +155,8 @@ pub fn type_of_kind(kind: Kind) -> Option<&'static Type> {
 /// part of its key, as `edit_config` names it: `account[].host`,
 /// `invoice.rate`): the row an agent's change of it needs read and written on
 /// a populated profile (rule 2 of 15 December 2026, `config::populated`).
-/// None for Sioul's own workings (looks, hours, notices, the sharing…),
+/// None for Sioul's own workings (looks, hours, notices, the sharing but for
+/// what it carries…),
 /// which the settings row alone opens.
 pub fn type_of_setting(key: &str) -> Option<&'static str> {
     let section = key.trim().split(['.', '[']).next().unwrap_or_default();
@@ -169,6 +170,9 @@ pub fn type_of_setting(key: &str) -> Option<&'static str> {
         // the notes' tools, a draft's files and the sharing reach (a hardening of 27 December 2026).
         // « In writing »: which note and which folder of them it uses (docs/written-kit.md).
         "notes_root" | "notes_folder" | "case_store" | "written" => "notes",
+        // Which folders of the notes never travel, and the projects' older switch of the sharing.
+        "share_never" => "notes",
+        "share_projects" => "projects",
         "invoice" => "invoices",
         "clients" => "clients",
         "letters" => "letters",
@@ -715,7 +719,7 @@ mod tests {
     /// A setting belongs to the type of its section; Sioul's own workings to none.
     #[test]
     fn a_setting_belongs_to_its_type() {
-        for (key, id) in [("account[].host", Some("mail")), ("invoice.rate", Some("invoices")), ("agenda.week_starts", Some("agenda")), ("site[].url", Some("sites")), ("presets.letter-done.on", Some("rules")), ("looks.size", None), ("language", None), ("case_store", Some("notes")), ("notes_root", Some("notes"))] {
+        for (key, id) in [("account[].host", Some("mail")), ("invoice.rate", Some("invoices")), ("agenda.week_starts", Some("agenda")), ("site[].url", Some("sites")), ("presets.letter-done.on", Some("rules")), ("looks.size", None), ("language", None), ("case_store", Some("notes")), ("notes_root", Some("notes")), ("share_never", Some("notes")), ("share_projects", Some("projects"))] {
             assert_eq!(type_of_setting(key), id, "{key}");
         }
         for id in TYPES.iter().filter_map(|t| type_of_setting(t.id)) {

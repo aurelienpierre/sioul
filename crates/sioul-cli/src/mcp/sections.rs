@@ -677,6 +677,13 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
         if let Some(why) = type_refusal(s, key, true) {
             return Err(format!("{why} Nothing was changed."));
         }
+        // The older switch of a part of the sharing asks what the part carries, as the part does.
+        if key.trim() == "share_projects"
+            && sioul_core::config::populated(&s.config)
+            && let Some(why) = super::settings::part_refusal("projects", &sioul_core::agents::Access::of(&s.config))
+        {
+            return Err(format!("{why} Nothing was changed."));
+        }
         if let Some(why) = preset_on_refusal(s, key, value) {
             return Err(why);
         }

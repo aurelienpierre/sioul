@@ -92,6 +92,11 @@ fn a_card_kept_from_who_asks_leaves_no_name() {
     taken.tasks[0].assigned_to = vec![crate::tasks::Assignee { name: "Harbour Mutual".into(), contact: harbour.clone(), ..Default::default() }];
     assert_eq!(words(&made(&taken, &[], &|_| true, &tr).steps)[0], "Call the insurer · A call · Harbour Mutual");
     assert_eq!(words(&made(&taken, &[], &|uri| uri != harbour, &tr).steps)[0], "Call the insurer · A call");
+    // Nor by an event's place that is that card.
+    let mut there = loaded();
+    (there.events[0].location, there.events[0].place_card) = ("Harbour Mutual, 1 Quay".into(), harbour.clone());
+    assert!(words(&made(&there, &[], &|_| true, &tr).dates).iter().any(|w| w.contains("1 Quay")));
+    assert!(!words(&made(&there, &[], &|uri| uri != harbour, &tr).dates).iter().any(|w| w.contains("Quay")));
     let mut gone = loaded();
     gone.contacts.retain(|c| c.uid != "harbour");
     assert!(made(&gone, &[], &|uri| uri != harbour, &tr).people.lines.is_empty(), "its card not here: kept all the same");

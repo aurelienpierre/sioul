@@ -981,7 +981,7 @@ pub(super) fn part_refusal(part: &str, access: &sioul_core::agents::Access) -> O
         "health" => (Some(Protection::OwnHealth), &[]),
         "time" => (None, &["time"]),
         "drafts" => (None, &["mail", "invoices"]),
-        "projects" => (None, &["projects", "money", "contracts", "papers", "letters"]),
+        "projects" => (None, &["projects", "money", "contracts", "papers", "letters", "supplies", "clients"]),
         sioul_sync::share::CLIENT_FILES_PART => (None, &["clients"]),
         sioul_sync::share::BOOKMARKS_PART => (None, &["bookmarks"]),
         "lists" => (None, &["agenda", "tasks", "contacts"]),
