@@ -2138,8 +2138,9 @@ impl HealthState {
     /// - It ends after it, made under another interval, here or on a device that had not read the
     ///   change yet: the interval of now after that take, never before the change.
     ///
-    /// - It was there only for a dose reminded elsewhere, after a dose taken at its very time
-    ///   (`stands`), and that dose was said not taken since: it moves nothing any more.
+    /// - It was there only for a dose reminded elsewhere (`stands`), and that dose was said not taken
+    ///   since: it ends the interval after its take, as before; or, taken at its very time, it moves
+    ///   nothing any more.
     ///
     /// What it was moved from is then the dose itself, as it is for a move made under another
     /// interval whose schedule of now, counted from there, does not hold it: taken back, the dose
@@ -2151,8 +2152,14 @@ impl HealthState {
             return Some([before, after]);
         }
         let changed = backs.changed(id);
-        if changed.is_none() && (taken - due).abs() <= 60 && (after - taken - step).abs() > 60 && self.not_taken.contains_key(&format!("{id}@{after}")) {
-            return Some([before, before]);
+        if changed.is_none() && self.not_taken.contains_key(&format!("{id}@{after}")) {
+            // Sooner than the interval after that take: a time corrected to an earlier one ends later.
+            if (taken - due).abs() <= 60 && after - taken + 60 < step {
+                return Some([before, before]);
+            }
+            if before == taken + step && due != before {
+                return Some([due, before]);
+            }
         }
         let due_then = after > *taken && changed.is_some_and(|at| after < at);
         // No whole number of hours after its mark: one of the two was written last by another device,
@@ -2193,13 +2200,14 @@ impl HealthState {
             .collect();
         let mut ends = Vec::new();
         for (key, moved) in now {
-            if let Some(was) = self.moved.get_mut(&key)
-                && *was != moved
-            {
-                if was[1] != moved[1] {
-                    ends.push((key, was[1], moved[1], at));
-                }
-                *was = moved;
+            let Some(was) = self.moved.get_mut(&key).filter(|was| **was != moved) else { continue };
+            if was[1] != moved[1] {
+                ends.push((key.clone(), was[1], moved[1], at));
+            }
+            *was = moved;
+            // It moves nothing any more: kept, it would win over a time corrected on another device.
+            if moved[0] == moved[1] {
+                self.moved.remove(&key);
             }
         }
         self.moved.extend(held);
