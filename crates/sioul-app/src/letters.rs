@@ -1139,7 +1139,7 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert!(shown.letters.is_empty());
-        assert_eq!(shown.filed.iter().map(|y| (y.year.as_str(), y.letters.len())).collect::<Vec<_>>(), [(letter.received.unwrap().year().to_string().as_str(), 1)]);
+        assert_eq!(shown.filed.iter().map(|y| (y.year.as_str(), y.letters.len())).collect::<Vec<_>>(), [(letter.reading.dated.or(letter.received).unwrap().year().to_string().as_str(), 1)]);
         assert!(!shown.filed[0].letters[0].gone && !shown.filed[0].letters[0].waiting);
         // Moved away since: its card says so, calmly.
         std::fs::rename(&scan, elsewhere.join("moved.pdf")).unwrap();

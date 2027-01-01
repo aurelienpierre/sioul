@@ -57,6 +57,13 @@ public final class CardCheck
         return new JSONObject().put("text", text).put("gusts", gusts).put("said", "Wind: " + text + (gusts.isEmpty() ? "" : ", " + gusts)).put("to", to).put("calm", false);
     }
 
+    /** What today keeps in a height, and the height it takes. */
+    static String today(float room, float rest, float date, float status, float hours, float rain, float bare)
+    {
+        HomeCardToday.Today today = HomeCardToday.Today.of(room, rest, date, status, hours, rain, bare);
+        return (today.hours ? "hours " : "- ") + (today.rain ? "rain " : "- ") + (today.status ? "status " : "- ") + (today.date ? "date " : "- ") + today.height;
+    }
+
     /** What the wind and the air say at a width, each character one wide. */
     static String beneath(JSONObject slot, int width)
     {
@@ -160,11 +167,27 @@ public final class CardCheck
         expect("without the gusts", beneath(slot, 14), "22\u00a0km/h, du nord-ouest");
         slot.put("air", "Air\u202f: extrêmement mauvais").put("air_band", "extremely-poor");
         expect("the worst air instead of the gusts", beneath(slot, 26), "22\u00a0km/h, du nord-ouest · Air\u202f: extrêmement mauvais");
-        expect("the worst air at any width", beneath(slot, 10), "22\u00a0km/h, du nord-ouest · Air\u202f: extrêmement mauvais");
+        // Narrower still (the largest text): where it comes from goes too, which the arrow shows; the speed and that air stay.
+        expect("the worst air and the speed at any width", beneath(slot, 10), "22\u00a0km/h · Air\u202f: extrêmement mauvais");
+        slot.put("air", "Air\u202f: bon").put("air_band", "good");
+        expect("the speed alone", beneath(slot, 9), "22\u00a0km/h");
+        expect("on two lines at most", HomeCardToday.wrapped(beneath(slot, 9), 9, String::length) <= 2, true);
         slot.remove("wind");
         slot.put("air", "Air\u202f: bon").put("air_band", "good");
         expect("the air alone", beneath(slot, 3), "Air\u202f: bon");
         expect("wrapped", HomeCardToday.wrapped("aaa bbb ccc", 7, String::length) + " " + HomeCardToday.wrapped("", 7, String::length) + " " + HomeCardToday.wrapped("aa bbbbbbbbbb", 5, String::length), "2 0 3");
+        // The hours beside the weather now: as many as fit whole, the farthest left out.
+        expect("four hours", HomeCardToday.fitting(200, 48, 48, 48, 48), 4);
+        expect("two hours in the largest text", HomeCardToday.fitting(150, 68, 68, 68, 68), 2);
+        expect("none", HomeCardToday.fitting(40, 68, 48), 0);
+        expect("no place at all", HomeCardToday.fitting(-5, 48), 0);
+        // Today alone higher than the card: what is left out so that the credit is never cut off.
+        expect("all of today", today(200, 40, 25, 30, 90, 60, 40), "hours rain status date 185.0");
+        expect("without the hours", today(160, 40, 25, 30, 90, 60, 40), "- rain status date 155.0");
+        expect("without the rain", today(140, 40, 25, 30, 90, 60, 40), "- - status date 135.0");
+        expect("without what now is for, the rain back", today(128, 40, 25, 30, 90, 60, 40), "- rain - date 125.0");
+        expect("the date and the weather", today(110, 40, 25, 30, 90, 60, 40), "- - - date 105.0");
+        expect("the weather and its credit, whatever the height", today(20, 40, 25, 30, 90, 60, 40), "- - - - 80.0");
         lines = HomeCardToday.Lines.of(card(), at);
         // Drawn again when the code expires (09:28), the first change ahead.
         expect("next drawing", lines.next, DAY + 9 * HOUR + 28 * 60_000);

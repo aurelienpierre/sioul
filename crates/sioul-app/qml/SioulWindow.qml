@@ -141,6 +141,18 @@ ApplicationWindow {
     // reader can say.
     property var focusTrail: []
 
+    // What covers the window's bottom (a phone's keyboard, its safe area): once it came up, the
+    // pages are shorter, and the field being typed in is scrolled into view again.
+    readonly property real coveredBelow: root.Overlay.overlay ? root.Overlay.overlay.SafeArea.margins.bottom : 0
+    onCoveredBelowChanged: revealAgain.restart()
+    Timer {
+        id: revealAgain
+
+        // The pages laid out first.
+        interval: 50
+        onTriggered: root.revealFocus()
+    }
+
     onActiveFocusItemChanged: {
         const item = root.activeFocusItem
         if (item !== null && item !== root.contentItem && root.focusShows(item)) {

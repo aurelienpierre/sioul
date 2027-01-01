@@ -119,6 +119,49 @@ Item {
             return applet.popup.contentItem
         }
 
+        // The credits' links in the muted colour of their text: Qt gives `linkColor` to a
+        // StyledText alone, and the system's own blue, which reads badly on one theme or the
+        // other, to a RichText.
+        function test_the_credits_links_take_the_theme_s_colour() {
+            const applet = made(root.shown(root.moderate, true, ["fair", "fair", "moderate", "moderate", "good", "moderate"]), false)
+            const inside = opened(applet)
+            for (const name of ["weatherCredit", "airCredit"]) {
+                const credit = named(inside, name)
+                verify(credit.visible && credit.text.indexOf("<a href=") === 0, name)
+                compare(credit.textFormat, Text.StyledText, name)
+                compare(String(credit.linkColor), String(testTheme.muted), name)
+                // As drawn: no pixel of it bluer than the muted colour allows.
+                const image = grabImage(credit)
+                let blue = 0
+                for (let x = 0; x < image.width; ++x)
+                    for (let y = 0; y < image.height; ++y)
+                        blue = Math.max(blue, image.blue(x, y) - image.red(x, y))
+                verify(blue <= 255 * Math.max(0, testTheme.muted.b - testTheme.muted.r) + 60, name + " drawn in blue: " + blue)
+            }
+        }
+
+        // A place chosen, its field lets the focus go: opened next, the forecast raises no keyboard.
+        function test_a_place_chosen_leaves_no_field_waiting() {
+            const applet = made(root.shown(root.moderate, true, ["fair", "fair", "moderate", "moderate", "good", "moderate"]), false)
+            opened(applet)
+            applet.choosing = true
+            const field = named(applet.popup.contentItem, "weatherPlaceName")
+            tryVerify(() => field.visible)
+            field.forceActiveFocus()
+            verify(field.activeFocus)
+            mock.placesFound = JSON.stringify([{ name: "Geneva", latitude: 1, longitude: 2 }])
+            try {
+                let found = null
+                tryVerify(() => (found = all(applet.popup.contentItem, i => i.modelData !== undefined && i.text === "Geneva")[0]) !== undefined)
+                found.clicked()
+                tryVerify(() => !applet.popup.visible)
+                opened(applet)
+                verify(!applet.choosing && !field.focus && !field.activeFocus, "the forecast alone")
+            } finally {
+                mock.placesFound = ""
+            }
+        }
+
         function test_the_line_says_the_air_from_moderate_on() {
             const applet = made(root.shown(root.moderate, true, ["fair", "fair", "moderate", "moderate", "good", "moderate"]), false)
             const short = named(applet, "airShort")

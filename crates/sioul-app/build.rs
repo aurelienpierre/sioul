@@ -38,6 +38,7 @@ fn main() {
         "qml/GoogleMail.qml",
         "qml/MicrosoftMail.qml",
         "qml/Panel.qml",
+        "qml/WrapButton.qml",
         "qml/WrapCheckBox.qml",
         "qml/WrapRadioButton.qml",
         "qml/WrapSwitch.qml",

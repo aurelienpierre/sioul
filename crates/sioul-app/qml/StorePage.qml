@@ -488,15 +488,15 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            WrapButton {
                 objectName: "storePassphraseChange"
-                // Never wider than the column: a wider font (OpenDyslexic) cuts its words short instead.
+                // Never wider than the column: in a wider font (OpenDyslexic), its words take another line.
                 width: Math.min(implicitWidth, parent.width)
                 enabled: !store.busy
                 text: store.sioul.text(store.hasPassphrase ? "store-passphrase-change" : "store-passphrase-add")
                 onClicked: passphraseCard.begin()
             }
-            Button {
+            WrapButton {
                 objectName: "storePassphraseRemove"
                 width: Math.min(implicitWidth, parent.width)
                 visible: store.hasPassphrase
@@ -529,14 +529,14 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            WrapButton {
                 objectName: "storeCodeNew"
                 width: Math.min(implicitWidth, parent.width)
                 enabled: !store.busy
                 text: store.sioul.text(store.hasCode ? "store-code-new" : "store-code-make")
                 onClicked: codeCard.begin()
             }
-            Button {
+            WrapButton {
                 objectName: "storeCodeRemove"
                 width: Math.min(implicitWidth, parent.width)
                 visible: store.hasCode
@@ -595,7 +595,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: store.theme.muted
         }
-        Button {
+        WrapButton {
             objectName: "storeCardAdd"
             // Its words' width, never more than the column's: a wider font (OpenDyslexic) never
             // widens the page (15cc; SharePanel's link to Sealing does the same).

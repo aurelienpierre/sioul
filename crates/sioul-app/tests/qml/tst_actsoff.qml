@@ -48,9 +48,32 @@ Item {
         sioul: synchronous
     }
 
+    Component {
+        id: earlyOwner
+
+        Item {
+            id: owner
+
+            property var given
+            property QtObject acts: ActsOff {
+                sioul: owner.given
+            }
+        }
+    }
+
     TestCase {
         name: "ActsOff"
         when: windowShown
+
+        // Made before its owner has its backend: nothing is listened to, and the log says nothing.
+        function test_made_without_a_backend_it_says_nothing() {
+            failOnWarning(/Unable to assign/)
+            const early = createTemporaryObject(earlyOwner, root)
+            verify(early !== null)
+            compare(early.acts.heard.target, null)
+            early.given = asynchronous
+            compare(early.acts.heard.target, asynchronous)
+        }
 
         function test_an_act_is_answered_off_the_window_s_thread() {
             asynchronous.asked = []

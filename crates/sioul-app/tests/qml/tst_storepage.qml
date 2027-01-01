@@ -59,8 +59,11 @@ Item {
         // The tick box's words as long as a phone finds them, larger text and all.
         property bool longWords: false
 
+        // A key's own words, in a test of how they fit.
+        property var words: ({})
+
         function text(key) {
-            return mock.longWords && key === "store-first-code-kept" ? "I have written it down, ".repeat(8) : key
+            return mock.words[key] !== undefined ? mock.words[key] : mock.longWords && key === "store-first-code-kept" ? "I have written it down, ".repeat(8) : key
         }
         function textWith(key, name, value) {
             return key + ":" + value
@@ -261,6 +264,23 @@ Item {
         }
     }
 
+    FontLoader {
+        id: dyslexic
+
+        source: "../../fonts/OpenDyslexic-Regular.otf"
+    }
+
+    Component {
+        id: codeAlone
+
+        RecoveryCode {
+            width: 412
+            sioul: mock
+            theme: phoneTheme
+            code: "ABCD-EFGH-JKMN-PQRS"
+        }
+    }
+
     TestCase {
         name: "StorePage"
         when: windowShown
@@ -456,6 +476,49 @@ Item {
             inCard(card, "storeSealCodeMake").clicked()
             verify(!kept.enabled, "another code: that file holds the one before")
             card.close()
+        }
+
+        // In French and in a wide font, a button longer than the phone's page takes another line:
+        // every word shows, inside the button's own frame, which stays within the page.
+        function test_a_long_button_wraps_in_a_wide_font() {
+            mock.phone = true
+            mock.ways = [{ kind: "code", made: "1 Dec 2026" }]
+            mock.words = { "store-code-new": "Faire un nouveau code de récupération…" }
+            try {
+                const page = createTemporaryObject(phonePage, root)
+                const button = named(page, "storeCodeNew")
+                tryCompare(button, "text", "Faire un nouveau code de récupération…")
+                button.font.family = dyslexic.font.family
+                button.font.pixelSize = 22
+                waitForRendering(page)
+                verify(button.implicitWidth > page.width, "longer than the page: " + button.implicitWidth)
+                verify(button.mapToItem(page, button.width, 0).x <= page.width + 0.5)
+                const words = walk(button, i => i.truncated !== undefined && String(i.text).indexOf("Faire") === 0, [])[0]
+                verify(words !== undefined, "its words")
+                verify(!words.truncated && words.lineCount > 1 && words.contentWidth <= words.width + 0.5, "whole: " + words.lineCount + " lines")
+                const at = words.mapToItem(button, 0, 0).y
+                verify(at >= button.topInset && at + words.contentHeight <= button.height - button.bottomInset + 0.5, "inside its frame")
+            } finally {
+                mock.words = {}
+            }
+        }
+
+        // On the printed page every text says its size, in points, none too small to be read.
+        function test_the_printed_code_reads_on_paper() {
+            const shown = createTemporaryObject(codeAlone, root)
+            shown.printed("content://x/code.pdf")
+            let page = ""
+            for (let i = 0; i < shown.resources.length; ++i)
+                if (Array.isArray(shown.resources[i].written) && shown.resources[i].written.length === 1)
+                    page = shown.resources[i].written[0]
+            verify(page.indexOf("ABCD- EFGH") > 0, page)
+            const sizes = []
+            for (const open of page.match(/<(p|h\d)[^>]*>/g)) {
+                const size = /font-size: (\d+)pt/.exec(open)
+                verify(size !== null, "no size of its own: " + open)
+                sizes.push(Number(size[1]))
+            }
+            compare(sizes, [18, 12, 20])
         }
 
         // No line of the code ends inside a group, whatever the phone's width.

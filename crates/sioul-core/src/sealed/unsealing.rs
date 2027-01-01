@@ -116,7 +116,7 @@ impl Store {
             if waiting.is_empty() {
                 return Ok(());
             }
-            Err(Error::Io(format!("these files were damaged, and the next exchange between your devices asks for what they lost, so nothing was put back in clear: {}", waiting.join(", "))))
+            Err(Error::Io(format!("these files were damaged, and the next exchange between your devices asks for what they lost, so nothing was put back in clear; if no exchange can be made, or one of them does not read, mend that file or stop sharing on this device first: {}", waiting.join(", "))))
         };
         let result = (|| -> Result<usize, Error> {
             // First every file staged without the profile's lock: the window goes on meanwhile

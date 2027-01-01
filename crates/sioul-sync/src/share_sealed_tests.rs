@@ -11,6 +11,9 @@ use super::*;
 use sioul_core::sealed::{Folders, Options, RootKey, Store, files};
 use std::sync::Arc;
 
+#[path = "share_mended_tests.rs"]
+mod mended_tests;
+
 /// Every plain file under `dir`, by its path below it (what a disk shows to someone without the session).
 fn plain_files(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
@@ -622,7 +625,8 @@ fn read_as_earlier(pair: &mut Pair, file: &str, earlier: &str) {
         *flipped.last_mut().unwrap() ^= 1;
         std::fs::write(&blob, flipped).unwrap();
         reopened(pair);
-        if files::read_to_string(pair.desk.path(file)).is_ok_and(|read| read == earlier) {
+        // The same text may be in both: what was damaged is its current copy, and no other of that size.
+        if files::read_to_string(pair.desk.path(file)).is_ok_and(|read| read == earlier) && files::metadata(pair.desk.path(file)).is_ok_and(|now| now.is_behind()) {
             return;
         }
         std::fs::write(&blob, bytes).unwrap();
@@ -1474,7 +1478,9 @@ fn a_file_that_travels_is_asked_for_before_the_profile_goes_back_in_clear() {
     assert!(asks_for_lost(&here, &stores, &pair.desk.path(PAGE)) && asks_for_lost(&here, &stores, &pair.desk.path(ADDRESSES)));
     assert!(!asks_for_lost(&here, &stores, &pair.desk.path("state/window.toml")));
     assert!(!asks_for_lost(&Here { folder: None, ..here.clone() }, &stores, &pair.desk.path(MEDICINES)), "nothing shared");
-    assert!(pair.sealed[0].unseal_in_place(&|path| asks_for_lost(&here, &stores, path), &|_, _| {}, &|| {}).is_err());
+    // What to do is said, also when no exchange can be made.
+    let refused = pair.sealed[0].unseal_in_place(&|path| asks_for_lost(&here, &stores, path), &|_, _| {}, &|| {}).unwrap_err().to_string();
+    assert!(refused.contains("health.toml") && refused.contains("nothing was put back in clear") && refused.contains("stop sharing on this device"), "{refused}");
     pair.exchange(&pair.desk);
     pair.sealed[0].unseal_in_place(&|path| asks_for_lost(&here, &stores, path), &|_, _| {}, &|| {}).unwrap();
     drop(pair._mounted.remove(0));

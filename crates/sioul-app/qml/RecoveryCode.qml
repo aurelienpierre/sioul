@@ -88,8 +88,9 @@ ColumnLayout {
     }
     // As a page: opened in your PDF reader, except on a phone, whose words say where it is.
     function printed(url) {
+        // Each size in points: without one, the window's font, in pixels, comes out 3 to 4 points high on paper.
         const escaped = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        const html = "<h2>Sioul</h2><p>" + escaped(shown.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(shown.words) + "</p>"
+        const html = "<p style=\"font-size: 18pt; font-weight: 600\">Sioul</p><p style=\"font-size: 12pt\">" + escaped(shown.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(shown.words) + "</p>"
         // No page made ("?"): refused there, with its reason.
         shown.write(url, pdf.page(html, "Sioul") || "?", () => {
             if (/^file:/.test(String(url)))
@@ -156,19 +157,19 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        Button {
+        WrapButton {
             objectName: "storeCodeCopy"
             width: Math.min(implicitWidth, parent.width)
             text: shown.sioul.text("store-way-code-copy")
             onClicked: shown.copied(shown.code)
         }
-        Button {
+        WrapButton {
             objectName: "storeCodeSave"
             width: Math.min(implicitWidth, parent.width)
             text: shown.sioul.text("store-way-code-save")
             onClicked: saveDialog.open()
         }
-        Button {
+        WrapButton {
             objectName: "storeCodePrint"
             width: Math.min(implicitWidth, parent.width)
             text: shown.sioul.text("store-way-code-print")

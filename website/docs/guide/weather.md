@@ -64,7 +64,7 @@ It looks at the rows the pop-up shows, and names each thing that is high, with t
 
 "Outdoor effort: moderate air from 15:00, high grass pollen this afternoon." When the air gets worse later, both are said: "moderate air now, poor air from 13:00". It says what is high and when, nothing more: you know what an effort outdoors costs you, and when to move it. Pollens are measured in Europe only, in their season; elsewhere the line speaks of the air and dust alone.
 
-**On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours. Under the weather, one line says the wind now and the air: "22 km/h, from the west · Air: good". When the card is small, good air leaves it first, then the gusts.
+**On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours. Under the weather, one line says the wind now and the air: "22 km/h, from the west · Air: good". When the card is small, or the phone's text large, good air leaves it first, then the gusts, then where the wind comes from, which the arrow still shows.
 
 ## Turning the air off {#hiding-the-air}
 

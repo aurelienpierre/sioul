@@ -249,7 +249,12 @@ LineButton {
             below: applet.below
             // Inside the window always (LinePopup.qml).
             wanted: 400
-            onClosed: applet.choosing = false
+            onClosed: {
+                // Its field lets the focus go: kept, it would raise a phone's keyboard over the
+                // forecast the next time it opens.
+                placeName.focus = false
+                applet.choosing = false
+            }
 
             // The forecast.
             ColumnLayout {
@@ -439,9 +444,11 @@ LineButton {
                 }
                 // Credited where shown, as its licence asks.
                 Label {
+                    objectName: "weatherCredit"
                     Layout.topMargin: 4
                     text: "<a href=\"https://open-meteo.com/\">" + applet.theme.escaped(applet.shown ? applet.shown.credit : "") + "</a>"
-                    textFormat: Text.RichText
+                    // Qt colours the links of a StyledText alone as `linkColor` says.
+                    textFormat: Text.StyledText
                     font.pixelSize: 11
                     color: applet.theme.muted
                     linkColor: applet.theme.muted
@@ -449,10 +456,12 @@ LineButton {
                 }
                 // Credited where shown, as the air's licences ask.
                 Label {
+                    objectName: "airCredit"
                     visible: applet.air !== null
                     Layout.fillWidth: true
                     text: "<a href=\"https://open-meteo.com/en/docs/air-quality-api\">" + applet.theme.escaped(applet.air ? applet.air.credit : "") + "</a>"
-                    textFormat: Text.RichText
+                    // Qt colours the links of a StyledText alone as `linkColor` says.
+                    textFormat: Text.StyledText
                     wrapMode: Text.Wrap
                     font.pixelSize: 11
                     color: applet.theme.muted
@@ -481,6 +490,7 @@ LineButton {
                 TextField {
                     id: placeName
 
+                    objectName: "weatherPlaceName"
                     Layout.fillWidth: true
                     placeholderText: applet.sioul.text("weather-search")
                     onAccepted: {

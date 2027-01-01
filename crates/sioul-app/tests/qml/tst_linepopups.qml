@@ -321,6 +321,58 @@ Item {
             }
         }
 
+        // A phone's keyboard, the pop-up already open (its field asks for it): the window's line
+        // goes up over it, the pop-up with the line; a keyboard that covers the line too leaves
+        // the pop-up above it all the same. Its field stays in sight.
+        function test_the_choice_of_a_place_stays_above_the_keyboard() {
+            mock.forecast = ""
+            const line = made(true)
+            const margins = root.Window.window.contentItem.SafeArea.additionalMargins
+            try {
+                line.weatherApplet.openForecast()
+                const popup = line.weatherApplet.popup
+                tryVerify(() => popup.opened)
+                wait(50)
+                const before = popup.y
+                line.y = root.height - 330 - line.height
+                tryVerify(() => popup.y + popup.height <= line.y + 0.5, 1000, "gone up with the line: " + (popup.y + popup.height) + " over " + line.y)
+                verify(popup.y < before && popup.y >= 0)
+                // The line left behind the keyboard.
+                line.y = root.height - line.height
+                margins.bottom = 330
+                tryVerify(() => popup.y + popup.height <= root.height - 330 + 0.5, 1000, "above the keyboard: " + (popup.y + popup.height))
+                verify(popup.y >= 0)
+                const field = findChild(popup.contentItem, "weatherPlaceName")
+                const at = field.mapToItem(root, 0, 0).y
+                verify(at >= popup.y && at + field.height <= root.height - 330, "its field in sight, at " + at)
+                popup.close()
+            } finally {
+                margins.bottom = 0
+                line.destroy()
+            }
+        }
+
+        // A phone's Back closes the pop-up first, the focus gone to the page behind or not: that
+        // page never hears it.
+        function test_back_closes_the_pop_up_before_the_page_behind() {
+            const line = made(true)
+            const page = createTemporaryQmlObject("import QtQuick; Item { property int backs: 0; Keys.onBackPressed: event => { backs += 1; event.accepted = true } }", root)
+            for (const behind of [false, true]) {
+                line.weatherApplet.openForecast()
+                const popup = line.weatherApplet.popup
+                tryVerify(() => popup.opened)
+                if (behind)
+                    page.forceActiveFocus()
+                keyClick(Qt.Key_Back)
+                tryVerify(() => !popup.visible, 1000, "closed, the focus " + (behind ? "on the page behind" : "its own"))
+                compare(page.backs, 0, "the page stays")
+            }
+            page.forceActiveFocus()
+            keyClick(Qt.Key_Back)
+            compare(page.backs, 1, "then Back is the page's again")
+            line.destroy()
+        }
+
         function test_the_sounds_pop_up_lies_inside_the_window() {
             for (const phone of [true, false]) {
                 const line = made(phone)

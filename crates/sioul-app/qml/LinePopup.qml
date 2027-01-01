@@ -8,8 +8,9 @@
 // to the line). On a narrow window (a phone's) it is a sheet across the
 // window, less the margins; on a wide one, under or over its anchor, moved
 // in from the window's edges. Above a bottom line, never over it; under a
-// title bar, never past the window's bottom. Taller than the room left, it
-// scrolls inside. What it holds goes in its column, one under the other.
+// title bar, never past the window's bottom; above a phone's keyboard, both.
+// Taller than the room left, it scrolls inside. What it holds goes in its
+// column, one under the other.
 
 pragma ComponentBehavior: Bound
 
@@ -39,18 +40,29 @@ Popup {
     // A narrow window: a sheet across it.
     readonly property bool sheet: popup.room < 600
     readonly property real edge: popup.theme.gap
-    // The anchor's place in the window, read again whenever the pop-up is placed.
-    readonly property point at: popup.opened || popup.visible || popup.room > 0 ? popup.anchor.mapToItem(popup.overlay, 0, 0) : Qt.point(0, 0)
+    // The anchor's place in the window, read again whenever the pop-up is placed, and as the anchor moves.
+    readonly property point at: popup.opened || popup.visible || popup.room > 0 ? popup.placeOf(popup.anchor) : Qt.point(0, 0)
     // What it keeps clear of, above or under: the whole status line when its button says it
     // (StatusLine.qml), else the anchor.
     property Item edgeItem: null
     readonly property Item edge2: popup.edgeItem ? popup.edgeItem : popup.anchor
-    readonly property point edgeAt: popup.opened || popup.visible || popup.room > 0 ? popup.edge2.mapToItem(popup.overlay, 0, 0) : Qt.point(0, 0)
+    readonly property point edgeAt: popup.opened || popup.visible || popup.room > 0 ? popup.placeOf(popup.edge2) : Qt.point(0, 0)
+
+    // An item's place in the window. mapToItem tells no change: each place read on the way up does
+    // (a phone's line goes up with its keyboard, the pop-up already open).
+    function placeOf(item) {
+        let moves = 0
+        for (let on = item; on; on = on.parent)
+            moves += on.x + on.y
+        return isNaN(moves) ? Qt.point(0, 0) : item.mapToItem(popup.overlay, 0, 0)
+    }
     // The window's safe area (its system bars, a notch), as SioulMenu.qml keeps to it.
     readonly property var safe: popup.overlay ? popup.overlay.SafeArea.margins : null
     // The room under the anchor (a title bar) and above it (a bottom line).
     readonly property real spaceUnder: popup.roomHeight - (popup.edgeAt.y + popup.edge2.height + 6) - popup.edge - (popup.safe ? popup.safe.bottom : 0)
-    readonly property real spaceOver: popup.edgeAt.y - 6 - popup.edge - (popup.safe ? popup.safe.top : 0)
+    readonly property real spaceOver: popup.floorOver - popup.edge - (popup.safe ? popup.safe.top : 0)
+    // Where it ends above its anchor: never behind what covers the window's bottom (a phone's keyboard).
+    readonly property real floorOver: Math.min(popup.edgeAt.y - 6, popup.roomHeight - popup.edge - (popup.safe ? popup.safe.bottom : 0))
     // What it would take whole.
     readonly property real needed: column.implicitHeight + popup.topPadding + popup.bottomPadding
     // Its side: the one asked, unless the other has more room and this one is too short.
@@ -63,10 +75,11 @@ Popup {
     width: popup.sheet ? popup.room - 2 * popup.edge : Math.min(popup.wanted, popup.room - 2 * popup.edge)
     x: popup.sheet ? popup.edge : Math.max(popup.edge, Math.min(popup.at.x, popup.room - popup.width - popup.edge))
     height: Math.max(0, Math.min(popup.needed, popup.space))
-    y: popup.under ? popup.edgeAt.y + popup.edge2.height + 6 : popup.edgeAt.y - popup.height - 6
+    y: popup.under ? popup.edgeAt.y + popup.edge2.height + 6 : popup.floorOver - popup.height
     padding: 12
     modal: false
-    // Escape, and a phone's Back, close it first (SafePopup.qml).
+    // Escape, and a phone's Back, close it first (SafePopup.qml); Back also when the focus went
+    // elsewhere (`back`, below), where Qt would leave it to the page behind.
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -83,6 +96,14 @@ Popup {
         contentHeight: column.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        Shortcut {
+            id: back
+
+            sequences: ["Back"]
+            enabled: popup.opened
+            onActivated: popup.close()
+        }
 
         ColumnLayout {
             id: column

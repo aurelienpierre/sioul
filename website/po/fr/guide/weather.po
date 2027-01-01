@@ -292,8 +292,8 @@ msgstr "« Effort dehors : air dégradé dès 15:00, pollens de graminées �
 
 #. paragraph
 #: docs/guide/weather.md:67
-msgid "**On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours. Under the weather, one line says the wind now and the air: \"22 km/h, from the west · Air: good\". When the card is small, good air leaves it first, then the gusts."
-msgstr "**Sur la carte du téléphone**, sur l’écran d’accueil ([La fenêtre et la connexion](first-steps.md)), la même ligne s’affiche au-dessus de la météo tant que quelque chose est élevé dans les cases de cette heure, et change avec les heures. Sous la météo, une ligne dit le vent du moment et l’air : « 22 km/h, d’ouest · Air : bon ». Quand la carte est petite, un air bon la quitte en premier, puis les rafales."
+msgid "**On the phone's card** on the home screen ([The window and signing in](first-steps.md)), the same line shows above the weather while something is high in that hour's cells, and changes with the hours. Under the weather, one line says the wind now and the air: \"22 km/h, from the west · Air: good\". When the card is small, or the phone's text large, good air leaves it first, then the gusts, then where the wind comes from, which the arrow still shows."
+msgstr "**Sur la carte du téléphone**, sur l’écran d’accueil ([La fenêtre et la connexion](first-steps.md)), la même ligne s’affiche au-dessus de la météo tant que quelque chose est élevé dans les cases de cette heure, et change avec les heures. Sous la météo, une ligne dit le vent du moment et l’air : « 22 km/h, d’ouest · Air : bon ». Quand la carte est petite, ou le texte du téléphone grand, un air bon la quitte en premier, puis les rafales, puis d’où vient le vent, que la flèche montre encore."
 
 #. heading
 #: docs/guide/weather.md:69

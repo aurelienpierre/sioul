@@ -37,7 +37,7 @@ import java.util.function.ToDoubleFunction;
  * kept longest: where you stopped, the step, two events at once, the calls,
  * the reminders, do-not-disturb, the code, the dose, then the seven days and
  * the parts of the day, then the wind and the air; the date, the weather now
- * and what now is for stay. Lines.of is the pure part (org.json alone), checked on a computer's JVM
+ * and what now is for stay, unless they alone are higher than the card (Today). Lines.of is the pure part (org.json alone), checked on a computer's JVM
  * (android/jvm-checks/CardCheck.java); views draws it.
  */
 final class HomeCardToday
@@ -82,8 +82,8 @@ final class HomeCardToday
         { R.id.sioul_home_card_hour2_label, R.id.sioul_home_card_hour2_icon, R.id.sioul_home_card_hour2_temp, R.id.sioul_home_card_hour2_rain },
         { R.id.sioul_home_card_hour3_label, R.id.sioul_home_card_hour3_icon, R.id.sioul_home_card_hour3_temp, R.id.sioul_home_card_hour3_rain },
     };
-    /** An hour's cell, at its narrowest (the layout's minWidth), in dp. */
-    private static final int HOUR_DP = 48;
+    /** An hour's cell, at its narrowest (the layout's minWidth), and the space beside its words in it, in dp. */
+    private static final int HOUR_DP = 48, HOUR_GAP_DP = 6;
     private static final int[][] PARTS = {
         { R.id.sioul_home_card_part0, R.id.sioul_home_card_part0_label, R.id.sioul_home_card_part0_icon, R.id.sioul_home_card_part0_temp, R.id.sioul_home_card_part0_rain },
         { R.id.sioul_home_card_part1, R.id.sioul_home_card_part1_label, R.id.sioul_home_card_part1_icon, R.id.sioul_home_card_part1_temp, R.id.sioul_home_card_part1_rain },
@@ -166,6 +166,13 @@ final class HomeCardToday
             return cell;
         }
 
+        /** The wind's speed alone: what is before its first comma (wind.rs writes where it comes from after it). */
+        String speed()
+        {
+            int comma = wind.indexOf(", ");
+            return comma < 0 ? wind : wind.substring(0, comma);
+        }
+
         /** Whether its air is moderate or worse (air.rs, Band::matters): never left out for good air's reasons. */
         private boolean airMatters()
         {
@@ -174,8 +181,8 @@ final class HomeCardToday
 
         /**
          * The wind and the air in one text, on `most` lines of `width` at best: when longer,
-         * good or fair air is left out first, then the gusts; the wind itself and the air
-         * from moderate on never are.
+         * good or fair air is left out first, then the gusts, then where the wind comes from
+         * (the arrow beside it shows it); its speed and the air from moderate on never are.
          */
         String beneath(double width, int most, ToDoubleFunction<String> measure)
         {
@@ -184,6 +191,8 @@ final class HomeCardToday
                 text = joined(" · ", wind, gusts);
             if (wrapped(text, width, measure) > most)
                 text = joined(" · ", wind, airMatters() ? air : "");
+            if (wrapped(text, width, measure) > most)
+                text = joined(" · ", speed(), airMatters() ? air : "");
             // The air alone (no wind known) is said however it wraps.
             return text.isEmpty() ? air : text;
         }
@@ -209,6 +218,52 @@ final class HomeCardToday
             line = word;
         }
         return lines;
+    }
+
+    /** How many cells of these widths, the nearest first, fit whole in the place left. */
+    static int fitting(double left, double... widths)
+    {
+        int count = 0;
+        for (double width : widths) {
+            left -= width;
+            if (left < 0)
+                break;
+            count++;
+        }
+        return count;
+    }
+
+    /**
+     * What today leaves out when it alone is higher than the card (a low card, the largest text),
+     * so that the forecast's credit, which its licence asks for, is never cut off under it: the
+     * hours beside the weather now first, then its chance of rain, then what now is for, then the
+     * date; the weather now and its credit last.
+     */
+    static final class Today
+    {
+        boolean hours, rain, status, date;
+        /** The height it takes. */
+        float height;
+
+        /** `hours`, `rain` and `bare`: the weather's row with the hours, without them, and without the chance of rain either; `rest`: what always stays. */
+        static Today of(float room, float rest, float date, float status, float hours, float rain, float bare)
+        {
+            boolean[][] ways = {
+                { true, true, true, true }, { false, true, true, true }, { false, false, true, true },
+                { false, true, false, true }, { false, false, false, true }, { false, false, false, false },
+            };
+            Today today = new Today();
+            for (boolean[] way : ways) {
+                today.hours = way[0];
+                today.rain = way[1];
+                today.status = way[2];
+                today.date = way[3];
+                today.height = rest + (way[0] ? hours : way[1] ? rain : bare) + (way[2] ? status : 0) + (way[3] ? date : 0);
+                if (today.height <= room)
+                    break;
+            }
+            return today;
+        }
     }
 
     /** What the full card says now, and when that changes next: the pure part. */
@@ -520,7 +575,8 @@ final class HomeCardToday
             views.setContentDescription(R.id.sioul_home_card_now, joined(", ", lines.now.words, lines.now.temperature, lines.now.rain));
             views.setTextViewText(R.id.sioul_home_card_now_temp, lines.now.temperature);
             // The chance of rain alone under it, as the hours have it: its words would push them off the row.
-            views.setTextViewText(R.id.sioul_home_card_now_rain, lines.now.rain);
+            views.setTextViewText(R.id.sioul_home_card_now_rain, fit.rain ? lines.now.rain : "");
+            views.setViewVisibility(R.id.sioul_home_card_now_rain, fit.rain ? View.VISIBLE : View.GONE);
             views.setViewVisibility(R.id.sioul_home_card_hours, fit.hours > 0 ? View.VISIBLE : View.GONE);
             for (int i = 0; i < HOURS.length; i++) {
                 boolean shown = i < fit.hours;
@@ -595,6 +651,8 @@ final class HomeCardToday
     {
         final boolean[] kept = new boolean[LINES];
         boolean parts;
+        /** The chance of rain under the weather now. */
+        boolean rain = true;
         /** The next hours shown beside the weather now; the days shown. */
         int hours, days;
         /** The wind and the air, as much of them as is worth its lines. */
@@ -608,18 +666,36 @@ final class HomeCardToday
             // widest), as many hours as fit, the farthest left out first: never a second row.
             if (lines.now != null) {
                 float now = (36 + 8 + 8) * density + Math.max(paint(24, metrics).measureText(lines.now.temperature), paint(12, metrics).measureText(lines.now.rain));
-                hours = Math.max(0, Math.min(Math.min(HOURS_SHOWN, lines.hours.size()), (int) Math.floor((width - now) / (HOUR_DP * density))));
+                // Each cell as wide as its words, whole at any text size.
+                double[] cells = new double[Math.min(HOURS_SHOWN, lines.hours.size())];
+                for (int i = 0; i < cells.length; i++) {
+                    Cell hour = lines.hours.get(i);
+                    float words = Math.max(paint(13, metrics).measureText(hour.temperature), Math.max(paint(11, metrics).measureText(hour.label), paint(11, metrics).measureText(hour.rain)));
+                    cells[i] = Math.max(HOUR_DP * density, Math.ceil(words) + HOUR_GAP_DP * density);
+                }
+                hours = fitting(width - now, cells);
             }
             // Seven days of 36 dp at least; fewer on a narrow card, four at least.
             int columns = Math.max(4, Math.min(7, (widthDp - 32) / 36));
             float room = (heightDp - 22) * density;
-            // Now's part is always there (what now is for), its space above it too.
+            // Now's space above it is always there.
             float used = 10 * density;
+            boolean status = true, date = true;
             // The weather now: its row, as tall as its hours' cells when they show.
             if (lines.now != null) {
                 float hour = line(11, metrics) + 22 * density + line(13, metrics) + line(11, metrics);
+                float bare = Math.max(36 * density, line(24, metrics));
                 float alone = Math.max(36 * density, line(24, metrics) + line(12, metrics));
-                used += (hours > 0 ? Math.max(hour, alone) : alone) + 6 * density;
+                float rest = used + 6 * density;
+                for (int i : new int[] { WEATHER_LINE, CREDIT })
+                    rest += tall(lines, i, metrics, width);
+                Today today = Today.of(room, rest, tall(lines, DATE, metrics, width), tall(lines, STATUS, metrics, width), hours > 0 ? Math.max(hour, alone) : alone, alone, bare);
+                if (!today.hours)
+                    hours = 0;
+                rain = today.rain;
+                status = today.status;
+                date = today.date;
+                used += (hours > 0 ? Math.max(hour, alone) : rain ? alone : bare) + 6 * density;
             }
             boolean porchGap = false;
             for (int rank = 0; rank <= LAST_RANK; rank++) {
@@ -640,6 +716,8 @@ final class HomeCardToday
                 for (int i = 0; i < LINES; i++) {
                     if (RANKS[i] != rank || lines.texts[i].isEmpty())
                         continue;
+                    if ((i == STATUS && !status) || (i == DATE && !date))
+                        continue;
                     // The warning goes with its code.
                     if (i == WARNING && !kept[CODE])
                         continue;
@@ -647,7 +725,7 @@ final class HomeCardToday
                     boolean porch = i >= DOSE && i <= NOTE;
                     if (porch && !porchGap)
                         height += 10 * density;
-                    // Today's lines and what now is for stay, whatever the height.
+                    // Today's lines and what now is for stay, but for what Today left out.
                     if (rank > 0 && used + height > room)
                         continue;
                     used += height;
@@ -682,6 +760,12 @@ final class HomeCardToday
                     break;
             }
             return height;
+        }
+
+        /** A line's height with the space above it; nothing for one that says nothing. */
+        private static float tall(Lines lines, int i, DisplayMetrics metrics, float width)
+        {
+            return lines.texts[i].isEmpty() ? 0 : ABOVE[i] * metrics.density + lines(lines.texts[i], i, metrics, width);
         }
 
         /** A line's height, its text wrapped on its most lines. */

@@ -44,7 +44,8 @@ QtObject {
     }
 
     readonly property Connections heard: Connections {
-        target: acts.sioul
+        // Not given yet (its owner being made): none, never undefined.
+        target: acts.sioul || null
         ignoreUnknownSignals: true
 
         function onActedOff(token, answer) {
