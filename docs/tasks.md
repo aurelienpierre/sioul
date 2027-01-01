@@ -1,6 +1,6 @@
 # Tasks, notes, links and focus
 
-A plan written in prose is a wall: every line is there at once, and the next step has to be found again each time. Sioul turns the plan into tasks that wait for each other, shows the one step to take now with the reason, and keeps every task tied to what it needs: its notes, the mail it came from, the people, the drafts, the project. The research behind each choice is in [research.md](research.md), findings 6 to 20.
+A plan written in prose is a wall: every line is there at once, and the next step has to be found again each time. Sioul turns the plan into tasks that wait for each other, shows the one step to take now with the reason, and keeps every task tied to what it needs: its notes, the mail it came from, the people, the drafts, the project. A project is not a bigger task, and what comes back belongs to none by default: [Why a project is not a big task](projects.md#why-a-project-is-not-a-big-task). The research behind each choice is in [research.md](research.md), findings 6 to 20.
 
 ## Calm first, for tasks
 1. **One next step, picked for you, with its reason.** "Now" shows one step, why it comes now ("its date is 30 October: three weeks left"; "it frees two other steps"), and the one after it. Equal steps are not shown as a choice to make: Sioul picks, and says it picked. Two other choices wait behind one click.
