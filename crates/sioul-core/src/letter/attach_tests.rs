@@ -63,7 +63,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 }
 
 /// A white PNG of `w` × `h` pixels, its density in dots per inch when given.
-fn png(w: u32, h: u32, dpi: Option<f32>) -> Vec<u8> {
+pub(super) fn png(w: u32, h: u32, dpi: Option<f32>) -> Vec<u8> {
     use std::io::Write as _;
     let chunk = |out: &mut Vec<u8>, kind: &[u8], data: &[u8]| {
         out.extend((data.len() as u32).to_be_bytes());

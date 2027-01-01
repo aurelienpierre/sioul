@@ -32,7 +32,7 @@ Item {
             limits: "", why_not: "", asks: ["Your SIREN or SIRET."], form: formAsked ? "" : "ei", form_asked: formAsked,
             forms: [{ id: "ei", name: "Entrepreneur individuel", company: false }, { id: "sasu", name: "SASU", company: true }], company: false,
             regime: "micro", regimes: [{ id: "micro", name: "Micro" }, { id: "reel", name: "Réel" }],
-            schemes: [{ id: "franchise", name: "Small-business exemption (franchise)", mention: "TVA non applicable, art. 293 B du CGI" }, { id: "liable", name: "Liable for VAT" }], tax: mock.taxRows, scheme_now: "franchise",
+            schemes: [{ id: "franchise", name: "Small-business exemption (franchise)", mention: "TVA non applicable, art. 293 B du CGI" }, { id: "liable", name: "Liable for VAT" }, { id: "care", name: "Care exempt", mention: "Exonération de TVA, art. 261-4-1° du CGI" }], tax: mock.taxRows, scheme_now: "franchise",
             ids: [{ kind: "siret", value: "732 829 320 00017", printed: true }], id_kinds: [{ kind: "siren", name: "SIREN" }, { kind: "siret", name: "SIRET" }, { kind: "vat", name: "VAT number" }], older_siret: "",
             name: "Camille Exemple", trade_name: "", address: "2 place de l’Exemple", postcode: "69001", city: "Lyon", country: "", country_default: "FR", email: "",
             banks: [{ holder: "Camille Exemple", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "", valid: true }], qr: true, payment: "",
@@ -148,6 +148,20 @@ Item {
             block = createTemporaryObject(blockComponent, root, { width: 700 })
             tryVerify(() => named(block, "externalOverlap").length === 1, 3000)
             compare(named(block, "externalOverlap")[0].text, mock.overlap)
+        }
+
+        // The words typed for one scheme are never another's: a scheme changed shows its own.
+        function test_a_scheme_changed_leaves_the_other_s_words() {
+            mock.taxRows = [{ from: "", scheme: "franchise", mention: "Typed for the franchise" }]
+            mock.asked = false
+            const block = createTemporaryObject(blockComponent, root, { width: 700 })
+            tryVerify(() => named(block, "invoiceScheme").length === 1, 3000)
+            const box = named(block, "invoiceScheme")[0]
+            box.activated(0)
+            compare(mock.saved[0].value[0].mention, "Typed for the franchise", "the same one")
+            box.activated(2)
+            const row = mock.saved[mock.saved.length - 1].value[0]
+            compare([row.scheme, row.mention], ["care", ""])
         }
 
         // A VAT scheme's first day is a day, picked or typed in a date field;

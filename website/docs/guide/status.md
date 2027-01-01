@@ -185,6 +185,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A supply or a client made from New** is said made, no longer “Undone.”. Tried with stand-ins only.
 - **A box's code typed by hand** waits for no confirmation, unless its lot may have run into what follows it; what is read from a picture is still confirmed. Tried with stand-ins only.
 - **A new routine** offers no other routine under its title: Enter makes the one you typed. Tried with stand-ins only.
+- **A letter changed elsewhere while you write it**, by an AI agent or another device, is never written over: your text is kept as a new draft beside it, and Sioul says so. What an AI agent takes off a letter comes back whole with **Undo** ([Writing a letter](papers.md#writing-a-letter)). Tried with stand-ins only.
+- **Several boxes ticked in a row on the list card** of the phone's home screen are all kept. Tried with stand-ins only.
 
 ## Systems {#systems}
 

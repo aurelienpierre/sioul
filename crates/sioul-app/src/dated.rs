@@ -349,7 +349,7 @@ mod tests {
         let zone = TimeZone::get("Europe/Paris").unwrap();
         let today: Date = "2026-10-26".parse().unwrap();
         let reading = sioul_core::letters::Reading { sender: "CAF".into(), appointment: Some(("2026-10-29".parse().unwrap(), Some((14, 0)))), ..Default::default() };
-        let letters = Letters { docs: sioul_core::storage::Places::under(std::path::Path::new("/nowhere/Notes")).letters, root: "/nowhere/Notes".into(), list: vec![Letter { id: "caf-1".into(), status: "new".into(), reading, ..Default::default() }] };
+        let letters = Letters { docs: sioul_core::storage::Places::under(std::path::Path::new("/nowhere/Notes")).letters, root: "/nowhere/Notes".into(), list: vec![Letter { id: "caf-1".into(), status: "new".into(), reading, ..Default::default() }], ..Default::default() };
         let at = |time: &str| format!("2026-10-29T{time}").parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let block = Occurrence { key: "/nowhere/block.ics".into(), uid: "block".into(), summary: "Gather the papers".into(), task: "gather".into(), start: at("13:30"), end: at("14:00"), ..Occurrence::default() };
         let cancelled = Occurrence { key: "/nowhere/gone.ics".into(), uid: "gone".into(), summary: "Doctor".into(), cancelled: true, start: at("14:00"), end: at("14:30"), ..Occurrence::default() };

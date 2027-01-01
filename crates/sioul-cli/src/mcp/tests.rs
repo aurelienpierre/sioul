@@ -217,7 +217,7 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
         reading: sioul_core::letters::Reading { sender: "Zeugma Office".into(), deadline: Zoned::now().date().tomorrow().ok(), ..Default::default() },
         ..Default::default()
     };
-    sioul_core::letters::Letters { docs: sioul_core::storage::Places::under(store).letters, root: store.to_path_buf(), list: vec![letter] }.save().unwrap();
+    sioul_core::letters::Letters { docs: sioul_core::storage::Places::under(store).letters, root: store.to_path_buf(), list: vec![letter], ..Default::default() }.save().unwrap();
     // In no project: a paper, the phone's messages, a call.
     let mut wallet = sioul_core::papers::Wallet { docs: sioul_core::storage::Places::under(store).papers, root: store.to_path_buf(), papers: Vec::new() };
     wallet.put(sioul_core::papers::Paper { title: "Identity card".into(), kind: sioul_core::papers::Kind::of("identity"), until: Some(jiff::civil::date(2031, 5, 1)), ..Default::default() });
@@ -8035,6 +8035,32 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     assert!(undone_pdf.is_file());
     assert!(said_about("Bureau des Retours").put_back(), "Undo");
     assert!(!copy.exists() && !undone_source.exists() && !undone_pdf.exists(), "the copy, the source and the PDF gone");
+}
+
+/// An agent's change that takes an attachment off a draft is undone whole: its copy back beside the
+/// letter, the source and the PDF as they were.
+#[test]
+fn undo_brings_back_an_attachment_an_agent_took_off() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let store = home.root.join("store");
+    let inbox = drop_box("attachment-back");
+    std::fs::write(inbox.join("card.png"), tiny_png(60, 40)).unwrap();
+    let card = inbox.join("card.png").display().to_string();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Service des Cartes", "address": "3 rue C\n69003 Lyon" }], "body": "Ci-joint la carte.", "date": "2026-12-14", "attachments": [{ "add": card, "turn": 0 }] }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    let (source, pdf) = (store.join(data["source"].as_str().unwrap()), store.join(data["pdf"].as_str().unwrap()));
+    let copy = source.with_file_name(format!("{}.attached.card.png", source.file_stem().unwrap().to_string_lossy()));
+    let read = || [&source, &copy, &pdf].map(|p| std::fs::read(p).ok());
+    let before = read();
+    assert!(before.iter().all(Option::is_some));
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": data["letter"], "attachments": [] }));
+    assert_ne!(changed["isError"], true, "{changed}");
+    assert!(!copy.exists() && read() != before, "taken off");
+    assert!(said_about("Service des Cartes").put_back(), "Undo");
+    assert!(read() == before, "the copy, the source and the PDF as they were");
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is

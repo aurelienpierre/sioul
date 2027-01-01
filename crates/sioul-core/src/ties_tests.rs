@@ -103,6 +103,7 @@ impl Fixture {
             root: PathBuf::from("/stand-in/notes"),
             docs: crate::storage::Places::under(std::path::Path::new("/stand-in/notes")).letters,
             list: vec![crate::letters::Letter { id: "caf-1".into(), file: "letters/caf.pdf".into(), project: "flat".into(), task: "answer-caf".into(), status: "new".into(), reading: crate::letters::Reading { sender: "CAF".into(), ..Default::default() }, ..Default::default() }],
+            ..Default::default()
         };
         let sources = Sources {
             movements: vec![

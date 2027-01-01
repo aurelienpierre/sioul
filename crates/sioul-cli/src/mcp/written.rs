@@ -334,11 +334,11 @@ fn resolve(places: &sioul_core::storage::Places, consent: &sioul_core::consent::
 
 /// The steps applied to a draft's header (its source at `md`): the list
 /// made again in the order given, those kept with their options changed and
-/// the files added copied in; then the attachments not given taken off
-/// (their copies removed, their enclosure lines when no other gives them).
-/// Copies are made before anything is removed, so that a failure removes
-/// nothing. The copies made, for Undo.
-fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<Vec<PathBuf>, String> {
+/// the files added copied in; then the attachments not given taken off the
+/// list (their enclosure lines when no other gives them). The copies made,
+/// for Undo, and those no longer listed, still beside the letter: they go
+/// once the letter is written (`agentwrites::set_aside`).
+fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     let before = h.attachments.clone();
     let mut list: Vec<Attachment> = Vec::new();
     let mut made = Vec::new();
@@ -360,9 +360,10 @@ fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<Vec<PathBuf>, St
     h.attachments = list;
     h.attachments.extend(gone.iter().cloned());
     for a in &gone {
-        written::detach(md, h, &a.file)?;
+        written::unlist(h, &a.file)?;
     }
-    Ok(made)
+    let beside = written::Beside::source(md);
+    Ok((made, gone.iter().filter(|a| attach::plain_name(&a.file)).map(|a| beside.path(&a.file)).collect()))
 }
 
 /// The attachments as rendered, as data: each with its line in the person's words.
@@ -471,7 +472,7 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         None => Vec::new(),
     };
     let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
-    let was = before(&manifest);
+    let mut was = Vec::new();
     let me = profile(s);
     let ctx = context(s, &me);
     let mut made: Vec<PathBuf> = Vec::new();
@@ -479,11 +480,12 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         steps.push(Step::Add { bytes, name, from: String::new(), wanted: Wanted::default() });
     }
     let (letter, rendered) = Letters::try_change_at(&places, |all| {
+        was.push(before(&manifest));
         let (mut letter, mut rendered) = written::create(all, h.clone(), &body, &folder, &ctx)?;
         if !steps.is_empty() {
             let md = all.docs.path_of(&letter.markdown);
             let (mut with, body) = written::read(all, &letter)?;
-            made = apply(&md, &mut with, steps)?;
+            (made, _) = apply(&md, &mut with, steps)?;
             (letter, rendered) = written::save(all, &letter.id, &with, &body, &ctx)?;
         }
         letter.project = project.clone();
@@ -494,7 +496,8 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     ties.retain(|t| *t != uri);
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     let md = places.letters.path_of(&letter.markdown);
-    let mut undo = undo_of(vec![was, (md, None)]);
+    was.push((md, None));
+    let mut undo = undo_of(was);
     // Its PDF and the attachments' copies, made by this draft: Undo removes them with its source.
     undo.push(FileChange::rendered(&places.letters.path_of(&letter.file)));
     undo.extend(made.iter().map(|p| FileChange::made(p)));
@@ -527,6 +530,9 @@ fn reachable(s: &Session, id: &str, uri: &str) -> Result<(sioul_core::storage::P
     Ok((places, letter))
 }
 
+/// The letter isn't as it was read.
+const MEANWHILE: &str = "This letter was changed meanwhile: nothing was written. Read it again with get_letter, then change it.";
+
 pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     let (id, uri) = letter_id(args)?;
     let (places, letter) = reachable(s, &id, &uri)?;
@@ -541,6 +547,7 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let all = Letters::load_at(&places)?;
     let (mut h, mut body) = written::read(&all, &letter)?;
+    let read = (h.clone(), body.clone());
     if let Some(to) = recipients(s, args, &loaded, &world, &consent)? {
         h.to = to;
     }
@@ -556,19 +563,30 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
     let md = places.letters.path_of(&letter.markdown);
-    let was = vec![before(&manifest), before(&md)];
+    let mut was = Vec::new();
     let me = profile(s);
     let ctx = context(s, &me);
-    let mut made: Vec<PathBuf> = Vec::new();
+    let (mut made, mut gone): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     let (letter, rendered) = Letters::try_change_at(&places, |all| {
+        // Changed by the person since it was read: their words are never written over.
+        let now = all.get(&id).filter(|l| l.markdown == letter.markdown).ok_or(MEANWHILE)?;
+        if now.state == State::Draft && written::read(all, now)? != read {
+            return Err(MEANWHILE.to_string());
+        }
+        was = vec![before(&manifest), before(&md)];
+        // Not written whole, the draft is as it was: no Undo is offered for it.
+        all.done.keep(&md)?;
+        all.done.keep(&all.docs.path_of(&now.file))?;
         if let Some(steps) = steps {
-            made = apply(&md, &mut h, steps)?;
+            (made, gone) = apply(&md, &mut h, steps)?;
         }
         written::save(all, &id, &h, &body, &ctx)
     })?;
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     let mut undo = undo_of(was);
     undo.extend(made.iter().map(|p| FileChange::made(p)));
+    // Each copy taken off, kept for Undo; one that can't be stays beside the letter, where nothing lists it.
+    undo.extend(gone.iter().filter_map(|p| sioul_core::agentwrites::set_aside(p).ok()));
     say_in_window(s.say("agent-letter-redrafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} changed and rendered again: <{uri}>, {} page{}.", crate::one_line(&to), rendered.pages, if rendered.pages == 1 { "" } else { "s" });

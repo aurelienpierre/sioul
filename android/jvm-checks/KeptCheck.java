@@ -160,6 +160,12 @@ public final class KeptCheck
             JSONObject asked = new JSONObject().put("verb", "write").put("name", "home-card.json").put("text", "{\"v\":4}");
             expect("write", new JSONObject(Kept.call(folder, asked)).optBoolean("ok"), true);
             expect("read", new JSONObject(Kept.call(folder, new JSONObject().put("verb", "read").put("name", "home-card.json"))).optString("text"), "{\"v\":4}");
+            File shut = new File(folder, "list-cards.json");
+            put(shut, "not sealed");
+            JSONObject aside = new JSONObject().put("verb", "aside").put("name", "list-cards.json");
+            expect("put aside", new JSONObject(Kept.call(folder, aside)).optBoolean("ok"), true);
+            expect("as it was, under another name", shut.exists() || !new File(folder, "list-cards.json.unread").delete(), false);
+            expect("none to put aside", new JSONObject(Kept.call(folder, aside)).optBoolean("ok"), false);
             expect("read none", new JSONObject(Kept.call(folder, new JSONObject().put("verb", "read").put("name", "calls/recent.json"))).has("text"), false);
             JSONObject lines = new JSONObject(Kept.call(folder, new JSONObject().put("verb", "lines").put("name", "calls/held.jsonl")));
             expect("lines and how many on the disk", lines.getJSONArray("lines").length() + " of " + lines.getInt("seen"), "2 of 2");

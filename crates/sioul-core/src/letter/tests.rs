@@ -562,6 +562,145 @@ fn a_draft_not_written_leaves_no_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// What is done to a letter's files when the letters' list can't be written is taken back: the list
+/// still names them, the source and the PDF are the draft's, a signature removed is there again.
+#[test]
+fn files_go_back_when_the_list_cannot_be_written() {
+    use crate::letters::{Letters, State};
+    let (root, _) = letters_in("taken-back");
+    let places = crate::storage::Places::under(&root);
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(&EXAMPLE.replace("id: 2026-12-12-5e1c09a7\n", "")).unwrap().unwrap();
+    let (letter, _) = Letters::try_change_at(&places, |all| written::create(all, h.clone(), &body, "Eau", &ctx)).unwrap();
+    let read = |file: &str| std::fs::read(root.join(file)).ok();
+    let blocked = root.join("letters/letters.toml.new");
+    // A folder stands where the list is written first.
+    std::fs::create_dir(&blocked).unwrap();
+    let draft = (read(&letter.markdown), read(&letter.file));
+    let sent = |all: &mut Letters| written::mark_sent(all, &letter.id, &ctx, date(2026, 12, 14), "post", "");
+    assert!(Letters::try_change_at(&places, sent).is_err());
+    assert_eq!((read(&letter.markdown), read(&letter.file)), draft, "a draft still, as it was");
+    let moved = |all: &mut Letters| all.move_folder(State::Draft, "Eau", "Maison");
+    assert!(Letters::try_change_at(&places, moved).is_err());
+    assert_eq!((read(&letter.markdown), read(&letter.file)), draft, "its folder back");
+    let filed = |all: &mut Letters| {
+        let mut one = all.get(&letter.id).cloned().unwrap();
+        all.file_into(&mut one, State::Draft, "Autre")?;
+        all.put(one);
+        Ok(())
+    };
+    assert!(Letters::try_change_at(&places, filed).is_err());
+    assert_eq!((read(&letter.markdown), read(&letter.file)), draft, "its files back");
+    // Sent for good, signed, then back to draft.
+    std::fs::remove_dir(&blocked).unwrap();
+    let gone = Letters::try_change_at(&places, sent).unwrap();
+    std::fs::write(root.join(format!("{}.sig", gone.file)), b"sig").unwrap();
+    std::fs::create_dir(&blocked).unwrap();
+    assert!(Letters::try_change_at(&places, |all| written::back_to_draft(all, &letter.id)).is_err());
+    assert_eq!(read(&format!("{}.sig", gone.file)).as_deref(), Some(&b"sig"[..]), "the signature is there");
+    assert!(read(&gone.markdown).is_some() && read(&gone.file).is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A draft's source and PDF are written whole beside, then put in their place: what was there is
+/// never cut, and a file's permissions stay.
+#[cfg(unix)]
+#[test]
+fn a_draft_is_never_written_over_in_place() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (root, mut letters) = letters_in("whole");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(EXAMPLE).unwrap().unwrap();
+    let (letter, _) = written::create(&mut letters, h.clone(), &body, "", &ctx).unwrap();
+    let (md, pdf) = (root.join(&letter.markdown), root.join(&letter.file));
+    std::fs::set_permissions(&md, std::fs::Permissions::from_mode(0o640)).unwrap();
+    let before = (std::fs::read(&md).unwrap(), std::fs::read(&pdf).unwrap());
+    std::fs::hard_link(&md, root.join("md")).unwrap();
+    std::fs::hard_link(&pdf, root.join("pdf")).unwrap();
+    written::save(&mut letters, &letter.id, &h, "Un autre corps.", &ctx).unwrap();
+    assert_eq!((std::fs::read(root.join("md")).unwrap(), std::fs::read(root.join("pdf")).unwrap()), before);
+    assert!(std::fs::read_to_string(&md).unwrap().contains("Un autre corps.") && std::fs::read(&pdf).unwrap() != before.1);
+    assert_eq!(std::fs::metadata(&md).unwrap().permissions().mode() & 0o777, 0o640);
+    assert_eq!(std::fs::read_dir(md.parent().unwrap()).unwrap().count(), 2, "nothing left beside");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A text kept beside the draft another writer changed: the two are there, with the attachments,
+/// the folder and the project; its files are taken out whole when the list can't be written.
+#[test]
+fn a_text_is_kept_beside_the_draft_changed_elsewhere() {
+    use crate::letters::Letters;
+    let (root, _) = letters_in("beside");
+    let places = crate::storage::Places::under(&root);
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(EXAMPLE).unwrap().unwrap();
+    let (letter, h) = Letters::try_change_at(&places, |all| {
+        let (mut letter, _) = written::create(all, h.clone(), &body, "Eau", &ctx)?;
+        let mut h = h.clone();
+        written::attach(&all.docs.path_of(&letter.markdown), &mut h, &super::attach_tests::png(4, 4, None), "photo.png", Default::default())?;
+        (letter, _) = written::save(all, &letter.id, &h, &body, &ctx)?;
+        letter.project = "flat".into();
+        all.put(letter.clone());
+        Ok((letter, h))
+    })
+    .unwrap();
+    let before = std::fs::read(root.join(&letter.markdown)).unwrap();
+    let mut made = None;
+    let (kept, _) = Letters::try_change_at(&places, |all| written::keep_beside(all, &letter.id, &h, "Le mien.", &ctx, &mut made)).unwrap();
+    assert!(kept.id != letter.id && kept.file != letter.file && kept.project == "flat" && made.is_some());
+    assert_eq!(std::fs::read(root.join(&letter.markdown)).unwrap(), before, "the other one as it was");
+    let all = Letters::load_at(&places).unwrap();
+    let (mine, text) = written::read(&all, &kept).unwrap();
+    assert!(text.contains("Le mien.") && mine.attachments.len() == 1 && all.folder_of(&kept) == "Eau");
+    assert!(written::Beside::source(&root.join(&kept.markdown)).path("photo.png").is_file());
+    let count = || std::fs::read_dir(root.join(&letter.file).parent().unwrap()).unwrap().count();
+    let (there, mut made) = (count(), None);
+    std::fs::create_dir(root.join("letters/letters.toml.new")).unwrap();
+    assert!(Letters::try_change_at(&places, |all| written::keep_beside(all, &letter.id, &h, "Le mien.", &ctx, &mut made)).is_err());
+    written::unmake(&places, made.as_ref().unwrap());
+    assert_eq!(count(), there, "nothing piles up");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// An editor's text is written over the source it read, rendered again or not; over nobody else's:
+/// changed, sent or removed by another writer, both stay. A source that can't be read is no empty one.
+#[test]
+fn an_editor_never_writes_over_another_writer_s_change() {
+    use crate::letters::State;
+    let (root, mut letters) = letters_in("read");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(EXAMPLE).unwrap().unwrap();
+    let (letter, _) = written::create(&mut letters, h.clone(), &body, "Eau", &ctx).unwrap();
+    let md = root.join(&letter.markdown);
+    let now = |md: &std::path::Path| std::fs::read_to_string(md).unwrap();
+    let id = letter.id.as_str();
+    let read = written::stamp(id, &now(&md));
+    assert_eq!(written::stamp(id, EXAMPLE), read, "the same letter, however it is set");
+    written::rerender(&mut letters, id, &ctx).unwrap();
+    let save = |letters: &mut crate::letters::Letters, text: &str, read: &str| written::save_read(letters, id, &h, text, read, &ctx, &mut None);
+    let first = save(&mut letters, "Premier.", &read).unwrap();
+    assert!(!first.kept_beside && first.answered.is_some() && now(&md).contains("Premier."));
+    // Its own text written, its answer lost: no other writer's.
+    assert!(!save(&mut letters, "Premier.", &read).unwrap().kept_beside);
+    // Another writer's since.
+    std::fs::write(&md, header::write(&h, "Le leur.")).unwrap();
+    let beside = save(&mut letters, "Le mien.", &written::stamp(id, &header::write(&h, "Premier."))).unwrap();
+    assert!(beside.kept_beside && beside.letter.id != id && letters.folder_of(&beside.letter) == "Eau");
+    assert!(now(&md).contains("Le leur.") && now(&root.join(&beside.letter.markdown)).contains("Le mien."));
+    // Not read: refused, and as it was.
+    std::fs::write(&md, b"\xff\xfe").unwrap();
+    assert!(save(&mut letters, "Le mien.", &read).is_err());
+    assert_eq!(std::fs::read(&md).unwrap(), b"\xff\xfe");
+    // Sent, then removed elsewhere.
+    std::fs::write(&md, header::write(&h, "Le leur.")).unwrap();
+    written::mark_sent(&mut letters, id, &ctx, date(2026, 12, 14), "post", "").unwrap();
+    let after = save(&mut letters, "Encore.", &written::stamp(id, &header::write(&h, "Le leur."))).unwrap();
+    assert!(after.kept_beside && after.letter.state == State::Draft && letters.get(id).unwrap().state == State::Sent);
+    letters.list.retain(|l| l.id != id);
+    assert!(now(&root.join(&save(&mut letters, "Gardé.", &read).unwrap().letter.markdown)).contains("Gardé."));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A source changed by hand is read again: its list fields made anew.
 #[test]
 fn a_source_changed_by_hand_is_read_again() {

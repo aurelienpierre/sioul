@@ -258,6 +258,7 @@ sioul-app/src/door.rs	write	1	crate::files::write_whole(path, &beside, bytes)
 # sioul-app/src/kept.rs: on a computer, the names of Java's own files on a phone, at their old places in the state folder (the call screening's notes, the home card, the texts' results): no item.
 sioul-app/src/kept.rs	write	1	crate::files::write_whole(&path, &path.with_file_name(format!(".{file}.{}.new", std::process::id())), text)
 sioul-app/src/kept.rs	remove	1	crate::files::remove_file(path(name))
+sioul-app/src/kept.rs	set_aside	1	crate::files::rename(path(name), path(&format!("{name}.unread")))
 sioul-app/src/kept.rs	keep	1	crate::files::write_whole(&path, &path.with_file_name(format!(".{file}.{}.new", std::process::id())), text)
 
 # sioul-app/src/texts.rs: the phone's texts: its ledgers, media sealed at rest, messages to send and their copies: no item.
@@ -415,6 +416,8 @@ sioul-core/src/agents.rs	note_client_locked	1	crate::files::remove_file(&fresh)
 
 # sioul-core/src/agentwrites.rs: the time of the newest agent's change the window said, for the next start (state): no item.
 sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string())
+# sioul-core/src/agentwrites.rs: the files kept for the Undo of a change older than a month taken out (state): no item.
+sioul-core/src/agentwrites.rs	trim	1	let _ = crate::files::remove_dir_all(entry.path());
 
 
 # sioul-core/src/background.rs: the tasks in the background (`time/background.toml`, beside the timer's `running.toml`): no item.
@@ -655,14 +658,16 @@ sioul-core/src/letters.rs	save_text	1	crate::files::write(folder.join(format!("{
 sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 # sioul-core/src/letters.rs: a folder of the person's own moved or renamed whole, its letters with it; an emptied folder taken out (the letters' folder): no item.
 sioul-core/src/letters.rs	move_folder	1	crate::files::rename(&old, &new)
+# sioul-core/src/letters.rs: a letter's files put back as they were when the letters' list can't be written (the letters' folder): no item.
+sioul-core/src/letters.rs	take_back	1	crate::files::rename(to, from) } else { crate::filelock::move_whole(to, from)
+sioul-core/src/letters.rs	take_back	1	crate::filelock::replace(path, bytes)
 sioul-core/src/letters.rs	prune	1	let _ = crate::files::remove_dir(dir);
 # sioul-core/src/letter/written.rs: the source and PDF of a letter that could not be written whole taken out, before any list names them: no item.
 sioul-core/src/letter/written.rs	create	1	crate::files::remove_file(path)
-sioul-core/src/letter/written.rs	unmake	1	crate::files::remove_file(places.letters.path_of(file))
+sioul-core/src/letter/written.rs	unmake	1	crate::files::remove_file(path)
 # sioul-core/src/letter/written.rs: a written letter's source and PDF side by side in the letters' folder, and its signature taken out when it goes back to draft: no item.
-sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
-sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
-sioul-core/src/letter/written.rs	follow_sources	1	crate::files::write(all.docs.path_of(&letter.file), &rendered.pdf)
+sioul-core/src/letter/written.rs	write_over	1	crate::files::write(path, bytes)
+sioul-core/src/letter/written.rs	write_over	1	crate::files::write_whole(path, Path::new(&beside), bytes)
 sioul-core/src/letter/written.rs	back_to_draft	1	crate::files::remove_file(&signature)
 # sioul-core/src/letter/written.rs: a written letter's attachment copied beside its source, and its copy removed when it is taken off (the letters' folder): no item.
 sioul-core/src/letter/written.rs	attach	1	crate::files::write(&path, bytes)

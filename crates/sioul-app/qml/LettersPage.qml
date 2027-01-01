@@ -140,6 +140,7 @@ Item {
     // The letters' editor, made at its first use: a letter of the list (`id`), or a new one ("") in the
     // folder shown, with the fields given (its recipient, from a contact's card) or none.
     function writeLetter(id, fields) {
+        section.problem = ""
         editorLoader.active = true
         if (id === "")
             editorLoader.made.newLetter(fields || {}, page.stateShown === "draft" ? page.folderShown : "")
@@ -167,6 +168,7 @@ Item {
             theme: page.theme
             window: page.window
             onSaved: page.reload()
+            onRefused: why => section.problem = why
         }
     }
 

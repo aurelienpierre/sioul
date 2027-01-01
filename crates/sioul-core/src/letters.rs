@@ -530,11 +530,61 @@ pub struct Letters {
     /// Where the scans are, and are filed.
     pub docs: crate::storage::Docs,
     pub list: Vec<Letter>,
+    /// What was done to the letters' files since the list was last written.
+    pub done: Done,
+}
+
+/// What was done to the letters' files since the list was last written: taken back, the last first,
+/// when the list can't be written (`Letters::try_change_at`), so that it still names them.
+#[derive(Debug, Clone, Default)]
+pub struct Done(std::sync::Arc<std::sync::Mutex<Vec<Step>>>);
+
+#[derive(Debug)]
+enum Step {
+    /// A file or a folder moved, from where to where.
+    Moved(PathBuf, PathBuf),
+    /// A file about to be written over or removed, and its bytes.
+    Bytes(PathBuf, Vec<u8>),
+}
+
+impl Done {
+    fn add(&self, step: Step) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(step);
+    }
+
+    fn take(&self) -> Vec<Step> {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    /// A letter's file about to be written over or removed, its bytes kept to be put back; one that
+    /// is there and can't be read is refused.
+    pub fn keep(&self, path: &Path) -> Result<(), String> {
+        match crate::files::read(path) {
+            Ok(bytes) => self.add(Step::Bytes(path.to_path_buf(), bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+        Ok(())
+    }
+
+    /// Everything done put back as it was, the last first; a file that took a place since stays.
+    fn take_back(&self) {
+        for step in self.take().into_iter().rev() {
+            let back = match &step {
+                Step::Moved(from, to) if from.present() || !to.present() => Ok(()),
+                Step::Moved(from, to) => from.parent().map_or(Ok(()), crate::files::create_dir_all).and_then(|()| if crate::files::is_dir(to) { crate::files::rename(to, from) } else { crate::filelock::move_whole(to, from) }),
+                Step::Bytes(path, bytes) => crate::filelock::replace(path, bytes),
+            };
+            if let Err(e) = back {
+                eprintln!("sioul: a letter's file could not be put back: {e}");
+            }
+        }
+    }
 }
 
 impl Default for Letters {
     fn default() -> Letters {
-        Letters { root: PathBuf::new(), docs: crate::storage::Places::under(Path::new("")).letters, list: Vec::new() }
+        Letters { root: PathBuf::new(), docs: crate::storage::Places::under(Path::new("")).letters, list: Vec::new(), done: Done::default() }
     }
 }
 
@@ -557,9 +607,11 @@ impl Letters {
             let mut letters = Letters::load_at(places)?;
             // Scans in the layout before the states (`<year>/`): filed under their state first.
             letters.migrate();
-            let out = change(&mut letters)?;
-            letters.save()?;
-            Ok(out)
+            let out = change(&mut letters).and_then(|out| letters.save().map(|()| out));
+            if out.is_err() {
+                letters.done.take_back();
+            }
+            out
         })
     }
 
@@ -620,7 +672,7 @@ impl Letters {
         let path = Letters::folder(root).join(MANIFEST);
         let text = match crate::files::read_list_in(&path, root) {
             Ok(Some(text)) => text,
-            Ok(None) => return Ok(Letters { root: root.to_path_buf(), docs, list: Vec::new() }),
+            Ok(None) => return Ok(Letters { root: root.to_path_buf(), docs, list: Vec::new(), done: Done::default() }),
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
         let table: toml::Table = text.parse().map_err(|e: toml::de::Error| format!("{}: {e}", path.display()))?;
@@ -664,7 +716,7 @@ impl Letters {
                 })
             })
             .collect();
-        Ok(Letters { root: root.to_path_buf(), docs, list })
+        Ok(Letters { root: root.to_path_buf(), docs, list, done: Done::default() })
     }
 
     pub fn get(&self, id: &str) -> Option<&Letter> {
@@ -791,6 +843,7 @@ impl Letters {
         let mut moves = vec![(from, target.clone())];
         moves.extend(siblings.into_iter().map(|(sibling, rest)| (sibling, named(&format!("{base}{rest}")))));
         move_all(&moves)?;
+        moves.iter().for_each(|(from, to)| self.done.add(Step::Moved(from.clone(), to.clone())));
         if !letter.markdown.is_empty() {
             let markdown = self.docs.path_of(&letter.markdown);
             if let Some((_, to)) = moves.iter().skip(1).find(|(sibling, _)| *sibling == markdown) {
@@ -936,6 +989,7 @@ impl Letters {
             crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
         crate::files::rename(&old, &new).map_err(|e| format!("{from}: {e}"))?;
+        self.done.add(Step::Moved(old.clone(), new.clone()));
         let mut moved = Vec::new();
         let docs = &self.docs;
         let follow = |name: &str| -> Option<String> {
@@ -1050,6 +1104,8 @@ impl Letters {
     /// Written whole, under the file's lock.
     pub fn save(&self) -> Result<(), String> {
         crate::filelock::with_lock(&Letters::folder(&self.root).join(MANIFEST), || self.write())?;
+        // The list names the files as they are now.
+        self.done.take();
         crate::changes::said(crate::changes::Kind::Letters);
         crate::wiring::signals::raise("letter");
         Ok(())

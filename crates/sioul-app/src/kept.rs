@@ -53,6 +53,43 @@ pub(crate) fn read(name: &str) -> Option<String> {
     }
 }
 
+/// A file's text, for who writes it again whole: none when there is none, an error when it is
+/// there and does not open (its key gone, the disk failing).
+pub(crate) fn read_checked(name: &str) -> Result<Option<String>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let answer = ask("read", name, serde_json::Value::Null);
+        if let Some(text) = answer["text"].as_str() {
+            return Ok(Some(text.to_string()));
+        }
+        let stamp = ask("stamp", name, serde_json::Value::Null);
+        if answer.is_object() && stamp.is_object() && stamp["at"].is_null() { Ok(None) } else { Err(format!("{name}: not read by Java")) }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        match crate::files::read_to_string(path(name)) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("{name}: {e}")),
+        }
+    }
+}
+
+/// A file that does not open put aside, as it is, under its name and ".unread": the last one so.
+pub(crate) fn set_aside(name: &str) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        match ask("aside", name, serde_json::Value::Null)["ok"].as_bool() {
+            Some(true) => Ok(()),
+            _ => Err(format!("{name}: not put aside by Java")),
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::files::rename(path(name), path(&format!("{name}.unread"))).map_err(|e| format!("{name}: {e}"))
+    }
+}
+
 /// A file written whole (sealed by Java on a phone): beside, then in place.
 pub(crate) fn write(name: &str, text: &str) -> Result<(), String> {
     #[cfg(target_os = "android")]

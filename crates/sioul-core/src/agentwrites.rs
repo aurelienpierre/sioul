@@ -391,8 +391,31 @@ pub fn dated(said: &[Said], asked: Vec<(i64, String)>, now_ms: i64) -> Vec<Dated
     all.into_iter().map(|(at, line, said)| Dated { at, line, undo: said.is_some_and(Said::undoable) }).collect()
 }
 
-/// What is older than `KEPT_MS` taken out; how many went.
+/// Where the files a change took away are kept for its Undo, each in a folder named by its time.
+fn set_aside_folder() -> PathBuf {
+    path().with_file_name("taken-off")
+}
+
+/// A file a change takes away, moved among those kept for its Undo (`KEPT_MS`): what the change
+/// says of it, which moves it back where it was.
+pub fn set_aside(file: &Path) -> Result<FileChange, String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let name = file.file_name().ok_or("no name")?;
+    let folder = set_aside_folder().join(format!("{}-{}-{}", jiff::Timestamp::now().as_millisecond(), std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    crate::files::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let kept = folder.join(name);
+    crate::filelock::move_whole(file, &kept).map_err(|e| e.to_string())?;
+    Ok(FileChange::moved(file, &kept))
+}
+
+/// What is older than `KEPT_MS` taken out, with the files kept for its Undo; how many changes went.
 pub fn trim(now_ms: i64) -> Result<usize, String> {
+    for entry in crate::files::read_dir(set_aside_folder()).into_iter().flatten().flatten() {
+        let made = entry.file_name().to_string_lossy().split('-').next().and_then(|at| at.parse::<i64>().ok());
+        if made.is_some_and(|at| now_ms - at > KEPT_MS) {
+            let _ = crate::files::remove_dir_all(entry.path());
+        }
+    }
     crate::calls::rewrite_lines(&path(), |line| serde_json::from_str::<Said>(line).is_ok_and(|s| now_ms - s.at > KEPT_MS))
 }
 

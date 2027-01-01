@@ -526,7 +526,8 @@ final class Kept
     /**
      * Rust's question (StepService.call "kept"; crates/sioul-app/src/kept.rs):
      * {verb, name, …} answered in JSON. "read" {text} or {}; "write" {text}
-     * {ok}; "remove" {ok}; "lines" {lines, seen}; "keep" {seen, lines} {ok};
+     * {ok}; "remove" {ok}; "aside" {ok}, a file that does not open renamed
+     * to its name and ".unread"; "lines" {lines, seen}; "keep" {seen, lines} {ok};
      * "stamp" {size, at} or {}. Pure but for the folder: KeptCheck.
      */
     static String call(File folder, JSONObject asked) throws JSONException
@@ -547,6 +548,10 @@ final class Kept
             return out.put("ok", writeText(file, asked.optString("text", ""))).toString();
         case "remove":
             return out.put("ok", delete(file)).toString();
+        case "aside": {
+            File aside = new File(folder, name + ".unread");
+            return out.put("ok", locked(file, false, () -> file.renameTo(aside))).toString();
+        }
         case "lines": {
             int seen = count(file);
             List<String> lines = lines(file);

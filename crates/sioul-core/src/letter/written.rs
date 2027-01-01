@@ -95,17 +95,24 @@ pub fn attach(md: &Path, header: &mut Header, bytes: &[u8], name: &str, mut opti
 /// same), its copy beside the source removed. The file it was copied from
 /// stays where it was.
 pub fn detach(md: &Path, header: &mut Header, file: &str) -> Result<(), String> {
-    let at = header.attachments.iter().position(|a| a.file == file).ok_or_else(|| format!("No attachment is named {file}."))?;
-    header.attachments.remove(at);
-    let line = attach::enclosure_of(file);
-    if !header.attachments.iter().any(|a| attach::enclosure_of(&a.file) == line) {
-        header.enclosures.retain(|e| e.trim() != line);
-    }
+    unlist(header, file)?;
     if attach::plain_name(file) {
         let path = Beside::source(md).path(file);
         if path.present() {
             crate::files::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         }
+    }
+    Ok(())
+}
+
+/// An attachment out of a header's list, its line out of the enclosures
+/// (when no other attachment gives the same); its copy beside the source stays.
+pub fn unlist(header: &mut Header, file: &str) -> Result<(), String> {
+    let at = header.attachments.iter().position(|a| a.file == file).ok_or_else(|| format!("No attachment is named {file}."))?;
+    header.attachments.remove(at);
+    let line = attach::enclosure_of(file);
+    if !header.attachments.iter().any(|a| attach::enclosure_of(&a.file) == line) {
+        header.enclosures.retain(|e| e.trim() != line);
     }
     Ok(())
 }
@@ -179,6 +186,23 @@ pub fn read(all: &Letters, letter: &Letter) -> Result<(Header, String), String> 
     }
 }
 
+/// A letter's file written whole over the one there: until every byte is on the disk, the one there
+/// stays. Its permissions stay as they were; a new one takes the folder's.
+fn write_over(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let permissions = crate::files::metadata(path).ok().map(|m| m.permissions());
+    let written = match permissions {
+        None => crate::files::write(path, bytes),
+        Some(permissions) => {
+            let mut beside = path.as_os_str().to_owned();
+            beside.push(".new");
+            crate::files::write_whole(path, Path::new(&beside), bytes).map(|()| {
+                let _ = crate::files::set_permissions(path, permissions);
+            })
+        }
+    };
+    written.map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// The source and its PDF written for a draft: the header given (its id the letter's), rendered.
 fn write_both(all: &Letters, letter: &mut Letter, header: &Header, body: &str, context: &Context) -> Result<Rendered, String> {
     let md = source_path(all, letter).ok_or("This letter has no source.")?;
@@ -186,8 +210,8 @@ fn write_both(all: &Letters, letter: &mut Letter, header: &Header, body: &str, c
     let source = header::write(header, body);
     let beside = Beside::source(&md);
     let rendered = render(&source, &beside_context(context, &beside)).map_err(|e| e.to_string())?;
-    crate::files::write(&md, &source).map_err(|e| format!("{}: {e}", md.display()))?;
-    crate::files::write(&pdf, &rendered.pdf).map_err(|e| format!("{}: {e}", pdf.display()))?;
+    write_over(&md, source.as_bytes())?;
+    write_over(&pdf, &rendered.pdf)?;
     letter.source = trace(&md);
     index(letter, header, context.today);
     all.save_text(&letter.id, &search_text(header, body))?;
@@ -249,9 +273,43 @@ pub fn unmake(places: &crate::storage::Places, made: &Letter) {
     if !Letters::load_at(places).is_ok_and(|all| all.get(&made.id).is_none()) {
         return;
     }
-    for file in [&made.markdown, &made.file] {
-        let _ = crate::files::remove_file(places.letters.path_of(file));
+    let md = places.letters.path_of(&made.markdown);
+    let listed = crate::files::read_to_string(&md).ok().and_then(|text| header::parse(&text).ok().flatten()).map(|(h, _)| h.attachments).unwrap_or_default();
+    let beside = Beside::source(&md);
+    let copies = listed.iter().filter(|a| attach::plain_name(&a.file)).map(|a| beside.path(&a.file));
+    for path in copies.chain([md.clone(), places.letters.path_of(&made.file)]) {
+        let _ = crate::files::remove_file(path);
     }
+}
+
+/// A person's text of the draft `id`, whose source another writer changed meanwhile, as a new draft
+/// beside it: the two are there, nothing is written over. Its folder, its project, its tags and
+/// copies of the attachments it lists go with it. `made` is told as soon as its files are there (`unmake`).
+pub fn keep_beside(all: &mut Letters, id: &str, header: &Header, body: &str, context: &Context, made: &mut Option<Letter>) -> Result<(Letter, Rendered), String> {
+    let first = all.get(id).cloned().ok_or_else(|| format!("No letter has the id {id}."))?;
+    let from = source_path(all, &first).map(|md| Beside::source(&md)).unwrap_or_default();
+    let mut copies = Vec::new();
+    for a in header.attachments.iter().filter(|a| attach::plain_name(&a.file)) {
+        match crate::files::read(from.path(&a.file)) {
+            Ok(bytes) => copies.push((a.file.clone(), bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{}: {e}", a.file)),
+        }
+    }
+    let header = Header { id: String::new(), ..header.clone() };
+    let (mut letter, mut rendered) = create(all, header.clone(), body, &all.folder_of(&first), context)?;
+    *made = Some(letter.clone());
+    if !copies.is_empty() {
+        let beside = source_path(all, &letter).map(|md| Beside::source(&md)).ok_or("This letter has no source.")?;
+        for (file, bytes) in &copies {
+            write_over(&beside.path(file), bytes)?;
+        }
+        (letter, rendered) = save(all, &letter.id, &header, body, context)?;
+    }
+    letter.project = first.project;
+    letter.tags = first.tags;
+    all.put(letter.clone());
+    Ok((letter, rendered))
 }
 
 /// A draft's files named by its day and its recipient as they are now
@@ -282,6 +340,54 @@ pub fn save(all: &mut Letters, id: &str, header: &Header, body: &str, context: &
     let rendered = write_both(all, &mut letter, &header, body, context)?;
     all.put(letter.clone());
     Ok((letter, rendered))
+}
+
+/// A fingerprint of the letter `id`'s source as an editor read it, given back when it is saved: of
+/// its header written again as Sioul writes it, when it reads, so that a source only rendered again is the same.
+pub fn stamp(id: &str, text: &str) -> String {
+    let text = match header::parse(text) {
+        Ok(Some((header, body))) => header::write(&Header { id: id.to_string(), ..header }, &body),
+        _ => text.to_string(),
+    };
+    use sha2::Digest as _;
+    sha2::Sha256::digest(text.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+/// What `save_read` did.
+pub struct SavedRead {
+    pub letter: Letter,
+    /// The person's text went beside: another writer changed the letter meanwhile.
+    pub kept_beside: bool,
+    /// What the letter's header said it answers, before; None for a new letter.
+    pub answered: Option<String>,
+}
+
+/// A letter's text saved by an editor that read it with the fingerprint `read` (`stamp`; "" for
+/// none): written over the source only while that is the one read, or this text already. Changed,
+/// sent or removed by another writer meanwhile, both are kept: theirs as it is, this one as a new
+/// draft (`keep_beside`, its files in `made` for `unmake`). A source that can't be read is an error.
+pub fn save_read(all: &mut Letters, id: &str, header: &Header, body: &str, read: &str, context: &Context, made: &mut Option<Letter>) -> Result<SavedRead, String> {
+    let Some(letter) = all.get(id).cloned() else {
+        let header = Header { id: String::new(), ..header.clone() };
+        let (letter, _) = create(all, header, body, "", context)?;
+        *made = Some(letter.clone());
+        return Ok(SavedRead { letter, kept_beside: true, answered: None });
+    };
+    let there = match source_path(all, &letter).map(|md| crate::files::read_to_string(&md).map_err(|e| (e.kind(), format!("{}: {e}", md.display())))) {
+        Some(Ok(text)) => Some(text),
+        Some(Err((kind, e))) if kind != std::io::ErrorKind::NotFound => return Err(e),
+        _ => None,
+    };
+    if !letter.markdown.is_empty() && !read.is_empty() {
+        let changed = there.as_deref().map(|text| stamp(id, text)).is_some_and(|now| now != read && now != stamp(id, &header::write(header, body)));
+        if changed || letter.state != State::Draft {
+            let (letter, _) = keep_beside(all, id, header, body, context, made)?;
+            return Ok(SavedRead { letter, kept_beside: true, answered: None });
+        }
+    }
+    let answered = there.and_then(|text| header::parse(&text).ok().flatten()).map(|(h, _)| h.answers);
+    let (letter, _) = save(all, id, header, body, context)?;
+    Ok(SavedRead { letter, kept_beside: false, answered: Some(answered.unwrap_or_default()) })
 }
 
 /// A letter's PDF as it stands: a draft rendered again from its source
@@ -324,7 +430,7 @@ pub fn follow_sources(sources: &[&Path]) -> Result<(), String> {
             let (header, body) = read(&all, letter)?;
             let beside = Beside::source(&md);
             let rendered = render(&text, &beside_context(&context, &beside)).map_err(|e| e.to_string())?;
-            crate::files::write(all.docs.path_of(&letter.file), &rendered.pdf).map_err(|e| e.to_string())?;
+            write_over(&all.docs.path_of(&letter.file), &rendered.pdf)?;
             all.save_text(&letter.id, &search_text(&header, &body))?;
         }
         Ok(())
@@ -341,6 +447,10 @@ pub fn mark_sent(all: &mut Letters, id: &str, context: &Context, sent: Date, how
     }
     let (header, body) = read(all, &letter)?;
     let out = super::written_out(&header, context, sent, how, tracking);
+    if let Some(md) = source_path(all, &letter) {
+        all.done.keep(&md)?;
+    }
+    all.done.keep(&all.docs.path_of(&letter.file))?;
     write_both(all, &mut letter, &out, &body, context)?;
     let folder = all.folder_of(&letter);
     all.file_into(&mut letter, State::Sent, &folder)?;
@@ -377,6 +487,7 @@ pub fn back_to_draft(all: &mut Letters, id: &str) -> Result<Letter, String> {
     }
     let signature = PathBuf::from(format!("{}.sig", all.docs.path_of(&letter.file).display()));
     if signature.present() {
+        all.done.keep(&signature)?;
         crate::files::remove_file(&signature).map_err(|e| format!("{}: {e}", signature.display()))?;
     }
     let folder = all.folder_of(&letter);

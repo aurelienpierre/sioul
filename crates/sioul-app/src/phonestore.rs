@@ -341,6 +341,37 @@ pub(crate) fn go_on() -> bool {
     busy()
 }
 
+/// What the window reads again once a sealing gone on with ends, and whether one ended already:
+/// it may end before the window is there.
+struct AtSealed {
+    then: Option<Box<dyn Fn() + Send>>,
+    ended: bool,
+}
+
+static AT_SEALED: Mutex<AtSealed> = Mutex::new(AtSealed { then: None, ended: false });
+
+impl AtSealed {
+    fn told(&mut self, then: Box<dyn Fn() + Send>) {
+        if self.ended {
+            then();
+        }
+        self.then = Some(then);
+    }
+
+    fn sealed(&mut self) {
+        self.ended = true;
+        if let Some(then) = &self.then {
+            then();
+        }
+    }
+}
+
+/// `then` (what a phone shows only with a store: `work::keeps_bookmarks`) once a sealing gone on
+/// with ends, or at once when it ended before the window was there.
+pub(crate) fn when_sealed(then: impl Fn() + Send + 'static) {
+    AT_SEALED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).told(Box::new(then));
+}
+
 /// A sealing stopped half way (killed, the battery out), gone on with at
 /// the window's start, on a thread of its own, where it stopped.
 pub(crate) fn resume() {
@@ -353,6 +384,7 @@ pub(crate) fn resume() {
                 Ok((_, true)) => {
                     // A computer sealed again from the store's page: its choice to stay in clear goes once it is sealed.
                     let _ = sioul_sync::storekey::keep_in_clear(store.profile(), false);
+                    AT_SEALED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).sealed();
                     crate::backend::tr().text("store-phone-sealed", None)
                 }
                 // Stopped by the person: said with where it is, "Go on" offered.
@@ -496,7 +528,7 @@ pub(crate) fn unseal() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{State, due, note_json, resumes, why_not_offered};
+    use super::{AtSealed, State, due, note_json, resumes, why_not_offered};
     use crate::backend::tr;
 
     /// The phone's notification of a sealing: told at its start, then at
@@ -528,6 +560,32 @@ mod tests {
         let back: serde_json::Value = serde_json::from_str(&note_json(&State { busy: "unsealing", ..State::default() })).unwrap();
         assert_eq!(back["title"], tr().text("store-phone-note-unsealing", None));
         assert_eq!(back["stop"], "", "a way back is never cut");
+    }
+
+    /// A sealing gone on with tells the window once it ends, before the window is there or after;
+    /// the line that goes on with one says so.
+    #[test]
+    fn a_sealing_gone_on_with_tells_the_window() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let told = std::sync::Arc::new(AtomicU32::new(0));
+        let then = || {
+            let told = std::sync::Arc::clone(&told);
+            Box::new(move || {
+                told.fetch_add(1, Ordering::SeqCst);
+            })
+        };
+        let mut after = AtSealed { then: None, ended: false };
+        after.told(then());
+        assert_eq!(told.load(Ordering::SeqCst), 0, "not sealed yet");
+        after.sealed();
+        assert_eq!(told.load(Ordering::SeqCst), 1);
+        let mut before = AtSealed { then: None, ended: false };
+        before.sealed();
+        before.told(then());
+        assert_eq!(told.load(Ordering::SeqCst), 2);
+        let resume = include_str!("phonestore.rs").split("fn resume() {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(resume.find("Ok((_, true))").is_some_and(|at| resume[at..].find(".sealed()").is_some_and(|said| said < resume[at..].find("Ok((_, false))").unwrap())), "{resume}");
+        assert!(include_str!("backend.rs").contains("crate::phonestore::when_sealed(move || features_now(&qt));"));
     }
 
     /// The service's place in Android's manifest: in Sioul's own process,

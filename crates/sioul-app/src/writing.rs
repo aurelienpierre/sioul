@@ -351,23 +351,32 @@ fn prune(folder: &std::path::Path, keep: &std::path::Path) {
     }
 }
 
-/// A letter as the editor opens it: `{id, source, state, pdf, folder, written, error}`.
+/// A letter as the editor opens it: `{id, source, stamp, state, pdf, folder, written, error}`,
+/// `stamp` the source's fingerprint, given back to `save`. A source that can't be read is an error,
+/// never an empty letter.
 pub(crate) fn open(id: &str) -> String {
     let result = (|| {
         let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
         let all = Letters::load_at(&places)?;
         let letter = all.get(id).cloned().ok_or_else(|| tr().text("letter-editor-gone", None))?;
-        let source = written::source_path(&all, &letter).map(|p| crate::files::read_to_string(&p).unwrap_or_default()).unwrap_or_default();
+        let source = match written::source_path(&all, &letter) {
+            Some(path) => crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+            None => String::new(),
+        };
         let pdf = all.docs.path_of(&letter.file);
-        Ok::<Value, String>(json!({ "id": letter.id, "source": source, "state": letter.state.id(), "pdf": pdf.display().to_string(), "folder": pdf.parent().map(|p| p.display().to_string()).unwrap_or_default(), "written": !letter.markdown.is_empty(), "error": "" }))
+        Ok::<Value, String>(json!({ "id": letter.id, "stamp": written::stamp(&letter.id, &source), "source": source, "state": letter.state.id(), "pdf": pdf.display().to_string(), "folder": pdf.parent().map(|p| p.display().to_string()).unwrap_or_default(), "written": !letter.markdown.is_empty(), "error": "" }))
     })();
     json(&result.unwrap_or_else(|e| json!({ "id": id, "error": e })))
 }
 
 /// A draft saved: its source written and its PDF rendered beside it
 /// (`written::save`); a new one (`id` empty) made under draft/ in `folder`.
-/// Returns `{id, pdf, error, unread}`, `unread` when it is the header, typed as text, that does not read.
-pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
+/// `stamp` is the fingerprint of the source the editor read: another writer's change since is never
+/// written over, this text goes beside it as a new draft (`written::save_read`), said by `kept`.
+/// Returns `{id, pdf, stamp, kept, error, unread}`, `unread` when it is the header, typed as text, that does not read.
+pub(crate) fn save(id: &str, source: &str, folder: &str, stamp: &str) -> String {
+    /// The letters whose tie could not be written, tried again at their next save.
+    static UNTIED: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
     let result = (|| {
         let (h, body) = match letter::header::parse(source) {
             Ok(Some(found)) => found,
@@ -378,28 +387,41 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
         let profile = sioul_core::persons::here();
         let ctx = context(&profile);
         let mut made = None;
-        let (letter, _) = Letters::try_change_at(&places, |all| {
+        let saved = Letters::try_change_at(&places, |all| {
             if !id.is_empty() {
-                return written::save(all, id, &h, &body, &ctx);
+                return written::save_read(all, id, &h, &body, stamp, &ctx, &mut made);
             }
-            let new = written::create(all, h.clone(), &body, folder, &ctx)?;
-            made = Some(new.0.clone());
-            Ok(new)
+            let (letter, _) = written::create(all, h.clone(), &body, folder, &ctx)?;
+            made = Some(letter.clone());
+            Ok(written::SavedRead { letter, kept_beside: false, answered: None })
         })
         .inspect_err(|_| {
             if let Some(made) = &made {
                 written::unmake(&places, made);
             }
         })?;
-        // Tied to the letter or the message it answers (a letter's card then says it is answered); kept once, and offered again at each save (one that failed is written then).
-        if let Some(answered) = answered(&h.answers) {
+        let letter = &saved.letter;
+        // Tied to the letter or the message it answers (a letter's card then says it is answered) when
+        // its header begins to say so: a tie the person took off since stays off.
+        let mut untied = UNTIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let begins = saved.answered.as_deref() != Some(h.answers.trim()) || untied.contains(&letter.id);
+        if let Some(answered) = answered(&h.answers).filter(|_| begins) {
             let edge = sioul_core::links::Edge { from: answered, to: sioul_core::links::letter_uri(&letter.id), how: "link".into() };
-            let _ = sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &[edge]);
+            match sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &[edge]) {
+                Ok(_) => untied.remove(&letter.id),
+                Err(_) => untied.insert(letter.id.clone()),
+            };
         }
-        Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "error": "" }))
+        let kept = if saved.kept_beside { tr().text("letter-editor-kept-beside", None) } else { String::new() };
+        Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "stamp": written::stamp(&letter.id, source), "kept": kept, "error": "" }))
     })();
     let unread = result.is_err() && !matches!(letter::header::parse(source), Ok(Some(_)));
-    json(&result.unwrap_or_else(|e| json!({ "id": id, "pdf": "", "error": e, "unread": unread })))
+    json(&result.unwrap_or_else(|e| {
+        // Its source written and the rest not: what is there is this text, no other writer's.
+        let mine = written::stamp(id, source);
+        let there = source_path(id).ok().and_then(|md| crate::files::read_to_string(md).ok()).map(|text| written::stamp(id, &text));
+        json!({ "id": id, "pdf": "", "stamp": if there.as_ref() == Some(&mine) { mine.as_str() } else { stamp }, "error": e, "unread": unread })
+    }))
 }
 
 /// A draft's files named after its recipient (`written::name_after`): its PDF then, "" when that could not be.

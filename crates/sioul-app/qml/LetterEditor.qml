@@ -44,6 +44,10 @@ SafeDialog {
     // The letter: its id ("" until a new one is first saved), its source as it stands.
     property string letterId: ""
     property string source: ""
+    // The source's fingerprint as it was read or written last (writing.rs, `save`).
+    property string stamp: ""
+    // Another writer changed the letter: what became of the text, or that this is the newer one.
+    property string elsewhere: ""
     property string letterState: "draft"
     property string pdf: ""
     // The folder of the person's own a new letter is made in ("" for none).
@@ -67,6 +71,10 @@ SafeDialog {
     property var attached: []
     // The page rendered last, in the cache.
     property string preview: ""
+    // A page is being rendered; asked again meanwhile. `shownCount` counts the letters shown.
+    property bool rendering: false
+    property bool renderAgain: false
+    property int shownCount: 0
     property bool dirty: false
     // On a phone: the page shown rather than the form.
     property bool showPage: false
@@ -92,6 +100,8 @@ SafeDialog {
 
     // Said when a letter was saved, so that the page lists it.
     signal saved(string id)
+    // Said when a letter could not be read, and so was not opened.
+    signal refused(string why)
 
     parent: Overlay.overlay
     modal: true
@@ -101,51 +111,78 @@ SafeDialog {
     closePolicy: Popup.CloseOnEscape
     title: editor.fields.to_name ? editor.sioul.textWith("letter-editor-title", "to", editor.fields.to_name) : editor.sioul.text("letter-editor-title-new")
 
-    // A letter of the list opened: its source read, its page rendered.
+    // A letter of the list opened: its source read, its page rendered. One that can't be read is
+    // not opened (`refused`), or stays as it is shown.
     function openLetter(id) {
         const shown = JSON.parse(editor.sioul.letterOpen(id))
-        editor.letterId = id
-        editor.letterState = shown.state || "draft"
-        editor.pdf = shown.pdf || ""
-        editor.unwritten = false
-        editor.notWritten = false
-        editor.unreadSource = ""
-        editor.namedEarly = false
-        editor.problem = shown.error || ""
-        editor.load(shown.source || "")
-        editor.dirty = false
+        if ((shown.error || "") !== "") {
+            if (editor.opened)
+                editor.problem = shown.error
+            else
+                editor.refused(shown.error)
+            return false
+        }
+        editor.show(id, shown)
         editor.open()
+        return true
     }
 
-    // A new letter, its fields given or none, its body given or empty.
-    function newLetter(given, folder, body) {
-        editor.letterId = ""
-        editor.letterState = "draft"
-        editor.pdf = ""
-        editor.folder = folder || ""
+    // A letter as `letterOpen` read it, in the place of the one before.
+    function show(id, shown) {
+        editor.begin(id)
+        editor.letterState = shown.state || "draft"
+        editor.pdf = shown.pdf || ""
+        editor.stamp = shown.stamp || ""
+        editor.load(shown.source || "")
+        editor.dirty = false
+    }
+
+    // Nothing of the letter before stays, nor of its page still being rendered.
+    function begin(id) {
+        renderTimer.stop()
+        editor.shownCount += 1
+        editor.rendering = false
+        editor.letterId = id
+        editor.folder = ""
+        editor.stamp = ""
+        editor.elsewhere = ""
         editor.unwritten = false
         editor.notWritten = false
         editor.unreadSource = ""
         editor.namedEarly = false
         editor.problem = ""
+        editor.attached = []
+        editor.remarks = []
+        editor.preview = ""
+    }
+
+    // A new letter, its fields given or none, its body given or empty.
+    function newLetter(given, folder, body) {
+        editor.begin("")
+        editor.letterState = "draft"
+        editor.pdf = ""
+        editor.folder = folder || ""
         editor.load(editor.sioul.letterCompose("", JSON.stringify(given || {}), body || ""))
         editor.dirty = true
         editor.open()
     }
 
     // "Write again from this one": a new draft with the same header and body,
-    // and copies of its attachments of its own; this one kept as it is.
+    // and copies of its attachments of its own; this one kept as it is. What its source says now,
+    // typed as text or not: one whose header does not read is not copied.
     function copyLetter() {
-        if (!editor.save())
+        if (!editor.settled() || !editor.showForm())
             return
         const from = editor.letterId
-        const attachments = editor.attached.length > 0
+        const attachments = (editor.fields.attachments || []).length > 0
         const fields = Object.assign({}, editor.fields)
         delete fields.id
         delete fields.date
         delete fields.attachments
         // Each letter is signed on its own.
         delete fields.signature_picture
+        // What the first one answers has its answer.
+        delete fields.answers
         editor.saved(editor.letterId)
         editor.newLetter(fields, "", editor.body)
         if (attachments && editor.save())
@@ -158,11 +195,16 @@ SafeDialog {
         if (read.error !== "") {
             editor.problem = editor.sioul.textWith("letter-editor-unread", "line", String(read.line)) + " " + read.error
             editor.textMode = true
+            // Nothing of a letter shown before.
+            editor.fields = {}
+            editor.body = ""
         } else {
             editor.fields = read.fields
             editor.body = read.body
             editor.textMode = false
         }
+        const listed = (editor.fields.attachments || []).map(a => a.file)
+        editor.attached = editor.attached.filter(a => listed.includes(a.file))
         editor.usual = JSON.parse(editor.sioul.letterUsual(editor.fields.format || ""))
         editor.render()
     }
@@ -213,8 +255,30 @@ SafeDialog {
         return true
     }
 
+    // The page rendered off the window's thread, one at a time: what changed meanwhile is rendered
+    // after it, and the page of a letter shown before counts for nothing.
     function render() {
-        const made = JSON.parse(editor.sioul.letterPreview(editor.letterId, editor.source))
+        if (editor.rendering) {
+            editor.renderAgain = true
+            return
+        }
+        editor.rendering = true
+        editor.renderAgain = false
+        const count = editor.shownCount
+        const said = editor.problem
+        const asked = { id: editor.letterId, source: editor.source }
+        editor.actsOff.act("letter-preview", asked, () => editor.sioul.letterPreview(asked.id, asked.source), made => {
+            if (count !== editor.shownCount)
+                return
+            editor.rendering = false
+            editor.rendered(made, said)
+            if (editor.renderAgain)
+                editor.render()
+        })
+    }
+
+    // A page rendered, asked while `said` was the problem shown: one said since stays.
+    function rendered(made, said) {
         editor.attached = made.attachments || []
         if (editor.frozen) {
             editor.remarks = []
@@ -222,9 +286,9 @@ SafeDialog {
         }
         editor.preview = made.pdf || ""
         editor.remarks = made.remarks || []
-        if (made.error !== "")
+        if ((made.error || "") !== "")
             editor.problem = made.error
-        else if (!editor.textMode && !editor.notWritten)
+        else if (!editor.textMode && !editor.notWritten && editor.problem === said)
             editor.problem = ""
     }
 
@@ -237,8 +301,9 @@ SafeDialog {
                 editor.nameAfter()
             return true
         }
-        const done = JSON.parse(editor.sioul.letterSave(editor.letterId, editor.source, editor.folder))
+        const done = JSON.parse(editor.sioul.letterSave(editor.letterId, editor.source, editor.folder, editor.stamp))
         if (done.error !== "") {
+            editor.stamp = done.stamp || editor.stamp
             const typing = quiet === true && done.unread === true && editor.unreadSource !== editor.source
             editor.unreadSource = done.unread === true ? editor.source : ""
             if (!typing) {
@@ -256,11 +321,36 @@ SafeDialog {
             editor.namedEarly = true
         editor.letterId = done.id
         editor.pdf = done.pdf
+        editor.stamp = done.stamp || ""
+        if ((done.kept || "") !== "")
+            editor.elsewhere = done.kept
         editor.dirty = false
         editor.saved(done.id)
         if (quiet !== true)
             editor.nameAfter()
         return true
+    }
+
+    // Saved, and what is shown is what its folder holds, before it is printed, sent or copied:
+    // changed by another writer meanwhile, the letter shows as it is now, and nothing else is done.
+    function settled() {
+        const id = editor.letterId
+        if (!editor.save() || (id !== "" && editor.letterId !== id))
+            return false
+        if (editor.letterId === "")
+            return true
+        const now = JSON.parse(editor.sioul.letterOpen(editor.letterId))
+        if ((now.error || "") !== "") {
+            editor.problem = now.error
+            return false
+        }
+        if ((now.stamp || "") === editor.stamp && now.state === editor.letterState)
+            return true
+        editor.show(editor.letterId, now)
+        // Its PDF made again from this source before it leaves.
+        editor.dirty = !editor.frozen
+        editor.elsewhere = editor.sioul.text("letter-editor-changed-elsewhere")
+        return false
     }
 
     // The files of a letter first written by itself, named after its recipient as it is now.
@@ -276,7 +366,7 @@ SafeDialog {
 
     // Export: saved, then the PDF opened in the system's reader, to print it or keep a copy.
     function exportPdf() {
-        if (!editor.save() || editor.pdf === "")
+        if (!editor.settled() || editor.pdf === "")
             return
         Qt.openUrlExternally(editor.theme.fileUrl(editor.pdf))
     }
@@ -288,7 +378,7 @@ SafeDialog {
 
     // La Poste's page for an online registered letter, and the PDF's folder to drop it from.
     function sendOnline() {
-        if (!editor.save())
+        if (!editor.settled())
             return
         Qt.openUrlExternally(editor.sioul.letterLaPoste())
         editor.openFolder()
@@ -401,7 +491,7 @@ SafeDialog {
 
     // An attachment taken off: its copy removed, the file it came from left where it is.
     function detach(file) {
-        if (!editor.frozen)
+        if (!editor.frozen && editor.settled())
             editor.adopt(JSON.parse(editor.sioul.letterDetach(editor.letterId, editor.source, file)))
     }
 
@@ -427,9 +517,11 @@ SafeDialog {
                 editor.typedIn = editor.focused
     }
     onClosed: {
+        const id = editor.letterId
         const written = editor.save()
         editor.unwritten = !written
-        if (!written)
+        // Kept as another letter, it shows once more with why.
+        if (!written || (id !== "" && editor.letterId !== id))
             Qt.callLater(editor.openAgain)
     }
     function openAgain() {
@@ -446,7 +538,7 @@ SafeDialog {
     Timer {
         interval: 30000
         repeat: true
-        running: editor.opened && editor.dirty && !editor.frozen
+        running: editor.opened && editor.dirty && !editor.frozen && !editor.attaching
         onTriggered: editor.save(true)
     }
     Connections {
@@ -551,7 +643,7 @@ SafeDialog {
                     visible: !editor.frozen
                     text: editor.sioul.text("letter-editor-mark-sent")
                     onClicked: {
-                        if (editor.save())
+                        if (editor.settled())
                             sentDialog.open()
                     }
                 }
@@ -631,6 +723,15 @@ SafeDialog {
             }
         }
 
+        Label {
+            objectName: "letterElsewhere"
+            visible: editor.elsewhere !== ""
+            Layout.fillWidth: true
+            text: editor.elsewhere
+            textFormat: Text.PlainText
+            color: editor.theme.muted
+            wrapMode: Text.Wrap
+        }
         Label {
             objectName: "letterProblem"
             visible: editor.problem !== ""

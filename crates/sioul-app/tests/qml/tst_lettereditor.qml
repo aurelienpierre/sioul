@@ -46,6 +46,12 @@ Item {
         // Sioul's acts made off the window's thread (`actOff`, answered by `actedOff`): set
         // by a test to a function that keeps what was asked; unset, the old doors answer at once.
         property var actOff: undefined
+        // What a letter opened holds ("" for the usual one), its source's stamp, why it can't be read;
+        // what a save answers of the text kept beside, under which id.
+        property string shown: ""
+        property string stamp: "one"
+        property string unopened: ""
+        property string beside: ""
         signal actedOff(string token, string answer)
 
         function text(key) {
@@ -122,14 +128,20 @@ Item {
             return JSON.stringify({ source: mock.withAttachments(source, list => [{ file: "form.pdf" }]), error: "" })
         }
         function letterOpen(id) {
+            if (mock.unopened !== "")
+                return JSON.stringify({ id: id, error: mock.unopened })
+            if (mock.shown !== "")
+                return JSON.stringify({ id: id, source: mock.shown, stamp: mock.stamp, state: mock.state, pdf: "", written: true, error: "" })
             const source = "SRC|" + JSON.stringify({ fields: { to_name: "Caisse des eaux du Val", to_address: "12 rue des Tilleuls\n69003 Lyon", subject: "Résiliation" }, body: "Je résilie." })
-            return JSON.stringify({ id: id, source: source, state: mock.state, pdf: mock.state === "sent" ? "" : "", folder: "", written: true, error: "" })
+            return JSON.stringify({ id: id, source: source, stamp: mock.stamp, state: mock.state, pdf: mock.state === "sent" ? "" : "", folder: "", written: true, error: "" })
         }
-        function letterSave(id, source, folder) {
-            mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
+        function letterSave(id, source, folder, stamp) {
+            mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder, stamp: stamp }])
             if (mock.refusal !== "")
                 return JSON.stringify({ id: id, pdf: "", error: mock.refusal, unread: mock.unread })
-            return JSON.stringify({ id: id === "" ? "2026-12-12-0000abcd" : id, pdf: "", error: "" })
+            if (mock.beside !== "")
+                return JSON.stringify({ id: mock.beside, pdf: "", stamp: mock.stamp, kept: "kept beside", error: "" })
+            return JSON.stringify({ id: id === "" ? "2026-12-12-0000abcd" : id, pdf: "", stamp: mock.stamp, error: "" })
         }
         function letterNameAfter(id) {
             mock.named = mock.named.concat([id])
@@ -160,6 +172,12 @@ Item {
 
         sioul: mock
         theme: testTheme
+    }
+    SignalSpy {
+        id: refusedSpy
+
+        target: editor
+        signalName: "refused"
     }
 
     TestCase {
@@ -210,6 +228,10 @@ Item {
         }
 
         function init() {
+            mock.shown = ""
+            mock.stamp = "one"
+            mock.unopened = ""
+            mock.beside = ""
             mock.composed = []
             mock.saved = []
             mock.marked = []
@@ -426,7 +448,10 @@ Item {
         // the answer's source is adopted and saved.
         function test_a_file_chosen_is_looked_at_and_attached_off_the_window_s_thread() {
             const asked = []
-            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            mock.actOff = (token, act, json) => {
+                if (act !== "letter-preview")
+                    asked.push({ token: token, act: act, json: JSON.parse(json) })
+            }
             try {
                 editor.newLetter({ to_name: "Office des Formulaires" }, "", "Ci-joint.")
                 tryVerify(() => editor.opened)
@@ -598,6 +623,113 @@ Item {
             wait(50)
             verify(!editor.visible, "closed for good")
             compare(mock.saved.length, 4)
+        }
+
+        // "Write again from this one" takes what the source typed as text says, and never another
+        // letter's words; a copy answers nothing of itself.
+        function test_a_copy_is_made_from_the_source_as_it_is() {
+            editor.openLetter("2026-12-12-1111aaaa")
+            tryVerify(() => editor.opened)
+            editor.textMode = true
+            editor.setSource("SRC|" + JSON.stringify({ fields: { to_name: "Mairie", answers: "sioul:letter/in", attachments: [{ file: "form.pdf" }] }, body: "Typed as text." }))
+            editor.copyLetter()
+            compare([editor.fields.to_name, editor.body, editor.fields.answers], ["Mairie", "Typed as text.", undefined])
+            compare(mock.copied[0], "2026-12-12-1111aaaa", "its attachment too")
+            // One whose header does not read, after a letter that did.
+            mock.shown = "broken"
+            editor.openLetter("2026-12-12-2222bbbb")
+            compare([editor.body, editor.fields.to_name, editor.textMode], ["", undefined, true])
+            const saved = mock.saved.length
+            editor.copyLetter()
+            compare([editor.letterId, mock.saved.length], ["2026-12-12-2222bbbb", saved], "not copied")
+            verify(editor.problem !== "")
+        }
+
+        // A letter that can't be read is said and not opened, never shown empty; one open stays.
+        function test_a_letter_that_cannot_be_read_is_not_opened() {
+            mock.unopened = "No permission."
+            refusedSpy.clear()
+            verify(!editor.openLetter("2026-12-12-1111aaaa"))
+            wait(20)
+            verify(!editor.visible)
+            compare([refusedSpy.count, refusedSpy.count > 0 ? refusedSpy.signalArguments[0][0] : ""], [1, "No permission."])
+            mock.unopened = ""
+            editor.openLetter("2026-12-12-1111aaaa")
+            tryVerify(() => editor.opened)
+            mock.unopened = "No permission."
+            editor.openLetter("2026-12-12-1111aaaa")
+            compare([editor.body, editor.problem], ["Je résilie.", "No permission."])
+            compare(mock.saved.length, 0)
+        }
+
+        // Changed by an agent or another device while it is open: the text typed here is kept beside,
+        // said, the window shown once more; the next save goes on from there.
+        function test_a_text_kept_beside_is_said() {
+            editor.openLetter("2026-12-12-1111aaaa")
+            tryVerify(() => editor.opened)
+            editor.setBody("Typed here.")
+            mock.beside = "2026-12-12-3333cccc"
+            mock.stamp = "two"
+            editor.close()
+            tryVerify(() => mock.saved.length === 1)
+            compare(mock.saved[0].stamp, "one", "the one read")
+            tryVerify(() => editor.opened)
+            const line = findChild(editor.contentItem, "letterElsewhere")
+            compare([editor.letterId, line.visible, line.text, editor.body], ["2026-12-12-3333cccc", true, "kept beside", "Typed here."])
+            mock.beside = ""
+            editor.setBody("Typed here again.")
+            editor.close()
+            tryVerify(() => mock.saved.length === 2)
+            compare([mock.saved[1].id, mock.saved[1].stamp], ["2026-12-12-3333cccc", "two"])
+            wait(50)
+            verify(!editor.visible)
+        }
+
+        // Nothing typed here, changed elsewhere: shown as it is now before anything is sent,
+        // printed or copied.
+        function test_a_letter_changed_elsewhere_is_shown_before_it_is_sent() {
+            editor.openLetter("2026-12-12-1111aaaa")
+            tryVerify(() => editor.opened)
+            mock.stamp = "two"
+            mock.shown = "SRC|" + JSON.stringify({ fields: { to_name: "Mairie" }, body: "Theirs." })
+            findChild(editor.header, "letterMarkSent").clicked()
+            verify(!editor.sentForm.opened && !editor.sentForm.visible)
+            compare([editor.body, editor.elsewhere, mock.saved.length], ["Theirs.", "letter-editor-changed-elsewhere", 0])
+            findChild(editor.header, "letterMarkSent").clicked()
+            tryVerify(() => editor.sentForm.opened)
+            editor.sentForm.close()
+            compare([mock.saved.length, mock.saved[0].stamp, mock.saved[0].source], [1, "two", mock.shown], "its PDF made again from what is shown")
+        }
+
+        // The page rendered off the window's thread, one at a time: what was typed meanwhile after
+        // it, a letter shown before for nothing, and a problem said since kept.
+        function test_the_page_is_rendered_off_the_window_s_thread() {
+            const asked = []
+            const answer = pdf => JSON.stringify({ pdf: pdf, pages: 1, remarks: [], attachments: [], error: "" })
+            mock.actOff = (token, act, json) => asked.push({ token: token, act: act, json: JSON.parse(json) })
+            try {
+                const before = mock.previews
+                editor.openLetter("2026-12-12-1111aaaa")
+                tryVerify(() => editor.opened)
+                compare([asked.length, asked[0].act, mock.previews], [1, "letter-preview", before])
+                editor.setBody("One.")
+                editor.render()
+                editor.setBody("Two.")
+                editor.render()
+                compare(asked.length, 1, "one at a time")
+                editor.problem = "Said since."
+                mock.actedOff(asked[0].token, answer("/first.pdf"))
+                compare([editor.preview, editor.problem, asked.length], ["/first.pdf", "Said since.", 2])
+                verify(asked[1].json.source.includes("Two."))
+                editor.openLetter("2026-12-12-4444dddd")
+                compare([editor.preview, asked.length, asked[2].json.id], ["", 3, "2026-12-12-4444dddd"])
+                mock.actedOff(asked[1].token, answer("/second.pdf"))
+                compare(editor.preview, "", "another letter's page")
+                mock.actedOff(asked[2].token, answer("/third.pdf"))
+                compare(editor.preview, "/third.pdf")
+            } finally {
+                mock.actOff = undefined
+            }
         }
 
         // By itself, a refusal is not said while one types.

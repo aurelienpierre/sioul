@@ -20,10 +20,12 @@
 //! (`sioul_list_card`). A tap on a box changes one character of the file, by
 //! the writers every other tick goes through (`notes::tick`,
 //! `work::check_file`), and only while the text is still the one drawn
-//! (`stamp`); changed since, nothing is written and the card shows it as it
-//! is now. Two taps on one row within `TWICE_MS` are a double tap: the first
-//! tick taken back, the note opened there. Nothing is ever written from what
-//! a card holds: the file is read again at each tick.
+//! (`stamp`), or is that text with the boxes ticked from a card since
+//! (`OWN`: several taps before the card is drawn again); changed by anyone
+//! else, nothing is written and the card shows it as it is now. Two taps on
+//! one row within `TWICE_MS` are a double tap: the first tick taken back, the
+//! note opened there. Nothing is ever written from what a card holds: the
+//! file is read again at each tick.
 
 use crate::backend::tr;
 use serde_json::{Map, Value, json};
@@ -149,38 +151,42 @@ fn drawn(shown: &Shown, before: &Value, now: Option<Read>, now_ms: i64) -> Value
 /// The cards kept: {"12": {…}}.
 type Cards = Map<String, Value>;
 
-/// One change at a time in this process; the file is Java's to lock between processes.
+/// One change at a time in this process; `changing`'s lock holds the window's and the background's apart.
 static WRITING: Mutex<()> = Mutex::new(());
-/// Whether a card is placed, as last read here: without one, nothing is asked of the disk.
-static PLACED: AtomicBool = AtomicBool::new(true);
 /// The cards' files as last looked at (`looked`): their times and sizes.
 static FILES: Mutex<Vec<(PathBuf, Option<(std::time::SystemTime, u64)>)>> = Mutex::new(Vec::new());
 
-fn kept() -> Cards {
-    let kept = crate::kept::read(FILE).and_then(|t| serde_json::from_str::<Value>(&t).ok());
-    let cards = kept.and_then(|mut k| k["cards"].as_object_mut().map(std::mem::take)).unwrap_or_default();
-    PLACED.store(!cards.is_empty(), Ordering::Relaxed);
-    cards
+/// The cards as kept; none without a file. One that does not read is an error, never no card.
+fn kept() -> Result<Cards, String> {
+    let Some(text) = crate::kept::read_checked(FILE)? else { return Ok(Cards::new()) };
+    let mut kept = serde_json::from_str::<Value>(&text).map_err(|e| format!("{FILE}: {e}"))?;
+    kept.get_mut("cards").and_then(Value::as_object_mut).map(std::mem::take).ok_or_else(|| format!("{FILE}: no cards in it"))
 }
 
-/// The cards changed by `change`, written and drawn when they are not as they were.
-fn changing<T>(draw: bool, change: impl FnOnce(&mut Cards) -> T) -> T {
+/// The cards changed by `change`, written and drawn when they are not as they were. Read, changed
+/// and written under one lock, the window's process and the background's alike; cards that can't
+/// be read are left as they are.
+fn changing(draw: bool, change: impl FnOnce(&mut Cards)) {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let before = kept();
-    let mut cards = before.clone();
-    let out = change(&mut cards);
-    if cards != before {
-        PLACED.store(!cards.is_empty(), Ordering::Relaxed);
-        let whole = json!({ "v": 1, "words": { "choose": tr().text("list-card-choose", None) }, "cards": cards });
-        if let Err(e) = crate::kept::write(FILE, &whole.to_string()) {
-            eprintln!("sioul: list cards: {e}");
+    let changed = sioul_core::filelock::with_lock(&sioul_core::config::state_dir().join(FILE), || -> Result<bool, String> {
+        let before = kept()?;
+        let mut cards = before.clone();
+        change(&mut cards);
+        if cards.is_empty() && !before.is_empty() {
+            crate::kept::remove(FILE)?;
+        } else if cards != before {
+            let whole = json!({ "v": 1, "words": { "choose": tr().text("list-card-choose", None) }, "cards": cards });
+            crate::kept::write(FILE, &whole.to_string())?;
         }
+        note_files(&cards);
+        Ok(cards != before)
+    });
+    if let Err(e) = &changed {
+        eprintln!("sioul: list cards: {e}");
     }
-    if draw || cards != before {
+    if draw || changed == Ok(true) {
         crate::homecard::draw();
     }
-    note_files(&cards);
-    out
 }
 
 /// Where a card's note or task is on the disk, as far as the card knows.
@@ -212,9 +218,10 @@ fn made_again(cards: &mut Cards, now_ms: i64) {
     }
 }
 
-/// Where the cards are: on a phone (or with SIOUL_HOME_CARD set), as the other cards.
+/// Whether a card is placed: on a phone (or with SIOUL_HOME_CARD set), and its file is there. Asked
+/// of the disk each time: another process places the first card.
 fn on() -> bool {
-    crate::homecard::on() && PLACED.load(Ordering::Relaxed)
+    crate::homecard::on() && crate::kept::exists(FILE)
 }
 
 /// The notes or the tasks changed, or another device's changes came in: the
@@ -222,7 +229,7 @@ fn on() -> bool {
 /// No card placed, nothing.
 pub(crate) fn soon() {
     static ASKED: AtomicBool = AtomicBool::new(false);
-    if !on() || ASKED.swap(true, Ordering::SeqCst) {
+    if !crate::homecard::on() || ASKED.swap(true, Ordering::SeqCst) {
         return;
     }
     crate::spawn_named("listcard", || {
@@ -241,7 +248,7 @@ pub(crate) fn here() {
 /// The window's minute: made again only when a card's own file is not as last
 /// seen (another app wrote it), or a sentence said once has been read.
 pub(crate) fn tick() {
-    if !on() {
+    if !crate::homecard::on() {
         return;
     }
     let same = {
@@ -312,7 +319,7 @@ fn tapped(id: &str, line: usize, stamp: &str, at: i64) -> Value {
         return json!({ "open": true });
     }
     *last = Some(Last { card: id.to_string(), line, at, back: None });
-    let Some(card) = kept().get(id).cloned() else { return json!({}) };
+    let Some(card) = kept().ok().and_then(|cards| cards.get(id).cloned()) else { return json!({}) };
     let Some(shown) = card["key"].as_str().and_then(Shown::of) else { return json!({}) };
     let ticked = tick_in(&shown, &card, line, stamp);
     let refused = match ticked {
@@ -340,14 +347,55 @@ fn tapped(id: &str, line: usize, stamp: &str, at: i64) -> Value {
     json!({ "ticked": refused.is_none() })
 }
 
+/// The texts the ticks from the cards made of one note or task (`key`), by their stamps, each from
+/// the one before it: a tap is handed here one at a time, and comes with the stamp last drawn.
+struct Own {
+    key: String,
+    stamps: Vec<String>,
+}
+
+static OWN: Mutex<Option<Own>> = Mutex::new(None);
+
+/// Whether the text stamped `current` is the one a card showed (`drawn`), boxes ticked from a card apart.
+fn still(key: &str, current: &str, drawn: &str) -> bool {
+    let own = OWN.lock().unwrap_or_else(PoisonError::into_inner);
+    current == drawn || own.as_ref().is_some_and(|own| own.key == key && own.stamps.last().is_some_and(|last| last == current) && own.stamps.iter().any(|s| s == drawn))
+}
+
+/// A tick from a card (or one taken back) made `after` of `before`.
+fn ticked_here(key: String, before: &str, after: &str) {
+    let (before, after) = (crate::work::text_stamp(before), crate::work::text_stamp(after));
+    let mut own = OWN.lock().unwrap_or_else(PoisonError::into_inner);
+    match own.as_mut() {
+        Some(own) if own.key == key && own.stamps.last() == Some(&before) => own.stamps.push(after),
+        _ => *own = Some(Own { key, stamps: vec![before, after] }),
+    }
+}
+
+/// `work::check_file` from a card, its text noted as the card's own (`OWN`).
+fn check_task(file: &Path, uid: &str, line: usize, state: &str, shown: impl FnOnce(&str, &sioul_core::checklist::Item) -> bool) -> Result<Option<crate::work::Ticked>, String> {
+    let mut before = String::new();
+    let ticked = crate::work::check_file(file, uid, line, state, |notes, item| {
+        before = notes.to_string();
+        shown(notes, item)
+    })?;
+    if let Some(after) = ticked.as_ref().and_then(|t| sioul_core::checklist::ticked(&before, line, t.now).ok()) {
+        ticked_here(Shown::Task(uid.to_string()).key(), &before, &after);
+    }
+    Ok(ticked)
+}
+
 /// The tick in the file: what takes it back, or why nothing was written.
 fn tick_in(shown: &Shown, card: &Value, line: usize, stamp: &str) -> Result<Option<Back>, String> {
     let changed = || tr().text("list-card-changed", None);
     match shown {
         Shown::Note(path) => {
             let root = notes_root().ok_or_else(|| tr().text("error-no-store", None))?;
-            match notes::tick(&sioul_core::config::state_dir(), &root, path, line, toggled, |current| crate::work::text_stamp(current) == stamp) {
-                Ok((before, after)) => Ok(Some(Back::Note { path: path.clone(), before, after })),
+            match notes::tick(&sioul_core::config::state_dir(), &root, path, line, toggled, |current| still(&shown.key(), &crate::work::text_stamp(current), stamp)) {
+                Ok((before, after)) => {
+                    ticked_here(shown.key(), &before, &after);
+                    Ok(Some(Back::Note { path: path.clone(), before, after }))
+                }
                 Err(notes::TickRefused::Changed) => Err(changed()),
                 Err(notes::TickRefused::Failed(e)) => Err(e),
             }
@@ -357,7 +405,7 @@ fn tick_in(shown: &Shown, card: &Value, line: usize, stamp: &str) -> Result<Opti
                 return Err(tr().text("task-read-only", None));
             }
             let file = PathBuf::from(card["file"].as_str().unwrap_or_default());
-            let ticked = crate::work::check_file(&file, uid, line, "toggle", |notes, _| crate::work::text_stamp(notes) == stamp).map_err(|_| changed())?;
+            let ticked = check_task(&file, uid, line, "toggle", |notes, _| still(&shown.key(), &crate::work::text_stamp(notes), stamp)).map_err(|_| changed())?;
             Ok(ticked.map(|t| Back::Task { file, uid: uid.clone(), words: t.words, was: t.was }))
         }
     }
@@ -367,7 +415,9 @@ fn took_back(back: Back) {
     match back {
         Back::Note { path, before, after } => {
             if let Some(root) = notes_root() {
-                let _ = notes::untick(&sioul_core::config::state_dir(), &root, &path, &before, &after);
+                if notes::untick(&sioul_core::config::state_dir(), &root, &path, &before, &after).is_ok() {
+                    ticked_here(Shown::Note(path).key(), &after, &before);
+                }
             }
         }
         Back::Task { file, uid, words, was } => {
@@ -377,7 +427,7 @@ fn took_back(back: Back) {
                 .and_then(|t| sioul_core::checklist::items(&t.notes).into_iter().find(|i| i.text == words))
                 .map(|i| i.line);
             if let Some(line) = line {
-                let _ = crate::work::check_file(&file, &uid, line, was.id(), |_, item| item.text == words);
+                let _ = check_task(&file, &uid, line, was.id(), |_, item| item.text == words);
             }
         }
     }
@@ -424,7 +474,16 @@ fn show(id: &str, key: &str) -> Value {
     if id.parse::<i64>().is_err() {
         return json!({});
     }
-    changing(true, |cards| cards.insert(id.to_string(), drawn(&shown, &Value::Null, read(&shown, ""), now_ms())));
+    // A file that does not open for good would leave every card without its list: put aside, the
+    // other cards choose theirs again.
+    if kept().is_err()
+        && let Err(e) = crate::kept::set_aside(FILE)
+    {
+        eprintln!("sioul: list cards: {e}");
+    }
+    changing(true, |cards| {
+        cards.insert(id.to_string(), drawn(&shown, &Value::Null, read(&shown, ""), now_ms()));
+    });
     json!({ "shown": true })
 }
 
@@ -524,7 +583,7 @@ mod tests {
     }
 
     fn card(id: &str) -> Value {
-        kept().get(id).cloned().unwrap_or(Value::Null)
+        kept().unwrap().get(id).cloned().unwrap_or(Value::Null)
     }
 
     fn marks(id: &str) -> Vec<String> {
@@ -586,6 +645,51 @@ mod tests {
         assert!(!on());
     }
 
+    /// Several boxes tapped before the card is drawn again, each with the stamp it showed: every one
+    /// is ticked; once someone else changed the note, none with that stamp is.
+    #[test]
+    fn boxes_tapped_in_a_row_are_all_ticked() {
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let file = notes_folder().join("Errands.md");
+        let text = || crate::files::read_to_string(&file).unwrap();
+        show("8", "note/Errands.md");
+        let stamp = card("8")["stamp"].as_str().unwrap().to_string();
+        assert_eq!(tapped("8", 2, &stamp, 1_000), json!({ "ticked": true }));
+        assert_eq!(tapped("8", 3, &stamp, 2_000), json!({ "ticked": true }));
+        assert_eq!(text(), NOTE.replace("[ ]", "[x]"));
+        // A double tap on the second: taken back, and the first box still answers.
+        assert_eq!(tapped("8", 3, &stamp, 2_200), json!({ "open": true }));
+        assert_eq!(tapped("8", 2, &stamp, 4_000), json!({ "ticked": true }));
+        assert_eq!(text(), NOTE);
+        crate::files::write(&file, format!("{NOTE}- [ ] eggs\n")).unwrap();
+        assert_eq!(tapped("8", 2, &stamp, 6_000), json!({ "ticked": false }));
+        assert_eq!(text(), format!("{NOTE}- [ ] eggs\n"));
+        changing(false, |cards| cards.clear());
+    }
+
+    /// The cards' file there and not read: left as it is by every change; chosen again by the
+    /// person, put aside first, never written over.
+    #[test]
+    fn cards_that_do_not_read_are_never_written_over() {
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        notes_folder();
+        let (file, aside) = (sioul_core::config::state_dir().join(FILE), sioul_core::config::state_dir().join(format!("{FILE}.unread")));
+        for broken in [&b"\xff\xfe"[..], b"[]", b"{\"v\": 1, \"cards\": {\"9\""] {
+            crate::files::write(&file, broken).unwrap();
+            changing(false, |cards| cards.clear());
+            changing(true, |cards| {
+                cards.insert("1".into(), json!({}));
+            });
+            assert_eq!(crate::files::read(&file).unwrap(), broken);
+            show("9", "note/Errands.md");
+            assert_eq!(crate::files::read(&aside).unwrap(), broken);
+            assert_eq!(card("9")["title"], "Errands");
+        }
+        crate::files::remove_file(&aside).unwrap();
+        changing(false, |cards| cards.clear());
+        assert!(!file.exists(), "no card, no file");
+    }
+
     #[test]
     fn a_card_never_shows_a_file_outside_the_notes() {
         assert_eq!(Shown::of("note/../../etc/passwd"), None);
@@ -615,9 +719,19 @@ mod tests {
         let stamp = before["stamp"].as_str().unwrap().to_string();
         let back = tick_in(&shown, &before, 1, &stamp).unwrap().unwrap();
         assert!(crate::files::read_to_string(&file).unwrap().contains("- [ ] bread\\n- [x] milk"));
-        assert!(tick_in(&shown, &before, 0, &stamp).is_err(), "changed since that stamp");
+        // Another box before the card is drawn again: with the stamp it still shows.
+        let first = tick_in(&shown, &before, 0, &stamp).unwrap().unwrap();
+        assert!(crate::files::read_to_string(&file).unwrap().contains("- [x] bread\\n- [x] milk"));
+        took_back(first);
         took_back(back);
         assert!(crate::files::read_to_string(&file).unwrap().contains("- [ ] bread\\n- [ ] milk"));
+        // Another writer's change: refused with that stamp, even once ticked from the card.
+        let theirs = crate::files::read_to_string(&file).unwrap().replace("milk", "oat milk");
+        crate::files::write(&file, &theirs).unwrap();
+        assert!(tick_in(&shown, &before, 0, &stamp).is_err(), "changed since that stamp");
+        let now = drawn(&shown, &before, read_now(), 0)["stamp"].as_str().unwrap().to_string();
+        tick_in(&shown, &before, 0, &now).unwrap().unwrap();
+        assert!(tick_in(&shown, &before, 0, &stamp).is_err(), "not one of this card's");
         before["fixed"] = json!(true);
         assert!(tick_in(&shown, &before, 0, &stamp).is_err(), "a list that can only be read");
         assert_eq!(drawn(&shown, &before, read_now(), 0)["fixed"], true);

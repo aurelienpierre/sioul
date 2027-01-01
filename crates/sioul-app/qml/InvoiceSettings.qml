@@ -391,10 +391,15 @@ ColumnLayout {
                         }
                     }
                     PlainComboBox {
+                        objectName: "invoiceScheme"
                         model: block.view ? block.view.schemes.map(s => block.theme.plain(s.name)) : []
                         currentIndex: block.view ? Math.max(0, block.view.schemes.findIndex(s => s.id === block.tax[taxRow.index].scheme)) : 0
                         onActivated: index => {
-                            block.tax[taxRow.index].scheme = block.view.schemes[index].id
+                            const scheme = block.view.schemes[index].id
+                            // The words typed for the one before would say a wrong reason on the invoice.
+                            if (block.tax[taxRow.index].scheme !== scheme)
+                                block.tax[taxRow.index].mention = ""
+                            block.tax[taxRow.index].scheme = scheme
                             block.save("tax", block.tax)
                         }
                     }

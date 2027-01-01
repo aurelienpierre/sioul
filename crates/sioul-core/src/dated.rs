@@ -443,7 +443,7 @@ mod tests {
         tasked.task = "t1".into();
         let mut done = letter("done", Some("2026-10-30"), None);
         done.status = "done".into();
-        let letters = Letters { docs: crate::storage::Places::under(std::path::Path::new("/home/a/Notes")).letters, root: "/home/a/Notes".into(), list: vec![letter("plain", Some("2026-10-30"), Some(("2026-11-02", Some((14, 0))))), tasked, done] };
+        let letters = Letters { docs: crate::storage::Places::under(std::path::Path::new("/home/a/Notes")).letters, root: "/home/a/Notes".into(), list: vec![letter("plain", Some("2026-10-30"), Some(("2026-11-02", Some((14, 0))))), tasked, done], ..Default::default() };
         let none = |_: Date| Vec::new();
         let mut done_task = task("t1", "");
         done_task.status = Status::Completed;
