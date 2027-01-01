@@ -126,6 +126,11 @@ fn add(qt: &QtThread, path: &Path, asked: &serde_json::Value) -> Result<serde_js
         None => Vec::new(),
     };
     let done = boxes::add(path, &readings, &of_health)?;
+    for ((code, reading), id) in codes.iter().zip(&readings).zip(&done.boxes) {
+        if code["typed"] == true && !reading.batch.is_empty() && !id.is_empty() {
+            boxes::doubt(path, id, "batch")?;
+        }
+    }
     let counted = |word: &str, n: usize| (n > 0).then(|| tr().text(word, Some(&tr().counted(n))));
     let line = [counted("boxes-added", done.new), counted("boxes-again", done.again), counted("boxes-medicines", done.medicines), counted("boxes-others", done.others)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let near = codes.iter().zip(&done.boxes).filter(|(_, id)| !id.is_empty()).map(|(code, id)| (id.clone(), code["near"].as_array().into_iter().flatten().filter_map(|p| p.as_str()).filter(|p| !p.is_empty()).map(str::to_string).collect())).filter(|(_, pictures): &(String, Vec<String>)| !pictures.is_empty()).collect();

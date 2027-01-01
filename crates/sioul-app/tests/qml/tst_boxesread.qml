@@ -142,7 +142,7 @@ Item {
             batch.forceActiveFocus()
             for (const digit of "9520123456801") {
                 keyClick(digit)
-                wait(70)
+                wait(100)
             }
             keyClick(Qt.Key_Return)
             compare(mock.said().pop(), "write b2")
@@ -155,6 +155,8 @@ Item {
                     { tag: "a new code as the lot number", field: "batch", was: "", scan: "9520123456801" },
                     { tag: "a short code after a count", field: "quantity", was: "1", scan: "96385074" },
                     { tag: "a short code after a name", field: "name", was: "Tea", scan: "96385074" },
+                    { tag: "a Data Matrix before a count", field: "quantity", was: "1", at: 0, scan: "0109520123456801172810311012" },
+                    { tag: "a Data Matrix that says its weight", field: "batch", was: "", scan: "01095201234568013103001250" },
                     { tag: "a Data Matrix", field: "batch", was: "", scan: "0109520123456801172810311012" },
                     { tag: "a Data Matrix with a lot of letters, after words", field: "batch", was: "K7", scan: "0109520123456801172810311012AB" }]
         }
@@ -162,11 +164,13 @@ Item {
             const pile = shown([root.two[0], Object.assign({}, root.two[1], { quantity: "", [row.field]: row.was })])
             const field = find(pile, "boxField-b2-" + row.field)
             field.forceActiveFocus()
-            field.cursorPosition = field.text.length
+            field.cursorPosition = row.at === undefined ? field.text.length : row.at
             keys(row.scan)
             keyClick(Qt.Key_Return)
             compare(mock.said().filter(s => !s.startsWith("set")), ["add " + row.scan])
             compare(field.text, row.was)
+            if (row.tag.startsWith("a Data"))
+                compare(mock.asked.find(a => a.do === "add").codes[0].format, "DataMatrix")
         }
 
         // Words that could not be kept stay in sight, and the writing takes them with it.

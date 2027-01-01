@@ -12,10 +12,10 @@ QtObject {
     id: codes
 
     // The longest a hand scanner takes from one digit to the next, in ms; a hand takes more.
-    readonly property int pace: 50
+    readonly property int pace: 80
 
     // What is being typed in a field, {before, run, end, times}: the digits typed one after another
-    // (`run`), when each came (`times`), up to the caret (`end`), and what the field held before the
+    // (`run`), when each came (`times`; those pasted at once, never: no scanner does), up to the caret (`end`), and what the field held before the
     // first (`before`); null when the last letter is no digit. `typing`: the same before this letter, typed from `was` to
     // `now`, the caret at `caret`.
     function after(typing, was, now, caret) {
@@ -27,7 +27,7 @@ QtObject {
         const added = now.slice(from, caret)
         if (!/^\d+$/.test(added) || !was.endsWith(now.slice(caret)))
             return null
-        const times = Array.from(added).map(() => Date.now())
+        const times = Array.from(added).map(() => added.length === 1 ? Date.now() : NaN)
         if (typing !== null && typing.end === from)
             return { before: typing.before, run: typing.run + added, end: caret, times: typing.times.concat(times) }
         return { before: was, run: added, end: caret, times: times }
@@ -57,8 +57,15 @@ QtObject {
     // What a Data Matrix or a GS1 barcode says, typed at the end of a field by a scanner: its
     // product's code first ("01"), then its lot or a date; {before, text}, null for none.
     function gs1(text) {
-        const found = /^(.*?)((?:\][A-Za-z]\d)?01(\d{14})(?:10|11|15|17|21)\S+)$/.exec(String(text || ""))
+        const found = /^(.*?)((?:\][A-Za-z]\d)?01(\d{14})\d\d\S+)$/.exec(String(text || ""))
         return found !== null && codes.checks(found[3]) ? { before: found[1], text: found[2] } : null
+    }
+    // A code typed, as a reader gives those of a picture ({text, format…}). `typed`: what follows
+    // a lot number in a Data Matrix is told by a sign that a field does not keep, so it is to check.
+    function given(text) {
+        const whole = codes.gs1(text)
+        const matrix = whole !== null && whole.before === ""
+        return { text: text, raw: matrix ? "" : text, symbology: "", format: matrix ? "DataMatrix" : "", gs1: false, typed: true }
     }
 
     // Whether words typed are a product's code: 12 to 14 digits whose last is their check

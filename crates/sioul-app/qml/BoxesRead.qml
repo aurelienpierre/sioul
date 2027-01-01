@@ -89,7 +89,7 @@ ColumnLayout {
     // A code typed, by a hand scanner or by hand.
     function addTyped(code) {
         const digits = String(code).replace(/\s/g, "")
-        boxes.add([{ text: digits, raw: digits, symbology: "", format: "", gs1: false }])
+        boxes.add([codes.given(digits)])
     }
 
     function heard(token, text) {
@@ -220,11 +220,12 @@ ColumnLayout {
     // is written, and the caret goes to the next one.
     function entered(id, field, input) {
         // What a Data Matrix says whole, lot and date with it: Rust reads it as the field at the top's.
-        const whole = codes.gs1(input.text)
+        // Typed at the caret: what the field held after it is its own.
+        const whole = codes.gs1(input.text.slice(0, input.cursorPosition))
         if (whole !== null) {
-            boxes.type(id, field, whole.before)
+            boxes.type(id, field, whole.before + input.text.slice(input.cursorPosition))
             input.typing = null
-            boxes.add([{ text: whole.text, raw: whole.text, symbology: "", format: "", gs1: false }])
+            boxes.add([codes.given(whole.text)])
             return
         }
         const read = codes.box(input.typing, code => boxes.owned(code))
@@ -304,7 +305,7 @@ ColumnLayout {
                     return
                 }
                 scanner.clear()
-                boxes.add([{ text: typed, raw: typed, symbology: "", format: "", gs1: false }])
+                boxes.add([codes.given(typed)])
             }
         }
         Button {

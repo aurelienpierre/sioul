@@ -432,11 +432,20 @@ Item {
             name.cursorPosition = name.text.length
             for (const digit of "2026000001234507") {
                 keyClick(digit)
-                wait(70)
+                wait(100)
             }
             keyClick(Qt.Key_Return)
             compare(mock.rows.length, 1)
             verify(mock.rows[0].fields.name.endsWith("2026000001234507"))
+            table.destroy()
+            // One that is a whole code's length, its last digit the right one.
+            const other = made()
+            other.columns = ["counted", "order"]
+            waitForRendering(other)
+            mock.rows = []
+            typed(other, "inventoryCell-stamps-order", "9520123456801")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.map(r => r.fields.lot.order), ["9520123456801"])
         }
 
         // A hand scanner types at the caret, wherever it is: after the words of a cell, the code

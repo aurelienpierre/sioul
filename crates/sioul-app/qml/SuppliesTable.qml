@@ -590,11 +590,14 @@ ColumnLayout {
         table.choose(key, "opened", Qt.formatDate(new Date(), "dd/MM/yyyy"))
     }
 
+    // Whether a cell's words may be a number that reads as a code, and is none.
+    function mayHold(field) {
+        return ["batch", "ean", "note", "link", "reference", "sku", "order", "place"].indexOf(field) >= 0 || field.startsWith("fields.")
+    }
     // The code typed last in a cell that held words (ScannedCode.qml); "" for none. In words
     // that may hold such a number, only a code a supply has.
     function codeTyped(typing, field) {
-        const mayHold = ["batch", "ean", "note", "link", "reference", "sku", "order", "place"].indexOf(field) >= 0 || field.startsWith("fields.")
-        return scanned.last(typing, mayHold, code => table.ownerOf(code) !== null)
+        return scanned.last(typing, table.mayHold(field), code => table.ownerOf(code) !== null)
     }
     ScannedCode {
         id: scanned
@@ -1059,11 +1062,11 @@ ColumnLayout {
                             rowSpacing: 2
 
                             // Enter in a cell: a code goes to its row and writes nothing; else the row is written
-                            // and the caret goes down in the column the row was begun in. A lot number that
-                            // could be a code is one only when a supply has it.
+                            // and the caret goes down in the column the row was begun in. A lot number or
+                            // an order's that could be a code is one only when a supply has it.
                             function entered(cell, field) {
                                 // The last row's EAN is a code to go to only when a supply has it.
-                                if ((field !== "ean" || line.row.fresh) && scanned.isCode(cell.text) && ((field !== "batch" && field !== "ean") || table.ownerOf(cell.text) !== null)) {
+                                if ((field !== "ean" || line.row.fresh) && scanned.isCode(cell.text) && (!table.mayHold(field) || table.ownerOf(cell.text) !== null)) {
                                     const code = cell.text
                                     table.forget(line.row, field)
                                     table.toCode(code)

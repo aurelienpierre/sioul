@@ -207,8 +207,23 @@ pub fn set(path: &Path, id: &str, field: &str, words: &str) -> Result<(), Refuse
         if let Some(one) = boxes.iter_mut().find(|b| b.id == id)
             && let Some(slot) = one.slot(field)
         {
-            *slot = words.to_string();
-            one.unchecked.retain(|f| f != field);
+            // The same words given back (a code scanned over them) say nothing of their being right.
+            if slot != words {
+                *slot = words.to_string();
+                one.unchecked.retain(|f| f != field);
+            }
+        }
+    })
+}
+
+/// A box's field is to be checked by the person before the box is written.
+pub fn doubt(path: &Path, id: &str, field: &str) -> Result<(), Refused> {
+    edit(path, |boxes| {
+        if let Some(one) = boxes.iter_mut().find(|b| b.id == id)
+            && !one.field(field).trim().is_empty()
+            && !one.unchecked.iter().any(|f| f == field)
+        {
+            one.unchecked.push(field.to_string());
         }
     })
 }
