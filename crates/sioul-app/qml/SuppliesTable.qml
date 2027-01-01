@@ -32,7 +32,13 @@
 // row and goes down in the column where the row was begun; Escape gives the
 // cell back its value. A code typed in any cell (a hand scanner types it,
 // then Enter) is never a count: it goes to its supply's row, the caret in «
-// Compté »; unknown, the last row begins with it as its EAN.
+// Compté »; unknown, the last row begins with it as its EAN. Every supply is
+// known here by its code (`known`), shown or not: one the page's filters leave
+// out is asked of the page (`hiddenAsked`), and never begun again.
+//
+// A letter typed changes its own row alone: what is typed is kept by the table
+// (`pending`), and the row typed in is told (`keep`); no cell is bound to the
+// whole of it.
 
 pragma ComponentBehavior: Bound
 
@@ -59,6 +65,8 @@ ColumnLayout {
     property string freshCategory: ""
     // The projects a supply may name: [{id, title}].
     property var projects: []
+    // Every supply with a code, shown by the page's filters or not: [{id, name, ean, archived}].
+    property var known: []
     // How far the page has scrolled past the table's top: the head stays in sight.
     property real above: 0
 
@@ -69,6 +77,8 @@ ColumnLayout {
     signal columnsAsked(Item item)
     // A cell reached by a key, to bring into the page's view.
     signal reached(Item item)
+    // The code of a supply that is not shown was read (an entry of `known`): the page shows it.
+    signal hiddenAsked(var supply)
 
     // The columns as they open (design §3.1).
     readonly property var usualColumns: ["name", "category", "area", "counted", "batch", "expiry", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"]
@@ -131,15 +141,33 @@ ColumnLayout {
         return out
     }
 
-    // How many rows are made: a screenful at once, the others a few at a time after it, so
-    // that hundreds of supplies never hold the window. The last row is there from the start.
+    // Every row has its place from the start, as high as the first one; its cells are made a
+    // screenful at once, then a few rows at a time, those in sight first, so that hundreds of
+    // supplies never hold the window. `near`: the rows asked for before their turn, from and to.
+    // The last row is there from the start.
     property int made: 30
-    readonly property var madeRows: table.made >= table.rows.length ? table.rows : table.rows.slice(0, table.made).concat([table.rows[table.rows.length - 1]])
+    property var near: ({ from: 0, to: 0 })
+    // How high a row stands: the first made.
+    readonly property real rowHeight: supplyRows.count > 0 && supplyRows.itemAt(0) && supplyRows.itemAt(0).item ? supplyRows.itemAt(0).item.implicitHeight : 36
+    function isMade(index) {
+        const shell = supplyRows.itemAt(index)
+        return !!shell && shell.item !== null
+    }
+    function makeMore() {
+        const first = Math.max(0, Math.floor(table.above / (table.rowHeight + body.spacing)) - 2)
+        for (let at = first; at < Math.min(first + 14, table.rows.length); ++at) {
+            if (!table.isMade(at)) {
+                table.near = { from: at, to: at + 10 }
+                return
+            }
+        }
+        table.made += 10
+    }
     Timer {
         interval: 30
         repeat: true
         running: table.visible && table.made < table.rows.length
-        onTriggered: table.made += 10
+        onTriggered: table.makeMore()
     }
 
     // ---------------------------------------------------------------- the widths
@@ -227,21 +255,27 @@ ColumnLayout {
 
     // Each cell by "key:field" (its row's key, `keyOf`), to move the caret (↑ ↓, Enter).
     property var cells: ({})
-    // A code no supply has, given to the last row as its EAN.
-    property string freshEan: ""
+    // Each row made, by its key, to tell it what it holds (`keep`).
+    readonly property var lines: ({})
     // What each row was begun with (its first cell typed in), by the row's key: Enter goes down
     // there; forgotten once the row is written.
-    property var begun: ({})
+    readonly property var begun: ({})
     property int tokens: 0
     // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
-    // {field: text}, count: text, token, edited}. Kept here, never in the rows: each row written
-    // says the supplies changed, the page reads them again, and what was typed in the next one
-    // stays. A row sent keeps its order's `token`
-    // and shows what it sent until its own answer (`thingWritten`): Enter on it does nothing
+    // {field: text}, « Compté » among them; sent: what its order took, {field: text}, and its
+    // `token`, until its own answer; lot: the lot its words are about; chosen, also: a choice
+    // made meanwhile}. Changed in place, by `keep` alone, which tells the row. Kept here, never in the rows:
+    // each row written says the supplies changed, the page reads them again, and what was typed in the next one
+    // stays. A row sent shows what it sent until its own answer (`thingWritten`): Enter on it does nothing
     // meanwhile, never a second supply (review 36 R36-3); refused, Enter sends it again (R34-9);
-    // written, it is the row's own (typed again since, `edited`, it waits for Enter). A reload
+    // written, it is the row's own, and what was typed since waits for Enter. A reload
     // drops nothing (R36-4).
-    property var pending: ({})
+    readonly property var pending: ({})
+    // How many rows hold words not written yet; raised at each change of them: `turns`.
+    property int typedRows: 0
+    property int turns: 0
+    // Words typed for a lot that is no longer there, never written for another: [{name, words}].
+    property var lost: []
     // What each row written since the table is shown did, by its supply's id, the latest last:
     // {id: [done]} (`thingWritten`'s `done`). ↶ at its end puts the latest back.
     property var written: ({})
@@ -292,56 +326,116 @@ ColumnLayout {
         return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : ""
     }
 
-    // What was typed in a row and not yet written, by field; the last row begun by a code holds
-    // it as its EAN.
-    function typedOf(row) {
-        const kept = table.pending[table.keyOf(row)]
-        if (kept)
-            return kept.typed
-        return row && row.fresh && table.freshEan !== "" ? ({ ean: table.freshEan }) : ({})
+    // What a row holds that is not written yet (`pending`), null for nothing.
+    function keptOf(row) {
+        return table.pending[table.keyOf(row)] || null
     }
 
-    // The count typed in a row and not yet written.
-    function countOf(row) {
-        const kept = table.pending[table.keyOf(row)]
-        return kept ? kept.count : ""
+    // What a cell shows: what was typed in it, else what its order took, else its value.
+    function wordsIn(kept, field, value) {
+        if (kept !== null && kept.typed[field] !== undefined)
+            return kept.typed[field]
+        return kept !== null && kept.sent && kept.sent[field] !== undefined ? kept.sent[field] : value
+    }
+    function shownOf(row, field) {
+        return table.wordsIn(table.keptOf(row), field, table.valueOf(row, field))
     }
 
-    // What was typed in a row kept until it is written; nothing typed, nothing kept, unless its
-    // order is still on its way.
-    function keep(row, typed, count) {
-        const pending = Object.assign({}, table.pending)
-        const key = table.keyOf(row)
-        const token = pending[key] ? pending[key].token || "" : ""
-        if (row.fresh && typed.ean === undefined)
-            table.freshEan = ""
-        if (Object.keys(typed).length === 0 && count === "" && token === "")
-            delete pending[key]
+    function ofLot(words) {
+        return Object.keys(words || {}).filter(f => table.lotFields.indexOf(f) >= 0)
+    }
+
+    // What a row holds kept until it is written, and the row told; nothing typed and no order on
+    // its way, nothing kept.
+    function keep(key, kept) {
+        if (kept !== null && Object.keys(kept.typed).length === 0 && !kept.token)
+            kept = null
+        if (kept === null)
+            delete table.pending[key]
         else
-            pending[key] = { typed: typed, count: count, token: token, edited: token !== "" }
-        table.pending = pending
+            table.pending[key] = kept
+        table.typedRows = Object.keys(table.pending).length
+        table.turns += 1
+        if (table.lines[key])
+            table.lines[key].kept = kept
+    }
+
+    // Words typed in a cell, or a choice made there: kept, but those the row holds already.
+    // The first typed of a lot say which one they are about: the lot the row shows then.
+    function type(row, field, words) {
+        const was = table.keptOf(row) || { typed: ({}) }
+        const typed = Object.assign({}, was.typed)
+        if (words === (was.sent && was.sent[field] !== undefined ? was.sent[field] : table.valueOf(row, field)))
+            delete typed[field]
+        else
+            typed[field] = words
+        const about = table.ofLot(typed).length > 0 || table.ofLot(was.sent).length > 0
+        table.keep(table.keyOf(row), Object.assign({}, was, { typed: typed, lot: !about ? undefined : was.lot !== undefined ? was.lot : table.lotAsked(row) }))
+    }
+
+    // A cell given back its value: what was typed in it forgotten.
+    function forget(row, field) {
+        const was = table.keptOf(row)
+        if (was === null)
+            return
+        const typed = Object.assign({}, was.typed)
+        delete typed[field]
+        table.keep(table.keyOf(row), Object.assign({}, was, { typed: typed }))
     }
 
     // Whether a row's order is on its way: sent, its answer not come yet.
     function waiting(row) {
-        const kept = table.pending[table.keyOf(row)]
-        return !!kept && (kept.token || "") !== ""
+        const kept = table.keptOf(row)
+        return kept !== null && !!kept.token
     }
 
-    // What a cell shows: what was typed in it and not yet written, else its value.
-    function shownOf(row, field) {
-        if (field === "counted")
-            return table.countOf(row)
-        const typed = table.typedOf(row)
-        return typed[field] !== undefined ? typed[field] : table.valueOf(row, field)
+    // The lots changed under words typed of one (a count on another device, a task's use): the
+    // words go to the line that shows that lot now, the caret with them; its lot gone, they are
+    // said above the rows, never written for the lot that took its place.
+    function follow() {
+        for (const key of Object.keys(table.pending)) {
+            const kept = table.pending[key]
+            const at = key.indexOf("/")
+            const id = at < 0 ? key : key.slice(0, at)
+            // On its way: looked at again at its answer. Left out by the filters: as it was once back.
+            const own = key === "new" || kept.token ? undefined : table.rows.find(r => r.id === id && !r.lot)
+            if (!own || !table.lotsShown)
+                continue
+            const lots = own.lots || []
+            const lot = at < 0 ? kept.lot : key.slice(at + 1)
+            const fields = at < 0 ? table.ofLot(kept.typed) : Object.keys(kept.typed)
+            const there = lots.some(l => l.id === lot)
+            const to = lots.length > 1 ? id + "/" + lot : id
+            if (fields.length === 0 || (at < 0 && lot === "" && lots.length === 0) || (there && to === key))
+                continue
+            const typed = Object.assign({}, kept.typed)
+            const other = table.pending[to] || { typed: ({}) }
+            const moved = Object.assign({}, other.typed)
+            const gone = []
+            for (const field of fields) {
+                if (there && moved[field] === undefined)
+                    moved[field] = typed[field]
+                else
+                    gone.push(field)
+                delete typed[field]
+            }
+            const caret = table.caret.key === key && fields.indexOf(table.caret.field) >= 0 ? table.caret.field : ""
+            table.keep(key, Object.assign({}, kept, { typed: typed, lot: undefined }))
+            if (there)
+                table.keep(to, Object.assign({}, other, { typed: moved, lot: lot }))
+            if (gone.length > 0)
+                table.lost = table.lost.concat([{ name: own.name, words: gone.map(f => (table.allColumns.find(c => c.field === f) || { word: f }).word + " " + kept.typed[f]).join(" · ") }])
+            if (caret === "")
+                continue
+            if (there && gone.indexOf(caret) < 0) {
+                Qt.callLater(() => table.focusCell(table.placeOf(to), caret))
+            } else if (table.cells[key + ":" + caret]) {
+                // What is typed next would go to the other lot.
+                table.cells[key + ":" + caret].focus = false
+            }
+        }
     }
-
-    // A row's typing sent with its order's token: shown until its own answer.
-    function sent(row, typed, count, token) {
-        const pending = Object.assign({}, table.pending)
-        pending[table.keyOf(row)] = { typed: typed, count: count, token: token, edited: false }
-        table.pending = pending
-    }
+    onRowsChanged: table.follow()
 
     // A row's own answer (`thingWritten`, by its token): refused, its typing stays to send again;
     // written, it is the row's now, unless typed again since, which waits for Enter.
@@ -367,13 +461,16 @@ ColumnLayout {
             const its = key === "new" ? said.done.id : key
             table.keepWritten(its, (table.written[its] || []).concat([said.done]))
         }
-        const pending = Object.assign({}, table.pending)
-        const was = pending[key]
-        if ((said.problem || "") !== "" || was.edited)
-            pending[key] = { typed: was.typed, count: was.count, token: "", edited: false }
-        else
-            delete pending[key]
-        table.pending = pending
+        const was = table.pending[key]
+        if ((said.problem || "") !== "") {
+            table.keep(key, { typed: Object.assign({}, was.sent, was.typed), lot: was.lot })
+        } else {
+            table.keep(key, { typed: was.typed, lot: table.ofLot(was.typed).length > 0 ? was.lot : undefined })
+            // A choice is written at once: one made meanwhile, now.
+            if (was.chosen || was.also)
+                table.sendRow(key, was.also)
+        }
+        table.follow()
     }
 
     Connections {
@@ -456,18 +553,28 @@ ColumnLayout {
     function rowOfCode(code) {
         return table.rows.findIndex(r => !r.fresh && !r.lot && table.sameCode(r.ean, code))
     }
+    // The supply that has a code, shown or not; null for none.
+    function ownerOf(code) {
+        const at = table.rowOfCode(code)
+        return at >= 0 ? table.rows[at] : (table.known || []).find(s => table.sameCode(s.ean, code)) || null
+    }
 
     // A code typed in a cell: the caret to its supply's « Compté » (its name when « Compté »
-    // is not shown); unknown, the last row begins with it as its EAN.
+    // is not shown), the page asked to show it first when its filters leave it out; unknown, the
+    // last row begins with it as its EAN.
     function toCode(code) {
-        const at = table.rowOfCode(code)
-        const counted = table.shownColumns.some(c => c.field === "counted")
-        if (at >= 0) {
-            table.focusCell(at, counted ? "counted" : "name")
+        const owner = table.ownerOf(code)
+        if (owner !== null) {
+            if (table.rowOfCode(code) < 0)
+                table.hiddenAsked(owner)
+            const at = table.rowOfCode(code)
+            if (at >= 0)
+                table.focusCell(at, table.shownColumns.some(c => c.field === "counted") ? "counted" : "name")
             return
         }
-        table.freshEan = String(code).replace(/\s/g, "")
-        table.focusCell(table.rows.length - 1, "name")
+        const last = table.rows.length - 1
+        table.type(table.rows[last], "ean", String(code).replace(/\s/g, ""))
+        table.focusCell(last, "name")
     }
 
     function cellAt(index, field) {
@@ -478,12 +585,16 @@ ColumnLayout {
     // line, a supply whose lots have theirs), to the next row that has, going by `step`.
     function focusCell(index, field, step) {
         let at = Math.max(0, Math.min(table.rows.length - 1, index))
-        // A row not made yet: all of them now.
-        if (at >= table.made && at < table.rows.length - 1)
-            table.made = table.rows.length
+        // A row not made yet: made now, with a screenful about it; the others at their turn.
+        const made = () => {
+            if (!table.isMade(at))
+                table.near = { from: at - 25, to: at + 25 }
+        }
+        made()
         let cell = table.cellAt(at, field)
         while (!cell && step && at + step >= 0 && at + step < table.rows.length) {
             at += step
+            made()
             cell = table.cellAt(at, field)
         }
         if (cell)
@@ -506,13 +617,12 @@ ColumnLayout {
     // One row written: the cells changed and the count typed, one order (`changeRow`); a row
     // with nothing typed writes nothing. A new row needs its name: its category and unit,
     // when not typed, are those shown in pale.
-    // `also`: the supplies, by id, that take its domain with it.
+    // `lot`: the lot its words are about. `also`: the supplies, by id, that take its domain with it.
     // The order's token, "" when nothing was written.
-    function writeRow(index, typed, count, also) {
-        const row = table.rows[index]
-        if (!row)
-            return ""
+    function writeRow(row, typed, lot, also) {
+        const count = (typed.counted || "").trim()
         const fields = Object.assign({}, typed)
+        delete fields.counted
         if (row.fresh) {
             if ((fields.name || "").trim() === "")
                 return ""
@@ -522,13 +632,18 @@ ColumnLayout {
             if (fields.area === undefined && (row.area || "") !== "")
                 fields.area = row.area
         }
-        if (Object.keys(fields).length === 0 && count.trim() === "")
+        if (Object.keys(fields).length === 0 && count === "")
             return ""
+        // None in stock as they were typed: they begin one, or are refused if one came in since.
+        const item = lot === undefined ? table.lotAsked(row) : lot
+        const about = { item: item, own_line: !!row.lot }
+        if (item === "" && !row.fresh)
+            about.begins = true
         // A field of the person's own goes in « fields » as {id: value}, the others kept.
         const sent = {}
         for (const field of Object.keys(fields)) {
             if (table.lotFields.indexOf(field) >= 0) {
-                sent.lot = sent.lot || table.lotAsked(row)
+                sent.lot = sent.lot || about
                 sent.lot[field] = fields[field]
             } else if (field.startsWith("fields.")) {
                 sent.fields = Object.assign({}, row.fields || {}, sent.fields || {})
@@ -539,41 +654,52 @@ ColumnLayout {
         }
         // On a lot's own line, a count is that lot's.
         if (row.lot && !sent.lot)
-            sent.lot = table.lotAsked(row)
+            sent.lot = about
         if (also && also.length > 0)
             sent.also = also
         table.tokens += 1
         const token = "row-" + table.tokens + "-" + Date.now()
-        table.sioul.changeRow(token, row.id || "", JSON.stringify(sent), count.trim())
+        table.sioul.changeRow(token, row.id || "", JSON.stringify(sent), count)
         return token
     }
 
-    // Which lot a row writes of: the one it shows, by id; "" for none yet.
+    // Which lot a row shows, by id; "" for none.
     function lotAsked(row) {
         const lot = table.lotOf(row)
-        return { item: lot ? lot.id : "", own_line: !!row.lot }
+        return lot ? lot.id : ""
     }
 
-    // A row sent, by its key: what was typed in it then belongs to the list.
+    // A row sent, by its key: what was typed in it then belongs to the list. Whether the caret
+    // went elsewhere: the last row's code is a supply's already, which is shown in its place.
     function sendRow(key, also) {
-        const index = table.rows.findIndex(r => table.keyOf(r) === key)
-        const row = table.rows[index]
+        const row = table.rows.find(r => table.keyOf(r) === key)
+        if (!row)
+            return false
+        const kept = table.keptOf(row) || { typed: ({}) }
+        const asked = also && also.length > 0
+        const typed = Object.assign({}, kept.typed)
+        if (asked && typed.area === undefined)
+            typed.area = table.shownOf(row, "area")
         // Its order on its way: nothing again until its answer.
-        if (!row || table.waiting(row))
-            return
-        const typed = Object.assign({}, table.typedOf(row))
-        if (also && also.length > 0 && typed.area === undefined)
-            typed.area = row.area
-        const count = table.countOf(row)
-        const token = table.writeRow(index, typed, count, also)
+        if (kept.token) {
+            if (asked)
+                table.keep(key, Object.assign({}, kept, { typed: typed, also: also }))
+            return false
+        }
+        if (row.fresh && (typed.name || "").trim() !== "" && (typed.ean || "") !== "") {
+            const owner = table.ownerOf(typed.ean)
+            if (owner !== null) {
+                table.toCode(typed.ean)
+                table.sioul.status = table.sioul.textWith("supplies-code-taken", "what", owner.name)
+                return true
+            }
+        }
+        const token = table.writeRow(row, typed, kept.lot, also)
         if (token === "")
-            return
-        table.sent(row, typed, count, token)
-        if (row.fresh)
-            table.freshEan = ""
-        const begun = Object.assign({}, table.begun)
-        delete begun[key]
-        table.begun = begun
+            return false
+        table.keep(key, { typed: ({}), sent: typed, token: token, lot: kept.lot })
+        delete table.begun[key]
+        return false
     }
 
     // ---------------------------------------------------------------- what is chosen
@@ -597,13 +723,12 @@ ColumnLayout {
         const row = table.rows.find(r => table.keyOf(r) === key)
         if (!row)
             return
-        const typed = Object.assign({}, table.typedOf(row))
-        if (value === table.valueOf(row, field))
-            delete typed[field]
+        table.type(row, field, value)
+        if (row.fresh)
+            return
+        if (table.waiting(row))
+            table.keep(key, Object.assign({}, table.keptOf(row), { chosen: true }))
         else
-            typed[field] = value
-        table.keep(row, typed, table.countOf(row))
-        if (!row.fresh)
             table.sendRow(key)
     }
     function openChoices(cell, key, field) {
@@ -624,7 +749,7 @@ ColumnLayout {
                 property string key: ""
                 property string field: ""
                 readonly property var row: table.rows.find(r => table.keyOf(r) === menu.key) || null
-                readonly property var ticked: menu.row ? table.shownOf(menu.row, menu.field).split("+") : []
+                readonly property var ticked: menu.row && table.turns >= 0 ? table.shownOf(menu.row, menu.field).split("+") : []
                 readonly property var unsaid: menu.field === "area" ? table.unsaidBeside(menu.row) : []
 
                 Repeater {
@@ -772,6 +897,41 @@ ColumnLayout {
         }
     }
 
+    // Words typed for a lot that went before they were written: in sight until put away.
+    Repeater {
+        // Rows that stay: each only read, until put away.
+        model: table.lost
+
+        delegate: RowLayout {
+            id: note
+
+            required property var modelData
+            required property int index
+
+            objectName: "inventoryLost"
+            Layout.fillWidth: true
+            spacing: 4
+
+            Label {
+                Layout.fillWidth: true
+                text: table.sioul.textArgs("supplies-lot-words", JSON.stringify({ name: note.modelData.name, words: note.modelData.words }))
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: table.theme.text
+            }
+            Button {
+                objectName: "inventoryLostAway"
+                icon.name: "window-close"
+                icon.color: table.theme.text
+                display: AbstractButton.IconOnly
+                Accessible.name: table.sioul.text("notice-dismiss")
+                ToolTip.visible: hovered
+                ToolTip.text: table.theme.plain(table.sioul.text("notice-dismiss"))
+                onClicked: table.lost = table.lost.filter((one, at) => at !== note.index)
+            }
+        }
+    }
+
     Flickable {
         id: side
 
@@ -798,341 +958,352 @@ ColumnLayout {
                 id: supplyRows
 
                 keyOf: row => table.keyOf(row)
-                list: table.madeRows
+                list: table.rows
 
-                delegate: GridLayout {
-                    id: line
+                delegate: Loader {
+                    id: shell
 
                     required property int rowKey
-                    readonly property var modelData: supplyRows.entry(line.rowKey)
                     required property int index
-                    readonly property var row: line.modelData
-                    readonly property string key: table.keyOf(line.row)
-                    // What was typed in this row, by field, and its count, until the row is written: kept
-                    // by the table (`pending`), so that a reload of the page loses none of it.
-                    readonly property var typed: table.typedOf(line.row)
-                    readonly property string count: table.countOf(line.row)
-                    // Something typed waits to be written.
-                    readonly property bool begun: !table.waiting(line.row) && (Object.keys(line.typed).length > 0 || line.count.trim() !== "") && (!line.row.fresh || (line.typed.name || "").trim() !== "")
+                    readonly property var row: supplyRows.entry(shell.rowKey)
+                    // Its turn came; its cells then stay.
+                    readonly property bool due: shell.index < table.made || (shell.index >= table.near.from && shell.index < table.near.to) || shell.row.fresh === true
 
-                    objectName: "inventoryRow-" + line.key
                     Layout.fillWidth: true
-                    Layout.leftMargin: table.narrow && line.row.lot ? 16 : 0
-                    columns: table.narrow ? 2 : table.shownColumns.length + 1
-                    columnSpacing: table.between
-                    rowSpacing: 2
-
-                    // Enter in a cell: a code goes to its row and writes nothing; else the row is written
-                    // and the caret goes down in the column the row was begun in. A lot number that
-                    // could be a code is one only when a supply has it.
-                    function entered(cell, field) {
-                        if (field !== "ean" && table.isCode(cell.text) && (field !== "batch" || table.rowOfCode(cell.text) >= 0)) {
-                            const code = cell.text
-                            line.forget(field)
-                            table.toCode(code)
-                            return
-                        }
-                        const column = table.begun[line.key] || field
-                        table.sendRow(line.key)
-                        table.focusCell(table.placeOf(line.key) + 1, column, 1)
+                    Layout.leftMargin: table.narrow && shell.row.lot ? 16 : 0
+                    Layout.preferredHeight: shell.item ? shell.item.implicitHeight : table.rowHeight
+                    active: false
+                    sourceComponent: lineMade
+                    onDueChanged: {
+                        if (shell.due)
+                            shell.active = true
+                    }
+                    Component.onCompleted: {
+                        if (shell.due)
+                            shell.active = true
                     }
 
-                    // A cell given back its value: what was typed in it forgotten.
-                    function forget(field) {
-                        if (field === "counted") {
-                            table.keep(line.row, line.typed, "")
-                        } else {
-                            const typed = Object.assign({}, line.typed)
-                            delete typed[field]
-                            table.keep(line.row, typed, line.count)
-                        }
-                    }
+                    Component {
+                        id: lineMade
 
-                    KeptRows {
-                        id: slots
+                        GridLayout {
+                            id: line
 
-                        list: table.shownColumns
-                        keyOf: column => column.field
+                            readonly property var row: shell.row
+                            readonly property string key: table.keyOf(line.row)
+                            // What was typed in this row until it is written (`pending`), so that a reload of the
+                            // page loses none of it; given anew by the table at each change of it alone.
+                            property var kept: table.pending[line.key] || null
+                            // Something typed waits to be written.
+                            readonly property bool begun: line.kept !== null && !line.kept.token && Object.keys(line.kept.typed).some(f => f !== "counted" || line.kept.typed.counted.trim() !== "") && (!line.row.fresh || (line.kept.typed.name || "").trim() !== "")
 
-                        delegate: ColumnLayout {
-                            id: slot
-
-                            required property int rowKey
-                            required property int index
-                            readonly property var modelData: slots.entry(slot.rowKey)
-                            readonly property string field: slot.modelData.field
-                            readonly property string way: table.wayOf(line.row, slot.modelData)
-                            readonly property real room: table.narrow ? -1 : table.widths[slot.index] || 0
-                            readonly property string named: slot.modelData.word + (line.row.name ? ", " + line.row.name : "") + (line.row.lot && line.row.lot.batch ? ", " + line.row.lot.batch : "")
-
-                            visible: !table.narrow || slot.way !== "read" || slot.field === "name"
-                            z: slot.index === 0 ? 1 : 0
-                            Layout.fillWidth: table.narrow
-                            Layout.minimumWidth: table.narrow ? 40 : slot.room
-                            Layout.preferredWidth: table.narrow ? 60 : slot.room
-                            Layout.maximumWidth: table.narrow ? Number.POSITIVE_INFINITY : slot.room
-                            Layout.columnSpan: table.narrow && slot.field === "name" ? 2 : 1
-                            spacing: 0
-                            // The name stays at the left as the table goes sideways.
-                            transform: Translate {
-                                x: slot.index === 0 && table.sideways ? side.contentX : 0
+                            Component.onCompleted: table.lines[line.key] = line
+                            // Its page going whole (PageKeeper.qml), the table may be gone first.
+                            Component.onDestruction: {
+                                if (table && table.lines && table.lines[line.key] === line)
+                                    delete table.lines[line.key]
                             }
 
-                            Label {
-                                visible: table.narrow && slot.field !== "name"
-                                Layout.fillWidth: true
-                                text: slot.modelData.head
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: table.theme.muted
+                            objectName: "inventoryRow-" + line.key
+                            columns: table.narrow ? 2 : table.shownColumns.length + 1
+                            columnSpacing: table.between
+                            rowSpacing: 2
+
+                            // Enter in a cell: a code goes to its row and writes nothing; else the row is written
+                            // and the caret goes down in the column the row was begun in. A lot number that
+                            // could be a code is one only when a supply has it.
+                            function entered(cell, field) {
+                                // The last row's EAN is a code to go to only when a supply has it.
+                                if ((field !== "ean" || line.row.fresh) && table.isCode(cell.text) && ((field !== "batch" && field !== "ean") || table.ownerOf(cell.text) !== null)) {
+                                    const code = cell.text
+                                    table.forget(line.row, field)
+                                    table.toCode(code)
+                                    return
+                                }
+                                const column = table.begun[line.key] || field
+                                if (!table.sendRow(line.key))
+                                    table.focusCell(table.placeOf(line.key) + 1, column, 1)
                             }
+
+                            KeptRows {
+                                id: slots
+
+                                list: table.shownColumns
+                                keyOf: column => column.field
+
+                                delegate: ColumnLayout {
+                                    id: slot
+
+                                    required property int rowKey
+                                    required property int index
+                                    readonly property var modelData: slots.entry(slot.rowKey)
+                                    readonly property string field: slot.modelData.field
+                                    readonly property string way: table.wayOf(line.row, slot.modelData)
+                                    // Its value, and what it shows: read again for its own row's words alone.
+                                    readonly property string value: table.valueOf(line.row, slot.field)
+                                    readonly property string shown: table.wordsIn(line.kept, slot.field, slot.value)
+                                    readonly property string pale: table.paleOf(line.row, slot.field)
+                                    readonly property real room: table.narrow ? -1 : table.widths[slot.index] || 0
+                                    readonly property string named: slot.modelData.word + (line.row.name ? ", " + line.row.name : "") + (line.row.lot && line.row.lot.batch ? ", " + line.row.lot.batch : "")
+
+                                    visible: !table.narrow || slot.way !== "read" || slot.field === "name"
+                                    z: slot.index === 0 ? 1 : 0
+                                    Layout.fillWidth: table.narrow
+                                    Layout.minimumWidth: table.narrow ? 40 : slot.room
+                                    Layout.preferredWidth: table.narrow ? 60 : slot.room
+                                    Layout.maximumWidth: table.narrow ? Number.POSITIVE_INFINITY : slot.room
+                                    Layout.columnSpan: table.narrow && slot.field === "name" ? 2 : 1
+                                    spacing: 0
+                                    // The name stays at the left as the table goes sideways.
+                                    transform: Translate {
+                                        x: slot.index === 0 && table.sideways ? side.contentX : 0
+                                    }
+
+                                    Label {
+                                        visible: table.narrow && slot.field !== "name"
+                                        Layout.fillWidth: true
+                                        text: slot.modelData.head
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: table.theme.muted
+                                    }
+                                    Item {
+                                        Layout.fillWidth: true
+                                        implicitHeight: held.implicitHeight
+
+                                        // What goes sideways passes under the name. Never in the field itself:
+                                        // Qt draws a field's words under its box when it holds a hidden item of z -1.
+                                        Rectangle {
+                                            visible: slot.index === 0 && table.sideways
+                                            width: parent.width + table.between
+                                            height: parent.height
+                                            color: table.theme.background
+                                        }
+                                        Loader {
+                                            id: held
+
+                                            width: parent.width
+                                            sourceComponent: slot.way === "type" ? typedCell : slot.way === "choose" ? chosenCell : readCell
+                                        }
+                                    }
+
+                                    Component {
+                                        id: readCell
+
+                                        Label {
+                                            objectName: "inventoryRead-" + line.key + "-" + slot.field
+                                            text: table.readOf(line.row, slot.field)
+                                            textFormat: Text.PlainText
+                                            elide: Text.ElideRight
+                                            leftPadding: 8
+                                            rightPadding: 8
+                                            height: table.narrow ? implicitHeight : letters.height + 12
+                                            verticalAlignment: Text.AlignVCenter
+                                            color: table.theme.muted
+                                        }
+                                    }
+                                    // A domain or a project: chosen in a menu, never typed.
+                                    Component {
+                                        id: chosenCell
+
+                                        DropDown {
+                                            id: chosen
+
+                                            objectName: "inventoryCell-" + line.key + "-" + slot.field
+                                            theme: table.theme
+                                            leftPadding: table.headSide
+                                            topInset: table.theme.touch === true ? 6 : 0
+                                            bottomInset: chosen.topInset
+                                            topPadding: chosen.topInset
+                                            bottomPadding: chosen.topInset
+                                            implicitHeight: table.theme.rowHeight(letters.height, 0) + 2 * chosen.topInset
+                                            text: table.theme.plain(table.choiceText(line.row, slot.field, slot.shown))
+                                            Accessible.name: slot.named + (chosen.text !== "" ? " : " + chosen.text : "")
+                                            ToolTip.visible: chosen.hovered && chosen.text !== "" && letters.advanceWidth(chosen.text) > chosen.width - 38
+                                            ToolTip.text: table.theme.plain(chosen.text)
+                                            Component.onCompleted: table.cells[line.key + ":" + slot.field] = chosen
+                                            Component.onDestruction: {
+                                                if (table && table.cells && table.cells[line.key + ":" + slot.field] === chosen)
+                                                    delete table.cells[line.key + ":" + slot.field]
+                                            }
+                                            onActiveFocusChanged: {
+                                                if (chosen.activeFocus && chosen.focusReason !== Qt.MouseFocusReason && chosen.focusReason !== Qt.PopupFocusReason)
+                                                    table.showCell(chosen, slot.index)
+                                            }
+                                            onClicked: table.openChoices(chosen, line.key, slot.field)
+                                            // The table's keys before the box's own: Space and Alt+Down open it.
+                                            Keys.onReturnPressed: {
+                                                if (!table.sendRow(line.key))
+                                                    table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
+                                            }
+                                            Keys.onEnterPressed: {
+                                                if (!table.sendRow(line.key))
+                                                    table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
+                                            }
+                                            Keys.onUpPressed: table.focusCell(table.placeOf(line.key) - 1, slot.field, -1)
+                                            Keys.onDownPressed: event => {
+                                                if (event.modifiers & Qt.AltModifier)
+                                                    chosen.clicked()
+                                                else
+                                                    table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
+                                            }
+                                        }
+                                    }
+                                    Component {
+                                        id: typedCell
+
+                                        TextField {
+                                            id: cell
+
+                                            objectName: "inventoryCell-" + line.key + "-" + slot.field
+                                            // Never set by hand: what was typed lives in the table's `pending`.
+                                            text: slot.shown
+                                            placeholderText: table.theme.plain(slot.pale !== "" ? slot.pale : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : "")
+                                            horizontalAlignment: slot.modelData.kind === "number" ? TextInput.AlignRight : TextInput.AlignLeft
+                                            // A date has its slashes: no keyboard of numbers alone.
+                                            inputMethodHints: slot.modelData.kind === "number" || slot.modelData.kind === "code" ? Qt.ImhFormattedNumbersOnly : slot.modelData.kind === "day" ? Qt.ImhPreferNumbers : Qt.ImhNone
+                                            Accessible.name: slot.named
+                                            // The start of its words in sight while no one types there, never their end.
+                                            onTextChanged: {
+                                                if (!cell.activeFocus)
+                                                    cell.cursorPosition = 0
+                                            }
+                                            Component.onCompleted: {
+                                                const cells = table.cells
+                                                cells[line.key + ":" + slot.field] = cell
+                                                // Made anew while the caret was here (other columns shown): it comes back, where it was.
+                                                if (table.caret.key === line.key && table.caret.field === slot.field && !cell.activeFocus) {
+                                                    const at = table.caret.at
+                                                    cell.forceActiveFocus()
+                                                    cell.cursorPosition = Math.min(at === undefined ? cell.text.length : at, cell.text.length)
+                                                } else {
+                                                    cell.cursorPosition = 0
+                                                }
+                                            }
+                                            onActiveFocusChanged: {
+                                                if (cell.activeFocus) {
+                                                    // By a key, the caret after the words; a press puts it where it fell.
+                                                    if (cell.focusReason !== Qt.MouseFocusReason && cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason) {
+                                                        cell.cursorPosition = cell.text.length
+                                                        table.showCell(cell, slot.index)
+                                                    }
+                                                    table.caret = { key: line.key, field: slot.field, at: cell.cursorPosition }
+                                                } else {
+                                                    if (cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason)
+                                                        cell.cursorPosition = 0
+                                                    Qt.callLater(table.forgetCaret)
+                                                }
+                                            }
+                                            onCursorPositionChanged: {
+                                                if (cell.activeFocus && table.caret.key === line.key && table.caret.field === slot.field)
+                                                    table.caret.at = cell.cursorPosition
+                                            }
+                                            // Its page going whole (PageKeeper.qml), the table may be gone first.
+                                            Component.onDestruction: {
+                                                if (table && table.cells && table.cells[line.key + ":" + slot.field] === cell)
+                                                    delete table.cells[line.key + ":" + slot.field]
+                                            }
+                                            onTextEdited: {
+                                                if (table.begun[line.key] === undefined)
+                                                    table.begun[line.key] = slot.field
+                                                table.type(line.row, slot.field, cell.text)
+                                            }
+                                            Keys.onReturnPressed: line.entered(cell, slot.field)
+                                            Keys.onEnterPressed: line.entered(cell, slot.field)
+                                            Keys.onUpPressed: table.focusCell(table.placeOf(line.key) - 1, slot.field, -1)
+                                            Keys.onDownPressed: table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
+                                            // This Escape is the field's, before the card's or the page's beside it.
+                                            Keys.onShortcutOverride: event => {
+                                                if (event.key === Qt.Key_Escape && line.kept !== null && line.kept.typed[slot.field] !== undefined)
+                                                    event.accepted = true
+                                            }
+                                            Keys.onEscapePressed: table.forget(line.row, slot.field)
+                                        }
+                                    }
+                                }
+                            }
+                            // Its two round actions, their room kept on every row when one has nothing to do: ✓
+                            // writes what was typed, as Enter does, else ↶ what the row wrote put back; then its
+                            // card beside the page, every field ready.
                             Item {
-                                Layout.fillWidth: true
-                                implicitHeight: held.implicitHeight
+                                id: end
 
-                                // What goes sideways passes under the name. Never in the field itself:
-                                // Qt draws a field's words under its box when it holds a hidden item of z -1.
+                                objectName: "inventoryEnd-" + line.key
+                                // A phone's last row has no end while there is nothing to write.
+                                visible: !table.narrow || !line.row.fresh || line.begun
+                                z: 1
+                                implicitHeight: acts.implicitHeight
+                                Layout.minimumWidth: table.endWidth
+                                Layout.preferredWidth: table.endWidth
+                                Layout.maximumWidth: table.endWidth
+                                Layout.alignment: Qt.AlignBottom
+                                transform: Translate {
+                                    x: table.sideways ? side.contentX + table.width - table.wanted : 0
+                                }
+
                                 Rectangle {
-                                    visible: slot.index === 0 && table.sideways
-                                    width: parent.width + table.between
-                                    height: parent.height
+                                    anchors.fill: parent
+                                    anchors.leftMargin: -table.between
+                                    visible: table.sideways
                                     color: table.theme.background
                                 }
-                                Loader {
-                                    id: held
+                                Row {
+                                    id: acts
 
-                                    width: parent.width
-                                    sourceComponent: slot.way === "type" ? typedCell : slot.way === "choose" ? chosenCell : readCell
-                                }
-                            }
+                                    spacing: 4
 
-                            Component {
-                                id: readCell
+                                    Item {
+                                        width: 36
+                                        height: open.implicitHeight
 
-                                Label {
-                                    objectName: "inventoryRead-" + line.key + "-" + slot.field
-                                    text: table.readOf(line.row, slot.field)
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    leftPadding: 8
-                                    rightPadding: 8
-                                    height: table.narrow ? implicitHeight : letters.height + 12
-                                    verticalAlignment: Text.AlignVCenter
-                                    color: table.theme.muted
-                                }
-                            }
-                            // A domain or a project: chosen in a menu, never typed.
-                            Component {
-                                id: chosenCell
+                                        Button {
+                                            id: back
 
-                                DropDown {
-                                    id: chosen
+                                            objectName: "inventoryBack-" + line.key
+                                            readonly property bool offered: (table.written[line.key] || []).length > 0
 
-                                    objectName: "inventoryCell-" + line.key + "-" + slot.field
-                                    theme: table.theme
-                                    leftPadding: table.headSide
-                                    topInset: table.theme.touch === true ? 6 : 0
-                                    bottomInset: chosen.topInset
-                                    topPadding: chosen.topInset
-                                    bottomPadding: chosen.topInset
-                                    implicitHeight: table.theme.rowHeight(letters.height, 0) + 2 * chosen.topInset
-                                    text: table.theme.plain(table.choiceText(line.row, slot.field, table.shownOf(line.row, slot.field)))
-                                    Accessible.name: slot.named + (chosen.text !== "" ? " : " + chosen.text : "")
-                                    ToolTip.visible: chosen.hovered && chosen.text !== "" && letters.advanceWidth(chosen.text) > chosen.width - 38
-                                    ToolTip.text: table.theme.plain(chosen.text)
-                                    Component.onCompleted: table.cells[line.key + ":" + slot.field] = chosen
-                                    Component.onDestruction: {
-                                        if (table && table.cells && table.cells[line.key + ":" + slot.field] === chosen)
-                                            delete table.cells[line.key + ":" + slot.field]
-                                    }
-                                    onActiveFocusChanged: {
-                                        if (chosen.activeFocus && chosen.focusReason !== Qt.MouseFocusReason && chosen.focusReason !== Qt.PopupFocusReason)
-                                            table.showCell(chosen, slot.index)
-                                    }
-                                    onClicked: table.openChoices(chosen, line.key, slot.field)
-                                    // The table's keys before the box's own: Space and Alt+Down open it.
-                                    Keys.onReturnPressed: {
-                                        table.sendRow(line.key)
-                                        table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
-                                    }
-                                    Keys.onEnterPressed: {
-                                        table.sendRow(line.key)
-                                        table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
-                                    }
-                                    Keys.onUpPressed: table.focusCell(table.placeOf(line.key) - 1, slot.field, -1)
-                                    Keys.onDownPressed: event => {
-                                        if (event.modifiers & Qt.AltModifier)
-                                            chosen.clicked()
-                                        else
-                                            table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
-                                    }
-                                }
-                            }
-                            Component {
-                                id: typedCell
+                                            anchors.fill: parent
+                                            visible: !write.visible
+                                            opacity: back.offered ? 1 : 0
+                                            enabled: back.offered
+                                            icon.name: "edit-undo"
+                                            icon.color: table.theme.text
+                                            display: AbstractButton.IconOnly
+                                            Accessible.name: table.sioul.text("supplies-row-take-back") + (line.row.name ? ", " + line.row.name : "")
+                                            ToolTip.visible: back.hovered
+                                            ToolTip.text: table.theme.plain(table.sioul.text("supplies-row-take-back"))
+                                            onClicked: table.takeBack(line.row)
+                                        }
+                                        Button {
+                                            id: write
 
-                                TextField {
-                                    id: cell
-
-                                    objectName: "inventoryCell-" + line.key + "-" + slot.field
-                                    // Never set by hand: what was typed lives in the table's `pending`.
-                                    text: table.shownOf(line.row, slot.field)
-                                    placeholderText: table.theme.plain(table.paleOf(line.row, slot.field) !== "" ? table.paleOf(line.row, slot.field) : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : "")
-                                    horizontalAlignment: slot.modelData.kind === "number" ? TextInput.AlignRight : TextInput.AlignLeft
-                                    // A date has its slashes: no keyboard of numbers alone.
-                                    inputMethodHints: slot.modelData.kind === "number" || slot.modelData.kind === "code" ? Qt.ImhFormattedNumbersOnly : slot.modelData.kind === "day" ? Qt.ImhPreferNumbers : Qt.ImhNone
-                                    Accessible.name: slot.named
-                                    // The start of its words in sight while no one types there, never their end.
-                                    onTextChanged: {
-                                        if (!cell.activeFocus)
-                                            cell.cursorPosition = 0
-                                    }
-                                    Component.onCompleted: {
-                                        const cells = table.cells
-                                        cells[line.key + ":" + slot.field] = cell
-                                        // Made anew while the caret was here (other columns shown): it comes back, where it was.
-                                        if (table.caret.key === line.key && table.caret.field === slot.field && !cell.activeFocus) {
-                                            const at = table.caret.at
-                                            cell.forceActiveFocus()
-                                            cell.cursorPosition = Math.min(at === undefined ? cell.text.length : at, cell.text.length)
-                                        } else {
-                                            cell.cursorPosition = 0
+                                            objectName: "inventoryWrite-" + line.key
+                                            anchors.fill: parent
+                                            visible: line.begun
+                                            // By Tab, Enter in the cells does it: the way on to the next row stays as short.
+                                            focusPolicy: Qt.NoFocus
+                                            icon.name: "dialog-ok-apply"
+                                            icon.color: table.theme.text
+                                            display: AbstractButton.IconOnly
+                                            Accessible.name: table.sioul.text("supplies-row-write") + (line.row.name ? ", " + line.row.name : "")
+                                            ToolTip.visible: write.hovered
+                                            ToolTip.text: table.theme.plain(table.sioul.text("supplies-row-write"))
+                                            onClicked: table.sendRow(line.key)
                                         }
                                     }
-                                    onActiveFocusChanged: {
-                                        if (cell.activeFocus) {
-                                            // By a key, the caret after the words; a press puts it where it fell.
-                                            if (cell.focusReason !== Qt.MouseFocusReason && cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason) {
-                                                cell.cursorPosition = cell.text.length
-                                                table.showCell(cell, slot.index)
-                                            }
-                                            table.caret = { key: line.key, field: slot.field, at: cell.cursorPosition }
-                                        } else {
-                                            if (cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason)
-                                                cell.cursorPosition = 0
-                                            Qt.callLater(table.forgetCaret)
-                                        }
+                                    Button {
+                                        id: open
+
+                                        objectName: "inventoryOpen-" + line.key
+                                        visible: !line.row.fresh
+                                        width: 36
+                                        icon.name: "go-next"
+                                        icon.color: table.theme.text
+                                        display: AbstractButton.IconOnly
+                                        Accessible.name: table.sioul.text("thing-all-details") + (line.row.name ? ", " + line.row.name : "")
+                                        onClicked: table.openCard(line.row)
                                     }
-                                    onCursorPositionChanged: {
-                                        if (cell.activeFocus && table.caret.key === line.key && table.caret.field === slot.field)
-                                            table.caret.at = cell.cursorPosition
-                                    }
-                                    // Its page going whole (PageKeeper.qml), the table may be gone first.
-                                    Component.onDestruction: {
-                                        if (table && table.cells && table.cells[line.key + ":" + slot.field] === cell)
-                                            delete table.cells[line.key + ":" + slot.field]
-                                    }
-                                    onTextEdited: {
-                                        if (table.begun[line.key] === undefined) {
-                                            const begun = Object.assign({}, table.begun)
-                                            begun[line.key] = slot.field
-                                            table.begun = begun
-                                        }
-                                        if (slot.field === "counted") {
-                                            table.keep(line.row, line.typed, cell.text)
-                                            return
-                                        }
-                                        const typed = Object.assign({}, line.typed)
-                                        if (cell.text === table.valueOf(line.row, slot.field))
-                                            delete typed[slot.field]
-                                        else
-                                            typed[slot.field] = cell.text
-                                        table.keep(line.row, typed, line.count)
-                                    }
-                                    Keys.onReturnPressed: line.entered(cell, slot.field)
-                                    Keys.onEnterPressed: line.entered(cell, slot.field)
-                                    Keys.onUpPressed: table.focusCell(table.placeOf(line.key) - 1, slot.field, -1)
-                                    Keys.onDownPressed: table.focusCell(table.placeOf(line.key) + 1, slot.field, 1)
-                                    // This Escape is the field's, before the card's or the page's beside it.
-                                    Keys.onShortcutOverride: event => {
-                                        if (event.key === Qt.Key_Escape && cell.text !== table.valueOf(line.row, slot.field))
-                                            event.accepted = true
-                                    }
-                                    Keys.onEscapePressed: line.forget(slot.field)
                                 }
-                            }
-                        }
-                    }
-                    // Its two round actions, their room kept on every row when one has nothing to do: ✓
-                    // writes what was typed, as Enter does, else ↶ what the row wrote put back; then its
-                    // card beside the page, every field ready.
-                    Item {
-                        id: end
-
-                        objectName: "inventoryEnd-" + line.key
-                        // A phone's last row has no end while there is nothing to write.
-                        visible: !table.narrow || !line.row.fresh || line.begun
-                        z: 1
-                        implicitHeight: acts.implicitHeight
-                        Layout.minimumWidth: table.endWidth
-                        Layout.preferredWidth: table.endWidth
-                        Layout.maximumWidth: table.endWidth
-                        Layout.alignment: Qt.AlignBottom
-                        transform: Translate {
-                            x: table.sideways ? side.contentX + table.width - table.wanted : 0
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.leftMargin: -table.between
-                            visible: table.sideways
-                            color: table.theme.background
-                        }
-                        Row {
-                            id: acts
-
-                            spacing: 4
-
-                            Item {
-                                width: 36
-                                height: open.implicitHeight
-
-                                Button {
-                                    id: back
-
-                                    objectName: "inventoryBack-" + line.key
-                                    readonly property bool offered: (table.written[line.key] || []).length > 0
-
-                                    anchors.fill: parent
-                                    visible: !write.visible
-                                    opacity: back.offered ? 1 : 0
-                                    enabled: back.offered
-                                    icon.name: "edit-undo"
-                                    icon.color: table.theme.text
-                                    display: AbstractButton.IconOnly
-                                    Accessible.name: table.sioul.text("supplies-row-take-back") + (line.row.name ? ", " + line.row.name : "")
-                                    ToolTip.visible: back.hovered
-                                    ToolTip.text: table.theme.plain(table.sioul.text("supplies-row-take-back"))
-                                    onClicked: table.takeBack(line.row)
-                                }
-                                Button {
-                                    id: write
-
-                                    objectName: "inventoryWrite-" + line.key
-                                    anchors.fill: parent
-                                    visible: line.begun
-                                    // By Tab, Enter in the cells does it: the way on to the next row stays as short.
-                                    focusPolicy: Qt.NoFocus
-                                    icon.name: "dialog-ok-apply"
-                                    icon.color: table.theme.text
-                                    display: AbstractButton.IconOnly
-                                    Accessible.name: table.sioul.text("supplies-row-write") + (line.row.name ? ", " + line.row.name : "")
-                                    ToolTip.visible: write.hovered
-                                    ToolTip.text: table.theme.plain(table.sioul.text("supplies-row-write"))
-                                    onClicked: table.sendRow(line.key)
-                                }
-                            }
-                            Button {
-                                id: open
-
-                                objectName: "inventoryOpen-" + line.key
-                                visible: !line.row.fresh
-                                width: 36
-                                icon.name: "go-next"
-                                icon.color: table.theme.text
-                                display: AbstractButton.IconOnly
-                                Accessible.name: table.sioul.text("thing-all-details") + (line.row.name ? ", " + line.row.name : "")
-                                onClicked: table.openCard(line.row)
                             }
                         }
                     }

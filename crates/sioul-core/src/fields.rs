@@ -578,7 +578,7 @@ const SUPPLY_FACTS: &[Fact] = &[
     ("low", ReadOnly, "bool", "What is free is at or under low_at.", "Computed from free and low_at.", ""),
     ("none_left", ReadOnly, "bool", "Nothing is free.", "Computed from free.", ""),
     ("lots", ReadOnly, "Vec<Lot>", "Each lot as it stands, the first taken first: {id, quantity, in, expiry, batch, order, order_mail}, and for a medicine's box {serial, full}.", STOCK, ""),
-    ("moves", ReadOnly, "Vec<Move>", "Its movements, as said: {id, at, on, kind (count, received, used), quantity, task, for, item}.", STOCK, ""),
+    ("moves", ReadOnly, "Vec<Move>", "Its movements, as said: {id, at, on, kind (count, received, used), quantity, task, for, item, holds (a count of that lot alone: how many it holds, quantity being the supply's total then)}.", STOCK, ""),
 ];
 
 const MESSAGE_FORM: &[FormRule] = &[
@@ -2149,7 +2149,7 @@ mod tests {
             other: crate::later::Later::default(),
         };
         check("contract", serde_json::to_value(contract).unwrap());
-        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into(), serial: "s".into(), full: Some(crate::supplies::Qty::whole(30)) };
+        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into(), serial: "s".into(), full: Some(crate::supplies::Qty::whole(30)), expiry_was: Vec::new() };
         let supply = crate::supplies::Supply {
             id: "s".into(),
             name: "Stamps".into(),

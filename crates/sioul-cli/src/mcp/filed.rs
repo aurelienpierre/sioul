@@ -1458,7 +1458,7 @@ pub fn supply_stock(s: &Session, args: &Args) -> Result<Answer, String> {
                 }
                 (None, None) => {
                     let quantity = quantity.unwrap_or(Qty::ZERO);
-                    supplies::record(&root, &device, &[supplies::by_hand(&supply.id, supplies::Kind::Count, quantity, now)], &[])?;
+                    supplies::count_whole(&root, &device, &supply.id, quantity, now)?;
                     ("agent-supply-counted", quantity)
                 }
             }

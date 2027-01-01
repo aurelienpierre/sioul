@@ -292,6 +292,19 @@ fn products_and_their_items_survive_an_older_sioul_s_change() {
     let lots = sioul_core::supplies::lots(stamps, &sioul_core::supplies::lines_of(&latest, "stamps"), false);
     let held: Vec<(String, String)> = lots.iter().map(|l| (l.item.id.clone(), l.quantity.text())).collect();
     assert_eq!(held, vec![(item.clone(), "48".to_string()), (sioul_core::supplies::opening_id("stamps"), "12".to_string())], "the item that expires first gives first");
+    // An expiry typed on the other item moves no number, here nor on the phone, which gets with it what it was before.
+    let opening = sioul_core::supplies::opening_id("stamps");
+    sioul_core::supplies::change_item(&desk_notes, "stamps", &opening, &sioul_core::supplies::ItemChange { expiry: Some("2027-01-31".into()), ..Default::default() }).unwrap();
+    for at in [20, 21, 22] {
+        exchange_in(&desk, &folder, &key, NOW + at * 2 * MINUTE, &desk_notes);
+        exchange_in(&phone, &folder, &key, NOW + (at * 2 + 1) * MINUTE, &phone_notes);
+    }
+    for notes in [&desk_notes, &phone_notes] {
+        let list = sioul_core::supplies::List::load(notes).unwrap();
+        let latest = sioul_core::supplies::latest(&sioul_core::supplies::read_moves(notes, "desk").lines);
+        let held: Vec<(String, String, String)> = sioul_core::supplies::lots(list.get("stamps").unwrap(), &sioul_core::supplies::lines_of(&latest, "stamps"), false).into_iter().map(|l| (l.item.id, l.item.expiry, l.quantity.text())).collect();
+        assert_eq!(held, vec![(opening.clone(), "2027-01-31".to_string(), "12".to_string()), (item.clone(), "2027-06-30".to_string(), "48".to_string())], "on {}", notes.display());
+    }
     let _ = std::fs::remove_dir_all(&base);
 }
 

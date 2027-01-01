@@ -1574,7 +1574,9 @@ fn row(qt: &QtThread, shared: &Arc<Shared>, token: &str, id: &str, fields: &str,
     if !count.trim().is_empty() {
         crate::work::show_work(qt, shared);
     }
-    let line = say("supplies-row-written", &[("name", done["name"].as_str().unwrap_or_default().to_string())]);
+    let name = done["name"].as_str().unwrap_or_default().to_string();
+    let days = crate::supplies::days_written(&done);
+    let line = if days.is_empty() { say("supplies-row-written", &[("name", name)]) } else { say("supplies-row-written-days", &[("name", name), ("days", days)]) };
     let what = done.clone();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Taken back by the forms' thread, in order with its other writes (the Undo's own worker hands it there).

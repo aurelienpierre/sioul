@@ -158,6 +158,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **When what is sealed can't be opened**, Sioul says why: a file in use, a full disk, a damaged file, or a newer Sioul. Tried with stand-ins only.
 - **Typing in a form on a phone** no longer closes the keyboard at each letter (the collections of bins, mail filters, rules, needs, supplies and others), words being typed stay when the form is read again, and every field and button of a card's row has the same height at every text size. Tried with stand-ins only.
 - **The supplies' inventory** is as wide as the window, each column straight under its name, with the lot number, the expiry and the area; Supplies filters by area on its three tabs ([Supplies](supplies.md#the-page)). Tried with stand-ins only.
+- **Lots keep their counts**: an expiry or a lot number typed on a lot no longer changes how many any lot holds, and a count typed on one lot changes that lot alone. Tried with stand-ins only.
 - **The columns you choose in the inventory** stay chosen: 0.7.1 showed its own again at once. Tried with stand-ins only.
 - **Words typed stay with what they were typed for**: in 0.7.1, words typed in what an event needs, or a place left open, could be saved into the next event opened. Tried with stand-ins only.
 

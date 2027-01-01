@@ -272,7 +272,7 @@ pub fn receive(root: &Path, device: &str, supply: &Supply, came: &BoxIn, now: i6
 /// medicine's card: both written as units, a count of the whole.
 pub fn recount(root: &Path, device: &str, supply: &Supply, boxes: i64, loose: Qty, now: i64) -> Result<(), String> {
     let units = supply.per_pack.map_or(Qty::ZERO, |full| full.times(boxes.max(0))) + loose;
-    supplies::record(root, device, &[supplies::by_hand(&supply.id, Kind::Count, units, now)], &[])
+    supplies::count_whole(root, device, &supply.id, units, now)
 }
 
 // ---------------------------------------------------------------- what a take uses

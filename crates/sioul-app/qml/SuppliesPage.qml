@@ -77,6 +77,20 @@ Item {
     }
     // A narrow screen (a phone): a supply's numbers under its name.
     readonly property bool narrow: page.width < 560
+    // Where the inventory stacks its cells: there, and where its words are so large that the
+    // columns beside the name would hold none whole.
+    readonly property bool tableNarrow: page.narrow || page.width < 45 * digit.advanceWidth
+    Label {
+        id: probe
+
+        visible: false
+    }
+    TextMetrics {
+        id: digit
+
+        font: probe.font
+        text: "0"
+    }
     // The supplies of the tab shown, by category.
     // The words searched and the categories ticked in the head; none ticked: every one.
     property string query: ""
@@ -87,9 +101,26 @@ Item {
     // How many of those the filters keep are for another time than now.
     readonly property int elsewhere: page.tab === "now" ? page.count(page.kept(page.shown.all)) - page.count(page.groups) : 0
 
+    // Supplies the inventory shows beside those the filters keep, by id: their code was read there.
+    // Until something else is chosen in the head.
+    property var besides: []
+    readonly property string filtersSaid: JSON.stringify([page.tab, page.display.areas, page.display.hours, page.query, page.categories, page.uncountedOnly])
+    onFiltersSaidChanged: page.besides = []
+    // Every supply that has a code, the archived too: what a code read in the inventory is looked for in.
+    readonly property var known: (page.shown.all || []).reduce((all, g) => all.concat(g.supplies), []).concat(page.shown.archived || []).filter(r => (r.ean || "") !== "").map(r => ({ id: r.id, name: r.name, ean: r.ean, archived: r.archived === true }))
+    // A code of a supply that is not in the table: shown there beside the others; one archived
+    // opens on its card, which brings it back.
+    function showHidden(supply) {
+        if (supply.archived)
+            page.open(supply.id)
+        else
+            page.besides = page.besides.concat([supply.id])
+        page.sioul.status = page.sioul.textWith(supply.archived ? "supplies-code-archived" : "supplies-code-outside", "name", supply.name)
+    }
+
     // The groups with the supplies the search and the filters keep.
     function kept(groups) {
-        return (groups || []).filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r) && page.inAreas(r) && !(page.tab === "inventory" && page.uncountedOnly && r.counted_today === true)) })).filter(g => g.supplies.length > 0)
+        return (groups || []).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.besides.indexOf(r.id) >= 0 || (page.categories.length === 0 || page.categories.indexOf(g.category) >= 0) && page.named(r) && page.inAreas(r) && !(page.tab === "inventory" && page.uncountedOnly && r.counted_today === true)) })).filter(g => g.supplies.length > 0)
     }
     function count(groups) {
         return groups.reduce((all, g) => all + g.supplies.length, 0)
@@ -137,7 +168,7 @@ Item {
     function showCell(item) {
         const flick = scroll.contentItem
         const top = item.mapToItem(flick.contentItem, 0, 0).y
-        const over = page.narrow || !inventory.made ? 40 : inventory.made.headHeight + 8
+        const over = page.tableNarrow || !inventory.made ? 40 : inventory.made.headHeight + 8
         let y = flick.contentY
         if (top - over < y)
             y = top - over
@@ -175,7 +206,7 @@ Item {
     property var codeAsked: ({})
     // Let go after a while unseen (PageKeeper.qml): never while a code read waits for its answer.
     // Nor while words typed in the inventory wait to be written.
-    readonly property bool keepMade: Object.keys(page.codeAsked).length > 0 || (inventory.made !== null && Object.keys(inventory.made.pending).length > 0)
+    readonly property bool keepMade: Object.keys(page.codeAsked).length > 0 || (inventory.made !== null && (inventory.made.typedRows > 0 || inventory.made.lost.length > 0))
     property int codes: 0
     function fromCode(codes, lookUp) {
         page.codes += 1
@@ -465,7 +496,8 @@ Item {
                         groups: page.groups
                         columns: page.columns
                         ownFields: page.ownFields
-                        narrow: page.narrow
+                        narrow: page.tableNarrow
+                        known: page.known
                         // The one domain ticked; several, or the hours', choose none for it.
                         freshArea: page.display.hours !== true && page.areas !== null && page.areas.length === 1 ? page.areas[0] : ""
                         freshCategory: page.categories.length === 1 && page.categories[0] !== page.noCategory ? page.categories[0] : ""
@@ -473,6 +505,7 @@ Item {
                         above: Math.max(0, scroll.contentItem.contentY - inventory.y)
                         onColumnsAsked: item => page.chooseColumns(item)
                         onReached: item => page.showCell(item)
+                        onHiddenAsked: supply => page.showHidden(supply)
                     }
                 }
             }

@@ -38,6 +38,8 @@ Item {
         function text(key) { return key }
         function textCounted(key, n) { return n + " " + key }
         function textArgs(key, args) { return key + " " + args }
+        function textWith(key, name, value) { return key + ": " + value }
+        property string status: ""
         function changeRow(token, id, fields, count) {
             mock.rows = mock.rows.concat([{ token: token, id: id, fields: JSON.parse(fields), count: count }])
         }
@@ -77,6 +79,7 @@ Item {
         function init() {
             mock.rows = []
             mock.backs = []
+            mock.status = ""
             shell.opened = []
         }
 
@@ -472,10 +475,158 @@ Item {
             verify(find(table, "inventoryCell-s110-counted").activeFocus, "its row")
             keyClick(Qt.Key_Up)
             verify(find(table, "inventoryCell-s109-counted").activeFocus)
-            compare(table.made >= table.rows.length, true)
+            verify(find(table, "inventoryRow-s60") === null, "those between at their turn")
             const other = made()
             other.groups = table.groups
             tryVerify(() => find(other, "inventoryRow-s119") !== null, 5000, "all of them, by themselves")
+        }
+
+        // A letter typed changes the words of its own cell, and no other row reads anything again.
+        function test_a_letter_touches_its_own_row_alone() {
+            const table = made()
+            const many = []
+            for (let i = 0; i < 20; ++i)
+                many.push(root.row("s" + i, "Supply " + i, "Post", "box", "1"))
+            table.groups = [{ category: "Post", supplies: many }]
+            waitForRendering(table)
+            const others = many.map(s => table.lines[s.id]).filter(l => l.key !== "s3")
+            compare(others.length, 19)
+            let told = 0
+            for (const line of others)
+                line.keptChanged.connect(() => ++told)
+            const before = table.turns
+            typed(table, "inventoryCell-s3-counted", "12")
+            compare(table.turns, before + 2)
+            compare(table.lines.s3.kept.typed, { counted: "12" })
+            compare(told, 0, "no other row told")
+            compare(table.typedRows, 1)
+            keyClick(Qt.Key_Escape)
+            compare(table.typedRows, 0)
+            compare(find(table, "inventoryCell-s3-counted").text, "")
+        }
+
+        function given(table, change) {
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            change(groups[0].supplies)
+            table.groups = groups
+            waitForRendering(table)
+        }
+        function lotOf(id, expiry, quantity) {
+            return { id: id, batch: id.toUpperCase(), expiry: expiry, "in": "", order: "", quantity_text: quantity }
+        }
+
+        // A date typed for a lot that is used up before Enter is never written for the lot that
+        // took its place: said above the rows, until put away; what is typed next goes nowhere.
+        function test_words_of_a_lot_gone_are_never_another_s() {
+            const table = withLots()
+            typed(table, "inventoryCell-envelopes-expiry", "10/")
+            given(table, supplies => supplies[1].lots = [lotOf("next", "2028-01-31", "3")])
+            const cell = find(table, "inventoryCell-envelopes-expiry")
+            compare(cell.text, "31/01/2028", "the lot there now")
+            verify(!cell.activeFocus)
+            const note = find(table, "inventoryLost")
+            verify(note !== null)
+            compare(table.lost, [{ name: "Envelopes", words: "supplies-col-expiry 10/" }])
+            compare(table.typedRows, 0)
+            table.sendRow("envelopes")
+            compare(mock.rows.length, 0)
+            find(table, "inventoryLostAway").clicked()
+            compare(table.lost.length, 0)
+        }
+
+        // One lot becomes two as its date is typed: the words and the caret go to its own line, and
+        // what was typed of the supply stays on the supply's; then two become one: they come back.
+        function test_words_of_a_lot_follow_its_line() {
+            const table = withLots()
+            typed(table, "inventoryCell-envelopes-counted", "9")
+            typed(table, "inventoryCell-envelopes-expiry", "10/26")
+            given(table, supplies => supplies[1].lots = [lotOf("only", "", "3"), lotOf("next", "2028-01-31", "3")])
+            const cell = find(table, "inventoryCell-envelopes/only-expiry")
+            compare(cell.text, "10/26")
+            tryVerify(() => cell.activeFocus)
+            compare(find(table, "inventoryCell-envelopes-counted").text, "9")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields, { lot: { item: "only", own_line: true, expiry: "10/26" } })
+            compare(mock.rows[0].count, "")
+            // Refused: the words are there again, and go with the lot as it is left alone.
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", row: true, problem: "Not now." }))
+            table.forget(table.rows.find(r => table.keyOf(r) === "envelopes"), "counted")
+            typed(table, "inventoryCell-envelopes/only-counted", "2")
+            given(table, supplies => supplies[1].lots = [lotOf("only", "", "3")])
+            verify(find(table, "inventoryRow-envelopes/only") === null)
+            compare(find(table, "inventoryCell-envelopes-expiry").text, "10/26")
+            compare(find(table, "inventoryCell-envelopes-counted").text, "2")
+            compare(table.lost.length, 0)
+            table.sendRow("envelopes")
+            compare(mock.rows[1].fields, { lot: { item: "only", own_line: false, expiry: "10/26" } })
+            compare(mock.rows[1].count, "2")
+        }
+
+        // Nothing in stock: the words begin a lot, and say so, so that one come in since keeps its own.
+        function test_words_with_nothing_in_stock_begin_a_lot() {
+            const table = withLots()
+            given(table, supplies => supplies[1].lots = [])
+            typed(table, "inventoryCell-envelopes-batch", "n")
+            typed(table, "inventoryCell-envelopes-counted", "3")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[0].fields, { lot: { item: "", own_line: false, begins: true, batch: "n" } })
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", row: true, problem: "A lot came." }))
+            given(table, supplies => supplies[1].lots = [lotOf("came", "", "3")])
+            compare(table.lost.length, 1)
+            compare(find(table, "inventoryCell-envelopes-batch").text, "CAME")
+        }
+
+        // A domain ticked while the one before is being written is written too, at its answer; one
+        // ticked and taken back meanwhile goes back.
+        function test_two_choices_before_an_answer_are_both_written() {
+            const table = made()
+            table.choose("stamps", "area", "admin+work")
+            table.choose("stamps", "area", "admin+work+leisure")
+            compare(mock.rows.length, 1, "its order on its way")
+            compare(find(table, "inventoryCell-stamps-area").text, "area-filter-work · area-filter-admin · area-filter-leisure")
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", row: true, problem: "", done: { id: "stamps" } }))
+            compare(mock.rows.length, 2)
+            compare(mock.rows[1].fields, { area: "admin+work+leisure" })
+            table.choose("stamps", "area", "admin")
+            mock.thingWritten(mock.rows[1].token, JSON.stringify({ kind: "supply", row: true, problem: "", done: { id: "stamps" } }))
+            compare(mock.rows.length, 3)
+            compare(mock.rows[2].fields, { area: "admin" }, "back to what the row said before both")
+            mock.thingWritten(mock.rows[2].token, JSON.stringify({ kind: "supply", row: true, problem: "", done: { id: "stamps" } }))
+            compare(mock.rows.length, 3)
+        }
+
+        // What a row sent is not sent again with what was typed in it since.
+        function test_what_was_written_is_not_sent_twice() {
+            const table = made()
+            typed(table, "inventoryCell-stamps-counted", "7")
+            keyClick(Qt.Key_Return)
+            typed(table, "inventoryCell-stamps-unit", "p")
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", row: true, problem: "", done: { id: "stamps" } }))
+            compare(find(table, "inventoryCell-stamps-unit").text, "p")
+            compare(mock.rows.length, 1, "words wait for Enter")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows[1].fields, { unit: "p" })
+            compare(mock.rows[1].count, "")
+        }
+
+        // The code of a supply the page's filters leave out never begins another one: the page is
+        // asked to show it; typed as the last row's own EAN, nothing is made either.
+        function test_a_code_of_a_supply_not_shown_makes_no_second_one() {
+            const table = made()
+            table.known = [{ id: "powder", name: "Powder", ean: "4006381333931", archived: false }]
+            const asked = []
+            table.hiddenAsked.connect(supply => asked.push(supply.id))
+            typed(table, "inventoryCell-stamps-counted", "4006381333931")
+            keyClick(Qt.Key_Return)
+            compare(asked, ["powder"])
+            compare(table.typedRows, 0, "the last row is not begun")
+            typed(table, "inventoryCell-new-name", "t")
+            typed(table, "inventoryCell-new-ean", "04006381333931")
+            table.sendRow("new")
+            compare(mock.rows.length, 0)
+            compare(asked, ["powder", "powder"])
+            compare(mock.status, "supplies-code-taken: Powder")
         }
 
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.

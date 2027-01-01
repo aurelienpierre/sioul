@@ -584,8 +584,11 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     // The history in the order things happened, the stock after each; shown newest first.
     let mut stock = Qty::ZERO;
     let mut history: Vec<Moved> = Vec::new();
-    for line in supplies::lines_of(&latest, &supply.id) {
+    let lines = supplies::lines_of(&latest, &supply.id);
+    for (i, line) in lines.iter().copied().enumerate() {
         stock = match line.kind {
+            // One lot counted: the others as they stood.
+            Kind::Count if line.holds.is_some() => supplies::stock_in(supply, &lines[..=i]),
             Kind::Count => line.quantity,
             Kind::Received => stock + line.quantity,
             Kind::Used => stock - line.quantity,
@@ -1022,9 +1025,9 @@ pub(crate) fn save(id: &str, change: &str, first: &str, item: &str) -> String {
 pub(crate) fn moved(qt: &QtThread, shared: &Arc<Shared>, id: &str, kind: &str, quantity: &str) -> String {
     let Some(root) = home(id).0 else { return tr().text("error-no-store", None) };
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
-    let kind = if kind == "count" { Kind::Count } else { Kind::Received };
     let now = sioul_core::zone::now().timestamp().as_second();
-    match supplies::record(&root, &device(), &[supplies::by_hand(id, kind, quantity, now)], &[]) {
+    let written = if kind == "count" { supplies::count_whole(&root, &device(), id, quantity, now) } else { supplies::receive(&root, &device(), id, quantity, now) };
+    match written {
         Ok(()) => {
             // Low or no longer: a task to resupply may be due (`upkeep`, after the plan).
             crate::work::show_work(qt, shared);
@@ -1515,6 +1518,7 @@ pub(crate) struct RowMore {
 struct RowLot {
     item: String,
     own_line: bool,
+    begins: bool,
     batch: Option<String>,
     expiry: Option<String>,
     #[serde(rename = "in")]
@@ -1549,6 +1553,17 @@ pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json:
     row_written_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), id, fields, count, more)
 }
 
+/// The days a row wrote of a lot, in words, for the status line: a day typed 10/11/2026 reads
+/// one way here and another way elsewhere, and a year on two digits is completed.
+pub(crate) fn days_written(done: &serde_json::Value) -> String {
+    let after = &done["lot"]["after"];
+    [("in", "supplies-item-in"), ("expiry", "supplies-expires")]
+        .into_iter()
+        .filter_map(|(field, word)| after[field].as_str().filter(|day| !day.is_empty()).map(|day| say(word, &[("day", day_words(day))])))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// A supply's own fields as they were (`before`), for the Undo of `after` written over them:
 /// each key `after` gives that they lacked, with "" (an empty text takes the value out), so
 /// that « Annuler » takes out what had no value (review 34 R34-6: the core writes only the keys
@@ -1570,7 +1585,7 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         set_field(&mut change, field, value)?;
     }
     let typed = more.lot.clone().unwrap_or_default();
-    let lot = supplies::LotRow { item: typed.item, own_line: typed.own_line, change: supplies::ItemChange { batch: typed.batch, expiry: typed.expiry, came_in: typed.came_in, order: typed.order, ..supplies::ItemChange::default() }, count: counted };
+    let lot = supplies::LotRow { item: typed.item, own_line: typed.own_line, begins: typed.begins, change: supplies::ItemChange { batch: typed.batch, expiry: typed.expiry, came_in: typed.came_in, order: typed.order, ..supplies::ItemChange::default() }, count: counted };
     // Read before anything is written: a date or a lot refused leaves the whole row to send again.
     let read = supplies::LotRow { change: supplies::lot_change_read(&lot.change).map_err(|refused| refused.sentence(tr()))?, ..lot.clone() };
     if id.is_empty() {
@@ -1662,7 +1677,7 @@ fn row_taken_back_in(root: &std::path::Path, device: &str, done: &serde_json::Va
         all &= row_taken_back_in(root, device, other).unwrap_or(false);
     }
     if let Some(line) = done["count_line"].as_str().filter(|l| !l.is_empty()) {
-        supplies::unrecord(root, device, line)?;
+        supplies::take_count_back(root, device, id, line)?;
     }
     if let Ok(lot) = serde_json::from_value::<supplies::LotDone>(done["lot"].clone())
         && !lot.item.is_empty()
@@ -2108,6 +2123,8 @@ mod tests {
         assert_eq!(text(), first, "a row refused writes none of it");
         let done = write(100, "balm", serde_json::json!({ "unit": "pot" }), "3", lot.clone()).unwrap();
         assert_eq!(held("balm"), [("B1".to_string(), "2026-10-31".to_string(), "3".to_string())]);
+        assert_eq!(days_written(&done), say("supplies-expires", &[("day", day_words("2026-10-31"))]), "the day it read, in words");
+        assert_eq!(days_written(&serde_json::json!({ "lot": { "after": { "batch": "B1", "expiry": "" } } })), "");
         assert!(row_taken_back_in(&root, "dev-a", &done).unwrap());
         assert_eq!((text().trim_end(), held("balm").len()), (first.trim_end(), 0));
         // A new one: made with its lot, then out of the list whole.

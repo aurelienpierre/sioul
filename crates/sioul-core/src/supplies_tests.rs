@@ -1276,7 +1276,7 @@ fn each_lot_s_line_writes_of_its_own() {
     three(&root);
     let a = add_item(&root, "desk", "cards", &lot_words("A", "2027-01-31"), q("4"), 100).unwrap();
     let b = add_item(&root, "desk", "cards", &lot_words("B", "2027-06-30"), q("6"), 110).unwrap();
-    let on = |item: &str, change: ItemChange, count: Option<&str>| LotRow { item: item.into(), own_line: true, change, count: count.map(q) };
+    let on = |item: &str, change: ItemChange, count: Option<&str>| LotRow { item: item.into(), own_line: true, begins: false, change, count: count.map(q) };
     assert_eq!(write_lot_row(&root, "desk", "cards", &LotRow { change: lot_words("C", ""), ..LotRow::default() }, 200).unwrap_err().word, "supplies-lot-which");
     let wrong = ItemChange { expiry: Some("32/10/2026".into()), ..ItemChange::default() };
     assert_eq!(write_lot_row(&root, "desk", "cards", &on(&a, wrong, Some("1")), 200).unwrap_err().word, "supplies-expiry-unreadable");
@@ -1308,4 +1308,346 @@ fn a_lot_a_newer_sioul_wrote_in_is_never_dropped() {
     take_lot_row_back(&root, "desk", "cards", &done).unwrap();
     let left = std::fs::read_to_string(file_in(&root)).unwrap();
     assert!(left.contains("later = \"2027-02-01\"") && !left.contains("batch = \"N\""), "{left}");
+}
+
+/// Each lot that holds something other than nothing, by its id.
+fn by_lot(root: &Path, device: &str) -> BTreeMap<String, Qty> {
+    let list = List::load(root).unwrap();
+    let moves = read_moves(root, device);
+    let supply = list.get("cards").unwrap();
+    lots(supply, &lines_of(&latest(&moves.lines), "cards"), false).into_iter().map(|l| (l.item.id, l.quantity)).collect()
+}
+
+/// The stock as an older Sioul reads the same movements (`stock_of`).
+fn older_stock(root: &Path) -> Qty {
+    stock_of(&lines_of(&latest(&read_moves(root, "desk").lines), "cards"))
+}
+
+fn lot_line(item: &str, change: ItemChange, count: Option<&str>) -> LotRow {
+    LotRow { item: item.into(), own_line: true, begins: false, change, count: count.map(q) }
+}
+
+fn only_expiry(expiry: &str) -> ItemChange {
+    ItemChange { expiry: Some(expiry.into()), ..ItemChange::default() }
+}
+
+/// Lots `a` (4, no expiry) and `b` (6, expires first) of « cards », 3 used that name no lot.
+fn two_lots_and_a_use(root: &Path) {
+    three(root);
+    change_item(root, "cards", "b", &lot_words("B", "2027-06-30")).unwrap();
+    let lines = [item_line("r1", 100, "cards", Kind::Received, "4", "a"), item_line("r2", 110, "cards", Kind::Received, "6", "b"), line("u1", 120, "cards", Kind::Used, "3")];
+    record(root, "desk", &lines, &[]).unwrap();
+    assert_eq!(by_lot(root, "desk"), BTreeMap::from([("a".into(), q("4")), ("b".into(), q("3"))]));
+}
+
+/// An expiry typed on a lot changes how many no lot holds, with a count in the same row or none,
+/// a use named no lot before it; what is used afterwards goes by the new expiry; taken back, the
+/// lots still hold what they held.
+#[test]
+fn an_expiry_typed_on_a_lot_moves_no_count() {
+    let as_were = BTreeMap::from([("a".to_string(), q("4")), ("b".to_string(), q("3"))]);
+    for (name, count) in [("expiry-alone", None), ("expiry-count", Some("4"))] {
+        let root = folder(name);
+        two_lots_and_a_use(&root);
+        let done = write_lot_row(&root, "desk", "cards", &lot_line("a", only_expiry("01/2027"), count), 200).unwrap();
+        assert_eq!((by_lot(&root, "desk"), older_stock(&root)), (as_were.clone(), q("7")), "{name}");
+        // The card and the agents' tools write through `change_item`: the same.
+        change_item(&root, "cards", "b", &only_expiry("2026-12-31")).unwrap();
+        assert_eq!(by_lot(&root, "desk"), as_were, "{name}");
+        change_item(&root, "cards", "b", &only_expiry("2027-06-30")).unwrap();
+        assert!(take_lot_row_back(&root, "desk", "cards", &done).unwrap());
+        assert_eq!((by_lot(&root, "desk"), older_stock(&root)), (as_were.clone(), q("7")), "{name}");
+    }
+    let root = folder("expiry-then-use");
+    two_lots_and_a_use(&root);
+    write_lot_row(&root, "desk", "cards", &lot_line("a", only_expiry("01/2027"), None), 200).unwrap();
+    record(&root, "desk", &[line("u2", 300, "cards", Kind::Used, "1")], &[]).unwrap();
+    assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("3")), ("b".into(), q("3"))]), "used after it: the first to expire now");
+    // A use another device wrote before the expiry was typed, read after: shared out as it was there.
+    record(&root, "phone", &[line("u3", 150, "cards", Kind::Used, "2")], &[]).unwrap();
+    assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("3")), ("b".into(), q("1"))]));
+}
+
+/// A used up lot stays used up when another's expiry is typed.
+#[test]
+fn an_expiry_typed_brings_no_used_up_lot_back() {
+    let root = folder("expiry-used-up");
+    three(&root);
+    change_item(&root, "cards", "b", &lot_words("B", "2026-06-30")).unwrap();
+    record(&root, "desk", &[item_line("r1", 100, "cards", Kind::Received, "4", "a"), item_line("r2", 110, "cards", Kind::Received, "2", "b"), line("u1", 120, "cards", Kind::Used, "2")], &[]).unwrap();
+    write_lot_row(&root, "desk", "cards", &LotRow { change: only_expiry("05/2026"), ..LotRow::default() }, 200).unwrap();
+    assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("4"))]));
+}
+
+/// A medicine's boxes keep their own ways: no mark of an expiry, no number of a box alone.
+#[test]
+fn a_medicine_s_boxes_are_written_as_before() {
+    let root = folder("expiry-medicine").join(crate::healthsupplies::FOLDER);
+    std::fs::create_dir_all(&root).unwrap();
+    tablets(&root);
+    record(&root, "desk", &[item_line("r1", 100, "thyrolan", Kind::Received, "30", "a"), item_line("r2", 110, "thyrolan", Kind::Received, "30", "b"), line("u1", 120, "thyrolan", Kind::Used, "3")], &[]).unwrap();
+    change_item(&root, "thyrolan", "a", &only_expiry("2027-06-30")).unwrap();
+    change_item(&root, "thyrolan", "a", &only_expiry("2027-07-31")).unwrap();
+    assert!(!std::fs::read_to_string(file_in(&root)).unwrap().contains("expiry_was"));
+    let list = List::load(&root).unwrap();
+    count_item(&root, "desk", list.get("thyrolan").unwrap(), "a", q("20"), 200).unwrap();
+    count_whole(&root, "desk", "thyrolan", q("45"), 200).unwrap();
+    let counts: Vec<Move> = read_moves(&root, "desk").lines.into_iter().filter(|l| l.kind == Kind::Count).collect();
+    assert_eq!(counts.iter().map(|c| (c.at, c.item.as_str(), c.holds)).collect::<Vec<_>>(), [(200, "a", None), (200, "", None)]);
+}
+
+/// A lot's count taken back leaves the number counted in another lot since, and an older Sioul
+/// reads the same total; two devices that each count a lot, apart, keep both numbers.
+#[test]
+fn a_count_of_one_lot_is_that_lot_s_alone() {
+    let root = folder("count-alone");
+    two_lots_and_a_use(&root);
+    let first = write_lot_row(&root, "desk", "cards", &lot_line("a", ItemChange::default(), Some("2")), 200).unwrap();
+    write_lot_row(&root, "desk", "cards", &lot_line("b", ItemChange::default(), Some("5")), 210).unwrap();
+    assert!(take_lot_row_back(&root, "desk", "cards", &first).unwrap());
+    assert_eq!((by_lot(&root, "desk"), older_stock(&root)), (BTreeMap::from([("a".into(), q("4")), ("b".into(), q("5"))]), q("9")));
+
+    let (desk, phone) = (folder("count-desk"), folder("count-phone"));
+    for root in [&desk, &phone] {
+        two_lots_and_a_use(root);
+    }
+    write_lot_row(&desk, "desk", "cards", &lot_line("a", ItemChange::default(), Some("2")), 200).unwrap();
+    write_lot_row(&phone, "phone", "cards", &lot_line("b", ItemChange::default(), Some("5")), 205).unwrap();
+    for (from, to, name) in [(&desk, &phone, "desk"), (&phone, &desk, "phone")] {
+        let file = device_file(name);
+        std::fs::copy(moves_dir(from).join(&file), moves_dir(to).join(&file)).unwrap();
+    }
+    for root in [&desk, &phone] {
+        assert_eq!(by_lot(root, "desk"), BTreeMap::from([("a".into(), q("2")), ("b".into(), q("5"))]));
+        let list = List::load(root).unwrap();
+        assert_eq!(standing(list.get("cards").unwrap(), &latest(&read_moves(root, "desk").lines), &BTreeMap::new()).stock, q("7"), "the lots' sum");
+    }
+}
+
+/// The product counted, by its line, its card or an agent: with one lot left it is that lot's
+/// number, beside a used up newer one; with none left, a new lot nothing is said of; with
+/// several, more than known goes to the newest that holds something.
+#[test]
+fn a_count_of_the_product_brings_no_used_up_lot_back() {
+    let root = folder("count-product");
+    three(&root);
+    change_item(&root, "cards", "b", &lot_words("B", "2026-06-30")).unwrap();
+    change_item(&root, "cards", "a", &lot_words("A", "2028-01-31")).unwrap();
+    record(&root, "desk", &[item_line("r1", 100, "cards", Kind::Received, "4", "a"), item_line("r2", 110, "cards", Kind::Received, "2", "b"), line("u1", 120, "cards", Kind::Used, "2")], &[]).unwrap();
+    write_lot_row(&root, "desk", "cards", &LotRow { count: Some(q("10")), ..LotRow::default() }, 200).unwrap();
+    assert_eq!((held(&root, "cards"), older_stock(&root)), (vec![("A".into(), "2028-01-31".into(), "10".into())], q("10")));
+    write_lot_row(&root, "desk", "cards", &LotRow { change: lot_words("A2", "2028-01-31"), count: Some(q("11")), ..LotRow::default() }, 210).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("A2".into(), "2028-01-31".into(), "11".into())]);
+    record(&root, "desk", &[item_line("r3", 220, "cards", Kind::Received, "1", "c")], &[]).unwrap();
+    record(&root, "desk", &[item_line("r4", 230, "cards", Kind::Received, "1", "d"), item_line("u2", 240, "cards", Kind::Used, "1", "d")], &[]).unwrap();
+    count_whole(&root, "desk", "cards", q("15"), 250).unwrap();
+    assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("11")), ("c".into(), q("4"))]), "the newest that holds something");
+    count_whole(&root, "desk", "cards", q("0"), 260).unwrap();
+    assert!(by_lot(&root, "desk").is_empty());
+    count_whole(&root, "desk", "cards", q("5"), 270).unwrap();
+    assert_eq!((held(&root, "cards"), older_stock(&root)), (vec![(String::new(), String::new(), "5".into())], q("5")));
+    // What comes in within the second of a count is not held by it already.
+    add_item(&root, "desk", "cards", &lot_words("E", "2029-01-31"), q("3"), 270).unwrap();
+    receive(&root, "desk", "cards", q("2"), 270).unwrap();
+    assert_eq!((by_lot(&root, "desk").values().copied().sum::<Qty>(), older_stock(&root)), (q("10"), q("10")));
+}
+
+/// Words typed while a supply held nothing begin a lot; one come in since keeps its number and its
+/// date, and nothing is written.
+#[test]
+fn words_that_begin_a_lot_never_rename_one_come_in_since() {
+    let root = folder("begins");
+    three(&root);
+    add_item(&root, "phone", "cards", &lot_words("CAME", "2028-01-31"), q("4"), 100).unwrap();
+    let row = LotRow { change: lot_words("NEW", "2027-01-31"), count: Some(q("3")), begins: true, ..LotRow::default() };
+    let before = std::fs::read_to_string(file_in(&root)).unwrap();
+    assert_eq!(write_lot_row(&root, "desk", "cards", &row, 200).unwrap_err().word, "supplies-lot-came");
+    assert_eq!((std::fs::read_to_string(file_in(&root)).unwrap(), stock(&root, "desk", "cards")), (before, q("4")));
+    count_whole(&root, "desk", "cards", Qty::ZERO, 210).unwrap();
+    write_lot_row(&root, "desk", "cards", &row, 220).unwrap();
+    assert_eq!(held(&root, "cards"), vec![("NEW".into(), "2027-01-31".into(), "3".into())]);
+}
+
+/// A device of the generated test: its folder, its clock's list, what it can still take back.
+struct Shelf {
+    root: PathBuf,
+    name: &'static str,
+    /// When its copy of the supply was last written: the sharing carries a supply whole, the later one.
+    written: i64,
+    rows: Vec<LotDone>,
+    /// Only facts about lots were written here since the last exchange.
+    facts_only: bool,
+}
+
+/// Random sequences on one device, and on two that exchange: at each step a fact about a lot
+/// moves no number; a lot counted holds what was typed and no other lot moves; the product
+/// counted holds what was typed in all; the lots add up to the stock, none under nothing while
+/// another holds some; a single device's totals are what an older Sioul reads; after an exchange
+/// two devices read the same lots, and facts alone exchanged move no number.
+#[test]
+fn lots_hold_what_was_said_of_them_over_random_sequences() {
+    let base = folder("lots-random");
+    for seed in 0..120_u64 {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5851_F42D_4C95_7F2D;
+        let mut draw = move |n: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state % n
+        };
+        let alone = seed % 3 == 0;
+        let mut shelves: Vec<Shelf> = ["desk", "phone"][..if alone { 1 } else { 2 }]
+            .iter()
+            .map(|name| {
+                let root = base.join(format!("{seed}-{name}"));
+                std::fs::create_dir_all(&root).unwrap();
+                three(&root);
+                Shelf { root, name, written: 0, rows: Vec::new(), facts_only: false }
+            })
+            .collect();
+        let mut now = 1_000_i64;
+        let mut trail = Vec::new();
+        for step in 0..30 {
+            now += 3 + draw(40) as i64;
+            let at = draw(shelves.len() as u64) as usize;
+            let days = ["", "2026-06-30", "2027-01-31", "2027-06-30", "2028-01-31"];
+            let day = days[draw(5) as usize];
+            let n = Qty::whole(draw(9) as i64);
+            // A lot counted and a row taken back, three times as often as the rest.
+            let what = match draw(if alone { 13 } else { 15 }) {
+                at @ 0..9 => at,
+                9 | 10 => 4,
+                11 | 12 => 8,
+                _ => 9,
+            };
+            let shelf = &mut shelves[at];
+            let (root, name) = (shelf.root.clone(), shelf.name);
+            let before = by_lot(&root, name);
+            let all: Vec<String> = {
+                let list = List::load(&root).unwrap();
+                lots(list.get("cards").unwrap(), &lines_of(&latest(&read_moves(&root, name).lines), "cards"), true).into_iter().map(|l| l.item.id).collect()
+            };
+            let lot = (!all.is_empty()).then(|| all[draw(all.len() as u64) as usize].clone());
+            let total = |of: &BTreeMap<String, Qty>| of.values().copied().sum::<Qty>();
+            let others = |of: &BTreeMap<String, Qty>, but: &str| of.iter().filter(|(id, held)| *id != but && **held > Qty::ZERO).map(|(id, held)| (id.clone(), *held)).collect::<BTreeMap<_, _>>();
+            trail.push(format!("{step}: {name} {what} {n:?} {day} {lot:?}"));
+            let said = || trail.join("\n");
+            let list_before = std::fs::read_to_string(file_in(&root)).unwrap();
+            let mut fact = false;
+            match (what, lot) {
+                (0, _) => {
+                    let id = add_item(&root, name, "cards", &only_expiry(day), n + q("1"), now).unwrap();
+                    let after = by_lot(&root, name);
+                    if total(&before) >= Qty::ZERO {
+                        assert_eq!((after.get(&id).copied(), others(&after, &id)), (Some(n + q("1")), before.clone()), "{}", said());
+                    }
+                }
+                (1 | 2, _) => {
+                    // A task's use, which names no lot; one in four was done before the latest line.
+                    let on = if !alone && draw(4) == 0 { now - 60 } else { now };
+                    record(&root, name, &[Move { on: Some(on), ..line(&format!("u{seed}-{step}"), now, "cards", Kind::Used, &n.text()) }], &[]).unwrap();
+                    if on == now {
+                        let after = by_lot(&root, name);
+                        assert_eq!(total(&after), total(&before) - n, "{}", said());
+                        assert!(after.iter().all(|(id, held)| before.get(id).copied().unwrap_or_default() >= *held), "{}", said());
+                    }
+                }
+                (3, Some(lot)) => {
+                    record(&root, name, &[item_line(&format!("v{seed}-{step}"), now, "cards", Kind::Used, &n.text(), &lot)], &[]).unwrap();
+                    let (after, there) = (by_lot(&root, name), before.get(&lot).copied().unwrap_or_default());
+                    if there >= n {
+                        assert_eq!((after.get(&lot).copied().unwrap_or_default(), others(&after, &lot)), (there - n, others(&before, &lot)), "{}", said());
+                    }
+                }
+                (4, Some(lot)) => {
+                    let change = if draw(3) == 0 { only_expiry(day) } else { ItemChange::default() };
+                    shelf.rows.push(write_lot_row(&root, name, "cards", &lot_line(&lot, change, Some(&n.text())), now).unwrap());
+                    let after = by_lot(&root, name);
+                    assert_eq!((after.get(&lot).copied().unwrap_or_default(), others(&after, &lot)), (n, others(&before, &lot)), "{}", said());
+                }
+                (5, _) => {
+                    let held: Vec<&String> = before.iter().filter(|(_, held)| **held > Qty::ZERO).map(|(id, _)| id).collect();
+                    shelf.rows.push(write_lot_row(&root, name, "cards", &LotRow { count: Some(n), ..LotRow::default() }, now).unwrap());
+                    let after = by_lot(&root, name);
+                    let now_held: Vec<&String> = after.keys().collect();
+                    assert_eq!(total(&after), n, "{}", said());
+                    if let ([one], false) = (held.as_slice(), n.is_zero()) {
+                        assert_eq!(now_held, [*one], "{}", said());
+                    } else if !held.is_empty() {
+                        assert!(now_held.iter().all(|id| held.contains(id)), "{}", said());
+                    } else {
+                        assert!(now_held.iter().all(|id| !all.contains(id) || total(&before) < Qty::ZERO), "{}", said());
+                    }
+                }
+                (6, Some(lot)) => {
+                    fact = true;
+                    shelf.rows.push(write_lot_row(&root, name, "cards", &lot_line(&lot, lot_words("L", day), None), now).unwrap());
+                }
+                (7, Some(lot)) => {
+                    fact = true;
+                    change_item_at(&root, "cards", &lot, &ItemChange { came_in: Some("2026-02-03".into()), ..only_expiry(day) }, now).unwrap();
+                }
+                (8, _) if !shelf.rows.is_empty() => {
+                    // One of the last three.
+                    let done = shelf.rows.remove(shelf.rows.len() - 1 - draw(shelf.rows.len().min(3) as u64) as usize);
+                    let moves = read_moves(&root, name);
+                    let since = moves.lines.iter().find(|l| l.id == done.count_line).map(|l| (l.when(), l.item.clone(), l.holds.is_some()));
+                    fact = since.is_none();
+                    let later = |from: i64| moves.lines.iter().any(|l| l.when() >= from && l.id != done.count_line && l.holds.is_none());
+                    take_lot_row_back_at(&root, name, "cards", &done, now).unwrap();
+                    if let Some((from, lot, true)) = since
+                        && !later(from)
+                        && before.values().all(|held| *held > Qty::ZERO)
+                    {
+                        let after = by_lot(&root, name);
+                        if after.values().all(|held| *held > Qty::ZERO) && total(&after) > Qty::ZERO {
+                            assert_eq!(others(&after, &lot), others(&before, &lot), "{}", said());
+                        }
+                    }
+                }
+                (9, _) => {
+                    let quiet = shelves.iter().all(|s| s.facts_only);
+                    let was: Vec<_> = shelves.iter().map(|s| by_lot(&s.root, s.name)).collect();
+                    for (from, to) in [(0, 1), (1, 0)] {
+                        let own = moves_dir(&shelves[from].root).join(device_file(shelves[from].name));
+                        if own.exists() {
+                            std::fs::create_dir_all(moves_dir(&shelves[to].root)).unwrap();
+                            std::fs::copy(&own, moves_dir(&shelves[to].root).join(device_file(shelves[from].name))).unwrap();
+                        }
+                    }
+                    let (from, to) = if shelves[0].written >= shelves[1].written { (0, 1) } else { (1, 0) };
+                    std::fs::copy(file_in(&shelves[from].root), file_in(&shelves[to].root)).unwrap();
+                    shelves[to].written = shelves[from].written;
+                    let is: Vec<_> = shelves.iter().map(|s| by_lot(&s.root, s.name)).collect();
+                    assert_eq!(is[0], is[1], "{}", said());
+                    if quiet {
+                        assert_eq!(is, was, "{}", said());
+                    }
+                    for shelf in &mut shelves {
+                        shelf.facts_only = true;
+                    }
+                }
+                _ => {}
+            }
+            let shelf = &mut shelves[at];
+            if fact {
+                assert_eq!(by_lot(&root, name), before, "a fact moves no number\n{}", said());
+            } else if what < 9 {
+                shelf.facts_only = false;
+            }
+            if what < 9 && std::fs::read_to_string(file_in(&root)).unwrap() != list_before {
+                shelf.written = now;
+            }
+            for shelf in &shelves {
+                let (list, moves) = (List::load(&shelf.root).unwrap(), read_moves(&shelf.root, shelf.name));
+                let now_held = by_lot(&shelf.root, shelf.name);
+                let stock = standing(list.get("cards").unwrap(), &latest(&moves.lines), &BTreeMap::new()).stock;
+                assert_eq!(total(&now_held), stock, "the lots add up to the stock\n{}", said());
+                assert!(now_held.values().all(|held| *held > Qty::ZERO) || now_held.values().all(|held| *held < Qty::ZERO), "{}", said());
+                if alone {
+                    assert_eq!(older_stock(&shelf.root), stock, "an older Sioul reads the same\n{}", said());
+                }
+            }
+        }
+    }
 }

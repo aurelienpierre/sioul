@@ -599,6 +599,27 @@ pub struct Item {
     /// first (`Lot::order_key`), and said « 12 of 30 ».
     #[serde(skip_serializing_if = "Option::is_none")]
     pub full: Option<Qty>,
+    /// The expiries it had before this one, the oldest first (`expiry_was`), so that what was
+    /// shared out while one of them held stays shared out as it was (`Item::expiry_on`). Sioul's
+    /// own mark: written by `change_item_at` alone, never given to agents.
+    #[serde(skip)]
+    pub expiry_was: Vec<ExpiryWas>,
+}
+
+/// An expiry a lot had, up to a moment (`Item::expiry_was`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExpiryWas {
+    /// The last second it held, Unix seconds.
+    pub upto: i64,
+    /// "" for none.
+    pub expiry: String,
+}
+
+impl Item {
+    /// Its expiry as it was known at `when`, Unix seconds.
+    pub fn expiry_on(&self, when: i64) -> &str {
+        self.expiry_was.iter().find(|was| when <= was.upto).map_or(self.expiry.as_str(), |was| was.expiry.as_str())
+    }
 }
 
 impl Supply {
@@ -715,8 +736,23 @@ fn items_of(table: &toml::Table) -> Vec<Item> {
             continue;
         }
         let full = t.get("full").and_then(Qty::of_toml).filter(|q| *q > Qty::ZERO);
-        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail"), serial: text("serial"), full });
+        out.push(Item { id, came_in: day("in"), expiry: day("expiry"), batch: text("batch"), order: text("order"), order_mail: text("order_mail"), serial: text("serial"), full, expiry_was: expiries_were(t) });
     }
+    out
+}
+
+/// The expiries a lot had before its own (`Item::expiry_was`), in the order they held; what does
+/// not read passed over.
+fn expiries_were(table: &toml::Table) -> Vec<ExpiryWas> {
+    let mut out: Vec<ExpiryWas> = table
+        .get("expiry_was")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table)
+        .filter_map(|t| Some(ExpiryWas { upto: t.get("upto")?.as_integer()?, expiry: day_of(t.get("expiry")?.as_str()?).unwrap_or_default() }))
+        .collect();
+    out.sort_by_key(|was| was.upto);
     out
 }
 
@@ -1158,6 +1194,12 @@ pub struct Move {
     /// as a whole (an older Sioul's lines, a task's use).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub item: String,
+    /// A count of one lot alone (`item`): how many that lot holds, the others
+    /// left as they are (`lots`). `quantity` is then the product's total as
+    /// it stood, which is what an older Sioul reads. None for a count of the
+    /// product, and for a count an older Sioul wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub holds: Option<Qty>,
     /// A dose's line in the health list (`healthsupplies`): the dose it was
     /// written for, by its key (`<medicine>@<Unix seconds>`). Once written,
     /// the line changes only on an answer found under that key. "" for any
@@ -1302,7 +1344,8 @@ fn move_of(table: &toml::Table, device: &str) -> Option<Move> {
     }
     let on = table.get("on").and_then(toml::Value::as_integer);
     let per = table.get("per").and_then(Qty::of_toml).filter(|q| *q >= Qty::ZERO);
-    Some(Move { id, at, on, supply, kind, quantity, task: text("task"), for_row: text("for"), item: text("item"), dose: text("dose"), per, said: text("said"), device: device.to_string() })
+    let holds = table.get("holds").and_then(Qty::of_toml).filter(|q| *q >= Qty::ZERO && kind == Kind::Count && !text("item").is_empty());
+    Some(Move { id, at, on, supply, kind, quantity, task: text("task"), for_row: text("for"), item: text("item"), holds, dose: text("dose"), per, said: text("said"), device: device.to_string() })
 }
 
 /// A task to resupply made, kept so that it is never made again.
@@ -1357,6 +1400,9 @@ pub fn record(root: &Path, device: &str, lines: &[Move], made: &[Made]) -> Resul
                 }
                 if !line.item.is_empty() {
                     table.insert("item", toml_edit::value(line.item.as_str()));
+                }
+                if let Some(holds) = line.holds {
+                    table.insert("holds", Node::Value(holds.toml()));
                 }
                 if !line.dose.is_empty() {
                     table.insert("dose", toml_edit::value(line.dose.as_str()));
@@ -1486,7 +1532,8 @@ pub fn lines_of<'a>(latest: &'a BTreeMap<String, Move>, supply: &str) -> Vec<&'a
 
 /// The stock of a supply from its lines in the order they happened
 /// (`lines_of`): the latest count (none: 0), plus what was received after
-/// it, less what was used after it, "after" by when each happened.
+/// it, less what was used after it, "after" by when each happened. What an
+/// older Sioul reads; `stock_in` is a supply's stock here.
 pub fn stock_of(lines: &[&Move]) -> Qty {
     let count = lines.iter().filter(|m| m.kind == Kind::Count).max_by_key(|m| (m.when(), m.at));
     let (base, from) = count.map_or((Qty::ZERO, None), |c| (c.quantity, Some(c.when())));
@@ -1494,6 +1541,19 @@ pub fn stock_of(lines: &[&Move]) -> Qty {
     let received: Qty = lines.iter().filter(after).filter(|m| m.kind == Kind::Received).map(|m| m.quantity).sum();
     let used: Qty = lines.iter().filter(after).filter(|m| m.kind == Kind::Used).map(|m| m.quantity).sum();
     base + received - used
+}
+
+/// The stock of `supply`, from its lines in the order they happened: what its
+/// lots hold together (`lots`). Without a count of one lot alone
+/// (`Move::holds`) that is `stock_of`; a medicine's, `stock_of_followed`.
+pub fn stock_in(supply: &Supply, lines: &[&Move]) -> Qty {
+    if !supply.medicine.is_empty() {
+        stock_of_followed(lines)
+    } else if lines.iter().any(|m| m.holds.is_some()) {
+        lots(supply, lines, false).iter().map(|l| l.quantity).sum()
+    } else {
+        stock_of(lines)
+    }
 }
 
 /// The stock of a medicine's supply (`Supply::medicine` said), from its
@@ -1593,8 +1653,7 @@ pub struct Standing {
 /// Where `supply` stands, from the latest lines and the open tasks' plans.
 pub fn standing(supply: &Supply, latest: &BTreeMap<String, Move>, planned: &BTreeMap<String, Qty>) -> Standing {
     let lines = lines_of(latest, &supply.id);
-    // A medicine's supply by its own reckoning, as its items' total (`lots`).
-    let stock = if supply.medicine.is_empty() { stock_of(&lines) } else { stock_of_followed(&lines) };
+    let stock = stock_in(supply, &lines);
     let planned = planned.get(&supply.id).copied().unwrap_or_default();
     let free = stock - planned;
     let none_left = free <= Qty::ZERO;
@@ -1619,7 +1678,12 @@ impl Lot {
     /// whose items say none is shared out as before), then the first to
     /// expire, one with no expiry last, then the oldest.
     pub fn order_key(&self) -> (bool, bool, String, i64, String) {
-        (!self.started(), self.item.expiry.is_empty(), self.item.expiry.clone(), self.came, self.item.id.clone())
+        self.order_on(&self.item.expiry)
+    }
+
+    /// The same order, its expiry being `expiry`.
+    fn order_on(&self, expiry: &str) -> (bool, bool, String, i64, String) {
+        (!self.started(), expiry.is_empty(), expiry.to_string(), self.came, self.item.id.clone())
     }
 
     /// A box that holds something, and less than it did when full.
@@ -1637,13 +1701,17 @@ impl Lot {
 /// used is taken from the item that expires first, then the oldest (first
 /// expired, first out), and a count puts the product's total right, what it
 /// takes off taken the same way, what it adds given to the newest item. A
-/// count about an item gives that item the difference. An item left below
-/// zero (more used than came in) is made good from the others, first
-/// expired first, so that none shows less than nothing while another holds
-/// some. The items' total is always what every Sioul, older ones included,
-/// works out (`stock_of`): what follows the latest count in the same second
-/// is passed over, as there. In the order they are taken, the empty ones
-/// left out unless `empty`.
+/// count about an item gives that item the difference; one that says what
+/// that lot holds (`Move::holds`) sets that lot alone, the others as they
+/// stand. An item left below zero (more used than came in) is made good from
+/// the others, first expired first, so that none shows less than nothing
+/// while another holds some. Each line is shared out by the expiries known
+/// when it happened (`Item::expiry_on`): one typed since moves nothing. The
+/// items' total is what an older Sioul works out (`stock_of`) as long as no
+/// count of one lot was written without knowing another line (two devices
+/// apart); what follows the latest count of the product in the same second is
+/// passed over, as there. In the order they are taken, the empty ones left
+/// out unless `empty`.
 ///
 /// **A medicine's supply** (`Supply::medicine` said; the health list, which
 /// no older Sioul receives) differs in two ways, since its doses are taken
@@ -1669,10 +1737,11 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     // What is taken from no item said: first expired, first out; what is left over off the newest.
     // `after`: a day ("2027-01-31"), for a medicine's use: a box past its date that day is passed
     // over while another holds something (it is no longer taken from: thrown away, or left).
-    fn take(lots: &mut [Lot], mut wanted: Qty, after: Option<&str>) {
+    // `when`: each lot by its expiry as it was known then.
+    fn take(lots: &mut [Lot], mut wanted: Qty, when: i64, after: Option<&str>) {
         let mut order: Vec<usize> = (0..lots.len()).collect();
         let past = |lot: &Lot| after.is_some_and(|day| !lot.item.expiry.is_empty() && lot.item.expiry.as_str() < day);
-        order.sort_by_key(|i| (past(&lots[*i]), lots[*i].order_key()));
+        order.sort_by_key(|i| (past(&lots[*i]), lots[*i].order_on(lots[*i].item.expiry_on(when))));
         for i in order {
             if wanted <= Qty::ZERO {
                 return;
@@ -1691,7 +1760,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
         }
     }
     // An item below zero made good from those that hold something.
-    fn made_good(lots: &mut [Lot]) {
+    fn made_good(lots: &mut [Lot], when: i64) {
         let owed: Qty = lots.iter().filter(|l| l.quantity < Qty::ZERO).map(|l| Qty::ZERO - l.quantity).sum();
         if owed == Qty::ZERO || !lots.iter().any(|l| l.quantity > Qty::ZERO) {
             return;
@@ -1699,14 +1768,14 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
         for lot in lots.iter_mut().filter(|l| l.quantity < Qty::ZERO) {
             lot.quantity = Qty::ZERO;
         }
-        take(lots, owed, None);
+        take(lots, owed, when, None);
     }
     // A medicine's supply (`Supply::medicine`): its doses are taken out by the calendar, not by a hand.
     let followed = !supply.medicine.is_empty();
     let day_zone = crate::zone::current();
     let day_of = |when: i64| jiff::Timestamp::from_second(when).ok().map(|t| t.to_zoned(day_zone.clone()).date().to_string());
-    // The latest count, as `stock_of` finds it: the last in this order.
-    let latest = lines.iter().rposition(|m| m.kind == Kind::Count).map(|i| (i, lines[i].when()));
+    // The latest count of the product, as `stock_of` finds it: the last in this order. One of a lot alone sets that lot and passes nothing over.
+    let latest = lines.iter().rposition(|m| m.kind == Kind::Count && (followed || m.holds.is_none())).map(|i| (i, lines[i].when()));
     // What the plan alone took out below nothing since the stock last held something (`below_forgiven`).
     let mut forgiven = Qty::ZERO;
     // The opening item's day in: its latest count's, else its first line's.
@@ -1753,7 +1822,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                         let i = index(&mut lots, &id, || lot_of(&id, when));
                         lots[i].quantity = lots[i].quantity - line.quantity;
                     }
-                    None => take(&mut lots, line.quantity, day_of(when).as_deref()),
+                    None => take(&mut lots, line.quantity, when, day_of(when).as_deref()),
                 }
                 if by_plan_alone(line) {
                     forgiven = forgiven + below_nothing(lots.iter().map(|l| l.quantity).sum::<Qty>(), line.quantity);
@@ -1766,17 +1835,24 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                     let i = index(&mut lots, &id, || lot_of(&id, when));
                     lots[i].quantity = lots[i].quantity - line.quantity;
                 }
-                None => take(&mut lots, line.quantity, None),
+                None => take(&mut lots, line.quantity, when, None),
             },
             Kind::Count => {
                 forgiven = Qty::ZERO;
                 let total: Qty = lots.iter().map(|l| l.quantity).sum();
                 let difference = line.quantity - total;
-                if !line.item.is_empty() {
+                if let Some(holds) = line.holds.filter(|_| !followed) {
+                    // That lot holds so many, a fact: what is owed below nothing is not taken out of it.
+                    for lot in lots.iter_mut().filter(|l| l.quantity < Qty::ZERO) {
+                        lot.quantity = Qty::ZERO;
+                    }
+                    let i = index(&mut lots, &line.item, || lot_of(&line.item, when));
+                    lots[i].quantity = holds;
+                } else if !line.item.is_empty() {
                     let i = index(&mut lots, &line.item, || lot_of(&line.item, when));
                     lots[i].quantity = lots[i].quantity + difference;
                 } else if difference < Qty::ZERO {
-                    take(&mut lots, Qty::ZERO - difference, None);
+                    take(&mut lots, Qty::ZERO - difference, when, None);
                 } else if difference > Qty::ZERO {
                     let id = if before_opening { opening.clone() } else { lots.iter().max_by_key(|l| (l.came, l.item.id.clone())).map(|l| l.item.id.clone()).unwrap_or_else(|| line.id.clone()) };
                     let i = index(&mut lots, &id, || lot_of(&id, when));
@@ -1784,7 +1860,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                 }
             }
         }
-        made_good(&mut lots);
+        made_good(&mut lots, when);
     }
     if let (Some(came), Some(lot)) = (opening_came, lots.iter_mut().find(|l| l.item.id == opening)) {
         lot.came = came;
@@ -1846,8 +1922,52 @@ impl ItemChange {
 
 /// What is known of the item `item` of the supply `supply` changed key by
 /// key (its `[[supply.item]]` made when there is none yet), every other key
-/// kept, under the list's lock.
+/// kept, under the list's lock. None of it changes how many any lot holds.
 pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -> Result<(), Refused> {
+    change_item_at(root, supply, item, change, crate::zone::now().timestamp().as_second())
+}
+
+/// Whether the supplies of `root` are the plain list's: the health list (`healthsupplies`) keeps
+/// its own ways, its boxes emptied by the doses.
+fn is_plain(root: &Path) -> bool {
+    !root.ends_with(crate::healthsupplies::FOLDER)
+}
+
+/// The expiries lot `item` had, as they are to be kept once `expiry` is its own from `now` on:
+/// what was shared out so far stays shared out by the expiry it had (`lots`), also a use another
+/// device wrote before this one knew it. One under which nothing was shared out between lots is
+/// left out, so that a date typed twice, or taken back, leaves no mark.
+fn expiries_kept(root: &Path, supply: &Supply, item: &str, expiry: &str, now: i64) -> Vec<ExpiryWas> {
+    let known = supply.items.iter().find(|i| i.id == item).cloned().unwrap_or_default();
+    let mut were = known.expiry_was;
+    if known.expiry == expiry {
+        return were;
+    }
+    let moves = read_moves(root, "");
+    let latest = latest(&moves.lines);
+    let lines = lines_of(&latest, &supply.id);
+    let there: Vec<Lot> = lots(supply, &lines, true).into_iter().filter(|l| l.came != i64::MAX).collect();
+    // One no line is about yet: nothing was ever taken from it.
+    if were.is_empty() && !there.iter().any(|l| l.item.id == item) {
+        return were;
+    }
+    let upto = lines.last().map_or(now, |last| last.when().max(now));
+    if let Some(before) = were.last().map(|was| was.upto) {
+        if upto > before && there.len() > 1 && lines.iter().any(|l| l.kind != Kind::Received && l.when() > before) {
+            were.push(ExpiryWas { upto, expiry: known.expiry });
+        }
+    } else {
+        were.push(ExpiryWas { upto, expiry: known.expiry });
+    }
+    // The last one is this expiry again: one span.
+    while were.last().is_some_and(|was| was.expiry == expiry) {
+        were.pop();
+    }
+    were
+}
+
+/// `change_item` at `now`, Unix seconds.
+fn change_item_at(root: &Path, supply: &str, item: &str, change: &ItemChange, now: i64) -> Result<(), Refused> {
     let file = file_in(root);
     for day in [&change.came_in, &change.expiry].into_iter().flatten() {
         if !day.trim().is_empty() && day_of(day).is_none() {
@@ -1863,6 +1983,13 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
         Some(typed) => Some(Some(Qty::parse(typed).filter(|q| *q > Qty::ZERO).ok_or_else(|| Refused::new("supplies-number-unreadable", typed))?)),
     };
     edit_list(&file, |doc| {
+        let were = match &change.expiry {
+            Some(expiry) if is_plain(root) => {
+                let read = List::of_text(&doc.to_string()).map_err(|e| Refused::new("supplies-unreadable", e))?;
+                read.get(supply).filter(|s| s.medicine.is_empty()).map(|s| expiries_kept(root, s, item, expiry.trim(), now))
+            }
+            _ => None,
+        };
         let table = supply_table(doc, supply)?;
         if !table.contains_key("item") {
             table.insert("item", Node::ArrayOfTables(ArrayOfTables::new()));
@@ -1881,6 +2008,22 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
             } else {
                 put(t, key, toml_edit::value(value.trim()));
             }
+        }
+        match were {
+            Some(were) if !were.is_empty() => {
+                let mut kept = toml_edit::Array::new();
+                for was in were {
+                    let mut one = toml_edit::InlineTable::new();
+                    one.insert("upto", was.upto.into());
+                    one.insert("expiry", was.expiry.into());
+                    kept.push(one);
+                }
+                put(t, "expiry_was", toml_edit::value(kept));
+            }
+            Some(_) => {
+                t.remove("expiry_was");
+            }
+            None => {}
         }
         match full {
             Some(Some(full)) => put(t, "full", Node::Value(full.toml())),
@@ -1901,9 +2044,9 @@ pub fn change_item(root: &Path, supply: &str, item: &str, change: &ItemChange) -
 pub fn add_item(root: &Path, device: &str, supply: &str, item: &ItemChange, quantity: Qty, now: i64) -> Result<String, Refused> {
     let id = crate::ids::new();
     if !item.is_empty() {
-        change_item(root, supply, &id, item)?;
+        change_item_at(root, supply, &id, item, now)?;
     }
-    let line = Move { item: id.clone(), ..by_hand(supply, Kind::Received, quantity, now) };
+    let line = Move { item: id.clone(), ..by_hand(supply, Kind::Received, quantity, arrival_moment(root, device, supply, now)) };
     if let Err(why) = record(root, device, &[line], &[]) {
         if !item.is_empty()
             && let Err(kept) = drop_item(root, supply, &id)
@@ -1928,16 +2071,63 @@ fn drop_item(root: &Path, supply: &str, id: &str) -> Result<(), Refused> {
     })
 }
 
-/// An item counted again: there are `quantity` in it now. Written as a count
-/// of the whole product, the others as they stand, about that item: an
-/// older Sioul reads the product's new total, this one the item's.
+/// A lot counted again: there are `quantity` in it now, the others as they are (`lot_count`).
 pub fn count_item(root: &Path, device: &str, supply: &Supply, item: &str, quantity: Qty, now: i64) -> Result<(), String> {
     let moves = read_moves(root, device);
     let latest = latest(&moves.lines);
-    let lots = lots(supply, &lines_of(&latest, &supply.id), true);
-    let others: Qty = lots.iter().filter(|l| l.item.id != item).map(|l| l.quantity).sum();
-    let line = Move { item: item.to_string(), ..by_hand(&supply.id, Kind::Count, others + quantity, now) };
+    record(root, device, &[lot_count(root, supply, &lines_of(&latest, &supply.id), item, quantity, now)], &[])
+}
+
+/// The product counted, all its lots together: there are `quantity` now (`whole_count`).
+pub fn count_whole(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64) -> Result<(), String> {
+    if !is_plain(root) {
+        return record(root, device, &[by_hand(supply, Kind::Count, quantity, now)], &[]);
+    }
+    let list = List::load(root)?;
+    let moves = read_moves(root, device);
+    let latest = latest(&moves.lines);
+    let line = match list.get(supply) {
+        Some(supply) => whole_count(root, supply, &lines_of(&latest, &supply.id), quantity, now),
+        None => by_hand(supply, Kind::Count, quantity, now),
+    };
     record(root, device, &[line], &[])
+}
+
+/// So many more came in, nothing said of their lot: an item of its own (`lots`).
+pub fn receive(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64) -> Result<(), String> {
+    record(root, device, &[by_hand(supply, Kind::Received, quantity, arrival_moment(root, device, supply, now))], &[])
+}
+
+/// The line of a count of lot `item` alone: `holds` is that lot's own number, and `quantity` the
+/// product's, the others as they stand: an older Sioul reads the product's new total. A box of
+/// the health list: the total alone, the difference that box's.
+fn lot_count(root: &Path, supply: &Supply, lines: &[&Move], item: &str, quantity: Qty, now: i64) -> Move {
+    let others = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item).map(|l| l.quantity);
+    if !is_plain(root) || !supply.medicine.is_empty() {
+        return Move { item: item.to_string(), ..by_hand(&supply.id, Kind::Count, others.sum::<Qty>() + quantity, now) };
+    }
+    let others: Qty = others.filter(|q| *q > Qty::ZERO).sum();
+    Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, count_moment(lines, now)) }
+}
+
+/// The line of a count of the whole product. What it changes is given to a lot that is there: the
+/// one lot that holds something, or with several the newest of them when there are more than
+/// known; with none left, a new one nothing is said of, so that no used up lot comes back with
+/// its number and its date. Fewer than known, with several lots: shared out (`lots`). The health
+/// list: a plain count.
+fn whole_count(root: &Path, supply: &Supply, lines: &[&Move], quantity: Qty, now: i64) -> Move {
+    if !is_plain(root) || !supply.medicine.is_empty() {
+        return by_hand(&supply.id, Kind::Count, quantity, now);
+    }
+    let held = lots_held(supply, lines);
+    let item = match held.as_slice() {
+        [] if lines.is_empty() || quantity.is_zero() => String::new(),
+        [] => crate::ids::new(),
+        [one] => one.item.id.clone(),
+        several if quantity > several.iter().map(|l| l.quantity).sum() => several.iter().max_by_key(|l| (l.came, l.item.id.clone())).map(|l| l.item.id.clone()).unwrap_or_default(),
+        _ => String::new(),
+    };
+    Move { item, ..by_hand(&supply.id, Kind::Count, quantity, count_moment(lines, now)) }
 }
 
 // ---------------------------------------------------------------- a row of the inventory about a lot
@@ -1951,6 +2141,9 @@ pub struct LotRow {
     /// The lot's own line: the count typed there is that lot's (`count_item`). On the product's
     /// line it is the whole product's, laid on its lots as any count of it (`lots`).
     pub own_line: bool,
+    /// The supply held nothing as its words were typed: they begin a lot, and are refused when one
+    /// came in since, whose number and date they would replace.
+    pub begins: bool,
     /// What was typed of it, each date as typed (`expiry_typed`, `day_typed`).
     pub change: ItemChange,
     /// The count typed, when one was.
@@ -1991,7 +2184,7 @@ pub fn lot_change_read(change: &ItemChange) -> Result<ItemChange, Refused> {
 /// Which lot a row of the inventory writes of: its id, and whether it begins one. None: nothing was
 /// typed of a lot, the row only counts the product. On a product's line with no lot shown:
 /// its one lot that holds something (a stock whose lot nothing was said of is one, `lots`), the
-/// count left as it is; with nothing in stock, a lot begun by the count typed beside it, the used
+/// count left as it is, unless the words were to begin one (`LotRow::begins`); with nothing in stock, a lot begun by the count typed beside it, the used
 /// up ones left as they were; with neither, refused: what is typed would belong to nothing.
 pub fn lot_of_row(supply: &Supply, lines: &[&Move], row: &LotRow) -> Result<Option<(String, bool)>, Refused> {
     let item = row.item.trim();
@@ -2003,6 +2196,7 @@ pub fn lot_of_row(supply: &Supply, lines: &[&Move], row: &LotRow) -> Result<Opti
         return Ok(None);
     }
     match lots_held(supply, lines).as_slice() {
+        [_, ..] if row.begins => Err(Refused::new("supplies-lot-came", supply.name_shown())),
         [one] => Ok(Some((one.item.id.clone(), false))),
         [] if row.count.is_some_and(|q| q > Qty::ZERO) => Ok(Some((crate::ids::new(), true))),
         [] => Err(Refused::new("supplies-lot-needs-count", supply.name_shown())),
@@ -2017,10 +2211,23 @@ fn count_moment(lines: &[&Move], now: i64) -> i64 {
     lines.iter().map(|l| l.when()).max().filter(|last| (now..now + 60).contains(last)).map_or(now, |last| last + 1)
 }
 
+/// A moment for what comes in at `now`: after a count said in the same second, or a little before
+/// it by another clock (`count_moment`), which would otherwise hold it already.
+fn arrival_moment(root: &Path, device: &str, supply: &str, now: i64) -> i64 {
+    if !is_plain(root) {
+        return now;
+    }
+    let moves = read_moves(root, device);
+    let latest = latest(&moves.lines);
+    let counts: Vec<&Move> = lines_of(&latest, supply).into_iter().filter(|l| l.kind == Kind::Count).collect();
+    count_moment(&counts, now)
+}
+
 /// A row of the inventory written for `supply`: what was typed of a lot, key by key
-/// (`change_item`), then the count, one line. Everything is read and the lot found before anything
-/// is written. A lot the row begins is counted as it (`count_item`'s line): its number of the
-/// supply is the count typed, on every Sioul. A count that cannot be written: what was written of
+/// (`change_item`), then the count, one line: the lot's alone on its own line (`lot_count`), the
+/// product's on the product's (`whole_count`). Everything is read and the lot found before
+/// anything is written. A lot the row begins is counted as it: its number of the supply is the
+/// count typed, on every Sioul. A count that cannot be written: what was written of
 /// the lot goes back. What it did, for its Undo.
 pub fn write_lot_row(root: &Path, device: &str, supply: &str, row: &LotRow, now: i64) -> Result<LotDone, Refused> {
     let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
@@ -2050,19 +2257,17 @@ pub fn write_lot_row(root: &Path, device: &str, supply: &str, row: &LotRow, now:
             after: trimmed(&row.change),
             count_line: String::new(),
         };
-        change_item(root, &supply.id, item, &row.change)?;
+        change_item_at(root, &supply.id, item, &row.change, now)?;
     }
     if let Some(quantity) = row.count {
-        let about = match &lot {
-            // The others as they stand, none of them holding anything when this row begins the lot.
-            Some((item, true)) => Some((item.clone(), quantity)),
-            Some((item, false)) if row.own_line => Some((item.clone(), lots(supply, &lines, true).iter().filter(|l| l.item.id != *item).map(|l| l.quantity).sum::<Qty>() + quantity)),
-            _ => None,
+        let line = match &lot {
+            Some((item, false)) if row.own_line => lot_count(root, supply, &lines, item, quantity, now),
+            // The lot this row begins: nothing else holds anything.
+            Some((item, true)) => Move { item: item.clone(), ..whole_count(root, supply, &lines, quantity, now) },
+            _ => whole_count(root, supply, &lines, quantity, now),
         };
-        let (item, total) = about.unwrap_or((String::new(), quantity));
-        let line = Move { item, ..by_hand(&supply.id, Kind::Count, total, count_moment(&lines, now)) };
         if let Err(why) = record(root, device, std::slice::from_ref(&line), &[]) {
-            if let Err(kept) = take_lot_row_back(root, device, &supply.id, &done) {
+            if let Err(kept) = take_lot_row_back_at(root, device, &supply.id, &done, now) {
                 eprintln!("sioul: a lot whose count was not written keeps what was typed: {}", kept.word);
             }
             return Err(Refused::new("supplies-moves-unreadable", why));
@@ -2078,12 +2283,41 @@ fn trimmed(change: &ItemChange) -> ItemChange {
     ItemChange { came_in: t(&change.came_in), expiry: t(&change.expiry), batch: t(&change.batch), order: t(&change.order), ..ItemChange::default() }
 }
 
+/// A count's line taken out of this device's own file (`unrecord`), and the counts of one lot this
+/// device wrote after it said again with the product's total as it is without it: each lot keeps
+/// the number counted in it (`Move::holds`), and an older Sioul, which reads the totals alone,
+/// reads the same stock. Each of them is written again under its own id and moment.
+pub fn take_count_back(root: &Path, device: &str, supply: &str, id: &str) -> Result<(), String> {
+    unrecord(root, device, id)?;
+    let list = List::load(root)?;
+    let Some(supply) = list.get(supply) else { return Ok(()) };
+    let moves = read_moves(root, device);
+    let latest = latest(&moves.lines);
+    let lines = lines_of(&latest, &supply.id);
+    let own = device_file(device);
+    let again: Vec<Move> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.holds.is_some() && device_file(&line.device) == own)
+        .filter_map(|(i, line)| {
+            let total = stock_in(supply, &lines[..=i]);
+            (total != line.quantity).then(|| Move { quantity: total, ..(*line).clone() })
+        })
+        .collect();
+    record(root, device, &again, &[])
+}
+
 /// What a lot's row did, taken back: its count's line out of this device's file, then each field
 /// that still holds what it wrote as it was before, one changed again since left as it is; a lot
 /// it began, out of the list once nothing is known of it. Whether all of it went back.
 pub fn take_lot_row_back(root: &Path, device: &str, supply: &str, done: &LotDone) -> Result<bool, Refused> {
+    take_lot_row_back_at(root, device, supply, done, crate::zone::now().timestamp().as_second())
+}
+
+/// `take_lot_row_back` at `now`, Unix seconds.
+fn take_lot_row_back_at(root: &Path, device: &str, supply: &str, done: &LotDone, now: i64) -> Result<bool, Refused> {
     if !done.count_line.is_empty() {
-        unrecord(root, device, &done.count_line).map_err(|e| Refused::new("supplies-moves-unreadable", e))?;
+        take_count_back(root, device, supply, &done.count_line).map_err(|e| Refused::new("supplies-moves-unreadable", e))?;
     }
     if done.item.is_empty() {
         return Ok(true);
@@ -2106,7 +2340,7 @@ pub fn take_lot_row_back(root: &Path, device: &str, supply: &str, done: &LotDone
     if now_is.id.is_empty() {
         return Ok(whole);
     }
-    change_item(root, supply, &done.item, &change)?;
+    change_item_at(root, supply, &done.item, &change, now)?;
     if done.made {
         drop_known_nothing(root, supply, &done.item)?;
     }

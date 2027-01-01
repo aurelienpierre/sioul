@@ -34,6 +34,7 @@ Item {
         property var catalog: words.french
         property var display: ({})
         property var rows: []
+        property string status: ""
 
         function row(id, name, category, area, more) {
             return Object.assign({ id: id, name: name, category: category, area: area, unit: "pièce", buy: "", sell: "", low_at: "", bought_by: "", per_pack: "", project: "", project_title: "", archived: false, stock_text: "4", free_text: "4", planned_text: "", word: "", line: "", ean: "", sku: "", packaging: "", reference: "", buy_vat: "", link: "", note: "", picture: "", expiry: "", counted_today: false, fields: {}, lots: [] }, more)
@@ -299,6 +300,59 @@ Item {
         }
 
         // A phone: each row's cells stacked, a lot's under its supply, nothing past the screen.
+        function test_large_words_stack_them() {
+            const window = shown(600, 30)
+            const table = tableOf(window)
+            verify(table.narrow, "no column would hold whole beside the name")
+            compare(table.sideways, false)
+            const cell = find(window.contentItem, "inventoryCell-cream-expiry")
+            verify(cell.width - 16 >= cell.contentWidth && cell.contentWidth > 0, "a whole date")
+            verify(!tableOf(shown(700, 15)).narrow)
+        }
+
+        // A code read whose supply the domain ticked leaves out: that supply is shown beside the
+        // others, the caret in its « Compté », until another choice in the head; an archived one
+        // opens on its card.
+        function test_a_code_outside_the_filters_shows_its_supply() {
+            mock.display = { supplies: { areas: ["work"] } }
+            const window = shown(1200, 15)
+            const table = tableOf(window)
+            verify(find(window.contentItem, "inventoryRow-cream") === null, "left out")
+            table.toCode("3017620422003")
+            tryVerify(() => {
+                const cell = find(window.contentItem, "inventoryCell-cream-counted")
+                return cell !== null && cell.activeFocus
+            })
+            compare(table.typedRows, 0, "no second one begun")
+            compare(mock.status, mock.text("supplies-code-outside").replace("{ $name }", "Crème de jour à la mauve, peau sensible, sans parfum"))
+            window.page.choose({ areas: ["work", "admin"] })
+            verify(find(window.contentItem, "inventoryRow-cream") === null)
+        }
+
+        // Hundreds of supplies: a code whose row is far down and not made yet brings it into view,
+        // and it stays there as the rows between are made.
+        function test_a_code_far_down_comes_into_view() {
+            const window = shown(1200, 15)
+            const many = []
+            for (let i = 0; i < 300; ++i)
+                many.push(mock.row("s" + i, "Article " + i, "Envois", "work", { ean: i === 250 ? "4006381333931" : "" }))
+            window.page.shown = Object.assign({}, window.page.shown, { all: [{ category: "Envois", supplies: many }] })
+            waitForRendering(window.contentItem)
+            const table = tableOf(window)
+            verify(!table.isMade(250))
+            table.toCode("4006381333931")
+            const cell = find(window.contentItem, "inventoryCell-s250-counted")
+            const inView = () => {
+                const y = cell.mapToItem(window.contentItem, 0, 0).y
+                return cell.activeFocus && y > 0 && y + cell.height < window.height
+            }
+            verify(inView())
+            verify(!table.isMade(150), "those between at their turn")
+            tryVerify(() => table.made >= table.rows.length, 20000)
+            waitForRendering(window.contentItem)
+            verify(inView())
+        }
+
         function test_a_phone_stacks_them() {
             const window = shown(412, 15)
             const table = tableOf(window)
