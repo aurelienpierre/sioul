@@ -55,10 +55,22 @@ QtObject {
         return codes.checks(eight) && (owned(eight) || codes.scanned(typing, 8)) ? eight : ""
     }
     // What a Data Matrix or a GS1 barcode says, typed at the end of a field by a scanner: its
-    // product's code first ("01"), then its lot or a date; {before, text}, null for none.
+    // product's code first ("01"), then its lot or a date; {before, text}, null for none. The words
+    // before it may hold a "01" too: each is tried with its check digit, one followed by a lot,
+    // a date or a serial number before one followed by anything else.
     function gs1(text) {
-        const found = /^(.*?)((?:\][A-Za-z]\d)?01(\d{14})\d\d\S+)$/.exec(String(text || ""))
-        return found !== null && codes.checks(found[3]) ? { before: found[1], text: found[2] } : null
+        const whole = String(text || "")
+        for (const next of [/^(10|11|15|17|21)\S/, /^(?!0[012])\d\d\S/]) {
+            for (let at = whole.indexOf("01"); at >= 0; at = whole.indexOf("01", at + 1)) {
+                const said = whole.slice(at + 2)
+                if (!/^\d{14}\S+$/.test(said) || !next.test(said.slice(14)) || !codes.checks(said.slice(0, 14)))
+                    continue
+                const sign = /\][A-Za-z]\d$/.exec(whole.slice(0, at))
+                const from = sign === null ? at : sign.index
+                return { before: whole.slice(0, from), text: whole.slice(from) }
+            }
+        }
+        return null
     }
     // A code typed, as a reader gives those of a picture ({text, format…}). `typed`: what follows
     // a lot number in a Data Matrix is told by a sign that a field does not keep, so it is to check.
