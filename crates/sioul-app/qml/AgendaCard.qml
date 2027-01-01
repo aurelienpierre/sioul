@@ -156,11 +156,11 @@ SafeDialog {
                 theme: card.setup.theme
                 title: card.setup.sioul.text("agenda-card-name")
 
-                TextField {
+                FormField {
                     objectName: "agendaRename"
                     visible: card.own && card.sub === null
                     Layout.fillWidth: true
-                    text: card.agenda.name || ""
+                    given: [card.agenda.name || ""]
                     Accessible.name: card.setup.sioul.text("agenda-new-name")
                     onEditingFinished: if (text.trim() !== "" && text.trim() !== card.agenda.name) {
                         card.setup.problem = card.setup.sioul.renameAgenda(card.agendaId, text.trim())
@@ -168,11 +168,11 @@ SafeDialog {
                     }
                 }
                 // A calendar read by its address: its own name, its domain's shown when none is given.
-                TextField {
+                FormField {
                     objectName: "subscriptionName"
                     visible: card.sub !== null
                     Layout.fillWidth: true
-                    text: card.sub ? card.sub.name : ""
+                    given: [card.sub ? card.sub.name : ""]
                     placeholderText: card.setup.theme.plain(card.agenda.name || "")
                     Accessible.name: card.setup.sioul.text("subscribe-name")
                     onEditingFinished: if (card.sub && text.trim() !== card.sub.name)
@@ -232,10 +232,10 @@ SafeDialog {
                     onChosen: id => card.setup.setPerson(card.agendaId, "parent_person", id)
                     onNewAsked: card.setup.newPerson(card.agenda, "parent_person")
                 }
-                TextField {
+                FormField {
                     objectName: "agendaParentAddress"
                     Layout.fillWidth: true
-                    text: card.agenda.parent_address || ""
+                    given: [card.agenda.parent_address || ""]
                     placeholderText: card.setup.sioul.text("agenda-parent-address")
                     inputMethodHints: Qt.ImhEmailCharactersOnly
                     Accessible.name: placeholderText
@@ -259,13 +259,17 @@ SafeDialog {
                     text: card.setup.sioul.text("agenda-standing")
                     color: card.setup.theme.text
                 }
-                Repeater {
-                    model: card.agenda.whose === "child" ? card.setup.view.children.kinds : []
+                KeptRows {
+                    id: kindRows
+
+                    keyOf: kind => kind.id
+                    list: card.agenda.whose === "child" ? card.setup.view.children.kinds : []
 
                     delegate: RowLayout {
                         id: standing
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: kindRows.entry(standing.rowKey)
                         readonly property var choices: ["", "me", "other"]
                         readonly property string now: (card.agenda.standing || {})[standing.modelData.id] || ""
 

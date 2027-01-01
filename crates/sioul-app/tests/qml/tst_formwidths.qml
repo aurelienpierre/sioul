@@ -16,6 +16,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -263,6 +264,24 @@ Item {
             { name: "opening hours", made: hoursMade, show: d => d.edit("/books/hall.vcf", { name: "La mairie d'une ville au nom assez long", open: null, phone: null, note: long }) },
             { name: "calendar file", made: calendarFileMade, show: d => d.show(JSON.stringify({ events: [{ uid: "u", title: long, when: "lundi 28 décembre 2026, 9 h 00 – 10 h 00", place: "Une salle au nom long", organizer: "quelqu'un@exemple.org", there: [], notes: long }], calendars: [{ id: "c", name: "Un agenda au nom assez long" }], categories: [] })) }
         ]
+
+        // Every form's fields typed in, key by key: none loses the keyboard nor its words.
+        function test_typing_keeps_every_field_data() {
+            return cases.map(one => ({ tag: one.name, made: one.made, show: one.show }))
+        }
+        function test_typing_keeps_every_field(data) {
+            testTheme.compact = true
+            testTheme.touch = true
+            frame.width = 412
+            frame.height = 891
+            const dialog = createTemporaryObject(data.made, root, { parent: frame })
+            data.show(dialog)
+            if (!dialog.opened)
+                dialog.open()
+            tryVerify(() => dialog.opened)
+            compare(FormWalk.typeInAll(this, () => [dialog.contentItem]).lost, [])
+            dialog.close()
+        }
 
         function run(lang, width, height) {
             mock.words = lang === "fr" ? root.french : root.english

@@ -88,7 +88,7 @@ jobs:
       - name: Checks of the sources
         run: |
           failed=0
-          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check"; do
+          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-kept-rows.py --self-test" check-kept-rows.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check"; do
             echo "== $check"
             python3 tools/$check || failed=1
           done

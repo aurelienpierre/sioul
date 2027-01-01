@@ -17,6 +17,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -141,6 +142,14 @@ Item {
 
         function cleanup() {
             card.close()
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            card.begin("/stand-in/Demande.pdf")
+            tryVerify(() => card.opened && !card.reading, 2000)
+            waitForRendering(card.contentItem)
+            compare(FormWalk.typingLost(this, 1, () => [card.contentItem]), [])
         }
 
         // Each kind by its label; a text typed, a box ticked, a button chosen, two of a list: the changes alone sent once.

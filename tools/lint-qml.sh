@@ -42,6 +42,7 @@ echo "lint-qml.sh: $("$qmllint" --version 2>/dev/null || echo "$qmllint") on $ty
 status=0
 "$qmllint" --max-warnings 0 -I "$lint" qml/*.qml qml/style/*.qml qml-desktop/*.qml || status=$?
 python3 "$repo/tools/check-plain-text.py" || status=1
+python3 "$repo/tools/check-kept-rows.py" || status=1
 # A line that starts with "(" right after a call continues that call: JavaScript
 # inserts no semicolon there, so `f(x)` then `(a as B).go()` calls what f gave
 # back, and qmllint says nothing. Only a condition's own parenthesis (if,

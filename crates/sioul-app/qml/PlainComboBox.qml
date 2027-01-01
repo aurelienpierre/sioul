@@ -28,6 +28,23 @@ ComboBox {
     property var whereKept: []
     readonly property var shownPlace: box.currentIndex >= 0 && box.currentIndex < box.whereKept.length ? box.whereKept[box.currentIndex] : null
 
+    // Given other choices, Qt shows the first one, whatever `currentIndex` is bound to, when the
+    // binding was read before the choices: a box that stays while its row is read again
+    // (KeptRows.qml) would show a choice its form does not hold. The binding is read once more;
+    // without one, the first choice stays shown.
+    property bool choicesNew: false
+    onModelChanged: {
+        box.choicesNew = true
+        box.choicesNew = false
+    }
+    readonly property Binding bound: Binding {
+        target: box
+        property: "currentIndex"
+        value: box.currentIndex
+        when: box.choicesNew
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
     // Its list kept inside the window's safe area, never under the system's
     // bars, 6 points within it as Basic's own (review of 4c77d0c, L9).
     readonly property var safeArea: box.Overlay.overlay ? box.Overlay.overlay.SafeArea.margins : null
@@ -39,8 +56,14 @@ ComboBox {
     // What is written in it, and an editable one's own ground, inside its drawing.
     topPadding: box.topInset
     bottomPadding: box.bottomInset
-    // Its words and 4 points above and below, as a field's (Basic's content has 6).
-    implicitHeight: Math.max(implicitBackgroundHeight, implicitContentHeight - 4) + topInset + bottomInset
+    // The one height of what stands on a row (Theme.qml's `rowHeight`).
+    implicitHeight: (box.shownIn && box.shownIn.theme && box.shownIn.theme.rowHeight ? box.shownIn.theme.rowHeight(line.height, 0) : Math.max(32, Math.ceil(line.height) + 8)) + topInset + bottomInset
+
+    FontMetrics {
+        id: line
+
+        font: box.font
+    }
 
     popup.topMargin: 6 + (box.safeArea ? box.safeArea.top : 0)
     popup.bottomMargin: 6 + (box.safeArea ? box.safeArea.bottom : 0)

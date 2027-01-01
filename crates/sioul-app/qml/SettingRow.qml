@@ -724,13 +724,13 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                     color: field.theme.text
                 }
-                TextField {
+                FormField {
                     // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
                     readonly property bool typedKept: true
 
                     objectName: "mapSearchField"
                     Layout.fillWidth: true
-                    text: search.off ? "" : search.value
+                    given: [search.off ? "" : search.value]
                     placeholderText: "https://…"
                     inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                     Accessible.name: field.setting.label
@@ -1048,11 +1048,11 @@ ColumnLayout {
         Layout.fillWidth: true
 
         sourceComponent: Component {
-            TextField {
+            FormField {
                 // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
                 readonly property bool typedKept: true
 
-                text: field.setting.kind === "text" ? field.value : ""
+                given: [field.setting.kind === "text" ? field.value : ""]
                 Accessible.name: field.setting.label
                 onEditingFinished: {
                     if (text !== field.value)
@@ -1069,13 +1069,13 @@ ColumnLayout {
 
         sourceComponent: Component {
             ScrollView {
-                TextArea {
+                FormArea {
                     id: longText
 
                     // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
                     readonly property bool typedKept: true
 
-                    text: field.setting.kind === "long" ? field.value : ""
+                    given: [field.setting.kind === "long" ? field.value : ""]
                     wrapMode: TextArea.Wrap
                     Accessible.name: field.setting.label
 
@@ -1152,14 +1152,14 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                TextField {
+                FormField {
                     id: folderField
 
                     // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
                     readonly property bool typedKept: true
 
                     Layout.fillWidth: true
-                    text: field.setting.kind === "folder" ? field.value : ""
+                    given: [field.setting.kind === "folder" ? field.value : ""]
                     Accessible.name: field.setting.label
                     onEditingFinished: {
                         if (text !== field.value)
@@ -1403,13 +1403,16 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 12
 
-                            Repeater {
-                                model: weekday.ranges
+                            KeptRows {
+                                id: rangeRows
+
+                                list: weekday.ranges
 
                                 delegate: Row {
                                     id: range
 
-                                    required property var modelData
+                                    required property int rowKey
+                                    readonly property var modelData: rangeRows.entry(range.rowKey)
 
                                     spacing: 4
 
@@ -1471,24 +1474,28 @@ ColumnLayout {
             ColumnLayout {
                 spacing: 2
 
-                Repeater {
-                    model: field.setting.kind === "kinds" || field.setting.kind === "categories" ? field.value : []
+                KeptRows {
+                    id: nameRows
+
+                    keyOf: one => one.id
+                    list: field.setting.kind === "kinds" || field.setting.kind === "categories" ? field.value : []
 
                     delegate: RowLayout {
                         id: named
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: nameRows.entry(named.rowKey)
                         property bool asking: false
 
                         Layout.fillWidth: true
                         spacing: 6
 
-                        TextField {
+                        FormField {
                             // Saved when left (`editingFinished`): its words never hold the page (PageKeeper.qml).
                             readonly property bool typedKept: true
 
                             Layout.fillWidth: true
-                            text: named.modelData.label
+                            given: [named.modelData.label]
                             // A name that cannot change (its `locked`, said): greyed, with why.
                             enabled: !named.modelData.locked
                             ToolTip.visible: !enabled && hovered

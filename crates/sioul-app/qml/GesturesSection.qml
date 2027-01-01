@@ -72,16 +72,16 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    TextField {
+                    FormField {
                         objectName: "gestureName"
                         Layout.fillWidth: true
-                        text: editor.one.name
+                        given: [editor.one.name]
                         placeholderText: gestures.theme.plain(gestures.sioul.text("gesture-name-hint"))
                         Accessible.name: gestures.sioul.text("gesture-name-hint")
                         onEditingFinished: {
                             const name = text.trim()
                             if (name === "")
-                                text = Qt.binding(() => editor.one.name)
+                                kept.show()
                             else if (name !== editor.one.name)
                                 editor.change({ name: name })
                         }

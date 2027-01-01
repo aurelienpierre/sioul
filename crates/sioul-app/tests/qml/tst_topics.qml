@@ -13,6 +13,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -172,6 +173,13 @@ Item {
         function inside(item) {
             const at = item.mapToItem(root, 0, 0)
             verify(at.x >= 0 && at.x + item.width <= root.width + 0.5, item.objectName + " passes the edge: " + at.x + " + " + item.width)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const settings = createTemporaryObject(settingsComponent, root)
+            waitForRendering(settings)
+            compare(FormWalk.typingLost(this, 1, () => [settings], { between: () => mock.topicsChanged() }), [])
         }
 
         // One message: its topic ticked; another given at a tap; its sender's rules for its topic.

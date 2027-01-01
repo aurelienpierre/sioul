@@ -156,6 +156,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **When your phone changes time zone**, a dose that comes again at the same hour there is reminded once, with no second notice to check in Sioul ([Health](health.md)). Tried with stand-ins only.
 - **A link that resets a password or signs you in** is hidden from your AI agents however the page writes it ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **When what is sealed can't be opened**, Sioul says why: a file in use, a full disk, a damaged file, or a newer Sioul. Tried with stand-ins only.
+- **Typing in a form on a phone** no longer closes the keyboard at each letter (the collections of bins, mail filters, rules, needs, supplies and others), words being typed stay when the form is read again, and every field and button of a card's row has the same height at every text size. Tried with stand-ins only.
 
 ## Systems {#systems}
 

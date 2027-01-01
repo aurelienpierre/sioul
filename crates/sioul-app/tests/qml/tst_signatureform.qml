@@ -8,6 +8,7 @@
 import QtQuick
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -66,6 +67,12 @@ Item {
         function cleanup() {
             form.close()
             tryCompare(form, "visible", false)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            mock.answer({ id: "work", photo: "", logo: "", links: [{ label: "Site", address: "https://example.org" }, { label: "Shop", address: "https://example.net" }], in_replies: true })
+            compare(FormWalk.typingLost(this, 6, () => [form.contentItem]), [])
         }
 
         function test_it_opens_with_what_is_kept() {

@@ -3541,11 +3541,11 @@ CardFrame {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        TextField {
+                        FormField {
                             id: opens
 
                             implicitWidth: 64
-                            text: officeTimes.parts ? officeTimes.parts[3] : "09:00"
+                            given: [officeTimes.parts ? officeTimes.parts[3] : "09:00"]
                             validator: RegularExpressionValidator { regularExpression: /^\d{0,2}([:h]\d{0,2})?$/ }
                             onEditingFinished: officeTimes.save()
                         }
@@ -3555,11 +3555,11 @@ CardFrame {
                             text: "–"
                             color: panel.theme.muted
                         }
-                        TextField {
+                        FormField {
                             id: closes
 
                             implicitWidth: 64
-                            text: officeTimes.parts ? officeTimes.parts[4] : "17:00"
+                            given: [officeTimes.parts ? officeTimes.parts[4] : "17:00"]
                             validator: opens.validator
                             onEditingFinished: officeTimes.save()
                         }
@@ -3570,12 +3570,12 @@ CardFrame {
                             checked: officeTimes.parts !== null && officeTimes.parts[5] !== undefined
                             onToggled: officeTimes.save()
                         }
-                        TextField {
+                        FormField {
                             id: opensAgain
 
                             visible: lunch.checked
                             implicitWidth: 64
-                            text: officeTimes.parts && officeTimes.parts[5] ? officeTimes.parts[5] : "14:00"
+                            given: [officeTimes.parts && officeTimes.parts[5] ? officeTimes.parts[5] : "14:00"]
                             validator: opens.validator
                             onEditingFinished: officeTimes.save()
                         }
@@ -3586,12 +3586,12 @@ CardFrame {
                             text: "–"
                             color: panel.theme.muted
                         }
-                        TextField {
+                        FormField {
                             id: closesAgain
 
                             visible: lunch.checked
                             implicitWidth: 64
-                            text: officeTimes.parts && officeTimes.parts[6] ? officeTimes.parts[6] : "17:00"
+                            given: [officeTimes.parts && officeTimes.parts[6] ? officeTimes.parts[6] : "17:00"]
                             validator: opens.validator
                             onEditingFinished: officeTimes.save()
                         }

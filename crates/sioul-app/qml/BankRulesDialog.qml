@@ -85,22 +85,25 @@ SafeDialog {
                 width: parent.width
                 spacing: 6
 
-                Repeater {
-                    model: dialog.account === null ? [] : dialog.account.rules
+                KeptRows {
+                    id: ruleRows
+
+                    list: dialog.account === null ? [] : dialog.account.rules
 
                     delegate: RowLayout {
                         id: rule
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: ruleRows.entry(rule.rowKey)
 
                         Layout.fillWidth: true
                         spacing: 6
 
-                        TextField {
+                        FormField {
                             id: ruleWords
 
                             Layout.fillWidth: true
-                            text: rule.modelData.words.join(", ")
+                            given: [rule.modelData.words.join(", ")]
                             Accessible.name: dialog.sioul.text("bank-rule-words")
                             onEditingFinished: {
                                 if (text !== rule.modelData.words.join(", "))

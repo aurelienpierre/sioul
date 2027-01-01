@@ -20,6 +20,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -842,7 +843,11 @@ Item {
             mailMock.calls.push({ what: "projectMail", project: project })
             return JSON.stringify(mailMock.card)
         }
+        // Whether what is set is read back, as Sioul does.
+        property bool keeps: false
         function setProjectMail(project, id, lists) {
+            if (mailMock.keeps)
+                mailMock.card = Object.assign({}, mailMock.card, { blocks: mailMock.card.blocks.map(b => b.id === id ? Object.assign({}, b, { lists: JSON.parse(lists) }) : b) })
             mailMock.calls.push({ what: "setProjectMail", project: project, id: id, lists: JSON.parse(lists) })
             return JSON.stringify(mailMock.answer)
         }
@@ -951,6 +956,30 @@ Item {
             waitForRendering(card)
             return card
         }
+        // One typed, Enter, the next typed: the same field, the keyboard kept as the card is read again.
+        function test_several_are_typed_one_after_the_other() {
+            mailMock.card = Object.assign({}, mailMock.card, { blocks: [{ id: "m1", on: true, lists: { "sender-domain": ["a.example"] }, sentence: "", rule: tieRule, route: false }] })
+            mailMock.keeps = true
+            const card = made()
+            const field = all(card, i => FormWalk.isField(i) && i.visible && i.enabled)[0]
+            field.forceActiveFocus()
+            for (const key of ["b", "c", Qt.Key_Return, "d"]) {
+                keyClick(key)
+                wait(10)
+                verify(field.activeFocus, "the keyboard kept after " + key)
+            }
+            compare(field.text, "d", "the next one begun")
+            verify(Object.values(mailMock.card.blocks[0].lists).some(list => list.indexOf("bc") >= 0), JSON.stringify(mailMock.card.blocks[0].lists))
+            mailMock.keeps = false
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const card = made()
+            named(card, "projectMailFold")
+            compare(FormWalk.typingLost(this, 2, () => [card]), [])
+        }
+
         // A budget's mail card (phase 10): the same blocks over its rules, read and written
         // through `budgetMail` and `setBudgetMail`; each block says its way; no task to make, no
         // line about replies; "These as rules" opens Mail's section.

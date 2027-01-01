@@ -59,11 +59,15 @@ ColumnLayout {
 
     // ---------------------------------------------------------------- the list of lines
 
-    Repeater {
-        model: tab.open === "" ? tab.ticked : []
+    KeptRows {
+        id: tickedSettings
+
+        keyOf: setting => setting.key
+        list: tab.open === "" ? tab.ticked : []
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: tickedSettings.entry(rowKey)
 
             Layout.fillWidth: true
             Layout.topMargin: 8
@@ -188,11 +192,15 @@ ColumnLayout {
         color: tab.theme.muted
     }
 
-    Repeater {
-        model: tab.openRows
+    KeptRows {
+        id: openSettings
+
+        keyOf: setting => setting.key
+        list: tab.openRows
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: openSettings.entry(rowKey)
 
             Layout.fillWidth: true
             Layout.topMargin: 10

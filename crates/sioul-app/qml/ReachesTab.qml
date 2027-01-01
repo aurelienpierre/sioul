@@ -815,11 +815,15 @@ ColumnLayout {
         title: tab.sioul.text(tab.shown.phone ? "reach-apps" : "reach-apps-computer")
 
         // This phone's own switches for other apps (app-notes.toml), as its card in Devices wrote them.
-        Repeater {
-            model: tab.shown.phone && tab.apps ? ["hold", "people", "shade"].map(k => tab.apps[k]).filter(r => r !== null && r !== undefined) : []
+        KeptRows {
+            id: switchRows
+
+            keyOf: setting => setting.key
+            list: tab.shown.phone && tab.apps ? ["hold", "people", "shade"].map(k => tab.apps[k]).filter(r => r !== null && r !== undefined) : []
 
             delegate: SettingRow {
-                required property var modelData
+                required property int rowKey
+                readonly property var modelData: switchRows.entry(rowKey)
 
                 objectName: "apps-" + modelData.key
                 visible: modelData.key === "hold" || (tab.apps.hold && tab.apps.hold.value === true)
@@ -937,13 +941,17 @@ ColumnLayout {
                     }
                 }
             }
-            Repeater {
-                model: tab.lists
+            KeptRows {
+                id: listRows
+
+                keyOf: list => list.key
+                list: tab.lists
 
                 delegate: ColumnLayout {
                     id: listRow
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: listRows.entry(listRow.rowKey)
                     // The addresses, numbers and domains named as your contacts: one fold, opened to read and remove them.
                     readonly property bool named: listRow.modelData.key === "neutral"
 

@@ -72,13 +72,16 @@ ColumnLayout {
         lines.edited(value)
     }
 
-    Repeater {
-        model: lines.value
+    KeptRows {
+        id: lineRows
+
+        list: lines.value
 
         delegate: RowLayout {
             id: line
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: lineRows.entry(line.rowKey)
             required property int index
             readonly property int at: lines.offered.findIndex(c => c.id === line.modelData.id)
 
@@ -95,7 +98,7 @@ ColumnLayout {
                 Accessible.name: lines.sioul.text("supplies-field-name")
                 onActivated: index => lines.changed(line.index, lines.kept({ id: lines.offered[index].id, quantity: line.modelData.quantity, by: line.modelData.by }))
             }
-            TextField {
+            FormField {
                 id: quantity
 
                 objectName: "supplyQuantity:" + line.index
@@ -103,12 +106,12 @@ ColumnLayout {
                 enabled: lines.editable
                 horizontalAlignment: Text.AlignRight
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
-                text: lines.shown(line.modelData.quantity)
+                given: [lines.shown(line.modelData.quantity)]
                 Accessible.name: lines.sioul.text("supplies-quantity")
                 onEditingFinished: {
                     const n = lines.number(quantity.text)
                     if (Number.isNaN(n) || n < 0) {
-                        quantity.text = lines.shown(line.modelData.quantity)
+                        quantity.kept.show()
                         return
                     }
                     if (n !== line.modelData.quantity)

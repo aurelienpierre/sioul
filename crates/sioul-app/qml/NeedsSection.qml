@@ -86,11 +86,14 @@ ColumnLayout {
         checked: section.shown.needs.meals_on
         onToggled: section.edit(needs => needs.meals_on = checked)
     }
-    Repeater {
-        model: section.shown.needs.meals_on ? section.shown.needs.meals : []
+    KeptRows {
+        id: mealRows
+
+        list: section.shown.needs.meals_on ? section.shown.needs.meals : []
 
         delegate: BlockEditor {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: mealRows.entry(rowKey)
             required property int index
 
             kind: "meal"
@@ -126,11 +129,14 @@ ColumnLayout {
         checked: section.shown.needs.naps_on
         onToggled: section.edit(needs => needs.naps_on = checked)
     }
-    Repeater {
-        model: section.shown.needs.naps_on ? section.shown.needs.naps : []
+    KeptRows {
+        id: napRows
+
+        list: section.shown.needs.naps_on ? section.shown.needs.naps : []
 
         delegate: BlockEditor {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: napRows.entry(rowKey)
             required property int index
 
             kind: "nap"
@@ -469,9 +475,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                TextField {
+                FormField {
                     Layout.fillWidth: true
-                    text: editor.block.name || ""
+                    given: [editor.block.name || ""]
                     placeholderText: section.theme.plain(editor.usual)
                     Accessible.name: section.sioul.text("needs-name-hint")
                     onEditingFinished: {

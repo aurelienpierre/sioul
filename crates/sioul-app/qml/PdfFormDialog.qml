@@ -238,13 +238,17 @@ SafeDialog {
                         font.weight: Font.DemiBold
                         color: card.theme.accent
                     }
-                    Repeater {
-                        model: (card.form.fields || []).filter(f => f.kind !== "signature" && f.kind !== "button" && f.kind !== "file")
+                    KeptRows {
+                        id: fieldRows
+
+                        keyOf: field => field.name
+                        list: (card.form.fields || []).filter(f => f.kind !== "signature" && f.kind !== "button" && f.kind !== "file")
 
                         delegate: ColumnLayout {
                             id: row
 
-                            required property var modelData
+                            required property int rowKey
+                            readonly property var modelData: fieldRows.entry(row.rowKey)
                             readonly property var field: modelData
                             readonly property var shown: card.valueOf(modelData)
 
@@ -445,7 +449,7 @@ SafeDialog {
                         border.color: card.theme.muted
 
                         Repeater {
-                            model: (card.form.fields || []).flatMap(f => (f.places || []).filter(p => p.page === card.signPage))
+                            model: (card.form.fields || []).reduce((all, f) => all.concat((f.places || []).filter(p => p.page === card.signPage)), []) // no flatMap: Qt's JavaScript engine has none
 
                             delegate: Rectangle {
                                 required property var modelData

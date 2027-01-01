@@ -13,6 +13,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -96,6 +97,20 @@ Item {
 
         function init() {
             root.saved = null
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            root.width = 412
+            const row = createTemporaryObject(rowComponent, root)
+            waitForRendering(row)
+            // Another device's change is read again after each key.
+            let n = 0
+            const again = () => {
+                n += 1
+                row.setting = Object.assign({}, root.setting, { value: root.setting.value.map(v => Object.assign({ moved: n }, v)) })
+            }
+            compare(FormWalk.typingLost(this, 3, () => [row], { between: again }), [])
         }
 
         function test_times_for_you_data() {

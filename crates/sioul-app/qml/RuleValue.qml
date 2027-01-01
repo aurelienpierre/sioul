@@ -66,12 +66,12 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: slot.theme.labelGap
 
-        TextField {
+        FormField {
             id: typedField
 
             objectName: "ruleValueText"
             Layout.fillWidth: true
-            text: slot.value.join(slot.listed ? ", " : "")
+            given: [slot.value.join(slot.listed ? ", " : "")]
             placeholderText: slot.sioul.text("rules-value-" + (slot.typed ? slot.kind : "text"))
             Accessible.name: slot.name
             // Each control speaks only for the kind it is shown for: the others are hidden, never asked.
@@ -88,12 +88,12 @@ ColumnLayout {
             text: slot.sioul.text("rules-value-and")
             color: slot.theme.muted
         }
-        TextField {
+        FormField {
             id: untilField
 
             visible: slot.between
             Layout.fillWidth: true
-            text: slot.until
+            given: [slot.until]
             placeholderText: slot.sioul.text("rules-value-" + (slot.typed ? slot.kind : "text"))
             Accessible.name: slot.sioul.textWith("rules-value-until", "name", slot.name)
             onEditingFinished: {
@@ -115,7 +115,7 @@ ColumnLayout {
             theme: slot.theme
             sioul: slot.sioul
             locale: Qt.locale(slot.sioul.text("qt-locale"))
-            date: slot.value.length > 0 ? slot.value[0] : ""
+            given: slot.value.length > 0 ? slot.value[0] : ""
             Accessible.name: slot.name
             onEdited: {
                 if (slot.kind === "date")
@@ -136,7 +136,7 @@ ColumnLayout {
             theme: slot.theme
             sioul: slot.sioul
             locale: Qt.locale(slot.sioul.text("qt-locale"))
-            date: slot.until
+            given: slot.until
             Accessible.name: slot.sioul.textWith("rules-value-until", "name", slot.name)
             onEdited: {
                 if (slot.kind === "date" && slot.between)
@@ -187,7 +187,7 @@ ColumnLayout {
     }
 
     // A text of several lines (an automatic reply's), its inserts said under it.
-    TextArea {
+    FormArea {
         id: paragraph
 
         objectName: "ruleValueParagraph"
@@ -195,7 +195,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: 96
         wrapMode: TextEdit.Wrap
-        text: slot.value.join("")
+        given: [slot.value.join("")]
         placeholderText: slot.sioul.text("rules-value-paragraph")
         Accessible.name: slot.name
         onEditingFinished: {

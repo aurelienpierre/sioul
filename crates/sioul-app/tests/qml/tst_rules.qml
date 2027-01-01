@@ -31,6 +31,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -383,6 +384,14 @@ Item {
                     kid.item.close()
             }
             waitForRendering(tab)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            tab.openRow(tab.shown.find(r => r.id === "r1"))
+            tryVerify(() => editor() !== null && editor().opened)
+            compare(FormWalk.typingLost(this, 4, () => [editor().contentItem]), [])
+            editor().close()
         }
 
         // One row per rule, five columns; sorted by what happens first, then by its words; a

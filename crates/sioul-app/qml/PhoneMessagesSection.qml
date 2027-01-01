@@ -137,7 +137,8 @@ ColumnLayout {
             // The first reply in an app that marks the conversation read said so once.
             if (answer.note !== "")
                 section.sioul.setViewFlag("replies-note-" + answer.app, true)
-            section.drafts[key] = ""
+            // Given whole, so that its box, which stays with its row, is emptied too.
+            section.mark("drafts", key, "")
             if (section.replyingTo === key)
                 section.replyingTo = ""
             section.reload()
@@ -282,13 +283,17 @@ ColumnLayout {
             onDismissPressed: section.porch.say("dismiss", notice.modelData)
         }
     }
-    Repeater {
-        model: section.lineRows
+    KeptRows {
+        id: replyRows
+
+        keyOf: line => line.notice.id
+        list: section.lineRows
 
         delegate: NoticeRow {
             id: line
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: replyRows.entry(line.rowKey)
             readonly property string placeKey: line.modelData.notice.id
             // What it offers a reply from here; null for an older phone's lines (Text back as before).
             readonly property var answer: line.modelData.answer || null

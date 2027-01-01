@@ -944,14 +944,17 @@ SafeDialog {
                     }
                 }
 
-                Repeater {
-                    model: form.draft ? form.draft.when.if : []
+                KeptRows {
+                    id: conditionRows
+
+                    list: form.draft ? form.draft.when.if : []
 
                     // A condition: what it reads and how it compares, ✕; under them its value.
                     delegate: ColumnLayout {
                         id: condition
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: conditionRows.entry(condition.rowKey)
                         required property int index
                         readonly property var field: form.fieldOf(condition.modelData.field)
                         readonly property var test: form.testOf(condition.field, condition.modelData.test)
@@ -1048,15 +1051,19 @@ SafeDialog {
                     onPicked: id => form.setAction(id.split("/")[0], id.split("/").slice(1).join("/"))
                 }
 
-                Repeater {
-                    model: form.viewOnly ? [] : form.actionOf() ? form.actionOf().params || [] : []
+                KeptRows {
+                    id: paramRows
+
+                    keyOf: param => [form.draft.then.type, form.draft.then.action, param.id].join(" ")
+                    list: form.viewOnly ? [] : form.actionOf() ? form.actionOf().params || [] : []
 
                     // A parameter: its name; fixed here or from what triggered the rule, when both
                     // are possible; then its control, or the field it is taken from.
                     delegate: ColumnLayout {
                         id: param
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: paramRows.entry(param.rowKey)
                         readonly property var given: form.draft ? form.draft.then.with[param.modelData.id] : undefined
                         readonly property bool fromIt: param.given !== undefined && param.given !== null && typeof param.given === "object" && !Array.isArray(param.given) && param.given.from !== undefined
                         readonly property bool both: param.modelData.fixed !== false && param.sources.length > 0

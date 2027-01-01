@@ -115,13 +115,16 @@ SafeDialog {
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
             }
 
-            Repeater {
-                model: form.byHand ? form.streams : []
+            KeptRows {
+                id: streamRows
+
+                list: form.byHand ? form.streams : []
 
                 ColumnLayout {
                     id: stream
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: streamRows.entry(stream.rowKey)
                     required property int index
                     objectName: "binsStream_" + index
                     Layout.fillWidth: true
@@ -185,7 +188,7 @@ SafeDialog {
                                 objectName: "binsStreamAt"
                                 sioul: form.sioul
                                 theme: form.theme
-                                time: stream.modelData.at
+                                given: stream.modelData.at
                                 onEdited: form.change(stream.index, "at", time)
                             }
                         }

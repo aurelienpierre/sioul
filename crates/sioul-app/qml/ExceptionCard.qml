@@ -338,13 +338,17 @@ SafeDialog {
                 columnSpacing: 10
                 rowSpacing: card.narrow ? 2 : 6
 
-                Repeater {
-                    model: card.ownChosen ? card.offered.moments : []
+                KeptRows {
+                    id: momentRows
+
+                    keyOf: moment => moment.column
+                    list: card.ownChosen ? card.offered.moments : []
 
                     delegate: ColumnLayout {
                         id: moment
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: momentRows.entry(moment.rowKey)
                         required property int index
 
                         Layout.fillWidth: true

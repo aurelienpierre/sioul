@@ -468,13 +468,13 @@ ColumnLayout {
                 Accessible.name: count.sioul.textWith("clients-count-value", "field", where.field.name)
                 onActivated: index => count.changeWhere(where.index, { value: where.values[index].id })
             }
-            TextField {
+            FormField {
                 id: typed
 
                 objectName: "countTyped"
                 visible: where.ops[0] !== "is"
                 width: 160
-                text: where.condition.value
+                given: [where.condition.value]
                 inputMethodHints: where.ops[0] === "holds" ? Qt.ImhNone : Qt.ImhFormattedNumbersOnly
                 Accessible.name: count.sioul.textWith("clients-count-value", "field", where.field.name)
                 onEditingFinished: if (typed.text !== where.condition.value) count.changeWhere(where.index, { value: typed.text })

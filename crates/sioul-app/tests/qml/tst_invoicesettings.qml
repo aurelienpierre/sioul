@@ -13,6 +13,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -111,6 +112,13 @@ Item {
             mock.taxRows = []
             mock.overlap = ""
             mock.reset = "yearly"
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const block = createTemporaryObject(blockComponent, root, { width: 380 })
+            tryVerify(() => block.view !== null, 3000)
+            compare(FormWalk.typingLost(this, 6, () => [block]), [])
         }
 
         // Numbers may start again each day (sales numbered by their day and

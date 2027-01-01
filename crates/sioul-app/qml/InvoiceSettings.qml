@@ -204,11 +204,11 @@ ColumnLayout {
         text: block.sioul.text("set-invoice-name")
         color: block.theme.text
     }
-    TextField {
+    FormField {
         objectName: "invoiceName"
         Layout.fillWidth: true
         Accessible.name: block.sioul.text("set-invoice-name")
-        text: block.view ? block.view.name : ""
+        given: [block.view ? block.view.name : ""]
         onEditingFinished: block.saveText("name", text)
     }
     RowLayout {
@@ -267,11 +267,11 @@ ColumnLayout {
                     block.save("id", block.ids)
                 }
             }
-            TextField {
+            FormField {
                 objectName: "invoiceIdValue"
                 width: Math.min(260, block.width)
                 Accessible.name: idKind.displayText
-                text: block.ids[idRow.index].value
+                given: [block.ids[idRow.index].value]
                 onEditingFinished: {
                     if (block.ids[idRow.index].value !== text.trim()) {
                         block.ids[idRow.index].value = text.trim()
@@ -369,7 +369,7 @@ ColumnLayout {
                     // F19); the first row without one holds always.
                     Label {
                         visible: taxRow.index === 0 && block.tax[taxRow.index].from === ""
-                        height: 40
+                        height: taxDay.implicitHeight
                         verticalAlignment: Text.AlignVCenter
                         text: block.sioul.text("invoices-settings-from-always")
                         color: block.theme.text
@@ -380,7 +380,6 @@ ColumnLayout {
                         objectName: "invoiceSchemeDay"
                         visible: taxRow.index > 0 || block.tax[taxRow.index].from !== ""
                         width: 170
-                        height: 40
                         theme: block.theme
                         sioul: block.sioul
                         date: block.tax[taxRow.index].from
@@ -404,13 +403,13 @@ ColumnLayout {
                         onClicked: block.save("tax", block.tax.filter((_, i) => i !== taxRow.index))
                     }
                 }
-                TextField {
+                FormField {
                     // The words that say why nothing bears VAT: the franchise's, or care's; the preset's unless typed.
                     readonly property string schemeNow: block.tax[taxRow.index].scheme
 
                     visible: schemeNow === "franchise" || schemeNow === "care"
                     Layout.fillWidth: true
-                    text: block.tax[taxRow.index].mention
+                    given: [block.tax[taxRow.index].mention]
                     placeholderText: block.view ? block.theme.plain((block.view.schemes.find(s => s.id === schemeNow) || {}).mention || "") : ""
                     onEditingFinished: {
                         if (block.tax[taxRow.index].mention !== text.trim()) {
@@ -442,17 +441,17 @@ ColumnLayout {
                     text: block.sioul.text(field.modelData[1])
                     color: block.theme.text
                 }
-                TextField {
+                FormField {
                     Layout.fillWidth: true
                     visible: field.modelData[0] !== "address"
-                    text: block.view ? String(block.view[field.modelData[0]] || "") : ""
+                    given: [block.view ? String(block.view[field.modelData[0]] || "") : ""]
                     placeholderText: field.modelData[0] === "country" && block.view ? block.theme.plain(block.view.country_default) : ""
                     onEditingFinished: block.saveText(field.modelData[0], text)
                 }
-                TextArea {
+                FormArea {
                     Layout.fillWidth: true
                     visible: field.modelData[0] === "address"
-                    text: block.view ? block.view.address : ""
+                    given: [block.view ? block.view.address : ""]
                     wrapMode: TextEdit.Wrap
                     onEditingFinished: block.saveText("address", text)
                 }
@@ -479,13 +478,13 @@ ColumnLayout {
                 Repeater {
                     model: [["holder", "invoices-settings-holder", 180], ["iban", "IBAN", 260], ["bic", "BIC", 110]]
 
-                    delegate: TextField {
+                    delegate: FormField {
                         id: bankField
 
                         required property var modelData
 
                         width: Math.min(bankField.modelData[2], block.width)
-                        text: block.banks[bankRow.index][bankField.modelData[0]]
+                        given: [block.banks[bankRow.index][bankField.modelData[0]]]
                         placeholderText: block.theme.plain(bankField.modelData[1].indexOf("-") > 0 ? block.sioul.text(bankField.modelData[1]) : bankField.modelData[1])
                         onEditingFinished: {
                             if (block.banks[bankRow.index][bankField.modelData[0]] !== text.trim()) {
@@ -541,9 +540,9 @@ ColumnLayout {
             text: block.sioul.text("set-invoice-payment")
             color: block.theme.text
         }
-        TextArea {
+        FormArea {
             Layout.fillWidth: true
-            text: block.view ? block.view.payment : ""
+            given: [block.view ? block.view.payment : ""]
             wrapMode: TextEdit.Wrap
             onEditingFinished: block.saveText("payment", text)
         }
@@ -558,12 +557,12 @@ ColumnLayout {
                 text: block.sioul.text("invoices-terms-days")
                 color: block.theme.text
             }
-            TextField {
+            FormField {
                 id: termsField
 
                 width: 70
                 inputMethodHints: Qt.ImhDigitsOnly
-                text: block.view && block.view.terms_days !== null ? String(block.view.terms_days) : ""
+                given: [block.view && block.view.terms_days !== null ? String(block.view.terms_days) : ""]
                 placeholderText: block.view ? block.theme.plain(String(block.view.terms_default)) : ""
                 onEditingFinished: {
                     const days = parseInt(text, 10)
@@ -582,10 +581,10 @@ ColumnLayout {
             text: block.sioul.text("invoices-settings-penalty")
             color: block.theme.text
         }
-        TextField {
+        FormField {
             Layout.fillWidth: true
             inputMethodHints: Qt.ImhFormattedNumbersOnly
-            text: block.view && block.view.penalty_rate !== null ? String(block.view.penalty_rate) : ""
+            given: [block.view && block.view.penalty_rate !== null ? String(block.view.penalty_rate) : ""]
             placeholderText: block.view ? block.theme.plain(block.view.penalty_default) : ""
             onEditingFinished: {
                 const rate = block.number(text)
@@ -602,9 +601,9 @@ ColumnLayout {
                 currentIndex: block.view ? Math.max(0, ["", "en", "fr"].indexOf(block.view.language)) : 0
                 onActivated: index => block.save("language", ["", "en", "fr"][index])
             }
-            TextField {
+            FormField {
                 width: 90
-                text: block.view ? block.view.currency : ""
+                given: [block.view ? block.view.currency : ""]
                 placeholderText: block.view ? block.theme.plain(block.view.currency_default) : "EUR"
                 Accessible.name: block.sioul.text("invoices-currency")
                 onEditingFinished: block.saveText("currency", text.toUpperCase())
@@ -621,10 +620,10 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
 
-            TextField {
+            FormField {
                 objectName: "invoicePattern"
                 width: 180
-                text: block.view ? block.view.pattern : ""
+                given: [block.view ? block.view.pattern : ""]
                 placeholderText: block.view ? block.theme.plain(block.view.pattern_default) : ""
                 onEditingFinished: block.saveText("pattern", text)
             }
@@ -636,9 +635,9 @@ ColumnLayout {
                 currentIndex: Math.max(0, resets.indexOf(block.view ? block.view.reset : "yearly"))
                 onActivated: index => block.save("reset", resets[index])
             }
-            TextField {
+            FormField {
                 width: 180
-                text: block.view ? block.view.credit_pattern : ""
+                given: [block.view ? block.view.credit_pattern : ""]
                 placeholderText: block.sioul.text("invoices-settings-credit-pattern")
                 Accessible.name: placeholderText
                 onEditingFinished: block.saveText("credit_pattern", text)
@@ -704,11 +703,11 @@ ColumnLayout {
                         color: lineRow.line.off ? block.theme.muted : block.theme.text
                     }
                 }
-                TextField {
+                FormField {
                     visible: !lineRow.line.off
                     Layout.fillWidth: true
                     Layout.leftMargin: 24
-                    text: lineRow.line.own
+                    given: [lineRow.line.own]
                     placeholderText: block.sioul.text(lineRow.line.preset ? "invoices-settings-line-own-words" : "invoices-settings-line-text")
                     onEditingFinished: {
                         if (block.lines[lineRow.index].own !== text.trim()) {
@@ -730,9 +729,9 @@ ColumnLayout {
             text: block.sioul.text("invoices-settings-insurance")
             color: block.theme.text
         }
-        TextField {
+        FormField {
             Layout.fillWidth: true
-            text: block.view ? block.view.insurance : ""
+            given: [block.view ? block.view.insurance : ""]
             onEditingFinished: block.saveText("insurance", text)
         }
         Label {
@@ -742,10 +741,10 @@ ColumnLayout {
             text: block.sioul.text("invoices-settings-capital")
             color: block.theme.text
         }
-        TextField {
+        FormField {
             visible: block.view !== null && block.view.company
             Layout.fillWidth: true
-            text: block.view ? block.view.capital : ""
+            given: [block.view ? block.view.capital : ""]
             placeholderText: "1 000 €"
             onEditingFinished: block.saveText("capital", text)
         }
@@ -855,9 +854,9 @@ ColumnLayout {
             text: block.sioul.text("invoices-settings-started")
             color: block.theme.text
         }
-        TextField {
+        FormField {
             Layout.fillWidth: true
-            text: block.view ? block.view.started : ""
+            given: [block.view ? block.view.started : ""]
             placeholderText: "2026-03-01"
             onEditingFinished: block.saveText("started", text)
         }
@@ -916,19 +915,19 @@ ColumnLayout {
                         block.save("contribution", block.contributions)
                     }
                 }
-                TextField {
+                FormField {
                     width: 120
-                    text: block.contributions[rateRow.index].activity
+                    given: [block.contributions[rateRow.index].activity]
                     placeholderText: block.sioul.text("invoices-settings-rate-activity")
                     onEditingFinished: {
                         block.contributions[rateRow.index].activity = text.trim()
                         block.save("contribution", block.contributions)
                     }
                 }
-                TextField {
+                FormField {
                     width: 70
                     inputMethodHints: Qt.ImhFormattedNumbersOnly
-                    text: String(block.contributions[rateRow.index].rate)
+                    given: [String(block.contributions[rateRow.index].rate)]
                     Accessible.name: block.sioul.text("invoices-settings-rate-percent")
                     onEditingFinished: {
                         const rate = block.number(text)
@@ -936,18 +935,18 @@ ColumnLayout {
                         block.save("contribution", block.contributions)
                     }
                 }
-                TextField {
+                FormField {
                     width: 120
-                    text: block.contributions[rateRow.index].from
+                    given: [block.contributions[rateRow.index].from]
                     placeholderText: block.sioul.text("invoices-settings-from-always")
                     onEditingFinished: {
                         block.contributions[rateRow.index].from = text.trim()
                         block.save("contribution", block.contributions)
                     }
                 }
-                TextField {
+                FormField {
                     width: 120
-                    text: block.contributions[rateRow.index].until
+                    given: [block.contributions[rateRow.index].until]
                     placeholderText: block.sioul.text("invoices-settings-until-always")
                     onEditingFinished: {
                         block.contributions[rateRow.index].until = text.trim()
@@ -975,10 +974,10 @@ ColumnLayout {
         text: block.sioul.text("invoices-settings-platform")
         color: block.theme.text
     }
-    TextField {
+    FormField {
         objectName: "invoicePlatform"
         Layout.fillWidth: true
-        text: block.view ? block.view.platform : ""
+        given: [block.view ? block.view.platform : ""]
         placeholderText: block.sioul.text("invoices-settings-platform-hint")
         onEditingFinished: block.saveText("platform", text)
     }

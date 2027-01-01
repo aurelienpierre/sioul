@@ -61,11 +61,14 @@ ColumnLayout {
         color: section.theme.muted
     }
 
-    Repeater {
-        model: section.setting.value || []
+    KeptRows {
+        id: timeRows
+
+        list: section.setting.value || []
 
         delegate: Editor {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: timeRows.entry(rowKey)
             required property int index
 
             one: modelData
@@ -148,10 +151,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                TextField {
+                FormField {
                     objectName: "forYouName"
                     Layout.fillWidth: true
-                    text: editor.draft.name || ""
+                    given: [editor.draft.name || ""]
                     placeholderText: section.theme.plain(section.sioul.text("for-you-name-hint"))
                     Accessible.name: section.sioul.text("for-you-name")
                     onEditingFinished: {

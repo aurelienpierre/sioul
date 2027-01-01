@@ -175,7 +175,7 @@ All in [tools/](tools/); most say how to run them in their first lines (`--help`
 - `tools/check-holidays.py`, `tools/check-presets.py`, `tools/check-topic-presets.py`, `tools/check-word-packs.py`, `tools/check-sites.py`, `tools/check-colour.py`: data checks (some need the network), run before a release.
 
 **Repository guards** (also in CI)
-- `tools/check-messages.py` (every message in every language), `tools/check-plain-text.py` (outside words drawn as plain text), `tools/check-store-door.py` (no file call around the sealed store; `--lower` shrinks `store-door-allowed.txt`), `tools/check-test-marks.sh` (no test hook in shipped programs).
+- `tools/check-messages.py` (every message in every language), `tools/check-plain-text.py` (outside words drawn as plain text), `tools/check-kept-rows.py` (no field taken away from who types in it), `tools/check-store-door.py` (no file call around the sealed store; `--lower` shrinks `store-door-allowed.txt`), `tools/check-test-marks.sh` (no test hook in shipped programs).
 
 **Generated assets**
 - `tools/make-icons.py`, `tools/bundle-icons.py`, `tools/make-symbols-font.py`, `tools/make-weather-drawables.py`, `tools/make-shaders.sh`, `tools/vendor-zxing.sh`, `tools/screening-numbers.py`; `tools/sounds/` (reference sounds), `tools/einvoice/validate.sh` (e-invoice validation).

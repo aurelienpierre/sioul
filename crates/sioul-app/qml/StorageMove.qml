@@ -194,11 +194,11 @@ SafeDialog {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        TextField {
+                        FormField {
                             objectName: "storageMoveFolder:" + folder.modelData
                             Layout.fillWidth: true
                             enabled: !move.pressed
-                            text: folder.modelData === "papers" ? move.papersShown : move.lettersShown
+                            given: [folder.modelData === "papers" ? move.papersShown : move.lettersShown]
                             onEditingFinished: {
                                 if (folder.modelData === "papers")
                                     move.papers = text

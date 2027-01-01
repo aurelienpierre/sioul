@@ -29,6 +29,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -890,6 +891,19 @@ Item {
             verify(sent.open.indexOf("mo 09:00-12:00, 14:00-18:00") >= 0, sent.open)
             verify(sent.note.indexOf("9-12 and 2-5") >= 0 && sent.note.indexOf("Closed in August") === 0, sent.note)
             compare(sent.holidays_open, false)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            mock.section = JSON.stringify(root.hall)
+            const form = createTemporaryObject(formComponent, root, {})
+            form.edit("/books/hall.vcf", Object.assign({}, root.hall, { closed: [{ from: "2026-12-24", to: "2026-12-24" }, { from: "2026-12-28", to: "2027-01-02" }] }))
+            form.width = 412
+            tryVerify(() => form.opened, 2000)
+            waitForRendering(form.contentItem)
+            compare(FormWalk.typingLost(this, 12, () => [form.contentItem]), [])
+            compare(form.closed.length, 2)
+            form.close()
         }
 
         // Save is made by the forms' thread (`hoursAct("save")`), never the window's: the form

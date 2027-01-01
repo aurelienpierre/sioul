@@ -157,11 +157,15 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: setup.theme.muted
     }
-    Repeater {
-        model: setup.shown.apps
+    KeptRows {
+        id: appRows
+
+        keyOf: setting => setting.key
+        list: setup.shown.apps
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: appRows.entry(rowKey)
 
             Layout.fillWidth: true
             Layout.topMargin: 4

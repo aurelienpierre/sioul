@@ -163,13 +163,17 @@ ColumnLayout {
     }
 
     // One card per availability.
-    Repeater {
-        model: avail.view.items || []
+    KeptRows {
+        id: cardRows
+
+        keyOf: one => one.id
+        list: avail.view.items || []
 
         delegate: ColumnLayout {
             id: card
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: cardRows.entry(card.rowKey)
             readonly property bool open: avail.asking === card.modelData.id
             // "What these busy times show" open: how far ahead, the placeholders' words of each agenda.
             readonly property bool editing: avail.counting === card.modelData.id
@@ -318,13 +322,17 @@ ColumnLayout {
                         notes: [{ text: avail.sioul.text("availability-not-busy-help") }]
                     }
                 }
-                Repeater {
-                    model: card.editing ? (card.modelData.agendas || []) : []
+                KeptRows {
+                    id: placeRows
+
+                    keyOf: agenda => agenda.id
+                    list: card.editing ? (card.modelData.agendas || []) : []
 
                     delegate: ColumnLayout {
                         id: place
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: placeRows.entry(place.rowKey)
 
                         Layout.fillWidth: true
                         spacing: 2
@@ -336,10 +344,10 @@ ColumnLayout {
                             elide: Text.ElideRight
                             color: avail.theme.text
                         }
-                        TextField {
+                        FormField {
                             objectName: "availabilityNotBusy"
                             Layout.fillWidth: true
-                            text: (card.modelData.not_busy || {})[place.modelData.id] || ""
+                            given: [(card.modelData.not_busy || {})[place.modelData.id] || ""]
                             placeholderText: avail.sioul.text("availability-not-busy-placeholder")
                             Accessible.name: avail.theme.plain(place.modelData.name) + ", " + placeholderText
                             onEditingFinished: card.saveNotBusy(place.modelData.id, text)
@@ -456,13 +464,17 @@ ColumnLayout {
             placeholderText: avail.sioul.text("availability-name")
             Accessible.name: placeholderText
         }
-        Repeater {
-            model: avail.view.agendas || []
+        KeptRows {
+            id: sourceRows
+
+            keyOf: agenda => agenda.id
+            list: avail.view.agendas || []
 
             delegate: RowLayout {
                 id: source
 
-                required property var modelData
+                required property int rowKey
+                readonly property var modelData: sourceRows.entry(source.rowKey)
 
                 Layout.fillWidth: true
                 spacing: 6

@@ -17,6 +17,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -352,6 +353,16 @@ Item {
         function editorOf(tab) {
             tryVerify(() => tab.editor !== null && tab.editor.view !== null, 3000, "the editor read its draft")
             return tab.editor
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const tab = createTemporaryObject(tabComponent, root, { width: 412, height: 800 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            tryVerify(() => named(editor, "invoiceLine").length === 2, 3000)
+            named(editor, "invoiceTimeFold")[0].clicked()
+            compare(FormWalk.typingLost(this, 8, () => [editor]), [])
         }
 
         // Every draft and invoice, each with where it stands in words, never

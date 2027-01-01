@@ -49,6 +49,13 @@
 # Qt allows with QML_XHR_ALLOW_FILE_READ): tst_onewindow.qml checks that no
 # file but main.qml declares a window.
 #
+# A test that names "qml-test: styled" runs in the window's own style: the
+# Basic style as Qt has it, with Sioul's overrides (qml/style/) in the place of
+# the files cpp/style.cpp gives in the program. Every other test draws Qt's own
+# Button, TextField, SpinBox…, whose sizes are not the window's: one that
+# measures a control in a page names it. SIOUL_BASIC_STYLE names Qt's folder
+# (…/qml/QtQuick/Controls/Basic) where it is not found.
+#
 # Qt 6's runner: Fedora names it qmltestrunner-qt6, and its bare qmltestrunner
 # is Qt 5's, which cannot read these files ("Library import requires a
 # version"). QMLTESTRUNNER names another. Its messages on the terminal (Fedora's Qt sends them to the
@@ -235,6 +242,49 @@ on_phone_set() {
     return $status
 }
 
+# The Basic style's folder among Qt's own; "" when not found.
+basic_style() {
+    local folder
+    for folder in "${SIOUL_BASIC_STYLE:-}" \
+                  "$({ qtpaths6 --query QT_INSTALL_QML || qmake6 -query QT_INSTALL_QML || qmake -query QT_INSTALL_QML; } 2> /dev/null | head -n 1)/QtQuick/Controls/Basic" \
+                  "$(dirname "$(readlink -f "$runner")")/../qml/QtQuick/Controls/Basic" \
+                  /usr/lib64/qt6/qml/QtQuick/Controls/Basic /usr/lib/qt6/qml/QtQuick/Controls/Basic \
+                  /usr/lib/x86_64-linux-gnu/qt6/qml/QtQuick/Controls/Basic /usr/lib/aarch64-linux-gnu/qt6/qml/QtQuick/Controls/Basic \
+                  "$(python3 -c 'import importlib.util as u; print(u.find_spec("PySide6").submodule_search_locations[0])' 2> /dev/null)/Qt/qml/QtQuick/Controls/Basic"; do
+        if [[ -f "$folder/qmldir" && -f "$folder/Button.qml" ]]; then
+            echo "$folder"
+            return
+        fi
+    done
+}
+
+# One test file in the window's own style (above), offscreen; its runner's status.
+styled() {
+    local file=$1 basic run status name
+    basic=$(basic_style)
+    if [[ -z "$basic" ]]; then
+        echo "qml-test.sh: $(basename "$file") needs Qt's Basic style as files (…/qml/QtQuick/Controls/Basic); SIOUL_BASIC_STYLE may name its folder." >&2
+        return 1
+    fi
+    run=$(mktemp -d /tmp/sioul-qml-styled.XXXXXX) || return 1
+    mkdir -p "$run/QtQuick/Controls"
+    cp -rL "$basic" "$run/QtQuick/Controls/Basic"
+    # Qt prefers the copies compiled into its library: the files of this folder are read instead.
+    # The module's plugin stays where its own libraries are found: a copy of it would not load.
+    rm -f "$run/QtQuick/Controls/Basic/"*.so
+    ln -s "$basic" "$run/QtQuick/Controls/Basic/own"
+    sed -i -E "/^prefer /d; s#^((optional )?plugin [^ ]+).*#\1 own#" "$run/QtQuick/Controls/Basic/qmldir"
+    for name in $(sed -n '/ours = {/,/};/p' "$repo/crates/sioul-app/cpp/style.cpp" | grep -o '"[A-Za-z]*\.qml"' | tr -d '"'); do
+        cp "$repo/crates/sioul-app/qml/style/Style$name" "$run/QtQuick/Controls/Basic/$name"
+    done
+    status=0
+    # The path in the environment too: the runner first reads the test file without its own `-import`.
+    env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+        QML_IMPORT_PATH="$run" QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$run" -import "$tests/stand-ins" -input "$file" "${@:2}" || status=$?
+    rm -rf "$run"
+    return $status
+}
+
 failed=()
 for name in "${names[@]}"; do
     if [[ ! -f "$tests/$name" ]]; then
@@ -251,6 +301,8 @@ for name in "${names[@]}"; do
         with_accessibility "$tests/$name" "$@" || failed+=("$name")
     elif grep -q "qml-test: android" "$tests/$name"; then
         on_phone_set "$tests/$name" "$@" || failed+=("$name")
+    elif grep -q "qml-test: styled" "$tests/$name"; then
+        styled "$tests/$name" "$@" || failed+=("$name")
     elif ! env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM="$platform" QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
             QML_XHR_ALLOW_FILE_READ=1 QML_NO_TOUCH_COMPRESSION=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
         failed+=("$name")

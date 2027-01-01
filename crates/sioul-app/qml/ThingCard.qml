@@ -1190,13 +1190,17 @@ CardFrame {
 
     // « Tous les détails »: each detail with nothing said, as a field under its name; Tab goes
     // through them. A field filled is a pill from then on; one left empty goes with the card.
-    Repeater {
-        model: card.allSpots
+    KeptRows {
+        id: allRows
+
+        list: card.allSpots
+        keyOf: spot => spot.field
 
         delegate: ColumnLayout {
             id: allRow
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: allRows.entry(allRow.rowKey)
 
             objectName: "thingAll-" + allRow.modelData.field
             Layout.fillWidth: true
@@ -1220,13 +1224,17 @@ CardFrame {
     }
 
     // The blocks of its body: a text, lines, each under its heading, written in place.
-    Repeater {
-        model: card.blockSpots
+    KeptRows {
+        id: blockRows
+
+        list: card.blockSpots
+        keyOf: spot => spot.field
 
         delegate: ColumnLayout {
             id: blockRow
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: blockRows.entry(blockRow.rowKey)
 
             objectName: "thingBlock-" + blockRow.modelData.field
             Layout.fillWidth: true
@@ -1831,13 +1839,13 @@ CardFrame {
         spacing: 4
 
         // One line, a number, an amount: Enter or leaving it keeps it.
-        TextField {
+        FormField {
             id: lineField
 
             objectName: "thingField"
             visible: ["line", "number", "amount", "file"].indexOf(editor.kind) >= 0
             Layout.fillWidth: true
-            text: editor.value === null || editor.value === undefined ? "" : String(editor.value)
+            given: [editor.value]
             inputMethodHints: editor.kind === "number" || editor.kind === "amount" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
             Accessible.name: editor.spot ? editor.spot.word : ""
             onAccepted: {
@@ -2066,13 +2074,17 @@ CardFrame {
         }
         // The fields a person made for every thing of the type (a supply's own): one line each,
         // under its name; the value an object of them by id.
-        Repeater {
-            model: editor.kind === "own" ? editor.options : []
+        KeptRows {
+            id: ownRows
+
+            list: editor.kind === "own" ? editor.options : []
+            keyOf: option => option.id
 
             delegate: ColumnLayout {
                 id: own
 
-                required property var modelData
+                required property int rowKey
+                readonly property var modelData: ownRows.entry(own.rowKey)
 
                 Layout.fillWidth: true
                 spacing: 2
@@ -2084,12 +2096,12 @@ CardFrame {
                     wrapMode: Text.Wrap
                     color: card.theme.muted
                 }
-                TextField {
+                FormField {
                     id: ownField
 
                     objectName: "thingOwn-" + own.modelData.id
                     Layout.fillWidth: true
-                    text: editor.value && editor.value[own.modelData.id] !== undefined && editor.value[own.modelData.id] !== null ? String(editor.value[own.modelData.id]) : ""
+                    given: [editor.value ? editor.value[own.modelData.id] : null]
                     Accessible.name: own.modelData.name
                     onEditingFinished: {
                         const was = editor.value && editor.value[own.modelData.id] !== undefined && editor.value[own.modelData.id] !== null ? String(editor.value[own.modelData.id]) : ""
@@ -2379,6 +2391,7 @@ CardFrame {
                     spacing: 4
 
                     Repeater {
+                        // Rows that stay: an address's parts come from its field's description, never from what is typed.
                         model: entries.rows
 
                         delegate: RowLayout {
@@ -2390,6 +2403,7 @@ CardFrame {
                             spacing: 6
 
                             Repeater {
+                                // Rows that stay: the names of the one or two parts of a line.
                                 model: partRow.modelData
 
                                 delegate: Loader {

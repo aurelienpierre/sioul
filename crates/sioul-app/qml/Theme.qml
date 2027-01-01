@@ -174,6 +174,16 @@ QtObject {
     readonly property int controlSide: 10
     readonly property int controlIcon: 16
 
+    // On a row of a card or a form, the one height drawn of what is typed in, chosen or
+    // pressed there (a field, a combo box, a number, a button): 32, or a line of its own
+    // font and its air where the text is larger. `line` is the height of a line in its font,
+    // `words` that of what it holds: several lines (WrapButton.qml) are as high as they are;
+    // one is a line, whatever font a sign in it was borrowed from. The styles of Sioul's
+    // controls ask this (qml/style/, PlainComboBox.qml); a page sets no height of its own.
+    function rowHeight(line, words): real {
+        return Math.max(32, Math.ceil(words > line * 1.5 ? words : line) + 2 * theme.controlPadding)
+    }
+
     // Gives a head's controls that one height and padding (ViewHead.qml calls it
     // for what a page puts in its slots; a line of its own, as the Agenda's, for
     // its children). A field (a TextField) loses a touch screen's room around

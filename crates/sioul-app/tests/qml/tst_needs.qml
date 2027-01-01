@@ -12,6 +12,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -42,6 +43,7 @@ Item {
         // What the gestures' settings asked, as `health::save_gesture` would take it.
         property var asked: []
         signal gesturesSaved
+        signal needsViewChanged
 
         function saveGesture(change) {
             words.asked = words.asked.concat([JSON.parse(change)])
@@ -91,6 +93,14 @@ Item {
             for (let i = 0; i < item.children.length; ++i)
                 past(item.children[i], out)
             return out
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            words.language = "en"
+            const section = createTemporaryObject(sectionComponent, root)
+            waitForRendering(section)
+            compare(FormWalk.typingLost(this, 10, () => [section], { between: () => words.needsViewChanged() }), [])
         }
 
         function test_within_a_small_phone_data() {

@@ -59,13 +59,17 @@ ColumnLayout {
         text: block.sioul.text("children-stand-ins")
         color: block.theme.text
     }
-    Repeater {
-        model: block.view.children.kinds
+    KeptRows {
+        id: kindRows
+
+        keyOf: kind => kind.id
+        list: block.view.children.kinds
 
         delegate: RowLayout {
             id: kind
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: kindRows.entry(kind.rowKey)
             readonly property var choices: [""].concat(block.view.children.yours.map(a => a.id))
 
             Layout.fillWidth: true

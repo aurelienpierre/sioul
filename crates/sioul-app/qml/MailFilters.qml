@@ -675,9 +675,9 @@ ColumnLayout {
                     color: filters.theme.muted
                 }
 
-                TextField {
+                FormField {
                     Layout.fillWidth: true
-                    text: filters.draft.name
+                    given: [filters.draft.name]
                     placeholderText: filters.sioul.text("filter-ui-name")
                     Accessible.name: placeholderText
                     onEditingFinished: {
@@ -709,8 +709,10 @@ ColumnLayout {
                         }
                     }
                 }
-                Repeater {
-                    model: filters.draft.conditions
+                KeptRows {
+                    id: conditionRows
+
+                    list: filters.draft.conditions
 
                     // A condition: what it reads and how it compares, × when there are
                     // others; under them, its value, as its kind asks. On a phone, one
@@ -718,7 +720,8 @@ ColumnLayout {
                     delegate: GridLayout {
                         id: condition
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: conditionRows.entry(condition.rowKey)
                         required property int index
                         readonly property var field: filters.fieldOf(condition.modelData.field)
                         readonly property var test: filters.testOf(condition.modelData.field, condition.modelData.test)
@@ -733,7 +736,7 @@ ColumnLayout {
                             one.value = value
                             if (until !== undefined)
                                 one.until = until
-                            filters.saveDraft(false)
+                            filters.saveDraft(true)
                         }
 
                         Layout.fillWidth: true
@@ -784,20 +787,22 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            TextField {
+                            FormField {
                                 visible: condition.kind === "text" || condition.kind === "size"
                                 width: condition.kind === "size" && !filters.narrow ? 160 : valueRow.width
-                                text: condition.modelData.value || ""
+                                given: [condition.modelData.value || ""]
                                 placeholderText: filters.sioul.text(condition.kind === "size" ? "filter-ui-size" : "filter-ui-value")
                                 Accessible.name: placeholderText
                                 onEditingFinished: condition.setValue(text.trim())
                             }
                             DateField {
+                                id: firstDay
+
                                 visible: condition.kind === "date" || condition.kind === "dates"
                                 theme: filters.theme
                                 sioul: filters.sioul
                                 locale: filters.locale
-                                date: condition.modelData.value || ""
+                                given: condition.modelData.value || ""
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
                                     if (date.length === 10)
@@ -806,7 +811,7 @@ ColumnLayout {
                             }
                             Label {
                                 visible: condition.kind === "dates" || condition.kind === "times"
-                                height: 36
+                                height: firstDay.height
                                 verticalAlignment: Text.AlignVCenter
                                 text: filters.sioul.text("filter-ui-and")
                                 color: filters.theme.muted
@@ -816,25 +821,25 @@ ColumnLayout {
                                 theme: filters.theme
                                 sioul: filters.sioul
                                 locale: filters.locale
-                                date: condition.modelData.until || ""
+                                given: condition.modelData.until || ""
                                 pickLabel: filters.sioul.text("event-pick-day")
                                 onEdited: {
                                     if (date.length === 10)
                                         condition.setValue(filters.draft.conditions[condition.index].value, date)
                                 }
                             }
-                            TextField {
+                            FormField {
                                 visible: condition.kind === "time" || condition.kind === "times"
                                 width: 80
-                                text: condition.modelData.value || ""
+                                given: [condition.modelData.value || ""]
                                 placeholderText: "18:00"
                                 Accessible.name: filters.sioul.text("filter-field-hour")
                                 onEditingFinished: condition.setValue(text.trim())
                             }
-                            TextField {
+                            FormField {
                                 visible: condition.kind === "times"
                                 width: 80
-                                text: condition.modelData.until || ""
+                                given: [condition.modelData.until || ""]
                                 placeholderText: "06:00"
                                 Accessible.name: filters.sioul.text("filter-field-hour")
                                 onEditingFinished: condition.setValue(filters.draft.conditions[condition.index].value, text.trim())
@@ -886,15 +891,18 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                     color: filters.theme.text
                 }
-                Repeater {
-                    model: filters.draft.actions
+                KeptRows {
+                    id: actionRows
+
+                    list: filters.draft.actions
 
                     // An action and what it names (a folder, a keyword), × when there are
                     // others; on a phone, what it names on a line of its own.
                     delegate: GridLayout {
                         id: action
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: actionRows.entry(action.rowKey)
                         required property int index
                         readonly property bool names: action.modelData.do === "move" || action.modelData.do === "keyword"
                         // ×, when there are others; without it, the line is the others' alone.
@@ -946,14 +954,14 @@ ColumnLayout {
                             Accessible.name: filters.sioul.text("filter-ui-folder")
                             onActivated: index => action.setName(choices[index])
                         }
-                        TextField {
+                        FormField {
                             visible: action.modelData.do === "keyword"
                             Layout.row: filters.narrow ? 1 : 0
                             Layout.column: filters.narrow ? 0 : 1
                             Layout.columnSpan: filters.narrow || !action.removable ? 2 : 1
                             Layout.fillWidth: true
                             Layout.minimumWidth: 120
-                            text: action.modelData.name || ""
+                            given: [action.modelData.name || ""]
                             placeholderText: filters.sioul.text("filter-ui-keyword")
                             Accessible.name: placeholderText
                             onEditingFinished: action.setName(text.trim())

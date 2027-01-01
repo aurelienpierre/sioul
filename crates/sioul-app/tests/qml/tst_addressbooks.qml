@@ -21,6 +21,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -43,7 +44,9 @@ Item {
 
         function text(key) { return key }
         function textArgs(key, args) { return key + ":" + args }
-        function addressBooksSetup() { return JSON.stringify(root.view) }
+        // How many times another device changed the books: each says it.
+        property int moved: 0
+        function addressBooksSetup() { return JSON.stringify(Object.assign({}, root.view, { books: root.view.books.map(b => Object.assign({ moved: mock.moved }, b)) })) }
         function readBookSharing(place) { mock.calls = mock.calls.concat([["sharing", place]]) }
         function shareBook(place, who, write) { mock.calls = mock.calls.concat([["share", place, who, write]]) }
         function unshareBook(place, who) { mock.calls = mock.calls.concat([["unshare", place, who]]) }
@@ -133,6 +136,21 @@ Item {
 
         function book(setup, index) {
             return root.named(setup, "addressBook")[index]
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const setup = make(412)
+            setup.toggle("cloud/contacts")
+            wait(30)
+            mock.bookShared("cloud/contacts", JSON.stringify({ line: "Only you.", sharer: "nextcloud", people: [], problem: "" }))
+            wait(30)
+            compare(FormWalk.typingLost(this, 2, () => [setup], {
+                between: () => {
+                    mock.moved += 1
+                    mock.contactsChanged()
+                }
+            }), [])
         }
 
         // Each line: where, how many, whose, written or read only; nothing past the edge on a phone.

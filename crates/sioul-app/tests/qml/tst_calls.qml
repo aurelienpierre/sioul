@@ -11,6 +11,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -109,6 +110,12 @@ Item {
             for (let i = 0; i < kids.length; ++i)
                 all(kids[i], test, found)
             return found
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            setup.reload()
+            compare(FormWalk.typingLost(this, 1, () => [setup]), [])
         }
 
         // The call history not read yet: said, with Android's question one press away; read, nothing said.

@@ -754,11 +754,11 @@ ColumnLayout {
             text: block.sioul.text("supplies-per-pack")
             color: block.theme.muted
         }
-        TextField {
+        FormField {
             objectName: "supplyPerPack"
             Layout.fillWidth: true
             inputMethodHints: Qt.ImhFormattedNumbersOnly
-            text: block.perPack
+            given: [block.perPack]
             placeholderText: block.theme.plain(block.shown ? block.shown.unit || "" : "")
             Accessible.name: block.sioul.text("supplies-per-pack")
             onEditingFinished: {
@@ -771,11 +771,11 @@ ColumnLayout {
             color: block.theme.muted
         }
         // Unsaid, read from the take's amount: what Sioul reckons with is its hint, put right here.
-        TextField {
+        FormField {
             objectName: "supplyPerTake"
             Layout.fillWidth: true
             inputMethodHints: Qt.ImhFormattedNumbersOnly
-            text: block.health ? String(block.shown.per_take || "") : ""
+            given: [block.health ? String(block.shown.per_take || "") : ""]
             placeholderText: block.theme.plain(block.health ? block.shown.per_take_reckoned || "" : "")
             Accessible.name: block.sioul.text("supplies-per-take")
             onEditingFinished: {
@@ -817,13 +817,17 @@ ColumnLayout {
             theme: block.theme
             text: block.sioul.text("supplies-card-items")
         }
-        Repeater {
-            model: block.shown ? (block.shown.items || []).concat(block.usedUpShown ? block.shown.used_up || [] : []) : []
+        KeptRows {
+            id: lotRows
+
+            keyOf: lot => lot.id
+            list: block.shown ? (block.shown.items || []).concat(block.usedUpShown ? block.shown.used_up || [] : []) : []
 
             delegate: ColumnLayout {
                 id: lot
 
-                required property var modelData
+                required property int rowKey
+                readonly property var modelData: lotRows.entry(lot.rowKey)
                 readonly property bool opened: block.itemsOpen[lot.modelData.id] === true
 
                 Layout.fillWidth: true
@@ -866,7 +870,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         theme: block.theme
                         sioul: block.sioul
-                        date: lot.modelData.came_in
+                        given: lot.modelData.came_in
                         pickLabel: block.sioul.text("supplies-item-in-label")
                         onEdited: block.itemChange(lot.modelData.id, "in", date)
                     }
@@ -879,7 +883,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         theme: block.theme
                         sioul: block.sioul
-                        date: lot.modelData.expiry
+                        given: lot.modelData.expiry
                         pickLabel: block.sioul.text("supplies-item-expiry")
                         onEdited: block.itemChange(lot.modelData.id, "expiry", date)
                     }
@@ -887,10 +891,10 @@ ColumnLayout {
                         text: block.sioul.text("supplies-item-batch-label")
                         color: block.theme.muted
                     }
-                    TextField {
+                    FormField {
                         objectName: "supplyLotBatch:" + lot.modelData.id
                         Layout.fillWidth: true
-                        text: lot.modelData.batch
+                        given: [lot.modelData.batch]
                         onEditingFinished: {
                             if (text !== lot.modelData.batch)
                                 block.itemChange(lot.modelData.id, "batch", text)
@@ -900,10 +904,10 @@ ColumnLayout {
                         text: block.sioul.text("supplies-item-order")
                         color: block.theme.muted
                     }
-                    TextField {
+                    FormField {
                         objectName: "supplyLotOrder:" + lot.modelData.id
                         Layout.fillWidth: true
-                        text: lot.modelData.order
+                        given: [lot.modelData.order]
                         placeholderText: block.sioul.text("supplies-item-order-hint")
                         onEditingFinished: {
                             if (text !== lot.modelData.order)

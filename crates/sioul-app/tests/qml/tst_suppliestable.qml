@@ -13,6 +13,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -95,6 +96,12 @@ Item {
             verify(table !== null)
             waitForRendering(table)
             return table
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const table = made()
+            compare(FormWalk.typingLost(this, 6, () => [table]), [])
         }
 
         // Counting: a number typed in « Compté », Enter, the count written alone; the caret goes
@@ -235,9 +242,9 @@ Item {
             table.groups = groups
             waitForRendering(table)
             const again = find(table, "inventoryCell-envelopes-counted")
-            verify(again !== below, "the row made anew")
+            verify(again === below, "the field typed in stays, and a phone's keyboard with it")
             compare(again.text, "40", "what was typed stays")
-            verify(again.activeFocus, "the caret comes back")
+            verify(again.activeFocus, "the caret is still there")
             compare(again.cursorPosition, 2, "where it was")
             compare(find(table, "inventoryCell-stamps-counted").text, "11", "a reload drops nothing sent before its answer (review 36 R36-4)")
             // Its own answer: written; what was sent is the row's now.

@@ -251,13 +251,17 @@ SafeDialog {
                 columnSpacing: 8
                 rowSpacing: 2
 
-                Repeater {
-                    model: sheet.shown.times ? (sheet.shown.times.cells || []) : []
+                KeptRows {
+                    id: cellRows
+
+                    keyOf: cell => cell.column
+                    list: sheet.shown.times ? (sheet.shown.times.cells || []) : []
 
                     delegate: RowLayout {
                         id: cell
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: cellRows.entry(cell.rowKey)
 
                         Layout.fillWidth: true
                         spacing: 6

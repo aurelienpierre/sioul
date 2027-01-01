@@ -167,13 +167,17 @@ SafeDialog {
                     Layout.fillWidth: true
                 }
             }
-            Repeater {
-                model: dialog.row !== null ? dialog.row.fields : []
+            KeptRows {
+                id: fieldRows
+
+                keyOf: field => field.id
+                list: dialog.row !== null ? dialog.row.fields : []
 
                 delegate: ColumnLayout {
                     id: field
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: fieldRows.entry(field.rowKey)
                     required property int index
                     // The choices ticked, by id; one no longer offered stays among them.
                     property var ticked: Array.isArray(field.modelData.value) ? field.modelData.value : []
@@ -259,7 +263,7 @@ SafeDialog {
                                 theme: dialog.theme
                                 sioul: dialog.sioul
                                 pickLabel: field.modelData.name
-                                date: field.modelData.value !== null ? String(field.modelData.value) : ""
+                                given: field.modelData.value !== null ? String(field.modelData.value) : ""
                                 onEdited: dialog.change(field.modelData.id, dayEdit.date)
                             }
                         }

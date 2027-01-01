@@ -185,11 +185,15 @@ ColumnLayout {
         Layout.topMargin: 6
         text: setup.screening.line ? setup.screening.line.said || "" : ""
     }
-    Repeater {
-        model: setup.screening.rows || []
+    KeptRows {
+        id: settingRows
+
+        keyOf: setting => setting.key
+        list: setup.screening.rows || []
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: settingRows.entry(rowKey)
 
             objectName: "screening-row-" + modelData.key
             Layout.fillWidth: true
@@ -204,13 +208,17 @@ ColumnLayout {
     // Once this phone has its own calls line, numbers not in your contacts and hidden numbers are
     // that line's rows (calls.rs's `line_rows`): set here moment by moment, the same setting as
     // its table under Calls.
-    Repeater {
-        model: setup.screening.line ? setup.screening.line.rows || [] : []
+    KeptRows {
+        id: lineRows
+
+        keyOf: line => line.row
+        list: setup.screening.line ? setup.screening.line.rows || [] : []
 
         delegate: ColumnLayout {
             id: lineRow
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: lineRows.entry(lineRow.rowKey)
 
             objectName: "screening-line-" + lineRow.modelData.row
             Layout.fillWidth: true
@@ -230,13 +238,17 @@ ColumnLayout {
                 columnSpacing: 12
                 rowSpacing: 4
 
-                Repeater {
-                    model: lineRow.modelData.cells || []
+                KeptRows {
+                    id: cellRows
+
+                    keyOf: cell => cell.when
+                    list: lineRow.modelData.cells || []
 
                     delegate: RowLayout {
                         id: moment
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: cellRows.entry(moment.rowKey)
 
                         Layout.fillWidth: true
                         spacing: 6

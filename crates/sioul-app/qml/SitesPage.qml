@@ -1239,13 +1239,17 @@ Item {
             rowSpacing: 8
             Component.onCompleted: page.knowDevices()
 
-            Repeater {
-                model: rowsGrid.lists
+            KeptRows {
+                id: deviceRows
+
+                keyOf: device => device[0]
+                list: rowsGrid.lists
 
                 delegate: RowLayout {
                     id: deviceRow
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: deviceRows.entry(deviceRow.rowKey)
                     readonly property string which: deviceRow.modelData[0]
                     readonly property string chosen: page.callDevices[deviceRow.which] || ""
                     readonly property var listed: deviceRow.modelData[1].map(d => d.description)

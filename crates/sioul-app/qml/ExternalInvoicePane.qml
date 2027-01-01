@@ -238,12 +238,12 @@ ScrollView {
             font.bold: true
             color: card.theme.text
         }
-        TextArea {
+        FormArea {
             id: note
 
             objectName: "externalNote"
             Layout.fillWidth: true
-            text: card.view ? card.view.note : ""
+            given: [card.view ? card.view.note : ""]
             wrapMode: TextEdit.Wrap
             placeholderText: card.sioul.text("invoices-external-note-hint")
             Accessible.name: card.sioul.text("invoices-external-note")

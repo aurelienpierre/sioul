@@ -30,6 +30,7 @@
 # 4. every message in every language, and French typography
 #    (tools/check-messages.py);
 # 5. the QML: words from outside drawn as plain text (tools/check-plain-text.py),
+#    no field taken away from who types in it (tools/check-kept-rows.py),
 #    qmllint (tools/lint-qml.sh, which reads the types of the newest build:
 #    `cargo build --release -p sioul-app` first, and runs the plain-text check
 #    again) and the QML tests (tools/qml-test.sh);
@@ -232,6 +233,10 @@ python3 tools/check-plain-text.py > "$out/plain-text.log" 2>&1
 status=$?
 echo "$(date +%H:%M:%S) $(tail -1 "$out/plain-text.log")"
 [[ $status -eq 0 ]] || { head -5 "$out/plain-text.log"; failed+=(plain-text); }
+python3 tools/check-kept-rows.py > "$out/kept-rows.log" 2>&1
+status=$?
+echo "$(date +%H:%M:%S) $(tail -1 "$out/kept-rows.log")"
+[[ $status -eq 0 ]] || { head -5 "$out/kept-rows.log"; failed+=(kept-rows); }
 bash tools/lint-qml.sh > "$out/lint-qml.log" 2>&1
 status=$?
 echo "$(date +%H:%M:%S) lint-qml exit $status, $(grep -c '^Warning' "$out/lint-qml.log") warnings"

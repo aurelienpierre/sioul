@@ -14,6 +14,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -206,6 +207,17 @@ Item {
         function pressed(name) {
             const buttons = one(overlay(), name)
             tap(buttons)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientSession"))
+            fields()
+            // The cursor set in the first field as the form opens.
+            wait(50)
+            compare(FormWalk.typingLost(this, 5, () => [overlay()]), [])
         }
 
         function test_today_and_tomorrow_first() {

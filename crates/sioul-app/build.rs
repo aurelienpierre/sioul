@@ -455,6 +455,12 @@ fn main() {
         // The accounts that need the person: the warm dots on the places' button and on Accounts.
         "qml/AccountTrouble.qml",
         "qml/KeysHint.qml",
+        // A form's rows and text entries, kept while one types in them.
+        "qml/KeptRows.qml",
+        "qml/RowKeeper.qml",
+        "qml/FormField.qml",
+        "qml/FormArea.qml",
+        "qml/WordsKept.qml",
         "qml/TitleBar.qml",
         "qml/WindowEdges.qml",
         // One tab component for every view switcher; a page's column; a heading and a frame; a list's place.

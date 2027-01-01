@@ -27,8 +27,8 @@ T.SpinBox {
     // Note: the width of the indicators are calculated into the padding
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             contentItem.implicitWidth + leftPadding + rightPadding)
-    implicitHeight: Math.max(implicitBackgroundHeight, implicitContentHeight + topPadding + bottomPadding,
-                             up.implicitIndicatorHeight, down.implicitIndicatorHeight) + topInset + bottomInset
+    // The one height of what stands on a row (Theme.qml's `rowHeight`).
+    implicitHeight: (control.sioulTheme && control.sioulTheme.rowHeight ? control.sioulTheme.rowHeight(line.height, 0) : Math.max(32, Math.ceil(line.height) + 8)) + topInset + bottomInset
 
     // At a field's height (StyleTextField.qml): 32 points drawn, 44 to the finger on a touch screen.
     readonly property bool touchScreen: control.sioulTheme !== undefined && control.sioulTheme.touch === true
@@ -37,6 +37,12 @@ T.SpinBox {
 
     leftPadding: padding + (control.mirrored ? (up.indicator ? up.indicator.width : 0) : (down.indicator ? down.indicator.width : 0))
     rightPadding: padding + (control.mirrored ? (down.indicator ? down.indicator.width : 0) : (up.indicator ? up.indicator.width : 0))
+
+    FontMetrics {
+        id: line
+
+        font: control.font
+    }
 
     validator: IntValidator {
         locale: control.locale.name

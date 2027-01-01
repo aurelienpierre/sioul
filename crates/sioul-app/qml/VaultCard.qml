@@ -235,11 +235,15 @@ Section {
     }
 
     // Its account, its server, open or locked with Unlock and Lock, the lock after a time.
-    Repeater {
-        model: card.rows
+    KeptRows {
+        id: settingRows
+
+        keyOf: setting => setting.key
+        list: card.rows
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: settingRows.entry(rowKey)
 
             Layout.fillWidth: true
             Layout.topMargin: 4

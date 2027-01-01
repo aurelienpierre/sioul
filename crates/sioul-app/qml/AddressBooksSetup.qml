@@ -164,13 +164,17 @@ ColumnLayout {
         color: setup.theme.warm
     }
 
-    Repeater {
-        model: setup.view.books || []
+    KeptRows {
+        id: bookRows
+
+        keyOf: book => book.place
+        list: setup.view.books || []
 
         delegate: ColumnLayout {
             id: line
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: bookRows.entry(line.rowKey)
             readonly property bool open: setup.opened[line.modelData.place] === true
             readonly property var shared: setup.sharing[line.modelData.place] || null
             // What may be done with it: merged into another, exported (a computer's), removed or left.

@@ -199,13 +199,17 @@ ColumnLayout {
     }
 
     // Each bank account.
-    Repeater {
-        model: section.shown.accounts
+    KeptRows {
+        id: accountRows
+
+        keyOf: account => account.id
+        list: section.shown.accounts
 
         delegate: Panel {
             id: card
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: accountRows.entry(card.rowKey)
             readonly property string placeKey: "bank:" + card.modelData.id
             readonly property bool open: section.unfolded[card.modelData.id] === true
 
@@ -368,14 +372,18 @@ ColumnLayout {
                     text: (card.open ? "▾  " : "▸  ") + section.sioul.textArgs("bank-movements", JSON.stringify({ count: card.modelData.movements.length }))
                     onClicked: section.toggle(card.modelData.id)
                 }
-                Repeater {
-                    model: card.open ? card.modelData.movements : []
+                KeptRows {
+                    id: movementRows
+
+                    keyOf: movement => movement.id
+                    list: card.open ? card.modelData.movements : []
 
                     // Where it goes, beside it, or below it when the screen is narrow (a phone).
                     delegate: GridLayout {
                         id: row
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: movementRows.entry(row.rowKey)
                         readonly property var choices: [{ id: "", title: section.sioul.text("bank-movement-auto") }].concat(section.shown.budgets.map(b => ({ id: "budget:" + b.id, title: b.title }))).concat([{ id: "none", title: section.sioul.text("bank-place-none") }])
 
                         Layout.fillWidth: true

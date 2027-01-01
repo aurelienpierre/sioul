@@ -683,7 +683,6 @@ Item {
                     theme: editor.theme
                     sioul: editor.sioul
                     width: 170
-                    height: 40
                     date: editor.view ? editor.view.period_from : ""
                     onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date < serviceFrom.date ? serviceFrom.date : serviceTo.date })
                 }
@@ -699,7 +698,6 @@ Item {
                     theme: editor.theme
                     sioul: editor.sioul
                     width: 170
-                    height: 40
                     date: editor.view ? editor.view.period_to : ""
                     onEdited: editor.send({ period_from: serviceFrom.date, period_to: serviceTo.date })
                 }
@@ -940,6 +938,8 @@ Item {
                             }
                             // Elsewhere has no rates of its own: the rate typed, in percent.
                             TextField {
+                                id: rateTyped
+
                                 objectName: "invoiceLineRateTyped"
                                 visible: lineItem.line.category === "S" && lineItem.rates.length === 0
                                 width: 80
@@ -953,7 +953,7 @@ Item {
                             Label {
                                 objectName: "invoiceLineRateRead"
                                 visible: lineItem.line.category === "S" && lineItem.rates.length === 0 && lineItem.rateRead.words !== ""
-                                height: 40
+                                height: rateTyped.height
                                 verticalAlignment: Text.AlignVCenter
                                 text: lineItem.rateRead.words
                                 textFormat: Text.PlainText

@@ -114,15 +114,18 @@ SafeDialog {
             width: formScroll.availableWidth
             spacing: 10
 
-            Repeater {
+            KeptRows {
                 id: repeater
 
-                model: form.asked ? form.asked.fields : []
+                // One extension's field never stands for another's: what is typed in it is a secret.
+                keyOf: field => form.asked.id + " " + field.kind
+                list: form.asked ? form.asked.fields : []
 
                 delegate: ColumnLayout {
                     id: field
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: repeater.entry(field.rowKey)
 
                     // The field's text as it is now (`sendIn`); what its last change said, before it loads.
                     function value() {

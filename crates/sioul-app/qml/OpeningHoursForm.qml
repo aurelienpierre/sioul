@@ -37,8 +37,8 @@ SafeDialog {
     property var phoneReading: ({ written: "", lines: [], days: [], rest: [] })
     // What the card holds that Sioul cannot count, kept where it is while its hours do not change.
     property string cardRest: ""
-    // The days closed, a row each: {from, to}, dates as 2026-12-24, "" while not typed. A row
-    // typed in changes its own entry, the list as it is; a row added or taken off makes it anew.
+    // The days closed, a row each: {from, to}, dates as 2026-12-24, "" while not typed. The
+    // list is given again whole at each change, each row staying (KeptRows.qml).
     property var closed: []
     // Month and day names in Sioul's language, for the dates' months.
     readonly property var dateLocale: Qt.locale(form.sioul.text("qt-locale"))
@@ -194,6 +194,11 @@ SafeDialog {
             }
         }
         return out
+    }
+
+    // One of the days closed changed, the list given again whole.
+    function changeClosed(index, change) {
+        form.closed = form.closed.map((c, i) => i === index ? Object.assign({}, c, change) : c)
     }
 
     // The days closed as they are saved: a row with no first day is none; no last day, the first
@@ -420,37 +425,42 @@ SafeDialog {
                 theme: form.theme
                 title: form.sioul.text("hours-form-away")
 
-                Repeater {
-                    model: form.closed
+                KeptRows {
+                    id: closureRows
+
+                    list: form.closed
 
                     // One closure: its first and last day, wrapped on a narrow screen, and the press that takes it off.
                     delegate: Flow {
                         id: closure
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: closureRows.entry(closure.rowKey)
                         required property int index
 
                         Layout.fillWidth: true
                         spacing: 6
 
                         Label {
-                            height: 36
+                            height: firstDay.height
                             verticalAlignment: Text.AlignVCenter
                             text: form.sioul.text("hours-form-away-from")
                             textFormat: Text.PlainText
                             color: form.theme.muted
                         }
                         DateField {
+                            id: firstDay
+
                             objectName: "openingHoursFormClosedFrom" + closure.index
                             theme: form.theme
                             sioul: form.sioul
                             locale: form.dateLocale
-                            date: closure.modelData.from
+                            given: closure.modelData.from
                             pickLabel: form.sioul.text("hours-form-away-first")
-                            onEdited: form.closed[closure.index].from = date
+                            onEdited: form.changeClosed(closure.index, { from: date })
                         }
                         Label {
-                            height: 36
+                            height: firstDay.height
                             verticalAlignment: Text.AlignVCenter
                             text: form.sioul.text("hours-form-away-to")
                             textFormat: Text.PlainText
@@ -461,9 +471,9 @@ SafeDialog {
                             theme: form.theme
                             sioul: form.sioul
                             locale: form.dateLocale
-                            date: closure.modelData.to
+                            given: closure.modelData.to
                             pickLabel: form.sioul.text("hours-form-away-last")
-                            onEdited: form.closed[closure.index].to = date
+                            onEdited: form.changeClosed(closure.index, { to: date })
                         }
                         ToolButton {
                             objectName: "openingHoursFormClosedRemove" + closure.index

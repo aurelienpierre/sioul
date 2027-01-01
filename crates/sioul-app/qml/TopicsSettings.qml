@@ -101,13 +101,17 @@ ColumnLayout {
         color: page.theme.muted
     }
 
-    Repeater {
-        model: page.topics
+    KeptRows {
+        id: topicRows
+
+        keyOf: topic => topic.id
+        list: page.topics
 
         delegate: ColumnLayout {
             id: topic
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: topicRows.entry(topic.rowKey)
 
             objectName: "topicRow:" + topic.modelData.id
             Layout.fillWidth: true
@@ -323,13 +327,17 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: page.theme.muted
     }
-    Repeater {
-        model: page.groups !== null && page.groups.state === "done" ? page.groups.groups : []
+    KeptRows {
+        id: groupRows
+
+        list: page.groups !== null && page.groups.state === "done" ? page.groups.groups : []
+        keyOf: offered => JSON.stringify(offered.names)
 
         delegate: ColumnLayout {
             id: group
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: groupRows.entry(group.rowKey)
             required property int index
 
             objectName: "topicGroup:" + group.index
@@ -429,13 +437,17 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: page.theme.muted
     }
-    Repeater {
-        model: page.groups !== null && page.groups.state === "done" ? page.groups.senders || [] : []
+    KeptRows {
+        id: senderRows
+
+        list: page.groups !== null && page.groups.state === "done" ? page.groups.senders || [] : []
+        keyOf: offered => JSON.stringify(offered.names)
 
         delegate: ColumnLayout {
             id: offered
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: senderRows.entry(offered.rowKey)
             required property int index
 
             objectName: "topicSender:" + offered.index

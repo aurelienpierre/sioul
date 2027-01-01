@@ -476,13 +476,16 @@ ColumnLayout {
         }
     }
 
-    Repeater {
-        model: tab.ids
+    KeptRows {
+        id: deviceRows
+
+        list: tab.ids
 
         delegate: Rectangle {
             id: device
 
-            required property string modelData
+            required property int rowKey
+            readonly property string modelData: deviceRows.entry(device.rowKey)
             readonly property var row: tab.rows.find(r => r.id === device.modelData) || ({})
             readonly property string deviceId: device.row.id || ""
             readonly property bool renamed: (device.row.given || "") !== "" && device.row.given !== device.row.system

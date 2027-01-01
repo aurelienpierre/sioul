@@ -261,15 +261,17 @@ SafePopup {
             }
 
             // Each heading's rows in a frame of their own (Section.qml), as Settings shows them.
-            Repeater {
+            KeptRows {
                 id: shownGroups
 
-                model: panel.groups
+                keyOf: group => group.group
+                list: panel.groups
 
                 delegate: Section {
                     id: group
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: shownGroups.entry(group.rowKey)
                     required property int index
                     // A group with no heading of its own: each row's « ? » stands beside its name,
                     // not alone above the frame (as on the Settings page, ParametersPage.qml).
@@ -287,13 +289,15 @@ SafePopup {
                     headingOnly: group.modelData.rows.every(row => panel.theme.settingSilent(row))
                     body.spacing: 12
 
-                    Repeater {
+                    KeptRows {
                         id: rowsShown
 
-                        model: group.modelData.rows
+                        keyOf: setting => setting.key
+                        list: group.modelData.rows
 
                         delegate: SettingRow {
-                            required property var modelData
+                            required property int rowKey
+                            readonly property var modelData: rowsShown.entry(rowKey)
 
                             objectName: "setting:" + modelData.key
                             explained: group.heads

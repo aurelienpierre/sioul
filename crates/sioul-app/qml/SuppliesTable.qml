@@ -81,7 +81,7 @@ ColumnLayout {
         return out
     }
 
-    // Each cell by "row:field", to move the caret (↑ ↓, Enter).
+    // Each cell by "key:field" (its row's key, `keyOf`), to move the caret (↑ ↓, Enter).
     property var cells: ({})
     // A code no supply has, given to the last row as its EAN.
     property string freshEan: ""
@@ -91,8 +91,8 @@ ColumnLayout {
     property int tokens: 0
     // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
     // {field: text}, count: text, token, edited}. Kept here, never in the rows: each row written
-    // says the supplies changed, the page reads them again and the rows are made anew, and what
-    // was typed in the next one stays (review 34 R34-5). A row sent keeps its order's `token`
+    // says the supplies changed, the page reads them again, and what was typed in the next one
+    // stays. A row sent keeps its order's `token`
     // and shows what it sent until its own answer (`thingWritten`): Enter on it does nothing
     // meanwhile, never a second supply (review 36 R36-3); refused, Enter sends it again (R34-9);
     // written, it is the row's own (typed again since, `edited`, it waits for Enter). A reload
@@ -101,7 +101,7 @@ ColumnLayout {
     // What each row written since the table is shown did, by its supply's id, the latest last:
     // {id: [done]} (`thingWritten`'s `done`). ↶ at its end puts the latest back.
     property var written: ({})
-    // The cell with the caret, {key, field, at}: given back to it when the rows are made anew,
+    // The cell with the caret, {key, field, at}: given back to it when the cells are made anew,
     // forgotten once the caret leaves the table.
     property var caret: ({})
 
@@ -274,7 +274,7 @@ ColumnLayout {
     }
 
     function cellAt(index, field) {
-        return table.cells[index + ":" + field] || null
+        return table.cells[table.keyOf(table.rows[index]) + ":" + field] || null
     }
 
     function focusCell(index, field) {
@@ -352,13 +352,17 @@ ColumnLayout {
         }
     }
 
-    Repeater {
-        model: table.rows
+    KeptRows {
+        id: supplyRows
+
+        keyOf: row => table.keyOf(row)
+        list: table.rows
 
         delegate: GridLayout {
             id: line
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: supplyRows.entry(line.rowKey)
             required property int index
             readonly property var row: line.modelData
             readonly property string key: table.keyOf(line.row)
@@ -416,13 +420,17 @@ ColumnLayout {
                 }
             }
 
-            Repeater {
-                model: table.shownColumns
+            KeptRows {
+                id: slots
+
+                list: table.shownColumns
+                keyOf: column => column.field
 
                 delegate: ColumnLayout {
                     id: slot
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: slots.entry(slot.rowKey)
                     readonly property string field: slot.modelData.field
 
                     Layout.fillWidth: true
@@ -451,8 +459,8 @@ ColumnLayout {
                         Accessible.name: slot.modelData.word + (line.row.name ? ", " + line.row.name : "")
                         Component.onCompleted: {
                             const cells = table.cells
-                            cells[line.index + ":" + slot.field] = cell
-                            // Made anew by a reload while the caret was here: it comes back, where it was.
+                            cells[line.key + ":" + slot.field] = cell
+                            // Made anew while the caret was here (other columns shown): it comes back, where it was.
                             if (table.caret.key === line.key && table.caret.field === slot.field && !cell.activeFocus) {
                                 const at = table.caret.at
                                 cell.forceActiveFocus()
@@ -471,8 +479,8 @@ ColumnLayout {
                         }
                         // Its page going whole (PageKeeper.qml), the table may be gone first.
                         Component.onDestruction: {
-                            if (table && table.cells && table.cells[line.index + ":" + slot.field] === cell)
-                                delete table.cells[line.index + ":" + slot.field]
+                            if (table && table.cells && table.cells[line.key + ":" + slot.field] === cell)
+                                delete table.cells[line.key + ":" + slot.field]
                         }
                         onTextEdited: {
                             if (table.begun[line.key] === undefined) {

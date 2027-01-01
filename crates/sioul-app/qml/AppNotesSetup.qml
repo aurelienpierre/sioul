@@ -387,13 +387,16 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: setup.theme.muted
     }
-    Repeater {
-        model: setup.listsPart ? setup.shown.apps : []
+    KeptRows {
+        id: appRows
+
+        list: setup.listsPart ? setup.shown.apps : []
 
         delegate: ColumnLayout {
             id: app
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: appRows.entry(app.rowKey)
 
             Layout.fillWidth: true
             Layout.bottomMargin: 6
@@ -442,13 +445,16 @@ ColumnLayout {
     }
     // Each conversation, its choice; Always through, a press to mark it Priority in Android,
     // without which the phone's own do-not-disturb (Sioul's modes) silences it.
-    Repeater {
-        model: setup.listsPart ? setup.shown.conversations : []
+    KeptRows {
+        id: conversationRows
+
+        list: setup.listsPart ? setup.shown.conversations : []
 
         delegate: ColumnLayout {
             id: talk
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: conversationRows.entry(talk.rowKey)
             readonly property bool always: talk.modelData.value === "always"
 
             Layout.fillWidth: true
@@ -488,11 +494,14 @@ ColumnLayout {
         theme: setup.theme
         text: setup.sioul.text("appnotes-sites")
     }
-    Repeater {
-        model: setup.listsPart ? setup.shown.sites : []
+    KeptRows {
+        id: siteRows
+
+        list: setup.listsPart ? setup.shown.sites : []
 
         delegate: SettingRow {
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: siteRows.entry(rowKey)
 
             Layout.fillWidth: true
             setting: modelData

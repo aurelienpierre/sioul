@@ -80,13 +80,17 @@ ColumnLayout {
         notes: [{ text: copies.sioul.text("agenda-copies-about") }]
     }
 
-    Repeater {
-        model: copies.view.copies || []
+    KeptRows {
+        id: copyRows
+
+        keyOf: copy => copy.file
+        list: copies.view.copies || []
 
         delegate: ColumnLayout {
             id: one
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: copyRows.entry(one.rowKey)
             readonly property var places: copies.placesFor(one.modelData)
 
             objectName: "removedCopy"

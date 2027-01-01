@@ -73,26 +73,29 @@ ColumnLayout {
         lines.edited(value)
     }
 
-    Repeater {
-        model: lines.value
+    KeptRows {
+        id: lineRows
+
+        list: lines.value
 
         delegate: RowLayout {
             id: row
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: lineRows.entry(row.rowKey)
             required property int index
             readonly property string said: lines.sioul.payText(JSON.stringify(row.modelData))
 
             Layout.fillWidth: true
             spacing: 6
 
-            TextField {
+            FormField {
                 id: line
 
                 objectName: "payLine:" + row.index
                 Layout.fillWidth: true
                 readOnly: !lines.editable
-                text: lines.theme.plain(row.said)
+                given: [lines.theme.plain(row.said)]
                 background: Rectangle {
                     color: line.activeFocus ? lines.theme.surface : "transparent"
                     radius: 4

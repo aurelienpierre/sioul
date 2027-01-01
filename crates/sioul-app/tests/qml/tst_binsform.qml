@@ -12,6 +12,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -73,6 +74,20 @@ Item {
             for (let i = 0; i < item.children.length; ++i)
                 out = out.concat(all(item.children[i], test))
             return out
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            mock.asked = []
+            mock.answer = ""
+            const form = createTemporaryObject(made, root)
+            form.show()
+            tryCompare(form, "opened", true)
+            find(form.contentItem, "binsAddStream").clicked()
+            form.change(1, "fortnight", true)
+            compare(FormWalk.typingLost(this, 4, () => [form.contentItem]), [])
+            compare(form.streams.length, 2)
+            form.close()
         }
 
         function test_the_days_by_hand_are_sent_whole() {

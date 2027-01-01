@@ -1375,12 +1375,12 @@ SafeDialog {
                             checked: asked.some
                             onClicked: attachDialog.pagesOf(asked.index, true, asked.pages)
                         }
-                        TextField {
+                        FormField {
                             objectName: "letterAttachPages"
                             visible: asked.pdf && asked.some
                             Layout.fillWidth: true
                             placeholderText: editor.sioul.text("letter-attach-pages-hint")
-                            text: asked.pages
+                            given: [asked.pages]
                             Accessible.name: editor.sioul.text("letter-attach-some-pages")
                             onEditingFinished: attachDialog.pagesOf(asked.index, true, text)
                         }

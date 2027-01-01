@@ -626,13 +626,17 @@ Item {
                 }
 
                 // Each heading's rows in a frame of their own.
-                Repeater {
-                    model: settingsPlace.rows
+                KeptRows {
+                    id: groupRows
+
+                    keyOf: group => group.group
+                    list: settingsPlace.rows
 
                     delegate: Section {
                         id: group
 
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: groupRows.entry(group.rowKey)
                         required property int index
                         readonly property string placeKey: "group:" + group.modelData.group
                         // A group with no heading of its own (Time zone): each row's « ? » stands
@@ -648,11 +652,15 @@ Item {
                         headingOnly: group.modelData.rows.every(row => page.theme.settingSilent(row))
                         body.spacing: 14
 
-                        Repeater {
-                            model: group.modelData.rows
+                        KeptRows {
+                            id: settingRows
+
+                            keyOf: setting => setting.key
+                            list: group.modelData.rows
 
                             delegate: SettingRow {
-                                required property var modelData
+                                required property int rowKey
+                                readonly property var modelData: settingRows.entry(rowKey)
                                 readonly property string placeKey: modelData.key
 
                                 objectName: "setting:" + modelData.key

@@ -14,6 +14,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml" as App
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -77,6 +78,13 @@ Item {
             takes.load([])
             spy.edits = 0
             wait(20)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            takes.load([{ time: "08:00", amount: "" }, { time: "12:45", amount: "2 tablets", meal: "1", when: "before", minutes: 30 }])
+            wait(20)
+            compare(FormWalk.typingLost(this, 6, () => [takes]), [])
         }
 
         // A take tied to a meal says how (before, with, after), which meal and, before and

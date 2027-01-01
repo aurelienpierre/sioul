@@ -154,13 +154,17 @@ ColumnLayout {
         color: section.theme.warm
     }
 
-    Repeater {
-        model: section.shown.letters
+    KeptRows {
+        id: letterRows
+
+        keyOf: letter => letter.id
+        list: section.shown.letters
 
         delegate: Panel {
             id: card
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: letterRows.entry(card.rowKey)
             // Known by it where the page keeps its place (ListPlace.qml).
             readonly property string placeKey: "waiting:" + card.modelData.id
             // Found by the page, to bring it into view (LettersPage.qml, `openLetter`).

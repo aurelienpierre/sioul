@@ -168,7 +168,6 @@ SafeDialog {
 
                 visible: dialog.payment === null
                 Layout.preferredWidth: 220
-                Layout.preferredHeight: 40
                 theme: dialog.theme
                 sioul: dialog.sioul
             }

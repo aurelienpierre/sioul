@@ -18,6 +18,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -220,6 +221,17 @@ Item {
 
         function shownIn(item, name) {
             return root.named(item, name).filter(c => c.visible)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const setup = make()
+            const held = card(setup, "cloud/swimming")
+            // Another device's change is read again after each key.
+            let n = 0
+            const again = () => setup.view = Object.assign({}, root.view, { agendas: root.view.agendas.map(a => Object.assign({}, a, { read: n })), read: ++n })
+            compare(FormWalk.typingLost(this, 2, () => [held], { between: again }), [])
+            closeCard(setup)
         }
 
         function test_every_property_at_a_glance_data() {

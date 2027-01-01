@@ -473,6 +473,13 @@ Item {
             Layout.fillHeight: true
             spacing: page.theme.gap
 
+            // A line stays while the day is read again: the words being changed in it with it.
+            RowKeeper {
+                id: lines
+
+                list: page.rows
+                keyOf: row => [row.type, row.date || "", row.key || "", row.at === undefined ? "" : row.at].join("|")
+            }
             ListView {
                 id: list
 
@@ -484,7 +491,7 @@ Item {
                 Layout.preferredWidth: page.sideBySide ? page.width * 0.45 : -1
                 clip: true
                 spacing: 0
-                model: page.rows
+                model: lines.model
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
                 // At the top with more written days before: seven more, the place kept.
@@ -499,7 +506,8 @@ Item {
                 delegate: Loader {
                     id: rowLoader
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: lines.entry(rowLoader.rowKey)
                     required property int index
 
                     width: ListView.view.width
@@ -690,10 +698,13 @@ Item {
                                 TextField {
                                     id: changeField
 
+                                    // Its words alone: the rest of the line read again leaves what is typed.
+                                    readonly property string words: lineItem.row.words || ""
+
                                     objectName: "dayChange"
                                     visible: lineItem.editing
                                     Layout.fillWidth: true
-                                    text: lineItem.row.words
+                                    text: changeField.words
                                     onVisibleChanged: {
                                         if (visible)
                                             changeField.forceActiveFocus()

@@ -24,6 +24,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -226,6 +227,27 @@ Item {
             mock.lookedUp = []
             mock.read = null
             shell.opened = []
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            mock.kept = { stamps: root.tablets() }
+            const block = made()
+            compare(FormWalk.typingLost(this, 3, () => [block]), [])
+            // Its boxes' own fields, as another device's change is read again after each key.
+            block.itemsOpen = { "box-a": true, "box-b": true }
+            let n = 0
+            const again = () => {
+                n += 1
+                mock.kept = { stamps: Object.assign({}, root.tablets(), { items: root.tablets().items.map(i => Object.assign({ moved: n }, i)) }) }
+                mock.suppliesChanged()
+            }
+            compare(FormWalk.typingLost(this, 5, () => [block], { between: again }), [])
+            for (const asked of ["received", "count"]) {
+                block.asking = asked
+                wait(0)
+                compare(FormWalk.typingLost(this, 4, () => [block]), [], asked)
+            }
         }
 
         // A medicine's supply: its stock in boxes and units, how many doses it holds and until

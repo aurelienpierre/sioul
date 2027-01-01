@@ -199,13 +199,18 @@ ColumnLayout {
         }
     }
 
-    Repeater {
-        model: card.blocks
+    KeptRows {
+        id: blockRows
+
+        // By its place in this project: a new block stays the one being filled once its rule is made.
+        keyOf: (block, index) => card.project + " " + card.budget + " " + index
+        list: card.blocks
 
         delegate: ColumnLayout {
             id: blockItem
 
-            required property var modelData
+            required property int rowKey
+            readonly property var modelData: blockRows.entry(blockItem.rowKey)
             required property int index
             // One of the last three lists filled: shown unfolded.
             readonly property bool moreFilled: card.lists.slice(2).some(l => ((blockItem.modelData.lists || {})[l.field] || []).length > 0)

@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The editor of a mail filter (MailFilters.qml), on a stand-in for Sioul that keeps the list it is
+// given: every field of its conditions and its actions typed in key by key, each kind of value
+// (words, a size, a day, two days, an hour, two hours, the days of the week), none losing the
+// keyboard as the filter is saved; the days ticked one after the other, each kept. Run by
+// tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+import "formwalk.js" as FormWalk
+
+Item {
+    id: root
+
+    width: 412
+    height: 1200
+
+    Theme {
+        id: testTheme
+
+        compact: true
+        touch: true
+    }
+
+    readonly property var days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    function condition(field, test, value, until) {
+        return { field: field, test: test, value: value, until: until || "" }
+    }
+
+    // Made up: no real address.
+    QtObject {
+        id: mock
+
+        property var filters: []
+
+        signal mailFiltersFound(string found)
+
+        function text(key) { return key === "qt-locale" ? "en_GB" : key }
+        function textWith(key, name, value) { return key + ":" + value }
+        function viewFlag(name) { return false }
+        function mailFilterSaid(draft) { return JSON.stringify({ said: "", problem: "", only: "" }) }
+        function setMailFilters(list, read) {
+            mock.filters = JSON.parse(list)
+            return ""
+        }
+        function mailFilters() {
+            const test = (id, value) => ({ id: id, label: id, value: value })
+            return JSON.stringify({
+                accounts: [{ id: "a", label: "you@example.org" }, { id: "b", label: "you@example.net" }],
+                folders: [{ name: "Lists", accounts: ["a", "b"] }, { name: "Bills", accounts: ["a"] }],
+                form: {
+                    fields: [{ id: "from", label: "From", tests: [test("contains", "text"), test("not", "text")] }, { id: "size", label: "Size", tests: [test("above", "size"), test("under", "size")] },
+                             { id: "date", label: "Date", tests: [test("after", "date"), test("between", "dates")] }, { id: "hour", label: "Hour", tests: [test("from", "time"), test("within", "times")] },
+                             { id: "weekday", label: "Day", tests: [test("is", "days"), test("any", "nothing")] }],
+                    actions: [{ id: "move", label: "Move" }, { id: "keyword", label: "Keyword" }],
+                    days: root.days.map(d => ({ id: d.toLowerCase(), label: d })), kinds: [{ id: "list", label: "A list" }], who: [{ id: "known", label: "Known" }]
+                },
+                filters: mock.filters
+            })
+        }
+    }
+
+    Component {
+        id: made
+
+        MailFilters {
+            width: 380
+            sioul: mock
+            theme: testTheme
+        }
+    }
+
+    TestCase {
+        name: "MailFilters"
+        when: windowShown
+
+        function opened(conditions) {
+            mock.filters = [{ name: "Lists", enabled: true, accounts: [], any: false, stop: false, said: "", problem: "", only: "", conditions: conditions, actions: [{ do: "keyword", name: "later" }, { do: "move", name: "Lists" }] }]
+            const filters = createTemporaryObject(made, root)
+            filters.open(0)
+            waitForRendering(filters)
+            return filters
+        }
+
+        function test_typing_keeps_every_field() {
+            const filters = opened([root.condition("from", "contains", "news"), root.condition("size", "above", "10"), root.condition("date", "after", "2096-10-01"),
+                                    root.condition("date", "between", "2096-10-01", "2096-10-02"), root.condition("hour", "from", "08:00"), root.condition("hour", "within", "08:00", "10:00")])
+            compare(FormWalk.typingLost(this, 20, () => [filters]), [])
+            compare(mock.filters[0].conditions.length, 6)
+            compare(mock.filters[0].name, "Listsabc", "saved as typed")
+        }
+
+        function test_days_ticked_one_after_the_other_are_all_kept() {
+            const filters = opened([root.condition("weekday", "is", "")])
+            const days = FormWalk.shown(filters, i => i.checkable === true && mockDay(i.text) >= 0)
+            compare(days.length, 7)
+            for (const at of [0, 2, 4]) {
+                days[at].forceActiveFocus()
+                mouseClick(days[at])
+                verify(days[at].checked && days[at].activeFocus, "ticked, the same day")
+            }
+            compare(days.map(d => d.checked), [true, false, true, false, true, false, false])
+            compare(mock.filters[0].conditions[0].value, "mon,wed,fri")
+        }
+        function mockDay(words) {
+            return root.days.indexOf(words)
+        }
+    }
+}

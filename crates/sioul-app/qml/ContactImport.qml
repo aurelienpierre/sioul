@@ -212,13 +212,16 @@ SafeDialog {
                 font.weight: Font.DemiBold
                 color: dialog.theme.text
             }
-            Repeater {
-                model: dialog.read.columns || []
+            KeptRows {
+                id: columnRows
+
+                list: dialog.read.columns || []
 
                 delegate: GridLayout {
                     id: column
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: columnRows.entry(column.rowKey)
                     required property int index
 
                     objectName: "importColumn"

@@ -26,9 +26,8 @@ T.TextField {
 
     implicitWidth: implicitBackgroundWidth + leftInset + rightInset
                    || Math.max(contentWidth, placeholder.implicitWidth) + leftPadding + rightPadding
-    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-                             contentHeight + topPadding + bottomPadding,
-                             placeholder.implicitHeight + topPadding + bottomPadding)
+    // The one height of what stands on a row (Theme.qml's `rowHeight`).
+    implicitHeight: (control.sioulTheme && control.sioulTheme.rowHeight ? control.sioulTheme.rowHeight(line.height, 0) : Math.max(32, Math.ceil(line.height) + 8)) + topInset + bottomInset
 
     // A field as tall as its words and a little air (16 December 2026: "the text
     // entries have quite a lot of internal padding and appear way too big"): 32 points drawn,
@@ -52,6 +51,12 @@ T.TextField {
     // pass 1, December 2026). A page's own `Accessible.name` replaces it.
     Accessible.name: control.placeholderText
     verticalAlignment: TextInput.AlignVCenter
+
+    FontMetrics {
+        id: line
+
+        font: control.font
+    }
 
     // Connected only where the menu exists: a request heard and left without a menu
     // would take the click from what is under the field (Qt 6.10).

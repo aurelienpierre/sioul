@@ -48,19 +48,22 @@ ColumnLayout {
         lines.edited(value)
     }
 
-    Repeater {
-        model: lines.value
+    KeptRows {
+        id: lineRows
 
-        delegate: TextField {
+        list: lines.value
+
+        delegate: FormField {
             id: line
 
-            required property string modelData
+            required property int rowKey
+            readonly property string modelData: lineRows.entry(line.rowKey)
             required property int index
 
             objectName: "needLine:" + line.index
             Layout.fillWidth: true
             readOnly: !lines.editable
-            text: lines.theme.plain(line.modelData)
+            given: [lines.theme.plain(line.modelData)]
             background: Rectangle {
                 color: line.activeFocus ? lines.theme.surface : "transparent"
                 radius: 4

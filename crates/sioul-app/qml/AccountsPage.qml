@@ -514,12 +514,19 @@ Item {
                 source: page.identities
                 key: "identity"
             }
+            // A card stays while the accounts are read again: what is typed in it with it.
+            RowKeeper {
+                id: cards
+
+                list: yoursPlace.rows
+                keyOf: card => card.identity
+            }
             ListView {
                 id: yoursScroll
 
                 clip: true
                 spacing: page.theme.gap
-                model: yoursPlace.rows
+                model: cards.model
                 // No card chosen: the list opens on its top, the header in view.
                 currentIndex: -1
                 // Cards made once are kept (made again at each pass, they cost a stutter).
@@ -603,11 +610,15 @@ Item {
                     }
                     // How often mail is fetched, beside how far back: what every address follows
                     // unless its card says its own (its one place, 24 November 2026: Mail ⚙ had it).
-                    Repeater {
-                        model: page.sharedRows.filter(r => r.key === "fetch_minutes")
+                    KeptRows {
+                        id: fetchSettings
+
+                        keyOf: setting => setting.key
+                        list: page.sharedRows.filter(r => r.key === "fetch_minutes")
 
                         delegate: SettingRow {
-                            required property var modelData
+                            required property int rowKey
+                            readonly property var modelData: fetchSettings.entry(rowKey)
 
                             objectName: "setting:fetch_minutes"
                             Layout.fillWidth: true
@@ -627,7 +638,8 @@ Item {
                 delegate: Panel {
                     id: card
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: cards.entry(card.rowKey)
                     readonly property var scout: page.scouted !== null && page.scouted.address === card.modelData.identity ? page.scouted : null
 
                     width: yoursScroll.width
@@ -676,10 +688,16 @@ Item {
                             }
                         }
 
-                        Repeater {
-                            model: card.modelData.services
+                        KeptRows {
+                            id: serviceRows
+
+                            list: card.modelData.services
+                            keyOf: service => service.id
 
                             delegate: ServiceBlock {
+                                required property int rowKey
+
+                                modelData: serviceRows.entry(rowKey)
                                 Layout.fillWidth: true
                             }
                         }
@@ -803,13 +821,15 @@ Item {
 
                     // What all addresses share, under them: the key for the AI that reads hostile mail,
                     // when one allows it (how often they are fetched is at the top, beside how far back).
-                    Repeater {
+                    KeptRows {
                         id: shared
 
-                        model: page.sharedRows.filter(r => r.key !== "fetch_minutes")
+                        keyOf: setting => setting.key
+                        list: page.sharedRows.filter(r => r.key !== "fetch_minutes")
 
                         delegate: SettingRow {
-                            required property var modelData
+                            required property int rowKey
+                            readonly property var modelData: shared.entry(rowKey)
 
                             Layout.fillWidth: true
                             Layout.topMargin: page.theme.gap
@@ -2446,11 +2466,15 @@ Item {
             sourceComponent: ColumnLayout {
                 spacing: 6
 
-                Repeater {
-                    model: service.settings
+                KeptRows {
+                    id: settingRows
+
+                    keyOf: setting => setting.key
+                    list: service.settings
 
                     delegate: SettingRow {
-                        required property var modelData
+                        required property int rowKey
+                        readonly property var modelData: settingRows.entry(rowKey)
 
                         Layout.fillWidth: true
                         setting: modelData

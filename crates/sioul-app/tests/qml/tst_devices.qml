@@ -26,6 +26,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 import "manualnotes.js" as ManualNotes
 
 Item {
@@ -296,6 +297,13 @@ Item {
             sharingSpy.clear()
             storeSpy.clear()
             wait(50)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            openDetails("phone")
+            named(card("phone"), "deviceRename").clicked()
+            compare(FormWalk.typingLost(this, 1, () => [tab]), [])
         }
 
         // This device first, then the others; four columns in a wide window,

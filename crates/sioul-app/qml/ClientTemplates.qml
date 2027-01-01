@@ -86,20 +86,20 @@ SafeDialog {
         Layout.fillWidth: true
         spacing: 4
 
-        TextField {
+        FormField {
             id: nameField
 
             objectName: "templateName"
             Layout.fillWidth: true
             enabled: !line.removed
-            text: line.name
+            given: [line.name]
             Accessible.name: line.name
             onEditingFinished: {
                 const typed = nameField.text.trim()
                 if (typed !== "" && typed !== line.name)
                     line.renamed(typed)
                 else
-                    nameField.text = line.name
+                    nameField.kept.show()
             }
         }
         Label {
@@ -203,13 +203,17 @@ SafeDialog {
                 theme: dialog.theme
                 text: dialog.sioul.text("clients-records")
             }
-            Repeater {
-                model: dialog.shown.kinds
+            KeptRows {
+                id: kindRows
+
+                keyOf: kind => kind.id
+                list: dialog.shown.kinds
 
                 delegate: ColumnLayout {
                     id: kind
 
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: kindRows.entry(kind.rowKey)
 
                     objectName: "templateKind"
                     Layout.fillWidth: true
@@ -241,13 +245,17 @@ SafeDialog {
                                 checked: kind.modelData.appointments === true
                                 onToggled: dialog.evolve("kind", "appointments", { id: kind.modelData.id, on: checked })
                             }
-                            Repeater {
-                                model: kind.modelData.fields
+                            KeptRows {
+                                id: fieldRows
+
+                                keyOf: field => field.id
+                                list: kind.modelData.fields
 
                                 delegate: ColumnLayout {
                                     id: field
 
-                                    required property var modelData
+                                    required property int rowKey
+                                    readonly property var modelData: fieldRows.entry(field.rowKey)
 
                                     Layout.fillWidth: true
                                     spacing: 2
@@ -296,11 +304,15 @@ SafeDialog {
                 theme: dialog.theme
                 text: dialog.sioul.text("clients-folders")
             }
-            Repeater {
-                model: dialog.shown.folders
+            KeptRows {
+                id: folderRows
+
+                list: dialog.shown.folders
+                keyOf: folder => folder.id
 
                 delegate: NameLine {
-                    required property var modelData
+                    required property int rowKey
+                    readonly property var modelData: folderRows.entry(rowKey)
 
                     objectName: "templateFolder"
                     name: modelData.name

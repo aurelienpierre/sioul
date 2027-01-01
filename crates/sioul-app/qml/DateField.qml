@@ -25,6 +25,10 @@ Item {
     property var locale: Qt.locale()
     // "2026-10-05"; "--10-05" while `yearless`.
     property string date: ""
+    // The date its form holds, where the form keeps what is typed and the field stays (a row
+    // of KeptRows.qml): followed each time it changes. A binding on `date` ends at the first
+    // digit typed.
+    property string given: ""
     // A day and a month alone, the year left out ("--05-12", as a vCard's birthday may say it):
     // the mask holds no year, a day picked gives its day and month (card-unity step 13b).
     property bool yearless: false
@@ -114,6 +118,7 @@ Item {
     }
     onDateChanged: field.remask()
     onYearlessChanged: field.remask()
+    onGivenChanged: field.date = field.given
 
     // The form closed or the field hidden, the month goes with it.
     onVisibleChanged: {
@@ -183,6 +188,8 @@ Item {
         }
         ToolButton {
             objectName: "dateButton"
+            // No higher than the field, which then stands level with the others of its row.
+            Layout.preferredHeight: text.implicitHeight
             focusPolicy: Qt.NoFocus
             activeFocusOnTab: false
             icon.name: "view-calendar"

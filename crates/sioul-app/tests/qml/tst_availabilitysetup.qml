@@ -15,6 +15,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "formwalk.js" as FormWalk
 
 Item {
     id: root
@@ -135,6 +136,20 @@ Item {
 
         function calls(kind) {
             return mock.calls.filter(c => c[0] === kind)
+        }
+
+        // Typed in key by key, no field loses the keyboard, its words or its caret (formwalk.js).
+        function test_typing_keeps_every_field() {
+            const setup = make()
+            mouseClick(root.named(setup, "availabilityShareWith")[0])
+            wait(30)
+            // Another device's change is read again after each key.
+            let n = 0
+            const again = () => {
+                mock.shown = Object.assign({}, root.view, { read: ++n })
+                mock.agendasChanged()
+            }
+            compare(FormWalk.typingLost(this, 1, () => [setup], { between: again }), [])
         }
 
         // A card: its name, its agendas with their words, each share's line,
@@ -320,9 +335,10 @@ Item {
             compare(box.currentText, "availability-ahead-60", "the card's horizon")
             box.activated(box.currentIndex)
             compare(calls("save").length, 0, "the same: nothing saved")
-            box.currentIndex = box.count - 1
-            box.activated(box.count - 1)
-            compare(calls("save")[0][1], { id: "a1", horizon: 365 })
+            // As a person chooses with the arrows: each step says itself, and leaves what the box is bound to.
+            while (box.currentIndex < box.count - 1)
+                box.incrementCurrentIndex()
+            compare(calls("save").pop()[1], { id: "a1", horizon: 365 })
             // A horizon of before, none of those offered: offered too, in its place.
             mock.shown = Object.assign({}, root.view, { horizons: [14, 30, 60, 90, 180, 365], items: [Object.assign({}, root.view.items[0], { horizon: 120 })] })
             setup.read()

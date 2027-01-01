@@ -79,16 +79,26 @@ T.Button {
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-                             implicitContentHeight + topPadding + bottomPadding)
+    // The one height of what stands on a row (Theme.qml's `rowHeight`); words that wrap are as high as
+    // they are, and a page's own wider padding (PauseCover.qml) adds its air.
+    implicitHeight: (control.sioulTheme && control.sioulTheme.rowHeight ? control.sioulTheme.rowHeight(line.height, control.implicitContentHeight) : Math.max(32, Math.ceil(control.implicitContentHeight) + 8)) + Math.max(0, 2 * control.verticalPadding - 8) + topInset + bottomInset
 
     // `Theme.touch`, as StyleTextField.qml reads it.
     readonly property bool touchScreen: control.sioulTheme !== undefined && control.sioulTheme.touch === true
     topInset: control.touchScreen ? 6 : 0
     bottomInset: control.touchScreen ? 6 : 0
     padding: 4
+    // Inside the drawing, as a field's: the room around it is the finger's.
+    topPadding: control.topInset + control.verticalPadding
+    bottomPadding: control.bottomInset + control.verticalPadding
     horizontalPadding: padding + 4
     spacing: 6
+
+    FontMetrics {
+        id: line
+
+        font: control.font
+    }
 
     icon.width: control.hasWords ? 16 : 24
     icon.height: control.hasWords ? 16 : 24
