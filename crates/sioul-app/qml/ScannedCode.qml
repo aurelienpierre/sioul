@@ -51,8 +51,8 @@ QtObject {
         const known = codes.last(typing, false, owned)
         if (known !== "" || typing === null || typing.run.length < 8)
             return known
-        const short = typing.run.slice(-8)
-        return codes.checks(short) && (owned(short) || codes.scanned(typing, 8)) ? short : ""
+        const eight = typing.run.slice(-8)
+        return codes.checks(eight) && (owned(eight) || codes.scanned(typing, 8)) ? eight : ""
     }
     // What a Data Matrix or a GS1 barcode says, typed at the end of a field by a scanner: its
     // product's code first ("01"), then its lot or a date; {before, text}, null for none.
