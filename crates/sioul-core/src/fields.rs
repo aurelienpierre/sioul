@@ -225,6 +225,7 @@ const EVENT_FACTS: &[Fact] = &[
 
 /// The event's read fields (`agenda::EventRef`) under another name in the record.
 const EVENT_READ_AS: &[(&str, &str)] = &[
+    ("place_card", "place"),
     ("key", "file"),
     ("summary", "title"),
     ("related", "relations"),
