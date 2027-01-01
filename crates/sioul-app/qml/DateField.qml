@@ -44,6 +44,10 @@ Item {
     function settled(): bool {
         return !/[0-9]/.test(field.date) || field.isDay(field.date)
     }
+    // The keyboard brought to it, as by Tab.
+    function enter(): void {
+        text.forceActiveFocus(Qt.TabFocusReason)
+    }
     // A day that exists, written whole.
     function isDay(said): bool {
         const parts = /^([0-9]{4}|-)-([0-9]{2})-([0-9]{2})$/.exec(said)

@@ -103,10 +103,13 @@ Popup {
     // The start and end as the fields say them; null while one is half typed.
     function times() {
         const whole = allDay.checked
+        // Read from the text: an edit is said before the properties that follow it.
+        const starts = startTime.readClock(startTime.text)
+        const ends = endTime.readClock(endTime.text)
         const day = text => /^\d{4}-\d{2}-\d{2}$/.test(text)
-        if (!day(startDay.date) || !day(endDay.date) || (!whole && (startTime.clock === "" || endTime.clock === "")))
+        if (!day(startDay.date) || !day(endDay.date) || (!whole && (starts === "" || ends === "")))
             return null
-        return whole ? { start: startDay.date, end: endDay.date, all_day: true } : { start: startDay.date + "T" + startTime.clock, end: endDay.date + "T" + endTime.clock, all_day: false }
+        return whole ? { start: startDay.date, end: endDay.date, all_day: true } : { start: startDay.date + "T" + starts, end: endDay.date + "T" + ends, all_day: false }
     }
 
     // Its length in minutes as last read: the end follows the start.
@@ -119,21 +122,26 @@ Popup {
     function follow() {
         const now = editor.times()
         if (now !== null)
-            editor.length = editor.minutes(endDay.date, now.all_day ? "00:00" : endTime.clock) - editor.minutes(startDay.date, now.all_day ? "00:00" : startTime.clock)
+            editor.length = editor.minutes(endDay.date, now.all_day ? "00:00" : now.end.slice(11)) - editor.minutes(startDay.date, now.all_day ? "00:00" : now.start.slice(11))
     }
 
     function startMoved() {
         const now = editor.times()
         if (now === null)
             return
-        const end = new Date((editor.minutes(startDay.date, now.all_day ? "00:00" : startTime.clock) + Math.max(0, editor.length)) * 60000)
+        const end = new Date((editor.minutes(startDay.date, now.all_day ? "00:00" : now.start.slice(11)) + Math.max(0, editor.length)) * 60000)
         endDay.date = end.toISOString().slice(0, 10)
         if (!now.all_day)
             endTime.text = end.toISOString().slice(11, 16)
     }
 
-    // What was typed, asked once; a time that ends before it starts is not.
+    // What was typed, asked once; a time that ends before it starts is not, and an hour that does not
+    // read is refused in words.
     function commit() {
+        if (editor.writable && !allDay.checked) {
+            startTime.refuse()
+            endTime.refuse()
+        }
         const now = editor.writable && editor.askedOf === editor.whose ? editor.times() : null
         if (now === null || JSON.stringify(now) === editor.was || now.end < now.start || (!now.all_day && now.end === now.start))
             return

@@ -17,6 +17,13 @@
 // does, which every use gives ("99:99"); without a mask it would add to the
 // text, so a field without one is written by assignment.
 //
+// On a touch screen the field has no input mask, as DateField there and for the same reason: a phone's
+// keyboard takes back what it typed and writes it again, and a mask's places lost digits. The text
+// stays as typed until the field is left, which reads it whole. A form that acts on each digit reads
+// `whole()`, one that saves reads `said()`; an hour typed over comes emptied first, told only where the
+// field is left empty (`untold`). An hour on its way ("20:4") is no hour: refused in words (`refusal`),
+// never completed.
+//
 // Pointer: the clock button at the field's end opens the panel, as DateField's
 // calendar button opens its month. 24 hours, 12 minute steps, -1 and +1. Each
 // click applies at once, an hour with no minutes yet gives :00, a click outside
@@ -65,8 +72,19 @@ TextField {
 
         entry: field
     }
-    onTextEdited: kept.typed()
-    onEditingFinished: kept.ended()
+    // Emptied on a touch screen, its form not to act on it yet: a phone's keyboard takes the hour
+    // selected out before it writes the first digit over it. Said as an edit once the field is left empty.
+    property bool untold: false
+    onTextEdited: {
+        kept.typed()
+        field.untold = field.sheet && field.activeFocus && !/[0-9]/.test(field.text)
+    }
+    onEditingFinished: {
+        // With no mask, Qt says it whatever was typed: read whole before its form hears it.
+        if (field.sheet)
+            field.settle()
+        kept.ended()
+    }
 
     // What the text reads as, half typed or not ("14:30"); "" while it reads as no time.
     readonly property string clock: field.readClock(field.text)
@@ -95,7 +113,11 @@ TextField {
     // "14h30", "930" (three digits are H:MM), "14", "14:", "9:30". An input mask leaves
     // blanks and its colon in what was typed: "93:0" is 930 and "14:" is 14. One minute
     // digit after a separator of its own ("9:5") could mean :05 or :50 and reads as no time.
+    // On a touch screen, with no mask, what may be an hour on its way reads as no time either:
+    // "20", "20:", "20:4", and three digits that a fourth would make another hour ("143").
     function readClock(typed) {
+        if (field.sheet && !/^\s*(\d{1,2}[:hH.]\d\d|[3-9]\d\d|\d{4})\s*$/.test(String(typed)))
+            return ""
         const kept = String(typed).replace(/[\s_]/g, "")
         let parts = /^(\d{1,2})(?:[:hH.](\d\d)?)?$/.exec(kept)
         let hours = parts ? parseInt(parts[1], 10) : -1
@@ -109,6 +131,41 @@ TextField {
             minutes = parseInt(three ? parts[2] + parts[3] : parts[3], 10)
         }
         return hours > 23 || minutes > 59 ? "" : field.pad(hours) + ":" + field.pad(minutes)
+    }
+
+    // The hour typed in full, its four digits there; "" on the way ("1", "143"): what a form that acts
+    // on each digit reads. Functions: an edit is said before the properties that follow the text.
+    function whole(): string {
+        return /^\s*\d\d\D?\d\d\s*$/.test(field.text) ? field.readClock(field.text) : ""
+    }
+
+    // The hour as a form saves it: whole once it reads, else as typed, for the form to refuse.
+    function said(): string {
+        return field.sheet && field.readClock(field.text) !== "" ? field.readClock(field.text) : field.text
+    }
+
+    // Why what is typed is not taken, in words; "" when it reads, or holds no digit. A function, as `whole`.
+    // An end's midnight ("24:00") is its form's to take.
+    function refusal(): string {
+        if (field.end && /^\s*24\D?00\s*$/.test(field.text))
+            return ""
+        return field.readClock(field.text) !== "" || !/[0-9]/.test(field.text) || !field.sioul ? "" : field.sioul.textWith("health-take-unreadable", "time", field.text.trim())
+    }
+
+    // Said in the status line, for a form that has no place of its own for it.
+    function refuse(): void {
+        const why = field.refusal()
+        if (why !== "")
+            field.sioul.status = why
+    }
+
+    // Left with nothing that reads: the hour its form holds is shown again, never words it does not
+    // hold, and why is said. A form that holds none (`given`) says it itself.
+    function putBack(): void {
+        if (field.activeFocus || field.clock !== "" || !Array.isArray(field.given) || field.given.length === 0)
+            return
+        field.refuse()
+        kept.giveUp()
     }
 
     // An hour's cell: "14", or "2 PM" where the locale counts twelve.
@@ -281,7 +338,7 @@ TextField {
     Layout.minimumWidth: implicitWidth
     leftPadding: 8
     rightPadding: field.theme !== null ? clockButton.width + 2 : 8
-    inputMask: "99:99"
+    inputMask: field.sheet ? "" : "99:99"
     inputMethodHints: Qt.ImhPreferNumbers
     font.features: { "tnum": 1 }
     Accessible.role: Accessible.SpinBox
@@ -298,14 +355,37 @@ TextField {
             if (field.focusReason === Qt.TabFocusReason || field.focusReason === Qt.BacktabFocusReason || field.focusReason === Qt.OtherFocusReason)
                 field.selectAll()
             else if (field.focusReason === Qt.MouseFocusReason)
-                Qt.callLater(field.selectAll)
+                Qt.callLater(field.selectHeld)
+            field.entered = field.down
             return
         }
-        if (field.settle())
+        // On a touch screen Qt says `editingFinished` itself, which reads it (above).
+        if (field.settle() && !field.sheet)
             field.editingFinished()
+        if (field.untold) {
+            field.untold = false
+            field.textEdited()
+        }
         kept.ended()
+        Qt.callLater(field.putBack)
         if (!field.sheet)
             field.closePanel()
+    }
+
+    // A finger is on the field; `entered`: that same press gave it the keyboard. The tap that enters
+    // takes the whole hour, once it has placed the cursor; a later one places the cursor.
+    property bool down: false
+    property bool entered: false
+    function selectHeld(): void {
+        if (field.activeFocus && !(field.sheet && kept.typing))
+            field.selectAll()
+    }
+    onPressed: field.down = true
+    onReleased: {
+        field.down = false
+        if (field.sheet && field.entered)
+            Qt.callLater(field.selectHeld)
+        field.entered = false
     }
 
     // The form closed or the field hidden, the panel goes with it.

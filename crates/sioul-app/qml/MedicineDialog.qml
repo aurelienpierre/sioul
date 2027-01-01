@@ -115,8 +115,8 @@ SafeDialog {
         if (kind === "day")
             return takes.takes()
         if (kind === "days" && form.tie !== null)
-            return [{ time: dayTime.text, amount: "", meal: form.tie.meal, when: form.tie.when, minutes: form.tie.minutes }]
-        const time = kind === "days" ? dayTime.text : "00:00"
+            return [{ time: dayTime.said(), amount: "", meal: form.tie.meal, when: form.tie.when, minutes: form.tie.minutes }]
+        const time = kind === "days" ? dayTime.said() : "00:00"
         return form.meals !== null || form.tie !== null ? [{ time: time, amount: "", meal: "", when: "", minutes: 0 }] : []
     }
 
@@ -134,10 +134,10 @@ SafeDialog {
             takes: form.takesSaid(kind),
             days: everyDays.value,
             hours: everyHours.value,
-            time: dayTime.text,
+            time: dayTime.said(),
             // Its first time not typed: its start as it came, and Sioul sets the rhythm. Typed,
             // even the same: that time today.
-            from: kind !== "hours" ? from.date : form.start !== "" && !form.startTyped ? form.start : today + "T" + hourFrom.text,
+            from: kind !== "hours" ? from.date : form.start !== "" && !form.startTyped ? form.start : today + "T" + hourFrom.said(),
             typed: kind === "hours" && form.startTyped,
             until: until.date,
             prescription: link.currentIndex > 0 ? form.prescriptions[link.currentIndex - 1].id : "",

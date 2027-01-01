@@ -29,7 +29,7 @@ SafeDialog {
         title.text = reserve ? reserve.title : ""
         const point = Qt.locale(dialog.sioul.text("qt-locale")).decimalPoint
         balance.text = reserve ? String(reserve.balance).replace(".", point) : ""
-        asOf.text = reserve ? reserve.as_of : ""
+        asOf.date = reserve ? reserve.as_of : ""
         floor.text = reserve && reserve.floor > 0 ? String(reserve.floor).replace(".", point) : ""
         delay.value = reserve ? reserve.delay_days : 0
         dialog.open()
@@ -50,7 +50,11 @@ SafeDialog {
                 return
             }
         }
-        const edit = { title: title.text, balance: dialog.amount(balance.text), as_of: asOf.text.trim(), floor: dialog.amount(floor.text), delay_days: delay.value }
+        if (!asOf.settled()) {
+            dialog.problem = dialog.sioul.textWith("supplies-day-unreadable", "what", asOf.date.trim())
+            return
+        }
+        const edit = { title: title.text, balance: dialog.amount(balance.text), as_of: asOf.date, floor: dialog.amount(floor.text), delay_days: delay.value }
         const problem = dialog.sioul.saveReserve(dialog.reserveId, JSON.stringify(edit))
         if (problem !== "") {
             dialog.problem = problem
@@ -110,12 +114,27 @@ SafeDialog {
                 text: dialog.sioul.text("reserve-as-of")
                 color: dialog.theme.muted
             }
-            TextField {
-                id: asOf
-
+            Flow {
                 Layout.fillWidth: true
-                placeholderText: dialog.sioul.text("reserve-as-of-hint")
-                inputMethodHints: Qt.ImhDate
+                Layout.preferredWidth: 0
+                spacing: 8
+
+                DateField {
+                    id: asOf
+
+                    objectName: "reserveAsOf"
+                    theme: dialog.theme
+                    sioul: dialog.sioul
+                    locale: Qt.locale(dialog.sioul.text("qt-locale"))
+                    pickLabel: dialog.sioul.text("event-pick-day")
+                }
+                Label {
+                    height: asOf.height
+                    verticalAlignment: Text.AlignVCenter
+                    text: dialog.sioul.text("reserve-as-of-hint")
+                    textFormat: Text.PlainText
+                    color: dialog.theme.muted
+                }
             }
             Label {
                 text: dialog.sioul.text("reserve-floor")

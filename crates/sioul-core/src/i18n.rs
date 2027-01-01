@@ -802,6 +802,39 @@ mod tests {
     /// A list's DMARC failure says who answered for it (review of 01ca9df, 4):
     /// the domain that signed it for the list, or that sealed its way here.
     #[test]
+    fn what_counts_one_says_it_in_the_singular() {
+        for (id, count, other, en, fr, en_many, fr_many) in [
+            ("health-every-hours", "hours", 6, "every hour;", "toutes les heures\u{202f}", "every 6 hours;", "toutes les 6 heures"),
+            ("health-every-days", "days", 3, "every day at", "tous les jours à", "every 3 days at", "tous les 3 jours à"),
+            ("dose-next-after", "hours", 6, "comes 1 hour after", "vient 1 heure après", "comes 6 hours after", "vient 6 heures après"),
+            ("right-now-valid", "minutes", 5, "about 1 minute", "environ 1 minute", "about 5 minutes", "environ 5 minutes"),
+            ("task-estimate-minutes", "minutes", 5, "About 1 minute", "Environ 1 minute", "About 5 minutes", "Environ 5 minutes"),
+            ("focus-started", "minutes", 5, "for 1 minute.", "pendant 1 minute.", "for 5 minutes.", "pendant 5 minutes."),
+            ("focus-for", "minutes", 5, "1 minute", "1 minute", "5 minutes", "5 minutes"),
+            ("money-topup-ask", "days", 3, "about 1 day,", "environ 1 jour,", "about 3 days,", "environ 3 jours,"),
+            ("money-topup-late", "days", 3, "about 1 day,", "environ 1 jour,", "about 3 days,", "environ 3 jours,"),
+            ("ahead-cover-ask", "days", 3, "takes 1 day to", "faut 1 jour pour", "takes 3 days to", "faut 3 jours pour"),
+            ("contract-open-notice", "days", 3, "1 day's notice", "1 jour de préavis", "3 days' notice", "3 jours de préavis"),
+            ("availability-ahead-days", "days", 3, "1 day", "1 jour", "3 days", "3 jours"),
+            ("ui-history-set", "weeks", 3, "1 week back", "1 semaine.", "3 weeks back", "3 semaines."),
+            ("storage-old-files", "count", 3, "(1 file)", "(1 fichier)", "(3 files)", "(3 fichiers)"),
+            ("storage-taken-out", "count", 3, "1 file.", "1 fichier.", "3 files.", "3 fichiers."),
+        ] {
+            for (language, one, many) in [("en", en, en_many), ("fr", fr, fr_many)] {
+                for (n, words) in [(1, one), (other, many)] {
+                    let mut given = args();
+                    given.set(count, n);
+                    for name in ["next", "time", "from", "title", "reserve", "amount", "ask", "by", "payment", "date"] {
+                        given.set(name, "…");
+                    }
+                    let said = Translator::new(language).text(id, Some(&given));
+                    assert!(said.contains(words), "{language} {id} {n}: {said}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_list_s_reason_names_who_answered() {
         use crate::porch::Reason;
         use crate::trust::Proof;

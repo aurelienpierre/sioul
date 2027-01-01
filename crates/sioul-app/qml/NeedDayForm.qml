@@ -145,11 +145,10 @@ SafeDialog {
             from.forceActiveFocus()
     }
 
-    // "8:5" as typed, "08:05" as kept; "" when it reads as no time.
-    function clock(text) {
-        const parts = text.split(":")
-        const h = Number(parts[0]), m = Number(parts[1])
-        return parts.length === 2 && parts[0].trim() !== "" && h >= 0 && h < 24 && m >= 0 && m < 60 ? (h < 10 ? "0" + h : String(h)) + ":" + (m < 10 ? "0" + m : String(m)) : ""
+    // "8:05" as typed, "08:05" as kept; "" when it reads as no time, half typed ("20:4") too.
+    function clock(entry) {
+        const typed = entry.said().replace(/\s/g, "")
+        return /^\d{1,2}:\d\d$/.test(typed) ? entry.readClock(typed) : ""
     }
 
     function save() {
@@ -157,9 +156,9 @@ SafeDialog {
             date: form.mode === "add" ? form.day.date : form.ownDate,
             key: form.item ? form.item.key : "",
             action: form.mode,
-            from: form.clock(from.text),
-            to: form.clock(to.text),
-            bed: form.clock(bed.text),
+            from: form.clock(from),
+            to: form.clock(to),
+            bed: form.clock(bed),
             before: before.value,
             after: after.value,
             kind: form.kind,

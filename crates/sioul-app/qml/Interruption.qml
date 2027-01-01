@@ -46,6 +46,15 @@ SafeDialog {
             dialog.sioul.setStopped(line.text)
     }
 
+    // At the hour typed: one that does not read is refused, never « later » nor completed.
+    function moveAt() {
+        if (when.clock === "") {
+            dialog.problem = when.refusal() || dialog.sioul.text("dose-time-wrong")
+            return
+        }
+        dialog.move(0, when.clock)
+    }
+
     function move(minutes, time) {
         dialog.problem = dialog.sioul.moveNeed(dialog.key, minutes, time)
         if (dialog.problem !== "")
@@ -111,11 +120,11 @@ SafeDialog {
                         sioul: dialog.sioul
                         inputMethodHints: Qt.ImhTime
                         Accessible.name: dialog.sioul.text("need-move-to")
-                        onAccepted: dialog.move(0, when.text)
+                        onAccepted: dialog.moveAt()
                     }
                     Button {
                         text: dialog.sioul.text("need-move")
-                        onClicked: dialog.move(0, when.text)
+                        onClicked: dialog.moveAt()
                     }
                 }
             }

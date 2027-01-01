@@ -476,6 +476,25 @@ pub fn chosen_or(device: TimeZone) -> TimeZone {
     if chosen { zone } else { device }
 }
 
+/// An hour as a person's form gives it: "9:05", "09:05". None for what is none ("25:00", "0905", a
+/// colon alone) and for one still being typed: "20:" and "20:4" may become any of its minutes, and
+/// are never completed. What a file holds is read by its own reader, as it always was.
+pub fn hour_typed(text: &str) -> Option<jiff::civil::Time> {
+    let (hour, minute) = text.trim().split_once(':').map(|(h, m)| (h.trim(), m.trim()))?;
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    if !(1..=2).contains(&hour.len()) || minute.len() != 2 || !digits(hour) || !digits(minute) {
+        return None;
+    }
+    jiff::civil::Time::new(hour.parse().ok()?, minute.parse().ok()?, 0, 0).ok()
+}
+
+/// The hour of a form's "2026-10-05T20:4" when it does not read (`hour_typed`), as typed: jiff alone
+/// would take "T20" for eight in the evening. None for a day alone, and for one written with its seconds.
+pub fn hour_unread(at: &str) -> Option<&str> {
+    let (_, hour) = at.trim().split_once('T')?;
+    (hour.matches(':').count() < 2 && hour_typed(hour).is_none()).then(|| hour.trim())
+}
+
 /// Now, on the current zone's clock.
 pub fn now() -> Zoned {
     #[cfg(any(test, feature = "test-hooks"))]
@@ -581,6 +600,20 @@ pub fn matching(query: &str, most: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An hour half typed is never one of the hours it may become.
+    #[test]
+    fn an_hour_typed_reads_whole_or_not_at_all() {
+        for (text, is) in [("09:05", "09:05:00"), ("9:05", "09:05:00"), (" 13:45 ", "13:45:00"), ("00:00", "00:00:00"), ("9 :30", "09:30:00")] {
+            assert_eq!(hour_typed(text).map(|t| t.to_string()).as_deref(), Some(is), "{text}");
+        }
+        for text in ["20:4", "20:", "20", "2", "", ":", ":30", "24:00", "25:00", "12:60", "0905", "143", "+1:30", "9:5", "009:30", "noon"] {
+            assert_eq!(hour_typed(text), None, "{text}");
+        }
+        for (at, hour) in [("2026-10-05T20:4", Some("20:4")), ("2026-10-05T20", Some("20")), ("2026-10-05T", Some("")), ("2026-10-05T20:45", None), ("2026-10-05T20:45:00", None), ("2026-10-05", None)] {
+            assert_eq!(hour_unread(at), hour, "{at}");
+        }
+    }
 
     fn at(text: &str) -> Timestamp {
         text.parse().unwrap()

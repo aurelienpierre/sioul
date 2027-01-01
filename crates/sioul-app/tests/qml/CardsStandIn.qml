@@ -649,6 +649,10 @@ QtObject {
     }
     // Written apart (`taskwrites`): recorded as the saves were.
     // Today's turn told by the card's pills (TODO 15g): recorded.
+    function pinTask(uid, at, minutes) {
+        mock.calls.push({ what: "pinTask", uid: uid, at: at, minutes: minutes })
+        return ""
+    }
     function setTaskTurn(uid, what, value) {
         mock.calls.push({ what: "setTaskTurn", uid: uid, turn: what, value: value })
     }

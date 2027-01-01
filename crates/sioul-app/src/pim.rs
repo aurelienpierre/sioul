@@ -1519,6 +1519,10 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     }
     // "My vacations" chosen: named yours, your settings' owner id made first if need be.
     crate::series::mine_named(&mut edit.pauses)?;
+    // An hour that does not read, or half typed, is refused in words, never completed.
+    if let Some(hour) = [&edit.start, &edit.end].into_iter().filter(|_| !edit.all_day).find_map(|at| sioul_core::zone::hour_unread(at)) {
+        return Err(say("health-take-unreadable", &[("time", hour.to_string())]));
+    }
     // A series that would end before it starts is said, never written (F39).
     if agenda::ends_before_it_starts(&edit) {
         return Err(tr().text("event-until-before-start", None));

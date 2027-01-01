@@ -81,7 +81,7 @@ pub(crate) fn write_change(path: &Path, list: &[for_you::ForYou], asked: &Asked,
     if date < now.date() {
         return Err(tr().text("need-past", None));
     }
-    let clock = |text: &str| for_you::ForYou { from: text.into(), to: text.into(), ..for_you::ForYou::default() }.times().map(|(t, _)| t);
+    let clock = sioul_core::zone::hour_typed;
     let (value, line) = match asked.action.as_str() {
         "move" => {
             let (Some(from), Some(to)) = (clock(&asked.from), clock(&asked.to)) else { return Err(tr().text("for-you-times-wrong", None)) };

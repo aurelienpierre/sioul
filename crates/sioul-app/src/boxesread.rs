@@ -127,9 +127,8 @@ fn add(qt: &QtThread, path: &Path, asked: &serde_json::Value) -> Result<serde_js
     };
     let done = boxes::add(path, &readings, &of_health)?;
     for ((code, reading), id) in codes.iter().zip(&readings).zip(&done.boxes) {
-        // The sign that ends a lot or a count is lost in a field: either may have taken what follows.
         if code["typed"] == true && !id.is_empty() {
-            for field in [(!reading.batch.is_empty()).then_some("batch"), reading.count.is_some().then_some("quantity")].into_iter().flatten() {
+            for field in boxes::to_check_of_typed(code["text"].as_str().unwrap_or(""), reading) {
                 boxes::doubt(path, id, field)?;
             }
         }

@@ -1485,7 +1485,9 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
     let (back_kind, back_id) = (kind.to_string(), id.clone());
     // A writer with its own « Annuler » (`OWN_UNDO`) offered it already.
     let own_undo = OWN_UNDO.contains(&kind);
-    crate::mail::offer_back(qt, shared, tr().text("undo-done", None), move |qt, shared| {
+    // Its line said at once: nothing is folded, and no other line said, where this is the only change.
+    let line = say("thing-made", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
+    crate::mail::offer_back(qt, shared, line.clone(), move |qt, shared| {
         if own_undo {
             return String::new();
         }
@@ -1514,8 +1516,7 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
         .filter_map(|tie| crate::work::link_checked(qt, shared, &tie, &address).err())
         .filter(|p| !p.is_empty())
         .collect();
-    let kind_word = tr().text(&format!("chain-kind-{kind}"), None);
-    crate::mail::fold_backs(qt, shared, &mark, say("thing-made", &[("kind", kind_word), ("title", title)]));
+    crate::mail::fold_backs(qt, shared, &mark, line);
     Ok((id, problems.join(" ")))
 }
 

@@ -579,7 +579,7 @@ pub fn typed(entry: &Entry, field: &str, value: &str, zone: &TimeZone) -> Result
     if value.len() > 5 {
         return value.parse::<jiff::Timestamp>().map(|_| value.to_string()).map_err(|_| format!("{value}: a time as 23:10, or 2026-12-22T23:10:00+01:00"));
     }
-    let time = clock_of(value).ok_or_else(|| format!("{value}: a time as 23:10"))?;
+    let time = crate::zone::hour_typed(value).ok_or_else(|| format!("{value}: a time as 23:10"))?;
     let day: Date = entry.day.parse().map_err(|_| format!("{}: not a day", entry.day))?;
     let night = entry.kind == NIGHT;
     let placed_at = if field == "up" {
@@ -1029,7 +1029,9 @@ mod tests {
         assert!(change_in(&dir, &added.id, "quality", "good").is_err());
         assert_eq!(typed(&added, "up", "07:15", &zone()).unwrap(), "2026-12-21T07:15:00+01:00");
         assert_eq!(typed(&added, "down", "00:40", &zone()).unwrap(), "2026-12-21T00:40:00+01:00");
-        assert!(typed(&added, "up", "7h", &zone()).is_err());
+        for hour in ["7h", "20:4", "20:", "20"] {
+            assert!(typed(&added, "up", hour, &zone()).is_err(), "{hour}");
+        }
         delete_in(&dir, &added.id).unwrap();
         assert!(change_in(&dir, &added.id, "up", "2026-12-21T07:00:00+01:00").is_err(), "a deleted entry is not changed");
         assert!(add_in(&dir, day("2026-12-20"), "sleep", NIGHT, "2026-12-20T23:30:00+01:00", "").is_ok(), "one deleted may be added again");

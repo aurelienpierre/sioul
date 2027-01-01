@@ -101,14 +101,14 @@ SafeDialog {
     }
 
     function measureLength() {
-        dialog.keptLength = dialog.wallMinutes(endDay.date, endTime.text) - dialog.wallMinutes(startDay.date, startTime.text)
+        dialog.keptLength = dialog.wallMinutes(endDay.date, endTime.whole()) - dialog.wallMinutes(startDay.date, startTime.whole())
     }
 
     // The start moved by hand, by a day or a time: the end moves with it, and the event
     // lasts as long as it did. While the start is half typed, or the end comes before it,
     // no length is known: the end's day at least follows a later start.
     function startMoved() {
-        const start = dialog.wallMinutes(startDay.date, startTime.text)
+        const start = dialog.wallMinutes(startDay.date, startTime.whole())
         if (isNaN(start) || !(dialog.keptLength >= 0)) {
             if (endDay.date < startDay.date)
                 endDay.date = startDay.date
@@ -565,6 +565,12 @@ SafeDialog {
     }
 
     function save() {
+        // An hour that does not read, or half typed: refused here, before the guests are spoken of.
+        const unread = allDay.checked ? "" : startTime.refusal() || endTime.refusal()
+        if (unread !== "") {
+            dialog.problem = unread
+            return
+        }
         // An event of a calendar not offered (read only) stays where it is.
         const offered = dialog.calendars.length > 0 ? dialog.calendars[Math.max(0, calendar.currentIndex)].id : ""
         const where = dialog.key !== "" && dialog.calendars.findIndex(c => c.id === dialog.currentCalendar) < 0 ? dialog.currentCalendar : offered
@@ -603,8 +609,8 @@ SafeDialog {
             title: title.text,
             location: place.text,
             notes: notesText.written(notes, dialog.notesGiven),
-            start: allDay.checked ? startDay.date : startDay.date + "T" + startTime.text,
-            end: allDay.checked ? endDay.date : endDay.date + "T" + endTime.text,
+            start: allDay.checked ? startDay.date : startDay.date + "T" + startTime.said(),
+            end: allDay.checked ? endDay.date : endDay.date + "T" + endTime.said(),
             all_day: allDay.checked,
             clock: allDay.checked ? "" : dialog.clock,
             repeat: dialog.repeats[repeat.currentIndex],
@@ -889,7 +895,7 @@ SafeDialog {
                 objectName: "eventForYou"
                 visible: text !== ""
                 Layout.fillWidth: true
-                text: allDay.checked || dialog.forYou ? "" : dialog.sioul.forYouFalls(startDay.date + "T" + startTime.text, endDay.date + "T" + endTime.text, dialog.clock)
+                text: allDay.checked || dialog.forYou ? "" : dialog.sioul.forYouFalls(startDay.date + "T" + startTime.said(), endDay.date + "T" + endTime.said(), dialog.clock)
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: dialog.theme.muted
@@ -898,7 +904,7 @@ SafeDialog {
                 objectName: "eventClockLine"
                 visible: text !== ""
                 Layout.fillWidth: true
-                text: dialog.clock === "" || allDay.checked ? "" : dialog.sioul.clockLine(startDay.date + "T" + startTime.text, endDay.date + "T" + endTime.text, dialog.clock)
+                text: dialog.clock === "" || allDay.checked ? "" : dialog.sioul.clockLine(startDay.date + "T" + startTime.said(), endDay.date + "T" + endTime.said(), dialog.clock)
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: dialog.theme.muted

@@ -59,13 +59,6 @@ ColumnLayout {
         }
     }
 
-    // "08:30" as typed, or nothing when it is no time.
-    function clock(text) {
-        const parts = text.split(":")
-        const h = Number(parts[0]), m = Number(parts[1])
-        return parts.length === 2 && h >= 0 && h < 24 && m >= 0 && m < 60 ? (h < 10 ? "0" + h : String(h)) + ":" + (m < 10 ? "0" + m : String(m)) : ""
-    }
-
     Component.onCompleted: section.reload()
     spacing: 8
 
@@ -411,7 +404,7 @@ ColumnLayout {
             given: [timeField.value]
             Accessible.name: timeField.label
             onEditingFinished: {
-                const time = section.clock(text)
+                const time = /^\s*\d+\s*:\d\d$/.test(text) ? clock : ""
                 if (time !== "" && time !== timeField.value)
                     timeField.chosen(time)
             }

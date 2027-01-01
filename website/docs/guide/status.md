@@ -174,6 +174,11 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Encrypted mail (OpenPGP)**: a hardening of its library and of how an encrypted block is found in a message. Your keys, and the messages you already have, open as before. Tried with stand-ins only.
 - **The place of a meeting with guests**, when it is a contact you keep from your AI agents, is no longer given to them in your agenda, your day or a project's page ([AI agents](ai-agent.md)). Tried with stand-ins only.
 - **The inventory on a phone**: its fields line up from one supply to the next and stay in place, and a drag that starts on a field or on a column's name moves the table. Tried with stand-ins only.
+- **An hour typed on a phone** (a dose taken, a take, a night, a journey, a task, a setting) keeps the digits you type; one half typed (“20:4”) is never completed by guess: it is refused in words, and the hour kept before it stays. Tried with stand-ins only.
+- **On a touch screen, no tip stays** over a button: a long press still says its name, for a moment. A long message above the phone's status line is shown whole. Tried with stand-ins only.
+- **A supply or a client made from New** is said made, no longer “Undone.”. Tried with stand-ins only.
+- **A box's code typed by hand** waits for no confirmation, unless its lot may have run into what follows it; what is read from a picture is still confirmed. Tried with stand-ins only.
+- **A new routine** offers no other routine under its title: Enter makes the one you typed. Tried with stand-ins only.
 
 ## Systems {#systems}
 

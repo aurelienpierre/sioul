@@ -83,17 +83,54 @@ fn a_code_read_again_is_what_the_person_says() {
     assert_eq!(shown(), [row("B1", "1")]);
 }
 
-/// A Data Matrix typed by a hand scanner: its code, its date, and its lot to check.
+/// A Data Matrix typed in a field: its code, its date and its lot, which is to check only when it
+/// may have taken the fields after it.
 #[test]
-fn a_matrix_typed_is_a_box_with_its_lot_to_check() {
-    let dir = folder("matrix-typed");
+fn a_matrix_typed_is_checked_only_where_its_lot_may_run_on() {
+    let none: &[&str] = &[];
+    for (name, after, batch, count, asked) in [
+        ("plain", "1728103110K7A", "K7A", "", none),
+        ("lot-first", "10K7A", "K7A", "", none),
+        ("digits", "172810311000123", "00123", "", none),
+        ("serial", "1728103110K7A21X9", "K7A21X9", "", &["batch"]),
+        ("date", "10K7A17281031", "K7A17281031", "", &["batch"]),
+        ("count", "1728103110K7A3724", "K7A3724", "", &["batch"]),
+        ("counted", "172810313724", "", "24", none),
+        ("counted-on", "17281031372410123", "", "2410123", &["quantity"]),
+        ("parted", "1728103110K7A21<GS>21X9", "K7A21", "", none),
+    ] {
+        let text = format!("010{RICE}{after}");
+        let reading = barcodes::read(&text, "", "", "DataMatrix", false, day("2027-01-01"));
+        assert_eq!((reading.gtin.trim_start_matches('0'), reading.batch.as_str(), reading.count.map(|n| n.text()).unwrap_or_default().as_str()), (RICE, batch, count), "{name}");
+        assert_eq!(to_check_of_typed(&text, &reading), asked, "{name}");
+        let path = folder(&format!("matrix-typed-{name}")).join("boxes-read.toml");
+        let done = add(&path, &[reading.clone()], &[]).unwrap();
+        for field in to_check_of_typed(&text, &reading) {
+            doubt(&path, &done.boxes[0], field).unwrap();
+        }
+        doubt(&path, &done.boxes[0], "place").unwrap();
+        assert_eq!(read(&path).unwrap().remove(0).unchecked, asked, "{name}");
+    }
+    let human = format!("(01)0{RICE}(10)K7A21X9");
+    let reading = barcodes::read(&human, "", "", "DataMatrix", false, day("2027-01-01"));
+    assert_eq!((reading.batch.as_str(), to_check_of_typed(&human, &reading)), ("K7A21X9", vec![]));
+}
+
+/// A code typed leaves nothing to check; what is then read from a picture of its box still is, and
+/// the box is not written before.
+#[test]
+fn what_a_picture_says_is_checked_beside_a_code_typed() {
+    let dir = folder("typed-then-picture");
     let path = dir.join("boxes-read.toml");
-    let text = format!("010{RICE}1728103110K7A");
-    let done = add(&path, &[barcodes::read(&text, "", "", "DataMatrix", false, day("2027-01-01"))], &[]).unwrap();
-    doubt(&path, &done.boxes[0], "batch").unwrap();
-    doubt(&path, &done.boxes[0], "place").unwrap();
-    let one = read(&path).unwrap().remove(0);
-    assert_eq!((one.code.trim_start_matches('0'), one.batch.as_str(), one.expiry.as_str(), one.unchecked), (RICE, "K7A", "31/10/2028", vec!["batch".to_string()]));
+    let text = format!("010{RICE}10K7A");
+    let reading = barcodes::read(&text, "", "", "DataMatrix", false, day("2027-01-01"));
+    let id = add(&path, &[reading], &[]).unwrap().boxes.remove(0);
+    propose(&path, &id, &Printed { expiry: "10/2028".into(), ..Printed::default() }).unwrap();
+    typed(&path, &id, &[("name", "Rice"), ("quantity", "1")]);
+    assert_eq!(read(&path).unwrap()[0].unchecked, ["expiry"]);
+    assert_eq!(write(&path, &dir.join("notes"), "here", &id, 1, &[]).unwrap_err().word, "boxes-check-first");
+    checked(&path, &id).unwrap();
+    write(&path, &dir.join("notes"), "here", &id, 1, &[]).unwrap();
 }
 
 /// Months read from print and not said right are no other box's.

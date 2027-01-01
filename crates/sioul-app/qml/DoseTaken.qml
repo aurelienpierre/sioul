@@ -43,7 +43,7 @@ Dialog {
     }
 
     function taken() {
-        dialog.problem = dialog.sioul.doseTakenAt(dialog.key, when.text)
+        dialog.problem = dialog.sioul.doseTakenAt(dialog.key, when.said())
         if (dialog.problem !== "")
             return
         dialog.close()
@@ -84,11 +84,11 @@ Dialog {
                 text: dialog.sioul.text("dose-taken-when")
                 color: dialog.theme.muted
             }
-            TextField {
+            ClockField {
                 id: when
 
-                Layout.preferredWidth: 80
-                inputMask: "99:99"
+                theme: dialog.theme
+                sioul: dialog.sioul
                 inputMethodHints: Qt.ImhTime
                 Accessible.name: dialog.sioul.text("dose-taken-when")
                 // Enter on a dose marked already, its time unchanged: nothing rewritten, closed.

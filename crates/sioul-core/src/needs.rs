@@ -1776,7 +1776,7 @@ impl Needs {
             let day = if night && time.hour() < 12 { date.tomorrow().ok()? } else { date };
             at(day, time, &zone)
         };
-        let time = |text: &str, night: bool| time_of(text).and_then(|t| on_day(t, night)).ok_or(DayProblem::Times);
+        let time = |text: &str, night: bool| crate::zone::hour_typed(text).and_then(|t| on_day(t, night)).ok_or(DayProblem::Times);
         // That day's lengths only where they differ from the usual ones; an added one's all.
         let added = is_added(key);
         let usual = if added { None } else { self.lengths(date, key, &Days::default()) };
@@ -1807,9 +1807,9 @@ impl Needs {
             }
             "times" => {
                 let (Some(k), Some((_, before, after))) = (current, self.lengths(date, key, days)) else { return Ok(()) };
-                let (from, to) = (time_of(&edit.from).ok_or(DayProblem::Times)?, time_of(&edit.to).ok_or(DayProblem::Times)?);
+                let (from, to) = (crate::zone::hour_typed(&edit.from).ok_or(DayProblem::Times)?, crate::zone::hour_typed(&edit.to).ok_or(DayProblem::Times)?);
                 if night {
-                    let bed = time_of(&edit.bed).ok_or(DayProblem::Times)?;
+                    let bed = crate::zone::hour_typed(&edit.bed).ok_or(DayProblem::Times)?;
                     let (from_at, bed_at) = (on_day(from, true).ok_or(DayProblem::Times)?, on_day(bed, true).ok_or(DayProblem::Times)?);
                     let wind_down = u32::try_from((bed_at - from_at) / 60).map_err(|_| DayProblem::Times)?;
                     days.change(date, key, |b| {
@@ -1958,7 +1958,7 @@ impl Needs {
                 if days.get(date, key).is_some_and(|b| b.off) {
                     return Err(DayProblem::NightTakenOut);
                 }
-                let wake = time_of(&edit.to).ok_or(DayProblem::Times)?;
+                let wake = crate::zone::hour_typed(&edit.to).ok_or(DayProblem::Times)?;
                 let mut changed = days.clone();
                 changed.change(date, key, |b| b.wake = hh_mm(wake));
                 let woken = self.night_times(date, &zone, &changed).ok_or(DayProblem::Times)?;
@@ -2008,7 +2008,7 @@ impl Needs {
         let zone = now.time_zone().clone();
         let stamp = now.timestamp().as_second();
         let typed = !edit.from.trim().is_empty();
-        let text = if typed { hh_mm(time_of(&edit.from).ok_or(DayProblem::Times)?) } else { clock(stamp, &zone) };
+        let text = if typed { hh_mm(crate::zone::hour_typed(&edit.from).ok_or(DayProblem::Times)?) } else { clock(stamp, &zone) };
         if typed && now.date().yesterday().is_ok_and(|yesterday| date < yesterday) {
             return Err(DayProblem::Past);
         }
@@ -3501,7 +3501,9 @@ mod tests {
         assert!(!rung(&needs.wakings(&evening, &quiet, 1)).iter().any(|r| r.starts_with("Thu")));
         // Refused, nothing changed: a waking that does not read, or one already past.
         let before = days.clone();
-        assert_eq!(needs.change_day(&mut days, wednesday, &wake("25:00"), &evening, &[]), Err(DayProblem::Times));
+        for hour in ["25:00", "20:4", "20:", "6:3"] {
+            assert_eq!(needs.change_day(&mut days, wednesday, &wake(hour), &evening, &[]), Err(DayProblem::Times), "{hour}");
+        }
         let morning: Zoned = "2026-10-08T07:30[Europe/Paris]".parse().unwrap();
         assert_eq!(needs.change_day(&mut days, wednesday, &wake("07:00"), &morning, &[]), Err(DayProblem::Times));
         // An evening's time typed for a morning's: more than sixteen hours after bedtime, its quiet all day.

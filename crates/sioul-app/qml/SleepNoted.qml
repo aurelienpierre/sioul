@@ -370,10 +370,9 @@ SafePopup {
                     objectName: "sleepNotedDown"
                     theme: view.theme
                     sioul: view.sioul
-                    inputMask: "99:99"
                     given: [view.editing ? view.editing.down : ""]
                     whose: view.editing ? view.editing.id : ""
-                    onEditingFinished: if (view.editing && clock !== view.editing.down) view.act({ act: "change", id: view.editing.id, field: "down", value: clock })
+                    onEditingFinished: if (view.editing && clock !== "" && clock !== view.editing.down) view.act({ act: "change", id: view.editing.id, field: "down", value: clock })
                 }
                 Label {
                     text: view.sioul.text("sleep-field-up")
@@ -384,10 +383,9 @@ SafePopup {
                     theme: view.theme
                     sioul: view.sioul
                     end: true
-                    inputMask: "99:99"
                     given: [view.editing ? view.editing.up : ""]
                     whose: view.editing ? view.editing.id : ""
-                    onEditingFinished: if (view.editing && clock !== view.editing.up) view.act({ act: "change", id: view.editing.id, field: "up", value: clock })
+                    onEditingFinished: if (view.editing && clock !== "" && clock !== view.editing.up) view.act({ act: "change", id: view.editing.id, field: "up", value: clock })
                 }
             }
             RowLayout {

@@ -228,7 +228,15 @@ pub fn doubt(path: &Path, id: &str, field: &str) -> Result<(), Refused> {
     })
 }
 
-/// What was read from print for a box is right, as the person says it.
+/// The fields of a code typed by hand, or by a hand scanner, that are to be checked: its lot and
+/// its count when either may have taken what follows it (`barcodes::may_run_on`). Its product and
+/// its expiry have a check digit and a length of their own.
+pub fn to_check_of_typed(typed: &str, reading: &Reading) -> Vec<&'static str> {
+    let count = reading.count.map(|count| count.text()).unwrap_or_default();
+    [("batch", &reading.batch), ("quantity", &count)].into_iter().filter(|(_, value)| barcodes::may_run_on(typed, value)).map(|(field, _)| field).collect()
+}
+
+/// What is marked to check for a box is right, as the person says it.
 pub fn checked(path: &Path, id: &str) -> Result<(), Refused> {
     edit(path, |boxes| {
         if let Some(one) = boxes.iter_mut().find(|b| b.id == id) {

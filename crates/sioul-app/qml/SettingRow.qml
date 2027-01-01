@@ -1382,6 +1382,11 @@ ColumnLayout {
                     field.save(field.setting.key, week.sorted(all), field.value)
                 }
 
+                // What an hour's field says: "24:00" ends a day; "" when it does not read, never written.
+                function hourOf(entry): string {
+                    return entry.clock !== "" ? entry.clock : entry.end && /^\s*24\D?00\s*$/.test(entry.text) ? "24:00" : ""
+                }
+
                 // Another range, an hour after the day's last one ends.
                 function addRange(day) {
                     const ranges = week.rangesOf(day)
@@ -1446,7 +1451,11 @@ ColumnLayout {
                                         sioul: field.sioul
                                         given: [range.modelData.start]
                                         Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
-                                        onEditingFinished: if (from.text !== range.modelData.start) week.setRange(range.modelData.at, from.text, to.text)
+                                        onEditingFinished: {
+                                            const start = week.hourOf(from)
+                                            if (start !== "" && start !== range.modelData.start)
+                                                week.setRange(range.modelData.at, start, week.hourOf(to) || range.modelData.end)
+                                        }
                                     }
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -1462,7 +1471,11 @@ ColumnLayout {
                                         sioul: field.sioul
                                         given: [range.modelData.end]
                                         Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
-                                        onEditingFinished: if (to.text !== range.modelData.end) week.setRange(range.modelData.at, from.text, to.text)
+                                        onEditingFinished: {
+                                            const end = week.hourOf(to)
+                                            if (end !== "" && end !== range.modelData.end)
+                                                week.setRange(range.modelData.at, week.hourOf(from) || range.modelData.start, end)
+                                        }
                                     }
                                     RemoveButton {
                                         visible: weekday.ranges.length > 1

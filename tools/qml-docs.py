@@ -75,7 +75,7 @@ NAMED = {
     "CostTiles": "controls", "ThingActions": "controls", "TimeDrag": "controls", "Paths": "parts",
     "WrapButton": "controls", "WrapCheckBox": "controls", "WrapRadioButton": "controls", "WrapSwitch": "controls", "RecoveryCode": "settings", "PlainComboBox": "controls", "Tabs": "controls", "PageColumn": "controls", "ListPlace": "controls",
     "Section": "controls", "StyleButton": "controls", "StyleTextField": "controls", "StyleTextArea": "controls",
-    "StyleCheckBox": "controls", "StyleRadioButton": "controls", "StyleSpinBox": "controls", "StyleItemDelegate": "controls", "BareButton": "controls",
+    "StyleCheckBox": "controls", "StyleRadioButton": "controls", "StyleSpinBox": "controls", "StyleItemDelegate": "controls", "StyleToolTip": "controls", "BareButton": "controls",
 }
 
 # Qt's page for each root type the files are based on (Qt 6).

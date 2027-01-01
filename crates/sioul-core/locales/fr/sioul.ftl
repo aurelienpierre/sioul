@@ -132,7 +132,10 @@ trust-forged = falsifié
 right-now-title = Tout de suite
 right-now-item = { $Kind } de { $sender } ({ $trust })
 right-now-item-code = { $Kind } de { $sender } ({ $trust }) : { $code }
-right-now-valid = valable environ { $minutes } minutes
+right-now-valid = { $minutes ->
+    [one] valable environ { $minutes } minute
+   *[other] valable environ { $minutes } minutes
+}
 right-now-valid-hours = { $hours ->
     [one] valable environ une heure
    *[other] valable environ { $hours } heures
@@ -923,7 +926,10 @@ ahead-weeks = { $weeks ->
 ahead-weeks-year = plus d’un an
 ahead-shortfall = Après { $payment } le { $when }, il manquerait { $missing } sur le compte.
 ahead-cover-now = { $reserve } peut le couvrir : virez { $amount } d’ici le { $by }.
-ahead-cover-ask = { $reserve } peut le couvrir : demandez { $amount } d’ici le { $by }, il faut { $days } jours pour qu’il arrive.
+ahead-cover-ask = { $days ->
+    [one] { $reserve } peut le couvrir : demandez { $amount } d’ici le { $by }, il faut { $days } jour pour qu’il arrive.
+   *[other] { $reserve } peut le couvrir : demandez { $amount } d’ici le { $by }, il faut { $days } jours pour qu’il arrive.
+}
 ahead-cover-late = { $reserve } peut le couvrir, mais demandé aujourd’hui, { $amount } arrive après le { $when }.
 ahead-cover-none = Aucune de vos épargnes n’est prévue pour le couvrir.
 ahead-your-account = Votre compte
@@ -2079,7 +2085,10 @@ seckey-cli-touch = { $policy ->
 }
 ui-history = Jusqu’où remontent les courriels et l’agenda
 ui-history-note = Les courriels plus anciens arrivent au prochain relevé ; « Tout » peut prendre du temps et de la place.
-ui-history-set = Les courriels et l’agenda remontent maintenant à { $weeks } semaines.
+ui-history-set = { $weeks ->
+    [one] Les courriels et l’agenda remontent maintenant à { $weeks } semaine.
+   *[other] Les courriels et l’agenda remontent maintenant à { $weeks } semaines.
+}
 ui-history-everything = Les courriels et l’agenda remontent maintenant jusqu’au début.
 history-1 = 1 semaine
 history-2 = 2 semaines
@@ -2092,7 +2101,10 @@ history-0 = Tout
 ## Tâches : les mots des pages de tâches (docs/tasks.md). Jamais « en retard »,
 ## « manqué » ; une date demandée se dit en temps qui reste ; rien n’ordonne.
 task-untitled = (sans titre)
-task-estimate-minutes = Environ { $minutes } minutes
+task-estimate-minutes = { $minutes ->
+    [one] Environ { $minutes } minute
+   *[other] Environ { $minutes } minutes
+}
 task-estimate-hour = Environ une heure
 task-estimate-hours = Environ { $hours } h { $minutes }
 task-left-today = c’est aujourd’hui
@@ -2520,7 +2532,10 @@ task-read-only = Cette tâche est dans une liste en lecture seule.
 task-done-said = Fait.
 import-unknown-key = « { $key } », nommée par { $task }, n’est pas dans le fichier.
 focus-already = Une séance tourne déjà, sur { $title }.
-focus-started = Concentration sur { $title } pendant { $minutes } minutes.
+focus-started = { $minutes ->
+    [one] Concentration sur { $title } pendant { $minutes } minute.
+   *[other] Concentration sur { $title } pendant { $minutes } minutes.
+}
 focus-status = { $task } : { $elapsed } minutes jusqu’ici, encore { $left }.
 focus-none = Aucune séance en cours.
 cli-background-put = { $title } est en fond.
@@ -2902,7 +2917,10 @@ task-write = Écrire un courriel
 task-make-note = En faire une note
 focus-title = Concentration
 focus-two = Juste deux minutes
-focus-for = { $minutes } minutes
+focus-for = { $minutes ->
+    [one] { $minutes } minute
+   *[other] { $minutes } minutes
+}
 focus-open-ended = Sans fin fixée
 focus-left = Encore { $minutes } min
 focus-so-far = { $minutes } min jusqu’ici
@@ -4403,10 +4421,14 @@ set-contacts-batches-help = Chacun peut être annulé en entier pendant trente j
 set-contacts-more-group = Carte et numéros
 word-and = et
 health-every-days = { $days ->
+    [1] tous les jours à { $time }, à partir du { $from }
     [2] un jour sur deux à { $time }, à partir du { $from }
    *[other] tous les { $days } jours à { $time }, à partir du { $from }
 }
-health-every-hours = toutes les { $hours } heures ; prochaine : { $next }
+health-every-hours = { $hours ->
+    [1] toutes les heures ; prochaine : { $next }
+   *[other] toutes les { $hours } heures ; prochaine : { $next }
+}
 health-next-refill = pharmacie à partir du { $day }
 health-renew-by = à renouveler d’ici le { $day }
 health-valid-until = valable jusqu’au { $day }
@@ -6842,7 +6864,10 @@ availability-ahead-60 = Deux mois
 availability-ahead-90 = Trois mois
 availability-ahead-180 = Six mois
 availability-ahead-365 = Un an
-availability-ahead-days = { $days } jours
+availability-ahead-days = { $days ->
+    [one] { $days } jour
+   *[other] { $days } jours
+}
 availability-not-busy-help = Un événement dont le titre contient l’un de ces mots est laissé hors de ces heures prises, et reste tel quel dans votre agenda. Les deux façons de fermer un service de réservation un jour où vous êtes libre sont prises en compte : un faux rendez-vous dont le titre porte le mot, et un créneau que le service bloque lui-même, que son extension appelle « Indisponible ». Des mots entiers, sans tenir compte des majuscules ni des accents, séparés par des virgules. Une façon de partager propre à un serveur lit vos agendas elle-même, et compte toujours ces événements.
 availability-not-busy-help-short = Un événement dont le titre contient un de ces mots est laissé hors de ces temps occupés.
 availability-not-busy-placeholder = Mots qui ne sont pas du temps occupé, séparés par des virgules
@@ -7110,7 +7135,10 @@ contract-ended = Fini le { $date }.
 contract-renews-notice = Se renouvelle le { $date } ; pour l’arrêter, le préavis doit partir au plus tard le { $by }.
 contract-renews-late = Se renouvelle le { $date } ; le préavis pour ce renouvellement ne peut plus partir à temps.
 contract-renews = Se renouvelle le { $date } ; il peut être arrêté jusque-là.
-contract-open-notice = Pas de date de renouvellement ; pour l’arrêter, { $days } jours de préavis.
+contract-open-notice = { $days ->
+    [one] Pas de date de renouvellement ; pour l’arrêter, { $days } jour de préavis.
+   *[other] Pas de date de renouvellement ; pour l’arrêter, { $days } jours de préavis.
+}
 contract-open = Pas de date de renouvellement ; il peut être arrêté à tout moment.
 contract-letter-reference = n° { $reference }
 contract-letter-subject = Résiliation : { $title } { $reference }
@@ -7220,15 +7248,21 @@ bank-unplaced = { $count ->
    *[other] { $count } mouvements ne vont dans aucun budget : choisissez les budgets que ce compte remplit (« Modifier »).
 }
 money-topup-now = { $reserve } : { $amount } à verser avant le { $date }, quand { $payment } part ; l’argent arrive tout de suite.
-money-topup-ask = { $reserve } : demandez { $amount } d’ici le { $ask } ; il faut environ { $days } jours, et { $payment } part le { $date }.
-money-topup-late = { $reserve } : demandez { $amount } aujourd’hui ; il faut environ { $days } jours, l’argent arrivera donc après { $payment } ({ $date }).
+money-topup-ask = { $days ->
+    [one] { $reserve } : demandez { $amount } d’ici le { $ask } ; il faut environ { $days } jour, et { $payment } part le { $date }.
+   *[other] { $reserve } : demandez { $amount } d’ici le { $ask } ; il faut environ { $days } jours, et { $payment } part le { $date }.
+}
+money-topup-late = { $days ->
+    [one] { $reserve } : demandez { $amount } aujourd’hui ; il faut environ { $days } jour, l’argent arrivera donc après { $payment } ({ $date }).
+   *[other] { $reserve } : demandez { $amount } aujourd’hui ; il faut environ { $days } jours, l’argent arrivera donc après { $payment } ({ $date }).
+}
 reserve-new = Nouvelle réserve
 reserve-edit = Réserve
 reserve-title = Nom
 reserve-title-hint = Livret A, assurance vie…
 reserve-balance = Solde
 reserve-as-of = Au
-reserve-as-of-hint = 2026-10-01 ; aujourd’hui si vide
+reserve-as-of-hint = Aujourd’hui si vide
 reserve-floor = Jamais sous
 reserve-delay = Jours pour arriver
 reserve-delay-help = Le temps que met l’argent demandé pour arriver sur votre compte : 0 pour un Livret A, une dizaine de jours pour une assurance vie. Les renflouements sont demandés d’autant à l’avance.
@@ -7455,7 +7489,10 @@ health-taken-when = Pris…
 dose-taken-title = Pris en retard
 dose-taken-due = { $name }, prévu à { $due }.
 dose-taken-when = Pris à
-dose-next-after = Le suivant vient { $hours } heures après l’heure où vous avez pris celui-ci : les heures entre deux fois sont gardées.
+dose-next-after = { $hours ->
+    [one] Le suivant vient { $hours } heure après l’heure où vous avez pris celui-ci : les heures entre deux fois sont gardées.
+   *[other] Le suivant vient { $hours } heures après l’heure où vous avez pris celui-ci : les heures entre deux fois sont gardées.
+}
 dose-time-wrong = Une heure, comme 09:30.
 dose-day-to-come = Ce médicament est pour un jour à venir : marqué maintenant, son rappel ne viendrait pas. Marquez-le le jour venu.
 dose-not-known = Ce médicament n’est pas un que Sioul connaît ici : rien n’a été marqué.
@@ -12629,10 +12666,16 @@ storage-porch-unfinished = Le déplacement des listes de Sioul ne s’est pas te
 storage-porch-changed = Changés dans votre dossier de notes depuis que vos listes l’ont quitté : { $files }. Sioul ne les y lit plus : recopiez ce dont vous avez besoin.
 storage-porch-seen = Vu
 storage-sharing-unreadable = Le partage de Sioul est en place sur cet appareil, mais sa clé ne peut pas être lue maintenant (le trousseau du système verrouillé ?) : rien ne bouge et rien n’est retiré tant que Sioul ne peut pas savoir où en sont vos autres appareils.
-storage-old-files = Les anciens fichiers de Sioul sont encore dans votre dossier de notes ({ $count } fichiers). Plus rien ne les lit ; ils ne partent que quand vous le dites.
+storage-old-files = { $count ->
+    [one] Les anciens fichiers de Sioul sont encore dans votre dossier de notes ({ $count } fichier). Plus rien ne les lit ; ils ne partent que quand vous le dites.
+   *[other] Les anciens fichiers de Sioul sont encore dans votre dossier de notes ({ $count } fichiers). Plus rien ne les lit ; ils ne partent que quand vous le dites.
+}
 storage-old-files-waiting = Ils pourront être retirés une fois que chaque appareil aura fait le déplacement : { $devices } ne l’a pas encore fait.
 storage-take-out = Les retirer
-storage-taken-out = Retirés de votre dossier de notes : { $count } fichiers. Une copie datée reste trente jours dans le propre dossier de Sioul.
+storage-taken-out = { $count ->
+    [one] Retirés de votre dossier de notes : { $count } fichier. Une copie datée reste trente jours dans le propre dossier de Sioul.
+   *[other] Retirés de votre dossier de notes : { $count } fichiers. Une copie datée reste trente jours dans le propre dossier de Sioul.
+}
 storage-kept-changed = Modifiés dans votre dossier de notes depuis le déplacement, donc laissés là : { $files }. Vos listes vivent maintenant dans le propre dossier de Sioul : recopiez-y ce qu’il vous faut, puis retirez-les de nouveau.
 storage-kept-link = Atteints par un lien, donc laissés là : { $files }.
 storage-kept-copy-missing = Leur copie n’est pas là où le déplacement l’a mise (un disque non branché ?), donc laissés là : { $files }.
@@ -13037,7 +13080,7 @@ boxes-again-units = { $n ->
 boxes-again-lots = Un autre lot
 boxes-again-box = La même boîte
 boxes-check = à vérifier
-boxes-check-help = Lu sur l’image : comparez avec la boîte.
+boxes-check-help = Comparez avec la boîte ce qui est marqué « à vérifier ».
 boxes-check-right = C’est juste
 boxes-archived = Archivé : inscrire cette boîte le remet en service.
 boxes-known = Connu : cette boîte en sera un lot.
@@ -13057,7 +13100,7 @@ supplies-months-unreadable = « { $what } » n’est pas un nombre de mois�
 boxes-unreadable = Les boîtes lues ne s’ouvrent pas sur cet appareil : { $what }. Rien n’a été écrit par-dessus.
 boxes-gone = Cette boîte n’attend plus.
 boxes-again-first = { $what } : son code a été lu de nouveau. Dites d’abord si c’est la même boîte.
-boxes-check-first = { $what } : vérifiez d’abord ce qui a été lu sur son image.
+boxes-check-first = { $what } : comparez d’abord avec la boîte ce qui est marqué « à vérifier ».
 supplies-area-unreadable = « { $what } » n’est pas un domaine : travail, démarches, ménage ou loisirs.
 supplies-lot-gone = Ce lot de « { $what } » n’est plus là. Rien n’a été écrit.
 supplies-lot-needs-count = « { $what } » n’a rien en stock : tapez aussi combien il y en a, et le lot est créé avec eux.

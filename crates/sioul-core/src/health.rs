@@ -358,7 +358,7 @@ impl Medicine {
     pub fn set_takes(&mut self, usual: &str, takes: &[Take]) -> Result<(), TakeProblem> {
         let mut set: Vec<(Time, String)> = Vec::new();
         for take in takes {
-            let time = time_of(&take.time).ok_or_else(|| TakeProblem::Unreadable(take.time.trim().to_string()))?;
+            let time = crate::zone::hour_typed(&take.time).ok_or_else(|| TakeProblem::Unreadable(take.time.trim().to_string()))?;
             if set.iter().any(|(t, _)| *t == time) {
                 return Err(TakeProblem::Twice(format!("{:02}:{:02}", time.hour(), time.minute())));
             }

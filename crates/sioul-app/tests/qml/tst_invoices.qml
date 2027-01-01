@@ -330,6 +330,8 @@ Item {
         }
 
         function cleanup() {
+            testTheme.touch = false
+            mock.period = null
             fakeWindow.compact = false
             fakeWindow.drafts = []
             mock.asked = []
@@ -494,6 +496,44 @@ Item {
             mock.period = null
         }
 
+        // The same on a phone: the tap takes the whole date, whose first digit comes in two edits, the
+        // date taken out, then the digit. The other date stays, but where the first goes past the last;
+        // a date left half typed changes neither.
+        function test_a_period_typed_over_on_a_phone_data() {
+            const was = ["2026-11-02", "2026-11-30"]
+            return [{ tag: "the last day", field: "invoicePeriodTo", typed: "20270115", is: ["2026-11-02", "2027-01-15"] },
+                    { tag: "the last day, its keyboard's word written again", field: "invoicePeriodTo", typed: "20270115", again: true, is: ["2026-11-02", "2027-01-15"] },
+                    { tag: "the last day, slashes, day first", field: "invoicePeriodTo", typed: "15/01/2027", is: ["2026-11-02", "2027-01-15"] },
+                    { tag: "the first day", field: "invoicePeriodFrom", typed: "20261015", is: ["2026-10-15", "2026-11-30"] },
+                    { tag: "the first day past the last", field: "invoicePeriodFrom", typed: "20270115", is: ["2027-01-15", "2027-01-15"] },
+                    { tag: "the last day left half typed", field: "invoicePeriodTo", typed: "202", is: was },
+                    { tag: "the first day left half typed", field: "invoicePeriodFrom", typed: "2027011", is: was }]
+        }
+        function test_a_period_typed_over_on_a_phone(row) {
+            const was = ["2026-11-02", "2026-11-30"]
+            testTheme.touch = true
+            mock.period = was
+            const tab = createTemporaryObject(tabComponent, root, { width: 400, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            const field = named(editor, row.field)[0]
+            const last = row.field === "invoicePeriodTo"
+            tryCompare(field, "date", was[last ? 1 : 0])
+            const text = named(field, "dateText")[0]
+            text.forceActiveFocus()
+            tryCompare(text, "selectedText", was[last ? 1 : 0])
+            text.remove(text.selectionStart, text.selectionEnd)
+            for (let i = 0; i < row.typed.length; ++i) {
+                if (row.again)
+                    text.remove(0, text.length)
+                text.insert(text.cursorPosition, row.again ? row.typed.slice(0, i + 1) : row.typed[i])
+                const shown = named(editor, last ? "invoicePeriodFrom" : "invoicePeriodTo")[0].date
+                verify(shown === was[last ? 0 : 1] || !last && shown === row.is[1], "the other date on the way: " + shown)
+            }
+            tab.forceActiveFocus()
+            compare(mock.period, row.is)
+            compare([named(editor, "invoicePeriodFrom")[0].date, named(editor, "invoicePeriodTo")[0].date], row.is)
+        }
         // Both dates emptied, one after the other: the day of issue again.
         function test_a_period_emptied_is_none() {
             mock.period = ["2026-11-02", "2026-11-30"]

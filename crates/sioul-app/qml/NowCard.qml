@@ -582,8 +582,10 @@ Popup {
         }
 
         function keep() {
-            if (wakeField.clock === "")
+            if (wakeField.clock === "") {
+                wakeField.refuse()
                 return
+            }
             card.said(card.sioul.changeNeed(JSON.stringify({ date: "", key: "sleep", action: "wake", to: wakeField.clock })))
             wakePopup.close()
             card.close()
@@ -608,7 +610,7 @@ Popup {
             Button {
                 objectName: "now-wake-set"
                 text: card.sioul.text("need-wake-set")
-                enabled: wakeField.clock !== ""
+                enabled: /[0-9]/.test(wakeField.text)
                 onClicked: wakePopup.keep()
             }
         }

@@ -85,8 +85,12 @@ Popup {
     function choose(way) {
         const from = editor.side === "before" ? editor.start - editor.minutes * 60 : editor.end
         const day = editor.wall(from).slice(0, 10)
-        const leaves = leave.text.trim()
-        const arrives = arrive.text.trim()
+        const leaves = leave.clock
+        const arrives = arrive.clock
+        if (leaves === "" || arrives === "") {
+            editor.problem = editor.sioul.text("dated-letter-bad-time")
+            return
+        }
         const arrival = arrives < leaves ? editor.nextDay(day) : day
         const wanted = ["walk", "bike", "car"].indexOf(way) >= 0
         const both = editor.both === null ? wanted : editor.both === true
@@ -161,26 +165,24 @@ Popup {
                 text: editor.sioul.text("journey-leave")
                 color: editor.theme.muted
             }
-            TextField {
+            ClockField {
                 id: leave
 
                 objectName: "journeyLeave"
-                inputMask: "99:99"
-                // The number keys, as ClockField: a phone's keyboard of letters loses digits in a mask.
-                inputMethodHints: Qt.ImhPreferNumbers
+                theme: editor.theme
+                sioul: editor.sioul
                 Accessible.name: editor.sioul.text("journey-leave")
             }
             Label {
                 text: editor.sioul.text("journey-arrive")
                 color: editor.theme.muted
             }
-            TextField {
+            ClockField {
                 id: arrive
 
                 objectName: "journeyArrive"
-                inputMask: "99:99"
-                // The number keys, as ClockField: a phone's keyboard of letters loses digits in a mask.
-                inputMethodHints: Qt.ImhPreferNumbers
+                theme: editor.theme
+                sioul: editor.sioul
                 Accessible.name: editor.sioul.text("journey-arrive")
             }
         }

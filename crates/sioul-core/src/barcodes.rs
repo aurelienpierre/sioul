@@ -237,6 +237,26 @@ fn fixed_length(ai: &str) -> Option<usize> {
     }
 }
 
+/// Whether a value read up to the end of a code typed in a field may have taken the fields after
+/// it: a field drops the separator that ends a lot or a count. True when what follows its first
+/// character, anywhere, could begin one: a known identifier and a value it may hold. `typed` is
+/// the whole code: one that still shows its fields apart leaves no doubt.
+pub fn may_run_on(typed: &str, value: &str) -> bool {
+    let typed = typed.trim();
+    if typed.starts_with('(') || typed.contains('\u{1d}') || typed.contains("<GS>") || typed.contains("<FNC1>") || typed.contains("://") {
+        return false;
+    }
+    value.char_indices().skip(1).any(|(at, _)| {
+        let rest = &value[at..];
+        let Some((ai, after)) = ai_length(rest).and_then(|length| rest.split_at_checked(length)) else { return false };
+        ai.bytes().all(|b| b.is_ascii_digit())
+            && match fixed_length(ai) {
+                Some(n) => after.get(..n).is_some_and(|digits| digits.bytes().all(|b| b.is_ascii_digit())),
+                None => !after.is_empty(),
+            }
+    })
+}
+
 /// What a decoder read: `text` in ZXing's human form (GS1 codes as
 /// `(01)…(17)…`), `format` its name ("EAN-13", "QRCode", "DataMatrix"…),
 /// `gs1` whether the symbol says it holds GS1 data. `today` decides the

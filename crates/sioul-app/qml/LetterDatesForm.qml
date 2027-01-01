@@ -28,15 +28,15 @@ SafeDialog {
     function edit(id, item) {
         form.letterId = id
         form.problem = ""
-        deadlineField.text = item.deadline || ""
-        appointmentField.text = item.appointment || ""
+        deadlineField.date = item.deadline || ""
+        appointmentField.date = item.appointment || ""
         timeField.text = item.time || ""
         form.open()
-        deadlineField.forceActiveFocus()
+        deadlineField.enter()
     }
 
     function save() {
-        const problem = form.sioul.letterDates(form.letterId, JSON.stringify({ deadline: deadlineField.text, appointment: appointmentField.text, time: timeField.text }))
+        const problem = form.sioul.letterDates(form.letterId, JSON.stringify({ deadline: deadlineField.date, appointment: appointmentField.date, time: /[0-9]/.test(timeField.text) ? timeField.said() : "" }))
         if (problem !== "") {
             form.problem = problem
             return
@@ -75,39 +75,42 @@ SafeDialog {
                 textFormat: Text.PlainText
                 color: form.theme.text
             }
-            TextField {
+            DateField {
                 id: deadlineField
 
                 objectName: "letterDeadline"
-                Layout.fillWidth: true
-                placeholderText: "2026-11-30"
-                inputMethodHints: Qt.ImhDate
+                theme: form.theme
+                sioul: form.sioul
+                locale: Qt.locale(form.sioul.text("qt-locale"))
+                pickLabel: form.sioul.text("event-pick-day")
             }
             Label {
                 text: form.sioul.text("dated-letter-appointment")
                 textFormat: Text.PlainText
                 color: form.theme.text
             }
-            TextField {
+            DateField {
                 id: appointmentField
 
                 objectName: "letterAppointment"
-                Layout.fillWidth: true
-                placeholderText: "2026-11-05"
-                inputMethodHints: Qt.ImhDate
+                theme: form.theme
+                sioul: form.sioul
+                locale: Qt.locale(form.sioul.text("qt-locale"))
+                pickLabel: form.sioul.text("event-pick-day")
+                hourField: timeField
             }
             Label {
                 text: form.sioul.text("dated-letter-time")
                 textFormat: Text.PlainText
                 color: form.theme.text
             }
-            TextField {
+            ClockField {
                 id: timeField
 
                 objectName: "letterTime"
-                Layout.fillWidth: true
-                placeholderText: "14:30"
-                inputMethodHints: Qt.ImhTime
+                theme: form.theme
+                sioul: form.sioul
+                Accessible.name: form.sioul.text("dated-letter-time")
             }
             Label {
                 visible: form.problem !== ""

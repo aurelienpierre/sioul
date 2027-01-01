@@ -93,3 +93,53 @@ fn a_popup_s_ground_is_one_part() {
     wrong.extend(sheets.iter().filter(|s| !bare.iter().any(|b| b == *s)).map(|s| format!("{s}: no longer needs to be listed")));
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// No tip stays on a touch screen: one rule (qml/style/StyleToolTip.qml), given to the engine for
+/// every tip (cpp/style.cpp). It lets through what has an end, so a tip that a long press asks for,
+/// not a pointer, has one (`ToolTip.timeout`).
+#[test]
+fn a_tip_is_one_part_with_an_end_on_a_touch_screen() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |name: &str| std::fs::read_to_string(here.join(name)).unwrap();
+    assert!(read("cpp/style.cpp").contains("QStringLiteral(\"ToolTip.qml\")"), "given for Basic's own");
+    assert!(read("build.rs").contains("\"qml/style/StyleToolTip.qml\""), "in the program");
+    let mut wrong = Vec::new();
+    for (name, text) in files() {
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        for (i, line) in lines.iter().enumerate() {
+            let asked_by_no_pointer = line.starts_with("ToolTip.visible:") && !line.to_lowercase().contains("hover");
+            // The planning's quiet bands: a pointer's place, kept by key.
+            if asked_by_no_pointer && !line.contains("planning.tipKey") && !lines[i..].iter().take(4).any(|l| l.starts_with("ToolTip.timeout:")) {
+                wrong.push(format!("{name}:{}: {line}", i + 1));
+            }
+            if line.starts_with("T.ToolTip {") {
+                wrong.push(format!("{name}:{}: a tip outside the style", i + 1));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// « Undone. » is what Undo says once pressed, never what a change offers Undo with.
+#[test]
+fn nothing_made_is_said_undone() {
+    let mut wrong = Vec::new();
+    for entry in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for call in ["offer_back(", "offer_back_then(", "offer_back_quietly(", "fold_backs("] {
+            for (at, _) in text.match_indices(call) {
+                // The line said, before the closure that puts back.
+                let said: String = text[at..].chars().take(300).collect();
+                let said = said.split("move |").next().unwrap_or_default().split(";\n").next().unwrap_or_default();
+                if said.contains("\"undo-done\"") {
+                    wrong.push(format!("{}: {said}", path.display()));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

@@ -556,6 +556,7 @@ Item {
 
     // A phone: what happened last, above the line for ten seconds (Undo's own ten), never in
     // the door's place and never over the line; in room of its own (`aboveRoom`), never over the page.
+    // As high as its sentence: one that says what to type is read to its end.
     Rectangle {
         id: aboveBar
 
@@ -564,7 +565,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.top
-        height: 40
+        height: Math.max(40, Math.ceil(aboveSentence.implicitHeight) + 12)
         color: line.theme.surface
         z: 2
 
@@ -587,6 +588,9 @@ Item {
                 Layout.minimumWidth: 0
                 text: line.sentence
                 textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                // Beside Undo and the follow-ups, which narrow it, two lines at most.
+                maximumLineCount: line.sioul.undoLine !== "" ? 2 : 4
                 elide: Text.ElideRight
                 color: line.theme.text
 
@@ -598,6 +602,7 @@ Item {
                 // A tap opens the last connections, as the computer's sentence does; a long press
                 // says it whole for three seconds.
                 ToolTip.visible: truncated && aboveSaid.running
+                ToolTip.timeout: aboveSaid.interval
                 ToolTip.text: line.theme.plain(text)
                 ToolTip.delay: 0
 

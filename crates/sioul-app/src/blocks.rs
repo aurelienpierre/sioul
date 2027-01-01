@@ -200,6 +200,9 @@ pub(crate) fn pin(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: &str, minu
     if task.read_only {
         return tr().text("task-read-only", None);
     }
+    if let Some(hour) = sioul_core::zone::hour_unread(at) {
+        return say("health-take-unreadable", &[("time", hour.to_string())]);
+    }
     let Some(start) = at.parse::<jiff::civil::DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()) else { return format!("{at}?") };
     // The block it is pinned to, else none: one is made. One another application made repeat is left as it is.
     let own: Vec<Occurrence> = found_of(uid).into_iter().filter(|b| !b.recurring).collect();

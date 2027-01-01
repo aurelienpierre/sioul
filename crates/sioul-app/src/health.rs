@@ -1994,6 +1994,20 @@ pub(crate) fn day_typed(text: &str, field: &str, words: &Translator) -> Result<O
     text.parse().map(Some).map_err(|_| said(words, "health-day-unreadable", &[("field", words.text(field, None)), ("day", text.to_string())]))
 }
 
+/// Why a medicine's form cannot be written for the hour typed in it, every few days or every few
+/// hours: written as typed, its doses would never come; taken for now, the earlier hour would be lost
+/// in silence. None when it reads, or stays as the form found it (`loaded`).
+fn hour_refused(edit: &MedicineEdit, loaded: Option<&MedicineEdit>, words: &Translator) -> Option<String> {
+    let same = loaded.is_some_and(|l| l.every == edit.every && l.time == edit.time && l.from == edit.from);
+    let hour = match edit.every.as_str() {
+        "days" if !same && sioul_core::zone::hour_typed(&edit.time).is_none() => edit.time.trim(),
+        // Its day, then the hour typed.
+        "hours" if !same && !edit.from.trim().is_empty() && (sioul_core::zone::hour_unread(&edit.from).is_some() || edit.from.trim().parse::<jiff::civil::DateTime>().is_err()) => edit.from.split_once('T').map_or(edit.from.as_str(), |(_, hour)| hour).trim(),
+        _ => return None,
+    };
+    Some(if hour.contains(|c: char| c.is_ascii_digit()) { said(words, "health-take-unreadable", &[("time", hour.to_string())]) } else { words.text("dose-time-wrong", None) })
+}
+
 /// A medicine as a form's fields say it, under `id`: what is wrong, in words.
 fn medicine_said(id: &str, edit: MedicineEdit, now: &Zoned, words: &Translator) -> Result<Medicine, String> {
     // Its name, else its generic name: reminders always have one, and so does an older Sioul.
@@ -2084,6 +2098,9 @@ fn apply_medicine(health: &mut Health, id: &str, mut edit: MedicineEdit, state: 
         id.to_string()
     };
     let typed = edit.typed;
+    if let Some(problem) = hour_refused(&edit, loaded.as_deref(), words) {
+        return Err(problem);
+    }
     let medicine = medicine_said(&id, edit, now, words)?;
     match health.medicines.iter_mut().find(|m| m.id == id) {
         Some(slot) => match loaded {
@@ -5298,7 +5315,7 @@ pub(crate) fn taken_late(hours: &crate::hours::Hours, key: &str, time: &str) -> 
     if let Err(problem) = may_answer(key, &now) {
         return problem;
     }
-    let Some(clock) = time.trim().split_once(':').and_then(|(h, m)| jiff::civil::Time::new(h.trim().parse().ok()?, m.trim().parse().ok()?, 0, 0).ok()) else {
+    let Some(clock) = sioul_core::zone::hour_typed(time) else {
         return tr().text("dose-time-wrong", None);
     };
     let mut at = now.date().to_datetime(clock).to_zoned(now.time_zone().clone()).map(|z| z.timestamp().as_second()).unwrap_or(now.timestamp().as_second());
@@ -9334,6 +9351,24 @@ mod tests {
         // Emptied, in the field's own mask too: none.
         apply_medicine(&mut health, &id, form(serde_json::json!({ "until": "____-__-__" })), &HealthState::default(), &now, &english).unwrap();
         assert_eq!(health.medicines[0].until, None);
+        // An hour that is none, or none at all: refused too, never written as it is nor taken for now.
+        let kept = health.clone();
+        let every = |change: serde_json::Value| apply_medicine(&mut health.clone(), &id, form(change), &HealthState::default(), &now, &english);
+        for hour in ["25:00", "0905", "9:5", "12:60", "20:4", "20:", "20"] {
+            assert_eq!(every(serde_json::json!({ "time": hour })), Err(format!("“{hour}” is not a time of day.")));
+        }
+        for hour in ["25:00", "0905", "9:5", "12:60", "20:4", "20:", "20"] {
+            assert_eq!(every(serde_json::json!({ "every": "hours", "hours": 6, "from": format!("2026-10-08T{hour}") })), Err(format!("“{hour}” is not a time of day.")));
+        }
+        assert_eq!(every(serde_json::json!({ "time": " :" })), Err("A time, as 09:30.".into()));
+        assert!(every(serde_json::json!({ "time": "9:05" })).is_ok() && every(serde_json::json!({ "every": "hours", "hours": 6, "from": "2026-10-08T09:05" })).is_ok());
+        // One the file holds already, the form not touching it: its other fields are still written.
+        health.medicines[0].schedule = Schedule::Days { days: 2, time: "8h".into(), from: now.date() };
+        let mut edit = form(serde_json::json!({ "time": "8h", "until": "", "name": "Demo B" }));
+        edit.loaded = Some(Box::new(form(serde_json::json!({ "time": "8h", "until": "" }))));
+        apply_medicine(&mut health, &id, edit, &HealthState::default(), &now, &english).unwrap();
+        assert_eq!(health.medicines[0].name, "Demo B");
+        health = kept;
         // A prescription's two days.
         let prescription = |until: &str, refill: &str| -> PrescriptionEdit { serde_json::from_value(serde_json::json!({ "title": "Demo", "until": until, "last_refill": refill, "medicines": [] })).unwrap() };
         let id = apply_prescription(&mut health, "", prescription("2027-01-10", "2026-10-07"), &english).unwrap();

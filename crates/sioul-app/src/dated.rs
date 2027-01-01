@@ -293,7 +293,7 @@ fn letter_dates_in(root: &std::path::Path, id: &str, edit: &str) -> String {
         let text = text.trim();
         if text.is_empty() { Ok(None) } else { text.parse().map(Some).map_err(|_| tr().text("dated-letter-bad-date", None)) }
     };
-    let time = edit.time.trim().split_once(':').and_then(|(h, m)| Some((h.trim().parse::<i8>().ok()?, m.trim().parse::<i8>().ok()?))).filter(|(h, m)| (0..24).contains(h) && (0..60).contains(m));
+    let time = sioul_core::zone::hour_typed(&edit.time).map(|t| (t.hour(), t.minute()));
     if !edit.time.trim().is_empty() && time.is_none() {
         return tr().text("dated-letter-bad-time", None);
     }
@@ -331,7 +331,13 @@ mod tests {
         assert_eq!((kept.reading.deadline, kept.reading.appointment), (Some("2026-11-03".parse().unwrap()), Some(("2026-11-05".parse().unwrap(), Some((14, 30))))));
         assert_eq!((kept.reading.sender.as_str(), kept.reading.why.as_str(), kept.file.as_str()), ("CAF", "within two months", "letters/inbox/caf.pdf"), "the rest as it was");
         assert_ne!(letter_dates_in(&root, "caf-1", r#"{"deadline": "the 3rd"}"#), "", "said");
-        assert_eq!(Letters::load(&root).unwrap().get("caf-1").unwrap().reading.deadline, Some("2026-11-03".parse().unwrap()), "nothing written");
+        for hour in ["20:4", "20:", "20", "25:00"] {
+            let edit = serde_json::json!({ "deadline": "2026-11-03", "appointment": "2026-11-05", "time": hour }).to_string();
+            assert_eq!(letter_dates_in(&root, "caf-1", &edit), tr().text("dated-letter-bad-time", None), "{hour}");
+        }
+        let kept = Letters::load(&root).unwrap();
+        let kept = &kept.get("caf-1").unwrap().reading;
+        assert_eq!((kept.deadline, kept.appointment), (Some("2026-11-03".parse().unwrap()), Some(("2026-11-05".parse().unwrap(), Some((14, 30))))), "nothing written");
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -2871,6 +2871,42 @@ Item {
             compare([made[0].edit.title, made[0].edit.rhythm, made[0].edit.repeat || ""].join("|"), "Water the plants|when-wanted|")
         }
 
+        // The routines that exist are offered under a new task's line alone: under a new routine's
+        // title, Enter makes the routine typed, whatever its rhythm, and calls no other.
+        function test_a_new_routine_is_never_another_one_called() {
+            mock.hasTemplates = true
+            try {
+                for (const repeat of ["", "weekly"]) {
+                    const host = makeHost()
+                    mock.calls = []
+                    compare(host.startNewRoutine(), "")
+                    wait(20)
+                    const panel = host.taskPanel
+                    if (repeat !== "")
+                        panel.setRepeat(1, 1)
+                    const title = root.find(panel, "taskTitle")
+                    title.text = "Pi"
+                    wait(20)
+                    verify(panel.comesBack)
+                    compare(panel.lineTemplates.length, 0, "no other routine offered")
+                    verify(!root.find(panel, "taskLineTemplates").visible)
+                    title.accepted()
+                    compare(mock.calls.filter(c => c.what === "setTaskTurn").length, 0, "no other routine called")
+                    const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
+                    compare(made.length, 1)
+                    compare(made[0].edit.title, "Pi")
+                    host.destroy()
+                }
+                const host = makeHost()
+                compare(host.startNewTask(null), "")
+                wait(20)
+                root.find(host.taskPanel, "taskTitle").text = "Pi"
+                tryCompare(host.taskPanel.lineTemplates, "length", 1, 2000, "a new task's line still offers it")
+            } finally {
+                mock.hasTemplates = false
+            }
+        }
+
         // A new task whose making failed (its list gone meanwhile, review F4): Back to the form
         // gives its form again, its title and fields kept, a list to choose; Leave it closes it
         // (review m2).
@@ -3068,6 +3104,81 @@ Item {
             cards.keyClick(Qt.Key_Delete)
             compare(saved().edit.due, "2096-11-10", "emptied")
             editor.close()
+        }
+
+        // On a phone the keyboard takes the hour out before its first digit: the task is told nothing
+        // of an hour on its way, keeps the one it has where what is left is none, and is told of an
+        // hour emptied as the field is left.
+        function test_an_hour_typed_over_on_a_phone() {
+            testTheme.touch = true
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const hour = root.find(editor.contentItem, "taskDueHour")
+            const day = root.all(editor.contentItem, c => c.objectName === "dateText")[0]
+            const saves = () => mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.due)
+            const over = typed => {
+                hour.forceActiveFocus()
+                hour.selectAll()
+                hour.remove(0, hour.length)
+                for (const digit of typed)
+                    hour.insert(hour.cursorPosition, digit)
+            }
+            mock.calls = []
+            over("1430")
+            day.forceActiveFocus()
+            wait(20)
+            compare(saves().filter((due, i, all) => all.indexOf(due) === i), ["2096-11-10T14:30"], "its hour, and nothing else on the way")
+            mock.calls = []
+            over("2590")
+            day.forceActiveFocus()
+            wait(20)
+            compare(saves(), [], "no hour: nothing written")
+            compare(hour.text, "14:30", "the one it keeps is shown")
+            // Half typed: never the hour it may become, and said.
+            for (const typed of ["20:4", "20:", "201"]) {
+                mock.status = ""
+                over(typed)
+                day.forceActiveFocus()
+                wait(20)
+                compare(saves(), [], typed)
+                compare(hour.text, "14:30")
+                verify(mock.status.indexOf(typed) >= 0, mock.status)
+            }
+            over("")
+            compare(saves(), [], "emptied: not told yet")
+            day.forceActiveFocus()
+            compare(saves(), ["2096-11-10"], "emptied and left: its day alone")
+            editor.close()
+            testTheme.touch = false
+        }
+
+        // « Do at… » on a phone: an hour half typed is refused in the form, in words, never pinned.
+        function test_do_at_refuses_an_hour_half_typed() {
+            testTheme.touch = true
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            host.taskPanel.askDoAt()
+            const form = host.Overlay.overlay.children.map(c => c).find(c => root.all(c, i => i instanceof ClockField && i.visible).length > 0)
+            const hour = root.all(form, i => i instanceof ClockField && i.visible)[0]
+            mock.calls = []
+            for (const typed of ["20:4", "20:", "2045"]) {
+                hour.forceActiveFocus()
+                hour.selectAll()
+                hour.remove(0, hour.length)
+                for (const digit of typed)
+                    hour.insert(hour.cursorPosition, digit)
+                hour.accepted()
+                compare(mock.calls.filter(c => c.what === "pinTask").map(c => c.at.slice(11)), typed === "2045" ? ["20:45"] : [], typed)
+                if (typed !== "2045")
+                    verify(root.all(form, i => i.visible && String(i.text).indexOf("health-take-unreadable") >= 0).length > 0, "said")
+            }
+            testTheme.touch = false
         }
 
         // The date asked and its hour on one line where the window has room, however narrow the
@@ -3295,8 +3406,8 @@ Item {
             const form = root.all(card, c => c.letterId !== undefined)[0]
             verify(form !== undefined && form.opened, "its own dates' form")
             const deadline = root.all(form.contentItem, c => c.objectName === "letterDeadline")[0]
-            compare(deadline.text, "2096-10-30")
-            deadline.text = "2096-11-03"
+            compare(deadline.date, "2096-10-30")
+            deadline.date = "2096-11-03"
             root.all(form.footer, c => c.objectName === "letterDatesSave")[0].clicked()
             const asked = mock.calls.filter(c => c.what === "letterDates")
             compare(asked.length, 1, JSON.stringify(mock.calls))

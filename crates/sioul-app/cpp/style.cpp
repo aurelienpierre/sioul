@@ -4,10 +4,11 @@
 // Sioul's overrides of the Basic style (docs/qt-quick.md, "Sioul's overrides
 // of the Basic style"). Wherever the QML engine would load the Basic style's
 // own Button.qml, ToolButton.qml, TextField.qml, TextArea.qml, CheckBox.qml,
-// RadioButton.qml, SpinBox.qml or ItemDelegate.qml, it loads Sioul's from qml/style/ instead
+// RadioButton.qml, SpinBox.qml, ItemDelegate.qml or ToolTip.qml, it loads Sioul's from qml/style/ instead
 // (StyleButton.qml…): a button that holds words is outlined, an icon alone
 // bare, the main action filled with the accent, a selected one framed in it;
-// what you type in or tick has its own fill and a firmer border; a row of a list takes the keyboard's focus; in every window and dialog of Sioul's,
+// what you type in or tick has its own fill and a firmer border; a row of a list takes the keyboard's focus; no tip
+// stays on a touch screen; in every window and dialog of Sioul's,
 // Qt's own included. Each is written as Qt 6.9 and 6.10 write Basic's, which
 // Qt 6.11 loads too: a property newer than the Qt that runs stops the file,
 // and with it every window (the Flatpak runs Qt 6.10). Every page imports QtQuick.Controls.Basic, chosen as the program
@@ -67,7 +68,7 @@ private:
         const QStringView name = QStringView(path).mid(at + basic.size());
         static const QStringList ours = { QStringLiteral("Button.qml"), QStringLiteral("ToolButton.qml"), QStringLiteral("TextField.qml"), QStringLiteral("TextArea.qml"),
                                           QStringLiteral("CheckBox.qml"), QStringLiteral("RadioButton.qml"), QStringLiteral("SpinBox.qml"),
-                                          QStringLiteral("ItemDelegate.qml") };
+                                          QStringLiteral("ItemDelegate.qml"), QStringLiteral("ToolTip.qml") };
         if (!ours.contains(name))
             return url;
         return QUrl(QStringLiteral("qrc:/qt/qml/com/aurelienpierre/sioul/qml/style/Style") + name.toString());

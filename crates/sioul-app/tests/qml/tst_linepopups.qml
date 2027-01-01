@@ -467,6 +467,26 @@ Item {
             verify(loader.indexOf("anchors.bottom: parent.bottom") >= 0 && loader.indexOf("height: 44") >= 0 && loader.indexOf("anchors.fill") < 0, "the line at the room's bottom, 44 high: " + loader)
         }
 
+        // A refusal that says what to type is read to its end above a phone's line: it wraps, and
+        // the bar and its room grow with it; a short word keeps the bar's 40 points.
+        function test_a_long_sentence_above_a_phone_s_line_wraps() {
+            const line = made(true)
+            const find = (item, name) => item.objectName === name ? item : Array.from(item.children || []).reduce((found, kid) => found || find(kid, name), null)
+            const sentence = find(line, "lineAboveSentence")
+            mock.status = "Saved."
+            tryCompare(line, "aboveRoom", 40)
+            for (const words of ["“3110202” is not a date: write 31102026 or 31/10/2026; for a whole month, 102026 or 10/2026.", "« 3110202 » n’est pas une date : écrivez 31102026 ou 31/10/2026 ; pour un mois entier, 102026 ou 10/2026."]) {
+                mock.status = words
+                tryVerify(() => sentence.text === words, 2000)
+                tryVerify(() => sentence.lineCount > 1 && !sentence.truncated, 2000, "whole: " + sentence.lineCount + " lines")
+                verify(line.aboveRoom >= sentence.contentHeight && line.aboveRoom > 40, "its room: " + line.aboveRoom)
+                verify(sentence.contentWidth <= sentence.width + 0.5)
+            }
+            mock.status = ""
+            tryCompare(line, "aboveRoom", 0)
+            line.destroy()
+        }
+
         // The real profile's reviews (24 and 25 December 2026): in a computer's title bar, a notice
         // was cut to two words (« home : … »), the door, the day's offer, the sounds and the weather
         // taking the room. Said lately, the sentence gets its whole width or 360 points: the sounds

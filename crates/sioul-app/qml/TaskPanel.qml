@@ -340,8 +340,9 @@ CardFrame {
     }
 
     // The templates the line offers (TODO 15z): those whose title starts with what is typed,
-    // or the five used most while nothing is typed. Read from what Sioul holds, no file.
-    readonly property var lineTemplates: panel.making && typeof panel.sioul.templates === "function" ? JSON.parse(panel.sioul.templates(panel.typedLine) || "[]") : []
+    // none while nothing is typed. Read from what Sioul holds, no file. A new routine is offered
+    // none: what is typed names it, and Enter makes it, never another routine's turn.
+    readonly property var lineTemplates: panel.making && !panel.comesBack && typeof panel.sioul.templates === "function" ? JSON.parse(panel.sioul.templates(panel.typedLine) || "[]") : []
 
     // A template called for today from the line: its turn opens (written off the window's
     // thread), and its card opens in place of the new task's.
@@ -4589,7 +4590,8 @@ CardFrame {
                             hourField: dueHour
                             onEdited: {
                                 if (settled())
-                                    panel.change("due", panel.dueOf(date, dueHour.text))
+                                    // An hour still being typed: the one the task keeps, until it reads.
+                                    panel.change("due", panel.dueOf(date, dueHour.clock !== "" || !/[0-9]/.test(dueHour.text) ? dueHour.said() : (panel.edit.due || "").slice(11, 16)))
                             }
                         }
                         Row {
@@ -4609,15 +4611,22 @@ CardFrame {
                                 // An hour of no day means nothing: a day first.
                                 enabled: panel.canEdit && dueField.date.replace(/[-_ ]/g, "") !== ""
                                 Accessible.name: panel.sioul.text("task-field-due-hour")
+                                // Left with what is no hour: the one the task keeps, never words it does not.
+                                onActiveFocusChanged: {
+                                    if (!dueHour.activeFocus && dueHour.clock === "" && /[0-9]/.test(dueHour.text) && panel.edit) {
+                                        dueHour.refuse()
+                                        dueHour.text = (panel.edit.due || "").slice(11, 16)
+                                    }
+                                }
                                 // Read here, not from `given`: `textEdited` comes before the text's change is told.
                                 onTextEdited: {
                                     // A day still being typed: once it is whole, it goes with this hour.
                                     if (!dueField.settled())
                                         return
-                                    if (panel.hourReads(dueHour.text))
-                                        panel.change("due", panel.dueOf(dueField.date, dueHour.text))
+                                    if (dueHour.whole() !== "")
+                                        panel.change("due", panel.dueOf(dueField.date, dueHour.whole()))
                                     // Emptied by hand, as by the button.
-                                    else if (dueHour.text.replace(/[^0-9]/g, "") === "" && panel.edit && (panel.edit.due || "").length > 10)
+                                    else if (!dueHour.untold && dueHour.text.replace(/[^0-9]/g, "") === "" && panel.edit && (panel.edit.due || "").length > 10)
                                         panel.change("due", dueField.date)
                                 }
                             }
@@ -5156,7 +5165,7 @@ CardFrame {
                 // The lengths offered: the usual ones, and the block's own.
                 property var shown: doAtForm.lengths
                 property string problem: ""
-                readonly property bool ready: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(timeField.text) && dayField.date !== "" && dayField.settled()
+                readonly property bool ready: /[0-9]/.test(timeField.text) && dayField.date !== "" && dayField.settled()
 
                 function pad(n) {
                     return n < 10 ? "0" + n : String(n)
@@ -5195,7 +5204,11 @@ CardFrame {
                 function save() {
                     if (!doAtForm.ready)
                         return
-                    const problem = panel.sioul.pinTask(panel.uid, dayField.date + "T" + timeField.text, doAtForm.shown[Math.max(0, lengthField.currentIndex)])
+                    if (!panel.hourReads(timeField.said())) {
+                        doAtForm.problem = timeField.refusal() || panel.sioul.text("dose-time-wrong")
+                        return
+                    }
+                    const problem = panel.sioul.pinTask(panel.uid, dayField.date + "T" + timeField.said(), doAtForm.shown[Math.max(0, lengthField.currentIndex)])
                     if (problem !== "") {
                         doAtForm.problem = problem
                         return

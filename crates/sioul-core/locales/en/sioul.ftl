@@ -129,7 +129,10 @@ trust-forged = forged
 right-now-title = Right now
 right-now-item = { $Kind } from { $sender } ({ $trust })
 right-now-item-code = { $Kind } from { $sender } ({ $trust }): { $code }
-right-now-valid = valid about { $minutes } minutes
+right-now-valid = { $minutes ->
+    [one] valid about { $minutes } minute
+   *[other] valid about { $minutes } minutes
+}
 right-now-valid-hours = { $hours ->
     [one] valid about an hour
    *[other] valid about { $hours } hours
@@ -900,7 +903,10 @@ ahead-weeks = { $weeks ->
 ahead-weeks-year = more than a year
 ahead-shortfall = After { $payment } on { $when }, the account would be { $missing } short.
 ahead-cover-now = { $reserve } can cover it: move { $amount } by { $by }.
-ahead-cover-ask = { $reserve } can cover it: ask for { $amount } by { $by }, as it takes { $days } days to arrive.
+ahead-cover-ask = { $days ->
+    [one] { $reserve } can cover it: ask for { $amount } by { $by }, as it takes { $days } day to arrive.
+   *[other] { $reserve } can cover it: ask for { $amount } by { $by }, as it takes { $days } days to arrive.
+}
 ahead-cover-late = { $reserve } can cover it, but asked today, { $amount } arrives after { $when }.
 ahead-cover-none = None of your savings is set to cover it.
 ahead-your-account = Your account
@@ -2055,7 +2061,10 @@ seckey-cli-touch = { $policy ->
 }
 ui-history = How far back mail and the agenda reach
 ui-history-note = Older mail is fetched at the next round; “Everything” can take a while and room on disk.
-ui-history-set = Mail and the agenda now reach { $weeks } weeks back.
+ui-history-set = { $weeks ->
+    [one] Mail and the agenda now reach { $weeks } week back.
+   *[other] Mail and the agenda now reach { $weeks } weeks back.
+}
 ui-history-everything = Mail and the agenda now reach back to the beginning.
 history-1 = 1 week
 history-2 = 2 weeks
@@ -2068,7 +2077,10 @@ history-0 = Everything
 ## Tasks: the words of the task pages (docs/tasks.md). Never "overdue", "late"
 ## or "missed"; a date asked is time left; nothing commands.
 task-untitled = (no title)
-task-estimate-minutes = About { $minutes } minutes
+task-estimate-minutes = { $minutes ->
+    [one] About { $minutes } minute
+   *[other] About { $minutes } minutes
+}
 task-estimate-hour = About an hour
 task-estimate-hours = About { $hours } h { $minutes }
 task-left-today = that is today
@@ -2500,7 +2512,10 @@ task-read-only = This task is in a list you can only read.
 task-done-said = Done.
 import-unknown-key = “{ $key }”, named by { $task }, is not in the file.
 focus-already = A session is already running, on { $title }.
-focus-started = Focus on { $title } for { $minutes } minutes.
+focus-started = { $minutes ->
+    [one] Focus on { $title } for { $minutes } minute.
+   *[other] Focus on { $title } for { $minutes } minutes.
+}
 focus-status = { $task }: { $elapsed } minutes so far, { $left } left.
 focus-none = No focus session is running.
 cli-background-put = { $title } is in the background.
@@ -2873,7 +2888,10 @@ task-write = Write an email
 task-make-note = Make a note
 focus-title = Focus
 focus-two = Just two minutes
-focus-for = { $minutes } minutes
+focus-for = { $minutes ->
+    [one] { $minutes } minute
+   *[other] { $minutes } minutes
+}
 focus-open-ended = Without an end
 focus-left = { $minutes } min left
 focus-so-far = { $minutes } min so far
@@ -4375,10 +4393,14 @@ set-contacts-batches-help = Each can be undone as a whole for thirty days: what 
 set-contacts-more-group = Map and numbers
 word-and = and
 health-every-days = { $days ->
+    [1] every day at { $time }, from { $from }
     [2] every other day at { $time }, from { $from }
    *[other] every { $days } days at { $time }, from { $from }
 }
-health-every-hours = every { $hours } hours; next: { $next }
+health-every-hours = { $hours ->
+    [1] every hour; next: { $next }
+   *[other] every { $hours } hours; next: { $next }
+}
 health-next-refill = pharmacy from { $day }
 health-renew-by = renew by { $day }
 health-valid-until = valid until { $day }
@@ -6814,7 +6836,10 @@ availability-ahead-60 = Two months
 availability-ahead-90 = Three months
 availability-ahead-180 = Six months
 availability-ahead-365 = A year
-availability-ahead-days = { $days } days
+availability-ahead-days = { $days ->
+    [one] { $days } day
+   *[other] { $days } days
+}
 availability-not-busy-help = An event whose title holds one of these words is left out of these busy times, and stays in your agenda as it is. Both ways of closing a booking service on a day you are free are covered: an appointment made to fill the time, titled with the word, and a time the service itself blocks, which its extension titles “Unavailable” (“Indisponible” in French). Whole words, case and accents aside, separated by commas. A server's own way of sharing reads your agendas itself, and still counts those events.
 availability-not-busy-help-short = An event whose title holds one of these words is left out of these busy times.
 availability-not-busy-placeholder = Words that are no busy time, separated by commas
@@ -7082,7 +7107,10 @@ contract-ended = Ended on { $date }.
 contract-renews-notice = Renews on { $date }; to stop it, the notice must leave by { $by }.
 contract-renews-late = Renews on { $date }; the notice for this renewal can no longer leave in time.
 contract-renews = Renews on { $date }; it can be stopped until then.
-contract-open-notice = No renewal date; to stop it, { $days } days' notice.
+contract-open-notice = { $days ->
+    [one] No renewal date; to stop it, { $days } day's notice.
+   *[other] No renewal date; to stop it, { $days } days' notice.
+}
 contract-open = No renewal date; it can be stopped at any time.
 contract-letter-reference = No. { $reference }
 contract-letter-subject = Cancellation: { $title } { $reference }
@@ -7192,15 +7220,21 @@ bank-unplaced = { $count ->
    *[other] { $count } movements go to no budget: choose the budgets this account fills (“Edit”).
 }
 money-topup-now = { $reserve }: { $amount } to move before { $date }, when { $payment } leaves; it arrives at once.
-money-topup-ask = { $reserve }: ask for { $amount } by { $ask }; it takes about { $days } days, and { $payment } leaves on { $date }.
-money-topup-late = { $reserve }: ask for { $amount } today; it takes about { $days } days, so it arrives after { $payment } ({ $date }).
+money-topup-ask = { $days ->
+    [one] { $reserve }: ask for { $amount } by { $ask }; it takes about { $days } day, and { $payment } leaves on { $date }.
+   *[other] { $reserve }: ask for { $amount } by { $ask }; it takes about { $days } days, and { $payment } leaves on { $date }.
+}
+money-topup-late = { $days ->
+    [one] { $reserve }: ask for { $amount } today; it takes about { $days } day, so it arrives after { $payment } ({ $date }).
+   *[other] { $reserve }: ask for { $amount } today; it takes about { $days } days, so it arrives after { $payment } ({ $date }).
+}
 reserve-new = New reserve
 reserve-edit = Reserve
 reserve-title = Name
 reserve-title-hint = Livret A, assurance vie…
 reserve-balance = Balance
 reserve-as-of = On
-reserve-as-of-hint = 2026-10-01; today when empty
+reserve-as-of-hint = Today when empty
 reserve-floor = Never below
 reserve-delay = Days to arrive
 reserve-delay-help = How long money asked from it takes to reach your account: 0 for a Livret A, about ten for an assurance vie. Top-ups are asked that much ahead.
@@ -7427,7 +7461,10 @@ health-taken-when = Taken…
 dose-taken-title = Taken late
 dose-taken-due = { $name }, due at { $due }.
 dose-taken-when = Taken at
-dose-next-after = The next dose comes { $hours } hours after the time you took this one: the hours between two doses are kept.
+dose-next-after = { $hours ->
+    [one] The next dose comes { $hours } hour after the time you took this one: the hours between two doses are kept.
+   *[other] The next dose comes { $hours } hours after the time you took this one: the hours between two doses are kept.
+}
 dose-time-wrong = A time, as 09:30.
 dose-day-to-come = This dose is for a day to come: marked now, its reminder would not come. Mark it on its day.
 dose-not-known = This dose is not one Sioul knows here: nothing was marked.
@@ -12136,10 +12173,16 @@ storage-porch-unfinished = The move of Sioul's lists did not finish on this devi
 storage-porch-changed = Changed in your notes folder since your lists left it: { $files }. Sioul no longer reads them there: copy over what you need.
 storage-porch-seen = Seen
 storage-sharing-unreadable = Sioul's sharing is set up on this device, but its key cannot be read now (the system's keyring locked?): nothing moves and nothing is taken out until Sioul can tell where your other devices stand.
-storage-old-files = Sioul's old files are still in your notes folder ({ $count } files). Nothing reads them any more; they leave only when you say.
+storage-old-files = { $count ->
+    [one] Sioul's old files are still in your notes folder ({ $count } file). Nothing reads them any more; they leave only when you say.
+   *[other] Sioul's old files are still in your notes folder ({ $count } files). Nothing reads them any more; they leave only when you say.
+}
 storage-old-files-waiting = They can be taken out once every device has moved: { $devices } has not yet.
 storage-take-out = Take them out
-storage-taken-out = Taken out of your notes folder: { $count } files. A dated copy stays in Sioul's own folder for thirty days.
+storage-taken-out = { $count ->
+    [one] Taken out of your notes folder: { $count } file. A dated copy stays in Sioul's own folder for thirty days.
+   *[other] Taken out of your notes folder: { $count } files. A dated copy stays in Sioul's own folder for thirty days.
+}
 storage-kept-changed = Changed in your notes folder since the move, so left there: { $files }. Your lists live in Sioul's own folder now: copy over what you need, then take them out again.
 storage-kept-link = Reached through a link, so left there: { $files }.
 storage-kept-copy-missing = Their copy is not where the move put it (a drive not plugged in?), so left there: { $files }.
@@ -12544,7 +12587,7 @@ boxes-again-units = { $n ->
 boxes-again-lots = Another lot
 boxes-again-box = The same box
 boxes-check = to check
-boxes-check-help = Read from the picture: compare it with the box.
+boxes-check-help = Compare with the box what is marked “to check”.
 boxes-check-right = It is right
 boxes-archived = Archived: writing this box puts it back in use.
 boxes-known = Known: this box will be a lot of it.
@@ -12564,7 +12607,7 @@ supplies-months-unreadable = “{ $what }” is not a number of months: write 24
 boxes-unreadable = The boxes read cannot be opened on this device: { $what }. Nothing was written over them.
 boxes-gone = This box waits no more.
 boxes-again-first = { $what }: its code was read again. Say first whether it is the same box.
-boxes-check-first = { $what }: check first what was read from its picture.
+boxes-check-first = { $what }: first compare with the box what is marked “to check”.
 supplies-area-unreadable = “{ $what }” is not a domain: work, admin, household or leisure.
 supplies-lot-gone = That lot of “{ $what }” is no longer there. Nothing was written.
 supplies-lot-needs-count = “{ $what }” has nothing in stock: type how many there are too, and the lot is made with them.

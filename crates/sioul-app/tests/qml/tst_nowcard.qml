@@ -510,6 +510,12 @@ Item {
             verify(card.opened, "the card stays behind its field")
             const field = named(card.wakePopup.contentItem, "now-wake-field")
             compare(field.text, "09:00", "the waking as planned")
+            // No hour: refused in words, the field open still.
+            field.text = "25:00"
+            mouseClick(named(card.wakePopup.contentItem, "now-wake-set"))
+            compare(mock.said, [])
+            verify(card.wakePopup.opened)
+            compare(mock.status, "health-take-unreadable: 25:00")
             field.text = "08:15"
             mouseClick(named(card.wakePopup.contentItem, "now-wake-set"))
             compare(mock.said, ["change " + JSON.stringify({ date: "", key: "sleep", action: "wake", to: "08:15" })])
