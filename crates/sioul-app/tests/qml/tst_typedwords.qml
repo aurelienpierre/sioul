@@ -329,6 +329,42 @@ Item {
             compare(mock.calls.filter(c => c.what === "change:when").map(c => [c.key, c.at, c.start.slice(11)]), [["/c/a.ics", 4000000000, "07:15"]])
         }
         // A question asked of one event is not answered for the next.
+        // A repeating event asks which times first: the question stays, and answers for its event.
+        function test_hours_of_a_repeating_event_are_asked_of_it() {
+            mock.events = { "/c/a.ics": event("a", 4000000000, { recurring: true }), "/c/b.ics": event("b", 4000100000) }
+            const host = test.host()
+            named(host, "eventWhen").clicked()
+            tryVerify(() => over("eventStartTime") !== null)
+            typeIn(over("eventStartTime"), "0715")
+            show(host, "b")
+            wait(30)
+            compare(host.eventCard.event.key, "/c/b.ics")
+            compare(mock.calls.filter(c => c.what === "change:when"), [])
+            verify(over("whichOnlyThis") !== null, "still asked")
+            over("whichOnlyThis").clicked()
+            wait(30)
+            compare(mock.calls.filter(c => c.what === "change:when").map(c => [c.key, c.at, c.start.slice(11), c.only_this]), [["/c/a.ics", 4000000000, "07:15", true]])
+        }
+        // A phone puts the window away while a new task's place is typed: the task is made with it.
+        function test_a_place_typed_for_a_new_task_is_made_with_it() {
+            const host = test.host()
+            host.startNewTask(null)
+            const panel = host.taskPanel
+            typeIn(panel.Window.activeFocusItem, "Lamp")
+            panel.addDetail("where")
+            wait(0)
+            if (over("eventPlace") === null)
+                named(host, "taskPlaceField").clicked()
+            tryVerify(() => over("eventPlace") !== null)
+            typeIn(over("eventPlace"), "Hall")
+            panel.goneAway()
+            wait(30)
+            const made = mock.calls.filter(c => c.what === "saveTask")
+            compare(made.map(c => c.uid), [""])
+            compare(made[0].edit.location, "Hall")
+            host.close()
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 1)
+        }
         function test_a_menu_of_an_event_closes_with_it() {
             const host = test.host()
             host.eventCard.menuOf("way").popup(host)

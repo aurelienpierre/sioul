@@ -28,8 +28,9 @@ SafeDialog {
 
     required property var sioul
     required property var theme
-    // The card's file.
+    // The card's file, kept as it opens: it stays open when the card shows another thing.
     property string key: ""
+    readonly property bool keepsItsThing: true
     property string name: ""
     property string problem: ""
     // What the short form reads as (`readHours`), and the phone's.

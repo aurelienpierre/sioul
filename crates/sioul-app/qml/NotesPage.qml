@@ -278,8 +278,11 @@ Item {
     // Whether it is open: a note whose words could not be saved stays open, the line under the page
     // says why.
     function open(path): bool {
-        if (!page.saved())
+        if (!page.saved()) {
+            page.stuckFor = { path: path }
             return false
+        }
+        page.stuckFor = null
         // Another note opened while one is being made: that one made first if it has a title.
         if (page.making)
             page.leaveMaking()
@@ -288,6 +291,22 @@ Item {
         page.wholeSelected = false
         page.reload()
         return true
+    }
+
+    // What was to open ({path}) when the words of this note were refused: « Leave without saving »
+    // shows, else a folder that is full or sealed would lock the note in. Null once they are saved.
+    property var stuckFor: null
+    onDirtyChanged: {
+        if (!page.dirty)
+            page.stuckFor = null
+    }
+    // The words typed given up, asked by its button alone.
+    function leaveUnsaved() {
+        const path = page.stuckFor !== null ? page.stuckFor.path : ""
+        // Read again, even where its own file did not change.
+        page.shownStamp = ""
+        page.dirty = false
+        page.open(path)
     }
 
     // A note opened at one of its headings ("#Money" in a link): its words,
@@ -891,8 +910,9 @@ Item {
         function onNotesChanged() {
             if (page.pending !== "") {
                 const pending = page.pending
-                page.pending = ""
-                page.open(pending)
+                // Refused (the words of the note open could not be saved): kept for the next reading.
+                if (page.open(pending))
+                    page.pending = ""
             } else if (!page.dirty && page.path !== "")
                 page.reload()
         }
@@ -1729,6 +1749,28 @@ Item {
                             wrapMode: Text.Wrap
                             font.pixelSize: 13
                             color: page.theme.muted
+                        }
+
+                        // The words could not be saved, and another note was asked for.
+                        RowLayout {
+                            objectName: "noteStuck"
+                            visible: page.stuckFor !== null && page.dirty
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.sioul.text("note-not-saved")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 13
+                                color: page.theme.text
+                            }
+                            Button {
+                                objectName: "noteLeaveUnsaved"
+                                text: page.sioul.text("note-leave-unsaved")
+                                onClicked: page.leaveUnsaved()
+                            }
                         }
 
                         // A picture, fitted to the page, at most its own size; read at

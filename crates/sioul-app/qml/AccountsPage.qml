@@ -390,7 +390,8 @@ Item {
     // The form an account is being added from ("scout": an address's card, no form).
     property string addingFrom: "mail"
     onLastFormChanged: {
-        if (page.lastForm !== "pgp")
+        // Another form begun while one's answer is awaited: that answer empties the form sent.
+        if (page.lastForm !== "pgp" && !page.sioul.formBusy)
             page.addingFrom = page.lastForm
     }
     // The mail form signs this account in again (Google's mail), rather than adding one.
@@ -442,6 +443,12 @@ Item {
         function onSecurityKeyChanged(context, state) {
             if (context === "setup")
                 page.keySetup = JSON.parse(state)
+        }
+
+        // A form sent: its answer is this one's.
+        function onFormBusyChanged() {
+            if (page.sioul.formBusy && page.lastForm !== "pgp")
+                page.addingFrom = page.lastForm
         }
 
         function onFoundChanged() {

@@ -40,7 +40,7 @@ Item {
         { id: "l2", from: 1, description: "Printing", details: "", quantity: 2, unit: "C62", unit_words: "Units", price: 30, discount: 0, nature: "goods", activity: "", own_tax: false, category: "E", rate: 0, exemption: "", time: false, time_words: "", amount: "€60", tax_words: "Exempt from VAT" }
     ]
     function draftView(required) {
-        return { id: "20261117-090000-abcdef", revision: mock.revision, read_only: mock.readOnly, read_only_words: mock.readOnly ? "invoice-draft-newer" : "", kind: "invoice", title: "Draft invoice", copy_of: "", project: "The new site", client: { ref: "sioul:contact/lumen", name: "Studio Lumen", first: "Studio Lumen", kind: "business", kind_words: "A business", country: "FR", country_name: "France", email: "billing@example.org", address: "", profile: "p1", contact: "lumen" }, issue_day: "17 November 2026", period_from: "2026-11-17", period_to: "2026-11-17", period_default: true, terms_days: 30, end_of_month: false, due: "17 December 2026", order: "", language: "en", currency: "EUR", lines: mock.otherLines || root.lines, set_aside: "", notes: [], legal: ["VAT not applicable, art. 293 B of the French tax code"], corrects: "", deposits: [], totals: [{ label: "Total", amount: "€142.50" }, { label: "Amount due", amount: "€142.50", last: true }], required: required, said: ["This invoice’s PDF will carry no Factur-X data yet."], preview: "<p>Draft invoice</p>", choices: { units: [{ code: "HUR", label: "Hours" }, { code: "C62", label: "Units" }], categories: [{ code: "S", label: "VAT at a rate" }, { code: "E", label: "Exempt from VAT" }], rates: [], activities: [], languages: [{ id: "en", label: "English" }, { id: "fr", label: "French" }], kinds: [{ id: "business", label: "A business" }, { id: "consumer", label: "A person" }, { id: "public", label: "A public body" }] } }
+        return { id: "20261117-090000-abcdef", revision: mock.revision, read_only: mock.readOnly, read_only_words: mock.readOnly ? "invoice-draft-newer" : "", kind: "invoice", title: "Draft invoice", copy_of: "", project: "The new site", client: { ref: "sioul:contact/lumen", name: "Studio Lumen", first: "Studio Lumen", kind: "business", kind_words: "A business", country: "FR", country_name: "France", email: "billing@example.org", address: "", profile: "p1", contact: "lumen" }, issue_day: "17 November 2026", period_from: mock.period ? mock.period[0] : "2026-11-17", period_to: mock.period ? mock.period[1] : "2026-11-17", period_default: true, terms_days: 30, end_of_month: false, due: "17 December 2026", order: "", language: "en", currency: "EUR", lines: mock.otherLines || root.lines, set_aside: "", notes: [], legal: ["VAT not applicable, art. 293 B of the French tax code"], corrects: "", deposits: [], totals: [{ label: "Total", amount: "€142.50" }, { label: "Amount due", amount: "€142.50", last: true }], required: required, said: ["This invoice’s PDF will carry no Factur-X data yet."], preview: "<p>Draft invoice</p>", choices: { units: [{ code: "HUR", label: "Hours" }, { code: "C62", label: "Units" }], categories: [{ code: "S", label: "VAT at a rate" }, { code: "E", label: "Exempt from VAT" }], rates: [], activities: [], languages: [{ id: "en", label: "English" }, { id: "fr", label: "French" }], kinds: [{ id: "business", label: "A business" }, { id: "consumer", label: "A person" }, { id: "public", label: "A public body" }] } }
     }
     // An external invoice (an extension's, issued at a service): read only, its source on its row.
     readonly property var externalRow: ({ key: "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef", external: "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef", source: "Ledger", draft: "", number: "F-2026-0042", kind: "invoice", title: "Invoice No. F-2026-0042", client: "Marie Exemple", project: "", day: "2026-11-20", date: "Fri 20 Nov", year: "2026", total: "€120", status: "unpaid", status_words: "not paid yet", left: "", sent: "", outside: false, gone: false, from: "From Ledger, read only", copy_of: "", read_only: true })
@@ -138,12 +138,20 @@ Item {
         }
         // The old synchronous maker: counted, never to be called.
         property int madeHere: 0
+        // The draft's period, null for the usual one.
+        property var period: null
         function newInvoiceDraft(making) {
             mock.madeHere += 1
             return JSON.stringify({ draft: "20261117-090000-abcdef" })
         }
         function changeInvoiceDraft(id, change) {
             mock.changes = mock.changes.concat([JSON.parse(change)])
+            const asked = JSON.parse(change)
+            if (mock.period !== null && asked.period_from !== undefined) {
+                const day = text => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(text) && !isNaN(new Date(text + "T12:00:00Z").getTime()) ? text : ""
+                const from = day(asked.period_from), to = day(asked.period_to)
+                mock.period = from !== "" && to !== "" ? [from, to].sort() : [from || to, from || to]
+            }
             if (mock.changeError !== "")
                 return JSON.stringify({ error: mock.changeError, gone: mock.changeGone })
             return JSON.stringify(root.draftView(mock.required))
@@ -454,6 +462,35 @@ Item {
             day.date = "2026-11-03"
             tab.openDraft("20261117-090000-fedcba")
             tryCompare(day, "date", "2026-11-17")
+        }
+
+        // The period typed over digit by digit: the core answers each change, and takes one
+        // readable day alone for both ends (`invoice/edit.rs`).
+        function test_a_period_typed_over_is_the_one_typed_data() {
+            return [{ tag: "the last day's month and day", field: "invoicePeriodTo", at: 5, typed: "1201", was: ["2026-11-02", "2026-11-30"], is: ["2026-11-02", "2026-12-01"] },
+                    { tag: "the last day alone", field: "invoicePeriodTo", at: 8, typed: "05", was: ["2026-09-01", "2026-09-10"], is: ["2026-09-01", "2026-09-05"] },
+                    { tag: "through a month that is none", field: "invoicePeriodTo", at: 5, typed: "1015", was: ["2026-09-01", "2026-09-15"], is: ["2026-09-01", "2026-10-15"] },
+                    { tag: "the first day, past the last on the way", field: "invoicePeriodFrom", at: 8, typed: "03", was: ["2026-09-08", "2026-09-09"], is: ["2026-09-03", "2026-09-09"] },
+                    { tag: "the first day after the last", field: "invoicePeriodFrom", at: 5, typed: "1002", was: ["2026-09-08", "2026-09-09"], is: ["2026-10-02", "2026-10-02"] },
+                    { tag: "left half typed", field: "invoicePeriodTo", at: 5, typed: "19", was: ["2026-09-01", "2026-09-15"], is: ["2026-09-01", "2026-09-15"] }]
+        }
+        function test_a_period_typed_over_is_the_one_typed(row) {
+            mock.period = row.was
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            const field = named(editor, row.field)[0]
+            tryCompare(field, "date", row.was[row.field === "invoicePeriodTo" ? 1 : 0])
+            const text = named(field, "dateText")[0]
+            text.forceActiveFocus()
+            text.deselect()
+            text.cursorPosition = row.at
+            for (const digit of row.typed)
+                keyClick(digit)
+            compare(mock.period, row.is)
+            tab.forceActiveFocus()
+            compare([named(editor, "invoicePeriodFrom")[0].date, named(editor, "invoicePeriodTo")[0].date], row.is)
+            mock.period = null
         }
 
         // A note half written in one external invoice, and something else opened with the keyboard

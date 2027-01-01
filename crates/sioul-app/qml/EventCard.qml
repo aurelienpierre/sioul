@@ -448,15 +448,26 @@ CardFrame {
     }
 
     // New hours: a repeating event asks which times first.
-    function setTimes(times, onlyThis) {
-        if (card.event.recurring && onlyThis === undefined && times.all_day === (card.event.all_day === true)) {
-            card.timesAsked = times
+    function setTimes(times) {
+        if (card.event.recurring && times.all_day === (card.event.all_day === true)) {
+            card.timesAsked = { key: card.event.key, at: card.event.start, times: times }
             whichTimes.now().ask(card.event.summary, "")
             return
         }
-        card.change(Object.assign({ field: "when", at: card.event.start, only_this: onlyThis === true }, times), null)
+        card.change(Object.assign({ field: "when", at: card.event.start, only_this: false }, times), null)
     }
+    // The hours waiting for that answer, with the event they are for: the card may show another
+    // thing once it comes.
     property var timesAsked: null
+    function answerTimes(onlyThis) {
+        const asked = card.timesAsked
+        card.timesAsked = null
+        const order = Object.assign({ field: "when", at: asked.at, only_this: onlyThis }, asked.times)
+        if (card.there && !card.making && card.event.key === asked.key)
+            card.change(order, null)
+        else
+            card.sioul.changeEvent(asked.key, JSON.stringify(order))
+    }
 
     function setCategory(name, at) {
         const now = card.event.categories || []
@@ -3010,7 +3021,9 @@ CardFrame {
                 objectName: "eventWhichTimes"
                 sioul: card.sioul
                 theme: card.theme
-                onChosen: onlyThis => card.setTimes(card.timesAsked, onlyThis)
+                // It names its event, and answers for it whatever the card shows then.
+                readonly property bool keepsItsThing: true
+                onChosen: onlyThis => card.answerTimes(onlyThis)
             }
         }
     }

@@ -29,12 +29,27 @@ Item {
     // stays: followed each time its form is read again, so that a date refused is put back too. A
     // binding on `date` ends at the first digit typed.
     property var given: []
-    // Its form was read again while a date was half typed: shown once the field is left.
+    // Typed in since the keyboard came: the digits that follow are still to come, even where those
+    // there already read as a day ("2026-11-15" on the way to "2026-10-15").
+    property bool typed: false
+    // Its form was read again meanwhile: shown once the field is left.
     property bool waiting: false
+    // Nothing, or a day that exists: what a form that keeps each digit may keep. Half typed over, a
+    // date has its form and is no day ("2026-19-15").
+    function settled(): bool {
+        if (!/[0-9]/.test(field.date))
+            return true
+        const parts = /^([0-9]{4}|-)-([0-9]{2})-([0-9]{2})$/.exec(field.date)
+        if (parts === null)
+            return false
+        // A day without its year: any leap year's.
+        const day = new Date(Date.UTC(parts[1] === "-" ? 2000 : Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])))
+        return day.getUTCMonth() === Number(parts[2]) - 1 && day.getUTCDate() === Number(parts[3])
+    }
     function follow(): void {
         if (!Array.isArray(field.given) || field.given.length === 0)
             return
-        field.waiting = text.activeFocus && /[0-9]/.test(field.date) && !/^([0-9]{4}|-)-[0-9]{2}-[0-9]{2}$/.test(field.date)
+        field.waiting = text.activeFocus && field.typed
         if (!field.waiting)
             field.date = field.given[0] || ""
     }
@@ -101,6 +116,7 @@ Item {
     // Esc: the earlier date back, the month closed.
     function cancelMonth() {
         if (field.date !== field.earlier) {
+            field.typed = false
             field.date = field.earlier
             field.edited()
         }
@@ -159,6 +175,7 @@ Item {
                 if (field.masking)
                     return
                 // Dashes alone are no date: the field was emptied, and is typed again from its first place.
+                field.typed = true
                 const emptied = !/[0-9]/.test(text.text)
                 field.date = emptied ? "" : text.text
                 if (emptied)
@@ -168,7 +185,10 @@ Item {
             // By Tab the whole date is selected, so that the first digit starts over: the
             // mask keeps every place and a cursor at its end would swallow what is typed.
             onActiveFocusChanged: {
-                if (!text.activeFocus && field.waiting)
+                // Left: what its form holds is shown, also where what was typed is no day.
+                const shows = !text.activeFocus && (field.waiting || field.typed && !field.settled())
+                field.typed = false
+                if (shows)
                     field.follow()
                 field.remask()
                 // An empty field, however it was entered, is typed from its first place (a click
@@ -308,6 +328,7 @@ Item {
                                 year: field.shownYear
                                 month: field.shownMonth
                                 onClicked: day => {
+                                    field.typed = false
                                     field.date = field.iso(day)
                                     field.edited()
                                     picker.close()
