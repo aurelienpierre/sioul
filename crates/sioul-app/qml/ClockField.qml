@@ -119,7 +119,7 @@ TextField {
     // On a touch screen, or where it must be `exact`, what may be an hour on its way reads as no time either:
     // "20", "20:", "20:4", and three digits that a fourth would make another hour ("143").
     function readClock(typed) {
-        if ((field.sheet || field.exact) && !/^\s*(\d{1,2}[:hH.]\d\d|[3-9]\d\d|\d{4})\s*$/.test(String(typed)))
+        if ((field.sheet || field.exact) && !/^\s*(\d{1,2}[:hH.]\d\d|[3-9]\d\d|[3-9]\d:\d|\d{4})\s*$/.test(String(typed)))
             return ""
         const kept = String(typed).replace(/[\s_]/g, "")
         let parts = /^(\d{1,2})(?:[:hH.](\d\d)?)?$/.exec(kept)
@@ -144,7 +144,7 @@ TextField {
 
     // The hour as a form saves it: whole once it reads, else as typed, for the form to refuse.
     function said(): string {
-        return field.sheet && field.readClock(field.text) !== "" ? field.readClock(field.text) : field.text
+        return (field.sheet || field.exact) && field.readClock(field.text) !== "" ? field.readClock(field.text) : field.text
     }
 
     // Why what is typed is not taken, in words; "" when it reads, or holds no digit. A function, as `whole`.
@@ -422,6 +422,9 @@ TextField {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 field.settle()
                 field.closePanel()
+                // Qt says nothing of a mask half filled: the form hears it, and refuses it in words.
+                if (field.exact && !field.acceptableInput)
+                    field.accepted()
             } else if (/^\d$/.test(event.text) && field.inputMask !== "" && field.cursorPosition === field.length && field.selectedText === "") {
                 field.selectAll()
             }

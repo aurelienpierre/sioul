@@ -90,9 +90,15 @@ Item {
                 keyClick(digit)
             const shown = field().text
             keyClick(Qt.Key_Return)
-            compare(mock.asked, [], "Enter sends nothing")
+            compare(mock.asked, ["corvan@1 " + shown], "Enter sends it as typed, which is refused in words")
+            mock.asked = []
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().selectAll()
+            for (const digit of data.tag)
+                keyClick(digit)
             button("health-taken").clicked()
-            compare(mock.asked, ["corvan@1 " + shown], "the button sends it as typed, which is refused in words")
+            compare(mock.asked, ["corvan@1 " + shown], "the button too")
             verify(!/^\d\d:\d\d$/.test(shown), shown)
             dialog.ask("corvan@1")
             tryVerify(() => dialog.opened, 2000)
@@ -101,6 +107,14 @@ Item {
                 keyClick(digit)
             keyClick(Qt.Key_Return)
             compare(mock.asked[1], "corvan@1 20:45")
+            // Three digits that can be one hour alone.
+            dialog.ask("corvan@1")
+            tryVerify(() => dialog.opened, 2000)
+            field().selectAll()
+            for (const digit of "930")
+                keyClick(digit)
+            keyClick(Qt.Key_Return)
+            compare(mock.asked[2], "corvan@1 09:30")
         }
 
         function test_an_open_dose_starts_from_now() {
