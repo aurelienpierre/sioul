@@ -23,6 +23,7 @@ use sioul_core::capture;
 use sioul_core::card::Card;
 use sioul_core::projects::ProjectStore;
 use sioul_core::compose::Draft;
+use sioul_core::clients::linked;
 use sioul_core::links::{self, Kind as LinkKind, Loaded, LocalLinks};
 use sioul_core::notes;
 use sioul_core::plan::{self, Plan, Settings};
@@ -1927,8 +1928,7 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
     tell_frees_left(qt, shared, &left);
     if !apart.is_empty() {
-        let edges: Vec<links::Edge> = apart.into_iter().map(|to| links::Edge { from: links::task_uri(&uid), to, how: "link".into() }).collect();
-        if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+        if let Err(e) = tie_apart(shared, &links::task_uri(&uid), &apart) {
             tell(qt, shared, e);
         }
     }
@@ -2200,6 +2200,12 @@ fn retarget_note(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, path: &st
                 }
             })
         });
+    }
+    // The clients' own ties to it.
+    if let Ok(door) = sioul_core::clients::door::opened()
+        && let Err(e) = linked::follow(door.as_ref(), &old_uri, &new_uri)
+    {
+        eprintln!("sioul: clients: the ties to a note renamed keep its old name: {e}");
     }
     // Ties Sioul keeps itself, read again under their lock.
     let _ = LocalLinks::change(&LocalLinks::default_path(), |ties| {
@@ -3259,8 +3265,7 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
             Ok(applied)
         })?;
         if !kept_apart.is_empty() {
-            let edges: Vec<links::Edge> = kept_apart.iter().map(|to| links::Edge { from: links::task_uri(uid), to: to.clone(), how: "link".into() }).collect();
-            if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+            if let Err(e) = tie_apart(shared, &links::task_uri(uid), &kept_apart) {
                 tell(qt, shared, e);
             }
         }
@@ -5897,11 +5902,14 @@ fn rewrite(shared: &Arc<Shared>, change: &links::Rewrite) -> Result<(), String> 
 /// front matter; else the local file, as a message is never changed. Returns
 /// what the line says.
 pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> String {
-    let (said, written) = tie_written(shared, from, to);
+    let (said, written) = tie_tried(shared, from, to);
     if written {
         links_changed(qt, shared);
     }
-    said
+    match said {
+        Ok(line) if written && offer_client_untied(qt, shared, from, to, line.clone()) => String::new(),
+        said => said.unwrap_or_else(|e| e),
+    }
 }
 
 /// `link`, where what went wrong is told apart from what went well: Err
@@ -5915,8 +5923,60 @@ pub(crate) fn link_checked(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: 
     said.map(|_| ())
 }
 
+/// `link_checked`, a client's tie offered back by Undo (`offer_client_untied`): for what makes
+/// one change of several writes (`mail::fold_backs`).
+pub(crate) fn link_offered(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> Result<(), String> {
+    let (said, written) = tie_tried(shared, from, to);
+    if written {
+        links_changed(qt, shared);
+    }
+    let line = said?;
+    if written {
+        offer_client_untied(qt, shared, from, to, line);
+    }
+    Ok(())
+}
+
+/// The client among two things to tie, the other one, and the clients' files when they are open:
+/// where their tie is written (`clients::linked`). None for any other two things.
+fn client_end(loaded: &Loaded, a: &str, b: &str) -> Option<(Arc<dyn sioul_core::clients::door::Door>, sioul_core::clients::address::Address, String)> {
+    let world = loaded.world();
+    let (a, b) = (world.canonical(a), world.canonical(b));
+    let (client, other) = linked::ends(&a, &b)?;
+    Some((sioul_core::clients::door::opened().ok()?, client, other.to_string()))
+}
+
+/// Undo offered for the tie just made between a client and a thing, said by `line`; false for any other tie.
+fn offer_client_untied(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str, line: String) -> bool {
+    let Some((_, client, other)) = client_end(&loaded(shared), from, to) else { return false };
+    mail::offer_back(qt, shared, line, move |qt, shared| untie_client(qt, shared, &client, &other));
+    true
+}
+
+/// A client and a thing untied without a word more: what went wrong, "" for nothing.
+pub(crate) fn untie_client(qt: &QtThread, shared: &Arc<Shared>, client: &sioul_core::clients::address::Address, other: &str) -> String {
+    let undone = sioul_core::clients::door::opened().and_then(|door| linked::untie(door.as_ref(), &loaded(shared), &LocalLinks::default_path(), client, other));
+    links_changed(qt, shared);
+    undone.err().map(|e| crate::clientsview::words(&e)).unwrap_or_default()
+}
+
+/// What a task never holds of its ties, kept apart from it: a client's in the client's file, the
+/// others in Sioul's own links.
+fn tie_apart(shared: &Arc<Shared>, task: &str, apart: &[String]) -> Result<(), String> {
+    let loaded = loaded(shared);
+    let mut edges = Vec::new();
+    for to in apart {
+        match client_end(&loaded, task, to) {
+            Some((door, client, other)) => linked::tie(door.as_ref(), &loaded, &loaded.world(), &client, &other).map(|_| ()).map_err(|e| crate::clientsview::words(&e))?,
+            None => edges.push(links::Edge { from: task.to_string(), to: to.clone(), how: "link".into() }),
+        }
+    }
+    LocalLinks::add_all(&LocalLinks::default_path(), &edges).map(|_| ())
+}
+
 /// `link`'s tie, written without a word to the window: what the line says,
 /// and whether a tie was written (or its writing tried, and failed).
+#[cfg(test)]
 fn tie_written(shared: &Arc<Shared>, from: &str, to: &str) -> (String, bool) {
     let (said, written) = tie_tried(shared, from, to);
     (said.unwrap_or_else(|e| e), written)
@@ -5929,6 +5989,18 @@ fn tie_tried(shared: &Arc<Shared>, from: &str, to: &str) -> (Result<String, Stri
     let (from, to) = (world.canonical(from), world.canonical(to));
     if from.is_empty() || to.is_empty() || from == to {
         return (Ok(String::new()), false);
+    }
+    // A client's tie is its own file's, whatever the other thing is, so that its page says it.
+    if let Some((door, client, other)) = client_end(&loaded, &from, &to) {
+        // Named by the tie index when it is made already: this may run on the window's thread.
+        let built = kept_ties(shared, &loaded);
+        let world = built.as_ref().map_or_else(|| loaded.world(), |b| b.world(&loaded));
+        let title = || world.describe(&to).title;
+        return match linked::tie(door.as_ref(), &loaded, &world, &client, &other) {
+            Ok(true) => (Ok(say("link-made", &[("title", title())])), true),
+            Ok(false) => (Ok(say("link-already-tied", &[("title", title())])), false),
+            Err(e) => (Err(crate::clientsview::words(&e)), true),
+        };
     }
     // Already tied, in any way (a task made from a message holds it as its source): said, nothing written twice.
     if world.related(&from).iter().any(|r| r.uri == to) {
@@ -5950,6 +6022,23 @@ pub(crate) fn unlink(qt: &QtThread, shared: &Arc<Shared>, a: &str, b: &str) -> S
     let loaded = loaded(shared);
     let world = loaded.world();
     let (a, b) = (world.canonical(a), world.canonical(b));
+    if let Some((door, client, other)) = client_end(&loaded, &a, &b) {
+        match linked::untie(door.as_ref(), &loaded, &LocalLinks::default_path(), &client, &other) {
+            Ok(was) if !was.none() => {
+                links_changed(qt, shared);
+                let line = if was.by_record { format!("{} {}", tr().text("link-undone", None), tr().text("link-client-elsewhere", None)) } else { tr().text("link-undone", None) };
+                mail::offer_back(qt, shared, line, move |qt, shared| {
+                    let back = sioul_core::clients::door::opened().and_then(|door| linked::put_back(door.as_ref(), &LocalLinks::default_path(), &was));
+                    links_changed(qt, shared);
+                    back.err().map(|e| crate::clientsview::words(&e)).unwrap_or_default()
+                });
+                return String::new();
+            }
+            // Tied by a card, a record, a project or an invoice alone: undone below where it may be, else said.
+            Ok(_) => {}
+            Err(e) => return crate::clientsview::words(&e),
+        }
+    }
     let mut undone = false;
     let mut problem = None;
     let kept = loaded.kept_in_meeting(&a, &b);
@@ -5994,6 +6083,9 @@ pub(crate) fn unlink(qt: &QtThread, shared: &Arc<Shared>, a: &str, b: &str) -> S
         return tr().text("link-undone", None);
     }
     // What is left is written elsewhere: said, not changed behind your back.
+    if linked::ends(&a, &b).is_some() && kept_ties(shared, &loaded).is_some_and(|built| built.world(&loaded).related(&a).iter().any(|r| r.uri == b)) {
+        return tr().text("link-client-elsewhere", None);
+    }
     let how = world.related(&a).into_iter().find(|r| r.uri == b).map(|r| r.how).unwrap_or_default();
     tr().text(
         match how.as_str() {

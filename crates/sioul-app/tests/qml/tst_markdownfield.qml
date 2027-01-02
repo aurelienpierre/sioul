@@ -176,7 +176,7 @@ Item {
 
         // Each field written in place is this one.
         function test_each_page_that_writes_markdown_uses_it_with_its_bar() {
-            for (const name of ["CardNotes.qml", "NotesPage.qml", "EventDialog.qml", "Compose.qml", "SignatureForm.qml", "DayReview.qml", "LetterEditor.qml"]) {
+            for (const name of ["CardNotes.qml", "NotesPage.qml", "EventDialog.qml", "Compose.qml", "SignatureForm.qml", "DayReview.qml", "LetterEditor.qml", "ClientFile.qml", "ClientNoteDialog.qml", "ClientRowDialog.qml"]) {
                 const request = new XMLHttpRequest()
                 request.open("GET", Qt.resolvedUrl("../../qml/" + name), false)
                 request.send()

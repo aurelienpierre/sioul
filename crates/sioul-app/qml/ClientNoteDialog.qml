@@ -176,6 +176,12 @@ SafeDialog {
                     dialog.carried = false
                 }
             }
+            MarkdownBar {
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                field: textField
+            }
             MarkdownField {
                 id: textField
 

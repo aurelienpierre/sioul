@@ -66,6 +66,8 @@ pub struct Visit {
     pub key: String,
     pub uri: String,
     pub tomorrow: bool,
+    /// Its day in words, "Monday 2 November", for one of the past; "" else.
+    pub day: String,
     /// The row written on it (`<kind>/<row>`), "" none.
     pub row: String,
     /// Which time of a repeating appointment (`agenda::Turn::rid`), for the row's tie; "" for any other.
@@ -212,6 +214,9 @@ pub struct Whole {
     pub session_name: String,
     /// What is tied to them, invoices first, then projects, appointments, the rest.
     pub tied: Vec<Named>,
+    /// The times of each tied appointment that are over, by its address, the latest first
+    /// (`past`): what a session is written on, or the one written.
+    pub past: BTreeMap<String, Vec<Visit>>,
     /// The file holds something.
     pub used: bool,
     /// It is not on this device: nothing of it is read nor written here.
@@ -283,6 +288,8 @@ pub struct RowView {
     pub read_only: bool,
     pub fields: Vec<FieldView>,
     pub ties: Vec<Named>,
+    /// The appointment it was written on; its `key` "" when that one is no longer there to open.
+    pub appointment: Option<Visit>,
 }
 
 impl Base<'_> {
@@ -302,6 +309,11 @@ impl Base<'_> {
 
     fn at(&self, seconds: i64) -> Option<jiff::Zoned> {
         jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(self.zone.clone()))
+    }
+
+    /// Now, no later than the end of the day shown.
+    fn now(&self) -> i64 {
+        crate::zone::now().timestamp().as_second().min(self.start_of(self.today) + 86_400)
     }
 
     fn start_of(&self, day: Date) -> i64 {
@@ -411,10 +423,205 @@ fn visits(base: &Base, occurrences: &[Occurrence]) -> Vec<Visit> {
             key: o.key.clone(),
             uri: crate::links::event_uri(&o.uid),
             tomorrow,
+            day: String::new(),
         });
     }
     out.sort_by(|a, b| a.start.cmp(&b.start).then(a.name.cmp(&b.name)));
     out
+}
+
+/// How many times of one repeating appointment are offered, the latest ones, and how far back they are looked for.
+const PAST_TIMES: usize = 12;
+const PAST_DAYS: i64 = 400;
+
+/// The times of the appointment tied by `tie` that are over by `now`, the latest first, each with
+/// its record when one is written on it. One without a record only where a session could be
+/// written: never a time to come, cancelled, or declined, nor one whose event is not here.
+fn past(base: &Base, tie: &Tie, client: &Client, now: i64) -> Vec<Visit> {
+    let visit = |o: &Occurrence, row: String| Visit {
+        client: client.id.clone(),
+        name: client.shown_name(base.contacts),
+        title: o.summary.clone(),
+        time: if o.all_day { String::new() } else { base.at(o.start).map(|at| at.strftime("%H:%M").to_string()).unwrap_or_default() },
+        start: o.start,
+        key: o.key.clone(),
+        uri: tie.other.clone(),
+        day: base.at(o.start).map(|at| base.day_words(at.date())).unwrap_or_default(),
+        row,
+        rid: o.rid.clone(),
+        ..Visit::default()
+    };
+    let Some(event) = base.events.iter().find(|e| links::event_uri(&e.uid) == tie.other) else {
+        // Its records stay: each says the day its tie kept.
+        let mut rows: Vec<Visit> = base.index.ties_to(&tie.other).into_iter().filter(|t| t.client == client.id && base.index.row_exists(&t.at)).map(|t| visit(&Occurrence { start: t.day.or_else(|| base.index.row_day(&t.at)).map_or(0, |d| base.start_of(d)), all_day: true, summary: t.title.clone(), rid: t.rid.clone(), ..Occurrence::default() }, row_part(&t.at))).collect();
+        rows.sort_by_key(|v| -v.start);
+        return rows;
+    };
+    times_over(base, event, &client.id, now - PAST_DAYS * 86_400, now).into_iter().map(|(o, row)| visit(&o, row)).take(PAST_TIMES).collect()
+}
+
+/// The times of `event` over by `now`, those of a repeating one since `from`, the latest first,
+/// each with the record of `client` written on it ("" none): one without a record only when it is
+/// neither cancelled nor declined.
+fn times_over(base: &Base, event: &EventRef, client: &str, from: i64, now: i64) -> Vec<(Occurrence, String)> {
+    let over = |end: i64, start: i64| start > 0 && end.max(start) <= now;
+    let one = |rid: String, start: i64, end: i64, all_day: bool, cancelled: bool, title: &str| Occurrence { uid: event.uid.clone(), key: event.key.clone(), summary: title.to_string(), start, end, all_day, cancelled, rid, ..Occurrence::default() };
+    let text = if event.recurring || !event.guests.is_empty() { crate::files::read_to_string(std::path::Path::new(&event.key)).unwrap_or_default() } else { String::new() };
+    let mut times: Vec<Occurrence> = if event.recurring {
+        crate::agenda::turns(&text, from, now, base.zone).into_iter().map(|t| one(t.rid, t.start, t.end, t.all_day, t.cancelled, if t.title.trim().is_empty() { &event.summary } else { &t.title })).collect()
+    } else {
+        vec![one(String::new(), event.start, event.end, event.all_day, event.cancelled, &event.summary)]
+    };
+    times.retain(|o| over(o.end, o.start));
+    times.sort_by_key(|o| -o.start);
+    let declined = {
+        let own = crate::agenda::own_addresses();
+        let mine: Vec<String> = crate::agenda::participants(&text).into_iter().filter(|p| !p.organizer && own.iter().any(|o| o.eq_ignore_ascii_case(p.address.trim()))).map(|p| p.answer).collect();
+        mine.iter().any(|a| a == "declined") && !mine.iter().any(|a| a == "accepted" || a == "tentative")
+    };
+    times
+        .iter()
+        .filter_map(|o| {
+            let day = base.at(o.start)?.date();
+            let row = row_on(base, event, client, o, day, &times);
+            (!row.is_empty() || !(o.cancelled || event.cancelled || declined)).then(|| (o.clone(), row))
+        })
+        .collect()
+}
+
+/// The times of each client's appointments that ended after `from` and by `now` and have no
+/// record, by the event's address: what « Write the session » tells (docs/rules.md, phase 39).
+/// A client named by an appointment's title alone is no client of it.
+fn unwritten(base: &Base, from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> {
+    let mut out: BTreeMap<String, Vec<Occurrence>> = BTreeMap::new();
+    for event in base.events {
+        let client = match appointment::client_of_event(event, base.index, base.clients, base.contacts) {
+            appointment::Found::Tied { client, .. } | appointment::Found::Card(client) => client,
+            appointment::Found::Offer(_) | appointment::Found::None => continue,
+        };
+        if base.client(&client).is_none_or(|c| !c.listed()) {
+            continue;
+        }
+        let times: Vec<Occurrence> = times_over(base, event, &client, from, now).into_iter().filter(|(o, row)| row.is_empty() && o.end.max(o.start) > from).map(|(o, _)| o).collect();
+        if !times.is_empty() {
+            out.insert(links::event_uri(&event.uid), times);
+        }
+    }
+    out
+}
+
+/// `unwritten` on this device: none while its clients' files are not open, nor while no kind of
+/// record is written on an appointment.
+pub fn unwritten_here(from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> {
+    let none = BTreeMap::new();
+    let Ok(config) = crate::config::Config::load(&crate::config::default_path()) else { return none };
+    let Ok(door) = super::door::opened() else { return none };
+    if session_kind(&config.clients).is_none() {
+        return none;
+    }
+    let zone = crate::zone::current();
+    // Before anything of the files is opened: the events that may have ended in that time.
+    let events: Vec<EventRef> = crate::agenda::event_refs().into_iter().filter(|e| e.task.is_empty() && !e.uid.is_empty() && e.start > 0 && e.start <= now && (e.recurring || e.end.max(e.start) > from)).collect();
+    if events.is_empty() {
+        return none;
+    }
+    let every = match super::record::every(door.as_ref()) {
+        Ok(read) => read.items,
+        Err(e) => {
+            eprintln!("sioul: the clients' records were not read for the rules: {e}");
+            return none;
+        }
+    };
+    if every.is_empty() {
+        return none;
+    }
+    let contacts = crate::contacts::all();
+    let loaded = links::Loaded { events, contacts, local: links::LocalLinks::load(&links::LocalLinks::default_path()), ..links::Loaded::default() };
+    let linked = super::linked::links(&loaded);
+    let index = Index::build(door.as_ref(), &every, &super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, links: &linked, ..super::ties::Sources::default() });
+    let clients: Vec<Client> = every.into_iter().filter(Client::listed).collect();
+    let (tr, world) = (Translator::new("en"), loaded.world());
+    let describe = |uri: &str| world.describe(uri);
+    let today = crate::zone::now().date();
+    unwritten(&Base { door: door.as_ref(), settings: &config.clients, clients: &clients, unread: 0, contacts: &loaded.contacts, events: &loaded.events, index: &index, today, zone: &zone, tr: &tr, describe: &describe }, from, now)
+}
+
+/// The appointment a record was written on, its own time of a repeating one. One that is no longer
+/// there, or whose calendar is not on this device, by the day and the title its tie kept, without a
+/// file to open (`key` ""); None when nothing is left to say of it.
+fn appointment_of(base: &Base, client: &Client, row_uri: &str) -> Option<Visit> {
+    let tie = base.index.of_row(row_uri).find(|t| t.how == TieHow::Appointment)?;
+    let said = |title: &str, start: i64, all_day: bool, key: &str| {
+        let at = base.at(start).filter(|_| start > 0);
+        Visit {
+            client: client.id.clone(),
+            title: title.trim().to_string(),
+            day: at.as_ref().map(|at| base.day_words(at.date())).unwrap_or_default(),
+            time: at.filter(|_| !all_day).map(|at| at.strftime("%H:%M").to_string()).unwrap_or_default(),
+            start,
+            key: key.to_string(),
+            uri: tie.other.clone(),
+            row: row_part(row_uri),
+            rid: tie.rid.clone(),
+            ..Visit::default()
+        }
+    };
+    let here = base.events.iter().find(|e| links::event_uri(&e.uid) == tie.other).and_then(|event| {
+        let words = |own: &str| if !tie.words().trim().is_empty() && tie.shown.is_some() { tie.words().to_string() } else if own.trim().is_empty() { event.summary.clone() } else { own.to_string() };
+        if !event.recurring {
+            return Some(said(&words(""), event.start, event.all_day, &event.key));
+        }
+        let text = crate::files::read_to_string(std::path::Path::new(&event.key)).ok()?;
+        let turn = match tie.day {
+            _ if !tie.rid.is_empty() => crate::agenda::turn_named(&text, &tie.rid, base.zone),
+            Some(day) => crate::agenda::turns(&text, base.start_of(day), base.start_of(day) + 86_400, base.zone).into_iter().next(),
+            None => None,
+        }?;
+        Some(said(&words(&turn.title), turn.start, turn.all_day, &event.key))
+    });
+    let gone = || said(tie.words(), tie.day.or_else(|| base.index.row_day(row_uri)).map_or(0, |d| base.start_of(d)), true, "");
+    Some(here.unwrap_or_else(gone)).filter(|v| !v.title.is_empty())
+}
+
+/// A record written on an appointment, as the appointment's card names it: "Treatment · Marie Exemple".
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RecordOn {
+    pub client: String,
+    /// `<kind>/<row>`.
+    pub row: String,
+    pub words: String,
+}
+
+/// The records written on the time of the event `uri` that starts at `start`, one by client.
+pub fn records_on(base: &Base, uri: &str, start: i64) -> Vec<RecordOn> {
+    let Some(event) = base.events.iter().find(|e| links::event_uri(&e.uid) == uri) else { return Vec::new() };
+    let mut clients: Vec<&str> = base.index.ties_to(uri).iter().filter(|t| t.at != t.client_uri()).map(|t| t.client.as_str()).collect();
+    clients.sort_unstable();
+    clients.dedup();
+    if clients.is_empty() {
+        return Vec::new();
+    }
+    let near: Vec<Occurrence> = if event.recurring {
+        let text = crate::files::read_to_string(std::path::Path::new(&event.key)).unwrap_or_default();
+        crate::agenda::turns(&text, start - 2 * 86_400, start + 2 * 86_400, base.zone).into_iter().map(|t| Occurrence { uid: event.uid.clone(), rid: t.rid, start: t.start, ..Occurrence::default() }).collect()
+    } else {
+        vec![Occurrence { uid: event.uid.clone(), start: event.start, ..Occurrence::default() }]
+    };
+    let Some(time) = near.iter().find(|o| !event.recurring || o.start == start) else { return Vec::new() };
+    let Some(day) = base.at(time.start).map(|at| at.date()) else { return Vec::new() };
+    clients
+        .into_iter()
+        .filter_map(|id| {
+            let client = base.client(id).filter(|c| c.listed())?;
+            let row = row_on(base, event, id, time, day, &near);
+            let (kind, row_id) = row.split_once('/')?;
+            if !base.index.row_exists(&super::address::row_uri(id, kind, row_id)) {
+                return None;
+            }
+            let name = base.settings.kind.get(kind).map_or(kind, |k| k.name.as_str());
+            Some(RecordOn { client: id.to_string(), words: format!("{name} · {}", client.shown_name(base.contacts)), row })
+        })
+        .collect()
 }
 
 /// `<kind>/<row>` of a row's address, "" for anything else.
@@ -789,11 +996,20 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
     }
     // What is tied, each thing once, its closest tie; the cards are said above, the file's parts below.
     let mut seen = BTreeSet::new();
-    let mut ties: Vec<&Tie> = base.index.of_client(id).iter().filter(|t| t.how != TieHow::Card && super::address::Address::parse(&t.other).is_none()).collect();
+    let mut ties: Vec<&Tie> = base.index.of_client(id).iter().filter(|t| t.kept != KeptIn::Record && super::address::Address::parse(&t.other).is_none()).collect();
     ties.sort_by_key(|t| rank(t.how));
     let mut tied: Vec<(u8, Named)> = ties.into_iter().filter(|t| seen.insert(t.other.clone())).map(|t| (rank(t.how), named(base, t))).collect();
     tied.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.when.cmp(&a.1.when)).then(a.1.title.cmp(&b.1.title)));
     out.tied = tied.into_iter().map(|(_, n)| n).collect();
+    for named in out.tied.iter().filter(|n| links::kind_of(&n.uri) == links::Kind::Event) {
+        let Some(tie) = base.index.of_client(id).iter().find(|t| t.how == TieHow::Appointment && t.other == named.uri) else { continue };
+        // The one the page's own button is for is not said twice.
+        let at_hand = |v: &Visit| out.session.as_ref().is_some_and(|s| s.uri == v.uri && s.start == v.start);
+        let times: Vec<Visit> = past(base, tie, client, base.now()).into_iter().filter(|v| !at_hand(v) && (!v.row.is_empty() || !out.session_kind.is_empty())).collect();
+        if !times.is_empty() {
+            out.past.insert(named.uri.clone(), times);
+        }
+    }
     let now = base.start_of(base.today);
     out.history = out.tied.iter().filter(|n| n.when > 0).map(|n| Moment { when: n.when, date: n.date.clone(), kind: n.kind.clone(), title: n.title.clone(), detail: n.detail.clone(), uri: n.uri.clone(), key: n.key.clone(), coming: n.when >= now + 86_400 }).collect();
     // The file.
@@ -928,6 +1144,7 @@ pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, E
         read: row.generation.to_string(),
         read_only: row.read_only(base.settings),
         fields: field_views(base, &row, def, &files),
+        appointment: appointment_of(base, client, &uri),
         ties: base.index.of_row(&uri).filter(|t| super::address::Address::parse(&t.other).is_none() && seen.insert(t.other.clone())).map(|t| named(base, t)).collect(),
     })
 }
@@ -1170,6 +1387,83 @@ mod tests {
         assert_eq!(read(&answered, &clients()).1, "agreed");
         record::change(&door, &marie.id, &record::Change { agreed: Some(Some("2026-11-20".parse().unwrap())), ..Default::default() }).unwrap();
         assert_eq!(read(&answered, &clients()).1, "");
+    }
+
+    /// A session is written on any appointment that is over, each time of a repeating one by
+    /// itself, and the one written is offered instead; never on one to come, cancelled, declined or
+    /// not here. The record says its appointment, and the appointment its record.
+    #[test]
+    fn a_session_is_written_on_any_past_day() {
+        let (door, settings, tr, zone) = (Memory::new(), templates(), Translator::new("en"), TimeZone::UTC);
+        let today: Date = "2026-11-24".parse().unwrap();
+        let dir = std::env::temp_dir().join(format!("sioul-past-sessions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |day: &str, hour: i8| day.parse::<Date>().unwrap().at(hour, 0, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        let ics = |name: &str, more: &str| {
+            let path = dir.join(format!("{name}.ics"));
+            let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//EN\r\nBEGIN:VEVENT\r\nUID:{name}\r\nDTSTAMP:20261001T000000Z\r\nSUMMARY:Massage\r\n{more}END:VEVENT\r\nEND:VCALENDAR\r\n");
+            std::fs::write(&path, &text).unwrap();
+            crate::agenda::event_ref(&text, &path.display().to_string(), &TimeZone::UTC).unwrap()
+        };
+        let guest = "ORGANIZER:mailto:host@example.org\r\nATTENDEE;PARTSTAT=DECLINED:mailto:me@example.org\r\n";
+        let events = vec![
+            ics("once", "DTSTART:20261103T140000Z\r\nDTEND:20261103T150000Z\r\n"),
+            ics("weekly", "DTSTART:20261102T090000Z\r\nDTEND:20261102T100000Z\r\nRRULE:FREQ=WEEKLY\r\nEXDATE:20261109T090000Z\r\n"),
+            ics("coming", "DTSTART:20261201T140000Z\r\nDTEND:20261201T150000Z\r\n"),
+            ics("cancelled", "DTSTART:20261104T140000Z\r\nDTEND:20261104T150000Z\r\nSTATUS:CANCELLED\r\n"),
+            ics("declined", &format!("DTSTART:20261105T140000Z\r\nDTEND:20261105T150000Z\r\n{guest}")),
+        ];
+        crate::agenda::own_addresses_here(Some(&["me@example.org"]));
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        for uid in ["once", "weekly", "coming", "cancelled", "declined", "elsewhere"] {
+            ties::tie(&door, &Address::Client { id: marie.id.clone() }, &format!("sioul:event/{uid}"), &Said::default()).unwrap();
+        }
+        let clients = record::list(&door).unwrap().items;
+        let read = |f: &dyn Fn(&Base)| {
+            let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+            f(&Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today, zone: &zone, tr: &tr, describe: &describe });
+        };
+        let past = |base: &Base| super::whole(base, &marie.id, &crate::clients::Clients::default(), &[]).unwrap().past;
+        read(&|base| {
+            let past = past(base);
+            assert_eq!(past.keys().map(String::as_str).collect::<Vec<_>>(), ["sioul:event/once", "sioul:event/weekly"]);
+            let once = &past["sioul:event/once"][0];
+            assert_eq!((once.start, once.day.as_str(), once.time.as_str(), once.rid.as_str(), once.row.as_str()), (at("2026-11-03", 14), "Tuesday 3 November", "14:00", "", ""));
+            let weekly: Vec<_> = past["sioul:event/weekly"].iter().map(|v| (v.start, v.rid.clone(), v.row.clone())).collect();
+            assert_eq!(weekly, [("2026-11-23", "20261123T090000Z"), ("2026-11-16", "20261116T090000Z"), ("2026-11-02", "20261102T090000Z")].map(|(d, rid)| (at(d, 9), rid.to_string(), String::new())), "each time, the one left out aside");
+        });
+        // What a rule is told: the times over within the week, each once; never one to come, cancelled or declined.
+        let told = |base: &Base, now: i64| super::unwritten(base, now - 7 * 86_400, now).into_iter().flat_map(|(uri, times)| times.into_iter().map(move |o| (uri.clone(), o.start))).collect::<Vec<_>>();
+        read(&|base| {
+            assert_eq!(told(base, at("2026-11-06", 12)), [("sioul:event/once".to_string(), at("2026-11-03", 14)), ("sioul:event/weekly".to_string(), at("2026-11-02", 9))]);
+            assert_eq!(told(base, at("2026-11-16", 9)), [], "under way, and the one before left out");
+            assert_eq!(told(base, at("2026-11-16", 10)), [("sioul:event/weekly".to_string(), at("2026-11-16", 9))], "over at its end");
+        });
+        // Written on one of its times: that one opens it, the others are still to write.
+        let fields = BTreeMap::from([("services".to_string(), toml::Value::from("Massage"))]);
+        let kept = file::add_row(&door, &marie.id, "treatment", "2026-11-16", fields.clone(), &settings).unwrap();
+        let row = Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: kept.id.clone() };
+        ties::tie(&door, &row, "sioul:event/weekly", &Said { day: Some("2026-11-16".parse().unwrap()), title: "Massage".into(), rid: "20261116T090000Z".into() }).unwrap();
+        let lost = file::add_row(&door, &marie.id, "treatment", "2026-10-05", fields, &settings).unwrap();
+        ties::tie(&door, &Address::Row { client: marie.id.clone(), kind: "treatment".into(), row: lost.id.clone() }, "sioul:event/elsewhere", &Said { day: Some("2026-10-05".parse().unwrap()), title: "Sauna".into(), rid: String::new() }).unwrap();
+        read(&|base| {
+            let past = past(base);
+            let written = format!("treatment/{}", kept.id);
+            assert_eq!(past["sioul:event/weekly"].iter().map(|v| v.row.as_str()).collect::<Vec<_>>(), ["", written.as_str(), ""]);
+            assert_eq!(past["sioul:event/elsewhere"].iter().map(|v| v.row.clone()).collect::<Vec<_>>(), [format!("treatment/{}", lost.id)], "a record stays when its event is not here");
+            assert_eq!(told(base, at("2026-11-17", 12)), [], "its session is written");
+            let about = super::row(base, &marie.id, "treatment", &kept.id).unwrap().appointment.unwrap();
+            assert_eq!((about.day.as_str(), about.time.as_str(), about.title.as_str(), about.start), ("Monday 16 November", "09:00", "Massage", at("2026-11-16", 9)));
+            assert_eq!(about.key, events[1].key);
+            let gone = super::row(base, &marie.id, "treatment", &lost.id).unwrap().appointment.unwrap();
+            assert_eq!((gone.day.as_str(), gone.time.as_str(), gone.title.as_str(), gone.key.as_str()), ("Monday 5 October", "", "Sauna", ""));
+            let on = |day: &str| records_on(base, "sioul:event/weekly", at(day, 9)).into_iter().map(|r| (r.words, r.row)).collect::<Vec<_>>();
+            assert_eq!(on("2026-11-16"), [("Treatment · Marie Exemple".to_string(), written.clone())]);
+            assert!(on("2026-11-23").is_empty() && records_on(base, "sioul:event/once", at("2026-11-03", 14)).is_empty());
+        });
+        crate::agenda::own_addresses_here(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A client's page: their session offered today, their databases and folders, what is tied

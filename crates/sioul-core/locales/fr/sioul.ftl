@@ -3599,6 +3599,7 @@ link-undone = Le lien est défait.
 link-is-plan = Ce lien est une étape ou une attente : il se change dans la tâche.
 link-in-text = Ce lien est écrit dans le texte de la note : modifiez la note pour l’enlever.
 link-is-guest = Cette personne est invitée à l’événement : cela se change dans l’événement.
+link-client-elsewhere = Ce qui les lie encore est dans une fiche, une carte, un projet ou une facture : cela se change là.
 link-not-found = Ce lien n’existe plus.
 link-kept-in-meeting = Ce lien est écrit dans une réunion avec d’autres : il y reste, car ses invités seraient prévenus de tout changement de l’événement.
 link-not-made = Cela n’a pas pu être fait.
@@ -13318,6 +13319,7 @@ rules-event-event-is-made = est créé
 rules-event-event-moves = est déplacé
 rules-event-event-starts-soon = commence bientôt
 rules-event-event-time-comes = a une date dans la semaine
+rules-event-event-session-unwritten = est terminé, avec un client, sa séance pas écrite
 rules-event-event-is-over = est terminé
 rules-event-movement-appears = apparaît
 rules-event-movement-did-not-leave = n’est pas parti à son jour
@@ -13928,6 +13930,7 @@ rule-heading-event-is-made = Quand un événement est créé
 rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
+rule-heading-event-session-unwritten = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
 rule-heading-event-journey-planned = Quand vous prévoyez un trajet
@@ -14515,6 +14518,7 @@ rules-tell-body-item = { $event ->
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
+        [event-session-unwritten] Un rendez-vous est terminé, sa séance n’est pas écrite
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-journey-planned] Un trajet est prévu : { $title }
         [event-is-restored] Un événement annulé est rétabli : { $title }
@@ -15432,6 +15436,10 @@ clients-card-gone = Une carte qui n’est plus dans vos contacts
 clients-note-untitled = Note sans titre
 clients-session-write = Écrire la séance
 clients-session-open = Ouvrir la séance
+clients-session-write-of = Écrire la séance du { $day }
+clients-session-open-of = Ouvrir la séance du { $day }
+clients-session-written = Séance écrite
+clients-save-first = Ce qui a été changé ici n’est pas encore enregistré : enregistrez d’abord, ou annulez.
 clients-billing = Coordonnées de facturation
 clients-tied = Lié à ce client
 clients-file = Son dossier
@@ -15995,6 +16003,8 @@ rules-refused-no-letter = Aucune lettre ne lui est liée.
 rules-refused-paper-gone = Le papier n’est plus là.
 rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
 rules-tell-title-item = Pour l’une de vos règles
+rules-tell-session = Écrire la séance
+rules-tell-session-body = Un rendez-vous est terminé : { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject } : { $paper } était déjà dans Papiers.
        *[yes] { $Subject } : { $paper } est maintenant dans Papiers.
@@ -17361,6 +17371,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
 rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.
+rule-preset-name-session-to-write = Me dire d’écrire la séance d’un client
+rule-preset-session-to-write = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul le dit une fois : « Écrire la séance ». Ni le client ni le titre n’est nommé. Éteint tant que vous ne l’allumez pas.
 
 # Un trajet créé depuis la fiche d’un événement (trajets J2).
 journey-no-way = Choisissez comment vous y allez.

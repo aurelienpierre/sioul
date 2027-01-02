@@ -3571,6 +3571,7 @@ link-undone = The tie is undone.
 link-is-plan = This tie is a step or a wait: change it in the task.
 link-in-text = This link is written in the note's text: edit the note to take it out.
 link-is-guest = This person is a guest of the event: change it in the event.
+link-client-elsewhere = What still ties them is in a record, a card, a project or an invoice: change it there.
 link-not-found = This tie is no longer there.
 link-kept-in-meeting = This tie is written in a meeting with others: it stays there, as its guests would hear of any change to the event.
 link-not-made = It could not be made.
@@ -12825,6 +12826,7 @@ rules-event-event-is-made = is made
 rules-event-event-moves = moves
 rules-event-event-starts-soon = starts soon
 rules-event-event-time-comes = has a time within a week
+rules-event-event-session-unwritten = is over with a client, its session not written
 rules-event-event-is-over = is over
 rules-event-movement-appears = appears
 rules-event-movement-did-not-leave = did not leave on its day
@@ -13435,6 +13437,7 @@ rule-heading-event-is-made = When an event is made
 rule-heading-event-moves = When an event moves
 rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
+rule-heading-event-session-unwritten = When an appointment of a client is over and its session isn’t written
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
 rule-heading-event-journey-planned = When you plan a journey
@@ -14022,6 +14025,7 @@ rules-tell-body-item = { $event ->
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
+        [event-session-unwritten] An appointment is over, its session not written
         [event-is-cancelled] An event was cancelled: { $title }
         [event-journey-planned] A journey is planned: { $title }
         [event-is-restored] A cancelled event is back: { $title }
@@ -14943,6 +14947,10 @@ clients-card-gone = A card that is no longer in your contacts
 clients-note-untitled = Untitled note
 clients-session-write = Write the session
 clients-session-open = Open the session
+clients-session-write-of = Write the session of { $day }
+clients-session-open-of = Open the session of { $day }
+clients-session-written = Session written
+clients-save-first = What was changed here is not saved yet: save it first, or cancel.
 clients-billing = Billing details
 clients-tied = Tied to this client
 clients-file = Their file
@@ -15506,6 +15514,8 @@ rules-refused-no-letter = No letter is tied to it.
 rules-refused-paper-gone = The paper is no longer there.
 rules-refused-infected-file = The antivirus refused its file: it is not kept.
 rules-tell-title-item = For one of your rules
+rules-tell-session = Write the session
+rules-tell-session-body = An appointment is over: { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject }: { $paper } was in Papers already.
        *[yes] { $Subject }: { $paper } is in Papers now.
@@ -16865,6 +16875,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
 rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.
+rule-preset-name-session-to-write = Tell me to write a client’s session
+rule-preset-session-to-write = When an appointment of a client is over and its session isn’t written, Sioul says so once: « Write the session ». Neither the client nor the title is named. Off until you turn it on.
 
 # A journey made from an event's card (journeys J2).
 journey-no-way = Choose how you go there.

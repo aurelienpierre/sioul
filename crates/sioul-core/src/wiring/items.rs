@@ -61,6 +61,16 @@ pub fn read(kinds: &BTreeSet<&'static str>) -> Vec<Item> {
 }
 
 impl Engine<'_> {
+    /// The appointments whose session isn't written, marked for the rules hooked on it
+    /// (`objects::SESSION`): the clients' files are opened only when there is one. Not done for what
+    /// an agent previews, which could name a client kept from it.
+    pub fn mark_sessions<'r>(&self, rules: impl IntoIterator<Item = &'r Rule>, items: &mut [Item]) {
+        if rules.into_iter().any(|r| r.when.kind == "event" && r.when.event == objects::SESSION) {
+            let now = self.now.timestamp().as_second();
+            objects::mark_sessions(items, &crate::clients::view::unwritten_here(now - engine::NEWEST, now), &self.zone);
+        }
+    }
+
     /// What a rule would do to the current snapshot of one phase-3 object
     /// type, against this device's event memory. The memory and objects are
     /// only read; action callbacks run in Preview mode and write nothing.
@@ -337,6 +347,10 @@ impl Engine<'_> {
             let kept = memory.gone.get(base).filter(|gone| gone.confirmed && rule.then.action == "cancel-preparation").map(|gone| gone.item(base));
             let Some(item) = items.iter().find(|i| i.address == base && kinds.contains(i.kind)).or(kept.as_ref()) else { continue };
             let Some(event) = declare::of(item.kind).and_then(|t| t.event(&rule.when.event)).map(|e| e.id) else { continue };
+            // A session written since, its appointment cancelled: no longer to say.
+            if event == objects::SESSION && !objects::sessions_of(item).iter().any(|(object, _, _)| *object == act.object) {
+                continue;
+            }
             // A moment's own act (`dispatch::once_object`) keeps its moment: what it stamps is the same at each try.
             let signal = Signal { kind: item.kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
             let hooked = self.hooked(&signal, &[(*rule, same.clone())], Mode::Retry, &pass.work);
@@ -417,7 +431,9 @@ impl Engine<'_> {
         // sees the same memory and acts once.
         let acted: Result<Outcome, crate::filelock::LockRefused> = crate::filelock::with_lock(&path, || {
             let mut memory = Memory::load(&path);
-            Ok(self.on_items(&(self.reread)(&kinds), &kinds, &mut memory, tr))
+            let mut items = (self.reread)(&kinds);
+            self.mark_sessions(self.rules.running().chain(&presets), &mut items);
+            Ok(self.on_items(&items, &kinds, &mut memory, tr))
         });
         acted.unwrap_or_else(|refused| {
             eprintln!("sioul: rules: {refused}");

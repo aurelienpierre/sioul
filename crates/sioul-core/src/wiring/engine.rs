@@ -1417,6 +1417,18 @@ impl<'a> Engine<'a> {
                 // Open last: a phone's notice keeps it alone (its verbs are the window's).
                 said.action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
             }
+            // A client's appointment over (phase 39): when it was, never its title nor the client.
+            Subject::Item(item) if c.event == crate::wiring::objects::SESSION => {
+                let start = crate::wiring::objects::sessions_of(item).into_iter().find(|(o, _, _)| *o == object).map(|(_, start, _)| start);
+                let at = start.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| t.to_zoned(self.zone.clone()));
+                let all_day = item.field("all-day").first().is_some_and(|y| y == "yes");
+                let time = at.as_ref().filter(|_| !all_day).map(|at| at.strftime("%H:%M").to_string());
+                let day = at.as_ref().filter(|at| at.date() != self.now.date()).map(|at| tr.day_in(at.date(), self.now.date()));
+                let mut args = crate::i18n::args();
+                args.set("when", day.into_iter().chain(time).collect::<Vec<_>>().join(", "));
+                let heading = if Self::fixed(rule, "words").is_some() { title.clone() } else { tr.text("rules-tell-session", None) };
+                Notice::new(object.clone(), notice::Kind::Own(row), heading, tr.text("rules-tell-session-body", Some(&args))).action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
+            }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();
                 args.set("title", shown.clone());

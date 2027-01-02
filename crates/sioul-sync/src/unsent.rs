@@ -220,6 +220,9 @@ pub fn renew(key: &str) -> Result<Renewed, Refused> {
         })?;
         // A fresh UID: what named the old one here names the new one, in the same change (A2).
         let renamed = if fresh { sioul_core::uidrename::rename(&sioul_core::uidrename::Places::here(), &entry.uid, &new_uid) } else { Vec::new() };
+        if fresh {
+            follow_clients(&entry.uid, &new_uid);
+        }
         Ok(Renewed { from: from.clone(), to, uid_was: if fresh { entry.uid.clone() } else { String::new() }, text_was: text, renamed })
     })
 }
@@ -243,6 +246,11 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
         // one changed since keeps the fresh UID, and the Undo says so (review 25 R25-8).
         // Each through its own writer: a record under its lock, the health state through its own (review 26 R26-2).
         let left = renewed.renamed.iter().filter(|f| !sioul_core::uidrename::put_back(f)).count();
+        if !renewed.uid_was.is_empty()
+            && let Some(entry) = Log::load(&log_path()).get(&key)
+        {
+            follow_clients(&entry.uid, &renewed.uid_was);
+        }
         let old = component(&renewed.from, 0).unwrap_or_default();
         refused::change(&log_path(), |log| {
             if let Some(e) = log.get_mut(&key) {
@@ -255,6 +263,16 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
         })?;
         if left > 0 { Err(Refused::RenamedLeft(left)) } else { Ok(()) }
     })
+}
+
+/// The clients' own ties to an item (`clients::linked`) following it to its new UID.
+fn follow_clients(old: &str, new: &str) {
+    let Ok(door) = sioul_core::clients::door::opened() else { return };
+    for uri in [sioul_core::links::task_uri, sioul_core::links::event_uri] {
+        if let Err(e) = sioul_core::clients::linked::follow(door.as_ref(), &uri(old), &uri(new)) {
+            eprintln!("sioul: clients: the ties to an item sent again keep its old name: {e}");
+        }
+    }
 }
 
 /// A path's component `back` steps from its end (0: its file name).

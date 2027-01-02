@@ -83,7 +83,9 @@ use serde::Serialize;
 /// payment refused is one task, closed by the payment that goes through.
 /// Phase 38 (`WHERE`): one of your places (`place`: you arrive there, you
 /// leave it), and where a task can be done (`done-at`), for conditions.
-pub const PHASE: u8 = WHERE;
+/// Phase 39 (`SESSIONS`): an appointment of a client is over and its session
+/// isn't written (`event/session-unwritten`).
+pub const PHASE: u8 = SESSIONS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1228,7 +1230,7 @@ const EVENT: TypeDecl = TypeDecl {
     happened: Some(super::objects::event_happened),
     yours: true,
     // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES), event("journey-planned", JOURNEY_TIMES), event("pay-changes", PAY_FOLLOWED)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("is-restored", CANCELLED), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES), event("journey-planned", JOURNEY_TIMES), event("pay-changes", PAY_FOLLOWED), event(super::objects::SESSION, SESSIONS)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -2579,6 +2581,16 @@ pub const PAID_AFTER: u8 = 37;
 /// phase 37 keeps such rules and never runs them.
 pub const WHERE: u8 = 38;
 
+/// Phase 39: an appointment of a client is over and no record is written on
+/// it (`objects::SESSION`, `clients::view::unwritten_here`), told by the
+/// preset D.14 `SESSION_TO_WRITE`, off until said. Once for each time of a
+/// repeating one. A Sioul of phase 38 keeps such rules and never runs them.
+pub const SESSIONS: u8 = 39;
+
+/// The preset of phase 39, in its own words: neither the client nor the
+/// appointment's title is in its notice (`engine::tell`).
+pub const SESSION_TO_WRITE: &str = "session-to-write";
+
 /// The preset that makes a task from a refused payment, and the one of phase 37 that closes it.
 pub const PAYMENT_REFUSED: &str = "payment-refused-task";
 pub const PAYMENT_THROUGH: &str = "payment-through-closes-task";
@@ -3052,6 +3064,8 @@ const PRESETS: &[PresetDecl] = &[
     preset(crate::ways::LEARNS, "D.12", ("event", "journey-planned"), ("event", "keep-journey-time"), JOURNEY_TIMES),
     // An appointment with a public service, a week ahead: a task to write to it first (phase 35). Off until you turn it on.
     PresetDecl { conditions: &[("office", "exists", &[]), ("guests", "missing", &[])], with: &[("template", WRITE_BEFORE)], ..preset(WRITTEN_BEFORE, "D.13", ("event", "time-comes"), ("task", "call-template"), CONFIRMED) },
+    // An appointment of a client is over, its session isn't written (phase 39). Off until you turn it on.
+    PresetDecl { with: &[("level", "now")], ..preset(SESSION_TO_WRITE, "D.14", ("event", super::objects::SESSION), ("none", "tell"), SESSIONS) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -3260,6 +3274,7 @@ pub const BY_ENGINE: &[&str] = &[
     "bring-list-follows-task",
     "bring-list-follows-held",
     "dry-gone-told",
+    SESSION_TO_WRITE,
 ];
 
 /// Presets that stay off until you turn them on (phase 4): a site's file kept
@@ -3268,7 +3283,7 @@ pub const BY_ENGINE: &[&str] = &[
 /// ships off too (28 December 2026): while nothing pairs the service's payout
 /// to the bank with the lines its messages made, the bank's credit counts as
 /// income beside them, the same money twice.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED, WRITTEN_BEFORE];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED, WRITTEN_BEFORE, SESSION_TO_WRITE];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old
@@ -3634,6 +3649,7 @@ mod tests {
                 ("event", "needs-change"),
                 ("event", "journey-planned"),
                 ("event", "pay-changes"),
+                ("event", "session-unwritten"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),

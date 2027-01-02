@@ -178,6 +178,9 @@ Item {
         function text(key) {
             return key === "qt-locale" ? "en_GB" : key
         }
+        function descriptionHtml(markdown, tickable) {
+            return "<p>" + markdown + "</p>"
+        }
         function textWith(key, name, value) {
             return key + ": " + value
         }
@@ -319,6 +322,75 @@ Item {
             // The cursor set in the first field as the form opens.
             wait(50)
             compare(FormWalk.typingLost(this, 5, () => [overlay()]), [])
+        }
+
+        // An appointment that is over: its session written from its own row's menu, on its day and its
+        // time of a repeating one; one written already is said there, and opened.
+        function test_a_session_is_written_on_a_past_appointment() {
+            const event = (id, when) => ({ title: "Massage " + id, detail: "", date: when, when: 5, kind: "event", uri: "sioul:event/" + id, key: id })
+            const time = more => mock.visit(Object.assign({ uri: "sioul:event/week", day: "Monday 16 November", start: 1600, rid: "20261116T090000Z" }, more))
+            mock.fileMore = { tied: [event("week", "2 November"), event("done", "3 November"), event("coming", "1 February")], past: { "sioul:event/week": [time({}), time({ day: "Monday 9 November", start: 900, rid: "20261109T090000Z", row: "treatment/r-2" })], "sioul:event/done": [time({ uri: "sioul:event/done", row: "treatment/r-1" })] } }
+            for (const width of [1100, 412]) {
+                root.width = width
+                shell.compact = width < 600
+                const page = made()
+                page.open("c-1")
+                tryVerify(() => all(page, "clientTied").length === 3)
+                const lines = all(page, "clientTied")
+                verify(lines[1].says.indexOf("clients-session-written") >= 0, "the one written is said")
+                verify(lines[0].says.indexOf("clients-session-written") < 0 && lines[2].says.indexOf("clients-session-written") < 0)
+                const menus = all(page, "clientTiedMenu")
+                compare(menus.length, 2, "nothing for the one to come")
+                verify(menus[0].mapToItem(page, menus[0].width, 0).x <= page.width, "in the page at " + width)
+                menus[0].forceActiveFocus(Qt.TabFocusReason)
+                keyClick(Qt.Key_Space)
+                const items = () => all(overlay(), "clientPastSession")
+                tryVerify(() => items().length === 2)
+                compare(items().map(i => i.text), ["clients-session-write-of: Monday 16 November", "clients-session-open-of: Monday 9 November"])
+                tap(items()[0])
+                fields()
+                keyClick(Qt.Key_M)
+                mock.calls = []
+                pressed("dialogMain")
+                tryVerify(() => mock.calls.length > 0)
+                compare([mock.calls[0].args.event, mock.calls[0].args.start, mock.calls[0].args.rid, mock.calls[0].args.id], ["sioul:event/week", 1600, "20261116T090000Z", ""])
+                tryVerify(() => all(overlay(), "clientField").length === 0)
+                tap(all(page, "clientTiedMenu")[1])
+                tryVerify(() => items().length === 1)
+                compare(items()[0].text, "clients-session-open")
+                tap(items()[0])
+                fields()
+                compare(one(overlay(), "clientRowDay").date, "2026-11-03", "the record there")
+                keyClick(Qt.Key_Escape)
+                tryVerify(() => all(overlay(), "clientField").length === 0)
+                page.destroy()
+                wait(50)
+            }
+        }
+
+        // A record says its appointment, which opens its event; one no longer there is said alone;
+        // what was typed is never lost by leaving for it.
+        function test_a_record_says_its_appointment() {
+            const page = made()
+            page.open("c-1")
+            mock.rowMore = { appointment: mock.visit({ title: "Massage", day: "Tuesday 3 November", time: "14:00", start: 1400, key: "e.ics" }) }
+            tap(one(page, "clientRecord"))
+            fields()
+            const line = one(overlay(), "clientRowAppointment")
+            compare(line.text, "Tuesday 3 November  ·  14:00  ·  Massage")
+            one(overlay(), "clientRowTime").text = "15:00"
+            tap(line)
+            compare(shell.opened.length, 0)
+            compare(all(overlay(), "clientField").length, 7, "the form stays, with what was typed")
+            one(overlay(), "clientRowTime").text = ""
+            tap(line)
+            compare(shell.opened.map(t => [t.kind, t.key, t.start]), [["event", "e.ics", 1400]])
+            tryVerify(() => all(overlay(), "clientField").length === 0)
+            mock.rowMore = { appointment: mock.visit({ title: "Massage", day: "Tuesday 3 November", time: "", key: "" }) }
+            tap(one(page, "clientRecord"))
+            fields()
+            verify(!one(overlay(), "clientRowAppointment").enabled, "no longer there: nothing to open")
+            keyClick(Qt.Key_Escape)
         }
 
         function test_today_and_tomorrow_first() {
@@ -501,7 +573,8 @@ Item {
             compare(one(page, "clientRecord").title, "3 November")
             compare(one(page, "clientNote").title, "First visit")
             compare(one(page, "clientAttachment").title, "consent.pdf")
-            compare(one(page, "clientWords").text, "Prefers mornings.")
+            compare(one(page, "clientWords").markdown, "Prefers mornings.")
+            verify(one(page, "clientWords").drawn.indexOf("Prefers mornings.") >= 0, "drawn")
             compare(all(page, "clientMoment").length, 0, "the history is folded")
             tap(one(page, "clientBill"))
             compare(shell.billed[0].client, "sioul:client/c-1")

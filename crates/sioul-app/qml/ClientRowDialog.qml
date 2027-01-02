@@ -151,6 +151,15 @@ SafeDialog {
         changed[id] = value
         dialog.changed = changed
     }
+    // Its appointment's card, over the page; what was typed here first is saved or given up by hand.
+    function openAppointment(about) {
+        if (Object.keys(dialog.changed).length > 0 || dayField.date !== dialog.day || timeField.text.trim() !== dialog.time || dialog.health !== dialog.healthKept) {
+            dialog.problem = dialog.sioul.text("clients-save-first")
+            return
+        }
+        dialog.close()
+        dialog.page.window.openThing({ uri: about.uri, kind: "event", key: about.key, title: about.title, start: about.start })
+    }
     function save() {
         if (dialog.saving || dialog.row === null)
             return
@@ -249,6 +258,21 @@ SafeDialog {
                     Layout.fillWidth: true
                 }
             }
+            // The appointment it was written on; one no longer there is said, and opens nothing.
+            Button {
+                objectName: "clientRowAppointment"
+                readonly property var about: dialog.row !== null && dialog.row.appointment ? dialog.row.appointment : null
+
+                visible: about !== null
+                enabled: about !== null && (about.key || "") !== ""
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+                flat: true
+                icon.name: "view-calendar"
+                icon.color: dialog.theme.text
+                text: about === null ? "" : dialog.theme.plain([about.day, about.time, about.title].filter(t => (t || "") !== "").join("  ·  "))
+                onClicked: dialog.openAppointment(about)
+            }
             HealthMark {
                 objectName: "clientRowHealth"
                 visible: dialog.row !== null && (!dialog.readOnly || on || by !== "")
@@ -336,6 +360,19 @@ SafeDialog {
                         Accessible.name: field.modelData.name
                         onTextEdited: dialog.change(field.modelData.id, lineEdit.text)
                         onAccepted: dialog.save()
+                    }
+                    Loader {
+                        active: textEdit.visible
+                        visible: active
+                        Layout.fillWidth: true
+
+                        sourceComponent: Component {
+                            MarkdownBar {
+                                sioul: dialog.sioul
+                                theme: dialog.theme
+                                field: textEdit
+                            }
+                        }
                     }
                     MarkdownField {
                         id: textEdit

@@ -267,7 +267,8 @@ pub fn kept_for_agents_in(opening: &super::door::Opening, config: &crate::config
         Err(_) => return every_card(health),
     };
     let profiles = profiles.unwrap_or_default();
-    let sources = super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Default::default() };
+    let links = super::linked::links(loaded);
+    let sources = super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Default::default() };
     let index = Index::build(door.as_ref(), &every, &sources);
     let clients: Vec<Client> = every.into_iter().filter(Client::listed).collect();
     let mail = loaded.mail.iter().map(|(id, m)| (crate::links::mail_uri(id), m.address.as_str()));

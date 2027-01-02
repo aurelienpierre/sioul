@@ -563,6 +563,18 @@ Test: `engine_tests::a_page_that_left_by_mail_is_marked_sent_and_its_project_wai
 
 Tests: `moments::tests::a_place_is_arrived_at_and_left_once`, `moments::tests::a_condition_reads_where_a_task_can_be_done`.
 
+**Phase 39 (`SESSIONS`, January 2027): the session of a client's appointment to write.** `declare::PHASE` is `declare::SESSIONS`, 39 ([clients.md](clients.md#the-view)).
+
+- **An event's `session-unwritten`**: an appointment of a client (tied to them, or naming one of their cards; never by its title alone) is over and no record is written on it. Once for each time of a repeating one, its object named by that time, stamped with its end; never for a time cancelled or declined. Worked out by `clients::view::unwritten_here` for what ended within the week, and **only while a rule is hooked on it**: otherwise no client's file is opened for the rules (`Engine::mark_sessions`). It is a memo of the event, outside its digest, never kept in this device's memory.
+- **Preset D.14 `session-to-write`** → a notice now, **off until you turn it on** (`OFF_UNTIL_SAID`), as the other notices that are new and for whoever wants them (C.14). The window shows it, and the event in the editor, once a kind of record is offered on an appointment (`wiring::sessions_offered`).
+- **The notice** says « Write the session », with the appointment's hour, and its day when it is another one. It never says the appointment's title, the client nor anything of their file. It opens the appointment, whose card leads to the client.
+- **One device tells**, the one that keeps the notices. Held by a pause or do-not-disturb, it waits a week at most, and is dropped once the session is written or the appointment cancelled. A device where the clients' files are not open tells nothing.
+- **Agents**: an agent's rule on this event does nothing, and `preview_rule` shows no appointment for it: either would say that an appointment is a client's.
+- **When**: at the first pass after the end, a quarter of an hour later at most.
+- **Older devices**: a Sioul of phase 38 or before keeps such rules and never runs them.
+
+Tests: `items_tests::a_session_to_write_is_told_once_for_each_time_and_names_nobody`, `clients::view::tests::a_session_is_written_on_any_past_day`.
+
 **Phase 37 (`PAID_AFTER`, 31 December 2026): a refused payment is followed until it goes through.** `PAID_AFTER` is 37.
 
 - **One task per sender** (`task/make` · `one-per-sender`, on the preset F.8 `payment-refused-task`): while a task of this rule is open for who sent the message, the message is tied to it (`made`) and makes none. Act `task-joined`, with no Undo. The lines of these acts name the sender by a digest (`Act::sender`): of the domain of their organisation, or of their whole address at a domain millions share, never the address itself.

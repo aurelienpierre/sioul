@@ -199,7 +199,7 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str, orders:
         if uid.is_empty() {
             break;
         }
-        if let Err(problem) = crate::work::link_checked(qt, shared, &sioul_core::links::event_uri(&uid), &tie) {
+        if let Err(problem) = crate::work::link_offered(qt, shared, &sioul_core::links::event_uri(&uid), &tie) {
             problems.push(problem);
         }
     }

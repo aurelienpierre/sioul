@@ -123,6 +123,8 @@ pub enum KeptIn {
     /// A `CONTACT` or guest line on the event: someone wrote it, or an
     /// extension's door did for the person the extension said the event is with.
     EventCard,
+    /// Sioul's own links (`links.toml`), where « Link to… » an older Sioul wrote it.
+    Link,
 }
 
 /// One tie, seen from the client's side.
@@ -435,6 +437,8 @@ pub struct Sources<'a> {
     pub supply_moves: &'a [crate::supplies::Move],
     /// The profiles of `sioul-clients.toml`: a client's billing name while its profile is there.
     pub profiles: Option<&'a super::Clients>,
+    /// Sioul's own links that name a client (`linked::links`).
+    pub links: &'a [crate::links::Edge],
 }
 
 /// Every tie of every client, from both ends, in memory only.
@@ -657,6 +661,12 @@ impl Index {
                 index.add(Tie { client: client.clone(), at: super::address::client_uri(&client), other: other.clone(), how: TieHow::Appointment, kept, day, title: event.summary.clone(), shown: None, rid: String::new() });
             }
         }
+        // Sioul's own links: what « Link to… » tied to a client before its tie files held it.
+        for (end, other) in super::linked::ends_of(sources.links) {
+            let Some((client, at)) = row_or_client(&index, end) else { continue };
+            let event = sources.events.iter().find(|e| crate::links::event_uri(&e.uid) == other);
+            index.add(Tie { client, at, other: other.to_string(), how: TieHow::of(other), kept: KeptIn::Link, day: event.and_then(|e| day_of(e.start)), title: event.map(|e| e.summary.clone()).unwrap_or_default(), shown: None, rid: String::new() });
+        }
         // A repeating one says its first day alone: when it last came is looked for.
         let (now, zone) = (jiff::Timestamp::now().as_second(), crate::zone::current());
         let today = crate::zone::now().date();
@@ -834,7 +844,8 @@ pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::
     let Ok(door) = super::door::opened() else { return Vec::new() };
     let Ok(read) = super::record::every(door.as_ref()) else { return Vec::new() };
     let profiles = loaded.places.as_ref().and_then(|p| super::Clients::read_file(&p.records).ok()).unwrap_or_default();
-    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Sources::default() };
+    let links = super::linked::links(loaded);
+    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Sources::default() };
     let index = Index::build(door.as_ref(), &read.items, &sources);
     read.items
         .iter()
@@ -844,7 +855,7 @@ pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::
             name: c.shown_name(&loaded.contacts),
             cards: c.cards.clone(),
             // The file's own parts (a note) never reach the global index: closed until opened.
-            ties: index.of_client(&c.id).iter().filter(|t| t.how != TieHow::Card && super::address::Address::parse(&t.other).is_none()).map(|t| t.other.clone()).collect(),
+            ties: index.of_client(&c.id).iter().filter(|t| t.kept != KeptIn::Record && super::address::Address::parse(&t.other).is_none()).map(|t| t.other.clone()).collect(),
         })
         .collect()
 }
