@@ -597,19 +597,15 @@ SafeDialog {
 
     onAccepted: dialog.save()
 
-    // The notes shown, and as they were given.
-    property string notesGiven: ""
-
     function showNotes(words) {
-        dialog.notesGiven = words || ""
-        notes.text = dialog.notesGiven
+        notes.show(words || "")
     }
 
     function form() {
         return {
             title: title.text,
             location: place.text,
-            notes: notesText.written(notes, dialog.notesGiven),
+            notes: notes.written(),
             start: allDay.checked ? startDay.date : startDay.date + "T" + startTime.said(),
             end: allDay.checked ? endDay.date : endDay.date + "T" + endTime.said(),
             all_day: allDay.checked,
@@ -687,9 +683,11 @@ SafeDialog {
         const caret = notes.cursorRectangle
         const top = notes.mapToItem(view.contentItem, caret.x, caret.y).y
         const bottom = top + caret.height
+        // Its bar stands over the view's top once the notes' own is above it.
         const air = 12
-        if (top - air < view.contentY)
-            view.contentY = Math.max(0, top - air)
+        const over = formats.visible ? formats.height : 0
+        if (top - air - over < view.contentY)
+            view.contentY = Math.max(0, top - air - over)
         else if (bottom + air > view.contentY + view.height)
             view.contentY = Math.max(0, bottom + air - view.height)
     }
@@ -1217,49 +1215,39 @@ SafeDialog {
                     text: dialog.sioul.text("contact-notes")
                     color: dialog.theme.muted
                 }
-                TextArea {
-                    id: notes
-
-                    // Its organizer's words: read, never changed here.
-                    readOnly: dialog.withOthers
-                    // A field shows where it is: a border, darker when it has the focus.
-                    background: Rectangle {
-                        color: dialog.theme.field
-                        radius: dialog.theme.radius
-                        border.color: notes.activeFocus ? dialog.theme.focusEdge : dialog.theme.edge
-                        border.width: notes.activeFocus ? 2 : 1
-                    }
-                    // Its text with every character kept: `text` gives a no-break space as a space.
-                    TextSpacing {
-                        id: notesText
-                    }
-                    objectName: "eventNotes"
+                // What to say, what to bring: its formatting above it, a list to tick too (docs/tasks.md, "Checklists").
+                ColumnLayout {
                     Layout.fillWidth: true
-                    // Three lines at least, then as tall as the text (16b, 22 December 2026: fixed at
-                    // three lines, it neither grew nor scrolled); the form scrolls around it.
-                    Layout.preferredHeight: Math.max(80, notes.implicitHeight)
-                    placeholderText: dialog.sioul.text("task-field-notes")
-                    wrapMode: TextArea.Wrap
-                    // The line typed in sight, once the form has laid out the field's new height.
-                    onCursorRectangleChanged: Qt.callLater(dialog.followNotes)
-                    onHeightChanged: Qt.callLater(dialog.followNotes)
-                }
-                // A list to tick, in the notes: what to bring (docs/tasks.md, "Checklists").
-                Item {
-                    implicitWidth: 1
-                    implicitHeight: 1
-                }
-                Button {
-                    objectName: "eventAddChecklist"
-                    enabled: !dialog.withOthers
-                    flat: true
-                    text: "+  " + dialog.sioul.text("checklist-add")
-                    onClicked: {
-                        const before = notesText.written(notes, dialog.notesGiven).replace(/\s+$/, "")
-                        const afterItem = /(^|\n)\s*([-*+]|\d+[.)])\s+\[[ xX-]\][^\n]*$/.test(before)
-                        notes.text = before === "" ? "- [ ] " : before + (afterItem ? "\n" : "\n\n") + "- [ ] "
-                        notes.forceActiveFocus()
-                        notes.cursorPosition = notes.length
+                    spacing: 4
+
+                    MarkdownBar {
+                        id: formats
+
+                        Layout.fillWidth: true
+                        sioul: dialog.sioul
+                        theme: dialog.theme
+                        field: notes
+                    }
+                    MarkdownField {
+                        id: notes
+
+                        theme: dialog.theme
+                        // Its organizer's words: read, never changed here.
+                        readOnly: dialog.withOthers
+                        objectName: "eventNotes"
+                        Layout.fillWidth: true
+                        // Its own width, not its text's: it wraps on a phone.
+                        Layout.preferredWidth: 120
+                        // Three lines at least, then as tall as the text (16b, 22 December 2026: fixed at
+                        // three lines, it neither grew nor scrolled); the form scrolls around it.
+                        Layout.preferredHeight: Math.max(80, notes.implicitHeight)
+                        placeholderText: dialog.sioul.text("task-field-notes")
+                        Accessible.name: dialog.sioul.text("task-field-notes")
+                        // Ctrl+Enter saves the form, as from any of its fields.
+                        finishes: false
+                        // The line typed in sight, once the form has laid out the field's new height.
+                        onCursorRectangleChanged: Qt.callLater(dialog.followNotes)
+                        onHeightChanged: Qt.callLater(dialog.followNotes)
                     }
                 }
                 Label {

@@ -1254,6 +1254,26 @@ Item {
             verify(!panel.editing)
         }
 
+        // Formatted by a press on the bar above them, the notes are saved so.
+        function test_the_notes_formatted_by_their_bar() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.editing = true
+            wait(20)
+            const field = root.find(panel, "cardNotesField")
+            field.text = "Bring:\n\nGlasses"
+            field.cursorPosition = field.length
+            mock.calls = []
+            mouseClick(root.find(panel, "markdown-bold"))
+            compare(field.text, "Bring:\n\n**Glasses**")
+            verify(field.activeFocus, "typing goes on in the text")
+            verify(panel.stepBack())
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare([saved.length, saved[0].edit.notes], [1, "Bring:\n\n**Glasses**"])
+        }
+
         // « For the call » (docs/written-kit.md): on a call alone, folded; what to say first, each
         // reference to copy, and « Confirm in writing » once it is done.
         function test_a_call_task_s_card() {

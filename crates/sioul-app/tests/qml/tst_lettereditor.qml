@@ -603,6 +603,24 @@ Item {
             compare(findChild(row, "letterAttachmentRemove").Accessible.description, "letter-editor-attachment-remove-about")
         }
 
+        // The bar formats the letter's text, in the letter itself; what the page cannot print is not offered.
+        function test_the_bar_formats_the_letter() {
+            editor.newLetter({ to_name: "Caisse" }, "", "Bonjour à vous.")
+            tryVerify(() => editor.opened)
+            const body = findChild(editor.contentItem, "letterBody")
+            const bar = findChild(editor.contentItem, "markdownBar")
+            verify(bar.visible)
+            compare(bar.offered.filter(id => id === "tick" || id === "strike"), [])
+            body.select(0, 7)
+            findChild(bar, "markdown-italic").clicked()
+            compare([editor.body, body.selectedText], ["*Bonjour* à vous.", "Bonjour"])
+            for (let i = 0; i < 2 && editor.body !== "Bonjour à vous."; ++i)
+                body.undo()
+            compare(editor.body, "Bonjour à vous.")
+            editor.close()
+            tryVerify(() => !editor.visible)
+        }
+
         // A letter that cannot be written never closes with its words: it comes back with why, and
         // closes without being saved only when asked.
         function test_a_letter_refused_stays_open_with_its_words() {

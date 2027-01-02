@@ -917,9 +917,11 @@ Item {
             wait(20)
             notes.field.text = mock.lines + "\n- [ ] Contre-visite"
             mock.changes = []
+            notes.field.select(notes.field.length - 6, notes.field.length)
+            mouseClick(root.find(notes, "markdown-bold"))
             host.back()
             verify(!card.editing && host.open, "to reading first")
-            compare(mock.changes, [{ key: "garage", field: "notes", value: mock.lines + "\n- [ ] Contre-visite", base: mock.lines, cleared: false }])
+            compare(mock.changes, [{ key: "garage", field: "notes", value: mock.lines + "\n- [ ] Contre-**visite**", base: mock.lines, cleared: false }])
             // Emptied by hand: said so.
             mock.changes = []
             card.editing = true

@@ -32,6 +32,7 @@ Item {
         signal answered(string key, string answer)
         signal thingWritten(string token, string answer)
         signal clientsChanged
+        signal settingWritten(string key, string problem)
 
         property var calls: []
         property string word: ""
@@ -46,6 +47,60 @@ Item {
         property var kept: []
         property bool used: true
         property string status: ""
+        // The templates « Folders and records… » shows, changed by its acts as Sioul changes them.
+        property var made: ({})
+        // A record's fields, when a test gives its own; what its form and the page of its client say besides.
+        property var rowFields: null
+        property var rowMore: ({})
+        property var fileMore: ({})
+        // The version a record has now, when a test changes it while its form is open; "" for any.
+        property string rowNow: ""
+        property bool noteHealth: false
+        property string noteText: "Agreed.\n"
+        property string today: "2026-12-30"
+        // The settings of the clients, by key, and the ones written.
+        property var settingsNow: ({})
+        property var written: []
+
+        // What a field of each type can become (`FieldDef::becomes`).
+        readonly property var can: ({ line: ["line", "number"], number: ["line", "number"], choice: ["choice", "choices"], choices: ["choice", "choices"] })
+
+        function field(id, name, type, more) {
+            const words = { line: "A line", number: "A number", choice: "One choice", choices: "Several choices", supply: "A supply" }
+            return Object.assign({ id: id, name: name, type: type, type_words: words[type], unit: "", shown: false, types: mock.can[type] || [type], keeps: [type].concat(type === "choice" ? ["choices"] : []), removed: false, choices: [] }, more)
+        }
+        function kinds() {
+            const skin = mock.field("skin", "How the skin reacted to it", "choices", { choices: [{ id: "oily", name: "Oily", removed: false }, { id: "dry", name: "Dry", removed: true }, { id: "calm", name: "Calm", removed: false }] })
+            return [{ id: "treatment", name: "Treatment", removed: false, appointments: true, "default": true, fields: [mock.field("services", "Services", "line"), mock.field("time", "Time spent", "number", { unit: "min", shown: true }), skin, mock.field("used", "Used", "supply")] }, { id: "visit", name: "Visit", removed: false, appointments: true, "default": false, fields: [] }]
+        }
+        function moved(list, id, up) {
+            const at = list.findIndex(one => one.id === id)
+            const one = list.splice(at, 1)[0]
+            list.splice(up ? at - 1 : at + 1, 0, one)
+        }
+        function evolve(asked) {
+            const kinds = JSON.parse(JSON.stringify(mock.made.kinds))
+            const kind = kinds.find(k => k.id === (asked["in"] || asked.id))
+            const field = kind && asked["in"] ? kind.fields.find(f => f.id === asked.id) : null
+            if (asked.does === "health") {
+                const folders = mock.made.folders.map(f => asked.what === "folder" && f.id === asked.id ? Object.assign({}, f, { health: asked.on }) : asked.what === "folder" && f.parent === asked.id ? Object.assign({}, f, { by: asked.on }) : f)
+                if (asked.what !== "folder")
+                    (field || kind).health = asked.on
+                mock.made = Object.assign({}, mock.made, { folders: folders, kinds: kinds })
+                return
+            }
+            if (asked.does === "move")
+                mock.moved(field ? kind.fields : kinds, asked.id, asked.up)
+            else if (asked.does === "default")
+                kinds.forEach(k => k["default"] = k.id === asked.id)
+            else if (asked.does === "type")
+                Object.assign(field, { type: asked.type, types: mock.can[asked.type], keeps: [asked.type] })
+            else if (asked.does === "unit" || asked.does === "shown")
+                field[asked.does] = asked.does === "unit" ? asked.unit : asked.on
+            else if (asked.what === "choice" && asked.choice)
+                Object.assign(field.choices.find(c => c.id === asked.choice), asked.does === "rename" ? { name: asked.name } : { removed: asked.does === "remove" })
+            mock.made = Object.assign({}, mock.made, { kinds: kinds })
+        }
 
         function visit(more) {
             return Object.assign({ client: "c-1", name: "Marie Exemple", offered: false, title: "Skin care", time: "14:00", start: 1000, key: "k", uri: "sioul:event/e-1", rid: "20260310T140000", tomorrow: false, row: "" }, more)
@@ -57,11 +112,11 @@ Item {
             const blank = { id: id, uri: "sioul:client/" + id, name: id === "c-1" ? "Marie Exemple" : "Paul Exemple", archived: false, line: "Client since March 2025", cards: [{ uid: "u", name: "Marie Exemple", line: "marie@example.org", key: "card" }], billing: ["Marie Exemple", "1 rue Exemple"], session: null, session_kind: "treatment", session_name: "Treatment", freed: mock.freed, tied: [{ title: "Invoice 12", detail: "", date: "3 November", when: 5, kind: "invoice", uri: "sioul:invoice/12", key: "12" }], used: false, elsewhere: false, description: "", description_generation: "", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [] }], history: [], damaged: 0 }
             if (id !== "c-1" || !mock.used)
                 return blank
-            return Object.assign(blank, { used: true, session: mock.visit({}), description: "Prefers mornings.", description_generation: "18446744073709551612", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [{ id: "r-1", kind: "treatment", day: "3 November", line: "Peeling · 45.00" }] }], folders: [{ id: "", name: "", parent: "", says: "", notes: [{ id: "n-1", title: "First visit", day: "3 November", health: false }], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [{ id: "f-1", name: "consent.pdf", line: "PDF", health: false }] }], history: [{ when: 5, date: "3 November", kind: "row", title: "Treatment", detail: "Peeling", uri: "", key: "treatment/r-1", coming: false }] })
+            return Object.assign(blank, mock.fileMore, { used: true, session: mock.visit({}), description: "Prefers mornings.", description_generation: "18446744073709551612", databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [{ id: "r-1", kind: "treatment", day: "3 November", line: "Peeling · 45.00" }] }], folders: mock.fileMore.folders || [{ id: "", name: "", parent: "", says: "", notes: [{ id: "n-1", title: "First visit", day: "3 November", health: false }], files: [] }, { id: "consents", name: "Consents", parent: "", says: "", notes: [], files: [{ id: "f-1", name: "consent.pdf", line: "PDF", health: false }] }], history: [{ when: 5, date: "3 November", kind: "row", title: "Treatment", detail: "Peeling", uri: "", key: "treatment/r-1", coming: false }] })
         }
         function row(asked) {
             const there = asked.id !== ""
-            return { client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: asked.id === "r-2" ? "2026-10-06" : there ? "2026-11-03" : "2026-12-30", time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }
+            return Object.assign({ client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: asked.id === "r-2" ? "2026-10-06" : there ? "2026-11-03" : mock.today, time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: mock.rowFields || [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }, mock.rowMore)
         }
         function answerOf(kind, asked) {
             if (kind === "clients-view")
@@ -71,7 +126,7 @@ Item {
             if (kind === "client-row")
                 return mock.row(asked)
             if (kind === "client-note")
-                return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: mock.noteFolder, generation: "7" }
+                return { client: asked.client, id: asked.id, title: "First visit", text: mock.noteText, folder: mock.noteFolder, health: mock.noteHealth, generation: "7" }
             if (kind === "clients-search")
                 return { words: asked.words, found: asked.words === "nothing" ? [] : asked.words === "agreed" ? [{ client: "c-1", name: "Marie Exemple", place: "A note", line: "Agreed.", opens: "note", kind: "", id: "n-1" }] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
             if (kind === "clients-count-form")
@@ -81,19 +136,41 @@ Item {
             if (kind === "clients-count-behind")
                 return { rows: [{ client: "c-1", name: "Marie Exemple", kind: "treatment", id: "r-1", line: "3 November · " + asked.key }], problem: "" }
             if (kind === "clients-templates")
-                return { folders: [{ id: "consents", name: "Consents", parent: "", removed: false }], kinds: [{ id: "treatment", name: "Treatment", removed: false, appointments: true, fields: [{ id: "services", name: "Services", type: "line", type_words: "A line", removed: false, choices: [] }] }], starts: [{ id: "beauty", name: "Beauty care", about: "Treatments and consents" }], types: [{ id: "line", name: "A line" }, { id: "choice", name: "One choice" }] }
+                return Object.assign({ tied_kept: mock.settingsNow["clients.protect.keep_tied"] === true, stays_here: mock.settingsNow.here === true }, mock.made)
+            if (kind === "settings-clients")
+                return JSON.parse(mock.settings("clients"))
             return {}
         }
+        // As asked.rs: the answer last made for the same question at once, then the new one, said
+        // when it changed, or whatever it is.
+        property var answers: ({})
+        function asked(kind, args, said) {
+            const key = kind + " " + args
+            const kept = mock.answers[key] || ""
+            Qt.callLater(() => {
+                const answer = JSON.stringify(mock.answerOf(kind, JSON.parse(args || "{}")))
+                if (!said && answer === mock.answers[key])
+                    return
+                mock.answers[key] = answer
+                mock.answered(key, answer)
+            })
+            return kept
+        }
         function ask(kind, args) {
-            Qt.callLater(() => mock.answered(kind + " " + args, JSON.stringify(mock.answerOf(kind, JSON.parse(args || "{}")))))
-            return ""
+            return mock.asked(kind, args, false)
         }
         function askSaid(kind, args) {
-            return mock.ask(kind, args)
+            return mock.asked(kind, args, true)
         }
         function clientAct(token, act, json) {
             mock.calls.push({ act: act, args: JSON.parse(json) })
-            const answer = { kind: "client-file", act: act, id: mock.wrote, problem: mock.refuses }
+            if (act === "template" && mock.refuses === "")
+                mock.evolve(JSON.parse(json))
+            // A record changed meanwhile: a mark goes over the version read alone.
+            const stale = act === "row" && mock.rowNow !== "" && mock.calls[mock.calls.length - 1].args.generation !== undefined && mock.calls[mock.calls.length - 1].args.generation !== mock.rowNow
+            const answer = { kind: "client-file", act: act, id: stale ? "" : mock.wrote, problem: stale ? "Changed elsewhere." : mock.refuses, changed: stale }
+            if (act === "start")
+                answer.proposes = ["keep-tied", "stay-here", "keeping"]
             if (act === "erase-asks")
                 Object.assign(answer, { name: "Marie Exemple", says: "What goes.\n\nWhat stays." })
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
@@ -111,7 +188,20 @@ Item {
             return key + " " + n
         }
         function settings(view) {
-            return "[]"
+            const years = (key, label) => ({ key: key, kind: "choice", label: label, help: "", group: "", value: mock.settingsNow[key] || 0, choices: [0, 10, 20].map(n => ({ value: n, label: String(n) })), places: [] })
+            return JSON.stringify(view === "clients" ? [years("clients.word", "word"), years("clients.protect.archive_by_itself", "archive"), years("clients.protect.kept_years", "kept")] : [])
+        }
+        function setSetting(key, value) {
+            mock.written = mock.written.concat([[key, JSON.parse(value)]])
+            if (mock.refuses === "")
+                mock.settingsNow = Object.assign({}, mock.settingsNow, { [key]: JSON.parse(value) })
+            Qt.callLater(() => mock.settingWritten(key, mock.refuses))
+            return ""
+        }
+        function setSharePart(part, on) {
+            mock.written = mock.written.concat([[part, on]])
+            mock.settingsNow = Object.assign({}, mock.settingsNow, { here: !on })
+            return ""
         }
     }
 
@@ -165,6 +255,17 @@ Item {
             mock.used = true
             mock.counts = true
             mock.kept = []
+            mock.rowFields = null
+            mock.rowMore = {}
+            mock.fileMore = {}
+            mock.rowNow = ""
+            mock.noteHealth = false
+            mock.noteText = "Agreed.\n"
+            mock.today = "2026-12-30"
+            mock.answers = {}
+            mock.settingsNow = {}
+            mock.written = []
+            mock.made = { folders: [{ id: "consents", name: "Consents", parent: "", removed: false }], kinds: mock.kinds(), starts: [{ id: "beauty", name: "Beauty care", about: "Treatments and consents" }], types: [{ id: "line", name: "A line" }, { id: "number", name: "A number" }, { id: "choice", name: "One choice" }, { id: "choices", name: "Several choices" }] }
             shell.opened = []
             shell.billed = []
             shell.compact = false
@@ -325,6 +426,26 @@ Item {
             tap(one(page, "countForget"))
             compare(mock.calls[0].act, "question-forget")
             compare(mock.calls[0].args.id, "q-1")
+        }
+        // A condition kept before its field changed type: shown as it was kept, and sent with an
+        // operation the field can answer as soon as its value, or the operation, is chosen again.
+        function test_a_kept_condition_its_field_cannot_answer_mends() {
+            const page = made()
+            page.tab = "count"
+            const count = one(page, "clientsCount")
+            tryVerify(() => count.fields.length > 0, 2000)
+            const kept = () => count.take({ kind: "treatment", where: [{ field: "price", op: "holds", value: "sixty" }] })
+            kept()
+            const op = one(page, "countOp")
+            compare([op.currentText, op.count], ["clients-count-holds", 3])
+            const typed = one(page, "countTyped")
+            typed.text = "60"
+            typed.editingFinished()
+            compare(JSON.stringify(count.question.where[0]), JSON.stringify({ field: "price", op: "at-least", value: "60" }))
+            compare(one(page, "countOp").count, 2)
+            kept()
+            choose(one(page, "countOp"), "clients-count-at-most")
+            compare(count.question.where[0].op, "at-most")
         }
         function test_nothing_to_count_shows_no_tab() {
             mock.counts = false
@@ -651,6 +772,812 @@ Item {
             compare(mock.calls[0].act, "template")
             compare(JSON.stringify(mock.calls[0].args), JSON.stringify({ what: "kind", does: "add", name: "Consultation" }))
             compare(typed.text, "")
+        }
+
+        // The kinds of « Folders and records… », the first unfolded.
+        function templates() {
+            const page = made()
+            page.openTemplates()
+            tryVerify(() => all(overlay(), "templateKind").length === 2, 3000, "its kinds")
+            kind(0).forceActiveFocus()
+            one(all(overlay(), "templateKind")[0], "templateFields").want(true)
+            tryVerify(() => rows().length === 4, 3000, "the first one's fields")
+            return page
+        }
+        function kind(at) {
+            return all(overlay(), "templateKind")[at]
+        }
+        // In their order on the screen: a row moved keeps its place among its parent's children.
+        function down(items) {
+            return items.sort((a, b) => a.mapToItem(null, 0, 0).y - b.mapToItem(null, 0, 0).y)
+        }
+        function rows() {
+            return down(all(overlay(), "templateField"))
+        }
+        function named(items) {
+            return down(items).map(item => one(item, "templateName").text)
+        }
+        // The rest of a field, opened under its row.
+        function settingsOf(at) {
+            reach(one(rows()[at], "templateMore"))
+            return one(rows()[at], "templateFieldSettings")
+        }
+        // Scrolled to where it shows, then pressed.
+        function reach(item) {
+            let flick = item
+            while (flick && flick.contentY === undefined)
+                flick = flick.parent
+            verify(flick, "in the dialog's page")
+            wait(60)
+            const y = item.mapToItem(flick.contentItem, 0, 0).y
+            flick.contentY = Math.max(0, Math.min(y - flick.height / 2, flick.contentHeight - flick.height))
+            tap(item)
+        }
+        function last() {
+            return JSON.stringify(mock.calls[mock.calls.length - 1].args)
+        }
+
+        function test_a_field_keeps_its_one_row() {
+            templates()
+            compare(all(overlay(), "templateFieldSettings").length, 0, "nothing more until it is asked")
+            compare(all(overlay(), "templateChoices").map(l => l.text), ["Oily, Calm"], "a list says its choices, not those put away")
+            const more = one(rows()[1], "templateMore")
+            compare(more.Accessible.name, "clients-field-settings: Time spent")
+            more.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            one(rows()[1], "templateFieldSettings")
+            keyClick(Qt.Key_Space)
+            tryVerify(() => all(overlay(), "templateFieldSettings").length === 0, 2000)
+        }
+
+        function test_a_field_s_settings_change() {
+            templates()
+            const time = settingsOf(1)
+            const unit = one(time, "templateUnit")
+            compare(unit.text, "min")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick("h")
+            compare(all(time, "templateUnitSays").length, 0)
+            keyClick(Qt.Key_Return)
+            // What is already written would read in it: said first, and done once confirmed.
+            one(time, "templateUnitSays")
+            compare(mock.calls.length, 0)
+            unit.selectAll()
+            for (const letter of "min")
+                keyClick(letter)
+            keyClick(Qt.Key_Return)
+            compare([all(time, "templateUnitSays").length, mock.calls.length], [0, 0], "its own again: nothing to say")
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Tab)
+            reach(one(time, "templateUnitChange"))
+            compare(last(), JSON.stringify({ what: "field", does: "unit", "in": "treatment", id: "time", unit: "h" }))
+            tryVerify(() => all(time, "templateUnitSays").length === 0, 2000)
+            compare(unit.text, "h")
+            const shown = one(time, "templateShown")
+            verify(shown.checked)
+            reach(shown)
+            compare(last(), JSON.stringify({ what: "field", does: "shown", "in": "treatment", id: "time", on: false }))
+            compare(mock.calls.length, 2, "each once")
+            // Refused: the box shows again what is.
+            tryVerify(() => !mock.made.kinds[0].fields[1].shown && !shown.checked, 2000)
+            mock.refuses = "Not now."
+            reach(shown)
+            tryCompare(shown, "checked", false)
+            compare(all(settingsOf(0), "templateUnit").length, 0, "a unit is a number's")
+        }
+
+        // A number that has no unit yet takes one at once: nothing reads otherwise.
+        function test_a_first_unit_asks_nothing() {
+            mock.made.kinds[0].fields[1].unit = ""
+            templates()
+            const unit = one(settingsOf(1), "templateUnit")
+            unit.forceActiveFocus()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            compare([mock.calls.length, mock.calls[0].args.unit], [1, "h"])
+        }
+
+        // While no field is chosen for the record's line, the panel says what shows instead.
+        function test_a_line_nobody_chose_is_said() {
+            mock.made.kinds[0].line_chosen = false
+            templates()
+            compare(one(settingsOf(1), "templateLineSays").text, "clients-field-none-shown")
+            const made = JSON.parse(JSON.stringify(mock.made))
+            made.kinds[0].line_chosen = true
+            mock.made = made
+            mock.clientsChanged()
+            tryVerify(() => all(overlay(), "templateLineSays").length === 0, 2000)
+        }
+
+        function test_a_type_that_leaves_values_is_said_first() {
+            templates()
+            const skin = settingsOf(2)
+            const box = one(skin, "templateType")
+            compare(box.currentText, "Several choices")
+            box.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Up)
+            compare(box.currentText, "One choice")
+            compare(mock.calls.length, 0, "nothing changed yet")
+            one(skin, "templateTypeSays")
+            // The one it has chosen again: nothing to say, nothing done.
+            keyClick(Qt.Key_Down)
+            compare([mock.calls.length, all(skin, "templateTypeSays").length], [0, 0])
+            keyClick(Qt.Key_Up)
+            reach(one(skin, "templateRetype"))
+            compare(last(), JSON.stringify({ what: "field", does: "type", "in": "treatment", id: "skin", type: "choice" }))
+            tryVerify(() => all(skin, "templateTypeSays").length === 0, 2000)
+            compare(box.currentText, "One choice")
+            // Undone elsewhere: the box follows.
+            mock.made = Object.assign({}, mock.made, { kinds: mock.kinds() })
+            mock.clientsChanged()
+            tryCompare(box, "currentText", "Several choices")
+            compare(all(skin, "templateTypeSays").length, 0)
+        }
+        // One that keeps every value has nothing to say, and waits to be confirmed all the same: an
+        // arrow pressed to look changes nothing. Pressed twice, it is asked once.
+        function test_a_type_that_keeps_all_is_confirmed_too() {
+            mock.made.kinds[0].fields[2].type = "choice"
+            mock.made.kinds[0].fields[2].keeps = ["choice", "choices"]
+            templates()
+            const skin = settingsOf(2)
+            const box = one(skin, "templateType")
+            box.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            compare([box.currentText, mock.calls.length, all(skin, "templateTypeSays").length], ["Several choices", 0, 0])
+            const change = one(skin, "templateRetype")
+            change.clicked()
+            compare(last(), JSON.stringify({ what: "field", does: "type", "in": "treatment", id: "skin", type: "choices" }))
+            verify(!change.visible, "gone at its press")
+        }
+        // The unit's button goes at its press too; refused, it is back.
+        function test_a_unit_is_changed_once() {
+            templates()
+            const time = settingsOf(1)
+            const unit = one(time, "templateUnit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            const change = one(time, "templateUnitChange")
+            mock.refuses = "Not now."
+            change.clicked()
+            tryCompare(change, "visible", true)
+            compare([mock.calls.length, unit.text], [1, "h"])
+            mock.refuses = ""
+            change.clicked()
+            verify(!change.visible)
+            compare(mock.calls.length, 2)
+        }
+        // A type not offered here is shown as it is; each field is offered only what it can become.
+        function test_a_type_not_offered_is_shown() {
+            templates()
+            const used = one(settingsOf(3), "templateType")
+            compare([used.currentText, used.count, used.enabled, mock.calls.length], ["A supply", 1, false, 0], "with nothing it can become")
+            // A line can become a number, never a list.
+            const line = one(settingsOf(0), "templateType")
+            compare([line.count, line.enabled, line.textAt(0), line.textAt(1)], [2, true, "A line", "A number"])
+        }
+
+        // By the keyboard alone: moved twice, the button keeps the keyboard, then hands it on at the end.
+        function test_a_field_and_a_kind_move() {
+            templates()
+            compare(named(rows()), ["Services", "Time spent", "How the skin reacted to it", "Used"])
+            const skin = settingsOf(2)
+            const up = one(skin, "templateUp")
+            up.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(last(), JSON.stringify({ what: "field", does: "move", "in": "treatment", id: "skin", up: true }))
+            tryVerify(() => named(rows())[1] === "How the skin reacted to it", 2000)
+            verify(up.activeFocus, "the keyboard stays where it is")
+            keyClick(Qt.Key_Space)
+            tryVerify(() => named(rows())[0] === "How the skin reacted to it", 2000)
+            verify(!up.enabled)
+            tryVerify(() => one(skin, "templateDown").activeFocus, 2000, "at the end, the other one")
+            keyClick(Qt.Key_Space)
+            compare(mock.calls[2].args.up, false)
+            const treatment = one(kind(0), "templateKindSettings")
+            reach(one(treatment, "templateDown"))
+            compare(last(), JSON.stringify({ what: "kind", does: "move", id: "treatment", up: false }))
+            tryVerify(() => named(all(overlay(), "templateKind"))[0] === "Visit", 2000)
+        }
+
+        function test_one_kind_is_the_one_an_appointment_opens() {
+            templates()
+            one(kind(1), "templateFields").want(true)
+            const first = one(kind(0), "templateDefault")
+            const second = one(kind(1), "templateDefault")
+            verify(first.checked && !second.checked)
+            reach(first)
+            compare([first.checked, mock.calls.length], [true, 0], "never none")
+            reach(second)
+            compare(last(), JSON.stringify({ what: "kind", does: "default", id: "visit", on: true }))
+            tryVerify(() => second.checked && !first.checked, 2000)
+        }
+        function test_one_kind_alone_offered_asks_nothing() {
+            mock.made.kinds[1].appointments = false
+            templates()
+            compare(all(overlay(), "templateDefault").length, 0)
+        }
+
+        function test_a_choice_is_renamed_put_away_and_brought_back() {
+            templates()
+            const skin = settingsOf(2)
+            const choices = () => all(skin, "templateChoice")
+            compare(named(choices()), ["Oily", "Dry", "Calm"], "in their order, those put away too")
+            const name = one(choices()[0], "templateName")
+            reach(name)
+            name.selectAll()
+            keyClick("M")
+            keyClick(Qt.Key_Return)
+            compare(last(), JSON.stringify({ what: "choice", does: "rename", "in": "treatment", id: "skin", choice: "oily", name: "M" }))
+            reach(one(choices()[2], "templateRemove"))
+            compare(last(), JSON.stringify({ what: "choice", does: "remove", "in": "treatment", id: "skin", choice: "calm" }))
+            compare(one(choices()[1], "templateRemove").text, "clients-template-back")
+            reach(one(choices()[1], "templateRemove"))
+            compare(last(), JSON.stringify({ what: "choice", does: "back", "in": "treatment", id: "skin", choice: "dry" }))
+            const added = one(one(skin, "templateChoiceAdd"), "templateNew")
+            added.text = "Red"
+            added.accepted()
+            compare(last(), JSON.stringify({ what: "choice", does: "add", "in": "treatment", id: "skin", name: "Red" }))
+        }
+        // A list with no choice yet shows where they are written.
+        function test_a_list_without_a_choice_is_open() {
+            mock.made.kinds[0].fields[2].choices = []
+            templates()
+            one(one(rows()[2], "templateFieldSettings"), "templateChoiceAdd")
+        }
+
+        // At a phone's width, every control of a field and of a kind is inside the dialog, and works.
+        function test_the_templates_fit_a_phone() {
+            root.width = 412
+            shell.compact = true
+            templates()
+            const skin = settingsOf(2)
+            settingsOf(1)
+            reach(one(skin, "templateType"))
+            keyClick(Qt.Key_Escape)
+            const box = one(skin, "templateType")
+            box.forceActiveFocus()
+            keyClick(Qt.Key_Up)
+            one(skin, "templateTypeSays")
+            const unit = one(rows()[1], "templateUnit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            one(rows()[1], "templateUnitChange")
+            wait(60)
+            for (const name of ["templateName", "templateRemove", "templateMore", "templateType", "templateUnit", "templateTypeSays", "templateRetype", "templateUnitSays", "templateUnitChange", "templateShown", "templateUp", "templateDown", "templateDefault", "templateAppointments", "templateHealth", "templateAdd"]) {
+                for (const item of all(overlay(), name)) {
+                    const from = item.mapToItem(null, 0, 0).x
+                    verify(from >= 0 && from + item.width <= 412.5, name + " from " + from + " to " + (from + item.width))
+                    verify(item.width >= 24, name + " is " + item.width + " wide")
+                }
+            }
+            for (const field of all(overlay(), "templateName"))
+                verify(field.width >= 80, field.text + " has " + field.width)
+            reach(one(skin, "templateRetype"))
+            compare(mock.calls[0].args.type, "choice")
+            reach(one(skin, "templateUp"))
+            compare(mock.calls[1].args.does, "move")
+        }
+
+        // A folder, a kind and a field are marked where the rest of each opens, and say it on their row once closed.
+        function test_the_templates_mark_health() {
+            mock.made.folders = [{ id: "consents", name: "Consents", parent: "", removed: false }, { id: "signed", name: "Signed", parent: "consents", removed: false }]
+            templates()
+            const folders = () => all(overlay(), "templateFolder")
+            const said = line => line.says
+            compare(all(overlay(), "templateHealth").length, 1, "the unfolded kind's alone: a row shows none")
+            compare(folders().map(said), ["", ""])
+            const skin = settingsOf(2)
+            reach(one(skin, "templateHealth"))
+            compare(last(), JSON.stringify({ what: "field", does: "health", "in": "treatment", id: "skin", on: true }))
+            reach(one(one(kind(0), "templateKindSettings"), "templateHealth"))
+            compare(last(), JSON.stringify({ what: "kind", does: "health", id: "treatment", on: true }))
+            const more = one(folders()[0], "templateMore")
+            reach(more)
+            const box = one(folders()[0].parent, "templateHealth")
+            compare(box.Accessible.name, "clients-health: Consents")
+            box.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(last(), JSON.stringify({ what: "folder", does: "health", id: "consents", on: true }))
+            tryVerify(() => said(folders()[1]) === "clients-health", 2000, "a folder in it is too")
+            reach(more)
+            tryVerify(() => said(folders()[0]) === "clients-health", 2000)
+            reach(one(folders()[1], "templateMore"))
+            one(folders()[1].parent, "templateHealthBy")
+            compare(all(folders()[1].parent, "templateHealth").length, 0, "not taken off there")
+            compare(mock.calls.length, 3)
+        }
+
+        // Taken off: what it changes is said first, in place, and nothing is written until confirmed; ticked again, it is let go of.
+        function test_a_mark_of_the_templates_is_taken_off_once_said() {
+            mock.made.folders = [{ id: "consents", name: "Consents", parent: "", removed: false, health: true }]
+            mock.made.kinds[0].health = true
+            mock.made.kinds[0].fields[2].health = true
+            templates()
+            const folder = () => all(overlay(), "templateFolder")[0]
+            reach(one(folder(), "templateMore"))
+            for (const [place, asked] of [[() => folder().parent, { what: "folder", does: "health", id: "consents", on: false }], [() => one(kind(0), "templateKindSettings"), { what: "kind", does: "health", id: "treatment", on: false }], [() => settingsOf(2), { what: "field", does: "health", "in": "treatment", id: "skin", on: false }]]) {
+                const at = place()
+                const box = one(at, "templateHealth")
+                const before = mock.calls.length
+                verify(box.checked)
+                compare(all(at, "templateHealthSays").length, 0)
+                reach(box)
+                compare(one(at, "templateHealthSays").text, "clients-health-unmark-says")
+                verify(!box.checked)
+                reach(box)
+                tryVerify(() => all(at, "templateHealthSays").length === 0 && box.checked, 2000, "ticked again")
+                compare(mock.calls.length, before, "nothing written")
+                // By the keyboard, which then stays on the box.
+                box.forceActiveFocus(Qt.TabFocusReason)
+                keyClick(Qt.Key_Space)
+                one(at, "templateUnmark").forceActiveFocus(Qt.TabFocusReason)
+                keyClick(Qt.Key_Space)
+                compare(last(), JSON.stringify(asked))
+                tryVerify(() => all(at, "templateUnmark").length === 0 && !box.checked && box.activeFocus, 2000, asked.what)
+            }
+        }
+
+        // Put away, a folder, a kind and a field still mark what the files hold of them: the mark is taken off there, and nothing else is offered.
+        function test_a_mark_put_away_is_taken_off_where_it_is() {
+            mock.made.folders = [{ id: "consents", name: "Consents", parent: "", removed: true, health: true }]
+            mock.made.kinds[0].fields[2].removed = true
+            mock.made.kinds[0].fields[2].health = true
+            mock.made.kinds[1].removed = true
+            mock.made.kinds[1].health = true
+            mock.made.kinds[1].fields = [mock.field("mood", "Mood", "line", { health: true }), mock.field("place", "Place", "line")]
+            templates()
+            const off = (at, n) => {
+                reach(all(at, "templateHealth")[n])
+                reach(one(at, "templateUnmark"))
+                return last()
+            }
+            const folder = all(overlay(), "templateFolder")[0]
+            reach(one(folder, "templateMore"))
+            compare(off(folder.parent, 0), JSON.stringify({ what: "folder", does: "health", id: "consents", on: false }))
+            const skin = rows().find(row => one(row, "templateName").text === "How the skin reacted to it")
+            reach(one(skin, "templateMore"))
+            tryVerify(() => all(skin, "templateHealth").length === 1, 2000)
+            compare([all(skin, "templateFieldSettings").length, all(skin, "templateType").length, all(skin, "templateShown").length], [0, 0, 0])
+            compare(off(skin, 0), JSON.stringify({ what: "field", does: "health", "in": "treatment", id: "skin", on: false }))
+            reach(one(kind(1), "templateMore"))
+            tryVerify(() => all(kind(1), "templateHealth").length === 2, 2000, "its own, and its marked field's")
+            compare(all(kind(1), "templateHealth").map(box => box.text), ["clients-health", "clients-health: Mood"])
+            compare(off(kind(1), 0), JSON.stringify({ what: "kind", does: "health", id: "visit", on: false }))
+            compare(off(kind(1), 1), JSON.stringify({ what: "field", does: "health", "in": "visit", id: "mood", on: false }))
+        }
+
+        // A start proposes what protects, each off, set by its own control through the setting it is; nothing set by the start.
+        function test_a_start_proposes_and_sets_nothing() {
+            mock.made.kinds = []
+            mock.made.folders = []
+            const page = made()
+            page.openTemplates()
+            const start = one(overlay(), "templateStart")
+            compare(all(overlay(), "clientProtections").length, 0, "nothing before a start")
+            tap(start)
+            const tied = one(overlay(), "protectTied")
+            const here = one(overlay(), "protectHere")
+            one(overlay(), "protectKeeping")
+            tryVerify(() => all(overlay(), "protectSetting:clients.protect.kept_years").length === 1 && all(overlay(), "protectSetting:clients.protect.archive_by_itself").length === 1, 2000, "the two times, and no other setting")
+            compare(all(overlay(), "protectSetting:clients.word").length, 0)
+            compare([mock.written.length, tied.checked, here.checked], [0, false, false])
+            reach(tied)
+            compare(mock.written, [["clients.protect.keep_tied", true]])
+            tryVerify(() => tied.checked, 2000)
+            reach(here)
+            compare(mock.written[1], ["clients", false])
+            tryVerify(() => here.checked && here.enabled, 2000)
+            // Travelling again: whose version stands is said, and waits for a word.
+            reach(here)
+            compare(one(overlay(), "protectShareSays").text, "clients-share-again")
+            compare([mock.written.length, here.checked], [2, false])
+            reach(here)
+            tryVerify(() => here.checked && all(overlay(), "protectShareSays").length === 0, 2000, "ticked again")
+            compare(mock.written.length, 2)
+            reach(here)
+            reach(one(overlay(), "protectShare"))
+            compare(mock.written[2], ["clients", true])
+            tryVerify(() => !here.checked && here.enabled && all(overlay(), "protectShare").length === 0, 2000)
+            const kept = one(one(overlay(), "protectSetting:clients.protect.kept_years"), "protectYears")
+            compare([kept.currentText, kept.Accessible.name], ["0", "kept"])
+            kept.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down)
+            compare(mock.written[mock.written.length - 1], ["clients.protect.kept_years", 20])
+            tryCompare(kept, "currentText", "20")
+            // Refused: said, and shown as it is.
+            mock.refuses = "Not now."
+            reach(tied)
+            tryVerify(() => tied.checked && all(overlay(), "dialogMain").length > 0, 2000)
+            mock.refuses = ""
+            pressed("dialogMain")
+            tryVerify(() => all(overlay(), "clientProtections").length === 0, 2000)
+            page.openTemplates()
+            wait(100)
+            compare(all(overlay(), "clientProtections").length, 0, "proposed once: they are in the settings")
+        }
+
+        // What is marked says so on its line; nothing says it is not.
+        function test_health_is_said_on_the_lines() {
+            const page = made()
+            page.open("c-1")
+            compare([one(page, "clientNote").says, one(page, "clientAttachment").says], ["3 November", "PDF"])
+            page.file = Object.assign({}, page.file, { databases: [{ id: "treatment", name: "Treatment", adds: true, rows: [{ id: "r-1", kind: "treatment", day: "3 November", line: "", health: true }] }], folders: [{ id: "", name: "", notes: [{ id: "n-1", title: "First visit", day: "3 November", health: true }], files: [{ id: "f-1", name: "a.pdf", line: "PDF", health: true }] }] })
+            tryVerify(() => one(page, "clientNote").says === "3 November  ·  clients-health", 2000)
+            compare([one(page, "clientRecord").says, one(page, "clientAttachment").says], ["clients-health", "PDF  ·  clients-health"])
+        }
+
+        // An attachment's mark is in its menu, over what was read of it; its folder's is said, not taken off.
+        function test_an_attachment_is_marked_from_its_menu() {
+            const files = more => [{ id: "", name: "", parent: "", says: "", notes: [], files: [Object.assign({ id: "f-1", name: "a.pdf", line: "PDF", health: false, marked: false, health_by: "", read: "18446744073709551612" }, more)] }]
+            mock.fileMore = { folders: files({}) }
+            const page = made()
+            page.open("c-1")
+            const line = more => {
+                mock.fileMore = { folders: files(more) }
+                page.reload()
+                tryVerify(() => page.file && JSON.stringify(page.file.folders) === JSON.stringify(mock.fileMore.folders), 2000)
+                tap(one(page, "clientAttachmentMenu"))
+                return one(overlay(), "clientAttachmentHealth")
+            }
+            let item = line({})
+            compare(item.text, "clients-health-mark")
+            tap(item)
+            tryVerify(() => mock.calls.length === 1)
+            compare([mock.calls[0].act, JSON.stringify(mock.calls[0].args)], ["health", JSON.stringify({ client: "c-1", id: "f-1", on: true, generation: "18446744073709551612" })])
+            tryVerify(() => all(overlay(), "clientAttachmentHealth").length === 0, 2000)
+            item = line({ health: true, marked: true })
+            compare(item.text, "clients-health-unmark")
+            tap(item)
+            tryVerify(() => mock.calls.length === 2)
+            compare(mock.calls[1].args.on, false)
+            tryVerify(() => all(overlay(), "clientAttachmentHealth").length === 0, 2000)
+            item = line({ health: true, marked: true, health_by: "Health, by its folder" })
+            compare([item.text, item.enabled], ["Health, by its folder", false])
+        }
+
+        // A note of a marked folder filed in another: its box is ticked in sight, and goes with the Save; unticked there,
+        // it is not health, and that is said too. Back in the folder, nothing of its own was asked.
+        function test_a_note_out_of_an_unknown_folder_ticks_nothing() {
+            mock.fileMore = { folders: [{ id: "", name: "", notes: [], files: [] }, { id: "plans", name: "plans", health_by: "Health, while…", health_unknown: true, notes: [{ id: "n-1", title: "First visit", day: "", health: true }], files: [] }, { id: "letters", name: "Letters", notes: [], files: [] }] }
+            mock.noteFolder = "plans"
+            const page = made()
+            page.open("c-1")
+            one(page, "clientNote")
+            page.openNote("c-1", "n-1", "")
+            tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+            one(overlay(), "healthBy")
+            const folder = one(overlay(), "clientNoteFolder")
+            folder.currentIndex = 2
+            folder.activated(2)
+            verify(!one(overlay(), "healthBox").checked)
+        }
+        function test_a_note_out_of_a_marked_folder_keeps_the_mark() {
+            mock.fileMore = { folders: [{ id: "", name: "", notes: [], files: [] }, { id: "consents", name: "Consents", health_by: "Health, by its folder", notes: [{ id: "n-1", title: "First visit", day: "", health: true }], files: [] }, { id: "letters", name: "Letters", notes: [], files: [] }] }
+            mock.noteFolder = "consents"
+            const page = made()
+            page.open("c-1")
+            one(page, "clientNote")
+            const open = () => {
+                page.openNote("c-1", "n-1", "")
+                tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+                one(overlay(), "healthBy")
+            }
+            const choose = at => {
+                const folder = one(overlay(), "clientNoteFolder")
+                folder.currentIndex = at
+                folder.activated(at)
+            }
+            const saved = () => {
+                pressed("dialogMain")
+                tryVerify(() => all(overlay(), "clientNoteText").length === 0, 2000)
+                return mock.calls[mock.calls.length - 1].args
+            }
+            open()
+            choose(2)
+            verify(one(overlay(), "healthBox").checked, "ticked, in sight")
+            let sent = saved()
+            compare([sent.folder, sent.health], ["letters", true])
+            open()
+            choose(2)
+            tap(one(overlay(), "healthBox"))
+            sent = saved()
+            compare([sent.folder, sent.health], ["letters", false])
+            open()
+            choose(2)
+            choose(1)
+            one(overlay(), "healthBy")
+            compare(saved().health, undefined)
+            // Ticked by hand, then put in a marked folder: its own mark all the same.
+            mock.noteFolder = ""
+            page.openNote("c-1", "n-1", "")
+            tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+            tap(one(overlay(), "healthBox"))
+            choose(1)
+            one(overlay(), "healthBy")
+            sent = saved()
+            compare([sent.folder, sent.health], ["consents", true])
+        }
+
+        // A note's mark goes with its one Save, and only when it changed; in a marked folder it is said, and nothing is taken off.
+        function test_a_note_is_marked_in_its_form() {
+            mock.fileMore = { folders: [{ id: "", name: "", notes: [{ id: "n-1", title: "First visit", day: "", health: false }], files: [] }, { id: "consents", name: "Consents", health_by: "Health, by its folder", notes: [], files: [] }] }
+            const page = made()
+            page.open("c-1")
+            one(page, "clientNote")
+            const open = () => {
+                page.openNote("c-1", "n-1", "")
+                tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+            }
+            const saved = () => {
+                pressed("dialogMain")
+                tryVerify(() => all(overlay(), "clientNoteText").length === 0, 2000)
+                return mock.calls[mock.calls.length - 1].args
+            }
+            open()
+            compare(saved().health, undefined, "not changed, not sent")
+            open()
+            const box = one(overlay(), "healthBox")
+            verify(!box.checked)
+            tap(box)
+            const sent = saved()
+            compare([sent.health, sent.generation], [true, "7"])
+            mock.noteHealth = true
+            open()
+            verify(one(overlay(), "healthBox").checked)
+            tap(one(overlay(), "healthBox"))
+            compare(saved().health, false)
+            open()
+            const folder = one(overlay(), "clientNoteFolder")
+            folder.currentIndex = 1
+            folder.activated(1)
+            compare(one(overlay(), "healthBy").text, "Health, by its folder")
+            compare(all(overlay(), "healthBox").length, 0)
+            compare(saved().health, undefined)
+        }
+
+        // A mark taken off a record changed elsewhere meanwhile: refused; what arrived shows where nothing was typed, what was
+        // typed stays, and the mark is ticked again, to be taken off over what is now in sight.
+        function test_a_record_changed_elsewhere_is_saved_by_a_second_save() {
+            const held = (services, said, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: services, says: "", choices: [] }, { id: "said", name: "Said", type: "text", unit: "", value: said, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "price", name: "Price", type: "line", unit: "", value: said, words: "", says: "", choices: [] }]
+            mock.rowMore = { health: true, read: "5" }
+            mock.rowFields = held("Peeling", "Calm.", "dry")
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            tryVerify(() => all(overlay(), "clientField").length === 4, 3000)
+            const fields = () => all(overlay(), "clientField")
+            const services = all(fields()[0], "clientFieldLine")[0]
+            services.text = "Peeling, a page of it"
+            services.textEdited()
+            const box = one(overlay(), "healthBox")
+            tap(box)
+            mock.rowMore = { health: true, read: "6", day: "2026-11-05" }
+            mock.rowFields = held("Mask", "A diagnosis.", "oily")
+            mock.rowNow = "6"
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            compare([mock.calls[0].args.health, mock.calls[0].args.generation], [false, "5"])
+            wait(60)
+            compare([services.text, box.checked], ["Peeling, a page of it", true], "what was typed stays, the mark is back")
+            compare([one(fields()[1], "clientFieldText").written(), one(fields()[2], "clientFieldChoice").currentText, one(fields()[3], "clientFieldLine").text], ["A diagnosis.", "Oily", "A diagnosis."], "what arrived shows")
+            compare(one(overlay(), "clientRowDay").date, "2026-11-05")
+            compare(all(overlay(), "clientFieldNow").map(l => l.text), ["clients-field-now: Mask"], "what it holds now is said under what was typed there")
+            tap(box)
+            pressed("dialogMain")
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000, "written")
+            compare([mock.calls[1].args.health, mock.calls[1].args.generation, mock.calls[1].args.fields.services], [false, "6", "Peeling, a page of it"])
+            compare([Object.keys(mock.calls[1].args.fields), mock.calls[1].args.day], [["services"], undefined], "nothing that arrived is sent back")
+        }
+        // What arrived can only be read here: what was typed stays in sight, to be copied.
+        function test_what_was_typed_stays_in_a_record_read_only_now() {
+            const held = (services, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: services, says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: skin, says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "said", name: "Said", type: "text", unit: "", value: "Calm.", words: "Calm.", says: "", choices: [] }]
+            mock.rowMore = { health: true, read: "5" }
+            mock.rowFields = held("Peeling", "dry")
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            tryVerify(() => all(overlay(), "clientField").length === 3, 3000)
+            const services = one(overlay(), "clientFieldLine")
+            services.text = "Peeling, a page of it"
+            services.textEdited()
+            const skin = one(overlay(), "clientFieldChoice")
+            skin.activated(2)
+            tap(one(overlay(), "healthBox"))
+            mock.rowMore = { health: true, read: "6", read_only: true }
+            mock.rowFields = held("Mask", "dry")
+            mock.rowNow = "6"
+            pressed("dialogMain")
+            tryVerify(() => all(overlay(), "clientFieldFixed").length === 3, 2000)
+            compare(all(overlay(), "clientFieldFixed").map(f => f.text), ["Peeling, a page of it", "Oily", "Calm."])
+            verify(all(overlay(), "clientFieldFixed").every(f => f.selectByMouse))
+            compare(all(overlay(), "clientFieldNow").map(l => l.text), ["clients-field-now: Mask", "clients-field-now: dry"])
+            verify(!one(overlay(), "dialogMain").enabled)
+            compare(all(overlay(), "dialogProblem").length, 0, "nothing says that Save writes it")
+        }
+        // Opened again, a record and a note show what they hold now, and a new record begins today,
+        // whatever this device last showed of them.
+        function test_a_form_opened_again_shows_what_is_kept_now() {
+            const held = services => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: "", says: "", choices: [] }]
+            const opened = (show, name, wanted, read) => {
+                show()
+                tryVerify(() => all(overlay(), name).length === 1, 3000)
+                wait(60)
+                compare(read(one(overlay(), name)), wanted)
+                pressed("dialogCancel")
+                tryVerify(() => all(overlay(), name).length === 0, 2000)
+            }
+            const page = made()
+            // Each round after the other forms: the answer last made for a question is not that of the last one asked.
+            for (const [services, day, text] of [["Peeling", "2026-12-30", "Agreed."], ["Mask", "2026-12-31", "Agreed.\n\nTwice."]]) {
+                mock.rowFields = held(services)
+                mock.today = day
+                mock.noteText = text + "\n"
+                opened(() => page.openRow("c-1", "treatment", "r-1", null), "clientFieldLine", services, f => f.text)
+                opened(() => page.openRow("c-1", "treatment", "", null), "clientRowDay", day, f => f.date)
+                opened(() => page.openNote("c-1", "n-1", ""), "clientNoteText", text, f => f.written().trim())
+                opened(() => page.openNote("c-1", "n-2", ""), "clientNoteText", text, f => f.written().trim())
+            }
+        }
+        // Refused for something else while the record moves: the version read stays the one in sight.
+        function test_another_refusal_reads_no_newer_version() {
+            mock.rowMore = { health: true, read: "5" }
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            fields()
+            tap(one(overlay(), "healthBox"))
+            mock.rowMore = { health: true, read: "6" }
+            mock.refuses = "Not an amount."
+            mock.wrote = ""
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            wait(60)
+            verify(!one(overlay(), "healthBox").checked)
+            mock.refuses = ""
+            mock.rowNow = "6"
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 2, 2000)
+            compare(mock.calls[1].args.generation, "5")
+            tryVerify(() => one(overlay(), "healthBox").checked, 2000, "changed elsewhere: asked again")
+        }
+
+        // Ticked, then hidden by a marked field once filled: what was ticked goes with the Save.
+        function test_a_mark_ticked_under_another_is_sent() {
+            mock.rowMore = { read: "5" }
+            mock.rowFields = [{ id: "skin", name: "Skin", type: "line", unit: "", value: null, words: "", says: "", choices: [], health_by: "Health, by “Skin”" }]
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            tap(one(overlay(), "healthBox"))
+            const skin = one(overlay(), "clientFieldLine")
+            skin.text = "Dry"
+            skin.textEdited()
+            one(overlay(), "healthBy")
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1)
+            compare([mock.calls[0].args.health, mock.calls[0].args.fields.skin], [true, "Dry"])
+        }
+
+        // A record's; a marked field once filled, or its kind, says it in its place.
+        function test_a_record_is_marked_in_its_form() {
+            mock.rowMore = { read: "18446744073709551612" }
+            mock.rowFields = [{ id: "what", name: "What", type: "line", unit: "", value: "Peeling", words: "Peeling", says: "", choices: [] }, { id: "skin", name: "Skin", type: "line", unit: "", value: null, words: "", says: "", choices: [], health_by: "Health, by “Skin”" }]
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            const box = one(overlay(), "healthBox")
+            tap(box)
+            mock.refuses = "Changed elsewhere."
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            compare([mock.calls[0].args.health, mock.calls[0].args.generation], [true, undefined], "set on over whatever is there")
+            verify(box.checked, "refused: kept in the form")
+            const skin = all(all(overlay(), "clientField")[1], "clientFieldLine")[0]
+            skin.text = "Dry"
+            skin.textEdited()
+            compare(one(overlay(), "healthBy").text, "Health, by “Skin”")
+            skin.text = " "
+            skin.textEdited()
+            tryVerify(() => all(overlay(), "healthBox").length === 1, 2000, "emptied, no longer")
+            pressed("dialogCancel")
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000)
+            mock.refuses = ""
+            mock.rowMore = { health: true, health_by: "Health, as every “Treatment”", read: "9" }
+            page.openRow("c-1", "treatment", "r-1", null)
+            tryVerify(() => all(overlay(), "healthBy").length === 1 && one(overlay(), "healthBy").text === "Health, as every “Treatment”", 2000)
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 2)
+            verify(mock.calls[1].args.health === undefined && mock.calls[1].args.generation === undefined)
+        }
+        // Written, its tie refused: the mark is not sent a second time over a version of before.
+        function test_a_mark_written_is_not_sent_again() {
+            const page = made()
+            page.open("c-1")
+            tap(one(page, "clientSession"))
+            fields()
+            tap(one(overlay(), "healthBox"))
+            mock.refuses = "Not tied."
+            mock.wrote = "r-9"
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            compare(mock.calls[0].args.health, true)
+            mock.refuses = ""
+            pressed("dialogMain")
+            compare([mock.calls[1].args.id, mock.calls[1].args.health], ["r-9", undefined])
+        }
+
+        // What a file holding a health mark asks: the question in the page's settings, then the day agreed on their card; else nothing.
+        function test_the_question_has_its_way_in() {
+            const page = made()
+            page.open("c-1")
+            one(page, "clientRecord")
+            compare(all(page, "clientHealthAsks").length, 0)
+            page.file = Object.assign({}, page.file, { asks: "agreed" })
+            const asks = one(page, "clientHealthAsks")
+            compare(asks.text, "clients-agreed-note")
+            tap(asks)
+            compare([shell.opened[0].kind, shell.opened[0].itemId], ["client", "c-1"])
+            page.file = Object.assign({}, page.file, { asks: "profession" })
+            compare(asks.text, "clients-health-profession")
+            tap(asks)
+            compare(shell.opened.length, 1, "no card: the page's settings")
+            // Noted first, so that the question has its place there.
+            compare(mock.calls.map(c => c.act), ["health-asked"])
+            // What the answer opens is done before the page goes.
+            wait(50)
+        }
+
+        // Whether something of a client's file is in sight, which keeps Sioul's picture out of a phone's Recents.
+        function test_a_file_in_sight_is_known() {
+            const page = made()
+            verify(!page.fileShown, "the appointments of today")
+            page.tab = "all"
+            verify(!page.fileShown, "the clients' names")
+            page.open("c-1")
+            verify(page.fileShown, "a client's page, before it came")
+            page.back()
+            verify(!page.fileShown)
+            page.search("peeling")
+            one(page, "clientsFound")
+            verify(page.fileShown, "what a search found")
+            page.search("")
+            verify(!page.fileShown)
+            page.tab = "count"
+            tryVerify(() => page.fileShown, 2000, "the answer of Count")
+            page.tab = "today"
+            verify(!page.fileShown)
+            page.openNote("c-1", "n-1", "")
+            verify(page.fileShown, "a note's form")
+            page.visible = false
+            verify(page.fileShown, "over another page too")
+            pressed("dialogCancel")
+            tryVerify(() => !page.fileShown, 2000)
+            page.visible = true
+            page.openRow("c-1", "treatment", "r-1", null)
+            verify(page.fileShown, "a record's form")
+            pressed("dialogCancel")
+            tryVerify(() => !page.fileShown, 2000)
+            page.open("c-1")
+            page.visible = false
+            verify(!page.fileShown, "left open on another page's turn")
+        }
+
+        // A value its field no longer takes is shown where its editor can't, and not sent untouched.
+        function test_a_value_written_before_shows_under_its_field() {
+            const before = (id, type, more) => Object.assign({ id: id, name: id, type: type, unit: "", value: "Rough", words: "Rough", says: "as written before", choices: [{ id: "dry", name: "Dry" }] }, more)
+            mock.rowFields = [before("a", "line"), before("b", "choice"), before("c", "choices"), before("d", "yes-no"), before("e", "day"), before("f", "text"), before("g", "choice", { value: ["dry"], words: "Dry", says: "" })]
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            const form = fields()
+            compare(form.map(f => all(f, "clientFieldSays").map(l => l.text).join()), ["as written before", "Rough  ·  as written before", "Rough  ·  as written before", "Rough  ·  as written before", "Rough  ·  as written before", "as written before", ""])
+            compare(all(form[0], "clientFieldLine")[0].text, "Rough")
+            compare(all(form[6], "clientFieldChoice")[0].currentText, "Dry")
+            all(form[0], "clientFieldLine")[0].text = "Soft"
+            all(form[0], "clientFieldLine")[0].textEdited()
+            pressed("dialogMain")
+            compare(JSON.stringify(mock.calls[0].args.fields), JSON.stringify({ a: "Soft" }))
         }
 
         // On a phone, the client open takes the page; Back gives the list again; nothing past the edge.

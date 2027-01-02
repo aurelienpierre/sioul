@@ -83,6 +83,11 @@ ColumnLayout {
 
     spacing: 6
 
+    // What is said under a thing, « Health » after it when it is marked.
+    function said(line, health) {
+        return [line, health === true ? view.sioul.text("clients-health") : ""].filter(t => (t || "") !== "").join("  ·  ")
+    }
+
     // A thing one press opens: its title, and what is said of it under it.
     component ThingLine: ItemDelegate {
         id: line
@@ -136,6 +141,17 @@ ColumnLayout {
             objectName: "clientBill"
             text: view.sioul.text("clients-bill")
             onClicked: view.window.makeInvoiceDraft({ client: view.file.uri })
+        }
+        // What a file holding a health mark asks once: the question in this page's ⚙, or the day they agreed, on their card.
+        Button {
+            objectName: "clientHealthAsks"
+            visible: (view.file.asks || "") !== ""
+            flat: true
+            text: view.sioul.text(view.file.asks === "agreed" ? "clients-agreed-note" : "clients-health-profession")
+            onClicked: view.file.asks === "agreed" ? view.window.openCard({ kind: "client", itemId: view.file.id, title: view.file.name || "" }) : view.page.act("health-asked", { client: view.file.id }, answer => {
+                if (answer.problem === "")
+                    view.page.openSettings(true, "clients.protect.health_profession")
+            })
         }
     }
     Label {
@@ -438,7 +454,7 @@ ColumnLayout {
 
                         objectName: "clientRecord"
                         title: modelData.day
-                        says: modelData.line
+                        says: view.said(modelData.line, modelData.health)
                         onClicked: view.page.openRow(view.file.id, modelData.kind, modelData.id, null)
                     }
                 }
@@ -471,7 +487,7 @@ ColumnLayout {
 
                         objectName: "clientNote"
                         title: modelData.title
-                        says: modelData.day
+                        says: view.said(modelData.day, modelData.health)
                         onClicked: view.page.openNote(view.file.id, modelData.id, folder.modelData.id)
                     }
                 }
@@ -489,7 +505,7 @@ ColumnLayout {
                         ThingLine {
                             objectName: "clientAttachment"
                             title: attached.modelData.name
-                            says: attached.modelData.line
+                            says: view.said(attached.modelData.line, attached.modelData.health)
                             onClicked: view.page.openFile(attached.modelData.id)
                         }
                         ToolButton {
@@ -520,6 +536,13 @@ ColumnLayout {
             text: view.sioul.text("ui-save-as")
             onTriggered: view.page.saveFile(fileMenu.asked.id, fileMenu.asked.name)
         }
+        // Its health mark; its folder's is said, and not taken off here.
+        MenuItem {
+            objectName: "clientAttachmentHealth"
+            enabled: (fileMenu.asked.health_by || "") === ""
+            text: !enabled ? view.theme.plain(fileMenu.asked.health_by) : view.sioul.text(fileMenu.asked.marked === true ? "clients-health-unmark" : "clients-health-mark")
+            onTriggered: view.page.act("health", { client: view.file.id, id: fileMenu.asked.id, on: fileMenu.asked.marked !== true, generation: fileMenu.asked.read || "" })
+        }
         // The other folders of the file, one line each: « Move to: Consents ».
         Instantiator {
             model: (view.file.folders || []).filter(f => f.id !== fileMenu.inFolder)
@@ -533,7 +556,7 @@ ColumnLayout {
                 text: elsewhere.modelData.id === "" ? view.sioul.text("clients-move-out") : view.theme.plain(view.sioul.textWith("clients-move-to", "folder", elsewhere.modelData.name).replace(/&/g, "&&"))
                 onTriggered: view.page.act("move", { client: view.file.id, id: fileMenu.asked.id, folder: elsewhere.modelData.id })
             }
-            onObjectAdded: (index, object) => fileMenu.insertItem(1 + index, object)
+            onObjectAdded: (index, object) => fileMenu.insertItem(2 + index, object)
             onObjectRemoved: (index, object) => fileMenu.removeItem(object)
         }
         MenuItem {

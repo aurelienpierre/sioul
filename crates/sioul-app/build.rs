@@ -129,6 +129,8 @@ fn main() {
         // A card's notes read or written in the same place (the light cards).
         "qml/CardNotes.qml",
         "qml/MarkdownField.qml",
+        "qml/MarkdownBar.qml",
+        "qml/MarkdownActions.qml",
         // Put off…: the same menu on a task's card and on Now's (the light cards).
         "qml/PutOffMenu.qml",
         "qml/CardEdge.qml",
@@ -225,6 +227,8 @@ fn main() {
         "qml/ReachesTab.qml",
         "qml/WordsTab.qml",
         "qml/PersonSheet.qml",
+        "qml/SenderCard.qml",
+        "qml/SenderButton.qml",
         "qml/PhoneCard.qml",
         "qml/Fold.qml",
         "qml/Link.qml",
@@ -326,7 +330,9 @@ fn main() {
         "qml/ClientRowDialog.qml",
         "qml/ClientNoteDialog.qml",
         "qml/ClientPicker.qml",
+        "qml/HealthMark.qml",
         "qml/ClientTemplates.qml",
+        "qml/ClientProtections.qml",
         "qml/ClientsCount.qml",
         // Bookmarks (docs/bookmarks.md): the page, Sioul's view of a web page (a computer's; a phone's own file gives it to the browser), the card and the capture bar.
         "qml/BookmarksPage.qml",

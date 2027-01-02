@@ -61,6 +61,9 @@ Item {
         // null, the panel asks the old doors at once; a test sets a function that holds them.
         property var shareAct: null
         signal shareActed(string token, string problem)
+        function shareEstimate(part) {
+            mock.asked = mock.asked.concat(["estimate " + part])
+        }
         // The answers the panel heard (`shareHeard`): none since R100-1, the status line says them.
         property var heardTokens: []
         function shareHeard(token) {
@@ -393,6 +396,49 @@ Item {
             panel.problem = ""
             mock.shareActed(held[0].token, "share-never-refused")
             compare(panel.problem, "", "an answer heard once")
+            mock.shareAct = null
+        }
+
+        // Notes' switch pressed again while it asks: off still, since nothing is switched yet.
+        function test_notes_pressed_twice_stay_off_until_confirmed() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push(name)
+            mock.parts = [{ id: "notes", name: "Notes", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            const part = () => walk(panel, i => i.objectName === "sharePart:notes", [])[0]
+            for (const press of [1, 2]) {
+                part().toggle()
+                part().toggled()
+                tryVerify(() => !part().checked, 2000, "off, press " + press)
+            }
+            compare([panel.asking, held.length], ["notes", 0])
+            panel.asking = ""
+            mock.parts = []
+            mock.shareAct = null
+        }
+
+        // Clients' files switched on again: whose version stands is said first, and nothing is
+        // switched until it is confirmed. The sync app's question is not theirs.
+        function test_clients_files_switched_on_say_whose_version_stands() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.parts = [{ id: "clients", name: "Clients' files", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            const part = () => walk(panel, i => i.objectName === "sharePart:clients", [])[0]
+            const says = () => walk(panel, i => i.text === panel.sioul.text("clients-share-again") && i.visible, []).length
+            compare(says(), 0)
+            part().toggle()
+            part().toggled()
+            tryVerify(() => says() === 1, 2000)
+            tryVerify(() => !part().checked, 2000, "off until then")
+            compare(held.length, 0)
+            walk(panel, i => i.text === panel.sioul.text("share-switch-on") && i.visible && i.clicked !== undefined, [])[0].clicked()
+            compare(held.map(h => [h.name, h.args.part, h.args.on]), [["part", "clients", true]])
+            tryVerify(() => says() === 0, 2000)
+            mock.shareActed(held[0].token, "")
+            mock.parts = []
             mock.shareAct = null
         }
 

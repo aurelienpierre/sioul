@@ -606,6 +606,23 @@ SioulWindow {
         cardHost.startNew("contact", number ? { phones: [{ label: "", value: number }] } : {})
     }
 
+    // The contact card of whoever sent a message, or where to put them (SenderCard.qml): `who` is
+    // {text}, {letter}, {phone} or {email}, with {name, tie, unproven, follow}.
+    function openSender(who) {
+        senderCard.now().ask(who)
+    }
+    Later {
+        id: senderCard
+
+        sourceComponent: Component {
+            SenderCard {
+                sioul: window.sioul
+                theme: window.theme
+                window: window
+            }
+        }
+    }
+
     // A task's card, where you are (the window's one TaskPanel, in the card host).
     function openTask(uid) {
         cardHost.show({ kind: "task", owner: uid })
@@ -700,11 +717,10 @@ SioulWindow {
             // In the letters' editor, to the message's sender (their card's postal address when
             // it has one); its header names the message it answers, tied at its first save.
             window.writeLetterTo({ to_name: fill.name || "", to_address: fill.postal || "", to_contact: fill.contact || "", subject: fill.title || "", answers: fill.tie || "" })
-        } else if (kind === "contact" && fill.uses === "sender") {
-            sioul.addSender(fill.name, fill.address)
         } else if (kind === "contact") {
-            // Its side card where you are, its tie given (card-unity step 13e).
-            cardHost.startNew("contact", { tie: fill.tie || "" })
+            // Its side card where you are, its tie given (card-unity step 13e); a message's sender,
+            // a text's number: their name and that address or number in it, a message untied as ever.
+            cardHost.startNew("contact", Object.assign({}, fill.card || {}, fill.uses === "sender" ? {} : { tie: fill.tie || "" }))
         } else if (kind === "person") {
             // Their side card where you are (card-unity step 13d), their name given; a contact's
             // own card is theirs as they are made (`cards`), no second tie; anything else tied.
@@ -8862,6 +8878,8 @@ SioulWindow {
                 || cardHost.healthShown
                 // The chain of ties showing an errand, its appointment or a prescription's date.
                 || (window.page === 16 && window.chainPage !== null && window.chainPage.health)
+                // Something of a client's file in sight (ClientsPage.qml).
+                || (window.clientsPage !== null && window.clientsPage.fileShown)
     }
     Loader {
         id: interruption
