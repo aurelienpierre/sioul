@@ -1012,6 +1012,9 @@ pub struct Turn {
     pub cancelled: bool,
     /// That time's own title (an override may have one).
     pub title: String,
+    /// That time's own guests and their answers (an override has its own).
+    #[serde(skip)]
+    pub attendees: Vec<Attendee>,
 }
 
 /// The form `Turn::rid` has for a time of a series starting at `start`, unchanged.
@@ -1088,7 +1091,7 @@ pub fn turns(text: &str, from: i64, to: i64, zone: &TimeZone) -> Vec<Turn> {
             }
             let rid = changed.get(&event.comp_id).cloned().unwrap_or_else(|| rid_of_start(start, all_day, zone));
             let cancelled = text_of(component, &ICalendarProperty::Status).eq_ignore_ascii_case("CANCELLED");
-            Some(Turn { rid, start, end, all_day, cancelled, title: lines::unescape(&text_of(component, &ICalendarProperty::Summary)) })
+            Some(Turn { rid, start, end, all_day, cancelled, title: lines::unescape(&text_of(component, &ICalendarProperty::Summary)), attendees: people(component).1 })
         })
         .collect();
     found.sort_by_key(|t| t.start);

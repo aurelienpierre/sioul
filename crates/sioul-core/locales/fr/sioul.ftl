@@ -15432,6 +15432,8 @@ clients-unread = { $n ->
     [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
    *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
 }
+clients-unread-which = Abîmé : { $which }.
+clients-unread-folder = celui gardé dans { $folder }
 clients-maybe-unread = Peut-être un client dont la fiche ne s’ouvre pas sur cet appareil.
 clients-none-found = Rien dans les dossiers de vos clients ne contient ces mots.
 clients-found-damaged = Une partie du dossier d’un client ne s’ouvre pas : rien n’y a été cherché.
@@ -17234,6 +17236,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent, sans dossier.
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
 note-moved = « { $title } » déplacée.
+note-clients-not-followed = Les fichiers des clients ne se sont pas ouverts : un client lié à elle garde son ancien nom.
 note-tasks-not-followed = { $n ->
     [one] Une tâche pointe encore vers son ancienne place : son fichier n’a pas pu être écrit.
    *[other] { $n } tâches pointent encore vers son ancienne place : leurs fichiers n’ont pas pu être écrits.
@@ -17389,7 +17392,7 @@ rule-if-task-dry-soon = { $test ->
 rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
 rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.
 rule-preset-name-session-to-write = Me dire d’écrire la séance d’un client
-rule-preset-session-to-write = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul le dit une fois : « Écrire la séance ». Ni le client ni le titre n’est nommé. Éteint tant que vous ne l’allumez pas.
+rule-preset-session-to-write = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul le dit une fois : « Écrire la séance ». Ni le client ni le titre n’est nommé.
 
 # Un trajet créé depuis la fiche d’un événement (trajets J2).
 journey-no-way = Choisissez comment vous y allez.

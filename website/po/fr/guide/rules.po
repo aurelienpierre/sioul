@@ -945,8 +945,8 @@ msgstr "Une suit le minuteur : **une tâche commencée avec son minuteur** (al
 
 #. paragraph
 #: docs/guide/rules.md:277
-msgid "One is for the people you work for ([Clients and their files](client-files.md)): **tell me to write a client's session** (off until you turn it on, and shown once you have a kind of record offered on an appointment). When an appointment with a client is over and its session isn't written, Sioul says **Write the session** once, with its hour, and names neither the client nor the appointment."
-msgstr "Un autre concerne les personnes pour qui vous travaillez ([Les clients et leurs dossiers](client-files.md)) : **me dire d’écrire la séance d’un client** (éteint tant que vous ne l’allumez pas, et montré dès que vous avez un modèle de fiche proposé sur un rendez-vous). Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul dit **Écrire la séance** une fois, avec l’heure, sans nommer ni le client ni le rendez-vous."
+msgid "One is for the people you work for ([Clients and their files](client-files.md)): **tell me to write a client's session** (on, and shown once you have a kind of record offered on an appointment). When an appointment with a client is over and its session isn't written, Sioul says **Write the session** once, with its hour, and names neither the client nor the appointment."
+msgstr "Un autre concerne les personnes pour qui vous travaillez ([Les clients et leurs dossiers](client-files.md)) : **me dire d’écrire la séance d’un client** (allumé, et montré dès que vous avez un modèle de fiche proposé sur un rendez-vous). Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul dit **Écrire la séance** une fois, avec l’heure, sans nommer ni le client ni le rendez-vous."
 
 #. paragraph
 #: docs/guide/rules.md:279

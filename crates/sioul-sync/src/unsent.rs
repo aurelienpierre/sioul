@@ -268,10 +268,9 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
 /// The clients' own ties to an item (`clients::linked`) following it to its new UID.
 fn follow_clients(old: &str, new: &str) {
     let Ok(door) = sioul_core::clients::door::opened() else { return };
-    for uri in [sioul_core::links::task_uri, sioul_core::links::event_uri] {
-        if let Err(e) = sioul_core::clients::linked::follow(door.as_ref(), &uri(old), &uri(new)) {
-            eprintln!("sioul: clients: the ties to an item sent again keep its old name: {e}");
-        }
+    let moved = [sioul_core::links::task_uri, sioul_core::links::event_uri].map(|uri| (uri(old), uri(new)));
+    if let Err(e) = sioul_core::clients::linked::follow(door.as_ref(), &moved) {
+        eprintln!("sioul: clients: the ties to an item sent again keep its old name: {e}");
     }
 }
 

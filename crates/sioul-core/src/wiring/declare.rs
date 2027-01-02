@@ -2583,8 +2583,10 @@ pub const WHERE: u8 = 38;
 
 /// Phase 39: an appointment of a client is over and no record is written on
 /// it (`objects::SESSION`, `clients::view::unwritten_here`), told by the
-/// preset D.14 `SESSION_TO_WRITE`, off until said. Once for each time of a
-/// repeating one. A Sioul of phase 38 keeps such rules and never runs them.
+/// preset D.14 `SESSION_TO_WRITE`, on unless said: it is there only once the
+/// person made a kind of record that appointments make. Once for each time of
+/// a repeating one, never for what was over before this device looked for it
+/// (`engine::sessions_since`). A Sioul of phase 38 keeps such rules and never runs them.
 pub const SESSIONS: u8 = 39;
 
 /// The preset of phase 39, in its own words: neither the client nor the
@@ -3064,7 +3066,7 @@ const PRESETS: &[PresetDecl] = &[
     preset(crate::ways::LEARNS, "D.12", ("event", "journey-planned"), ("event", "keep-journey-time"), JOURNEY_TIMES),
     // An appointment with a public service, a week ahead: a task to write to it first (phase 35). Off until you turn it on.
     PresetDecl { conditions: &[("office", "exists", &[]), ("guests", "missing", &[])], with: &[("template", WRITE_BEFORE)], ..preset(WRITTEN_BEFORE, "D.13", ("event", "time-comes"), ("task", "call-template"), CONFIRMED) },
-    // An appointment of a client is over, its session isn't written (phase 39). Off until you turn it on.
+    // An appointment of a client is over, its session isn't written (phase 39): on, for whoever made a kind of record that appointments make.
     PresetDecl { with: &[("level", "now")], ..preset(SESSION_TO_WRITE, "D.14", ("event", super::objects::SESSION), ("none", "tell"), SESSIONS) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
@@ -3283,7 +3285,7 @@ pub const BY_ENGINE: &[&str] = &[
 /// ships off too (28 December 2026): while nothing pairs the service's payout
 /// to the bank with the lines its messages made, the bank's credit counts as
 /// income beside them, the same money twice.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED, WRITTEN_BEFORE, SESSION_TO_WRITE];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told", PROCESSOR_MAIL_COUNTED, CALL_CONFIRMED, WRITTEN_BEFORE];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old

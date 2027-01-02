@@ -88,7 +88,7 @@ impl Visits {
     pub(super) fn of(door: &dyn Door, clients: &[Client], loaded: &Loaded, consent: &Consent) -> Visits {
         let events: Vec<EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
         let links = sioul_core::clients::linked::links(loaded);
-        let sources = Sources { contacts: &loaded.contacts, events: &events, links: &links, ..Sources::default() };
+        let sources = Sources { contacts: &loaded.contacts, events: &events, tasks: &loaded.tasks, links: &links, ..Sources::default() };
         Visits(Index::build(door, clients, &sources), sioul_core::zone::now().date())
     }
 

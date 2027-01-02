@@ -432,6 +432,8 @@ fn under(at: &str, to: &str) -> String {
 pub struct Sources<'a> {
     pub contacts: &'a [crate::contacts::Contact],
     pub events: &'a [crate::agenda::EventRef],
+    /// The tasks here: what tells an appointment made a task from one that is not on this device.
+    pub tasks: &'a [crate::tasks::Task],
     pub invoices: &'a [crate::invoice::Invoice],
     pub projects: &'a [crate::projects::Project],
     pub supply_moves: &'a [crate::supplies::Move],
@@ -471,6 +473,20 @@ struct Series {
     over: Option<Date>,
     /// Cancelled whole: its times past before that are still a contact (`last_contact`).
     cancelled: bool,
+}
+
+/// The address of a task or an event by the kind its UID has here now: made an appointment, or a
+/// task again, a thing keeps its UID and a tie file the word it was written with. None when the
+/// word is right, or when nothing here holds the UID.
+fn of_its_kind(other: &str, tasks: &HashSet<&str>, events: &HashSet<&str>) -> Option<String> {
+    let (word, uid) = other.strip_prefix("sioul:")?.split_once('/')?;
+    let uid = crate::notes::decode(uid);
+    let (task, event) = (tasks.contains(uid.as_str()), events.contains(uid.as_str()));
+    match word {
+        "task" if event && !task => Some(crate::links::event_uri(&uid)),
+        "event" if task && !event => Some(crate::links::task_uri(&uid)),
+        _ => None,
+    }
 }
 
 /// A day from Unix seconds where you are.
@@ -549,12 +565,18 @@ impl Index {
                 }
             }
         }
+        let tasks: HashSet<&str> = sources.tasks.iter().map(|t| t.uid.as_str()).collect();
+        let events: HashSet<&str> = sources.events.iter().map(|e| e.uid.as_str()).collect();
         // Each client's own files: its tie files, its notes, its rows.
         for c in &listed {
             match ties_of(door, &c.id) {
                 Ok(read) => {
                     index.damaged += read.damaged;
-                    for tie in read.items {
+                    for mut tie in read.items {
+                        if let Some(now) = of_its_kind(&tie.other, &tasks, &events) {
+                            tie.how = TieHow::of(&now);
+                            tie.other = now;
+                        }
                         index.add(tie);
                     }
                 }
@@ -845,7 +867,7 @@ pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::
     let Ok(read) = super::record::every(door.as_ref()) else { return Vec::new() };
     let profiles = loaded.places.as_ref().and_then(|p| super::Clients::read_file(&p.records).ok()).unwrap_or_default();
     let links = super::linked::links(loaded);
-    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Sources::default() };
+    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, tasks: &loaded.tasks, invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Sources::default() };
     let index = Index::build(door.as_ref(), &read.items, &sources);
     read.items
         .iter()

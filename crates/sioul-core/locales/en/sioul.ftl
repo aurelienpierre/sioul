@@ -14943,6 +14943,8 @@ clients-unread = { $n ->
     [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
    *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
 }
+clients-unread-which = Damaged: { $which }.
+clients-unread-folder = the one kept in { $folder }
 clients-maybe-unread = Perhaps a client that does not open on this device.
 clients-none-found = Nothing in your clients' files holds these words.
 clients-found-damaged = A part of a client's file does not open: it was not searched.
@@ -16738,6 +16740,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.
+note-clients-not-followed = The clients' files did not open: a client tied to it keeps its old name.
 note-tasks-not-followed = { $n ->
     [one] One task still links to its old place: its file could not be written.
    *[other] { $n } tasks still link to its old place: their files could not be written.
@@ -16893,7 +16896,7 @@ rule-if-task-dry-soon = { $test ->
 rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
 rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.
 rule-preset-name-session-to-write = Tell me to write a client’s session
-rule-preset-session-to-write = When an appointment of a client is over and its session isn’t written, Sioul says so once: « Write the session ». Neither the client nor the title is named. Off until you turn it on.
+rule-preset-session-to-write = When an appointment of a client is over and its session isn’t written, Sioul says so once: « Write the session ». Neither the client nor the title is named.
 
 # A journey made from an event's card (journeys J2).
 journey-no-way = Choose how you go there.

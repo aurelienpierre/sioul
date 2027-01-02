@@ -550,8 +550,9 @@ pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
         .filter(|p| off.is_empty() || !(off.contains(&p.rule.when.kind) || off.contains(&p.rule.then.kind)))
         .map(|p| {
             let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
-            // One off until you turn it on acts on what comes from then, never on the week before.
-            let since = if declare::OFF_UNTIL_SAID.contains(&p.id) { since.max(crate::wiring::call::preset_settings(config, p.id).since.unwrap_or(0)) } else { since };
+            // One off until you turn it on acts on what comes from then, never on the week before; so does
+            // the session to write, turned on again.
+            let since = if declare::OFF_UNTIL_SAID.contains(&p.id) || p.id == declare::SESSION_TO_WRITE { since.max(crate::wiring::call::preset_settings(config, p.id).since.unwrap_or(0)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
         })
         .collect()
@@ -639,6 +640,12 @@ pub fn preset_with_params(config: &Config, preset: &declare::Preset) -> Rule {
 /// before, fetched late). Written the first time it is asked.
 pub fn presets_since() -> i64 {
     since_in(&crate::config::state_dir().join("rules").join("presets-since"))
+}
+
+/// The moment this device first looked for sessions to write, the person having a kind of record
+/// that appointments make: what was over before is never told, on an update as for a first kind.
+pub(crate) fn sessions_since() -> i64 {
+    since_in(&crate::config::state_dir().join("rules").join("sessions-since"))
 }
 
 /// The moment a file of the rules' state says, written now when there is none.

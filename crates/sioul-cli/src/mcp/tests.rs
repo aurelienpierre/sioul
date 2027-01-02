@@ -9025,6 +9025,7 @@ mod places;
 mod life;
 /// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.
 mod groups;
+mod clients_mail;
 // The problems to fix, as an agent reads them (docs/issues.md).
 mod connections;
 mod issues;

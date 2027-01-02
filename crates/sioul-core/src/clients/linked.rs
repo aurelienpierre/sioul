@@ -159,29 +159,89 @@ pub fn put_back(door: &dyn Door, local: &std::path::Path, was: &Untied) -> Resul
     Ok(())
 }
 
-/// The ties of every client's file to `from`, a thing whose address is now
-/// `to` (a note renamed, an item sent again under a new UID), following it.
-pub fn follow(door: &dyn Door, from: &str, to: &str) -> Result<usize, Error> {
-    let mut moved = 0;
-    if from == to {
+/// Whether something else than what « Link to… » wrote still ties the client at `at` and `other`
+/// (an address as `World::canonical` writes it): a card the appointment names, an invoice, a
+/// project, a record. Asked after `untie`, whatever `loaded` held of their own link.
+pub fn still_tied(door: &dyn Door, loaded: &Loaded, invoices: &[crate::invoice::Invoice], at: &Address, other: &str) -> Result<bool, Error> {
+    let id = kept(door, at)?;
+    // The client and those joined into it: nothing of the others is read.
+    let clients: Vec<record::Client> = record::every(door)?.items.into_iter().filter(|c| c.id == id || !c.joined.is_empty()).collect();
+    let profiles = loaded.places.as_ref().and_then(|p| super::Clients::read_file(&p.records).ok()).unwrap_or_default();
+    let sources = ties::Sources { contacts: &loaded.contacts, events: &loaded.events, tasks: &loaded.tasks, invoices, projects: &loaded.projects, profiles: Some(&profiles), ..ties::Sources::default() };
+    let world = loaded.world();
+    Ok(ties::Index::build(door, &clients, &sources).of_client(&id).iter().any(|t| world.canonical(&t.other) == other))
+}
+
+/// What a thing open to others never holds of its ties (`apart`, addresses), written apart from it:
+/// a client's in the client's file when it is open (`door`), every other in Sioul's own links
+/// (`local`). One refused takes none of the others with it; the first refusal is returned.
+pub fn tie_apart(door: Option<&dyn Door>, loaded: &Loaded, local: &std::path::Path, thing: &str, apart: &[String]) -> Result<(), Error> {
+    let world = loaded.world();
+    let (mut edges, mut refused) = (Vec::new(), None);
+    for to in apart {
+        let (a, b) = (world.canonical(thing), world.canonical(to));
+        match (ends(&a, &b), door) {
+            (Some((client, other)), Some(door)) => {
+                if let Err(e) = tie(door, loaded, &world, &client, other) {
+                    refused.get_or_insert(e);
+                }
+            }
+            _ => edges.push(Edge { from: thing.to_string(), to: to.clone(), how: "link".into() }),
+        }
+    }
+    LocalLinks::add_all(local, &edges).map_err(Error::Io)?;
+    refused.map_or(Ok(()), Err)
+}
+
+/// The ties of every client's file to things whose address changed (notes renamed or moved, an
+/// item sent again under a new UID), following them: each pair, the address before and the one
+/// now. Each tie file is read once, however many changed.
+pub fn follow(door: &dyn Door, moved: &[(String, String)]) -> Result<usize, Error> {
+    let to: std::collections::HashMap<&str, &str> = moved.iter().filter(|(from, to)| from != to).map(|(from, to)| (from.as_str(), to.as_str())).collect();
+    let mut followed = 0;
+    if to.is_empty() {
         return Ok(0);
     }
     for id in record::ids(door)? {
-        for tie in ties::ties_of(door, &id)?.items.iter().filter(|t| t.other == from) {
+        for tie in &ties::ties_of(door, &id)?.items {
+            let Some(to) = to.get(tie.other.as_str()) else { continue };
             let old = path(&id, tie);
             let Some((text, _)) = door.read_text(&old)? else { continue };
             let Ok(mut doc) = text.parse::<toml_edit::DocumentMut>() else { continue };
-            doc["other"] = toml_edit::value(to);
+            doc["other"] = toml_edit::value(*to);
             // The new one first: stopped between the two, the thing is tied twice, never untied.
             ties::put_back(door, &id, &doc.to_string())?;
             door.remove(&old)?;
-            moved += 1;
+            followed += 1;
         }
     }
-    if moved > 0 {
+    if followed > 0 {
         crate::changes::said(crate::changes::Kind::Clients);
     }
-    Ok(moved)
+    Ok(followed)
+}
+
+/// `follow` in this program's clients' files. None followed where no client is kept; refused
+/// (`Error::NotOpen`) while the files wait for the keyring.
+pub fn follow_here(moved: &[(String, String)]) -> Result<usize, Error> {
+    match super::door::opening() {
+        super::door::Opening::NoStore => Ok(0),
+        opening => follow(opening.door()?.as_ref(), moved),
+    }
+}
+
+/// What an Undo of an agent's change names the clients' ties by that followed a note to its new
+/// address (`agentwrites::FileChange`): the address before, the address after, never a client.
+const UNDO_FOLLOWED: &str = "sioul-store:client-ties";
+
+/// The ties that followed from `from` to `to`, as an agent's change says them for Undo.
+pub fn followed_change(from: &str, to: &str) -> crate::agentwrites::FileChange {
+    crate::agentwrites::FileChange { path: UNDO_FOLLOWED.into(), before: Some(from.to_string()), after: Some(to.to_string()) }
+}
+
+/// The pair an Undo follows back (`followed_change`); None for any other file.
+pub(crate) fn followed_back(change: &crate::agentwrites::FileChange) -> Option<(String, String)> {
+    (change.path.as_os_str() == UNDO_FOLLOWED).then(|| (change.after.clone().unwrap_or_default(), change.before.clone().unwrap_or_default()))
 }
 
 #[cfg(test)]

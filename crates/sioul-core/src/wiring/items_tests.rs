@@ -416,7 +416,7 @@ fn a_task_in_the_background_asks_for_you_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Phase 39 (preset `session-to-write`, off until said): a client's appointment over without its
+/// Phase 39 (preset `session-to-write`): a client's appointment over without its
 /// session is told once for each of its times, by its hour alone; never one written while the
 /// notice waited, by a device that keeps no notices, nor to an agent's rule.
 #[test]
@@ -473,6 +473,60 @@ fn a_session_to_write_is_told_once_for_each_time_and_names_nobody() {
     // What is over is no change of the appointment, and this device's memory keeps nothing of it.
     assert!(memory.seen.values().all(|m| !m.memo.contains_key(crate::wiring::objects::SESSION)));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A single appointment's hour corrected within its day names the same session; on another day,
+/// another one. What an agent previews never shows a notice that waits: its items are not marked.
+#[test]
+fn a_session_keeps_its_name_within_its_day_and_waits_unseen() {
+    crate::config::stand_ins_only();
+    let named = |start: &str| {
+        let mut items = vec![event_item(EVENT)];
+        let at = at(start);
+        let times = [(items[0].address.clone(), vec![crate::agenda::Occurrence { start: at, end: at + 3600, ..Default::default() }])].into();
+        crate::wiring::objects::mark_sessions(&mut items, &times, &jiff::tz::TimeZone::UTC);
+        crate::wiring::objects::sessions_of(&items[0]).remove(0).0
+    };
+    assert_eq!(named("2026-11-22T14:00"), named("2026-11-22T14:10"));
+    assert_ne!(named("2026-11-22T14:00"), named("2026-11-23T14:00"));
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-session-preview-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = crate::config::Config::default();
+    let now = "2026-11-23T10:05".parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+    let own = rule("r-session", "event", crate::wiring::objects::SESSION, Vec::new(), ("none", "tell"), &[("level", "now")]);
+    let object = named("2026-11-22T14:00");
+    let waiting = Act { at: (now.timestamp().as_second() - 60) * 1000, rule: own.id.clone(), object, pending: "rules-refused-moment".into(), ..Act::default() };
+    let mut engine = Engine::of(&config, "desk", &now, Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    engine.place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+    acts::append(&engine.place.log(), &[waiting]).unwrap();
+    engine.acts = Acts::read(&dir.join("acts"));
+    assert_eq!(engine.acts.pending(now.timestamp().as_millisecond()).len(), 1, "a notice waits");
+    let memory = Memory::load(&dir.join("memory.json"));
+    assert!(engine.preview_items(&own, &[event_item(EVENT)], &memory, &Translator::new("en")).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The reminder is on for whoever did not say otherwise, acts from the moment it is turned on
+/// again, and looks for nothing where no kind of record is one appointments make, nor on a device
+/// that tells nothing.
+#[test]
+fn the_session_to_write_is_on_and_looked_for_where_it_can_be_told() {
+    crate::config::stand_ins_only();
+    let fresh = crate::config::Config::default();
+    assert!(crate::wiring::call::preset_on(&fresh, declare::SESSION_TO_WRITE));
+    let preset = |config: &crate::config::Config| engine::presets_from(config, 5, &engine::Moved::at(0)).into_iter().find(|r| r.preset == declare::SESSION_TO_WRITE);
+    assert_eq!(preset(&fresh).unwrap().since, 5);
+    let said: crate::config::Config = toml::from_str("[presets.session-to-write]\non = true\nsince = 900\n").unwrap();
+    assert_eq!(preset(&said).unwrap().since, 900, "never what was over while it was off");
+    let off: crate::config::Config = toml::from_str("[presets.session-to-write]\non = false\n").unwrap();
+    assert!(preset(&off).is_none());
+    let kind: crate::config::Config = toml::from_str("[clients.kind.visit]\nname = \"Visit\"\nappointments = true\n").unwrap();
+    for (config, tells, looked) in [(&fresh, true, false), (&kind, true, true), (&kind, false, false)] {
+        let mut engine = Engine::of(config, "desk", &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        engine.tells_here = tells;
+        assert_eq!(engine.needs_sessions(&preset(config).unwrap()), looked);
+    }
 }
 
 /// Phase 18 (conditions §4, preset `dry-gone-told`, off): a task « Par temps sec » whose dry

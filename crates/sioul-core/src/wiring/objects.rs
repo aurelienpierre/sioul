@@ -1436,10 +1436,12 @@ pub fn time_of(object: &str) -> Option<&str> {
 }
 
 /// Each appointment's times over without a record (`SESSION`), from `times` by the event's address.
+/// A time of a series is named by its `RECURRENCE-ID`, which stays when it is moved; one of a
+/// single appointment by its day, so that its hour corrected later names the same one.
 pub fn mark_sessions(items: &mut [Item], times: &BTreeMap<String, Vec<crate::agenda::Occurrence>>, zone: &jiff::tz::TimeZone) {
     for item in items.iter_mut().filter(|i| i.kind == "event") {
         let Some(times) = times.get(&item.address) else { continue };
-        let name = |o: &crate::agenda::Occurrence| if o.rid.is_empty() { crate::agenda::rid_of_start(o.start, o.all_day, zone) } else { o.rid.clone() };
+        let name = |o: &crate::agenda::Occurrence| if o.rid.is_empty() { crate::agenda::rid_of_start(o.start, true, zone) } else { o.rid.clone() };
         item.memo.insert(SESSION, times.iter().map(|o| format!("{} {} {}", name(o), o.start, o.end.max(o.start))).collect::<Vec<_>>().join(","));
     }
 }

@@ -686,7 +686,7 @@ pub(crate) fn view(shared: &Shared) -> String {
     // The three dates the reminders took back are Settings ▸ Reminders' rows (`call::drawn`).
     for preset in declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id)) {
         let on = sioul_core::wiring::call::preset_on(&config, preset.id);
-        if !on && (replaced.contains(preset.id) || preset.id == declare::SESSION_TO_WRITE && !sessions_offered(&config)) {
+        if !on && replaced.contains(preset.id) || preset.id == declare::SESSION_TO_WRITE && !sessions_offered(&config) {
             continue;
         }
         let rule = engine::preset_with_params(&config, &preset);

@@ -462,52 +462,74 @@ fn past(base: &Base, tie: &Tie, client: &Client, now: i64) -> Vec<Visit> {
 
 /// The times of `event` over by `now`, those of a repeating one since `from`, the latest first,
 /// each with the record of `client` written on it ("" none): one without a record only when it is
-/// neither cancelled nor declined.
+/// neither cancelled nor declined, each time by its own answer.
 fn times_over(base: &Base, event: &EventRef, client: &str, from: i64, now: i64) -> Vec<(Occurrence, String)> {
     let over = |end: i64, start: i64| start > 0 && end.max(start) <= now;
     let one = |rid: String, start: i64, end: i64, all_day: bool, cancelled: bool, title: &str| Occurrence { uid: event.uid.clone(), key: event.key.clone(), summary: title.to_string(), start, end, all_day, cancelled, rid, ..Occurrence::default() };
     let text = if event.recurring || !event.guests.is_empty() { crate::files::read_to_string(std::path::Path::new(&event.key)).unwrap_or_default() } else { String::new() };
     let mut times: Vec<Occurrence> = if event.recurring {
-        crate::agenda::turns(&text, from, now, base.zone).into_iter().map(|t| one(t.rid, t.start, t.end, t.all_day, t.cancelled, if t.title.trim().is_empty() { &event.summary } else { &t.title })).collect()
+        crate::agenda::turns(&text, from, now, base.zone).into_iter().map(|t| Occurrence { attendees: t.attendees, ..one(t.rid, t.start, t.end, t.all_day, t.cancelled, if t.title.trim().is_empty() { &event.summary } else { &t.title }) }).collect()
     } else {
-        vec![one(String::new(), event.start, event.end, event.all_day, event.cancelled, &event.summary)]
+        let guests = crate::agenda::participants(&text).into_iter().map(|p| crate::agenda::Attendee { name: p.name, address: p.address, answer: p.answer }).collect();
+        vec![Occurrence { attendees: guests, ..one(String::new(), event.start, event.end, event.all_day, event.cancelled, &event.summary) }]
     };
     times.retain(|o| over(o.end, o.start));
     times.sort_by_key(|o| -o.start);
-    let declined = {
-        let own = crate::agenda::own_addresses();
-        let mine: Vec<String> = crate::agenda::participants(&text).into_iter().filter(|p| !p.organizer && own.iter().any(|o| o.eq_ignore_ascii_case(p.address.trim()))).map(|p| p.answer).collect();
-        mine.iter().any(|a| a == "declined") && !mine.iter().any(|a| a == "accepted" || a == "tentative")
-    };
+    // Who organizes it has no answer to give, listed among its guests or not.
+    let organizer = crate::agenda::participants(&text).into_iter().find(|p| p.organizer).map(|p| p.address);
+    for o in &mut times {
+        o.attendees.retain(|a| organizer.as_ref().is_none_or(|by| !by.eq_ignore_ascii_case(a.address.trim())));
+    }
+    crate::agenda::mark_declined(&mut times, &crate::agenda::own_addresses());
     times
         .iter()
         .filter_map(|o| {
             let day = base.at(o.start)?.date();
             let row = row_on(base, event, client, o, day, &times);
-            (!row.is_empty() || !(o.cancelled || event.cancelled || declined)).then(|| (o.clone(), row))
+            (!row.is_empty() || !(o.cancelled || event.cancelled || o.declined)).then(|| (o.clone(), row))
         })
         .collect()
 }
 
 /// The times of each client's appointments that ended after `from` and by `now` and have no
 /// record, by the event's address: what « Write the session » tells (docs/rules.md, phase 39).
-/// A client named by an appointment's title alone is no client of it.
+/// One with several clients stays while one of them has no record. A client named by an
+/// appointment's title alone is no client of it.
 fn unwritten(base: &Base, from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> {
     let mut out: BTreeMap<String, Vec<Occurrence>> = BTreeMap::new();
     for event in base.events {
-        let client = match appointment::client_of_event(event, base.index, base.clients, base.contacts) {
-            appointment::Found::Tied { client, .. } | appointment::Found::Card(client) => client,
-            appointment::Found::Offer(_) | appointment::Found::None => continue,
-        };
-        if base.client(&client).is_none_or(|c| !c.listed()) {
-            continue;
+        let uri = links::event_uri(&event.uid);
+        let clients: BTreeSet<&str> = base.index.ties_to(&uri).into_iter().filter(|t| t.how == TieHow::Appointment).map(|t| t.client.as_str()).filter(|id| base.client(id).is_some_and(Client::listed)).collect();
+        let mut times: Vec<Occurrence> = Vec::new();
+        for client in clients {
+            for (o, row) in times_over(base, event, client, from, now) {
+                if row.is_empty() && o.end.max(o.start) > from && !times.iter().any(|t| (t.start, &t.rid) == (o.start, &o.rid)) {
+                    times.push(o);
+                }
+            }
         }
-        let times: Vec<Occurrence> = times_over(base, event, &client, from, now).into_iter().filter(|(o, row)| row.is_empty() && o.end.max(o.start) > from).map(|(o, _)| o).collect();
         if !times.is_empty() {
-            out.insert(links::event_uri(&event.uid), times);
+            times.sort_by_key(|o| -o.start);
+            out.insert(uri, times);
         }
     }
     out
+}
+
+/// Those of `events` with a time over after `from` and by `now`: their own files alone are read.
+fn over_within(events: Vec<EventRef>, from: i64, now: i64, zone: &TimeZone) -> Vec<EventRef> {
+    let came = |e: &EventRef| {
+        if !e.recurring {
+            return e.end.max(e.start) > from && e.end.max(e.start) <= now;
+        }
+        // Over for longer than that: `over` is the start of its last time, or later.
+        if e.over > 0 && e.over + (e.end - e.start).max(0) <= from {
+            return false;
+        }
+        let text = crate::files::read_to_string(std::path::Path::new(&e.key)).unwrap_or_default();
+        crate::agenda::turns(&text, from, now, zone).iter().any(|t| !t.cancelled && t.end > from && t.end <= now)
+    };
+    events.into_iter().filter(|e| e.task.is_empty() && !e.uid.is_empty() && !e.cancelled && e.start > 0 && e.start <= now && came(e)).collect()
 }
 
 /// `unwritten` on this device: none while its clients' files are not open, nor while no kind of
@@ -519,13 +541,19 @@ pub fn unwritten_here(from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> 
     if session_kind(&config.clients).is_none() {
         return none;
     }
+    unwritten_of(door.as_ref(), &config.clients, crate::agenda::event_refs(), &crate::contacts::all, from, now)
+}
+
+/// `unwritten_here`'s work: nothing of the clients' files nor of the contacts (`contacts`) is read
+/// while none of `events` has a time over after `from`.
+fn unwritten_of(door: &dyn Door, settings: &Settings, events: Vec<EventRef>, contacts: &dyn Fn() -> Vec<Contact>, from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> {
+    let none = BTreeMap::new();
     let zone = crate::zone::current();
-    // Before anything of the files is opened: the events that may have ended in that time.
-    let events: Vec<EventRef> = crate::agenda::event_refs().into_iter().filter(|e| e.task.is_empty() && !e.uid.is_empty() && e.start > 0 && e.start <= now && (e.recurring || e.end.max(e.start) > from)).collect();
+    let events = over_within(events, from, now, &zone);
     if events.is_empty() {
         return none;
     }
-    let every = match super::record::every(door.as_ref()) {
+    let every = match super::record::every(door) {
         Ok(read) => read.items,
         Err(e) => {
             eprintln!("sioul: the clients' records were not read for the rules: {e}");
@@ -535,15 +563,14 @@ pub fn unwritten_here(from: i64, now: i64) -> BTreeMap<String, Vec<Occurrence>> 
     if every.is_empty() {
         return none;
     }
-    let contacts = crate::contacts::all();
-    let loaded = links::Loaded { events, contacts, local: links::LocalLinks::load(&links::LocalLinks::default_path()), ..links::Loaded::default() };
+    let loaded = links::Loaded { events, contacts: contacts(), local: links::LocalLinks::load(&links::LocalLinks::default_path()), ..links::Loaded::default() };
     let linked = super::linked::links(&loaded);
-    let index = Index::build(door.as_ref(), &every, &super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, links: &linked, ..super::ties::Sources::default() });
+    let index = Index::build(door, &every, &super::ties::Sources { contacts: &loaded.contacts, events: &loaded.events, links: &linked, ..super::ties::Sources::default() });
     let clients: Vec<Client> = every.into_iter().filter(Client::listed).collect();
     let (tr, world) = (Translator::new("en"), loaded.world());
     let describe = |uri: &str| world.describe(uri);
     let today = crate::zone::now().date();
-    unwritten(&Base { door: door.as_ref(), settings: &config.clients, clients: &clients, unread: 0, contacts: &loaded.contacts, events: &loaded.events, index: &index, today, zone: &zone, tr: &tr, describe: &describe }, from, now)
+    unwritten(&Base { door, settings, clients: &clients, unread: 0, contacts: &loaded.contacts, events: &loaded.events, index: &index, today, zone: &zone, tr: &tr, describe: &describe }, from, now)
 }
 
 /// The appointment a record was written on, its own time of a repeating one. One that is no longer
@@ -580,7 +607,7 @@ fn appointment_of(base: &Base, client: &Client, row_uri: &str) -> Option<Visit> 
         Some(said(&words(&turn.title), turn.start, turn.all_day, &event.key))
     });
     let gone = || said(tie.words(), tie.day.or_else(|| base.index.row_day(row_uri)).map_or(0, |d| base.start_of(d)), true, "");
-    Some(here.unwrap_or_else(gone)).filter(|v| !v.title.is_empty())
+    Some(here.unwrap_or_else(gone)).filter(|v| !(v.title.is_empty() && v.key.is_empty() && v.day.is_empty()))
 }
 
 /// A record written on an appointment, as the appointment's card names it: "Treatment · Marie Exemple".
@@ -637,6 +664,51 @@ fn row_part(uri: &str) -> String {
 fn organisation(base: &Base, client: &Client, name: &str) -> Option<String> {
     let of_card = client.cards.iter().filter_map(|uid| base.contacts.iter().find(|c| c.uid == *uid)).map(|c| c.org.as_str());
     std::iter::once(client.billing.name.as_str()).chain(of_card).map(str::trim).find(|o| !o.is_empty()).filter(|o| *o != name.trim()).map(str::to_string)
+}
+
+/// The name a record that does not open still says: each line of its text that reads is read.
+fn name_left(text: &str, contacts: &[Contact]) -> Option<String> {
+    let mut good = String::new();
+    for line in text.lines().take(500) {
+        let more = format!("{good}{line}\n");
+        if more.parse::<toml::Table>().is_ok() {
+            good = more;
+        }
+    }
+    let read: toml::Table = good.parse().ok()?;
+    let name = |t: &toml::Table| t.get("name").and_then(toml::Value::as_str).map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    let of_card = || {
+        let uids: Vec<&str> = match read.get("cards")? {
+            toml::Value::Table(t) => t.keys().map(String::as_str).collect(),
+            toml::Value::Array(a) => a.iter().filter_map(toml::Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        contacts.iter().find(|c| uids.contains(&c.uid.as_str())).map(|c| if c.name.trim().is_empty() { c.org.trim() } else { c.name.trim() }.to_string()).filter(|n| !n.is_empty())
+    };
+    name(&read).or_else(of_card).or_else(|| read.get("billing").and_then(toml::Value::as_table).and_then(name))
+}
+
+/// Which clients' records do not open, in one line, "" when every one does. Each by the name its
+/// record still says, else the one another device's version of it says, else the one an invoice
+/// (`invoices`) bills; by its folder when nothing does, which a backup holds it under.
+pub fn which_unread(door: &dyn Door, tr: &Translator, invoices: &[crate::invoice::Invoice], contacts: &[Contact]) -> Result<String, Error> {
+    let mut which: Vec<String> = Vec::new();
+    for id in super::record::ids(door)? {
+        if !matches!(super::record::read(door, &id), Err(Error::Damaged(_))) {
+            continue;
+        }
+        let path = super::record::record_path(&id);
+        let here = || door.read_text(&path).ok().flatten().and_then(|(text, _)| name_left(&text, contacts));
+        let elsewhere = || door.copies(&super::record::folder(&id)).ok()?.iter().filter(|c| super::copies::original(c).is_some_and(|(of, _)| of == path)).find_map(|c| name_left(&String::from_utf8(door.read_copy(c).ok()??).ok()?, contacts));
+        let billed = || invoices.iter().filter(|i| super::address::Address::parse(&i.client_ref).is_some_and(|a| a.client() == id)).map(|i| i.client.name.trim().to_string()).find(|n| !n.is_empty());
+        which.push(here().or_else(elsewhere).or_else(billed).unwrap_or_else(|| {
+            let mut args = crate::i18n::args();
+            args.set("folder", super::record::folder(&id));
+            tr.text("clients-unread-folder", Some(&args))
+        }));
+    }
+    which.sort_by_cached_key(|n| crate::text::fold(n).into_iter().collect::<String>());
+    Ok(if which.is_empty() { String::new() } else { which.join(" · ") })
 }
 
 /// The view's lists: who comes today and tomorrow, every client by name, the archived apart.
@@ -2018,5 +2090,139 @@ mod tests {
         assert!(lists.unread.starts_with("One client does not open"), "{}", lists.unread);
         assert_eq!(page(&Base { unread: 0, ..base }, &[]).unread, "");
         assert_eq!(search(&base, "robin").unwrap().damaged, 1);
+    }
+
+    /// Which client's record does not open: by what its text still says, by another device's
+    /// version, by an invoice of theirs, else by its folder; none while every one opens.
+    #[test]
+    fn a_client_that_does_not_open_is_named() {
+        let (door, tr) = (Memory::new(), Translator::new("en"));
+        let named = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let carded = record::make(&door, "", &["c-1".into()], Billing::default()).unwrap();
+        let billed = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap();
+        let other = record::make(&door, "Sam Exemple", &[], Billing::default()).unwrap();
+        let lost = record::make(&door, "Zoe Exemple", &[], Billing::default()).unwrap();
+        let contacts = vec![card("c-1", "Anne Exemple")];
+        let which = |invoices: &[crate::invoice::Invoice]| which_unread(&door, &tr, invoices, &contacts).unwrap();
+        assert_eq!(which(&[]), "");
+        for id in [&named.id, &carded.id] {
+            let path = record::record_path(id);
+            let text = door.read_text(&path).unwrap().unwrap().0;
+            door.write(&path, format!("{text}\n= cut").as_bytes(), crate::clients::door::Expect::Any).unwrap();
+        }
+        let copy = format!("{}/client (conflict 2026-11-24 10.00).toml", record::folder(&other.id));
+        assert_eq!(super::super::copies::original(&copy).unwrap().0, record::record_path(&other.id));
+        door.write_copy(&copy, b"name = \"Sam Exemple\"\n").unwrap();
+        for id in [&billed.id, &other.id, &lost.id] {
+            door.damage(&record::record_path(id));
+        }
+        let invoice = crate::invoice::Invoice { client_ref: billed.uri(), client: crate::invoice::Client { name: "Robin Exemple SARL".into(), ..Default::default() }, ..Default::default() };
+        assert_eq!(which(&[invoice]), format!("Anne Exemple · Marie Exemple · Robin Exemple SARL · Sam Exemple · the one kept in data/clients/{}", lost.id));
+    }
+
+    /// Each time of a series has its own answer: one declined alone is not to write, one accepted
+    /// alone is.
+    #[test]
+    fn a_time_declined_alone_is_not_to_write() {
+        let (door, settings, tr, zone) = (Memory::new(), templates(), Translator::new("en"), TimeZone::UTC);
+        let dir = std::env::temp_dir().join(format!("sioul-own-answers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let guest = |answer: &str| format!("ORGANIZER:mailto:host@example.org\r\nATTENDEE;PARTSTAT={answer}:mailto:me@example.org\r\n");
+        let series = |uid: &str, all: &str, one: &str| {
+            let head = format!("BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261001T000000Z\r\nSUMMARY:Massage\r\n");
+            let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//EN\r\n{head}DTSTART:20261103T080000Z\r\nDTEND:20261103T090000Z\r\nRRULE:FREQ=WEEKLY\r\n{}END:VEVENT\r\n{head}RECURRENCE-ID:20261110T080000Z\r\nDTSTART:20261110T080000Z\r\nDTEND:20261110T090000Z\r\n{}END:VEVENT\r\nEND:VCALENDAR\r\n", guest(all), guest(one));
+            let path = dir.join(format!("{uid}.ics"));
+            std::fs::write(&path, &text).unwrap();
+            crate::agenda::event_ref(&text, &path.display().to_string(), &TimeZone::UTC).unwrap()
+        };
+        let events = vec![series("yes", "ACCEPTED", "DECLINED"), series("no", "DECLINED", "ACCEPTED")];
+        crate::agenda::own_addresses_here(Some(&["me@example.org"]));
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        for uid in ["yes", "no"] {
+            ties::tie(&door, &Address::Client { id: marie.id.clone() }, &format!("sioul:event/{uid}"), &Said::default()).unwrap();
+        }
+        let clients = record::list(&door).unwrap().items;
+        let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+        let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today: "2026-11-18".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+        let now = "2026-11-18T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let told: BTreeMap<String, Vec<String>> = unwritten(&base, now - 20 * 86_400, now).into_iter().map(|(uri, times)| (uri, times.into_iter().map(|o| o.rid).collect())).collect();
+        assert_eq!(told, [("sioul:event/no", vec!["20261110T080000Z"]), ("sioul:event/yes", vec!["20261117T080000Z", "20261103T080000Z"])].map(|(uri, rids)| (uri.to_string(), rids.into_iter().map(String::from).collect())).into());
+        crate::agenda::own_addresses_here(None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An appointment with several clients waits while one of them has no record; one with no title
+    /// still says its day, and opens, in its record's form.
+    #[test]
+    fn an_appointment_waits_for_each_of_its_clients() {
+        let (door, settings, tr, zone) = (Memory::new(), templates(), Translator::new("en"), TimeZone::UTC);
+        let start = "2026-11-03T14:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let events = vec![EventRef { uid: "pair".into(), key: "pair.ics".into(), start, end: start + 3600, ..EventRef::default() }];
+        let fields = BTreeMap::from([("services".to_string(), toml::Value::from("Massage"))]);
+        let two = ["Marie Exemple", "Robin Exemple"].map(|name| record::make(&door, name, &[], Billing::default()).unwrap());
+        for client in &two {
+            ties::tie(&door, &Address::Client { id: client.id.clone() }, "sioul:event/pair", &Said::default()).unwrap();
+        }
+        let clients = record::list(&door).unwrap().items;
+        let told = || {
+            let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+            let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today: "2026-11-04".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+            unwritten(&base, start, start + 7200).values().map(Vec::len).sum::<usize>()
+        };
+        assert_eq!(told(), 1);
+        let rows = two.each_ref().map(|client| {
+            let row = file::add_row(&door, &client.id, "treatment", "2026-11-03", fields.clone(), &settings).unwrap();
+            (client, row)
+        });
+        let write = |at: usize| ties::tie(&door, &Address::Row { client: rows[at].0.id.clone(), kind: "treatment".into(), row: rows[at].1.id.clone() }, "sioul:event/pair", &Said { day: "2026-11-03".parse().ok(), ..Said::default() }).unwrap();
+        write(0);
+        assert_eq!(told(), 1, "the second one's is still to write");
+        write(1);
+        assert_eq!(told(), 0);
+        let index = Index::build(&door, &clients, &Sources { events: &events, ..Sources::default() });
+        let base = Base { door: &door, settings: &settings, clients: &clients, unread: 0, contacts: &[], events: &events, index: &index, today: "2026-11-04".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe };
+        let about = super::row(&base, &two[0].id, "treatment", &rows[0].1.id).unwrap().appointment.unwrap();
+        assert_eq!((about.title.as_str(), about.key.as_str(), about.day.as_str()), ("", "pair.ics", "Tuesday 3 November"));
+    }
+
+    /// Nothing of the clients' files nor of the contacts is read while no appointment was over in
+    /// the time asked: a series over for long, one with no time then, one of it cancelled.
+    #[test]
+    fn with_nothing_over_no_client_s_file_is_read() {
+        let (door, settings) = (Memory::new(), templates());
+        let dir = std::env::temp_dir().join(format!("sioul-nothing-over-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ics = |name: &str, more: &str| {
+            let path = dir.join(format!("{name}.ics"));
+            let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//EN\r\nBEGIN:VEVENT\r\nUID:{name}\r\nDTSTAMP:20261001T000000Z\r\nSUMMARY:Lesson\r\n{more}END:VEVENT\r\nEND:VCALENDAR\r\n");
+            std::fs::write(&path, &text).unwrap();
+            crate::agenda::event_ref(&text, &path.display().to_string(), &TimeZone::UTC).unwrap()
+        };
+        let quiet = vec![
+            ics("over", "DTSTART:20200106T090000Z\r\nDTEND:20200106T100000Z\r\nRRULE:FREQ=WEEKLY;UNTIL=20200601T000000Z\r\n"),
+            ics("yearly", "DTSTART:20200601T090000Z\r\nDTEND:20200601T100000Z\r\nRRULE:FREQ=YEARLY\r\n"),
+            ics("left-out", "DTSTART:20261110T090000Z\r\nDTEND:20261110T100000Z\r\nRRULE:FREQ=WEEKLY\r\nEXDATE:20261117T090000Z\r\n"),
+        ];
+        let weekly = ics("weekly", "DTSTART:20261110T090000Z\r\nDTEND:20261110T100000Z\r\nRRULE:FREQ=WEEKLY\r\n");
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        for uid in ["over", "yearly", "left-out", "weekly"] {
+            ties::tie(&door, &Address::Client { id: marie.id.clone() }, &format!("sioul:event/{uid}"), &Said::default()).unwrap();
+        }
+        let now = "2026-11-18T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let read = std::cell::Cell::new(0);
+        let contacts = || {
+            read.set(read.get() + 1);
+            Vec::new()
+        };
+        door.asked.lock().unwrap().clear();
+        assert!(unwritten_of(&door, &settings, quiet.clone(), &contacts, now - 6 * 86_400, now).is_empty());
+        assert_eq!((door.asked.lock().unwrap().len(), read.get()), (0, 0));
+        let mut all = quiet;
+        all.push(weekly);
+        assert_eq!(unwritten_of(&door, &settings, all, &contacts, now - 6 * 86_400, now).into_keys().collect::<Vec<_>>(), ["sioul:event/weekly"]);
+        assert_eq!(read.get(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

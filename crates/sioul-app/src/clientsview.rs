@@ -62,7 +62,7 @@ fn with_base<T>(shared: &Shared, door: &dyn Door, f: impl FnOnce(&Base, &Clients
     let mut invoices = sioul_core::invoice::all_in(&folder);
     invoices.extend(sioul_core::invoice::drafts_in(&folder));
     let links = clients::linked::links(&loaded);
-    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Sources::default() };
+    let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, tasks: &loaded.tasks, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), links: &links, ..Sources::default() };
     // The joined ones too: what still names one is tied to the client it joined.
     let index = Index::build(door, &every, &sources);
     let listed: Vec<ClientRecord> = every.into_iter().filter(ClientRecord::listed).collect();
@@ -109,6 +109,18 @@ fn rows_of<'a>(profiles: impl Iterator<Item = &'a clients::Profile>, listed: &[C
     rows
 }
 
+/// Which clients do not open (`view::which_unread`), as the page says it after how many; "" when it cannot be told.
+fn which_unread(shared: &Shared, door: &dyn Door) -> String {
+    let folder = sioul_core::invoice::folder();
+    let mut invoices = sioul_core::invoice::all_in(&folder);
+    invoices.extend(sioul_core::invoice::drafts_in(&folder));
+    match view::which_unread(door, tr(), &invoices, &crate::work::loaded(shared).contacts) {
+        Ok(which) if !which.is_empty() => say("clients-unread-which", &[("which", which)]),
+        Ok(_) => String::new(),
+        Err(e) => words(&e),
+    }
+}
+
 /// The page (`ask("clients-view")`): `{state, problem, word, visits, clients,
 /// archived, unread, starts, kinds}`; `state`: "open", "none" (no store on this
 /// device: the billing profiles alone) or "wait" (its store not open yet).
@@ -123,6 +135,9 @@ pub(crate) fn view(shared: &Shared) -> String {
                 out["archived"] = json!(page.archived);
                 out["over"] = json!(page.over);
                 out["unread"] = json!(page.unread);
+                if !page.unread.is_empty() {
+                    out["unread"] = json!(format!("{} {}", page.unread, which_unread(shared, door.as_ref())).trim_end());
+                }
                 match rows {
                     Ok(rows) => out["clients"].as_array_mut().into_iter().for_each(|list| list.extend(rows.iter().cloned())),
                     Err(e) => out["problem"] = json!(e),
