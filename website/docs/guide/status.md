@@ -202,6 +202,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
 - **Expired medicines go back to the pharmacy.** The day after a box's expiry date, if it still holds something, Sioul makes one task, "Take expired medicines back to a pharmacy", with a line for each box; the next box that expires joins it. Once the task is done, its boxes are counted at zero, with Undo; if you ticked some lines, only those boxes are. Each has its switch on the Rules page. Tried with stand-ins only.
 - **A file saved from a site just before Sioul quits** is never lost: one that could not reach its place goes to Downloads at the next start, and Sioul says so. Tried with stand-ins only.
+- **A dose reminder Android refused to show**, because Sioul's notifications or its "Doses" channel are off, is shown once you allow them, and your other devices no longer take it for shown. Tried with stand-ins only.
+- **Two doses due at the same time on a phone** each make their sound, one after the other. Tried with stand-ins only.
 
 ## Systems {#systems}
 
