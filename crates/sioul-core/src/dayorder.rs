@@ -185,7 +185,7 @@ pub enum To {
 }
 
 impl To {
-    /// "earlier", "later", "before <key>", "after <key>", "at <seconds>", as the window says it.
+    /// "earlier", "later", `before KEY`, `after KEY`, `at SECONDS`, as the window says it.
     pub fn parse(text: &str) -> Option<To> {
         match text.split_once(' ') {
             None if text == "earlier" => Some(To::Earlier),

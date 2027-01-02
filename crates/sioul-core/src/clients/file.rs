@@ -1266,8 +1266,9 @@ pub fn folders_in_use(door: &dyn Door) -> Result<BTreeSet<String>, Error> {
 }
 
 /// What the clients' files name of the template: the folders
-/// (`folders_in_use`), the kinds of their records and the fields those fill.
-/// What does not open is passed over, its kind alone known by its folder.
+/// (`folders_in_use`), the kinds of their records and the fields those fill;
+/// what another version alone names, kept by the sharing until the person
+/// settles it, too (`copies`). What does not open is passed over, its kind alone known by its folder.
 pub fn in_use(door: &dyn Door) -> Result<super::template::InUse, Error> {
     let mut used = super::template::InUse { folders: folders_in_use(door)?, ..Default::default() };
     for id in super::record::ids(door)? {
@@ -1279,11 +1280,31 @@ pub fn in_use(door: &dyn Door) -> Result<super::template::InUse, Error> {
             }
             let fields = used.records.entry(kind.to_string()).or_default();
             for row in rows_of_kind(door, &id, kind)?.items {
-                fields.extend(row.fields.into_iter().filter(|(_, v)| !blank(v)).map(|(field, _)| field));
+                fields.extend(filled(row));
             }
         }
+        let own = match own_folders(door, &id) {
+            Err(Error::Damaged(_)) => BTreeMap::new(),
+            own => own?,
+        };
+        let (folders, records) = (&mut used.folders, &mut used.records);
+        super::copies::name_parts(
+            door,
+            &id,
+            |folder| {
+                if !folder.is_empty() && !own.contains_key(&folder) {
+                    folders.insert(folder);
+                }
+            },
+            |kind, row| records.entry(kind.to_string()).or_default().extend(filled(row)),
+        )?;
     }
     Ok(used)
+}
+
+/// The fields a row fills.
+fn filled(row: Row) -> impl Iterator<Item = String> {
+    row.fields.into_iter().filter(|(_, v)| !blank(v)).map(|(field, _)| field)
 }
 
 /// Whether a thing of client `id` moved from folder `from` to `to` takes a

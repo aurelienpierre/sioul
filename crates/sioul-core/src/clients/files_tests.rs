@@ -979,6 +979,30 @@ fn a_kind_or_a_field_the_records_already_fill_is_marked() {
     assert_eq!(said, [now.name.clone(), format!("{} · {}", now.name, now.field[&field].name)]);
 }
 
+/// What only another version names, kept beside until the person settles it, is in use as well:
+/// the folder, the kind and the field it alone holds are each marked when they are added.
+#[test]
+fn what_another_version_alone_names_is_in_use() {
+    let door = Memory::new();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    let s = marked("");
+    let copy = |path: &str, from: &str, to: &str| {
+        let text = file::part_text(&door, path).unwrap().unwrap();
+        assert!(text.contains(from), "{text}");
+        let (stem, extension) = path.rsplit_once('.').unwrap();
+        door.write_copy(&format!("{stem} (conflict 2026-11-05 16.05).{extension}"), text.replacen(from, to, 1).as_bytes()).unwrap();
+    };
+    let row = file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("what", "Calm".into())]), &s).unwrap().id;
+    copy(&file::row_path(&client, "visit", &row), "what = ", "skin = ");
+    let note = file::write_note(&door, &client, &file::Note { folder: "consents".into(), text: "x".into(), ..Default::default() }, &s).unwrap().id;
+    copy(&file::note_path(&client, &note), "consents", "letters");
+    let pdf = file::attach(&door, &client, "Plan.pdf", "consents", "", "application/pdf", b"%PDF", &s).unwrap().id;
+    copy(&file::attachment_paths(&client, &pdf).1, "consents", "plans");
+    let used = file::in_use(&door).unwrap();
+    assert_eq!(used.folders, ["consents", "letters", "plans"].map(str::to_string).into());
+    assert_eq!(used.records["visit"], ["skin", "what"].map(str::to_string).into());
+}
+
 /// What this device's template does not have, or does not read, cannot be told free of a mark: the
 /// folder of a note or an attachment, the one it is in, a record's kind, a field it fills. In the
 /// other version of each too. A folder of the client's own is known.

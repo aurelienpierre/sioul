@@ -270,7 +270,7 @@ static SAID: AtomicBool = AtomicBool::new(false);
 /// The notes renamed since the cards were last read, in order: followed by whoever reads them next.
 static MOVES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
-/// A note renamed or moved in Sioul: its card follows it (`work::retarget_note`).
+/// A note renamed or moved in Sioul: its card follows it (`work::follow_notes`).
 pub(crate) fn moved(from: &str, to: &str) {
     if !on() {
         return;

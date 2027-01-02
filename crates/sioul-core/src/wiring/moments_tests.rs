@@ -183,7 +183,7 @@ fn each_new_field_is_read_and_named() {
             args.set("event", event);
             tr.text("rules-tell-body-item", Some(&args))
         };
-        for event in ["text-arrives", "text-is-sent", "clock-moment-begins", "clock-day-comes", "bookmark-is-made", "project-state-changes"] {
+        for event in ["text-arrives", "text-is-sent", "clock-moment-begins", "clock-day-comes", "bookmark-is-made", "project-state-changes", "event-session-unwritten"] {
             assert_ne!(body(event), body("event-is-over"), "{language} {event}");
         }
     }

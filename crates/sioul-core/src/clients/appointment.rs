@@ -42,7 +42,7 @@ pub fn client_of_event(event: &EventRef, index: &Index, clients: &[Client], cont
     let me = crate::links::event_uri(&event.uid);
     let ties = index.ties_to(&me);
     let first = |kept: KeptIn| ties.iter().find(|t| t.kept == kept && t.how == TieHow::Appointment);
-    if let Some(t) = first(KeptIn::TieFile) {
+    if let Some(t) = first(KeptIn::TieFile).or_else(|| first(KeptIn::Link)) {
         let row = (t.at != t.client_uri()).then(|| t.at.clone());
         return Found::Tied { client: t.client.clone(), row };
     }

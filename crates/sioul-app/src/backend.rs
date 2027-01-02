@@ -4375,7 +4375,8 @@ pub mod qobject {
         /// The Clients page's (`clientsview`): "clients-view" (its lists), "clients-choices" (whom a
         /// download can be filed with, and their folders), "client-file" (one
         /// client's page: {id}), "client-row" and "client-note" (a record or a note as its form
-        /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
+        /// reads it), "event-records" (the clients' records written on an appointment:
+        /// {uri, start}), "clients-search" (every file searched: {words}), "clients-templates" (the
         /// folders and records every file offers), "clients-count-form" (what « Compter » is built
         /// from), "clients-count" (a question answered: {question}), "clients-count-behind" (the
         /// records behind a line of it: {question, key}).
@@ -13958,6 +13959,11 @@ impl qobject::Sioul {
             "client-row" => {
                 let (asked, shared) = (json.clone(), self.shared());
                 Arc::new(move || crate::clientsview::row(&shared, &asked))
+            }
+            // The records written on an appointment (EventCard.qml), by {uri, start}.
+            "event-records" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::records_on(&shared, &asked))
             }
             "client-note" => {
                 let asked = json.clone();
