@@ -275,6 +275,10 @@ pub struct Penalty {
     /// The reference rate (the ECB's main refinancing operations), dated, in basis points.
     #[serde(default)]
     pub reference: Vec<Dated<Bp>>,
+    /// The last day the reference rate is known for, a half-year's last; after it, no
+    /// number is given (`penalty_on`). None: the last rate stays.
+    #[serde(default)]
+    pub known_until: Option<Date>,
     /// A contractual rate may not be lower than this many times the legal interest rate.
     #[serde(default)]
     pub floor_times: i64,
@@ -284,6 +288,9 @@ pub struct Penalty {
     /// Said after the rate when it is the default: "taux BCE + 10 points".
     #[serde(default)]
     pub default_note: Words,
+    /// Said in place of the rate when its half-year's isn't known yet.
+    #[serde(default)]
+    pub rule: Words,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -523,11 +530,21 @@ impl Preset {
 
     /// The default late-payment rate on `day`, in basis points: the
     /// reference rate in force on 1 January for an invoice of the first
-    /// half-year, on 1 July for the second, plus the points.
+    /// half-year, on 1 July for the second, plus the points. None once the
+    /// half-year is after the last one known.
     pub fn penalty_on(&self, day: Date) -> Option<i64> {
         let penalty = self.penalty.as_ref()?;
+        if penalty.known_until.is_some_and(|known| day > known) {
+            return None;
+        }
         let half = Date::new(day.year(), if day.month() >= 7 { 7 } else { 1 }, 1).ok()?;
         Some(on(&penalty.reference, half)?.rate + penalty.points)
+    }
+
+    /// The last day `penalty_on`'s rate of `day` holds for: its half-year's.
+    pub fn penalty_until(&self, day: Date) -> Option<Date> {
+        self.penalty_on(day)?;
+        Date::new(day.year(), if day.month() >= 7 { 12 } else { 6 }, if day.month() >= 7 { 31 } else { 30 }).ok()
     }
 
     /// The lowest rate a contract may set on `day`, in basis points.
@@ -643,6 +660,11 @@ mod tests {
         // 2.90 % since 23 December 2026, 3.33 % legal since 1 January 2027.
         let next: Date = "2027-02-01".parse().unwrap();
         assert_eq!((micro.penalty_on(next), micro.penalty_floor_on(next)), (Some(1290), Some(999)));
+        let last: Date = "2027-06-30".parse().unwrap();
+        assert_eq!((micro.penalty_until(next), micro.penalty_until("2026-12-31".parse().unwrap())), (Some(last), Some("2026-12-31".parse().unwrap())));
+        // Not known yet: never an old rate.
+        let after = last.tomorrow().unwrap();
+        assert_eq!((micro.penalty_on(last), micro.penalty_on(after), micro.penalty_until(after)), (Some(1290), None, None));
         // The franchise's mention: the CGI's article while it is valid, then the new code's.
         assert_eq!(micro.mention_on("franchise", "2028-06-30".parse().unwrap()), "TVA non applicable, article 293 B du CGI");
         assert_eq!(micro.mention_on("franchise", "2028-07-01".parse().unwrap()), "TVA non applicable, art. L.233-3 du code des impositions sur les biens et services");

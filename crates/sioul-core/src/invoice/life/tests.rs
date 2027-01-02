@@ -226,6 +226,34 @@ fn form_regime_and_scheme_are_three_settings() {
     assert!(checks(&draft, &bare, day("2026-11-16"), &[]).iter().any(|c| c.required && c.text.contains("capital")));
 }
 
+/// An invoice made once what the preset knows is over: the late-payment rule
+/// with no number, the new article of the franchise's mention, a mention of
+/// one's own that cites the old one said, never changed.
+#[test]
+fn an_invoice_after_the_dates_known_prints_no_old_law() {
+    let mut s = french("franchise");
+    let mut draft = fresh("fr");
+    draft.client = Client { kind: "business".into(), name: "Atelier Exemple".into(), address: Address::from_text("1 rue de l’Exemple\n69001 Lyon"), ..Client::default() };
+    draft.lines = vec![Line { quantity: 1000, unit: "DAY".into(), price: 50000, base: 1, ..Line::of_time("Atelier", 0, 0, "E", 0) }];
+    let said = |draft: &mut Invoice, s: &InvoiceSettings, on: &str| {
+        refresh(draft, s, day(on));
+        let advice: Vec<String> = checks(draft, s, day(on), &[]).into_iter().filter(|c| !c.required).map(|c| c.text).collect();
+        (html(draft, &Translator::new("fr")), advice.join("\n"))
+    };
+    let (page, advice) = said(&mut draft, &s, "2027-06-30");
+    assert!(page.contains("12,9\u{202f}% (taux BCE + 10 points)") && page.contains("293 B") && !advice.contains("majoré") && !advice.contains("L.233-3"), "{page}\n{advice}");
+    let (page, advice) = said(&mut draft, &s, "2028-07-01");
+    assert!(page.contains("au taux de refinancement de la BCE majoré de 10 points"), "{page}");
+    assert!(!page.contains("12,9") && page.contains("art. L.233-3") && !page.contains("293 B") && advice.contains("majoré de 10 points") && !advice.contains("L.233-3"), "{page}\n{advice}");
+    // One's own mention and rate stay.
+    s.penalty_rate = Some(14.0);
+    for tax in &mut s.tax {
+        tax.mention = "TVA non applicable, art. 293 B du CGI".into();
+    }
+    let (page, advice) = said(&mut draft, &s, "2028-07-01");
+    assert!(page.contains("14\u{202f}%") && page.contains("293 B") && advice.contains("L.233-3") && !advice.contains("majoré"), "{page}\n{advice}");
+}
+
 /// A table from before November 2026 keeps working: a VAT line citing 293 B
 /// makes it France, the micro regime, the franchise with its very words; its
 /// legal form is asked once (« EI » not printed meanwhile, a company under
@@ -1223,8 +1251,11 @@ fn the_late_payment_rate_reads_as_the_invoice_prints_it() {
     let note = preset(&usual).penalty.as_ref().map(|p| p.default_note.get("fr")).unwrap_or("");
     let said = rate_words(&usual, preset(&usual), bp, &tr);
     assert!(said.starts_with(&tr.percent_bp(bp)) && (note.is_empty() || said.contains(note)), "{said}");
+    // A half-year whose rate isn't known yet: the rule alone, never an old number.
+    let later: Date = "2027-07-01".parse().unwrap();
+    assert_eq!((penalty_on(&usual, later), rate_words(&usual, preset(&usual), 0, &tr).as_str()), (0, "refinancement de la BCE majoré de 10 points"));
     let own = InvoiceSettings { preset: "fr".into(), penalty_rate: Some(12.0), ..InvoiceSettings::default() };
-    assert_eq!(penalty_on(&own, day), 1200);
+    assert_eq!((penalty_on(&own, day), penalty_on(&own, later)), (1200, 1200));
     assert_eq!(rate_words(&own, preset(&own), penalty_on(&own, day), &tr), tr.percent_bp(1200), "yours alone, no note");
 }
 
