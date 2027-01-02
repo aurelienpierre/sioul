@@ -503,6 +503,7 @@ pub mod stopped;
 pub mod subscribed;
 // What a medicine needs beside the health file: its reminders' repeat, its stock ahead, its takes' meals (docs/health.md).
 pub mod medicine_extras;
+pub mod medicine_returns;
 // Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
 pub mod supplies;
 pub mod supplyneeds;

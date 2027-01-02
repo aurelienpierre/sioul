@@ -21,6 +21,7 @@ What each part needs from a server or another program, feature by feature: [Work
 These changes are on `main` and come with the next version; whether each was tried for real is not on record.
 
 - **A list on the phone's home screen**: the card "Sioul — List" shows a note or a task's checklist, its boxes ticked from the home screen ([Notes](notes.md#reading-and-writing)). Not tried on a phone yet.
+- **The sender's contact card, one press away**: **Contact card** on a text, an e-mail, a phone's message and a received paper letter opens the sender's card, or fills a new one, or adds the number or the address to a card you have ([From a message to a contact card](contacts.md#from-a-message)). A contact added from a text now has its number. Tried with stand-ins only.
 - **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
 - **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
 - **Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so; **A letter to the sender** in an e-mail's **Add ▾** ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only.
@@ -198,6 +199,13 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only.
 - **The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate. **Settings ▸ Invoices** says which rate an empty field prints, and until when ([Time and invoices](time.md)).
 - **A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only.
+- **An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only.
+- **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
+- **Formatting above what you write**: bold, italic, strikethrough, lists with bullets, numbers or boxes to tick, a link and headings, one press each, in notes, tasks, events, mail, letters and signatures ([Formatting a text](notes.md#formatting-a-text)). Tried with stand-ins only, not yet on a phone.
+- **An AI agent writes a task's or an event's notes whole**, with as many lists as they hold; what was ticked stays ticked, it says which items it took out, and a code or a link the notes hide from it stays where it is ([An AI agent](ai-agent.md)). Tried with stand-ins only.
+- **The chores Sioul offers are sorted anew**: hand laundry is apart from machine laundry, and the everyday cleaning (vacuum or sweep, dishes, bins…) is apart from the deep cleaning, where the toilet, floors, shower, fridge, windows, and the descaling or cleaning of the coffee machine, washing machine, dishwasher and dryer each come back at their own rhythm. A search looks in the groups and the steps too, and unfolds the list. A chore you already took stays as it is ([Tasks](tasks.md)). Tried with stand-ins only.
+- **Expired medicines go back to the pharmacy.** The day after a box's expiry date, if it still holds something, Sioul makes one task, "Take expired medicines back to a pharmacy", with a line for each box; the next box that expires joins it. Once the task is done, its boxes are counted at zero, with Undo; if you ticked some lines, only those boxes are. Each has its switch on the Rules page. Tried with stand-ins only.
+- **A file saved from a site just before Sioul quits** is never lost: one that could not reach its place goes to Downloads at the next start, and Sioul says so. Tried with stand-ins only.
 
 ## Systems {#systems}
 

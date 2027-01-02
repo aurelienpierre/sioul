@@ -218,6 +218,7 @@ mod languages;
 // The last view this device showed, shown with the next start's first frame until the fresh views replace it.
 mod lastview;
 mod mail;
+mod medicine_returns;
 mod mailsearch;
 mod mailnote;
 mod mirrors;
@@ -284,6 +285,7 @@ mod reviews;
 // Routes that make a task of each message they take (docs/notes-folder.md, "Routes that make tasks").
 mod routetasks;
 mod securitykey;
+mod sendercard;
 mod senders;
 mod series;
 mod servers;

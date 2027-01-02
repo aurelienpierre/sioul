@@ -329,6 +329,16 @@ impl File {
             self.seen.remove(ALONE);
         }
         let Some(place) = place else {
+            // The stay that no sight nor word of now tells ends as any other, ten minutes later
+            // (a computer that wakes looks before its network is back), then it goes.
+            let told = |place: &str| self.seen.values().any(|s| s.place == place) || self.said.as_ref().is_some_and(|s| s.place == place);
+            if let Some(stay) = self.stay.as_mut().filter(|stay| !told(&stay.place)) {
+                if stay.left == 0 {
+                    stay.left = now;
+                } else if now - stay.left >= FRESH {
+                    self.stay = None;
+                }
+            }
             let Some(seen) = self.seen.get_mut(id).filter(|s| s.lost == 0) else { return };
             seen.lost = now;
             let gone = seen.place.clone();

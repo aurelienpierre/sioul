@@ -3529,25 +3529,50 @@ CardFrame {
                     readonly property var days: ["mo", "tu", "we", "th", "fr", "sa", "su"]
 
                     // An hour half typed (« 9:3 », « 1 ») or that is none is never completed, nor left out with
-                    // the other hours: said, and the one kept shown again.
+                    // the other hours: said here and in the status line, as typed; emptied, the one kept shown again.
+                    property string wrong: ""
+                    // Another task shown, its own hours.
+                    readonly property string whose: panel.uid
+                    onWhoseChanged: officeTimes.giveUp()
+                    onVisibleChanged: {
+                        if (!officeTimes.visible)
+                            officeTimes.giveUp()
+                    }
+
+                    function giveUp() {
+                        officeTimes.wrong = ""
+                        for (const field of [opens, closes, opensAgain, closesAgain])
+                            field.kept.giveUp()
+                    }
+
                     function reads(field) {
                         const hour = /^(\d{1,2})(?:h|[:h]([0-5]\d))$/.exec(field.text)
                         if (hour && (Number(hour[1]) < 24 || (Number(hour[1]) === 24 && !Number(hour[2] || 0))))
                             return true
-                        panel.sioul.status = /[0-9]/.test(field.text) ? panel.sioul.textWith("health-take-unreadable", "time", field.text) : panel.sioul.text("dose-time-wrong")
-                        field.kept.giveUp()
+                        officeTimes.wrong = /[0-9]/.test(field.text) ? panel.sioul.textWith("health-take-unreadable", "time", field.text) : panel.sioul.text("dose-time-wrong")
+                        panel.sioul.status = officeTimes.wrong
+                        if (/[0-9]/.test(field.text))
+                            field.kept.refused = true
+                        else
+                            field.kept.giveUp()
                         return false
                     }
 
                     function save() {
-                        if ([opens, closes].concat(lunch.checked ? [opensAgain, closesAgain] : []).some(field => !officeTimes.reads(field)))
+                        officeTimes.wrong = ""
+                        // Beside one that does not read, the others are written with the hour kept for it.
+                        const kept = officeTimes.parts || []
+                        const all = [opens, closes].concat(lunch.checked ? [opensAgain, closesAgain] : []).map((field, i) => officeTimes.reads(field) ? field.text : kept[i + 3] || "")
+                        if (all.indexOf("") >= 0)
                             return
                         const from = officeTimes.days[fromDay.currentIndex]
                         const to = officeTimes.days[toDay.currentIndex]
-                        let hours = opens.text + "-" + closes.text
+                        let hours = all[0] + "-" + all[1]
                         if (lunch.checked)
-                            hours += ", " + opensAgain.text + "-" + closesAgain.text
-                        panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
+                            hours += ", " + all[2] + "-" + all[3]
+                        const times = (from === to ? from : from + "-" + to) + " " + hours
+                        if (officeTimes.wrong === "" || times !== officeTimes.stored)
+                            panel.change("office_times", times)
                     }
 
                     // Hours typed on the task, an older task's (places §3: no longer offered, still followed and shown).
@@ -3647,6 +3672,11 @@ CardFrame {
                             validator: opens.validator
                             onEditingFinished: officeTimes.save()
                         }
+                    }
+                    ClockWrong {
+                        Layout.fillWidth: true
+                        fields: [officeTimes]
+                        theme: panel.theme
                     }
                     // Hours set otherwise (several ranges of days): shown as they are, kept until changed here.
                     CopyText {
@@ -4618,7 +4648,7 @@ CardFrame {
                                 id: dueHour
 
                                 objectName: "taskDueHour"
-                                readonly property bool given: panel.hourReads(dueHour.text)
+                                readonly property bool hasHour: panel.hourReads(dueHour.text)
 
                                 theme: panel.theme
                                 sioul: panel.sioul
@@ -4626,14 +4656,7 @@ CardFrame {
                                 // An hour of no day means nothing: a day first.
                                 enabled: panel.canEdit && dueField.date.replace(/[-_ ]/g, "") !== ""
                                 Accessible.name: panel.sioul.text("task-field-due-hour")
-                                // Left with what is no hour: the one the task keeps, never words it does not.
-                                onActiveFocusChanged: {
-                                    if (!dueHour.activeFocus && dueHour.clock === "" && /[0-9]/.test(dueHour.text) && panel.edit) {
-                                        dueHour.refuse()
-                                        dueHour.text = (panel.edit.due || "").slice(11, 16)
-                                    }
-                                }
-                                // Read here, not from `given`: `textEdited` comes before the text's change is told.
+                                // Read here, not from `hasHour`: `textEdited` comes before the text's change is told.
                                 onTextEdited: {
                                     // A day still being typed: once it is whole, it goes with this hour.
                                     if (!dueField.settled())
@@ -4648,7 +4671,7 @@ CardFrame {
                             // The word a day alone is said by, and the way back to it.
                             Label {
                                 objectName: "taskNoHourLabel"
-                                visible: panel.keeps("due_hour") && !dueHour.given
+                                visible: panel.keeps("due_hour") && !dueHour.hasHour && dueHour.wrong === ""
                                 height: dueHour.height
                                 verticalAlignment: Text.AlignVCenter
                                 text: panel.sioul.text("task-no-hour")
@@ -4656,7 +4679,7 @@ CardFrame {
                             }
                             Button {
                                 objectName: "taskNoHour"
-                                visible: panel.keeps("due_hour") && dueHour.given
+                                visible: panel.keeps("due_hour") && (dueHour.hasHour || dueHour.wrong !== "")
                                 flat: true
                                 // Its words' width, not a button's usual 100: it stays on the line of the hour.
                                 implicitWidth: implicitContentWidth + 12
@@ -4670,6 +4693,12 @@ CardFrame {
                                         panel.change("due", dueField.date)
                                 }
                             }
+                        }
+                        // An hour that does not read stays as typed, the task's own kept, and why.
+                        ClockWrong {
+                            width: Math.min(implicitWidth, parent.width)
+                            fields: [dueHour]
+                            theme: panel.theme
                         }
                     }
                     // Its own reminders (docs/reminders.md, "Your own reminders"), counted from its

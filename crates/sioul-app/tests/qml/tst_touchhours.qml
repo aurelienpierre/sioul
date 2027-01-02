@@ -197,19 +197,61 @@ Item {
             compare(told, [row.is], "told once, whole")
         }
 
-        // What is no hour is told as none, and the one its form holds is shown again.
-        function test_no_hour_leaves_the_earlier_one_data() {
+        // What is no hour is told as none, and stays as typed with why, whatever its form reads again
+        // meanwhile; emptied, or its form closed, the one the form holds is shown again.
+        function test_no_hour_stays_with_why_data() {
             return [{ tag: "emptied", typed: "" }, { tag: "one digit after a colon", typed: "9:5" }, { tag: "past the day", typed: "2590" }, { tag: "digits too many", typed: "14301" }, { tag: "one minute digit", typed: "20:4" }, { tag: "no minutes", typed: "20:" }, { tag: "an hour alone", typed: "20" }, { tag: "three digits of four", typed: "143" }]
         }
-        function test_no_hour_leaves_the_earlier_one(row) {
+        function test_no_hour_stays_with_why(row) {
             const field = createTemporaryObject(fieldComponent, root, { held: "08:05" })
             const told = []
             field.editingFinished.connect(() => told.push(field.clock))
             over(field, row.typed, false)
             away.forceActiveFocus()
             verify(told.every(hour => hour === ""), told.join(" "))
+            if (row.typed === "") {
+                tryCompare(field, "text", "08:05")
+                compare([mock.status, field.wrong], ["", ""])
+                return
+            }
+            const why = "health-take-unreadable:" + row.typed
+            tryCompare(field, "wrong", why)
+            compare([field.text, mock.status], [row.typed, why])
+            // Read again, unchanged or not: what was typed is not read over.
+            for (const held of ["08:06", "08:05"]) {
+                field.held = held
+                wait(20)
+                compare([field.text, field.wrong], [row.typed, why])
+            }
+            over(field, "0930", false)
+            compare(field.wrong, "", "typed over")
+            away.forceActiveFocus()
+            compare([field.text, field.wrong, told.pop()], ["09:30", "", "09:30"])
+            // Left wrong, then its form closed: the hour it holds at the next opening.
+            over(field, row.typed, false)
+            away.forceActiveFocus()
+            tryCompare(field, "wrong", why)
+            field.visible = false
             tryCompare(field, "text", "08:05")
-            compare(mock.status, row.typed === "" ? "" : "health-take-unreadable:" + row.typed, "said why")
+            compare(field.wrong, "")
+        }
+
+        // Enter says it too, the keyboard still there.
+        function test_enter_says_why() {
+            const field = createTemporaryObject(fieldComponent, root, { held: "08:05" })
+            over(field, "2077", false)
+            keyClick(Qt.Key_Return)
+            tryCompare(field, "wrong", "health-take-unreadable:2077")
+            compare(field.text, "2077")
+        }
+
+        // « 24:00 » where its form takes no midnight is said, never erased.
+        function test_a_midnight_not_taken_is_said() {
+            const field = createTemporaryObject(fieldComponent, root, { held: "22:00", end: true, midnight: false })
+            over(field, "2400", false)
+            away.forceActiveFocus()
+            tryCompare(field, "wrong", "health-take-unreadable:2400")
+            compare(field.text, "2400")
         }
 
         // A form that acts on each edit: told of an hour once its four digits are there, and of an
@@ -311,7 +353,9 @@ Item {
             over(up, "2590", false)
             down.forceActiveFocus()
             compare(mock.calls, [], "nothing written")
-            tryCompare(up, "text", "07:05")
+            const why = named(sleep.lineCard.contentItem, "clockWrong")
+            tryVerify(() => why.visible)
+            compare([up.text, why.text], ["2590", "health-take-unreadable:2590"])
             over(up, "0730", true)
             down.forceActiveFocus()
             compare(mock.calls.length, 1, "once")

@@ -297,6 +297,10 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// wait; said in the window with Undo. Refused, nothing written, when no such
 /// routine is offered or things in no project are closed to agents.
 fn take_preset(s: &Session, id: &str, list: Option<&str>, collections: Option<&Value>) -> Result<Answer, String> {
+    if let Some((old, instead)) = sioul_core::routines::RETIRED.iter().find(|(old, _)| *old == id.trim()) {
+        let instead: Vec<String> = instead.iter().map(|i| format!("“{}” <{i}>", one_line(&s.tr.text(&format!("routine-preset-{i}"), None)))).collect();
+        return Err(format!("The routine “{old}” is no longer offered. Offered instead: {}. One taken earlier stays as it is. Nothing was written.", instead.join(", ")));
+    }
     let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id.trim()).ok_or_else(|| format!("No routine “{}” is offered: routine_presets gives their ids. Nothing was written.", one_line(id)))?;
     let loaded = Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);

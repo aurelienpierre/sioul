@@ -2002,6 +2002,12 @@ pub(crate) fn create_task(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, 
     create(qt, shared, edit, list)
 }
 
+/// `create_task` under a UID made from what the task is for, the same on
+/// every device (`medicine_returns`).
+pub(crate) fn create_task_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str, uid: &str) -> Result<String, String> {
+    create_as(qt, shared, edit, &target_list(list)?, uid, &[], &[])
+}
+
 /// What a task Sioul makes by itself (a health errand, a paper's renewal, a
 /// letter's answer) says when no list can take it: no list is made for it
 /// (decided 27 November 2026: lists are added by hand only); it is made once one is.
@@ -6281,8 +6287,11 @@ struct AddFill {
     task: String,
     /// The client to bill: a client's address, a mail address.
     client: String,
-    /// A text's other person's number, as Sioul keys it ("+33199001234"): a new card's phone.
+    /// A text's other person's number, as it is shown ("01 99 00 12 34").
     number: String,
+    /// A new contact's card made from a message's sender or a text's number, filled with the
+    /// name and that address or number (`sendercard::new_card`); null for any other pair.
+    card: serde_json::Value,
 }
 
 /// What a new `kind` made from `source` starts with (JSON `AddFill`): the
@@ -6355,11 +6364,17 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
         Uses::Project => fill.project = links::id_of(&uri),
         // Their number in a new card, named as your address books would (a number alone: none).
         Uses::Number => {
-            if fill.name == sioul_core::calls::shown_number(&fill.number, sioul_core::reach::region(&load_config())) {
+            let shown = sioul_core::calls::shown_number(&fill.number, sioul_core::reach::region(&load_config()));
+            if fill.name == shown {
                 fill.name.clear();
             }
+            fill.card = crate::sendercard::new_card(&fill.name, "phones", &shown);
+            fill.number = shown;
         }
         Uses::Title | Uses::Event | Uses::Note | Uses::Text => {}
+    }
+    if kind == "contact" && offer.uses == Uses::Sender {
+        fill.card = crate::sendercard::new_card(if fill.name == fill.address { "" } else { &fill.name }, "emails", &fill.address);
     }
     crate::backend::json(&fill)
 }

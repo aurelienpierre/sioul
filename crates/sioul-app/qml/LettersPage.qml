@@ -564,6 +564,12 @@ Item {
                                             pixelSize: 12
                                         }
                                     }
+                                    SenderButton {
+                                        sioul: page.sioul
+                                        theme: page.theme
+                                        window: page.window
+                                        who: section.senderOf(filed.modelData)
+                                    }
                                     Button {
                                         objectName: "letterTagsEdit"
                                         flat: true

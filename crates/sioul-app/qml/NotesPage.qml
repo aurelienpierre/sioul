@@ -1925,6 +1925,14 @@ Item {
                                 }
                             }
                         }
+                        // Above the text, which scrolls under it.
+                        MarkdownBar {
+                            visible: page.editing
+                            Layout.fillWidth: true
+                            sioul: page.sioul
+                            theme: page.theme
+                            field: editor
+                        }
                         ScrollView {
                             id: editView
 

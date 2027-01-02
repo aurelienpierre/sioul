@@ -355,8 +355,11 @@ Item {
 
     // Sioul quits: every request under way cancelled, every held folder gone.
     function closeAll() {
-        for (const entry of downloads.entries.slice())
-            downloads.letGo(entry, "")
+        // One on its way to its place is left to end: closing waits for it.
+        for (const entry of downloads.entries.slice()) {
+            if (!entry.placing)
+                downloads.letGo(entry, "")
+        }
         for (const entry of downloads.undoable)
             downloads.sioul.downloadDrop(JSON.stringify({ hold: entry.hold }))
         downloads.undoable = []

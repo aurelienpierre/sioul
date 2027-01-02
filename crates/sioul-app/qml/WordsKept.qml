@@ -28,6 +28,9 @@ QtObject {
     property bool ending: false
     // Its form read its data again meanwhile.
     property bool waiting: false
+    // Its form could not take what was typed, and says why: it stays as typed, never read over, until
+    // it is typed in again.
+    property bool refused: false
     // The words are being written here, by no one's typing.
     property bool showing: false
 
@@ -51,7 +54,7 @@ QtObject {
     }
     function settle(): void {
         // Typed in again since (Enter keeps the keyboard there): not over yet.
-        if (!kept.ending)
+        if (!kept.ending || kept.refused)
             return
         kept.typing = false
         kept.ending = false
@@ -62,15 +65,17 @@ QtObject {
     function giveUp(): void {
         kept.typing = false
         kept.ending = false
+        kept.refused = false
         kept.show()
     }
     function typed(): void {
+        kept.refused = false
         kept.typing = true
         kept.ending = false
     }
 
     onGivenChanged: {
-        if (kept.typing)
+        if (kept.typing || kept.refused)
             kept.waiting = true
         else
             kept.show()

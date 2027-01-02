@@ -113,6 +113,10 @@ SafeDialog {
         onArrived: text => {
             card.choices = JSON.parse(text)
             clientPicker.others = card.choices.clients || []
+            // A folder taken out of the template meanwhile is no longer chosen.
+            // (never on a reading that failed, nor without this client: their folders are not known).
+            if (card.clientFolder !== "" && !card.choices.problem && clientPicker.others.some(c => c.id === card.client) && card.clientFolderIds.indexOf(card.clientFolder) < 0)
+                card.clientFolder = ""
         }
     }
 

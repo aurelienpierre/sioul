@@ -89,7 +89,9 @@ pub enum Stop {
 /// (`last_here` before it), late if need be (the device was asleep, or
 /// closed), and the ones passed over meanwhile are not made up for. A dose
 /// whose meal moved later after its reminder is not asked for before its new
-/// time: it waits for the later of its next repeat and `due`.
+/// time: it waits for the later of its next repeat and `due`. A repeat made
+/// away from its slot's start (at `due`, at waking, late) never has the next
+/// one on its heels: see `slot_after`.
 #[allow(clippy::too_many_arguments)]
 pub fn decide(first: Option<i64>, every: u32, last_here: i64, due: i64, next_due: Option<i64>, answered: bool, in_schedule: bool, now: i64) -> Decision {
     if answered {
@@ -115,14 +117,26 @@ pub fn decide(first: Option<i64>, every: u32, last_here: i64, due: i64, next_due
     if passed < 1 {
         return Decision::Wait((first + step).max(due));
     }
-    let slot = first + passed * step;
-    if last_here >= slot {
-        return Decision::Wait((slot + step).max(due));
+    // Repeated in this slot, or so late in the one before that this one is passed over. A repeat noted
+    // more than an interval ahead is a clock's that was set back since: it holds none of those to come.
+    let next = slot_after(first, step, last_here);
+    if last_here > first && last_here <= now + step && next > now {
+        return Decision::Wait(next.max(due));
     }
     if now < due {
         return Decision::Wait(due);
     }
     Decision::Repeat
+}
+
+/// The slot a dose repeated at `repeated` is repeated at next: the one after it, or, when that one
+/// comes less than half of `step` later, the one after that. The slots are counted from the first
+/// reminder, while a repeat may go at another moment (when the dose may be taken, at waking, an
+/// alarm delivered late): the same dose would ring twice within a minute. Never later than one
+/// step and a half on.
+fn slot_after(first: i64, step: i64, repeated: i64) -> i64 {
+    let next = first + ((repeated - first).div_euclid(step) + 1) * step;
+    if next - repeated < step / 2 { next + step } else { next }
 }
 
 /// `decision` while the person sleeps (a night or a nap as lived) or a pause
@@ -146,10 +160,7 @@ pub fn again_at(decision: Decision, first: Option<i64>, every: u32, now: i64, mo
     match decision {
         Decision::Wait(at) => at.min(now + most),
         Decision::Repeat => match (first, every) {
-            (Some(first), 1..) => {
-                let step = i64::from(every) * 60;
-                (first + ((now - first).div_euclid(step) + 1) * step).min(now + most)
-            }
+            (Some(first), 1..) => slot_after(first, i64::from(every) * 60, now).min(now + most),
             _ => now + most,
         },
         Decision::Over(_) => 0,

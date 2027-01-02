@@ -36,8 +36,9 @@
 //! - **Failed or cut** (`failed`): its held folder taken away; said in the
 //!   status line and by a notice.
 //! - **Cancel** (`drop`): what came is deleted.
-//! - **At start** (`at_start`), the whole held folder goes (no download can be
-//!   under way then), and hidden files a day old that a stopped placing left
+//! - **At start** (`at_start`), a file you had answered and that Sioul closed
+//!   on before it was placed goes to Downloads, and is said (`rescue`); then the
+//!   whole held folder goes (no download can be under way then), and hidden files a day old that a stopped placing left
 //!   in the papers' folder and where scans arrive.
 //!
 //! Once placed, the rules hooked on "a site offers a file" act on it
@@ -129,6 +130,9 @@ fn scan_kind(name: &str) -> bool {
     ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp"].contains(&extension.as_str())
 }
 
+/// The largest file a client's file takes from a site: read whole, sealed, opened again whole.
+const CLIENT_BYTES: u64 = 1 << 30;
+
 /// Why a place cannot take a file of this name, type and size (`bytes`, 0
 /// when not known yet): None when it can. Notes take what Notes show, a
 /// text up to `notes::TEXT_NOTE_BYTES`, never a name Sioul reads as its own
@@ -155,6 +159,8 @@ fn refusal(config: &Config, place: Place, name: &str, mime: &str, bytes: u64) ->
         Place::Letters if config.letters_inbox().is_none() => Some(tr().text("download-letters-none", None)),
         Place::Letters => None,
         // Any file, as one attached from the client's page: never started from there.
+        // Read whole to be sealed: never a file larger than the memory of a phone takes.
+        Place::Client if bytes > CLIENT_BYTES => Some(tr().text("download-client-large", None)),
         Place::Client => client_refusal(&sioul_core::clients::door::opening()),
     }
 }
@@ -437,6 +443,10 @@ fn place_held(place: Place, file: &Path, name: &str, mime: &str, folder: &str, d
 /// The held file made an attachment of the client picked, the held one left
 /// where it is: « Annuler » asks about it again. What it made, for its Undo.
 fn in_client_file(file: &Path, name: &str, client: &str, folder: &str) -> Result<(Placed, crate::clientsview::Filed), String> {
+    let bytes = crate::files::metadata(file).map(|m| m.len()).unwrap_or(0);
+    if let Some(problem) = refusal(&load_config(), Place::Client, name, "", bytes) {
+        return Err(problem);
+    }
     let made = crate::clientsview::file_download(file, name, client, folder)?;
     let address = sioul_core::clients::address::Address::File { client: made.client.clone(), file: made.file.clone() }.uri();
     Ok((Placed { path: PathBuf::new(), address, id: made.file.clone() }, made))
@@ -454,8 +464,22 @@ fn offer_client_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: Pa
         line,
         String::new(),
         move |qt, _| {
-            if let Err(problem) = crate::clientsview::unfile_download(&made) {
-                return problem;
+            match crate::clientsview::unfile_download(&made) {
+                Ok(true) => {}
+                // Changed since, its bytes still there: it stays whole, and its held copy goes.
+                Ok(false) => {
+                    let _ = crate::files::remove_dir_all(&held);
+                    let hold = held.display().to_string();
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().download_filed(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::default(), cxx_qt_lib::QString::default()));
+                    return crate::clientsview::changed_since();
+                }
+                // Not known to be whole there: the held copy stays, its card back, saying why.
+                Err(problem) => {
+                    let hold = held.display().to_string();
+                    let why = problem.clone();
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().download_refused(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::from(&why)));
+                    return problem;
+                }
             }
             crate::tell::settle(&about);
             let hold = held.display().to_string();
@@ -566,6 +590,7 @@ fn tell_notice(hours: &crate::hours::Hours, notice: Notice, opens: String) {
 pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
     let asked: Ended = serde_json::from_str(asked).unwrap_or_default();
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    let placing = Placing::begin();
     crate::spawn_named("downloads", move || {
         let name = rules::clean_name(&asked.name);
         let shown = rules::shortened(&name, SHOWN_CHARS);
@@ -580,6 +605,7 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             return;
         };
         let file = hold.join(&held);
+        mark_answered(&hold, &held, &name);
         let about = notice_address(&hold);
         // As an attachment is: one call to the antivirus; "Checking…" said
         // only when one is there to ask (none on a phone, nor without ClamAV).
@@ -613,13 +639,16 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
         let program = rules::is_program(&name, &asked.mime);
         let (notice, opens, line) = notice_of(&about, place, &placed, program, &verdict);
         if let Some(made) = in_client {
+            forget_answered(&hold);
             tell_notice(&shared.hours, notice, opens);
             over(hold.display().to_string(), place.id(), placed.id.clone());
             offer_client_back(&qt, &shared, line, hold, about, made);
+            drop(placing);
             return;
         }
         let _ = crate::files::remove_dir_all(&hold);
         crate::backend::mark_from_outside(&placed.path);
+        drop(placing);
         crate::backend::tell(&qt, &shared, line);
         tell_notice(&shared.hours, notice, opens);
         over(hold.display().to_string(), place.id(), placed.id.clone());
@@ -634,6 +663,121 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             crate::letters::tick(&qt, &shared);
         }
     });
+}
+
+/// Beside a held folder: its file was answered, so that one Sioul closed on goes to Downloads (`rescue`).
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct Answered {
+    /// Its name in the held folder.
+    held: String,
+    /// The name it gets.
+    name: String,
+}
+
+const ANSWERED: &str = ".answered";
+
+fn answered_mark(hold: &Path) -> PathBuf {
+    let mut mark = hold.as_os_str().to_owned();
+    mark.push(ANSWERED);
+    PathBuf::from(mark)
+}
+
+fn mark_answered(hold: &Path, held: &str, name: &str) {
+    let mark = serde_json::to_string(&Answered { held: held.to_string(), name: name.to_string() }).unwrap_or_default();
+    if let Err(e) = crate::files::write(answered_mark(hold), mark) {
+        eprintln!("sioul: downloads: {e}");
+    }
+}
+
+/// In a client's file: its held copy waits for « Annuler » alone.
+fn forget_answered(hold: &Path) {
+    let _ = crate::files::remove_file(answered_mark(hold));
+}
+
+/// What became of the files answered before Sioul closed, told at its next minute (`tell_rescued`).
+#[cfg(not(target_os = "android"))]
+static RESCUED: Mutex<Vec<(Notice, String)>> = Mutex::new(Vec::new());
+
+/// Every file answered that an earlier Sioul left in `root` (the held folder, renamed aside) put in
+/// `downloads`, under a free name, checked first as any other; false when one could not be: `root` stays.
+#[cfg(not(target_os = "android"))]
+fn rescue(root: &Path, downloads: &Path) -> (Vec<(Notice, String)>, bool) {
+    let (mut told, mut whole) = (Vec::new(), true);
+    for entry in crate::files::read_dir(root).into_iter().flatten().filter_map(Result::ok) {
+        let mark = entry.path();
+        let Some(hold) = mark.to_str().and_then(|m| m.strip_suffix(ANSWERED)).map(PathBuf::from) else { continue };
+        let said: Answered = crate::files::read_to_string(&mark).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let (held, name) = (rules::clean_name(&said.held), rules::clean_name(&said.name));
+        let file = hold.join(&held);
+        if held != said.held || !file.present_file() {
+            continue;
+        }
+        let about = notice_address(&hold);
+        let verdict = antivirus::scan(&file);
+        let shown = rules::shortened(&name, SHOWN_CHARS);
+        let decision = decided(&verdict, &shown);
+        if decision.does == Does::Refuse {
+            let line = decision.said(decision.line);
+            told.push((Notice::new(&about, Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new()));
+            continue;
+        }
+        let names = |n: u32| rules::numbered(&name, n, Place::Downloads.numbering());
+        match sioul_core::filelock::place_new(&file, downloads, &names, true) {
+            Ok(path) => {
+                crate::backend::mark_from_outside(&path);
+                let folder = format!("{}/", crate::backend::file_url(downloads).trim_end_matches('/'));
+                let body = unchecked(&verdict).unwrap_or_else(|| downloads.display().to_string());
+                let show = Act::Open { address: folder.clone(), hint: String::new() };
+                told.push((Notice::new(&about, Kind::Minor, tr().text("download-rescued", None), body).action(tr().text("file-show-folder", None), show), folder));
+            }
+            Err(e) => {
+                eprintln!("sioul: downloads: a file answered stays held: {:?}", e.kind());
+                whole = false;
+            }
+        }
+    }
+    (told, whole)
+}
+
+/// What the start rescued, said once: the status line and a notice each.
+#[cfg(not(target_os = "android"))]
+pub(crate) fn tell_rescued(qt: &QtThread, shared: &Shared) {
+    for (notice, opens) in std::mem::take(&mut *RESCUED.lock().unwrap_or_else(PoisonError::into_inner)) {
+        crate::backend::tell(qt, shared, notice.title.clone());
+        tell_notice(&shared.hours, notice, opens);
+    }
+}
+
+/// How many held files are on their way to their place now.
+static PLACED_NOW: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// One held file on its way, from Save until it is placed or refused: closing waits for it (`wait_idle`).
+struct Placing;
+
+impl Placing {
+    fn begin() -> Placing {
+        PLACED_NOW.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Placing
+    }
+}
+
+impl Drop for Placing {
+    fn drop(&mut self) {
+        PLACED_NOW.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Waits, `limit` at most, until no held file is on its way to its place (the window closes).
+pub(crate) fn wait_idle(limit: std::time::Duration) {
+    let begin = std::time::Instant::now();
+    while PLACED_NOW.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+        if begin.elapsed() >= limit {
+            eprintln!("sioul: downloads: closing while a file is being placed");
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Why a file did not come whole, in words: Qt's reason (`WebEngineDownloadRequest.interruptReason`).
@@ -706,13 +850,21 @@ pub(crate) fn at_start() {
     let moved = crate::files::rename(&root, &aside).is_ok();
     let cache = config::cache_dir();
     crate::spawn_named("downloads", move || {
+        let clear = |root: &Path| {
+            let (told, whole) = rescue(root, &config::downloads_dir());
+            RESCUED.lock().unwrap_or_else(PoisonError::into_inner).extend(told);
+            // One that could not be placed (the disk full) is tried again at the next start.
+            if whole {
+                let _ = crate::files::remove_dir_all(root);
+            }
+        };
         if moved {
-            let _ = crate::files::remove_dir_all(&aside);
+            clear(&aside);
         }
         // Left by an earlier start stopped while removing.
         for entry in crate::files::read_dir(&cache).into_iter().flatten().filter_map(Result::ok) {
-            if entry.file_name().to_string_lossy().starts_with("downloads-gone-") {
-                let _ = crate::files::remove_dir_all(entry.path());
+            if entry.file_name().to_string_lossy().starts_with("downloads-gone-") && entry.path() != aside {
+                clear(&entry.path());
             }
         }
         let config = load_config();
@@ -891,6 +1043,40 @@ mod tests {
         assert_eq!(failed_why(0), "download-failed-cut");
     }
 
+    /// A file answered and not placed when Sioul closed goes to Downloads at the next start, said
+    /// without its name; one never answered, or waiting for its Undo alone, goes.
+    #[test]
+    #[cfg(not(target_os = "android"))]
+    fn a_file_answered_before_the_close_is_never_lost() {
+        let own = Own::new("downloads-rescued", "");
+        let (root, downloads) = (own.base.join("holds"), own.base.join("Downloads"));
+        std::fs::write(downloads.join("statement.pdf"), b"older").unwrap();
+        let held = |name: &str, answered: bool| {
+            let hold = new_hold(&root).unwrap();
+            std::fs::write(hold.join(name), name).unwrap();
+            if answered {
+                mark_answered(&hold, name, "statement.pdf");
+            }
+            hold
+        };
+        held("one.pdf", true);
+        held("two.pdf", false);
+        forget_answered(&held("three.pdf", true));
+        // Placed already, its held folder not taken away yet.
+        std::fs::remove_file(held("four.pdf", true).join("four.pdf")).unwrap();
+        let (told, whole) = rescue(&root, &downloads);
+        assert!(whole);
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].0.title, tr().text("download-rescued", None));
+        assert_eq!(own.names("Downloads"), ["statement (2).pdf", "statement.pdf"]);
+        assert_eq!(std::fs::read(downloads.join("statement (2).pdf")).unwrap(), b"one.pdf");
+        // Nowhere to put it: kept, and tried again.
+        held("five.pdf", true);
+        std::fs::write(own.base.join("no-folder"), b"").unwrap();
+        assert!(!rescue(&root, &own.base.join("no-folder")).1);
+        assert_eq!(rescue(&root, &downloads).0.len(), 1);
+    }
+
     /// The card: the name made plain, the host, the size, a program's
     /// caution, which places can take the file, the one chosen last for the
     /// site first when it can.
@@ -910,6 +1096,7 @@ mod tests {
         assert_eq!(client_refusal(&Opening::Open(Arc::new(sioul_core::clients::door::Memory::new()))), None);
         assert_eq!(client_refusal(&Opening::NoStore), Some(tr().text("download-client-none", None)));
         assert_eq!(client_refusal(&Opening::Wait), Some(tr().text("clients-error-not-open", None)));
+        assert_eq!(refusal(&config, Place::Client, "archive.zip", "", CLIENT_BYTES + 1), Some(tr().text("download-client-large", None)));
         // The place chosen last for this site first; a site of its own its own.
         memory.chose("bank", Place::Papers, "");
         assert_eq!(offer_view(&config, &asked("statement.pdf", ""), &memory).first, "papers");
