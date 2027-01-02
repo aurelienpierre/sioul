@@ -150,6 +150,8 @@ pub mod favicon;
 // An icon file cut down to the one picture a row shows (`favicon`).
 pub(crate) mod ico;
 pub mod mailpictures;
+// The official list of medicines' names, fetched once a month (docs/supplies.md, "A box's name").
+pub mod medicine_list;
 // A calendar fetched by its web address, held to what a calendar needs (sioul-core's `subscribed`).
 pub mod feeds;
 pub mod disk;

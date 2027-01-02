@@ -1857,3 +1857,20 @@ fn each_preset_off_makes_nothing() {
         assert_eq!(preset.entry, entry);
     }
 }
+
+/// A supply made from a box the official list names takes its label and its
+/// count, in the unit the medicine's own amount says, or the list's when it
+/// says none; an amount in another unit keeps its own, and no count.
+#[test]
+fn a_supply_made_takes_its_count_from_the_list() {
+    let listed = crate::medicine_list::Named { name: "EXEMPLINE 500 mg, comprimé".into(), label: "plaquette(s) PVC de 30 comprimé(s)".into(), ..crate::medicine_list::Named::default() };
+    for (amount, unit, per_pack) in [("2 comprimés", "comprimés", Some("30")), ("500 mg", "comprimés", Some("30")), ("10 ml", "ml", None)] {
+        let root = folder("listed");
+        let shelves = Shelves::load(None, Some(&root)).unwrap();
+        let id = shelves.add_for_box(&medicine("thyrolan", amount, &["08:00"]), "3400930000120", "", Some(&listed), stamp(1, 0, 0)).unwrap();
+        let made = Shelves::load(None, Some(&root)).unwrap().get(&id).cloned().unwrap();
+        assert_eq!((made.unit.as_str(), made.per_pack.map(|q| q.text()).as_deref(), made.packaging.as_str()), (unit, per_pack, listed.label.as_str()), "{amount}");
+        assert_ne!(made.name, listed.name, "the medicine keeps the person's name for it");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

@@ -1,0 +1,6 @@
+90000001	3901000	plaquette(s) thermoformée(s) PVC-Aluminium de 30  comprimé(s)	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010007	oui					
+90000001	3901001	10 plaquette(s) PVC-Aluminium de 10 comprimé(s)	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010014	oui					
+90000002	3901002	1 flacon(s) polyéthylène de 28 gélule(s) avec fermeture de sécurité enfant	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010021	oui					
+90000003	3901003	1 flacon(s) en verre de 150 ml	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010038	oui					
+90000004	3901004	1 tube(s) aluminium de 15 g	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010045	oui					
+90000009	3901005	plaquette(s) PVC de 7 comprimé(s)	Présentation active	Déclaration de commercialisation	01/01/2020	3400939010052	oui					

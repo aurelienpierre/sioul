@@ -24,6 +24,8 @@ SafeDialog {
     // The codes read and what they said (its `which`: Health's medicines, [{id, name}]).
     property var codes: []
     property var read: null
+    // That box in the official list (`listed`: {name, line, credit}): its name "" when it is not there.
+    readonly property var listed: which.read ? which.read.listed || null : null
 
     // The medicine chosen (its id), or another one, named by hand.
     property string picked: ""
@@ -34,7 +36,8 @@ SafeDialog {
         which.read = read
         which.picked = ""
         which.other = false
-        otherName.text = ""
+        // The official list's name, to keep or to change; the person's choice stays to be made.
+        otherName.text = which.listed !== null ? which.listed.name || "" : ""
         which.open()
     }
     function chosen() {
@@ -79,6 +82,27 @@ SafeDialog {
                 text: which.read ? which.read.line || "" : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
+                color: which.theme.muted
+            }
+            // What the official list calls it, and where that comes from.
+            Label {
+                objectName: "healthBoxListed"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: which.listed !== null ? which.listed.line || "" : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: which.theme.text
+            }
+            Label {
+                objectName: "healthBoxCredit"
+                visible: text !== ""
+                Layout.fillWidth: true
+                Layout.bottomMargin: 6
+                text: which.listed !== null ? which.listed.credit || "" : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
                 color: which.theme.muted
             }
             Repeater {
