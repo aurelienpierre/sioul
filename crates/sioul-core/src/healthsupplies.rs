@@ -1498,8 +1498,8 @@ pub fn stocks(health: &Health, list: &List, latest: &BTreeMap<String, Move>, now
         .filter(|s| !s.medicine.is_empty() && !s.archived)
         .map(|supply| {
             let lines = supplies::lines_of(latest, &supply.id);
-            // An expired box taken back (`Move::holds`) is no count of the stock: it makes no second errand.
-            let counted = lines.iter().filter(|m| matches!(m.kind, Kind::Count | Kind::Received) && m.holds.is_none()).map(|m| m.when()).max();
+            // An expired box taken back (`Move::returned`) is no count of the stock: it makes no second errand.
+            let counted = lines.iter().filter(|m| matches!(m.kind, Kind::Count | Kind::Received) && !m.returned()).map(|m| m.when()).max();
             let left = left(health, supply, &supplies::lots(supply, &lines, false), now);
             let medicine = health.medicines.iter().find(|m| m.id == supply.medicine);
             let going = medicine.is_some_and(|m| !m.paused && m.until.is_none_or(|until| until >= today));

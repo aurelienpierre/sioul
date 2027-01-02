@@ -7684,7 +7684,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         // On a phone, the alarm at waking (`wake`; with medicines, `alarms::schedule` below hands it).
         crate::wake::schedule(&shared.hours);
         // Boxes kept with no medicine followed any more go back all the same.
-        if !off {
+        if !off && !last_known {
             returns_tick(qt, shared, &health, &keeper);
         }
         return;
@@ -8006,8 +8006,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     drop(_held);
     // The medicines' stock follows the doses as this minute left them (`settle_stock`).
     settle_stock();
-    // Then what is past its date, as the stock stands now.
-    returns_tick(qt, shared, &health, &keeper);
+    // Then what is past its date, as the stock stands now; never by a last read: its list for errands may have changed.
+    if !last_known {
+        returns_tick(qt, shared, &health, &keeper);
+    }
 }
 
 #[cfg(test)]

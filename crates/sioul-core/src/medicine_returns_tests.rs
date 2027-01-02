@@ -50,7 +50,7 @@ fn holds(root: &Path, supply: &str, item: &str) -> String {
 
 fn due(root: &Path, now: &Zoned) -> Vec<Expired> {
     let (list, moves) = read(root);
-    expired(&Health::default(), &list, &moves, now.date(), &fr())
+    expired(&Health::default(), &list, &moves, &BTreeMap::new(), &[], now.date(), &fr())
 }
 
 /// The tasks a device has, each its text.
@@ -64,25 +64,25 @@ fn tasks_of(desk: &Desk) -> Vec<Task> {
 fn minute(root: &Path, device: &str, desk: &mut Desk, record: &mut BTreeMap<String, String>, now: &Zoned) -> Step {
     let (list, moves) = read(root);
     let stamp = now.timestamp().as_second();
-    let boxes = expired(&Health::default(), &list, &moves, now.date(), &fr());
+    let boxes = expired(&Health::default(), &list, &moves, record, &tasks_of(desk), now.date(), &fr());
     let step = next(boxes, &moves.listed, record, &tasks_of(desk), stamp);
-    let (named, boxes) = match step.clone() {
+    let (named, boxes, at) = match step.clone() {
         Step::Nothing => return step,
-        Step::Note { named, boxes } => (named, boxes),
+        Step::Note { named, boxes, at } => (named, boxes, at),
         Step::Make { uid, start, boxes } => {
             let edit = TaskEdit { title: "Rapporter".into(), notes: notes_of(&boxes, &fr()), start: start.to_string(), errand: Some("refill".into()), ..TaskEdit::default() };
             desk.insert(uid.clone(), crate::tasks::new_task(&edit, &uid, &jiff::tz::TimeZone::UTC, now).unwrap());
-            (uid, boxes)
+            (uid, boxes, stamp)
         }
         Step::Add { task, named, boxes } => {
             let there = tasks_of(desk).into_iter().find(|t| t.uid == task).unwrap();
             let on_task: Vec<&Listed> = moves.listed.iter().filter(|l| l.task == named).collect();
             edit(desk, &task, |edit| edit.notes = with_lines(&there.notes, &boxes, &on_task), now);
-            (named, boxes)
+            (named, boxes, stamp)
         }
     };
     record.entry(record_key(&named)).or_insert_with(|| named.clone());
-    supplies::note_listed(root, device, &as_listed(&named, &boxes, stamp)).unwrap();
+    supplies::note_listed(root, device, &as_listed(&named, &boxes, at)).unwrap();
     step
 }
 
@@ -381,4 +381,75 @@ fn an_expired_box_is_said_so_and_off_means_off() {
     assert!(presets("").expired_returned && presets("").returned_counted);
     let off = presets("[presets.expired-medicines-returned]\non = false\n[presets.returned-medicines-counted]\non = false\n");
     assert!(!off.expired_returned && !off.returned_counted);
+}
+
+/// A box whose line came on the task after it was done elsewhere was never taken back: it keeps
+/// its count, and goes on the next task.
+#[test]
+fn a_box_listed_after_the_task_was_done_goes_on_the_next() {
+    let (root, mut desk, mut record) = begun("late");
+    let id = supply(&root, "Thyrolan");
+    let (a, b) = (a_box(&root, &id, "A", "2030-03-08", 3, 0), a_box(&root, &id, "B", "2030-03-10", 4, 1));
+    minute(&root, DESK, &mut desk, &mut record, &at(9, 9, 0));
+    let uid = only(&desk).uid;
+    // Done on the phone on the 10th; the desk, which does not know it, adds the box on the 11th.
+    minute(&root, DESK, &mut desk, &mut record, &at(11, 0, 1));
+    done(&mut desk, &uid, &at(10, 18, 0));
+    assert_eq!(count(&root, DESK, &desk, &record, &at(11, 9, 0)).len(), 1);
+    assert_eq!([&a, &b].map(|item| holds(&root, &id, item)), ["0", "4"]);
+    assert!(matches!(minute(&root, DESK, &mut desk, &mut record, &at(11, 9, 1)), Step::Make { boxes, .. } if boxes.iter().map(|x| &x.item).eq([&b])));
+    assert!(matches!(minute(&root, DESK, &mut desk, &mut record, &at(11, 9, 2)), Step::Nothing), "once");
+}
+
+/// A good box counted on a device that has not heard of the return keeps the number typed.
+#[test]
+fn a_box_counted_elsewhere_meanwhile_keeps_its_number() {
+    for followed in [false, true] {
+        let (root, mut desk, mut record) = begun(if followed { "meanwhile-followed" } else { "meanwhile" });
+        let id = if followed {
+            Shelves::load(None, Some(&root)).unwrap().add_for(&medicine("thyrolan", "1 tablet", &["08:00"]), "3400930000120", "tablet", stamp(1, 0, 0)).unwrap()
+        } else {
+            supply(&root, "Thyrolan")
+        };
+        let (old, good) = (a_box(&root, &id, "A", "2030-03-08", 12, 0), a_box(&root, &id, "G", "2031-03-31", 30, 1));
+        minute(&root, DESK, &mut desk, &mut record, &at(10, 9, 0));
+        let uid = only(&desk).uid;
+        done(&mut desk, &uid, &at(11, 9, 0));
+        let (list, moves) = read(&root);
+        let returned = counted(&list, &moves, &record, &tasks_of(&desk), at(11, 9, 1).date(), stamp(11, 9, 1));
+        // The phone counts the good box before it reads that line.
+        supplies::count_item(&root, PHONE, list.get(&id).unwrap(), &good, q(28), stamp(11, 9, 2)).unwrap();
+        supplies::record(&root, DESK, &returned, &[]).unwrap();
+        assert_eq!([&old, &good].map(|item| holds(&root, &id, item)), ["0", "28"], "followed: {followed}");
+    }
+}
+
+/// Undone, even when the clock of the device where the task was done is ahead.
+#[test]
+fn an_undo_holds_whatever_the_clocks_say() {
+    let (root, mut desk, mut record) = begun("clocks");
+    let id = supply(&root, "Thyrolan");
+    let a = a_box(&root, &id, "A", "2030-03-08", 3, 0);
+    minute(&root, DESK, &mut desk, &mut record, &at(10, 9, 0));
+    let uid = only(&desk).uid;
+    done(&mut desk, &uid, &at(11, 9, 5));
+    let counts = count(&root, DESK, &desk, &record, &at(11, 9, 1));
+    let (list, moves) = read(&root);
+    supplies::record(&root, DESK, &undone(&list, &moves, &counts, stamp(11, 9, 2)), &[]).unwrap();
+    assert!(count(&root, DESK, &desk, &record, &at(11, 9, 3)).is_empty());
+    assert_eq!(holds(&root, &id, &a), "3");
+}
+
+/// A line of the person's own ticked says nothing of the boxes.
+#[test]
+fn a_line_of_one_s_own_ticked_is_no_word_about_the_boxes() {
+    let (root, mut desk, mut record) = begun("own-line");
+    let id = supply(&root, "Thyrolan");
+    let a = a_box(&root, &id, "A", "2030-03-08", 3, 0);
+    minute(&root, DESK, &mut desk, &mut record, &at(10, 9, 0));
+    let uid = only(&desk).uid;
+    edit(&mut desk, &uid, |form| form.notes = checklist::appended(&form.notes, "Ask for plasters", Mark::Done, &[]), &at(10, 10, 0));
+    done(&mut desk, &uid, &at(11, 9, 0));
+    count(&root, DESK, &desk, &record, &at(11, 9, 1));
+    assert_eq!(holds(&root, &id, &a), "0");
 }

@@ -1314,8 +1314,8 @@ pub struct Move {
     /// A count of one lot alone (`item`): how many that lot holds, the others
     /// left as they are (`lots`). `quantity` is then the product's total as
     /// it stood, which is what an older Sioul reads. None for a count of the
-    /// product, and for a count an older Sioul wrote. In the health list, a box
-    /// taken back to a pharmacy alone (`medicine_returns`), its `task` said.
+    /// product, and for a count an older Sioul wrote. With its `task` said, a box
+    /// taken back to a pharmacy (`returned`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holds: Option<Qty>,
     /// A dose's line in the health list (`healthsupplies`): the dose it was
@@ -1366,6 +1366,11 @@ pub struct Plan {
 }
 
 impl Move {
+    /// A box taken back to a pharmacy (`medicine_returns`), which no hand counted.
+    pub fn returned(&self) -> bool {
+        self.kind == Kind::Count && self.holds.is_some() && !self.task.is_empty()
+    }
+
     /// When it happened.
     pub fn when(&self) -> i64 {
         self.on.unwrap_or(self.at)
@@ -2028,7 +2033,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
             },
             // One box of a medicine alone, taken back to a pharmacy (`medicine_returns`): it holds so
             // many, and what its doses owe stays as it was.
-            Kind::Count if followed && line.holds.is_some() => {
+            Kind::Count if followed && line.returned() => {
                 let i = index(&mut lots, &line.item, || lot_of(&line.item, when));
                 lots[i].quantity = line.holds.unwrap_or_default();
             }
@@ -2337,15 +2342,12 @@ pub fn receive(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64)
 }
 
 /// The line of a count of lot `item` alone: `holds` is that lot's own number, and `quantity` the
-/// product's, the others as they stand: an older Sioul reads the product's new total. A box of
-/// the health list: the total alone, the difference that box's.
+/// product's, the others as they stand: an older Sioul reads the product's new total. The same for
+/// a box of the health list: another device may have emptied another box meanwhile.
 fn lot_count(root: &Path, supply: &Supply, lines: &[&Move], item: &str, quantity: Qty, now: i64) -> Move {
-    let others = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item).map(|l| l.quantity);
-    if !is_plain(root) || !supply.medicine.is_empty() {
-        return Move { item: item.to_string(), ..by_hand(&supply.id, Kind::Count, others.sum::<Qty>() + quantity, now) };
-    }
-    let others: Qty = others.filter(|q| *q > Qty::ZERO).sum();
-    Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, count_moment(lines, now)) }
+    let others: Qty = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item && l.quantity > Qty::ZERO).map(|l| l.quantity).sum();
+    let at = if !is_plain(root) || !supply.medicine.is_empty() { now } else { count_moment(lines, now) };
+    Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, at) }
 }
 
 /// The line of a count of the whole product. What it changes is given to a lot that is there: the

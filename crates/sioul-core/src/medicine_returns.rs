@@ -58,8 +58,8 @@ pub enum Step {
     /// it under `named`, the UID it was made with.
     Add { task: String, named: String, boxes: Vec<Expired> },
     /// A task done already holds their lines (made by a device whose boxes'
-    /// record had not come): noted as listed, nothing written on it.
-    Note { named: String, boxes: Vec<Expired> },
+    /// record had not come): noted as listed when it was done, `at`, nothing written on it.
+    Note { named: String, boxes: Vec<Expired>, at: i64 },
 }
 
 /// The errands' record's key for the task made as `uid`
@@ -98,12 +98,19 @@ fn line_of(health: &Health, supply: &Supply, lot: &Lot, tr: &Translator) -> Stri
     checklist::items(&checklist::appended("", &line, Mark::Open, &[])).into_iter().next().map_or(line, |item| item.text)
 }
 
+/// Whether a box was listed on a task after it was done elsewhere (its line met the
+/// completion on the way): nobody took it back.
+fn too_late(listed: &Listed, task: &Task) -> bool {
+    task.status == Status::Completed && task.completed.is_some_and(|done| listed.at > done)
+}
+
 /// The boxes of the health list (`list`) past their expiry on `today` that
 /// still hold something and are on no task yet, the first expired first. A
-/// supply put away (archived) makes nothing.
-pub fn expired(health: &Health, list: &List, moves: &Moves, today: Date, tr: &Translator) -> Vec<Expired> {
+/// supply put away (archived) makes nothing. One listed too late on a task
+/// done goes on the next.
+pub fn expired(health: &Health, list: &List, moves: &Moves, record: &BTreeMap<String, String>, tasks: &[Task], today: Date, tr: &Translator) -> Vec<Expired> {
     let latest = supplies::latest(&moves.lines);
-    let listed: BTreeSet<(&str, &str)> = moves.listed.iter().map(|l| (l.supply.as_str(), l.item.as_str())).collect();
+    let listed: BTreeSet<(&str, &str)> = moves.listed.iter().filter(|l| !task_of(&l.task, record, tasks).is_some_and(|t| too_late(l, t))).map(|l| (l.supply.as_str(), l.item.as_str())).collect();
     let mut out = Vec::new();
     for supply in list.supplies.iter().filter(|s| !s.archived) {
         for lot in supplies::lots(supply, &supplies::lines_of(&latest, &supply.id), false) {
@@ -152,7 +159,7 @@ pub fn next(mut boxes: Vec<Expired>, listed: &[Listed], record: &BTreeMap<String
         if let Some(task) = task_of(uid, record, tasks) {
             let there: Vec<Expired> = on_it(&task.notes, &boxes);
             if !there.is_empty() {
-                return Step::Note { named: uid.clone(), boxes: there };
+                return Step::Note { named: uid.clone(), boxes: there, at: task.completed.unwrap_or(now) };
             }
         }
     }
@@ -210,12 +217,12 @@ fn count_id(task: &str, item: &str, completed: i64) -> String {
 }
 
 /// The boxes of `on_task` (those listed on one task) that its checklist says
-/// went back: with a line ticked, those ticked alone; with none, those still
-/// to do. A line not needed, changed by hand or taken out is no word about its
+/// went back: with the line of one ticked, those ticked alone; with none, those
+/// still to do (a tick on a line of the person's own says nothing of the boxes). A line not needed, changed by hand or taken out is no word about its
 /// box: left alone.
 fn taken_back<'a>(notes: &str, on_task: &[&'a Listed]) -> Vec<&'a Listed> {
     let items = checklist::items(notes);
-    let wanted = if items.iter().any(|i| i.mark == Mark::Done) { Mark::Done } else { Mark::Open };
+    let wanted = if items.iter().any(|i| i.mark == Mark::Done && on_task.iter().any(|l| l.line == i.text)) { Mark::Done } else { Mark::Open };
     let mut used = vec![false; items.len()];
     let mut out: Vec<&Listed> = Vec::new();
     for listed in on_task {
@@ -250,16 +257,18 @@ pub fn counted(list: &List, moves: &Moves, record: &BTreeMap<String, String>, ta
     for (uid, mut on_task) in by_task {
         let Some(task) = task_of(uid, record, tasks).filter(|t| t.status == Status::Completed) else { continue };
         let completed = task.completed.unwrap_or(0);
+        on_task.retain(|l| !too_late(l, task));
         on_task.sort_by(|a, b| (a.at, &a.supply, &a.item).cmp(&(b.at, &b.supply, &b.item)));
         for listed in taken_back(&task.notes, &on_task) {
             let Some(supply) = list.get(&listed.supply) else { continue };
             let mut lines = supplies::lines_of(&latest, &supply.id);
-            let ours = |m: &Move| m.holds.is_some() && m.task == uid && m.item == listed.item;
-            // Said already for this completion, or taken back after it.
-            if lines.iter().any(|m| ours(m) && m.at >= completed) {
+            let ours = |m: &Move| m.returned() && m.task == uid && m.item == listed.item;
+            // Said already for this completion, or taken back after it (by its id too: the clock
+            // of the device where it was done may be ahead).
+            if latest.contains_key(&count_id(uid, &listed.item, completed)) || lines.iter().any(|m| ours(m) && m.at >= completed) {
                 continue;
             }
-            let by_hand = |m: &&Move| m.kind == Kind::Count && m.holds.is_none() && m.when() > listed.at && (m.item.is_empty() || m.item == listed.item);
+            let by_hand = |m: &&Move| m.kind == Kind::Count && !m.returned() && m.when() > listed.at && (m.item.is_empty() || m.item == listed.item);
             if lines.iter().any(by_hand) {
                 continue;
             }

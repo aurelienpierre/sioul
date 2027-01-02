@@ -49,16 +49,16 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>, health: &Health, target:
     if !presets.expired_returned {
         return;
     }
-    let boxes = returns::expired(health, &list, &moves, today, tr());
-    if boxes.is_empty() {
+    if returns::expired(health, &list, &moves, &state.errands, &work::loaded(shared).tasks, today, tr()).is_empty() {
         return;
     }
     // The tasks as their files are now: the last read may be older than a task just made or come in.
     let zone = sioul_core::zone::current();
     let tasks = sioul_core::tasks::all(&zone);
-    let (named, boxes) = match returns::next(boxes, &moves.listed, &state.errands, &tasks, stamp) {
+    let boxes = returns::expired(health, &list, &moves, &state.errands, &tasks, today, tr());
+    let (named, boxes, at) = match returns::next(boxes, &moves.listed, &state.errands, &tasks, stamp) {
         Step::Nothing => return,
-        Step::Note { named, boxes } => (named, boxes),
+        Step::Note { named, boxes, at } => (named, boxes, at),
         Step::Make { uid, start, boxes } => {
             // No list yet: made once there is one.
             let Some(target) = target else { return };
@@ -76,7 +76,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>, health: &Health, target:
                 eprintln!("sioul: the medicines to take back: {e}");
                 return;
             }
-            (uid, boxes)
+            (uid, boxes, stamp)
         }
         Step::Add { task, named, boxes } => {
             let on_task: Vec<&supplies::Listed> = moves.listed.iter().filter(|l| l.task == named).collect();
@@ -90,13 +90,13 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>, health: &Health, target:
                 eprintln!("sioul: the medicines to take back: {e}");
                 return;
             }
-            (named, boxes)
+            (named, boxes, stamp)
         }
     };
     // The task first, then that it is an errand's, then what was listed: cut between two, the task is
     // found by its UID and its lines at the next minute.
     crate::health::errand_made(shared, &returns::record_key(&named), &named);
-    if let Err(e) = supplies::note_listed(&root, &device, &returns::as_listed(&named, &boxes, stamp)) {
+    if let Err(e) = supplies::note_listed(&root, &device, &returns::as_listed(&named, &boxes, at)) {
         eprintln!("sioul: the medicines to take back: {e}");
     }
 }

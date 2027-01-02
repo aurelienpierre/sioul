@@ -632,7 +632,8 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
             id: line.id.clone(),
             kind: format!("{:?}", line.kind).to_lowercase(),
             when: day(line.when()),
-            line: say(key, &[("quantity", amount(line.quantity, &supply.unit))]),
+            // A box taken back alone: what it holds since, never the others' total.
+            line: say(key, &[("quantity", amount(line.holds.filter(|_| line.returned()).unwrap_or(line.quantity), &supply.unit))]),
             after: amount(stock, &supply.unit),
             task: line.task.clone(),
             task_title: title_of(&line.task),
