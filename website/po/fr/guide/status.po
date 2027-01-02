@@ -1015,8 +1015,8 @@ msgstr "**Deux paiements du même montant**, à un jour d’écart au plus, rest
 
 #. item
 #: docs/guide/status.md:212
-msgid "**Important, normal, can wait**: one word on a task orders it, with no date and no hour to give. Important comes before the others, except what has few days left to keep its date; what can wait comes after all that can be done now, even started or with its date passed. Said on the task's card, in its row's menu with Undo, or for several at once; the number another program wrote is kept until you choose another word. Tried with stand-ins only."
-msgstr "**Importante, normale, peut attendre** : un mot sur une tâche la met à sa place, sans date ni heure à donner. Une tâche importante passe avant les autres, sauf ce qui n’a plus que quelques jours pour tenir sa date ; une tâche qui peut attendre vient après tout ce qui est faisable maintenant, même commencée ou sa date passée. Il se dit sur la fiche de la tâche, dans le menu de sa ligne avec Annuler, ou pour plusieurs à la fois ; le nombre écrit par un autre programme est gardé tant que vous ne choisissez pas un autre mot. Essayé avec des doublures seulement."
+msgid "**Important, normal, can wait**: one word on a task orders it, with no date and no hour to give. Important comes before the others, except what would miss its date; what can wait comes after all that can be done now, even started or with its date passed. Said on the task's card, in its row's menu with Undo, or for several at once; the number another program wrote is kept until you choose another word. Tried with stand-ins only."
+msgstr "**Importante, normale, peut attendre** : un mot sur une tâche la met à sa place, sans date ni heure à donner. Une tâche importante passe avant les autres, sauf ce qui manquerait sa date ; une tâche qui peut attendre vient après tout ce qui est faisable maintenant, même commencée ou sa date passée. Il se dit sur la fiche de la tâche, dans le menu de sa ligne avec Annuler, ou pour plusieurs à la fois ; le nombre écrit par un autre programme est gardé tant que vous ne choisissez pas un autre mot. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:213

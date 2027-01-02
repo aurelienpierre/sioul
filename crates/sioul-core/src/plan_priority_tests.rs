@@ -132,11 +132,19 @@ fn drawn(round: u64) -> (Vec<Task>, Settings, BTreeMap<String, u32>, BTreeSet<St
         }
         tasks.push(t);
     }
+    // Hours of one kind on one day alone, or the same on the five; an office open one day.
+    let one_day = |kind: &str| round.is_multiple_of(4) && kind == "admin";
     let some = |dice: &mut Dice, sides: u64| tasks.iter().filter(|_| dice.one_in(sides)).map(|t| t.uid.clone()).collect::<Vec<String>>();
     let window = |day: &str, start: &str, end: &str, kind: &str| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()), place: None };
-    let windows: Vec<AdminWindow> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().flat_map(|d| [window(d, "10:00", "13:00", "work"), window(d, "12:00", "16:00", "admin"), window(d, "15:00", "17:00", "household")]).collect();
+    let windows: Vec<AdminWindow> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().flat_map(|d| [window(d, "10:00", "13:00", "work"), window(d, "12:00", "16:00", "admin"), window(d, "15:00", "17:00", "household")]).filter(|w| !one_day(w.kind.as_deref().unwrap_or_default()) || w.day == "monday").collect();
     let base = if dice.one_in(2) { Settings::of_hours(&windows, TaskAreas::usual()) } else { Settings::flat([180; 7]) };
     let mut settings = Settings { now: Some(now.timestamp().as_second()), zone: Some(TimeZone::UTC), ..base };
+    if round.is_multiple_of(3) {
+        settings.office_days = [true, false, false, false, false, false, false];
+    }
+    if round.is_multiple_of(5) {
+        settings.closed = (0..4).map(|k| add_days(now.date(), k + 3)).collect();
+    }
     if dice.one_in(3) {
         settings.kept = some(&mut dice, 3);
         settings.kept.reverse();
@@ -287,8 +295,7 @@ fn what_is_important_loses_no_near_date() {
     assert!(!plan.items["dated"].tight, "{:?}", plan.days);
 }
 
-/// Near is counted in days the task can be done on: with hours on two days of the week, or an
-/// office open one day, an important task without a date takes no dated task's last day.
+/// With hours on two days of the week, or an office open one day, an important task without a date takes no dated task's last day.
 #[test]
 fn what_is_important_leaves_the_last_day_of_hours() {
     let week = |hours: [u32; 7]| Settings { week: Settings::flat(hours).week, ..settings() };
@@ -299,11 +306,54 @@ fn what_is_important_leaves_the_last_day_of_hours() {
     let office = Settings { office_days: [true, false, false, false, false, false, false], ..week([120; 7]) };
     let plan = made_with(&[said(task("important", 900), 1), Task { office_hours: true, ..dated(task("office", 90), "2026-10-08") }], &office);
     assert!(plan.items["office"].near && !plan.items["office"].tight && plan.items["office"].start == Some(day("2026-10-05")), "{:?}", plan.days);
-    // Every day open: three days ahead is not near, and days off count as none.
-    let four = [said(task("important", 30), 1), dated(task("dated", 30), "2026-10-06")];
-    assert!(!made(&four).items["dated"].near);
-    let off = Settings { closed: [day("2026-10-04")].into(), ..settings() };
-    assert!(made_with(&four, &off).items["dated"].near);
+    // Every day open: both dates hold with the important one first.
+    assert!(!made(&[said(task("important", 30), 1), dated(task("dated", 30), "2026-10-06")]).items["dated"].near);
+}
+
+/// Several dated tasks, or a long one before days off, with an hour a day: what is important goes
+/// after them, as no date would hold otherwise; where the dates hold anyway, it goes first.
+#[test]
+fn what_is_important_takes_no_date_of_several() {
+    let monday: Zoned = "2026-10-05T08:00:00[UTC]".parse().unwrap();
+    let hour = || Settings { now: Some(monday.timestamp().as_second()), zone: Some(TimeZone::UTC), ..Settings::flat([60, 60, 60, 60, 60, 0, 0]) };
+    let on = |tasks: &[Task], settings: &Settings| plan(tasks, monday.date(), settings, &BTreeMap::new(), &BTreeSet::new());
+    let first = || said(task("important", 60), 1);
+    let friday: Vec<Task> = (0..5).map(|k| dated(task(&format!("t{k}"), 60), "2026-10-09")).collect();
+    let made = on(&[vec![first()], friday.clone()].concat(), &hour());
+    assert!(made.items.values().all(|p| !p.tight), "{:?}", made.days);
+    assert_eq!(made.items["important"].start, Some(day("2026-10-12")));
+    let made = on(&[vec![first()], friday[..4].to_vec()].concat(), &hour());
+    assert!(made.items.values().all(|p| !p.tight) && made.items["important"].start == Some(monday.date()), "{:?}", made.days);
+    // Five hours of one task, asked for a day of the week after, which is off.
+    let off = Settings { closed: (12..17).map(|d| day(&format!("2026-10-{d}"))).collect(), ..hour() };
+    let made = on(&[first(), dated(task("long", 300), "2026-10-15")], &off);
+    assert!(!made.items["long"].tight && made.items["long"].near, "{:?}", made.days);
+    // No word said: an office open on Mondays alone takes no day from those asked sooner.
+    let office = Settings { office_days: [true, false, false, false, false, false, false], ..hour() };
+    let made = on(&[friday, vec![Task { office_hours: true, ..dated(task("office", 60), "2026-10-16") }]].concat(), &office);
+    assert!(made.items.values().all(|p| !p.tight), "{:?}", made.days);
+}
+
+/// On plans drawn at random with few hours and with words: hardly a date is lost by what is important
+/// alone (two of 800 plans, by how runs of steps and chores are packed, all near already).
+#[test]
+fn a_word_hardly_ever_takes_a_date() {
+    let now: Zoned = "2026-10-05T10:20:00[UTC]".parse().unwrap();
+    let mut counts = (0, 0);
+    for round in 0..800 {
+        let (tasks, settings, spent, aside) = drawn(round);
+        // Few hours, or every date would hold.
+        let settings = Settings { week: Settings::flat([60, 90, 60, 0, 90, 60, 0]).week, ..settings };
+        let mut dice = Dice(round + 5);
+        let tasks: Vec<Task> = tasks.into_iter().map(|t| if dice.one_in(3) { said(t, 1) } else { t }).collect();
+        let late = |plan: &Plan| -> BTreeSet<String> { plan.items.values().filter(|p| p.tight).map(|p| p.uid.clone()).collect() };
+        let made = late(&plan(&tasks, now.date(), &settings, &spent, &aside));
+        let level = late(&plan_by(&tasks, now.date(), &settings, &spent, &aside, Words { level: true, until: None }));
+        let alone = late(&plan_by(&tasks, now.date(), &settings, &spent, &aside, Words::default()));
+        counts.0 += alone.difference(&level).count();
+        counts.1 += made.difference(&level).count();
+    }
+    assert!(counts.0 > counts.1 && counts.1 <= 2, "{counts:?}");
 }
 
 /// The date of what can wait presses nothing it waits for; the card still says it.
