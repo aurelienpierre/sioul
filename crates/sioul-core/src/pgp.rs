@@ -1244,7 +1244,7 @@ fn unlocked<R: key::KeyRole>(key: Key<key::SecretParts, R>, password: &Password)
     }
 }
 
-/// What [`here_signer`] says of a key [`unlocked`] refuses for the work it asks, whatever the passphrase.
+/// What [`here_signer`] says of a key `unlocked` refuses for the work it asks, whatever the passphrase.
 pub const TOO_MUCH_WORK: &str = "the key's protection asks more work than allowed";
 
 /// Refused for the work it asks, never for its passphrase.

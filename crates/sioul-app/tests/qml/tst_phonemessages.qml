@@ -174,6 +174,11 @@ Item {
     QtObject {
         id: stand
 
+        property var senders: []
+        function openSender(who) {
+            stand.senders = stand.senders.concat([who])
+        }
+
         property var now: 0
         property bool compact: false
 
@@ -330,6 +335,7 @@ Item {
             mock.lines = []
             stand.linked = []
             stand.added = []
+            stand.senders = []
             mock.notices = [{ conversation: "+33465714770", address: address, who: "Dr Elena Varga", ids: ["text:p1:7:sms-1@1"], targets: ["+33465714770"], notice: { id: "text:p1:7:sms-1@1", kind: "text", who: "Dr Elena Varga", what: "Rappelez-moi.", when: "14:04", readable: true, state: { mark: "new" } }, count: 1 }]
             section.reload()
             wait(50)
@@ -351,6 +357,17 @@ Item {
             compare(stand.added.length, 1)
             compare(stand.added[0][0], "task")
             compare(stand.added[0][1].uri, address)
+            menu.close()
+            // Whoever wrote it: their contact card, or where to put them, by the text (SenderCard.qml).
+            row.showMenu(null)
+            wait(50)
+            let card = null
+            for (let i = 0; i < menu.count; ++i)
+                if (menu.itemAt(i) && menu.itemAt(i).text === "sender-contact")
+                    card = menu.itemAt(i)
+            verify(card !== null, "Contact card, in its menu")
+            card.triggered()
+            compare(stand.senders, [{ text: address, tie: address }])
             menu.close()
             row.showMenu(null)
             wait(50)

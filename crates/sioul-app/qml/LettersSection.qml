@@ -133,6 +133,11 @@ ColumnLayout {
         }
     }
 
+    // Who sent a received letter, for SenderButton.qml; null for one of your own.
+    function senderOf(letter) {
+        return (letter.state || "received") === "received" && letter.waiting !== true && (letter.sender || "") !== "" ? { letter: letter.id, tie: "sioul:letter/" + letter.id } : null
+    }
+
     // A letter's tags changed on their own (TagsDialog.qml): its card has no form.
     function editTags(letter) {
         tagsDialog.now().edit(letter.sender, "letter", letter.tags || [], text => {
@@ -291,6 +296,13 @@ ColumnLayout {
                         flat: true
                         text: section.sioul.text("letters-reply")
                         onClicked: section.replyWanted(card.modelData)
+                    }
+                    // Who sent it, in your contacts, with the address its letterhead gives (SenderCard.qml).
+                    SenderButton {
+                        sioul: section.sioul
+                        theme: section.theme
+                        window: section.window
+                        who: section.senderOf(card.modelData)
                     }
                     Button {
                         text: section.sioul.text("letters-scan")

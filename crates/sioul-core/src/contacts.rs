@@ -2270,6 +2270,23 @@ pub fn by_address<'a>(contacts: &'a [Contact], address: &str) -> Option<&'a Cont
     contacts.iter().find(|c| c.emails.iter().any(|e| e.value.eq_ignore_ascii_case(address.trim())))
 }
 
+/// The contacts with this number, by its key (`porch::number_key`), however each card writes it.
+pub fn by_number<'a>(contacts: &'a [Contact], number: &str, region: Option<&crate::phones::Region>) -> Vec<&'a Contact> {
+    let Some(wanted) = crate::porch::number_key(number, region).filter(|k| !k.ends_with('*')) else { return Vec::new() };
+    contacts.iter().filter(|c| c.phones.iter().any(|p| crate::porch::number_key(&p.value, region).as_ref() == Some(&wanted))).collect()
+}
+
+/// The contacts whose name, or organisation on a card without a name of its own or an
+/// organisation's, is this one, case, accents and spaces aside.
+pub fn named<'a>(contacts: &'a [Contact], name: &str) -> Vec<&'a Contact> {
+    let key = |text: &str| folded(text).split_whitespace().collect::<Vec<_>>().join(" ");
+    let wanted = key(name);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    contacts.iter().filter(|c| key(&c.name) == wanted || ((c.name.trim().is_empty() || c.card == "org") && key(&c.org) == wanted)).collect()
+}
+
 /// The characters a URI holds as they are in the address Sioul writes for a
 /// card (`uid_uri`): RFC 3986's unreserved ones, and those a URN's name may
 /// hold that end no parameter of a line (no comma, no semicolon, no quote).

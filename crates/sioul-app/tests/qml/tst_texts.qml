@@ -53,6 +53,8 @@ Item {
         property bool attach: true
         property var attachAsked: []
         property bool over: false
+        // The conversation is with several people at once.
+        property bool several: false
         property real max: 614400
 
         signal porchChanged()
@@ -100,7 +102,7 @@ Item {
             if (verb === "view")
                 return JSON.stringify({ can: true, phone: { id: "p", name: "", shared: "09:58", said: "" }, conversations: mock.conversations, said: "", never: "", empty: "" })
             if (verb === "conversation")
-                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread, on_the_way: mock.onTheWay, drafts: mock.agentDrafts, can_write: true, group: false, attach: mock.attach, attach_said: mock.attach ? "" : "texts-attach-gate" })
+                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread, on_the_way: mock.onTheWay, drafts: mock.agentDrafts, can_write: true, group: mock.several, attach: mock.attach, attach_said: mock.attach ? "" : "texts-attach-gate" })
             if (verb === "parts" && args.media)
                 return JSON.stringify({ parts: 1, said: "texts-parts-mms", over: mock.over, max: mock.max })
             if (verb === "parts")
@@ -141,9 +143,13 @@ Item {
 
         property bool compact: false
         property string copied: ""
+        property var senders: []
 
         function copy(text) {
             stand.copied = text
+        }
+        function openSender(who) {
+            stand.senders = stand.senders.concat([who])
         }
     }
 
@@ -160,6 +166,14 @@ Item {
         name: "TextsRefresh"
         when: windowShown
 
+        function walk(item, test, out) {
+            for (const child of item.children || []) {
+                if (test(child))
+                    out.push(child)
+                walk(child, test, out)
+            }
+            return out
+        }
         function draftBox() {
             return findChild(page, "textsDraft")
         }
@@ -181,6 +195,27 @@ Item {
             page.select("+33199001234")
             wait(100)
             mock.asked = []
+        }
+
+        // Whom the conversation is with, one press away: the sender of its newest text received,
+        // beside the name or under it in a narrow window, shown once; nobody for a group.
+        function test_the_sender_s_contact_card_is_one_press_away() {
+            const shown = () => walk(page, i => i.visible && i.objectName === "senderContact", [])
+            mock.thread = mock.grow(1, 4).map(m => Object.assign(m, { address: "sioul:text/" + m.at }))
+            page.reload()
+            tryVerify(() => shown().length === 1)
+            for (const compact of [false, true]) {
+                stand.compact = compact
+                tryVerify(() => shown().length === 1)
+                stand.senders = []
+                shown()[0].clicked()
+                compare(stand.senders, [{ text: "sioul:text/3", tie: "sioul:text/3" }], "the newest received, not the newest sent")
+            }
+            stand.compact = false
+            mock.several = true
+            page.reload()
+            tryVerify(() => shown().length === 0, 1000, "several people: no one card")
+            mock.several = false
         }
 
         // An agent's draft taken into the box exists nowhere else (Rust removes it in the same
