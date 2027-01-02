@@ -32,6 +32,7 @@ pub mod door;
 mod error;
 pub mod extension;
 pub mod file;
+pub mod folders;
 pub mod keep;
 pub mod linked;
 pub mod merging;

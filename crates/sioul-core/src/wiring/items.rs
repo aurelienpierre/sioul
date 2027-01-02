@@ -430,6 +430,8 @@ impl Engine<'_> {
         empty.done = out.done;
         empty.notices = out.notices;
         empty.refused = out.refused;
+        empty.timer_stopped = out.timer_stopped;
+        empty.unfinished = out.unfinished;
         empty.problems.extend(out.problems);
         empty
     }

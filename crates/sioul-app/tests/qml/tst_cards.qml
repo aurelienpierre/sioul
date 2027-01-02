@@ -207,6 +207,7 @@ Item {
             mock.datedHeld = []
             mock.calls = []
             mock.focusSession = ""
+            mock.stepMinutes = [0, 0]
             mock.status = ""
             mock.past = false
             mock.ahead = false
@@ -1519,6 +1520,14 @@ Item {
             host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
             host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
             compare([host.ref.title, host.previous.title, host.older.length], ["B", "A", 0])
+            // A task opened from a row of the day, then its own reminder.
+            host.show({ kind: "step", owner: "t1", title: "T" })
+            host.follow({ kind: "task", owner: "t1", title: "T" })
+            compare(host.previous, null)
+            // A contract and a paper of one name are two things.
+            host.show({ kind: "contract", itemId: "lease" })
+            host.follow({ kind: "paper", itemId: "lease" })
+            compare(host.previous.kind, "contract")
             host.close()
             host.startNew("project", {})
             host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
@@ -3700,6 +3709,74 @@ Item {
             compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
         }
 
+        // Each open step is timed on its own, from its row: its minutes of this turn said, its timer
+        // started and stopped there as the card's own, by the keyboard too, never with a length to
+        // reach; the row's menu notes time on it. A step done, or with steps of its own, has no
+        // button. On a phone the button is a finger's, and the title keeps its room.
+        function test_a_step_is_timed_from_its_row_data() {
+            return [{ tag: "computer", width: 520, touch: false }, { tag: "phone", width: 412, touch: true }]
+        }
+
+        function test_a_step_is_timed_from_its_row(data) {
+            testTheme.touch = data.touch
+            try {
+                mock.stepMinutes = [0, 65]
+                const host = createTemporaryObject(hostComponent, root, { width: data.width, height: 760 })
+                host.show({ kind: "step", owner: "t3" })
+                wait(50)
+                const panel = host.taskPanel
+                const rows = root.all(panel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
+                compare(rows.length, 2)
+                const timer = row => root.find(row, "taskStepTimer")
+                const time = row => root.find(row, "taskStepTime")
+                verify(timer(rows[0]).visible && timer(rows[1]).visible)
+                verify(!time(rows[0]).visible, "nothing spent: nothing said")
+                compare(time(rows[1]).text, "1 h 05")
+                compare([timer(rows[0]).Accessible.name, timer(rows[0]).Accessible.description], ["task-time-step", "Brush teeth"])
+                if (data.touch)
+                    verify(timer(rows[0]).width >= 48 && timer(rows[0]).height >= 48 && rows[0].height >= 48, "a finger's")
+                for (const row of rows) {
+                    const button = timer(row)
+                    verify(button.mapToItem(panel, button.width, 0).x <= panel.width, "inside the card")
+                    const words = root.all(row, c => c.text === (row === rows[0] ? "Brush teeth" : "Check the bag") && c.visible)[0]
+                    verify(words && !words.truncated, "its title whole")
+                    verify(words.mapToItem(row, words.width, 0).x <= (time(row).visible ? time(row).x : button.x), "never under its time")
+                }
+                // Started by the keyboard, on that step alone, counting up.
+                mock.calls = []
+                timer(rows[0]).forceActiveFocus()
+                keyClick(Qt.Key_Space)
+                compare(mock.calls.filter(c => c.what === "focusStart").map(c => [c.uid, c.minutes]), [["s1", 0]])
+                compare(time(rows[0]).text, "12 min", "its time, as it runs")
+                compare([timer(rows[0]).Accessible.name, timer(rows[0]).icon.name], ["task-timer-running-stop:12 min", "media-playback-stop"])
+                compare([timer(rows[1]).Accessible.name, time(rows[1]).text], ["task-time-step", "1 h 05"], "the other is not timed")
+                // The other one started: the timer is its own now.
+                mouseClick(timer(rows[1]))
+                compare([timer(rows[0]).Accessible.name, time(rows[1]).text], ["task-time-step", "1 h 17"])
+                mouseClick(timer(rows[1]))
+                compare(mock.calls.filter(c => c.what === "focusStop").map(c => c.done), [false], "stopped, not marked done")
+                compare(timer(rows[1]).Accessible.name, "task-time-step")
+                // Time noted without the timer, on the step.
+                panel.showStepMenu(1)
+                wait(20)
+                shell.opened = []
+                const note = root.all(panel.stepMenuItem().contentItem, c => c.objectName === "stepNoteTime")[0]
+                verify(note && note.enabled)
+                note.triggered()
+                panel.stepMenuItem().close()
+                compare(shell.opened.map(o => [o.ref.kind, o.ref.fill.task, o.fromCard]), [["time", "s2", true]])
+                // One done, and one timed by its own steps: no button.
+                const detail = JSON.parse(JSON.stringify(panel.detail))
+                detail.steps[0].status = "completed"
+                detail.steps[1].has_steps = true
+                panel.detail = detail
+                wait(20)
+                compare(root.all(panel, c => c.objectName === "taskStepTimer" && c.visible).length, 0)
+            } finally {
+                testTheme.touch = false
+            }
+        }
+
         // A task spread by the waits between its steps (tasks-model §9.1): the wait under the step
         // whose end starts it, its two sizes under « Steps »; nothing more on a task without one.
         function test_a_spread_task_says_its_waits() {
@@ -4728,6 +4805,18 @@ Item {
             mock.calls = []
             root.find(menu.contentItem, "taskNotToday").triggered()
             compare(mock.calls.map(c => c.what + " " + c.uid), ["notToday t64"], "no turn written as done")
+            // A step's timer running: a whole minute in, the turn would end done, and the line says so;
+            // under it, or on another task, or paused before it, the turn is skipped.
+            const timed = (of, seconds, paused) => {
+                const start = Math.floor(Date.now() / 1000) - seconds
+                mock.focusSession = JSON.stringify({ task: of[0], of: of, start: start, paused_at: paused ? start + 20 : null, paused: 0 })
+                return [root.find(menu.contentItem, "taskNotToday").word, means("taskNotToday")]
+            }
+            compare(timed(["t64-step", "t64"], 120, false), ["task-enough-today", "task-enough-skips"])
+            compare(timed(["t64-step", "t64"], 20, false), ["task-not-today", "task-not-today-skips"])
+            compare(timed(["t64-step", "t64"], 120, true), ["task-not-today", "task-not-today-skips"])
+            compare(timed(["t61"], 120, false), ["task-not-today", "task-not-today-skips"])
+            mock.focusSession = ""
             // R7: its checklist and no step: ▶ plays its items one at a time.
             menu.close()
             const play = root.find(panel, "taskChecklistPlay")
@@ -4760,6 +4849,27 @@ Item {
             wait(50)
             panel = host.taskPanel
             verify(!root.find(panel, "routineAgain").visible && root.find(panel, "taskDone").visible && root.find(panel, "taskPutOff").visible, "a turn open today")
+        }
+
+        // « Prévoir… » on a routine's card opens the panel with the run planned already; none on a task done once.
+        function test_a_routine_s_run_is_planned_from_its_card() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t63" })
+            wait(50)
+            const button = root.find(host.taskPanel, "taskPlanRun")
+            verify(button.visible, "« Prévoir… »")
+            compare(button.text, "run-plan")
+            button.clicked()
+            const form = host.taskPanel.planRunForm
+            tryCompare(form, "opened", true)
+            compare([form.uid, form.planned, root.find(form.contentItem, "planRunNote").text], ["t63", true, "T-shirts"])
+            mock.calls = []
+            root.find(form.footer, "dialogMain").clicked()
+            compare(mock.calls.map(c => c.what + " " + c.uid + " " + c.turn), ["setTaskTurn t63 plan"])
+            tryCompare(form, "visible", false)
+            host.show({ kind: "step", owner: "t61" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskPlanRun").visible, "not a routine")
         }
 
         // Its first three ties, then "and 2 others", which opens the chain; Links counts five.

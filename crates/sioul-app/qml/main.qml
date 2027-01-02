@@ -1009,8 +1009,8 @@ SioulWindow {
         // A task done: "How was it?" beside the line that says so, gone with it; what it used
         // of your supplies, "Change…" beside it; a task to resupply asks how many came in.
         // The minutes « Fait » says (tasks-availability §4.5), told just before the task is done.
-        function onDoneMinutes(uid, minutes, measured) {
-            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured }
+        function onDoneMinutes(uid, minutes, measured, turn) {
+            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured, turn: turn }
         }
         function onTaskDone(uid) {
             window.lastDone = uid
@@ -1041,7 +1041,7 @@ SioulWindow {
 
     // The task just done, and the status line that said so.
     property string lastDone: ""
-    // The minutes « Fait » said of it: {uid, minutes, measured}; null before.
+    // The minutes « Fait » said of it: {uid, minutes, measured, turn}; null before.
     property var lastDoneMinutes: null
     // « Temps passé » from those minutes (TimeSpent.qml), made the first time it is asked.
     function timeSpent(anchor, uid, minutes) {
@@ -1049,7 +1049,8 @@ SioulWindow {
             timeSpentForm.setSource("TimeSpent.qml", { sioul: sioul, theme: theme, anchor: anchor })
         else
             timeSpentForm.item.anchor = anchor
-        timeSpentForm.item.ask(uid, minutes)
+        const said = window.lastDoneMinutes || {}
+        timeSpentForm.item.ask(uid, minutes, said.measured === true, said.turn === true)
     }
     Loader {
         id: timeSpentForm
@@ -1548,17 +1549,14 @@ SioulWindow {
         budgetsPage.openMovement(address)
     }
 
-    // A client, or a part of their file, by its address.
+    // A client, or a part of their file, by its address (`clients::address`; ClientsPage.qml,
+    // `openPart`): a record, a note, an attachment; a part no longer there is said.
     function openClientPart(address) {
-        // `clients::address`: "<id>/db/<kind>/<row>", "<id>/note/<note>"; another part, their page.
-        const [client, part, kind, row] = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
-        if (part === "db" && row)
-            window.showClientRecord(client, kind + "/" + row)
-        else {
-            window.showClient(client)
-            if (part === "note" && kind)
-                window.clientsPage.openNote(client, kind, "")
-        }
+        const parts = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
+        window.showClient(parts[0])
+        // Written again from what it reads as: a "%" alone in it stops nothing.
+        if (parts.length > 1)
+            window.clientsPage.openPart("sioul:client/" + parts.map(encodeURIComponent).join("/"))
     }
 
     // A message, from anywhere but Mail's own list and the Porch's own rows (the
@@ -2038,7 +2036,8 @@ SioulWindow {
     Binding {
         target: focusWindowLoader.item
         property: "session"
-        value: sioul.focusSession ? JSON.parse(sioul.focusSession) : null
+        // A step timed in « Pas à pas » shows its time there, at the same corner.
+        value: sioul.focusSession && !(window.routinePlayer && window.routinePlayer.times(sioul.focusSession)) ? JSON.parse(sioul.focusSession) : null
         when: focusWindowLoader.item !== null
     }
     Connections {
@@ -2209,7 +2208,8 @@ SioulWindow {
     // meal, a nap or the night, "Every day" beside it ({line, date, key}); null without.
     property var undoMore: null
     property var everyDay: null
-    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo.
+    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo;
+    // a routine just added ({line, words, icon, show}): « Autre jour… ».
     property var undoShow: null
 
     // A meal or a nap had already ("Had it"): watched on the agenda's timeline, as a move is.

@@ -650,7 +650,7 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 64] = [
+    const TOOLS: [&str; 71] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile", "place_now",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
@@ -667,6 +667,8 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "change_folder", "move_note",
         // The person's own time for a way.
         "update_travel",
+        // The agenda, a budget's movements, the rules: each writes its line of what agents wrote.
+        "add_event", "update_event", "delete_event", "add_movement", "update_movement", "delete_movement", "edit_rule",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     // Every source file of the command line, its tests' modules included (review 68 R68-5: the
@@ -1344,6 +1346,7 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
 /// nor switched. Each profile its own: the shared home's settings unwritten.
 #[test]
 fn presets_are_listed_switched_and_previewed_for_agents() {
+    let _home = home_lock();
     let _rules = rules_lock();
     let home = home();
     let own = home.root.join("config/sioul/presets-switched.toml");
@@ -4783,6 +4786,7 @@ fn ties_and_titles_stay_in_their_lines() {
 /// instants on it; a name that is no zone refused, nothing written.
 #[test]
 fn an_event_keeps_the_clock_it_is_given() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let local = |utc: &str| utc.parse::<jiff::Timestamp>().unwrap().to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string();
@@ -5420,7 +5424,7 @@ fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
     let turns = super::items::turns_read(&session, &task, vec![turn(&["7319", "Milk"]), turn(&["8842", "Bread", "Your password is hunter2xyz", "K7Q 2M9"])]);
     assert_eq!(turns.iter().flat_map(|t| t.ticked.clone()).collect::<Vec<_>>(), [mask::CODE, "Milk", mask::CODE, "Bread", mask::CODE, mask::CODE]);
     // The same by get_task, whichever way the turns are asked.
-    sioul_core::turns::record(&sioul_core::turns::Ended { at: 1_790_000_000, day: "2026-09-21".into(), how: "done".into(), ..turn(&["Your password is hunter2xyz", "7319", "Milk"]) }).unwrap();
+    sioul_core::turns::record(&sioul_core::turns::Ended { at: 1_790_000_000, day: "2026-09-21".into(), how: "done".into(), note: "Your password is hunter2xyz".into(), ..turn(&["Your password is hunter2xyz", "7319", "Milk"]) }).unwrap();
     for asked in [json!({ "task": uid, "turns_before": 1_800_000_000 }), json!({ "task": uid, "groups": ["each_turn"] })] {
         let got = call(&mut server, "get_task", asked).to_string();
         assert!(got.contains("\"ticked\"") && !got.contains("hunter2xyz") && !got.contains("7319"), "{got}");
@@ -5892,6 +5896,7 @@ fn an_appointment_made_of_a_task_with_steps_takes_its_block() {
 #[test]
 fn an_appointment_and_its_legs_go_together_or_not_at_all() {
     use std::os::unix::fs::PermissionsExt;
+    let _home = home_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Dentist", "start": "2099-11-25T14:00", "end": "2099-11-25T14:30" }));
@@ -6259,6 +6264,7 @@ fn legs_move_and_go_with_their_appointment() {
 /// before; counted by delete_event, where they stay.
 #[test]
 fn legs_kept_from_agents_are_counted_by_every_tool() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Optician", "start": "2099-11-26T14:00", "end": "2099-11-26T14:30" }));
@@ -7131,6 +7137,7 @@ fn list_tasks_gives_the_tasks_as_data_by_default() {
 /// window with Undo; nothing in a budget kept from agents.
 #[test]
 fn money_movements_are_written_as_the_window_writes_them() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let made = call(&mut server, "add_movement", json!({ "who": "Quillwort lessons", "gross": 52, "fees": [{ "kind": "processor", "amount": 1.86 }], "budget": "home", "on": "2026-10-03", "note": "The October lesson" }));
@@ -8675,6 +8682,205 @@ fn complete_task_takes_minutes_and_what_was_done() {
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
+/// A chore's steps are timed through MCP as any task (`timer`, `add_time`): the timer on a step
+/// stops as the step is done; the chore's turn and its `amount` hold its steps' minutes, a step
+/// ticked without any at its estimate, said apart (`estimated`); `minutes` corrects the whole.
+#[test]
+fn a_chore_s_steps_are_timed_through_mcp() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let mut chore = |title: &str| -> (String, Vec<String>) {
+        let made = call(&mut server, "add_task", json!({ "title": title, "estimate": 40, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "adds" } }));
+        assert_eq!(made["isError"], false, "{made}");
+        let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+        call(&mut server, "add_steps", json!({ "task": uid, "steps": [{ "title": format!("{title} load"), "estimate": 5 }, { "title": format!("{title} hang"), "estimate": 15 }, { "title": format!("{title} fold"), "estimate": 20 }] }));
+        let got = call(&mut server, "get_task", json!({ "task": uid }));
+        let steps = got["structuredContent"]["steps"].as_array().unwrap().iter().map(|s| s["uid"].as_str().unwrap().to_string()).collect();
+        (uid, steps)
+    };
+    let (wash, steps) = chore("Zz laundry");
+    let (sheets, others) = chore("Zz sheets");
+    let started = call(&mut server, "timer", json!({ "action": "start", "task": steps[0] }));
+    assert_eq!(started["isError"], false, "{started}");
+    let time = sioul_core::timelog::folder();
+    sioul_core::timelog::change_running_in(&time, |r| r.start -= 12 * 60).unwrap();
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[0] }))["isError"], false);
+    assert!(sioul_core::timelog::running_in(&time).is_none(), "done: no longer timed");
+    let of = |uids: &[String]| sioul_core::timelog::sessions().into_iter().filter(|x| uids.contains(&x.task)).collect::<Vec<_>>();
+    assert_eq!(of(&steps).iter().map(|x| x.minutes).collect::<Vec<_>>(), [12]);
+    let amount = &call(&mut server, "get_task", json!({ "task": wash }))["structuredContent"]["fields"]["amount"];
+    assert!(amount.to_string().contains("28"), "forty less the step's twelve: {amount}");
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[1] }))["isError"], false);
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": wash }))["isError"], false);
+    let got = call(&mut server, "get_task", json!({ "task": wash }));
+    let turn = &got["structuredContent"]["fields"]["turns"][0];
+    assert_eq!((turn["minutes"].as_u64(), turn["known"].as_str(), turn["estimated"].as_u64()), (Some(27), Some("measured"), Some(15)), "{turn}");
+    assert!(got["structuredContent"]["steps"].as_array().unwrap().iter().all(|s| s["status"] == "needs-action"), "its steps open again: {got}");
+    // « Temps passé » says the whole.
+    assert_eq!(call(&mut server, "add_time", json!({ "fields": { "task": others[0], "minutes": 10 } }))["isError"], false);
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": sheets, "minutes": 4, "did": "one pair" }))["isError"], false);
+    assert_eq!(of(&others).iter().map(|x| (x.minutes, x.did.clone())).collect::<Vec<_>>(), [(4, "one pair".to_string())]);
+    assert!(of(std::slice::from_ref(&sheets)).is_empty(), "nothing added beside it");
+    let turn = &call(&mut server, "get_task", json!({ "task": sheets }))["structuredContent"]["fields"]["turns"][0];
+    assert_eq!((turn["minutes"].as_u64(), turn["known"].as_str(), turn["estimated"].is_null()), (Some(4), Some("typed"), true), "{turn}");
+    let keys: Vec<String> = of(&steps).iter().chain(&of(&others)).map(sioul_core::timelog::Session::key).collect();
+    sioul_core::timelog::remove_in(&time, &keys).unwrap();
+    for gone in steps.iter().chain(&others).chain([&wash, &sheets]) {
+        assert_eq!(call(&mut server, "delete_task", json!({ "task": gone }))["isError"], false);
+    }
+}
+
+/// Every way an agent ends a chore's turn does the same after it: the timer of a step stops, the
+/// turn is kept with its minutes, its steps open again. `update_task` with the status done;
+/// `put_off` until tomorrow on a turn worked on, which ends it done and never skips it. `did`
+/// alone goes with the timer that the call itself stops.
+#[test]
+fn a_chore_ended_any_way_keeps_its_turn_and_its_time() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let time = sioul_core::timelog::folder();
+    for (n, (tool, arguments)) in [("update_task", json!({ "status": "completed" })), ("put_off", json!({ "until": "tomorrow" })), ("complete_task", json!({ "did": "two loads" }))].into_iter().enumerate() {
+        let made = call(&mut server, "add_task", json!({ "title": format!("Zz ended {n}"), "estimate": 20, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "skips" } }));
+        assert_eq!(made["isError"], false, "{made}");
+        let chore = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+        call(&mut server, "add_steps", json!({ "task": chore, "steps": [{ "title": format!("Zz ended {n} load"), "estimate": 10 }, { "title": format!("Zz ended {n} hang"), "estimate": 10 }] }));
+        let got = call(&mut server, "get_task", json!({ "task": chore }));
+        let steps: Vec<String> = got["structuredContent"]["steps"].as_array().unwrap().iter().map(|s| s["uid"].as_str().unwrap().to_string()).collect();
+        assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[1] }))["isError"], false);
+        assert_eq!(call(&mut server, "timer", json!({ "action": "start", "task": steps[0] }))["isError"], false);
+        sioul_core::timelog::change_running_in(&time, |r| r.start -= 18 * 60).unwrap();
+        let mut asked = arguments.clone();
+        asked["task"] = json!(chore);
+        let done = call(&mut server, tool, asked);
+        assert_eq!(done["isError"], false, "{tool}: {done}");
+        assert!(sioul_core::timelog::running_in(&time).is_none(), "{tool}: the step's timer stops");
+        let got = call(&mut server, "get_task", json!({ "task": chore }));
+        let turns = got["structuredContent"]["fields"]["turns"].as_array().unwrap().clone();
+        assert_eq!(turns.len(), 1, "{tool}: {got}");
+        assert_eq!((turns[0]["how"].as_str(), turns[0]["known"].as_str(), turns[0]["estimated"].as_u64()), (Some("done"), Some("measured"), Some(10)), "{tool}: {}", turns[0]);
+        assert_eq!(turns[0]["minutes"].as_u64(), Some(28), "{tool}: {}", turns[0]);
+        assert!(got["structuredContent"]["steps"].as_array().unwrap().iter().all(|s| s["status"] == "needs-action"), "{tool}: its steps open again: {got}");
+        let of: Vec<_> = sioul_core::timelog::sessions().into_iter().filter(|x| steps.contains(&x.task)).collect();
+        assert_eq!(of.iter().map(|x| (x.minutes, x.did.as_str())).collect::<Vec<_>>(), [(18, if tool == "complete_task" { "two loads" } else { "" })], "{tool}");
+        sioul_core::timelog::remove_in(&time, &of.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+        for gone in steps.iter().chain([&chore]) {
+            assert_eq!(call(&mut server, "delete_task", json!({ "task": gone }))["isError"], false);
+        }
+    }
+}
+
+/// An entry of `time` carries its own stretch, whatever the places of the two in their lists.
+#[test]
+fn an_entry_of_time_is_its_own_stretch() {
+    let stretch = |task: &str, start: i64| sioul_core::timelog::Session { task: task.into(), start, minutes: 15, ..Default::default() };
+    let (open, hidden) = (stretch("zz-open", 1000), stretch("zz-hidden", 2000));
+    let entries = sioul_core::timereport::entries(&[open.clone()], &[], &[], &sioul_core::zone::current());
+    assert_eq!(super::records::stretch_of(&[hidden.clone(), open.clone()], &entries[0]), Some(&open));
+    assert_eq!(super::records::stretch_of(&[hidden], &entries[0]), None);
+}
+
+/// The minutes said of a task done are that day's, noted by hand or timed: the days before are
+/// never written; time on an invoice is never changed, and minutes below it are refused, in words.
+#[test]
+fn minutes_said_are_that_day_s_and_never_what_is_billed() {
+    let _home = home_lock();
+    let mut server = server();
+    let zone = sioul_core::zone::current();
+    let past = sioul_core::zone::now().date().checked_sub(9.days()).unwrap();
+    let noon = past.at(12, 0, 0, 0).to_zoned(zone).unwrap().timestamp().as_second();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz billed before", "estimate": 20 }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let time = sioul_core::timelog::folder();
+    let stretch = |start: i64, minutes: u32, invoice: &str| sioul_core::timelog::Session { task: uid.clone(), start, minutes, invoice: invoice.into(), kind: Some(sioul_core::timelog::Kind::Typed), ..Default::default() };
+    sioul_core::timelog::record_in(&time, &stretch(noon - 7200, 30, "zz-2026-1")).unwrap();
+    sioul_core::timelog::record_in(&time, &stretch(noon - 3600, 15, "")).unwrap();
+    let before = stretch(noon - 21 * 86_400, 600, "");
+    sioul_core::timelog::record_in(&time, &before).unwrap();
+    let of = || sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid && x.start > before.start).collect::<Vec<_>>();
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": uid, "done_on": past.to_string() }))["isError"], false);
+    let said = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 40 }));
+    assert_eq!(said["isError"], false, "{said}");
+    let now = of();
+    assert_eq!(now.iter().map(|x| x.minutes).sum::<u32>(), 40, "that day: {now:?}");
+    let billed = now.iter().find(|x| !x.invoice.is_empty()).cloned().unwrap();
+    assert_eq!((billed.start, billed.minutes), (noon - 7200, 30));
+    let refused = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 20 }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(refused.to_string().contains("30"), "the minutes billed are said: {refused}");
+    assert_eq!(of(), now, "nothing written");
+    assert!(sioul_core::timelog::sessions().iter().any(|x| x.key() == before.key()), "three weeks before: as it was");
+    sioul_core::timelog::remove_in(&time, &now.iter().chain([&before]).map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// A routine's open turn holds time on an invoice above the minutes said: refused before anything
+/// is written, its turn still open. What cannot be written once it is done is said in the answer,
+/// never as an error, which would have it done twice.
+#[test]
+fn a_turn_ended_by_an_agent_is_never_called_a_failure() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let now = sioul_core::zone::now();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz weekly report", "estimate": 40, "fields": { "start": now.date().to_string(), "repeat": "weekly", "every": 1 } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = || tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == uid).map(|t| std::fs::read_to_string(&t.key).unwrap()).unwrap();
+    let time = sioul_core::timelog::folder();
+    let billed = sioul_core::timelog::Session { task: uid.clone(), start: now.timestamp().as_second() - 3600, minutes: 45, invoice: "zz-2026-2".into(), kind: Some(sioul_core::timelog::Kind::Measured), ..Default::default() };
+    sioul_core::timelog::record_in(&time, &billed).unwrap();
+    let was = file();
+    let refused = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 30 }));
+    assert!(refused["isError"] == true && refused.to_string().contains("45"), "{refused}");
+    assert_eq!(file(), was, "nothing written");
+    // The year's record does not read: the turn ends, and the answer says what was not kept.
+    let year = sioul_core::turns::folder().join(format!("{}.toml", now.timestamp().to_zoned(jiff::tz::TimeZone::UTC).year()));
+    let kept = std::fs::read(&year).ok();
+    std::fs::create_dir_all(year.parent().unwrap()).unwrap();
+    std::fs::write(&year, "not a year").unwrap();
+    let done = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 60 }));
+    let after = file();
+    match kept {
+        Some(bytes) => std::fs::write(&year, bytes).unwrap(),
+        None => std::fs::remove_file(&year).unwrap(),
+    }
+    assert_eq!(done["isError"], false, "{done}");
+    assert!(done.to_string().contains("do not mark it done again"), "{done}");
+    assert_ne!(after, was, "its turn ended");
+    let keys: Vec<String> = sioul_core::timelog::sessions().iter().filter(|x| x.task == uid).map(sioul_core::timelog::Session::key).collect();
+    sioul_core::timelog::remove_in(&time, &keys).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// « Not today » on a turn whose timer has run less than a minute skips it: nothing is done.
+#[test]
+fn a_timer_just_started_never_ends_a_turn_done() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz just started", "estimate": 20, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "skips" } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "timer", json!({ "action": "start", "task": uid }))["isError"], false);
+    let put = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    assert_eq!(put["structuredContent"]["skipped"], true, "{put}");
+    assert!(sioul_core::timelog::running().is_none(), "its timer stopped");
+    let turns = call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"]["turns"].clone();
+    assert_eq!((turns.as_array().map(Vec::len), turns[0]["how"].as_str()), (Some(1), Some("skipped")), "{turns}");
+    let kept: Vec<_> = sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid).collect();
+    assert!(kept.iter().all(|x| !x.done), "{kept:?}");
+    sioul_core::timelog::remove_in(&sioul_core::timelog::folder(), &kept.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// A turn read by an agent never names a step kept from it among those counted at their estimate.
+#[test]
+fn a_turn_names_no_step_kept_from_agents() {
+    let turn = sioul_core::turns::Ended { task: "wash".into(), estimated: Some(15), estimated_steps: [("load".to_string(), 5), ("kept".to_string(), 10)].into(), ..Default::default() };
+    let shown = super::fields::turn_shown(&turn, &|uri| uri != "sioul:task/kept");
+    assert_eq!((shown.estimated, shown.estimated_steps.into_iter().collect::<Vec<_>>()), (Some(15), vec![("load".to_string(), 5)]));
+}
+
 /// Tasks-availability T7 (§7.4): `put_off` takes an hour of today and `after`; the moment is
 /// read in `get_task`'s `fields.put_back` and in `list_tasks` now's `put_back`; an hour passed,
 /// or an `after` that is no address, is refused before anything is written; "now" takes it off.
@@ -8981,6 +9187,131 @@ fn a_template_is_called_and_rests_again_through_mcp() {
     assert_eq!(refused["isError"], true, "{refused}");
     for gone in [uid, plain_uid, daily_uid] {
         let _ = call(&mut server, "delete_task", json!({ "task": gone }));
+    }
+}
+
+/// « Prévoir… » through call_template: a note and an evening on the routine's own turn, the
+/// days said, changed when planned again, gone with the turn, taken back.
+#[test]
+fn a_run_is_planned_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let day = |n: i64| today.checked_add(jiff::Span::new().days(n)).unwrap().to_string();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz planned wash", "fields": { "start": day(2), "repeat": "weekly", "every": 1, "estimate": 20 } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let planned = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts", "done_by": day(1) }));
+    assert_eq!(planned["isError"], false, "{planned}");
+    let said = &planned["structuredContent"];
+    assert_eq!((said["takes_place"].clone(), said["usual"].clone(), said["next"].clone(), said["too_late"].clone()), (json!(true), json!(day(2)), json!(day(9)), json!(false)), "{planned}");
+    assert!(said["start_by"].as_str().is_some_and(|at| at.starts_with(&day(1))), "{planned}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    let fields = &got["structuredContent"]["fields"];
+    assert_eq!((fields["run"]["note"].clone(), fields["run"]["by"].clone(), fields["run_note"].clone(), fields["start"].clone(), fields["due"].clone()), (json!("T-shirts"), json!(day(1)), json!("T-shirts"), json!(today.to_string()), json!("")), "a limit, no date asked: {got}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "Zz planned wash" }));
+    assert!(text(&listed).contains("Zz planned wash · T-shirts"), "{listed}");
+    // Planned again: what is not given stays, null takes off.
+    let again = call(&mut server, "call_template", json!({ "task": uid, "done_by": null }));
+    assert_eq!((again["structuredContent"]["run"]["note"].clone(), again["structuredContent"]["run"]["by"].clone(), again["structuredContent"]["start_by"].clone()), (json!("T-shirts"), Value::Null, Value::Null), "{again}");
+    for wrong in [json!({ "task": uid, "done_by": day(-1) }), json!({ "task": uid, "note": "x", "day": day(1) }), json!({ "task": uid, "note": "x", "unplan": true })] {
+        assert_eq!(call(&mut server, "call_template", wrong.clone())["isError"], true, "{wrong}");
+    }
+    // « Pas aujourd'hui », its evening to come: put off, its limit and its note kept; named as the lists do.
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "done_by": day(1) }));
+    let off = call(&mut server, "put_off", json!({ "task": "Zz planned wash · T-shirts", "until": "tomorrow" }));
+    assert_eq!((off["isError"].clone(), off["structuredContent"]["aside"].clone()), (json!(false), json!(true)), "{off}");
+    assert!(!text(&off).contains("late"), "{off}");
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "done_by": day(0) }));
+    assert!(text(&call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }))).contains("late"), "on its own evening it says so");
+    let kept = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(kept["structuredContent"]["fields"]["run"]["by"], json!(day(0)), "{kept}");
+    let _ = call(&mut server, "put_off", json!({ "task": uid, "until": "now" }));
+    assert!(text(&call(&mut server, "list_tasks", json!({ "query": "zz t-shirts" }))).contains("Zz planned wash"), "found by what it is for");
+    // A secret in the note is hidden wherever the run is named.
+    let secret = call(&mut server, "call_template", json!({ "task": uid, "note": "Your password is hunter2xyz" }));
+    let told = [secret, call(&mut server, "call_template", json!({ "task": uid, "done_by": null })), call(&mut server, "list_tasks", json!({ "query": "Zz planned wash" })), call(&mut server, "put_off", json!({ "task": "hunter2xyz", "until": "later" }))];
+    assert!(told[..3].iter().all(|t| t["isError"] == false && !t.to_string().contains("hunter2xyz")), "{told:?}");
+    assert_eq!(told[3]["isError"], true, "never found by it");
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts" }));
+    let back = call(&mut server, "call_routine", json!({ "task": uid, "unplan": true }));
+    assert_eq!(back["structuredContent"]["changed"], true, "{back}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((got["structuredContent"]["fields"]["start"].clone(), got["structuredContent"]["fields"]["run"].clone()), (json!(day(2)), Value::Null), "back to its day: {got}");
+    // Done: the next is a whole rhythm further, the note in the record alone.
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts" }));
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": uid }))["isError"], false);
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    let fields = &got["structuredContent"]["fields"];
+    assert_eq!((fields["start"].clone(), fields["run"].clone(), fields["turns"][0]["note"].clone()), (json!(day(9)), Value::Null, json!("T-shirts")), "{got}");
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+}
+
+/// What a run of a task kept from agents is for is read nowhere: no search counts it, no step of
+/// an open project says it. A date planning moved is asked for by its evening, and put off.
+#[test]
+fn a_kept_run_says_nothing_of_what_it_is_for() {
+    let _home = home_lock();
+    home();
+    let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let put = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
+    let day = |n: i64| now.date().checked_add(jiff::Span::new().days(n)).unwrap();
+    let weekly = TaskEdit { repeat: "weekly".into(), every: 1, estimate: 10, ..TaskEdit::default() };
+    put("zz-kept-run", TaskEdit { title: "Zz kept".into(), start: day(0).to_string(), projects: vec!["taxes".into()], ..weekly.clone() });
+    put("zz-shown-step", TaskEdit { title: "Zz shown step".into(), parent: "zz-kept-run".into(), projects: vec!["housing".into()], ..TaskEdit::default() });
+    put("zz-firm-run", TaskEdit { title: "Zz firm".into(), due: day(3).to_string(), non_negotiable: true, ..weekly });
+    for (uid, note, by) in [("zz-kept-run", "zzsecret", None), ("zz-firm-run", "", Some(day(1)))] {
+        let path = list.dir.join(format!("{uid}.ics"));
+        let text = sioul_core::runs::plan(&std::fs::read_to_string(&path).unwrap(), &sioul_core::runs::Asked { note: note.into(), by }, &zone, &now).unwrap();
+        vdir::write_item(&path, &text).unwrap();
+    }
+    let mut server = server();
+    let asked = call(&mut server, "list_tasks", json!({ "query": "zzsecret" }));
+    assert_eq!((asked["isError"].clone(), asked["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0)), (json!(false), 0), "{asked}");
+    let step = call(&mut server, "list_tasks", json!({ "query": "Zz shown step" }));
+    assert!(text(&step).contains("Zz shown step") && !step.to_string().contains("zzsecret"), "{step}");
+    let firm = call(&mut server, "list_tasks", json!({ "query": "Zz firm" }));
+    assert!(text(&firm).contains(&format!("Asked: {}", day(1))), "{firm}");
+    let off = call(&mut server, "put_off", json!({ "task": "zz-firm-run", "until": "tomorrow" }));
+    assert_eq!((off["isError"].clone(), off["structuredContent"]["aside"].clone()), (json!(false), json!(true)), "{off}");
+    let _ = call(&mut server, "put_off", json!({ "task": "zz-firm-run", "until": "now" }));
+    for uid in ["zz-kept-run", "zz-shown-step", "zz-firm-run"] {
+        let _ = std::fs::remove_file(list.dir.join(format!("{uid}.ics")));
+    }
+}
+
+/// A routine added from the offer goes to the day routine_presets says, or to the one chosen;
+/// the next one added counts it.
+#[test]
+fn a_routine_s_first_day_is_said_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let first_of = |server: &mut Server, id: &str| {
+        let offered = call(server, "routine_presets", json!({}));
+        offered["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == id).unwrap()["first"].clone()
+    };
+    let said = first_of(&mut server, "wash-floors");
+    let added = call(&mut server, "add_routine", json!({ "preset": "wash-floors" }));
+    assert_eq!((added["isError"].clone(), added["structuredContent"]["first"].clone()), (json!(false), said.clone()), "{added}");
+    assert!(text(&added).contains(said.as_str().unwrap()), "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"]["start"], said);
+    assert_eq!(first_of(&mut server, "wash-floors"), Value::Null, "taken");
+    assert_ne!(first_of(&mut server, "clean-shower"), said, "the next one counts it");
+    let chosen = call(&mut server, "add_routine", json!({ "preset": "clean-shower", "first": today }));
+    assert_eq!(chosen["structuredContent"]["first"], today, "{chosen}");
+    for (one, by_hand) in [(&added, false), (&chosen, true)] {
+        let got = call(&mut server, "get_task", json!({ "task": one["structuredContent"]["uid"] }));
+        assert_eq!(got["structuredContent"]["fields"]["first_chosen"], by_hand, "{got}");
+    }
+    for wrong in [json!({ "preset": "clean-toilet", "first": "2020-01-01" }), json!({ "preset": "clean-oven", "first": today })] {
+        assert_eq!(call(&mut server, "add_routine", wrong.clone())["isError"], true, "{wrong}");
+    }
+    for one in [added, chosen] {
+        let _ = call(&mut server, "delete_task", json!({ "task": one["structuredContent"]["uid"] }));
     }
 }
 

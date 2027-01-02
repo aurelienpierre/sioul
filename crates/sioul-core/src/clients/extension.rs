@@ -31,7 +31,7 @@
 
 use super::door::{Door, Expect};
 use super::record::{self, Client};
-use super::{Error, Read};
+use super::Error;
 use crate::extensions::reply::{ContactSet, Person};
 use crate::invoice::{Address, Identifier};
 use serde::{Deserialize, Serialize};
@@ -285,7 +285,8 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
             taken.declined += 1;
             continue;
         }
-        if let Some(found) = record::by_mark(&clients, mark) {
+        // One in the lists first: a card's client may hold the mark of one the set took out (`undecline_set`).
+        if let Some(found) = clients.iter().find(|c| c.mark == *mark && c.listed()).or_else(|| record::by_mark(&clients, mark)) {
             if found.declined.is_some() {
                 taken.declined += 1;
             } else {
@@ -347,25 +348,84 @@ pub fn undecline(door: &dyn Door, id: &str) -> Result<Client, Error> {
     Ok(client)
 }
 
-/// "They are not my clients": every client the set made declined (their
-/// cards stay); the setting itself is the caller's (`config::set_extension_clients`).
-/// How many.
-pub fn decline_set(door: &dyn Door, extension: &str, set: &str, day: jiff::civil::Date) -> Result<usize, Error> {
-    let from = set_key(extension, set);
-    let mut n = 0;
-    for c in record::every(door)?.items.into_iter().filter(|c| c.from == from && c.declined.is_none()) {
-        decline(door, &c.id, day)?;
-        n += 1;
-    }
-    Ok(n)
+/// What "They are not my clients" did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SetAway {
+    /// Clients out of the lists now: the set made them, and nothing of the person's own is kept about them.
+    pub gone: usize,
+    /// Clients left in the lists: the person keeps something about them.
+    pub stay: usize,
 }
 
-/// The set taken back again: the clients it made return.
+/// Whether a client the set made (`take`) holds something of the person's
+/// own: a file, a name, a billing identity other than what the service
+/// filled, a mark, another card, a client joined into it, or a tie other
+/// than an appointment that names its card. In doubt (a part that does not
+/// open, a tie's file among them), it does.
+fn holds_own(door: &dyn Door, c: &Client, index: &super::ties::Index) -> bool {
+    use super::ties::KeptIn;
+    let set = !c.name.is_empty() || c.cards.len() > 1 || c.agreed.is_some() || c.kept_from_agents || c.archived.is_some() || !c.profile.is_empty() || !c.own_folders.is_empty() || c.freed.is_some();
+    let billing = || -> Result<bool, Error> {
+        let (filled, service) = (filled_of(door, &c.id)?, service_of(door, &c.id)?.unwrap_or_default());
+        let mut own = c.billing.clone();
+        if filled.address && own.address == service.address {
+            own.address = Address::default();
+        }
+        if filled.ids && own.ids.iter().map(|i| (&i.kind, &i.value)).eq(service.ids.iter().map(|i| (&i.kind, &i.value))) {
+            own.ids.clear();
+        }
+        Ok(own != record::Billing::default())
+    };
+    set || index.of_client(&c.id).iter().any(|t| !matches!(t.kept, KeptIn::Record | KeptIn::EventCard))
+        || super::ties::ties_of(door, &c.id).map_or(true, |ties| ties.damaged > 0)
+        || billing().unwrap_or(true)
+        || super::file::has_file(door, &c.id).unwrap_or(true)
+        || record::joined_into(door, &c.id).map_or(true, |j| !j.is_empty())
+}
+
+/// "They are not my clients": the clients the set made go out of every list
+/// from `day` (their cards stay), but for those that hold something of the
+/// person's own (`holds_own`), which stay. The setting itself is the
+/// caller's, written first (`config::set_extension_clients`): it alone keeps
+/// a refresh from making them again, and no mark of their own is written, so
+/// that `undecline_set` tells them from one said "Not a client" alone.
+/// `index`: every client's ties.
+pub fn decline_set(door: &dyn Door, extension: &str, set: &str, index: &super::ties::Index, day: jiff::civil::Date) -> Result<SetAway, Error> {
+    let from = set_key(extension, set);
+    let mut out = SetAway::default();
+    for c in record::every(door)?.items.into_iter().filter(|c| c.from == from && c.listed()) {
+        if holds_own(door, &c, index) {
+            out.stay += 1;
+            continue;
+        }
+        record::change(door, &c.id, &record::Change { declined: Some(Some(day)), ..record::Change::default() })?;
+        out.gone += 1;
+    }
+    Ok(out)
+}
+
+/// The set taken back again: the clients `decline_set` put out of the lists
+/// return. One said "Not a client" alone does not, nor one whose card a
+/// client of the lists holds by now: that one keeps the card and takes the
+/// person's mark (one card, one client).
 pub fn undecline_set(door: &dyn Door, extension: &str, set: &str) -> Result<usize, Error> {
     let from = set_key(extension, set);
+    let mut all = record::every(door)?.items;
     let mut n = 0;
-    for c in record::every(door)?.items.into_iter().filter(|c| c.from == from && c.declined.is_some()) {
+    for at in 0..all.len() {
+        let c = all[at].clone();
+        if c.from != from || c.declined.is_none() || is_declined(door, &c.mark)? {
+            continue;
+        }
+        if let Some(holder) = c.cards.iter().find_map(|uid| record::of_card(&all, uid)).map(|holder| (holder.id.clone(), holder.mark.is_empty())) {
+            if holder.1 && !c.mark.is_empty() {
+                let marked = record::change(door, &holder.0, &record::Change { mark: Some(c.mark.clone()), ..record::Change::default() })?;
+                all.iter_mut().filter(|o| o.id == holder.0).for_each(|o| o.mark = marked.mark.clone());
+            }
+            continue;
+        }
         undecline(door, &c.id)?;
+        all[at].declined = None;
         n += 1;
     }
     Ok(n)
@@ -395,10 +455,29 @@ pub fn after_set_in(opening: &super::door::Opening, config: &crate::config::Conf
     }
 }
 
-/// The clients an extension's set made, in the lists.
-pub fn of_set(clients: &Read<Vec<Client>>, extension: &str, set: &str) -> usize {
+/// How the clients an extension's set made stand on this device.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SetStands {
+    /// In the lists.
+    pub listed: usize,
+    /// Out of them by the whole set's word (`decline_set`, here or on a device whose files came
+    /// here), which `undecline_set` would bring back.
+    pub away: usize,
+}
+
+/// How a set's clients stand here (`SetStands`).
+pub fn of_set(door: &dyn Door, extension: &str, set: &str) -> Result<SetStands, Error> {
     let from = set_key(extension, set);
-    clients.items.iter().filter(|c| c.from == from && c.listed()).count()
+    let all = record::every(door)?.items;
+    let mut out = SetStands::default();
+    for c in all.iter().filter(|c| c.from == from) {
+        if c.listed() {
+            out.listed += 1;
+        } else if c.declined.is_some() && c.joined.is_empty() && c.cards.iter().all(|uid| record::of_card(&all, uid).is_none()) && !is_declined(door, &c.mark)? {
+            out.away += 1;
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -454,10 +533,96 @@ mod tests {
         let mut taken_back = config.clone();
         taken_back.extensions.clients.insert(set_key("booking", "clients"), false);
         assert!(!set_says(&taken_back, "booking", &reply.contacts[0]));
-        assert_eq!(decline_set(&here, "booking", "clients", "2026-11-24".parse().unwrap()).unwrap(), 1);
+        let index = crate::clients::ties::Index::build(&here, &record::every(&here).unwrap().items, &Default::default());
+        assert_eq!(decline_set(&here, "booking", "clients", &index, "2026-11-24".parse().unwrap()).unwrap(), SetAway { gone: 1, stay: 0 });
         assert!(record::list(&here).unwrap().items.is_empty());
         assert_eq!(undecline_set(&here, "booking", "clients").unwrap(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A whole set said not the person's: those with nothing of the person's own go and no refresh
+    /// makes them again; one with a note, an invoice, a name, a tie made by hand or an address of the
+    /// person's stays, and is counted; one the service alone filled goes. Said theirs again, those come
+    /// back, but not the one said "Not a client" alone.
+    #[test]
+    fn a_set_taken_back_leaves_what_is_the_person_s() {
+        use crate::clients::ties::{self, Index, Sources};
+        let dir = std::env::temp_dir().join(format!("sioul-clients-ext-away-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut people = serde_json::json!((1..=8).map(|n| serde_json::json!({ "id": format!("p-{n}"), "name": format!("Exemple {n}") })).collect::<Vec<_>>());
+        people[7]["addresses"] = serde_json::json!([{ "lines": ["1 rue de l'Exemple"], "postcode": "75001", "city": "Paris", "country": "FR" }]);
+        let reply = refresh_reply(&serde_json::json!({ "contacts": [{ "id": "clients", "name": "Clients", "clients": true, "people": people }] }).to_string()).unwrap();
+        let mark = |n: usize| crate::extensions::person_mark("booking", "clients", &format!("p-{n}"));
+        let cards: Vec<(String, PathBuf)> = (1..=8).map(|n| (mark(n), card(&dir, &format!("{n}.vcf"), &format!("card-{n}")))).collect();
+        let door = Memory::new();
+        take(&door, "booking", &reply.contacts[0], &cards, true).unwrap();
+        let id = |n: usize| mark_id(&mark(n));
+        let day = "2027-01-02".parse().unwrap();
+        // 1: nothing. 2: a note. 3: an invoice. 4: a name. 5: a task tied by hand. 6: said alone. 7: an address typed. 8: filled by the service.
+        crate::clients::file::write_note(&door, &id(2), &crate::clients::file::Note { text: "x".into(), ..Default::default() }, &Default::default()).unwrap();
+        let invoice = crate::invoice::Invoice { number: "2026-014".into(), client_ref: crate::clients::client_uri(&id(3)), ..Default::default() };
+        record::change(&door, &id(4), &record::Change { name: Some("Marie".into()), ..Default::default() }).unwrap();
+        ties::tie(&door, &crate::clients::address::Address::Client { id: id(5) }, "sioul:task/t-1", &Default::default()).unwrap();
+        decline(&door, &id(6), day).unwrap();
+        record::change(&door, &id(7), &record::Change { billing: Some(crate::clients::ProfileChange { city: Some("Lyon".into()), ..Default::default() }), ..Default::default() }).unwrap();
+        assert!(!fill_from_service(&door, &id(8), false).unwrap().unwrap().1.is_empty());
+        let index = Index::build(&door, &record::every(&door).unwrap().items, &Sources { invoices: &[invoice], ..Sources::default() });
+        assert_eq!(decline_set(&door, "booking", "clients", &index, day).unwrap(), SetAway { gone: 2, stay: 5 });
+        let listed = || record::list(&door).unwrap().items.into_iter().map(|c| c.id).collect::<std::collections::BTreeSet<_>>();
+        let those = |list: &[usize]| list.iter().map(|n| id(*n)).collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(listed(), those(&[2, 3, 4, 5, 7]));
+        // Neither a refresh that says nothing of clients nor one from a device that has not heard makes them again.
+        take(&door, "booking", &reply.contacts[0], &cards, false).unwrap();
+        take(&door, "booking", &reply.contacts[0], &cards, true).unwrap();
+        assert_eq!(listed(), those(&[2, 3, 4, 5, 7]));
+        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), 2);
+        assert_eq!(listed(), those(&[1, 2, 3, 4, 5, 7, 8]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A client made by hand from a card whose own client the set took out: the set taken back
+    /// leaves that one out and gives its mark to the one made, so that one client holds the card.
+    /// What the set's clients are here is told: in the lists, or out by the set's word.
+    #[test]
+    fn a_set_taken_back_gives_no_card_a_second_client() {
+        let dir = std::env::temp_dir().join(format!("sioul-clients-ext-card-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let reply = refresh_reply(r#"{"contacts": [{"id": "clients", "name": "Clients", "clients": true, "people": [{"id": "p-1", "name": "Marie Exemple"}, {"id": "p-2", "name": "Robin Exemple"}]}]}"#).unwrap();
+        let mark = |n: usize| crate::extensions::person_mark("booking", "clients", &format!("p-{n}"));
+        let cards: Vec<(String, PathBuf)> = (1..=2).map(|n| (mark(n), card(&dir, &format!("{n}.vcf"), &format!("card-{n}")))).collect();
+        let door = Memory::new();
+        let refresh = || take(&door, "booking", &reply.contacts[0], &cards, true).unwrap();
+        refresh();
+        assert_eq!(of_set(&door, "booking", "clients").unwrap(), SetStands { listed: 2, away: 0 });
+        decline_set(&door, "booking", "clients", &Default::default(), "2027-01-02".parse().unwrap()).unwrap();
+        assert_eq!(of_set(&door, "booking", "clients").unwrap(), SetStands { listed: 0, away: 2 });
+        let made = record::make_new(&door, "Marie", &["card-1".into()], record::Billing::default()).unwrap();
+        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), 1);
+        let holding = |uid: &str| record::list(&door).unwrap().items.into_iter().filter(|c| c.cards.iter().any(|u| u == uid)).map(|c| (c.id, c.mark)).collect::<Vec<_>>();
+        assert_eq!(holding("card-1"), [(made.id.clone(), mark(1))]);
+        assert_eq!(holding("card-2").len(), 1);
+        // Nothing is left to bring back, and a refresh finds the one made.
+        assert_eq!((of_set(&door, "booking", "clients").unwrap(), undecline_set(&door, "booking", "clients").unwrap()), (SetStands { listed: 1, away: 0 }, 0));
+        assert_eq!(refresh(), Taken { known: 2, ..Taken::default() });
+        assert_eq!(holding("card-1").len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A client whose tie does not open stays when its set is refused: what is tied to them can't be told.
+    #[test]
+    fn a_client_whose_tie_does_not_open_stays() {
+        let door = Memory::new();
+        for id in ["c-1", "c-2"] {
+            record::make_as(&door, &Client { id: id.into(), from: set_key("booking", "clients"), mark: id.into(), ..Client::default() }).unwrap();
+        }
+        crate::clients::ties::tie(&door, &crate::clients::address::Address::Client { id: "c-1".into() }, "sioul:task/t-1", &Default::default()).unwrap();
+        let tie = door.paths().into_iter().find(|p| p.contains("/ties/")).unwrap();
+        door.damage(&tie);
+        let index = crate::clients::ties::Index::build(&door, &record::every(&door).unwrap().items, &Default::default());
+        assert_eq!(decline_set(&door, "booking", "clients", &index, "2027-01-02".parse().unwrap()).unwrap(), SetAway { gone: 1, stay: 1 });
+        assert!(record::read(&door, "c-1").unwrap().unwrap().listed());
     }
 
     /// A client joined into another and erased with it: its person's mark is

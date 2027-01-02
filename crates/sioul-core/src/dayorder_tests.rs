@@ -100,6 +100,27 @@ fn the_hours_follow_the_order() {
     assert!(day.laid().0.blocks.iter().all(|b| !b.pinned));
 }
 
+/// A date asked that planning moved here holds no hour: the plan lays nothing before it, and no move passes it.
+#[test]
+fn a_moved_date_holds_no_hour_of_the_day() {
+    let run = crate::runs::Run { by: "2026-10-07".parse().ok(), from: "2026-10-12".parse().ok(), ..Default::default() };
+    let wash = |due: &str| Task { repeat: "weekly".into(), every: 1, start: "2026-10-05".into(), due: due.into(), run: Some(run.clone()), run_note: "shirts".into(), ..task("wash", 30) };
+    let of = |due: &str| Day::of(vec![task("long", 200), wash(due)], vec![]);
+    let mut day = of("2026-10-05T11:45");
+    assert_eq!(day.said(), of("2026-10-05").said());
+    assert_eq!(day.put_losing("long", "before wash"), []);
+    assert!(day.said()[1].ends_with("wash · shirts"), "{:?}", day.said());
+    assert_eq!(of("2026-10-05T11:45").put("wash", "after long"), Ok(Outcome::There));
+    // Beside one asked by a later hour of the day, which goes first.
+    let beside = Day::of(vec![Task { due: "2026-10-05T17:00".into(), ..task("long", 200) }, wash("2026-10-05T11:45")], vec![]);
+    assert!(beside.said()[0].ends_with("long"), "{:?}", beside.said());
+    // At no time, its name says what it is for too.
+    let mut full = of("2026-10-05");
+    full.hours = vec![("09:00", "09:10", "work")];
+    full.tasks[1].run = Some(crate::runs::Run { by: "2026-10-05".parse().ok(), ..run.clone() });
+    assert!(full.rows().iter().any(|r| r.key == "wash" && r.from == i64::MAX && r.title == "wash · shirts"), "{:?}", full.said());
+}
+
 /// Over the word, over being started, over a steady plan's own order and over what can wait.
 #[test]
 fn the_order_holds_over_the_word_and_what_is_started() {

@@ -11,7 +11,9 @@
 // more), each agenda it brought (a pupil's
 // timetable) with the calendar of yours its lessons go into, chosen here
 // (`extensionCalendar`), each set of contacts it brought (a business's
-// clients) with the address book of yours they go into (`extensionBook`),
+// clients) with the address book of yours they go into (`extensionBook`) and,
+// where it says they are your clients, **They are not my clients**
+// (`extensionClients`) and the way back,
 // each account it brought with the bank account card its lines go into,
 // each set of tasks it brought (issues assigned to you) with the task list of
 // yours they go into or "Not brought" (`extensionList`), Disable, Remove (which asks whether to take its lessons out of your
@@ -633,6 +635,36 @@ Item {
                                 flat: true
                                 text: tab.sioul.text("ui-cancel")
                                 onClicked: tab.naming = ""
+                            }
+                        }
+                        // Whose clients they are, where the extension says they are the person's, and the way back.
+                        Flow {
+                            id: theirs
+
+                            readonly property var said: contactSet.modelData.clients || null
+
+                            visible: theirs.said !== null
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Label {
+                                objectName: "extensionClientsLine:" + contactSet.modelData.id
+                                width: Math.min(implicitWidth, theirs.width)
+                                height: Math.max(implicitHeight, theirsButton.visible && y === theirsButton.y ? theirsButton.height : 0)
+                                verticalAlignment: Text.AlignVCenter
+                                text: theirs.said ? theirs.said.line : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: tab.theme.muted
+                            }
+                            Button {
+                                id: theirsButton
+
+                                objectName: "extensionClients:" + contactSet.modelData.id
+                                flat: true
+                                text: tab.theme.plain(theirs.said ? theirs.said.button : "")
+                                Accessible.name: text + ": " + contactSet.modelData.name
+                                onClicked: tab.sioul.extensionClients(offer.modelData.id, contactSet.modelData.id, theirs.said.mine)
                             }
                         }
                     }

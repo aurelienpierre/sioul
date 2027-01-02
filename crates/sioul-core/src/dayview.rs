@@ -589,7 +589,7 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
             Some(&(from, to)) => (from.max(midnight), to.min(day_end).max(from.max(midnight) + 15 * 60)),
             None => ((done - length).max(midnight), done.max(midnight + 15 * 60)),
         };
-        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
+        view.blocks.push(Block { start, end, kind: "done", title: task.named(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
     }
     // Meals and naps, kept free (`needs`), as that day has them (its own
     // changes): shown, a step never laid over them. Today's moved past its
@@ -656,7 +656,7 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
         start,
         end,
         kind,
-        title: task.title.clone(),
+        title: task.named(),
         key: task.uid.clone(),
         energy: level.energy().to_string(),
         location: task.location.clone(),
@@ -988,7 +988,7 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
     // before it is still there, unless it waits for a step of the day; never a slot, it goes where it fits.
     // Its own hour, else the one the plan laid it before (a step of a bigger task asked by an hour,
     // what a task asked by an hour waits for: `Planned::dated_by`, review 32 R32-3).
-    let due_at = |task: &Task, planned: &Planned| task.due_at(&zone).or(planned.dated_by).filter(|at| *at > start_at && *at < next_midnight);
+    let due_at = |task: &Task, planned: &Planned| crate::runs::asked_of(task, &zone).and_then(|(_, at)| at).or(planned.dated_by).filter(|at| *at > start_at && *at < next_midnight);
     // Laid by its hour when what it waits for is laid, of another day, or laid by an hour too, before it
     // (send, asked by 11:00, waits for form: both by the hour, form first; review 32 R32-3, final pass L5).
     let waits_of: BTreeMap<&str, &[String]> = others.iter().map(|s| (s.task.uid.as_str(), s.planned.waits_for.as_slice())).collect();

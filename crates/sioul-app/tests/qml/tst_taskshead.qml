@@ -65,6 +65,7 @@ Item {
         property var asked: []
         function openCard(ref) { shell.asked.push(ref) }
         function showNewMenu(item) { shell.asked.push("new") }
+        property var undoShow: null
     }
 
     QtObject {
@@ -83,7 +84,9 @@ Item {
         property string tasks: "{}"
         signal linksChanged
         signal porchChanged
+        signal routineTaken(string uid, string title, string day, string line)
 
+        function setTaskTurn(uid, what, day) { mock.calls.push({ what: "turn", uid: uid, turn: what, day: day }) }
         function text(key) { return mock.words[key] || key }
         function fill(text, args) {
             let out = text
@@ -309,6 +312,28 @@ Item {
             compare(page.mode, "routines")
             compare(started, 2, "from « Nouveau » too")
             shell.cardHost = null
+        }
+
+        // A suggested routine added: « Autre jour… » waits beside Undo, opens its first day, and sends the day chosen.
+        function test_a_routine_added_offers_another_first_day() {
+            open("routines")
+            const line = "« Changer les draps » ajoutée, première fois samedi 9 janvier."
+            mock.routineTaken("sheets", "Changer les draps", "2099-01-09", line)
+            compare([shell.undoShow.line, shell.undoShow.words], [line, mock.text("routine-first-other")])
+            shell.undoShow.show()
+            tryVerify(() => popup("firstRunDay") !== null && popup("firstRunDay").visible)
+            const field = popup("firstRunDay")
+            const choose = popup("dialogMain")
+            compare([field.date, choose.enabled], ["2099-01-09", true])
+            field.date = "2020-01-01"
+            field.edited()
+            verify(!choose.enabled, "a day past is not chosen")
+            field.date = "2099-01-12"
+            field.edited()
+            verify(choose.enabled)
+            choose.clicked()
+            compare(last("turn"), { what: "turn", uid: "sheets", turn: "first", day: "2099-01-12" })
+            shell.undoShow = null
         }
 
         // A routine taken, the offer is folded: the head's search brings what it finds into sight.

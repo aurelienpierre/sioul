@@ -51,6 +51,17 @@ impl FileChange {
         FileChange { path: to.to_path_buf(), before: None, after: digest(to).map(|d| format!("{MOVED}{d}:{}", from.display())) }
     }
 
+    /// What a change wrote after `files`, added to them: a file written twice is as it was before
+    /// the first and as it is after the last.
+    pub fn joined(files: &mut Vec<FileChange>, more: Vec<FileChange>) {
+        for change in more {
+            match files.iter_mut().find(|f| f.path == change.path) {
+                Some(found) => found.after = change.after,
+                None => files.push(change),
+            }
+        }
+    }
+
     /// Where the change took the file from, and its digest then, when it moved it.
     fn moved_from(&self) -> Option<(&str, &Path)> {
         let (digest, from) = self.after.as_deref()?.strip_prefix(MOVED)?.split_once(':')?;
@@ -303,6 +314,8 @@ impl Said {
                 eprintln!("sioul: agents: a file made by a change taken back could not be removed");
             }
         }
+        // A turn the change had ended is open again: out of the record.
+        crate::turns::put_back(&self.files);
         // A draft letter's source put back: its PDF follows.
         let sources: Vec<&Path> = texts.iter().filter(|f| f.before.is_some()).map(|f| f.path.as_path()).collect();
         let mut undone = Undone::Whole;

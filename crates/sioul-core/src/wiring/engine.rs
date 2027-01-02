@@ -648,19 +648,46 @@ pub(crate) fn sessions_since() -> i64 {
     since_in(&crate::config::state_dir().join("rules").join("sessions-since"))
 }
 
-/// The moment a file of the rules' state says, written now when there is none.
-fn since_in(path: &Path) -> i64 {
-    if let Some(at) = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()) {
+/// The moment a file of the rules' state says, written now when there is none, and when it
+/// says one later than now by more than a day: a clock set ahead then would silence what waits
+/// for it until that day.
+pub(super) fn since_in(path: &Path) -> i64 {
+    since_at(path, crate::zone::now().timestamp().as_second())
+}
+
+/// `since_in`, `now` being what the clock says. A moment much later than now is either one
+/// written by a clock set ahead, or one written well and read by a clock gone back: it is kept
+/// beside (`<name>.later`) before now takes its place, and takes it again once the clock has passed it.
+pub(super) fn since_at(path: &Path, now: i64) -> i64 {
+    const AHEAD: i64 = 86_400;
+    let read = |path: &Path| crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
+    let later = path.with_extension("later");
+    if let Some(at) = read(&later).filter(|at| *at <= now) {
+        if write_moment(path, at).is_ok() {
+            let _ = crate::files::remove_file(&later);
+        }
         return at;
     }
-    let now = crate::zone::now().timestamp().as_second();
+    if let Some(at) = read(path) {
+        if at <= now + AHEAD {
+            return at;
+        }
+        // Not kept beside: left as it is, and from now, as each pass is asked.
+        if read(&later).is_none() && write_moment(&later, at).is_err() {
+            return now;
+        }
+    }
+    let _ = write_moment(path, now);
+    now
+}
+
+fn write_moment(path: &Path, at: i64) -> std::io::Result<()> {
     // Written whole (a temporary file renamed over it): a reader at the same
     // moment (the window and the watcher starting together) never finds it
     // empty and takes its own now for a first run. Not written (a read-only
     // state): from now, as each pass is asked.
     let temporary = path.with_file_name(format!(".presets-since.{}.{:?}.tmp", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
-    let _ = crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, now.to_string()));
-    now
+    crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, at.to_string()))
 }
 
 /// When a message reached your provider (its file's time, `maildir::store`),
@@ -711,13 +738,20 @@ pub struct Outcome {
     /// Papers taken out because an antivirus refused their file, by title:
     /// said once by the device that read them.
     pub taken_out: Vec<String>,
+    /// A timer stopped with a task a rule closed: the caller says so wherever
+    /// the time running shows.
+    #[serde(skip)]
+    pub timer_stopped: bool,
+    /// What could not be written after a task a rule closed (its turn, its
+    /// steps), for the caller to say.
+    pub unfinished: Vec<String>,
     /// What could not be written, said once.
     pub problems: Vec<String>,
 }
 
 impl Outcome {
     pub fn is_empty(&self) -> bool {
-        self.done.is_empty() && self.notices.is_empty() && self.refused.is_empty() && self.taken_out.is_empty() && self.problems.is_empty()
+        self.done.is_empty() && self.notices.is_empty() && self.refused.is_empty() && self.taken_out.is_empty() && self.problems.is_empty() && !self.timer_stopped && self.unfinished.is_empty()
     }
 }
 
@@ -1619,13 +1653,33 @@ impl<'a> Engine<'a> {
             if self.open_steps_or_waits(&uid, &task) {
                 return Err("rules-refused-open-steps");
             }
+            // A routine timed, or a step of it, since the moment, its timer running here or stopped: its turn is
+            // being done after it, and that time would be the next one's.
+            if task.comes_back() {
+                let since = stamp.timestamp().as_second();
+                let timed: Vec<String> = crate::timelog::running().filter(|r| r.start > since).map(|r| r.task).into_iter().chain(crate::timelog::sessions().into_iter().filter(|s| s.start > since).map(|s| s.task)).collect();
+                if !timed.is_empty() {
+                    let tasks = super::kept::every_task(self);
+                    let family = crate::turns::family(&tasks, &uid);
+                    if timed.iter().any(|t| family.contains(t.as_str())) {
+                        return Err("rules-refused-timed");
+                    }
+                }
+            }
             let done = crate::tasks::set_status(&text, crate::tasks::Status::Completed, &self.zone, &stamp).map_err(|_| "rules-refused-write")?;
-            planned.push((uid, list, path, text, done));
+            planned.push((uid, list, path, text, done, task));
         }
         let mut doings = Vec::new();
-        for (uid, list, path, text, done) in planned {
+        let before = if c.mode == Mode::Preview || planned.is_empty() { Vec::new() } else { super::kept::every_task(self) };
+        for (uid, list, path, text, done, was) in planned {
+            let mut files = vec![FileChange { path: path.clone(), before: Some(text), after: Some(done.clone()) }];
             if c.mode != Mode::Preview {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
+                // Its timer, its turn and its steps, as after any tick.
+                let after = crate::turns::after_done(&before, std::slice::from_ref(&uid), &stamp, self.config.tasks.estimate.unwrap_or(30));
+                FileChange::joined(&mut files, after.files);
+                c.work.timer_stopped |= after.stopped.is_some();
+                c.work.unfinished.extend(after.problems);
             }
             // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
             // A cooking ended as its meal began says so (`cooked`, preset B.17, phase 25).
@@ -1635,8 +1689,8 @@ impl<'a> Engine<'a> {
                 _ if paid => "paid-closed",
                 _ => "closed",
             };
-            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
-            doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
+            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), was: if was.comes_back() { super::kept::ended_was(&was, files[0].before.as_deref().unwrap_or_default(), &files[1..], &self.zone) } else { String::new() }, ..c.base.clone() };
+            doings.push(Doing { act, files, ..Doing::default() });
         }
         Ok(doings)
     }
@@ -2077,6 +2131,8 @@ impl Outcome {
         self.notices.extend(other.notices);
         self.refused.extend(other.refused);
         self.taken_out.extend(other.taken_out);
+        self.timer_stopped |= other.timer_stopped;
+        self.unfinished.extend(other.unfinished);
         for problem in other.problems {
             if !self.problems.contains(&problem) {
                 self.problems.push(problem);

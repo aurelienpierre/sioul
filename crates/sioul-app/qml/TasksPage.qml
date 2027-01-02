@@ -1391,8 +1391,10 @@ Item {
                                                             openSteps: nowMenu.task !== null ? nowMenu.task.open_steps || 0 : 0
                                                             // A routine's turn, read as its card reads it (chores-routines §4.5).
                                                             routine: nowMenu.task !== null && nowMenu.task.routine === true
+                                                            uid: nowMenu.task !== null ? nowMenu.task.uid : ""
                                                             worked: nowMenu.task !== null && nowMenu.task.worked === true
                                                             tight: nowMenu.task !== null ? nowMenu.task.undone || "" : ""
+                                                            limited: nowMenu.task !== null && nowMenu.task.limited === true
                                                             onNotNow: page.sioul.notNow(nowMenu.task.uid)
                                                             // « Après… »: the moment chosen (tasks-availability §6.4).
                                                             canAfter: true
@@ -1683,6 +1685,7 @@ Item {
                                 }
                                 onOpened: uid => page.open(uid)
                                 onNewAsked: page.startRoutine()
+                                onPlanAsked: (uid, title, run) => planRun.now().show(uid, title, run)
                                 onFormAsked: which => {
                                     if (which === "collections")
                                         binsForm.now().show()
@@ -2137,6 +2140,39 @@ Item {
                 window: page.window
                 onPlay: routine => page.window.playRoutine(routine)
             }
+        }
+    }
+
+    // « Prévoir… » of the tab « Routines ».
+    Later {
+        id: planRun
+
+        sourceComponent: Component {
+            PlanRun {
+                sioul: page.sioul
+                theme: page.theme
+            }
+        }
+    }
+
+    // « Autre jour… », beside Undo once an offered routine is added: the day of its first run.
+    Later {
+        id: firstRun
+
+        sourceComponent: Component {
+            FirstRun {
+                sioul: page.sioul
+                theme: page.theme
+            }
+        }
+    }
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onRoutineTaken(uid, title, day, line) {
+            if (page.window)
+                page.window.undoShow = { line: line, words: page.sioul.text("routine-first-other"), icon: "view-calendar-day", show: () => firstRun.now().show(uid, title, day) }
         }
     }
 

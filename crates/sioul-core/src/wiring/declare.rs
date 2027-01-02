@@ -911,7 +911,7 @@ const TASK: TypeDecl = TypeDecl {
             writes: Writes::Task,
             undo: true,
             once: "rules-once-record",
-            refuses: &["rules-refused-read-only", "rules-refused-no-task", "rules-refused-open-steps"],
+            refuses: &["rules-refused-read-only", "rules-refused-no-task", "rules-refused-open-steps", "rules-refused-timed"],
             phase: 1,
             run: Some(super::dispatch::run_mark_done),
             back: Some(super::dispatch::back_closed),

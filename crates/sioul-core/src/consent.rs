@@ -206,10 +206,12 @@ impl Consent {
     /// projects and its account (a client's, `clients::protect`): the
     /// messages of the index by their own address, the drafts going to one,
     /// what a link of Sioul's own ties to an invoice kept (a mail sent with
-    /// it, whoever it went to), and what a rule or a route made of any of
-    /// them. A message the index does not hold is known by its card
-    /// (`allows_mail`). Called after `keep_persons`. Each tool counts them
-    /// among what it left out, never which.
+    /// it, whoever it went to), and what was made of any of them: by a rule or
+    /// a route, or by the person, a task or an event made from it (its `via`
+    /// link), a note (its front matter's `mail`): each holds its words. A
+    /// message the index does not hold is known by its card (`allows_mail`).
+    /// Called after `keep_persons`. Each tool counts them among what it left
+    /// out, never which.
     pub fn keep_addresses(&mut self, addresses: impl IntoIterator<Item = String>, loaded: &Loaded) {
         self.kept_addresses.extend(addresses);
         if self.persons.is_empty() && self.kept_addresses.is_empty() {
@@ -233,7 +235,12 @@ impl Consent {
         }
         kept.extend(loaded.drafts.iter().filter(|d| d.links.iter().any(|l| invoice(l))).map(|d| links::draft_uri(&d.id)));
         self.persons.extend(kept);
-        let made: Vec<String> = self.made.iter().filter(|(_, mail)| self.persons.contains(mail_key(mail).as_ref())).map(|(made, _)| made.clone()).collect();
+        let of_kept = |mail: &str| self.persons.contains(mail_key(mail).as_ref());
+        let from_mail = |links: &[crate::tasks::Link]| links.iter().any(|l| l.rel == "via" && of_kept(&l.uri));
+        let mut made: Vec<String> = self.made.iter().filter(|(_, mail)| of_kept(mail)).map(|(made, _)| made.clone()).collect();
+        made.extend(loaded.tasks.iter().filter(|t| from_mail(&t.links)).map(|t| links::task_uri(&t.uid)));
+        made.extend(loaded.events.iter().filter(|e| from_mail(&e.links)).map(|e| links::event_uri(&e.uid)));
+        made.extend(loaded.vault.iter().flat_map(|v| &v.notes).filter(|n| n.front.get("mail").is_some_and(|mail| mail.iter().any(|m| of_kept(m)))).map(crate::notes::Note::uri));
         self.persons.extend(made);
     }
 

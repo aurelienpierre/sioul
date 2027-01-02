@@ -171,6 +171,10 @@ pub struct BroughtSet {
     /// (`cards::Done::recognised`), at the last refresh that wrote here.
     #[serde(default, skip_serializing_if = "is_zero_count")]
     pub recognised: usize,
+    /// The extension says its people are the person's clients, as its last
+    /// answer did (`reply::ContactSet::clients`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clients: bool,
 }
 
 fn is_zero_count(n: &usize) -> bool {
@@ -626,7 +630,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("sioul-extensions-state-{}", std::process::id()));
         let path = folder.join("extensions.toml");
         let offer = crate::extensions::manifest::parse(crate::extensions::manifest::SAMPLE).unwrap().offers.remove(0);
-        let clients = BroughtSet { id: "clients".into(), name: "Clients".into(), people: 128, book: "cloud/clients".into(), read: 1_795_000_000, problem: None, recognised: 3 };
+        let clients = BroughtSet { id: "clients".into(), name: "Clients".into(), people: 128, book: "cloud/clients".into(), read: 1_795_000_000, problem: None, recognised: 3, clients: true };
         // Counted from the floor compiled in, which each release raises.
         let floor = crate::extensions::LOWEST_SERIAL;
         change(&path, |state| {

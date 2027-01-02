@@ -196,7 +196,7 @@ Item {
     }
 
     function sameThing(a, b) {
-        const named = ref => JSON.stringify([ref.card, ref.kind, ref.datedKind, ref.owner, ref.srcKey, ref.srcKey !== "" ? "" : ref.itemId, ref.srcDate, ref.keys])
+        const named = ref => JSON.stringify([ref.card, ref.card === "thing" ? ref.kind : "", ref.datedKind, ref.owner, ref.srcKey, ref.srcKey !== "" ? "" : ref.itemId, ref.srcDate, ref.keys])
         return !b.making && named(a) === named(b) && (a.srcStart === b.srcStart || !a.srcStart || !b.srcStart)
     }
 

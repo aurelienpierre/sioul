@@ -254,6 +254,12 @@ pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: rows(&lines), data: json!({ "letters": out, "kept_from_agents": closed }) })
 }
 
+/// The stretch of an entry of the Time page, by its key and its words, never by its place: another
+/// one may be of a task kept from agents.
+pub(super) fn stretch_of<'a>(stretches: &'a [sioul_core::timelog::Session], e: &timereport::Entry) -> Option<&'a sioul_core::timelog::Session> {
+    stretches.iter().find(|s| s.key() == e.key && s.task == e.task && s.note == e.note && s.invoice == e.invoice)
+}
+
 // Time and invoices.
 
 pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -310,13 +316,11 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("  {}: {}{address}", title_of(id), said.join(" · ")));
         projects.push(json!({ "project": id, "title": title_of(id), "minutes": all, "billable_minutes": billable, "unbilled_minutes": unbilled }));
     }
-    // Each entry is its stretch's (`timereport::entries` keeps their order): every field of it,
-    // as update_time takes them (the standing rule of 12 December 2026).
-    let stretch_of = |e: &timereport::Entry| entries.iter().position(|x| std::ptr::eq(x, e)).and_then(|at| stretches.get(at));
+    // Each entry with every field of its stretch, as update_time takes them (the standing rule of 12 December 2026).
     let sessions: Vec<Value> = shown
         .iter()
         .map(|e| {
-            let fields = stretch_of(e).map_or(Value::Null, |stretch| Value::Object(super::timenoted::time_record(&loaded, stretch)));
+            let fields = stretch_of(&stretches, e).map_or(Value::Null, |stretch| Value::Object(super::timenoted::time_record(&loaded, stretch)));
             json!({
                 "start": instant(e.start), "day": e.day.to_string(), "minutes": e.minutes, "project": e.project, "title": e.title,
                 "task": if e.task.is_empty() { String::new() } else { links::task_uri(&e.task) }, "note": e.note, "billable": e.billable, "invoice": e.invoice,

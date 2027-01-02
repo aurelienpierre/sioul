@@ -773,12 +773,40 @@ pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> R
         return Ok(());
     }
     let estimate = sioul_core::config::Config::load(&sioul_core::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
-    sioul_core::turns::keep(was, text, &zone, estimate)?;
+    sioul_core::turns::keep(was, text, all, &zone, estimate)?;
     let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
     for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
         vdir::write_item(&path, &reopened)?;
     }
     Ok(())
+}
+
+/// After `uid` was marked done and written: its timer, its turn, its steps (`turns::after_done`):
+/// the steps opened again, for an Undo, and what could not be done, said in the log too.
+pub(crate) fn after_done(s: &Session, before: &[tasks::Task], uid: &str) -> sioul_core::turns::After {
+    let after = sioul_core::turns::after_done(before, &[uid.to_string()], &sioul_core::zone::now(), s.config.tasks.estimate.unwrap_or(30));
+    for problem in &after.problems {
+        eprintln!("sioul: after a task done: {problem}");
+    }
+    after
+}
+
+/// `after_done` for the bigger tasks a step done closed with it (`composed::close_with`), by their
+/// files: a timer on one of them stops too. What could not be done.
+pub(crate) fn after_closing(s: &Session, before: &[tasks::Task], closed: &[sioul_core::agentwrites::FileChange]) -> Vec<String> {
+    before.iter().filter(|t| closed.iter().any(|f| f.path == Path::new(&t.key))).flat_map(|whole| after_done(s, before, &whole.uid).problems).collect()
+}
+
+/// Whether « Pas aujourd'hui » on a routine that skips ends its turn done, minutes worked on it
+/// (`turns::enough_now`); else its timer, or a step's, stops here, the turn to be skipped.
+pub(crate) fn worked_before_skip(all: &[tasks::Task], task: &tasks::Task) -> Result<bool, String> {
+    let now = sioul_core::zone::now().timestamp().as_second();
+    let spent = timelog::spent_now(&timelog::sessions(), all, &sioul_core::zone::current());
+    if sioul_core::turns::enough_now(task, all, &spent, timelog::running().as_ref(), now) {
+        return Ok(true);
+    }
+    timelog::stop_undone_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), all, &task.uid, now)?;
+    Ok(false)
 }
 
 fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
@@ -790,9 +818,10 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
-    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    // Done while its timer runs, or a step's: the time stops there. A turn of a task that comes
+    // back ended: kept in the record, its steps open again (TODO 15f, 15r).
     if status == Status::Completed {
-        next_turn(&desk.loaded.tasks, task, &text)?;
+        after_done(s, &desk.loaded.tasks, &task.uid);
     }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
@@ -806,7 +835,8 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
         if sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
             let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
             if !closing.is_empty() {
-                closing.write()?;
+                let closed = closing.write()?;
+                after_closing(s, &desk.loaded.tasks, &closed);
                 let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
                 println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
                 return write_task(s, task, &text);
@@ -832,13 +862,17 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
 fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
-    if until == "tomorrow" && task.non_negotiable {
+    if until == "tomorrow" && sioul_core::runs::firm(task, sioul_core::zone::now().date()) {
         return Err(s.tr.text("task-not-today-firm", None));
     }
     let uid = task.uid.clone();
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
     // (`turns::not_today`, TODO 15m), as the window does it.
     if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        // Worked on, this turn ends here, done with its minutes, as in the window.
+        if worked_before_skip(&desk.loaded.tasks, task)? {
+            return set_status(s, &uid, Status::Completed);
+        }
         let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let text = tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
         vdir::write_item(Path::new(&task.key), &text)?;
@@ -847,6 +881,7 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         return Ok(());
     }
     let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, &desk.loaded.tasks, sioul_core::zone::now().date()) } else { None };
     let mut today = desk.today;
     for each in all {
         match until {
@@ -856,6 +891,9 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         }
     }
     said_moved(s, today.save(&Today::default_path())?);
+    if let Some(late) = late {
+        println!("{late}");
+    }
     Ok(())
 }
 
@@ -1234,6 +1272,13 @@ fn import(s: &Session, file: &Path, no_sync: bool, dry_run: bool) -> Result<(), 
             println!("{} {}", if old.is_empty() { "+" } else { "~" }, one_line(&task.title));
             if !dry_run {
                 vdir::write_item(&path, &new_text)?;
+                // A task open until now: its timer, or a step's, stops as after any tick. A routine closed so
+                // is set right by the window (`tasks::reopened_if_closed`), its turn kept.
+                if let Some(found) = found.filter(|f| f.status.is_open() && edit.status == Status::Completed) {
+                    let tick = done_on.clone().unwrap_or_else(|| now.clone());
+                    let after = sioul_core::turns::after_done(&existing, std::slice::from_ref(&found.uid), &tick, s.config.tasks.estimate.unwrap_or(30));
+                    after.problems.iter().for_each(|problem| eprintln!("sioul: after a task done: {problem}"));
+                }
                 lists_touched.insert(found.map_or_else(|| format!("{}/{}", target.account, target.id), |f| f.list_id.clone()));
             }
         }
@@ -1756,6 +1801,32 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), dated, "nothing written");
         let _ = std::fs::remove_dir_all(&list.dir);
         let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A task a plan file marks done stops its timer, as any tick: its minutes are kept.
+    #[test]
+    fn a_task_imported_as_done_stops_its_timer() {
+        let _home = crate::mcp::tests::home_lock();
+        crate::mcp::tests::home();
+        sioul_core::config::stand_ins_only();
+        let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Timed plan", None, &["VTODO"]).unwrap();
+        let file = sioul_core::config::state_dir().join("timed-import.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let plan = |status: &str| std::fs::write(&file, format!("list = \"local/{}\"\nprefix = \"timed-\"\n\n[[task]]\nkey = \"sort\"\ntitle = \"Zz sort the papers\"\n{status}", list.id)).unwrap();
+        plan("");
+        import(&s, &file, true, false).unwrap();
+        let running = timelog::Running { task: "timed-sort".into(), start: sioul_core::zone::now().timestamp().as_second() - 20 * 60, ..Default::default() };
+        timelog::keep_running(Some(&running)).unwrap();
+        plan("status = \"completed\"\n");
+        import(&s, &file, true, true).unwrap();
+        assert!(timelog::running().is_some(), "a dry run changes nothing");
+        import(&s, &file, true, false).unwrap();
+        assert!(timelog::running().is_none());
+        let kept: Vec<_> = timelog::sessions().into_iter().filter(|x| x.task == "timed-sort").collect();
+        assert_eq!(kept.iter().map(|x| x.minutes).collect::<Vec<_>>(), [20]);
+        timelog::remove_in(&timelog::folder(), &[kept[0].key()]).unwrap();
+        let _ = std::fs::remove_dir_all(&list.dir);
     }
 
     /// A plan file naming a card that is here says no labels: each value the card has keeps its

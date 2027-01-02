@@ -10866,6 +10866,7 @@ agent-preset-off = An AI agent turned off one of Sioul's own rules: { $sentence 
 agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
 agent-template-called = An AI agent called “{ $title }” for { $day }.
 agent-template-called-already = “{ $title }” is called already, for { $day }: nothing changed.
+agent-run-said = By an AI agent: { $line }
 agent-project-changed = An AI agent changed the project “{ $project }”: { $fields }.
 agent-profile-changed = An AI agent changed { $who }, as you asked.
 agent-profile-yours = your details
@@ -14287,6 +14288,7 @@ rules-problem-newer = Made by a newer Sioul: change it there.
 porch-joined-notice = Filed with the code before it.
 porch-joined-code = A sign-in notice came after this code.
 rules-refused-open-steps = Its task still has open steps, or waits for another: it is left to you.
+rules-refused-timed = The timer of its task was started after this moment: it is still being done, and it is left to you.
 rule-do-task-make-list = , in the list { $value }
 rules-default-task-make-list = Unless you choose: the model's list, else the usual one.
 rules-editor-view = A rule of Sioul's
@@ -14986,6 +14988,26 @@ clients-from-extension = { $count ->
     }
 clients-set-theirs = These people are your clients
 clients-set-not-mine = They are not my clients
+clients-set-mine = They are my clients
+clients-set-away = These people are not your clients.
+clients-set-stay = { $count ->
+    [one] One stays among your clients: you keep something about them, or an invoice names them.
+   *[other] { $count } stay among your clients: you keep something about them, or an invoice names them.
+}
+clients-set-still = { $count ->
+    [one] One is still among your clients here.
+   *[other] { $count } are still among your clients here.
+}
+clients-set-said-gone = { $count ->
+    [0] None of these people leaves your clients.
+    [one] One person is no longer among your clients. Their contact card stays.
+   *[other] { $count } people are no longer among your clients. Their contact cards stay.
+}
+clients-set-said-back = { $count ->
+    [0] These people are your clients.
+    [one] One person is back among your clients.
+   *[other] { $count } people are back among your clients.
+}
 clients-not-a-client = Not a client
 clients-lock-screen = Sioul: about a client
 clients-health = Health
@@ -15079,6 +15101,7 @@ clients-unread = { $n ->
     [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
    *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
 }
+clients-unread-agents = Until then, AI agents see none of your contacts nor their mail: who you keep from them can’t be told.
 clients-unread-which = Damaged: { $which }.
 clients-unread-folder = the one kept in { $folder }
 clients-maybe-unread = Perhaps a client that does not open on this device.
@@ -15124,6 +15147,7 @@ clients-folder-new = A new folder
 clients-day = Day
 clients-hour = Hour
 clients-history = History
+clients-part-gone = This is no longer in the client's file.
 clients-templates = Folders and records…
 clients-start-from = Start from a trade
 clients-fields = Its settings and fields
@@ -15143,6 +15167,19 @@ clients-kind-default = The one “Write the session” opens
 clients-move-up = Move up
 clients-move-down = Move down
 clients-template-back = Bring back
+clients-folder-holds = { $clients ->
+    [one] { $things ->
+        [one] One note or attachment is still in it, in one client's file.
+       *[other] { $things } notes and attachments are still in it, in one client's file.
+    }
+   *[other] { $things } notes and attachments are still in it, in { $clients } clients' files.
+}
+clients-folder-holds-unread = What it still holds can't be read for now.
+clients-folder-unread = { $count ->
+    [one] One note or attachment does not open here: its folder can't be told.
+   *[other] { $count } notes and attachments do not open here: their folders can't be told.
+}
+clients-folder-move-all = Move them all
 clients-type-line = A line
 clients-type-text = A text
 clients-type-number = A number
@@ -15200,6 +15237,14 @@ clients-said-part-health = Marked Health, since your clients' files already hold
 clients-move-to = Move to: { $folder }
 clients-move-out = Take out of its folder
 clients-said-file-moved = Attachment moved.
+clients-said-folder-moved = { $count ->
+    [one] One thing moved: { $folder }.
+   *[other] { $count } things moved: { $folder }.
+}
+clients-folder-stayed = { $count ->
+    [one] One thing stayed where it was: it changed meanwhile, or does not open here.
+   *[other] { $count } things stayed where they were: they changed meanwhile, or do not open here.
+}
 clients-join = Same client as…
 clients-join-who = Which client is { $name } too?
 clients-join-find = Part of their name
@@ -15231,6 +15276,8 @@ clients-kept-over = { $n ->
     [one] An archived client is past the { $years } years you keep a file. Erasing it is up to you.
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.
 }
+clients-file-stays-here = too large to go to your other devices: stays on this one
+clients-over-show = See the archived
 clients-kept-past = past the time you keep
 clients-freed-missing = { $n ->
     [one] This client was joined with one that another device erased. One part of their file was not found: it comes back here if it reaches this device.
@@ -16593,6 +16640,7 @@ task-back = Tasks
 task-new-back = New task
 task-timer-waiting = Waiting · { $time }
 task-timer-waiting-back = In the background until { $time }: press to go back to it now
+task-time-step = Time this step
 task-timer-running = Running · { $time }
 task-timer-paused = Paused · { $time }
 task-timer-running-short = { $time }
@@ -16635,7 +16683,10 @@ done-minutes-measured = { $minutes } min
 done-minutes-about = about { $minutes } min
 done-minutes-note = Note the time…
 done-time-title = Time spent
+done-day-title = Time spent that day
 done-minutes-kept = Time noted: { $minutes } min.
+done-minutes-billed = Nothing was changed: { $minutes } min of this time are on an invoice already, and the total cannot be less.
+done-minutes-changed = This time changed meanwhile, on another device or by hand: nothing more was changed. Say the minutes again.
 task-set-later-after = Put back until after { $title }, { $time }.
 task-set-later-from = Put back until { $time }.
 task-back-after = after { $title }, { $time }
@@ -17270,8 +17321,60 @@ routine-again = Do it again
 routine-again-said = { $title }: one more time today.
 routine-sequences-converted = Now routines: { $titles }.
 time-routine-estimated = { $time } · of which { $estimated } estimated
-routine-tab-do-today = Do today
 routine-tab-taken = “{ $title }” added.
+routine-tab-taken-today = “{ $title }” added, first time today.
+routine-tab-taken-tomorrow = “{ $title }” added, first time tomorrow.
+routine-tab-taken-on = “{ $title }” added, first time on { $day }.
+routine-tab-first-today = first time today
+routine-tab-first-tomorrow = first time tomorrow
+routine-tab-first-on = first time on { $day }
+routine-tab-first-pick = The day of its first time
+routine-first-other = Another day…
+routine-first-title = First time: { $title }
+routine-first-confirm = Choose
+routine-first-refused = This routine was done once already: its card changes its day.
+routine-first-said-today = “{ $title }”: first time today.
+routine-first-said-tomorrow = “{ $title }”: first time tomorrow.
+routine-first-said-on = “{ $title }”: first time on { $day }.
+routine-spread-line = { $count } routines never done fall on the same day.
+routine-spread = Spread out
+routine-spread-never = Do not suggest again
+routine-spread-said = { $count ->
+    [one] One routine moved to another day.
+   *[other] { $count } routines moved to other days.
+    }
+
+# One run of a routine planned (« Prévoir… », runs.rs)
+run-plan = Plan…
+run-plan-title = Plan: { $title }
+run-note = What for?
+run-by-label = All done by
+run-by-none = No limit
+run-by-this-evening = This evening
+run-by-tomorrow-evening = Tomorrow evening
+run-by-a-day = A day
+run-by-pick = The day by whose evening it is done
+run-confirm = Plan
+run-unplan = Take the plan back
+run-planned-said = { $title }: planned.
+run-unplanned-said = { $title }: plan taken back.
+run-evening-today = this evening
+run-evening-tomorrow = tomorrow evening
+run-evening-yesterday = yesterday evening
+run-evening-on = the evening of { $day }
+run-at-tomorrow = tomorrow { $time }
+run-was-by = Wanted for { $when }
+run-by = All done by { $when }
+run-by-begin = All done by { $when }, to begin before { $time }
+run-by-too-late = All done by { $when }: not enough time. Begun now, it ends around { $time } at the earliest.
+run-place-first = This is its first time.
+run-place-open = This is the time already to do.
+run-place-takes = Replaces the one of { $day }. Then: { $next }.
+run-place-takes-only = Replaces the one of { $day }.
+run-place-stays = The usual time of { $day } stays.
+run-aside-late = Set aside until tomorrow. It was to be done by { $when }: it stays to do, late.
+run-refused-closed = Only a routine that is not stopped has a run to plan.
+run-refused-past = That day is past.
 
 # The form « Collectes » (bins.rs; the bins' design §1.6)
 routine-preset-bins-out = Put the bins out

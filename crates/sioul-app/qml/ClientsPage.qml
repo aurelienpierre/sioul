@@ -36,6 +36,10 @@ Item {
     // The client open, by its id, and its page as Rust made it last (`view::Whole`); null until then.
     property string openId: ""
     property var file: null
+    // The part of the client's file to open once the page is read ("note/<id>", `openPart`), and the
+    // attachment to bring in sight, by its id; "" none.
+    property string partAsked: ""
+    property string pointed: ""
     // What this place is called: your own word, else « Clients ».
     readonly property string called: (page.shown.word || "") !== "" ? page.shown.word : page.sioul.text("ui-clients")
     readonly property bool searching: page.tab === "all" && page.query.trim() !== ""
@@ -60,6 +64,7 @@ Item {
     // Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
     readonly property bool fileShown: rowDialog.visible || noteDialog.visible || (page.visible && (page.openId !== "" || (page.searching && page.found !== null) || (page.tab === "count" && countView.answer !== null)))
     function back() {
+        page.partAsked = ""
         page.openId = ""
         page.file = null
     }
@@ -139,6 +144,40 @@ Item {
         detailPlace.keep(() => {
             page.file = got
         })
+        const part = page.partAsked
+        page.partAsked = ""
+        if (part !== "")
+            page.showPart(part)
+    }
+    // A part of the file open: a note's or a record's form, an attachment in sight in its folder, a
+    // kind's records or the description, which the page shows. One no longer there is said.
+    function showPart(part) {
+        const at = part.split("/")
+        const folders = page.file.folders || []
+        const records = page.file.databases || []
+        const holds = (list, id) => (list || []).some(thing => thing.id === id)
+        if (at[0] === "note") {
+            const folder = folders.find(f => holds(f.notes, at[1]))
+            if (folder)
+                return page.openNote(page.openId, at[1], folder.id)
+        } else if (at[0] === "file") {
+            if (folders.some(f => holds(f.files, at[1]))) {
+                page.pointed = at[1]
+                return
+            }
+        } else if (at[0] === "db" && at.length === 3) {
+            if (records.some(kind => (kind.rows || []).some(row => row.id === at[2] && row.kind === at[1])))
+                return page.openRow(page.openId, at[1], at[2], null)
+        } else {
+            return
+        }
+        page.problem = page.sioul.text("clients-part-gone")
+    }
+    // A line of the file brought in sight.
+    function bringInSight(item) {
+        const flick = detail.contentItem
+        const y = item.mapToItem(fileView, 0, 0).y
+        flick.contentY = Math.max(0, Math.min(y - detail.height / 3, flick.contentHeight - flick.height))
     }
 
     function reload() {
@@ -175,9 +214,23 @@ Item {
         }
         if (id !== page.openId)
             page.file = null
+        page.partAsked = ""
+        page.pointed = ""
         page.problem = ""
         page.openId = id
         page.fileAsk.again()
+    }
+
+    // What an address names ("sioul:client/<id>", then "/note/<id>", "/file/<id>" or
+    // "/db/<kind>/<record>"): the client's page, then that part of it, looked for in the file as it
+    // is read now, never in the page last made.
+    function openPart(address) {
+        const at = address.slice("sioul:client/".length).split("/").map(decodeURIComponent)
+        page.open(at[0])
+        if (at.length === 1 || page.openId !== at[0])
+            return
+        page.fileAsk.againSaid()
+        page.partAsked = at.slice(1).join("/")
     }
 
     // An act, its answer handed to `then` (an object with its `id`, its `problem`…); its problem said.
@@ -256,7 +309,13 @@ Item {
         joinAsk.ask(page.sioul.textArgs("clients-join-title", JSON.stringify({ name: name, other: other.name })), page.sioul.text("clients-join-says"), page.sioul.text("clients-join-do"))
     }
 
-    onVisibleChanged: if (page.visible) page.reload()
+    onVisibleChanged: {
+        if (page.visible)
+            page.reload()
+        // Another page chosen before the file was read: its part never opens over that one.
+        else
+            page.partAsked = ""
+    }
     Component.onCompleted: page.reload()
 
     Connections {
@@ -569,6 +628,43 @@ Item {
                 color: page.theme.warm
             }
 
+            // Once a year, at the head: how many files are past the time set in ⚙. Nothing goes by itself.
+            ColumnLayout {
+                objectName: "clientsOverWord"
+                visible: page.shown.over_word === true
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    objectName: "clientsOverSaid"
+                    Layout.fillWidth: true
+                    text: page.shown.over || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: page.theme.gap
+
+                    Button {
+                        objectName: "clientsOverShow"
+                        text: page.sioul.text("clients-over-show")
+                        onClicked: {
+                            page.query = ""
+                            page.tab = "all"
+                            page.archivedShown = true
+                            page.act("over-seen", {})
+                        }
+                    }
+                    Button {
+                        objectName: "clientsOverSeen"
+                        flat: true
+                        text: page.sioul.text("ui-ok")
+                        onClicked: page.act("over-seen", {})
+                    }
+                }
+            }
+
             ScrollView {
                 id: scroll
 
@@ -661,7 +757,7 @@ Item {
                         // The keeping time set in ⚙, once over for some of them: said, never acted on.
                         Label {
                             objectName: "clientsOver"
-                            visible: text !== ""
+                            visible: text !== "" && page.shown.over_word !== true
                             Layout.fillWidth: true
                             Layout.topMargin: 8
                             text: page.shown.over || ""

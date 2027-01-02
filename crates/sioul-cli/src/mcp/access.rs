@@ -57,6 +57,7 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // For clients' sake (docs/clients.md): a client follows what its cards and projects are
     // kept from; what the person set; invoices that reveal care.
     let for_clients = sioul_core::clients::protect::kept_for_agents(&s.config, loaded, &consent);
+    WHO_UNKNOWN.with(|unknown| unknown.set(for_clients.unknown));
     consent.keep_persons(for_clients.things);
     // Their mail, from or to any of their addresses, and what was made of it.
     consent.keep_addresses(for_clients.mail, loaded);
@@ -191,14 +192,20 @@ pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
 pub fn left_out(count: usize) -> Option<String> {
     (count > 0).then(|| {
         let things = if count == 1 { "1 more thing belongs".to_string() } else { format!("{count} more things belong") };
-        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, to someone of the household or a client kept from agents, or are health or a type of thing kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
+        let doubt = if WHO_UNKNOWN.with(std::cell::Cell::get) { format!(" {CLIENTS_UNKNOWN}") } else { String::new() };
+        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, to someone of the household or a client kept from agents, or are health or a type of thing kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.{doubt})")
     })
 }
 
+/// What a refusal and a count add while a client's file does not open here: every card, and the
+/// mail with it, is kept, which nothing in Settings opens (`protect::Kept::unknown`).
+const CLIENTS_UNKNOWN: &str = "On this computer a client's file, or all of them, does not open now: who is kept from agents can't be told, so every contact and their mail are kept until it opens. Nothing in Settings changes that; the Clients page says it to the person.";
+
 /// A thing the agent asked for by its address, kept from agents.
 pub fn kept(what: &str) -> String {
+    let doubt = if WHO_UNKNOWN.with(std::cell::Cell::get) { format!(" {CLIENTS_UNKNOWN}") } else { String::new() };
     format!(
-        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, to someone of the household the person has not opened to agents, or to a client kept from them, or it is health or a type of thing kept from agents. Sioul neither reads nor writes it for an agent. The person opens each of these in Settings ▸ AI agents."
+        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, to someone of the household the person has not opened to agents, or to a client kept from them, or it is health or a type of thing kept from agents. Sioul neither reads nor writes it for an agent. The person opens each of these in Settings ▸ AI agents.{doubt}"
     )
 }
 
@@ -216,6 +223,8 @@ pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from a
 pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Calls”; until set, the calls follow the texts' row). A missed call the person is to return comes as a task.";
 
 thread_local! {
+    /// Whether the consent read last for this call could tell which clients are kept (`of`).
+    static WHO_UNKNOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The project the call answered now was refused for (`closed_project`).
     static REFUSED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
@@ -338,8 +347,10 @@ pub fn kept_around(index: &sioul_core::ties::TieIndex, consent: &Consent, world:
 /// title, notes, a place, ties), to be left out wherever they are listed.
 pub fn redact(loaded: &mut Loaded, consent: &Consent) {
     for task in loaded.tasks.iter_mut().filter(|t| !consent.allows(&links::task_uri(&t.uid))) {
-        *task = Task { title: KEPT.into(), notes: String::new(), location: String::new(), categories: Vec::new(), links: Vec::new(), contacts: Vec::new(), ..task.clone() };
+        *task = Task { title: KEPT.into(), notes: String::new(), location: String::new(), categories: Vec::new(), links: Vec::new(), contacts: Vec::new(), run: task.run.clone().map(|run| sioul_core::runs::Run { note: String::new(), ..run }), ..task.clone() };
     }
+    // What a run kept from them is for, gone from its own name and its steps'.
+    sioul_core::runs::mark_notes(&mut loaded.tasks);
     for project in loaded.projects.iter_mut().filter(|c| !consent.is_open(&c.id)) {
         project.title = KEPT.into();
         project.client = None;

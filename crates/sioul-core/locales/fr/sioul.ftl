@@ -10926,6 +10926,7 @@ agent-preset-off = Un agent d’IA a éteint une règle de Sioul : { $sentence
 agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
 agent-template-called = Un agent d’IA a appelé « { $title } » pour { $day }.
 agent-template-called-already = « { $title } » est déjà appelée, pour le { $day } : rien n’a changé.
+agent-run-said = Par un agent d’IA : { $line }
 agent-project-changed = Un agent d’IA a changé le projet « { $project } » : { $fields }.
 agent-profile-changed = Un agent d’IA a changé { $who }, comme vous l’avez demandé.
 agent-profile-yours = vos coordonnées
@@ -14780,6 +14781,7 @@ rules-problem-newer = Faite par un Sioul plus récent : changez-la là-bas.
 porch-joined-notice = Rangée avec le code d’avant.
 porch-joined-code = Une alerte de connexion est venue après ce code.
 rules-refused-open-steps = Sa tâche a encore des étapes ouvertes, ou en attend une autre : elle vous est laissée.
+rules-refused-timed = Le minuteur de sa tâche a été lancé après ce moment : elle est encore en cours, elle vous est laissée.
 rule-do-task-make-list = , dans la liste { $value }
 rules-default-task-make-list = Sauf choix de votre part : la liste du modèle, sinon l’habituelle.
 rules-editor-view = Une règle de Sioul
@@ -15475,6 +15477,26 @@ clients-from-extension = { $count ->
     }
 clients-set-theirs = Ces personnes sont vos clients
 clients-set-not-mine = Ce ne sont pas mes clients
+clients-set-mine = Ce sont mes clients
+clients-set-away = Ces personnes ne sont pas vos clients.
+clients-set-stay = { $count ->
+    [one] Une reste parmi vos clients : vous gardez quelque chose à son sujet, ou une facture porte son nom.
+   *[other] { $count } restent parmi vos clients : vous gardez quelque chose à leur sujet, ou une facture porte leur nom.
+}
+clients-set-still = { $count ->
+    [one] Une est encore parmi vos clients ici.
+   *[other] { $count } sont encore parmi vos clients ici.
+}
+clients-set-said-gone = { $count ->
+    [0] Aucune de ces personnes ne quitte vos clients.
+    [one] Une personne n’est plus parmi vos clients. Sa fiche de contact reste.
+   *[other] { $count } personnes ne sont plus parmi vos clients. Leurs fiches de contact restent.
+}
+clients-set-said-back = { $count ->
+    [0] Ces personnes sont vos clients.
+    [one] Une personne est de nouveau parmi vos clients.
+   *[other] { $count } personnes sont de nouveau parmi vos clients.
+}
 clients-not-a-client = Pas un client
 clients-lock-screen = Sioul : à propos d’un client
 clients-health = Santé
@@ -15568,6 +15590,7 @@ clients-unread = { $n ->
     [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
    *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
 }
+clients-unread-agents = D’ici là, les agents d’IA ne voient aucun de vos contacts ni leurs courriels : impossible de savoir qui vous leur cachez.
 clients-unread-which = Abîmé : { $which }.
 clients-unread-folder = celui gardé dans { $folder }
 clients-maybe-unread = Peut-être un client dont la fiche ne s’ouvre pas sur cet appareil.
@@ -15613,6 +15636,7 @@ clients-folder-new = Un nouveau dossier
 clients-day = Jour
 clients-hour = Heure
 clients-history = Historique
+clients-part-gone = Ce n’est plus dans le dossier du client.
 clients-templates = Dossiers et fiches…
 clients-start-from = Partir d’un métier
 clients-fields = Ses réglages et ses champs
@@ -15632,6 +15656,19 @@ clients-kind-default = Celle qu’ouvre « Écrire la séance »
 clients-move-up = Monter
 clients-move-down = Descendre
 clients-template-back = Remettre
+clients-folder-holds = { $clients ->
+    [one] { $things ->
+        [one] Une note ou une pièce jointe s’y trouve encore, dans le dossier d’un client.
+       *[other] { $things } notes et pièces jointes s’y trouvent encore, dans le dossier d’un client.
+    }
+   *[other] { $things } notes et pièces jointes s’y trouvent encore, dans les dossiers de { $clients } clients.
+}
+clients-folder-holds-unread = Ce qu’il contient encore ne se lit pas pour l’instant.
+clients-folder-unread = { $count ->
+    [one] Une note ou une pièce jointe ne s’ouvre pas ici : on ne peut pas dire dans quel dossier elle est.
+   *[other] { $count } notes et pièces jointes ne s’ouvrent pas ici : on ne peut pas dire dans quels dossiers elles sont.
+}
+clients-folder-move-all = Tout déplacer
 clients-type-line = Une ligne
 clients-type-text = Un texte
 clients-type-number = Un nombre
@@ -15689,6 +15726,14 @@ clients-said-part-health = Marqué Santé, car les dossiers de vos clients y con
 clients-move-to = Déplacer vers : { $folder }
 clients-move-out = Sortir de son dossier
 clients-said-file-moved = Pièce jointe déplacée.
+clients-said-folder-moved = { $count ->
+    [one] Une chose déplacée : { $folder }.
+   *[other] { $count } choses déplacées : { $folder }.
+}
+clients-folder-stayed = { $count ->
+    [one] Une chose est restée où elle était : elle a changé entre-temps, ou ne s’ouvre pas ici.
+   *[other] { $count } choses sont restées où elles étaient : elles ont changé entre-temps, ou ne s’ouvrent pas ici.
+}
 clients-join = Même client que…
 clients-join-who = Quel client est aussi { $name } ?
 clients-join-find = Partie du nom
@@ -15720,6 +15765,8 @@ clients-kept-over = { $n ->
     [one] Un client archivé a dépassé les { $years } ans pendant lesquels vous gardez un dossier. L’effacer dépend de vous.
    *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.
 }
+clients-file-stays-here = trop grand pour vos autres appareils : reste sur celui-ci
+clients-over-show = Voir les archivés
 clients-kept-past = au-delà du temps où vous gardez
 clients-freed-missing = { $n ->
     [one] Ce client était réuni avec un autre, effacé sur un autre appareil. Un élément de son dossier n’a pas été retrouvé : il reviendra ici s’il parvient à cet appareil.
@@ -17089,6 +17136,7 @@ task-back = Tâches
 task-new-back = Nouvelle tâche
 task-timer-waiting = En attente · { $time }
 task-timer-waiting-back = En fond jusqu’à { $time } : appuyer pour y retourner maintenant
+task-time-step = Chronométrer cette étape
 task-timer-running = En cours · { $time }
 task-timer-paused = En pause · { $time }
 task-timer-running-short = { $time }
@@ -17131,7 +17179,10 @@ done-minutes-measured = { $minutes } min
 done-minutes-about = environ { $minutes } min
 done-minutes-note = Noter le temps…
 done-time-title = Temps passé
+done-day-title = Temps passé ce jour-là
 done-minutes-kept = Temps noté : { $minutes } min.
+done-minutes-billed = Rien n’a été changé : { $minutes } min de ce temps sont déjà sur une facture, et le total ne peut pas être inférieur.
+done-minutes-changed = Ce temps a changé entre-temps, sur un autre appareil ou à la main : rien de plus n’a été changé. Indiquez de nouveau les minutes.
 task-set-later-after = Remise après { $title }, { $time }.
 task-set-later-from = Remise à plus tard, à partir de { $time }.
 task-back-after = après { $title }, { $time }
@@ -17766,8 +17817,60 @@ routine-again = Refaire
 routine-again-said = { $title } : une fois de plus aujourd’hui.
 routine-sequences-converted = Désormais des routines : { $titles }.
 time-routine-estimated = { $time } · dont { $estimated } estimées
-routine-tab-do-today = Faire aujourd’hui
 routine-tab-taken = « { $title } » ajoutée.
+routine-tab-taken-today = « { $title } » ajoutée, première fois aujourd’hui.
+routine-tab-taken-tomorrow = « { $title } » ajoutée, première fois demain.
+routine-tab-taken-on = « { $title } » ajoutée, première fois le { $day }.
+routine-tab-first-today = première fois aujourd’hui
+routine-tab-first-tomorrow = première fois demain
+routine-tab-first-on = première fois le { $day }
+routine-tab-first-pick = Le jour de sa première fois
+routine-first-other = Autre jour…
+routine-first-title = Première fois : { $title }
+routine-first-confirm = Choisir
+routine-first-refused = Cette routine a déjà été faite une fois : sa carte change son jour.
+routine-first-said-today = « { $title } » : première fois aujourd’hui.
+routine-first-said-tomorrow = « { $title } » : première fois demain.
+routine-first-said-on = « { $title } » : première fois le { $day }.
+routine-spread-line = { $count } routines jamais faites tombent le même jour.
+routine-spread = Étaler
+routine-spread-never = Ne plus proposer
+routine-spread-said = { $count ->
+    [one] Une routine déplacée à un autre jour.
+   *[other] { $count } routines déplacées à d’autres jours.
+    }
+
+# Une fois d’une routine, prévue (« Prévoir… », runs.rs)
+run-plan = Prévoir…
+run-plan-title = Prévoir : { $title }
+run-note = Pour quoi ?
+run-by-label = Tout fini pour
+run-by-none = Sans limite
+run-by-this-evening = Ce soir
+run-by-tomorrow-evening = Demain soir
+run-by-a-day = Un jour
+run-by-pick = Le jour dont le soir est la limite
+run-confirm = Prévoir
+run-unplan = Ne plus prévoir
+run-planned-said = { $title } : prévue.
+run-unplanned-said = { $title } : n’est plus prévue.
+run-evening-today = ce soir
+run-evening-tomorrow = demain soir
+run-evening-yesterday = hier soir
+run-evening-on = { $day } au soir
+run-at-tomorrow = demain { $time }
+run-was-by = Voulu pour { $when }
+run-by = Tout fini pour { $when }
+run-by-begin = Tout fini pour { $when }, à commencer avant { $time }
+run-by-too-late = Tout fini pour { $when } : il manque du temps. Commencé maintenant, fini vers { $time } au plus tôt.
+run-place-first = C’est sa première fois.
+run-place-open = C’est la fois déjà à faire.
+run-place-takes = Remplace celle du { $day }. Ensuite : { $next }.
+run-place-takes-only = Remplace celle du { $day }.
+run-place-stays = La fois habituelle du { $day } reste.
+run-aside-late = Mise de côté jusqu’à demain. Voulue pour { $when } : elle reste à faire, en retard.
+run-refused-closed = Seule une routine qui n’est pas arrêtée se prévoit.
+run-refused-past = Ce jour est passé.
 
 # The form « Collectes » (bins.rs; the bins' design §1.6)
 routine-preset-bins-out = Sortir les bacs

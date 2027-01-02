@@ -73,20 +73,19 @@ pub fn usual_of(task: &Task, default: u32, today: Date) -> u32 {
     Some(task.estimate_for(today)).filter(|m| *m > 0).unwrap_or(default).max(1)
 }
 
-/// The minutes worked on `task`'s open turn (sessions on the task since its
-/// last turn ended), on days after `after` in `zone` when given: what comes
+/// The minutes worked on `task`'s open turn (its sessions and its steps', found
+/// in `tasks`, since its turn opened: `turns::sessions_of`), on days after `after` in `zone` when given: what comes
 /// off what waits (`of`'s `worked`).
-pub fn worked_on(task: &Task, sessions: &[crate::timelog::Session], after: Option<Date>, zone: &jiff::tz::TimeZone) -> u32 {
-    let opened = task.turn.map_or(i64::MIN, |t| t.at);
+pub fn worked_on(task: &Task, tasks: &[Task], sessions: &[crate::timelog::Session], after: Option<Date>, zone: &jiff::tz::TimeZone) -> u32 {
     let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
-    sessions.iter().filter(|s| s.task == task.uid && s.start >= opened && after.is_none_or(|a| day(s.start).is_some_and(|d| d > a))).map(|s| s.minutes).sum()
+    crate::turns::sessions_of(task, tasks, sessions, zone).into_iter().filter(|s| after.is_none_or(|a| day(s.start).is_some_and(|d| d > a))).map(|s| s.minutes).sum()
 }
 
 /// What waits of `task`'s open turn on `today`, as every reader counts it:
 /// `usual_of` with the settings' `default` estimate, `worked_on` the
 /// `sessions` (R22-13).
-pub fn now_of(task: &Task, default: u32, sessions: &[crate::timelog::Session], today: Date, zone: &jiff::tz::TimeZone) -> Option<Amount> {
-    of(task, usual_of(task, default, today), &|after| worked_on(task, sessions, after, zone), today)
+pub fn now_of(task: &Task, tasks: &[Task], default: u32, sessions: &[crate::timelog::Session], today: Date, zone: &jiff::tz::TimeZone) -> Option<Amount> {
+    of(task, usual_of(task, default, today), &|after| worked_on(task, tasks, sessions, after, zone), today)
 }
 
 /// What waits of `task`'s open turn on `today`: `usual` its usual length in
@@ -198,9 +197,9 @@ mod tests {
             Session { task: "dishes".into(), start: at("2026-12-24", 20), minutes: 5, ..Session::default() },
             Session { task: "other".into(), start: at("2026-12-24", 20), minutes: 50, ..Session::default() },
         ];
-        assert_eq!(worked_on(&dishes(), &sessions, None, &zone), 13);
-        assert_eq!(worked_on(&dishes(), &sessions, Some(day("2026-12-23")), &zone), 5, "after the day of the person's word only");
-        let counted = now_of(&none, 15, &sessions, day("2026-12-23"), &zone).unwrap();
+        assert_eq!(worked_on(&dishes(), &[], &sessions, None, &zone), 13);
+        assert_eq!(worked_on(&dishes(), &[], &sessions, Some(day("2026-12-23")), &zone), 5, "after the day of the person's word only");
+        let counted = now_of(&none, &[], 15, &sessions, day("2026-12-23"), &zone).unwrap();
         assert_eq!(counted.minutes, 3 * 15 - 13, "three periods of the settings' 15 minutes, 13 worked");
     }
 }

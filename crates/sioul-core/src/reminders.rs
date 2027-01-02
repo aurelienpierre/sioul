@@ -1058,14 +1058,14 @@ pub fn wait_reminders(config: &Config, tr: &Translator, now: &Zoned, tasks: &[Ta
             && waits.iter().all(|(first, _)| first.created <= end)
         {
             let mut args = crate::i18n::args();
-            args.set("before", last.title.clone());
+            args.set("before", last.named());
             out.push(Reminder {
                 // The key as before 15dw: what was told is never told again.
                 key: format!("wait:{}:{}", task.uid, end),
                 kind: Kind::Wait,
                 at: end,
                 until: end + 7 * 86_400,
-                title: task.title.clone(),
+                title: task.named(),
                 body: tr.text("reminder-wait", Some(&args)),
                 target: crate::links::task_uri(&task.uid),
                 work: !personal(task),
@@ -1145,7 +1145,7 @@ pub fn unticked(task: &Task, steps: &[&Task], names: &Names) -> Option<Vec<Strin
     let yours = |group: &str| if task.not_yours { names.is_mine(group) } else { !names.is_other(group) };
     let mut open: Vec<String> = items.into_iter().filter(|i| i.mark == crate::checklist::Mark::Open && yours(&i.group)).map(|i| i.text).collect();
     if !task.not_yours {
-        open.extend(steps.iter().filter(|s| s.status.is_open() && !s.not_yours).map(|s| s.title.clone()));
+        open.extend(steps.iter().filter(|s| s.status.is_open() && !s.not_yours).map(|s| s.named()));
     }
     if listed { (!open.is_empty()).then_some(open) } else { (!task.not_yours).then_some(open) }
 }
@@ -1224,7 +1224,7 @@ pub fn dependant_reminders(tr: &Translator, now: &Zoned, tasks: &[Task], nights:
                 kind: Kind::Dependant,
                 at: *from,
                 until,
-                title: task.title.clone(),
+                title: task.named(),
                 body,
                 target: crate::links::task_uri(&task.uid),
                 work: false,
@@ -1325,7 +1325,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
     let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
         // A date asked, a few working days before.
+        // (None while planning moved it: the evening is the limit then, and a limit never rings.)
         if settings.asked_days > 0
+            && !crate::runs::date_moved(task)
             && let Some((day, end)) = asked_date(&task.due, &zone)
             && let Some(due) = working_days_before(&hours, &days_off, day, settings.asked_days, &zone)
             && task.created <= due.timestamp().as_second()
@@ -1348,7 +1350,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 at: due.timestamp().as_second(),
                 until: end,
                 title: tr.text("reminder-asked", Some(&args)),
-                body: task.title.clone(),
+                body: task.named(),
                 target: format!("sioul:task/{}", task.uid),
                 work: !personal(task),
                 starts: None,
@@ -1373,7 +1375,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             (Some(day), None) => tr.day(day),
             _ => String::new(),
         };
-        if let (Some(anchor), Some(until)) = (anchor, until) {
+        if let (Some(anchor), Some(until)) = (anchor, until)
+            && !crate::runs::date_moved(task)
+        {
             for own in &task.also_remind {
                 let Some(due) = own.moment(anchor, None, &zone).filter(|due| *due < until) else { continue };
                 out.push(Reminder {
@@ -1381,7 +1385,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                     kind: Kind::Own,
                     at: due,
                     until,
-                    title: task.title.clone(),
+                    title: task.named(),
                     body: date.clone(),
                     target: format!("sioul:task/{}", task.uid),
                     work: !personal(task),
@@ -1391,13 +1395,13 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 });
             }
         }
-        for alarm in &task.alarms {
+        for alarm in task.alarms.iter().filter(|_| !crate::runs::date_moved(task)) {
             out.push(Reminder {
                 key: format!("alarm:{}:{}:{alarm}", task.uid, task.due),
                 kind: Kind::Alarm,
                 at: *alarm,
                 until: until.unwrap_or(*alarm).max(*alarm) + 15 * 60,
-                title: task.title.clone(),
+                title: task.named(),
                 body: date.clone(),
                 target: format!("sioul:task/{}", task.uid),
                 work: !personal(task),

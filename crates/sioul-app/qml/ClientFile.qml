@@ -522,7 +522,9 @@ ColumnLayout {
             id: folder
 
             required property var modelData
+            readonly property bool pointed: view.page.pointed !== "" && folder.modelData.files.some(f => f.id === view.page.pointed)
 
+            onPointedChanged: if (folder.pointed) folder.open = true
             objectName: "clientFolder"
             Layout.fillWidth: true
             theme: view.theme
@@ -556,6 +558,21 @@ ColumnLayout {
                         spacing: 0
 
                         ThingLine {
+                            id: attachedLine
+
+                            // Asked by its address: in sight, with the keyboard on it.
+                            readonly property bool pointed: view.page.pointed === attached.modelData.id
+
+                            function point() {
+                                if (!attachedLine.pointed)
+                                    return
+                                view.page.pointed = ""
+                                view.page.bringInSight(attachedLine)
+                                attachedLine.forceActiveFocus(Qt.TabFocusReason)
+                            }
+                            onPointedChanged: Qt.callLater(attachedLine.point)
+                            Component.onCompleted: Qt.callLater(attachedLine.point)
+
                             objectName: "clientAttachment"
                             title: attached.modelData.name
                             says: view.said(attached.modelData.line, attached.modelData.health)

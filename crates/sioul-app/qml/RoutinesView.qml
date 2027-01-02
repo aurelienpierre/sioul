@@ -3,12 +3,15 @@
 
 // The tab « Routines » of Tasks (chores-routines §5.1, step R5): today's open
 // turns, each ticked done for today in one press; those at rest, each saying
-// when it comes back, called for today by its arrows; those stopped, folded;
+// when it comes back; those stopped, folded;
 // and the routines Sioul offers, each taken by « Ajouter »; ▶ on a row that
 // has steps or a checklist plays them one at a time (« Pas à pas »). Made with
 // the Tasks views on the plan's thread (`TasksShown.routines`), narrowed by
 // the head as « Liste » is, never a file on the window's thread; every act is
 // written off it, said with Undo. No count of days, no colour of alert.
+// « Prévoir… » plans one run (PlanRun.qml): the one button of a row at rest beside ▶
+// (left empty, it is done today), and the grey line under the name of today's. An
+// offer has « Ajouter » alone, and says the day of its first run.
 
 pragma ComponentBehavior: Bound
 
@@ -36,6 +39,8 @@ ColumnLayout {
     signal newAsked()
     // « Ajouter » on a routine taken through a form (the bins: « Collectes »), by the form's name.
     signal formAsked(string form)
+    // « Prévoir… »: one run of a routine (PlanRun.qml); `run`, the one planned already, or null.
+    signal planAsked(string uid, string title, var run)
     // The routines taken here meanwhile, until the list says so: « ajoutée ». The tab made again
     // forgets them: a routine taken leaves the offer by itself, one taken back by Undo (or whose
     // take failed) is offered again (review 23 R23-12).
@@ -74,10 +79,62 @@ ColumnLayout {
         onClicked: view.played(play)
     }
 
-    function take(id) {
+    // « Prévoir… » on a row.
+    component PlanButton: Button {
+        property string uid: ""
+        property string named: ""
+        property var run: null
+
+        objectName: "routinePlan"
+        flat: true
+        implicitHeight: view.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
+        text: view.sioul.text("run-plan")
+        Accessible.name: view.sioul.textWith("run-plan-title", "title", named)
+        onClicked: view.planAsked(uid, named, run)
+    }
+
+    // What is said of a routine of today, under its name: pressed, it plans this run. Whole at every
+    // width: when to begin is at its end.
+    component PlanLine: ItemDelegate {
+        id: planLine
+
+        property string uid: ""
+        property string named: ""
+        property var run: null
+        property string said: ""
+
+        objectName: "routineSaid"
+        focusPolicy: Qt.StrongFocus
+        leftPadding: 48
+        topPadding: 2
+        bottomPadding: 6
+        implicitHeight: Math.max(view.theme.touch ? 48 : 0, lineText.implicitHeight + topPadding + bottomPadding)
+        Accessible.name: said + ". " + view.sioul.textWith("run-plan-title", "title", named)
+        ToolTip.visible: hovered
+        ToolTip.text: view.sioul.text("run-plan")
+        onClicked: view.planAsked(uid, named, run)
+        Keys.onReturnPressed: planLine.clicked()
+        Keys.onEnterPressed: planLine.clicked()
+        contentItem: Label {
+            id: lineText
+
+            // It ends with the word it acts by, in the links' colour (rich on purpose: every word escaped).
+            text: view.theme.escaped(planLine.said) + (planLine.said === "" ? "" : " · ") + "<font color=\"" + view.theme.accent + "\">" + view.theme.escaped(view.sioul.text("run-plan")) + "</font>"
+            textFormat: Text.StyledText
+            verticalAlignment: Text.AlignVCenter
+            color: view.theme.muted
+            wrapMode: Text.Wrap
+        }
+    }
+
+    function markAdded(id) {
         const added = Object.assign({}, view.added)
         added[id] = true
         view.added = added
+    }
+
+    function take(id) {
+        view.markAdded(id)
         view.sioul.takeRoutine(id)
     }
 
@@ -106,41 +163,88 @@ ColumnLayout {
         }
     }
 
+    // Routines never done that fall together: spread when asked, never by themselves.
+    Flow {
+        id: spreadLine
+
+        objectName: "routinesSpread"
+        // « Ne plus proposer », kept with how this device's pages were left.
+        property bool away: typeof view.sioul.viewFlag === "function" && view.sioul.viewFlag("routines-spread-away")
+
+        visible: (view.model.spread || "") !== "" && !away
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            width: Math.min(implicitWidth, spreadLine.width)
+            height: Math.max(implicitHeight, view.theme.touch ? 48 : 32)
+            verticalAlignment: Text.AlignVCenter
+            text: view.model.spread || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: view.theme.text
+        }
+        Row {
+            spacing: 6
+
+            Button {
+                objectName: "routinesSpreadDo"
+                implicitHeight: view.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
+                text: view.sioul.text("routine-spread")
+                onClicked: view.sioul.spreadRoutines()
+            }
+            Button {
+                objectName: "routinesSpreadNever"
+                flat: true
+                implicitHeight: view.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
+                text: view.sioul.text("routine-spread-never")
+                onClicked: {
+                    view.sioul.setViewFlag("routines-spread-away", true)
+                    spreadLine.away = true
+                }
+            }
+        }
+    }
+
     Repeater {
         model: view.today
 
-        RowLayout {
+        ColumnLayout {
             id: todayRow
 
             required property var modelData
             objectName: "routineToday_" + modelData.uid
             Layout.fillWidth: true
+            spacing: 0
 
-            CheckBox {
-                objectName: "routineDone"
-                checked: false
-                Accessible.name: todayRow.modelData.title
-                onClicked: view.sioul.setTaskStatus(todayRow.modelData.uid, "completed")
-            }
-            ItemDelegate {
+            RowLayout {
                 Layout.fillWidth: true
-                text: view.theme.plain(todayRow.modelData.title)
-                onClicked: view.opened(todayRow.modelData.uid)
+
+                CheckBox {
+                    objectName: "routineDone"
+                    checked: false
+                    Accessible.name: todayRow.modelData.title
+                    onClicked: view.sioul.setTaskStatus(todayRow.modelData.uid, "completed")
+                }
+                ItemDelegate {
+                    id: todayName
+
+                    Layout.fillWidth: true
+                    text: view.theme.plain(todayRow.modelData.title)
+                    onClicked: view.opened(todayRow.modelData.uid)
+                }
+                PlayButton {
+                    play: todayRow.modelData.play || null
+                }
             }
-            PlayButton {
-                play: todayRow.modelData.play || null
-            }
-            Label {
-                text: todayRow.modelData.length
-                color: view.theme.text
-            }
-            Label {
-                visible: !view.theme.compact
-                text: todayRow.modelData.word
-                textFormat: Text.PlainText
-                color: view.theme.muted
-                elide: Text.ElideRight
-                Layout.maximumWidth: 180
+            PlanLine {
+                Layout.fillWidth: true
+                // Under the name.
+                leftPadding: todayName.x + todayName.leftPadding
+                uid: todayRow.modelData.uid
+                named: todayRow.modelData.title
+                run: todayRow.modelData.run || null
+                said: [todayRow.modelData.length, todayRow.modelData.word].filter(t => t).join(" · ")
             }
         }
     }
@@ -155,37 +259,59 @@ ColumnLayout {
     Repeater {
         model: view.resting
 
-        RowLayout {
+        ColumnLayout {
             id: restRow
 
             required property var modelData
             objectName: "routineResting_" + modelData.uid
             Layout.fillWidth: true
+            spacing: 0
 
-            ItemDelegate {
+            RowLayout {
                 Layout.fillWidth: true
-                text: view.theme.plain(restRow.modelData.title)
-                onClicked: view.opened(restRow.modelData.uid)
+
+                ItemDelegate {
+                    Layout.fillWidth: true
+                    text: view.theme.plain(restRow.modelData.title)
+                    onClicked: view.opened(restRow.modelData.uid)
+                }
+                PlayButton {
+                    play: restRow.modelData.play || null
+                }
+                Label {
+                    visible: !view.theme.compact
+                    text: restRow.modelData.word
+                    textFormat: Text.PlainText
+                    color: view.theme.muted
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 240
+                }
+                PlanButton {
+                    visible: !view.theme.compact
+                    uid: restRow.modelData.uid
+                    named: restRow.modelData.title
+                    run: restRow.modelData.run || null
+                }
             }
-            PlayButton {
-                play: restRow.modelData.play || null
-            }
-            Label {
-                text: restRow.modelData.word
-                textFormat: Text.PlainText
-                color: view.theme.muted
-                elide: Text.ElideRight
-                Layout.maximumWidth: view.theme.compact ? 140 : 240
-            }
-            // « Faire aujourd'hui »: its turn opened for today.
-            Button {
-                objectName: "routineToday"
-                icon.name: "view-refresh"
-                display: AbstractButton.IconOnly
-                Accessible.name: view.sioul.text("routine-tab-do-today")
-                ToolTip.visible: hovered
-                ToolTip.text: view.sioul.text("routine-tab-do-today")
-                onClicked: view.sioul.setTaskTurn(restRow.modelData.uid, "call", "")
+            // A phone's width: its word on a line of their own, with « Prévoir… ».
+            RowLayout {
+                visible: view.theme.compact
+                Layout.fillWidth: true
+
+                Label {
+                    objectName: "routineSaid"
+                    Layout.fillWidth: true
+                    leftPadding: 12
+                    text: restRow.modelData.word
+                    textFormat: Text.PlainText
+                    color: view.theme.muted
+                    wrapMode: Text.Wrap
+                }
+                PlanButton {
+                    uid: restRow.modelData.uid
+                    named: restRow.modelData.title
+                    run: restRow.modelData.run || null
+                }
             }
         }
     }
@@ -294,7 +420,8 @@ ColumnLayout {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: offeredRow.modelData.said
+                    objectName: "routineOfferSaid"
+                    text: [offeredRow.modelData.said, offeredRow.modelData.first_said].filter(t => t).join(" · ")
                     textFormat: Text.PlainText
                     color: view.theme.muted
                     wrapMode: Text.Wrap
@@ -309,7 +436,9 @@ ColumnLayout {
                 objectName: "routineAdd"
                 // Beside its routine, never beside the heading above it.
                 Layout.alignment: Qt.AlignBottom
+                Layout.minimumWidth: 88
                 visible: view.added[offeredRow.modelData.id] !== true
+                implicitHeight: view.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
                 text: view.sioul.text("routine-tab-add")
                 // One with a form opens it: the form says when it is taken (the bins' days first).
                 onClicked: offeredRow.modelData.form ? view.formAsked(offeredRow.modelData.form) : view.take(offeredRow.modelData.id)

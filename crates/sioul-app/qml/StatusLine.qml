@@ -78,6 +78,8 @@ Item {
     // After a move on the agenda's timeline, what the plan moved around it ("2 tasks
     // moved around it."), said while its Undo is (main.qml's `undoMore`).
     readonly property string undoMore: line.window.undoMore && line.window.undoMore.line === line.sioul.undoLine ? " " + line.window.undoMore.more : ""
+    // What else can be done of the change Undo waits for (main.qml's `undoShow`), while its line is said.
+    readonly property var undoShown: line.sioul.undoLine !== "" && line.window.undoShow && line.window.undoShow.line === line.sioul.undoLine ? line.window.undoShow : null
     // A meal, a nap or the night moved that day: "Every day" makes it the usual time.
     readonly property bool everyDayShown: line.sioul.undoLine !== "" && line.window.everyDay !== null && line.window.everyDay !== undefined && line.window.everyDay.line === line.sioul.undoLine
     // A phone: what happened last shows above the line for ten seconds (Undo's own ten), never in the door's place.
@@ -339,14 +341,15 @@ Item {
                 }
             }
             // A rule just saved that the Rules page's search hides: "Show it" clears the search and
-            // lands on its row (RulesTab.qml's `land`).
+            // lands on its row (RulesTab.qml's `land`). Another follow-up says its own words (`words`,
+            // `icon`), on a phone too: « Autre jour… » of a routine just added.
             LineButton {
                 objectName: "lineShowIt"
-                visible: line.sioul.undoLine !== "" && line.window.undoShow !== null && line.window.undoShow !== undefined && line.window.undoShow.line === line.sioul.undoLine
+                visible: line.undoShown !== null
                 theme: line.theme
-                compact: line.compact
-                icon.name: "edit-find"
-                text: line.sioul.text("rules-show-it")
+                compact: line.compact && !(line.undoShown && line.undoShown.words)
+                icon.name: line.undoShown && line.undoShown.icon || "edit-find"
+                text: line.undoShown && line.undoShown.words || line.sioul.text("rules-show-it")
                 onChosen: {
                     const asked = line.window.undoShow
                     line.window.undoShow = null
@@ -594,8 +597,8 @@ Item {
                 text: line.sentence
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                // Beside Undo and the follow-ups, which narrow it, two lines at most.
-                maximumLineCount: line.sioul.undoLine !== "" ? 2 : 4
+                // Beside Undo and the follow-ups, which narrow it, two lines at most; whole beside one that says its words.
+                maximumLineCount: line.sioul.undoLine !== "" && !(line.undoShown && line.undoShown.words) ? 2 : 4
                 elide: Text.ElideRight
                 color: line.theme.text
 

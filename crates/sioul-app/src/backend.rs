@@ -1619,6 +1619,16 @@ pub mod qobject {
         #[qinvokable]
         fn take_routine(self: Pin<&mut Sioul>, id: &QString);
 
+        /// What « Prévoir… » would do of a routine, done by the evening of `by`
+        /// ("" no limit): JSON, `runs::Preview`. Reads no file.
+        #[qinvokable]
+        fn run_preview(self: &Sioul, uid: &QString, by: &QString) -> QString;
+
+        /// « Étaler »: the routines never done that fall together spread over
+        /// their rhythms, off the window's thread, said with Undo.
+        #[qinvokable]
+        fn spread_routines(self: Pin<&mut Sioul>);
+
         /// The form « Collectes » (JSON, `bins::Form`): what it lacks, in
         /// words, at once; else "" and the bins set up off the window's thread.
         #[qinvokable]
@@ -1730,7 +1740,7 @@ pub mod qobject {
         #[qinvokable]
         fn resume_now(self: Pin<&mut Sioul>, uid: &QString);
 
-        /// « Temps passé » after « Fait »: the minutes and what was done, kept off the window's thread.
+        /// « Temps passé » after « Fait »: the minutes (0: as they are) and what was done, kept off the window's thread.
         #[qinvokable]
         fn correct_done(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, did: &QString);
 
@@ -3977,6 +3987,10 @@ pub mod qobject {
         #[qinvokable]
         fn extension_book(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
+        /// Whether the people of an extension's set are the person's clients: false is « They are not my clients », true takes it back.
+        #[qinvokable]
+        fn extension_clients(self: Pin<&mut Sioul>, id: &QString, set: &QString, mine: bool);
+
         /// The task list an extension's set of tasks goes into: `choice` "" (not brought), `new:<account>/<name typed>` or `place:<account/id>`.
         #[qinvokable]
         fn extension_list(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
@@ -4554,10 +4568,16 @@ pub mod qobject {
         #[qsignal]
         fn task_done(self: Pin<&mut Sioul>, uid: QString);
 
-        /// The minutes « Fait » says of a task just done (tasks-availability §4.5): measured
-        /// by the timer today, else about its estimate (`measured` false); 0 with none.
+        /// The first run of a routine just taken from the offer, or moved, is on `day`, as
+        /// Undo's line `line` says: « Autre jour… » shows beside it while it does.
         #[qsignal]
-        fn done_minutes(self: Pin<&mut Sioul>, uid: QString, minutes: i32, measured: bool);
+        fn routine_taken(self: Pin<&mut Sioul>, uid: QString, title: QString, day: QString, line: QString);
+
+        /// The minutes « Fait » says of a task just done (tasks-availability §4.5): measured
+        /// by the timer today, else about its estimate (`measured` false); 0 with none. `turn`: a
+        /// routine's or its step's, of its turn; else that day's.
+        #[qsignal]
+        fn done_minutes(self: Pin<&mut Sioul>, uid: QString, minutes: i32, measured: bool, turn: bool);
 
         /// Items changed (`changes::said_of`, here or in another program,
         /// `changes::arrived_came`), or one that only its own cards show (a
@@ -10910,6 +10930,14 @@ impl qobject::Sioul {
         work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string());
     }
 
+    fn run_preview(&self, uid: &QString, by: &QString) -> QString {
+        QString::from(&work::run_preview(&uid.to_string(), &by.to_string()))
+    }
+
+    fn spread_routines(self: Pin<&mut Self>) {
+        work::spread_routines(&self.qt_thread(), &self.shared());
+    }
+
     fn make_bins(self: Pin<&mut Self>, form: &QString) -> QString {
         QString::from(&work::make_bins(&self.qt_thread(), &self.shared(), &form.to_string()))
     }
@@ -11020,7 +11048,7 @@ impl qobject::Sioul {
 
     fn correct_done(self: Pin<&mut Self>, uid: &QString, minutes: i32, did: &QString) {
         let (qt, shared, uid, did) = (self.qt_thread(), self.shared(), uid.to_string(), did.to_string());
-        let minutes = u32::try_from(minutes.clamp(1, 1440)).unwrap_or(1);
+        let minutes = u32::try_from(minutes.clamp(0, 1440)).unwrap_or(0);
         // The time record read and written on a thread of its own, never the window's.
         crate::spawn_named("backend", move || work::correct_done(&qt, &shared, &uid, minutes, &did));
     }
@@ -13255,6 +13283,10 @@ impl qobject::Sioul {
 
     fn extension_book(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
         crate::extensions::choose_book(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
+    }
+
+    fn extension_clients(self: Pin<&mut Self>, id: &QString, set: &QString, mine: bool) {
+        crate::extensions::choose_clients(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), mine);
     }
 
     fn extension_list(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {

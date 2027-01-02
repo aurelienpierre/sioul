@@ -1100,7 +1100,8 @@ fn like_codes(text: &str) -> std::collections::BTreeSet<String> {
 /// found by asking for its figures one after the other.
 pub(super) fn as_read(s: &Session, task: &Task) -> Task {
     let title = mask::text_as(&task.title, mask::of(s));
-    Task { title, notes: read_as(s, &task.notes), ..task.clone() }
+    let run = task.run.clone().map(|run| sioul_core::runs::Run { note: masked_notes(s, &run.note), ..run });
+    Task { title, notes: read_as(s, &task.notes), run_note: masked_notes(s, &task.run_note), run, ..task.clone() }
 }
 
 /// A task's past turns as agents read them. An item ticked in one is its words alone, out of the
@@ -1114,6 +1115,10 @@ pub(super) fn turns_read(s: &Session, task: &Task, mut turns: Vec<sioul_core::tu
         if hidden {
             *item = mask::CODE.to_string();
         }
+    }
+    // What each was for, the person's own words.
+    for turn in &mut turns {
+        turn.note = masked_notes(s, &turn.note);
     }
     turns
 }
@@ -1237,12 +1242,7 @@ fn notes_from_fields(s: &Session, args: &Args, real: &str) -> Result<serde_json:
 /// puts back the first). A file made, then moved on within the call, was
 /// never there before nor after: nothing to put back, left out.
 pub(super) fn merge_files(files: &mut Vec<FileChange>, more: Vec<FileChange>) {
-    for change in more {
-        match files.iter_mut().find(|f| f.path == change.path) {
-            Some(found) => found.after = change.after,
-            None => files.push(change),
-        }
-    }
+    FileChange::joined(files, more);
     files.retain(|f| f.before.is_some() || f.after.is_some());
 }
 
@@ -1612,7 +1612,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // instant (review 23: every turn readable, not only the last twenty).
     if let Some(before) = args.raw("turns_before").and_then(Value::as_i64) {
         let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid && t.at < before).collect();
-        record.insert("turns".into(), json!(turns_read(s, &whole, all[all.len().saturating_sub(20)..].to_vec())));
+        record.insert("turns".into(), json!(turns_read(s, &whole, all[all.len().saturating_sub(20)..].to_vec()).iter().map(|t| super::fields::turn_shown(t, &|uri| desk.consent.allows(uri))).collect::<Vec<_>>()));
     }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
@@ -2203,11 +2203,18 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     other_ends_checked(s, &desk.consent, &desk.loaded.events, &task.uid, &text, &task.key, &task.list_id, &asked)?;
     let mut files = Vec::new();
     let mut used = String::new();
+    let mut missed = Vec::new();
     // The ties kept off a shared list written first, put back if the task's write fails (review 27 R27-7).
     let ((), tied) = super::write::apart_then(&task.uid, &apart, || if text != current { vdir::write_item(Path::new(&task.key), &text) } else { Ok(()) })?;
     if text != current {
         files.push(FileChange::of(Path::new(&task.key), Some(current.clone())));
         used = crate::tasks::supplies_after(s, &task, &text, finished);
+        // Its timer, its turn and its steps, as complete_task.
+        if finished {
+            let after = crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid);
+            merge_files(&mut files, after.files);
+            missed = after.problems;
+        }
     }
     files.extend(tied);
     let mut line = s.say("agent-task-changed", &[("title", one_line(&edit.title))]);
@@ -2216,10 +2223,15 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         line = format!("{line} {}", one_line(&used));
     }
     if let Some((closing, Some(whole))) = closing {
-        merge_files(&mut files, closing.write()?);
+        let closed = closing.write()?;
+        missed.extend(crate::tasks::after_closing(s, &desk.loaded.tasks, &closed));
+        merge_files(&mut files, closed);
         line = format!("{line} {}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
     } else if let Some(whole) = soon {
         line = format!("{line} {}", s.say("composed-closes-soon", &[("whole", one_line(&whole))]));
+    }
+    if let Some(said) = super::write::missed_said(&missed) {
+        line = format!("{line} {said}");
     }
     if let Some(list) = args.text("list")?.filter(|l| *l != task.list_id) {
         let target = tasks::lists().into_iter().find(|c| !c.read_only && format!("{}/{}", c.account, c.id) == list).ok_or_else(|| s.tr.text("task-list-no-tasks", None))?;

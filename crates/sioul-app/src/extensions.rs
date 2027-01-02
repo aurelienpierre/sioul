@@ -437,7 +437,7 @@ impl ContactsDoor for Door {
 pub(crate) fn take_in_contacts(door: &dyn ContactsDoor, extension: &str, reply: &RefreshReply, write: bool, chosen: &dyn Fn(&str) -> Option<String>, fetched: i64) -> (Vec<BroughtSet>, Vec<String>) {
     let (mut brought, mut log) = (Vec::new(), Vec::new());
     for set in &reply.contacts {
-        let mut now = BroughtSet { id: set.id.clone(), name: set.name.clone(), people: set.people.len(), ..BroughtSet::default() };
+        let mut now = BroughtSet { id: set.id.clone(), name: set.name.clone(), people: set.people.len(), clients: set.clients, ..BroughtSet::default() };
         match chosen(&set.id) {
             None => {
                 now.problem = Some("choose".into());
@@ -1249,7 +1249,15 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
     let mut task_sets = Vec::new();
     let mut money_sets = Vec::new();
     if let Some(installed) = installed {
-        sets = installed.contacts.iter().map(|s| set_json(&offer.id, s, books)).collect();
+        sets = installed
+            .contacts
+            .iter()
+            .map(|s| {
+                let mut set = set_json(&offer.id, s, books);
+                set["clients"] = theirs_json(&offer.id, s);
+                set
+            })
+            .collect();
         task_sets = installed.tasks.iter().map(|s| tasks_json(&offer.id, s, lists)).collect();
         money_sets = installed.money.iter().map(|s| money_json(&offer.id, s, cards)).collect();
         line = if installed.last_run == 0 {
@@ -1740,6 +1748,31 @@ fn set_json(extension: &str, set: &BroughtSet, books: &Books) -> Value {
         (false, Some(label), _) => (say("extension-contacts-next", &[("book", label.clone())]), false),
     };
     json!({ "id": set.id, "name": set.name, "line": line, "warn": warn, "place": place })
+}
+
+/// Whether the people of a set are the person's clients, for the page: its line and what its button
+/// does (`mine`: what it makes them); null where the extension does not say they are, or while
+/// Clients is off.
+fn theirs_json(extension: &str, set: &BroughtSet) -> Value {
+    let Some(config) = crate::backend::config_read().filter(|c| set.clients && sioul_core::clients::on(c)) else { return Value::Null };
+    let refused = config.extensions.clients.get(&sioul_core::clients::extension::set_key(extension, &set.id)) == Some(&false);
+    let stands = sioul_core::clients::door::opened().and_then(|door| sioul_core::clients::extension::of_set(door.as_ref(), extension, &set.id)).unwrap_or_default();
+    theirs_said(refused, stands)
+}
+
+/// `theirs_json` of a set as the settings (`refused`) and the clients of this device say it. Those out
+/// of the lists by the set's word are not clients, whatever became of the setting (the extension taken
+/// out, then installed again). Why the others stay is said only where they were gone through: where
+/// some are out; else how many are still there.
+fn theirs_said(refused: bool, stands: sioul_core::clients::extension::SetStands) -> Value {
+    if !refused && stands.away == 0 {
+        return json!({ "line": say("clients-set-theirs", &[]), "button": say("clients-set-not-mine", &[]), "mine": false });
+    }
+    let others = match stands.listed {
+        0 => String::new(),
+        n => say(if refused && stands.away > 0 { "clients-set-stay" } else { "clients-set-still" }, &[("count", n.to_string())]),
+    };
+    json!({ "line": format!("{} {others}", say("clients-set-away", &[])).trim_end(), "button": say("clients-set-mine", &[]), "mine": true })
 }
 
 /// A set's line, and how many of its people's cards were recognised and left
@@ -3080,6 +3113,31 @@ fn book_chosen(qt: &QtThread, shared: &std::sync::Arc<crate::backend::Shared>, i
     });
 }
 
+/// « They are not my clients », or the way back (`mine`), for the people of a set: kept in the shared
+/// settings first, which alone keeps a refresh from making them again; then the clients it made go,
+/// or return (`clients::extension::decline_set`, `undecline_set`). Their cards stay. On the choices'
+/// thread (`Choices`).
+pub(crate) fn choose_clients(qt: &QtThread, shared: &std::sync::Arc<crate::backend::Shared>, id: &str, set: &str, mine: bool) {
+    let (qt, held, id, set) = (qt.clone(), std::sync::Arc::clone(shared), id.to_string(), set.to_string());
+    shared.extension_choices.ask(move || {
+        if let Err(why) = sioul_core::config::set_extension_clients(&crate::backend::config_path(), &id, &set, mine) {
+            eprintln!("sioul: extensions: {id}: whose clients a set is: {why}");
+            crate::backend::set_status(&qt, say("extension-book-not-kept", &[]));
+            return;
+        }
+        match crate::clientsview::set_is_mine(&held, &id, &set, mine) {
+            Ok(said) => crate::backend::set_status(&qt, said),
+            Err(why) => crate::backend::set_status(&qt, why),
+        }
+        show(&qt);
+        // Theirs again: those never made are made by a refresh.
+        if mine && state::load(&state::path()).get(&id).is_some_and(|i| i.enabled && may_run(i)) {
+            let (qt, id) = (qt.clone(), id.clone());
+            crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
+        }
+    });
+}
+
 /// The task list a set's tasks go into, chosen on the page. `choice` is ""
 /// (not brought: nothing more is written for it, its tasks stay as they
 /// are), `new:<account>/<name>`, a new list there under the name typed (made as
@@ -4361,7 +4419,7 @@ mod tests {
         assert!(door.0.borrow().is_empty(), "no address book chosen: nothing written");
         let salon = |set: &str| (set == "clients").then(|| "cloud/clients".to_string());
         let (brought, log_written) = take_in_contacts(&door, "bookings", &reply, true, &salon, 100);
-        assert_eq!(brought, vec![BroughtSet { id: "clients".into(), name: "Clients of the salon".into(), people: 3, book: "cloud/clients".into(), read: 100, problem: None, recognised: 0 }]);
+        assert_eq!(brought, vec![BroughtSet { id: "clients".into(), name: "Clients of the salon".into(), people: 3, book: "cloud/clients".into(), read: 100, problem: None, recognised: 0, clients: false }]);
         let (place, handed) = door.0.borrow()["clients"].clone();
         assert_eq!((place.as_str(), handed.people.len()), ("cloud/clients", 3));
         // The address book chosen is gone: said, nothing written.
@@ -4382,7 +4440,7 @@ mod tests {
         assert!(door.0.borrow().is_empty());
         assert_eq!((later[0].read, later[0].book.as_str()), (0, "cloud/clients"));
         // The record: when each was read kept, a set no longer named kept with where its contacts went.
-        let before = vec![BroughtSet { id: "staff".into(), name: "Staff".into(), people: 2, book: "cloud/staff".into(), read: 50, problem: None, recognised: 0 }, brought[0].clone()];
+        let before = vec![BroughtSet { id: "staff".into(), name: "Staff".into(), people: 2, book: "cloud/staff".into(), read: 50, problem: None, recognised: 0, clients: false }, brought[0].clone()];
         let after = merged_sets(&before, later);
         assert_eq!(after.iter().map(|s| (s.id.as_str(), s.read)).collect::<Vec<_>>(), vec![("clients", 100), ("staff", 50)]);
         for line in log_choose.iter().chain(&log_written).chain(&log_gone) {
@@ -4448,6 +4506,25 @@ mod tests {
         assert_eq!(merged_tasks(&brought, later)[0].read, 100, "when it was last read here, kept");
     }
 
+    /// Whether a set's people are clients is said as this device finds them: why some stay only where
+    /// they were gone through, and the way back wherever some are out of the lists.
+    #[test]
+    fn a_set_s_line_says_who_its_clients_are_here() {
+        use sioul_core::clients::extension::SetStands;
+        let said = |refused: bool, listed: usize, away: usize| {
+            let said = theirs_said(refused, SetStands { listed, away });
+            (said["mine"].as_bool().unwrap(), said["line"].as_str().unwrap().to_string())
+        };
+        let (away, still, stay) = (say("clients-set-away", &[]), |n: u32| say("clients-set-still", &[("count", n.to_string())]), |n: u32| say("clients-set-stay", &[("count", n.to_string())]));
+        assert_eq!(said(false, 40, 0), (false, say("clients-set-theirs", &[])));
+        assert_eq!(said(true, 0, 0), (true, away.clone()));
+        assert_eq!(said(true, 3, 37), (true, format!("{away} {}", stay(3))));
+        // Another device, which went through none of them: no reason is given.
+        assert_eq!(said(true, 40, 0), (true, format!("{away} {}", still(40))));
+        // The setting gone with the extension, then installed again: the way back is offered.
+        assert_eq!(said(false, 2, 38), (true, format!("{away} {}", still(2))));
+    }
+
     /// A set's line says where its contacts went and, when some cards were
     /// recognised as those of people who reach the person in a special way,
     /// how many were left as they are, and why.
@@ -4458,7 +4535,7 @@ mod tests {
             labels: [("cloud/clients".to_string(), "Clients · example.org".to_string())].into(),
             chosen: Some([("bookings/clients".to_string(), "cloud/clients".to_string())].into()),
         };
-        let set = BroughtSet { id: "clients".into(), name: "Clients".into(), people: 128, book: "cloud/clients".into(), read: 1_795_000_000, problem: None, recognised: 3 };
+        let set = BroughtSet { id: "clients".into(), name: "Clients".into(), people: 128, book: "cloud/clients".into(), read: 1_795_000_000, problem: None, recognised: 3, clients: false };
         let said = say("extension-contacts-recognised", &[("count", "3".to_string())]);
         let line = set_json("bookings", &set, &books)["line"].as_str().unwrap().to_string();
         assert!(line.ends_with(&format!(" {said}")) && line.contains("Clients · example.org"), "{line}");

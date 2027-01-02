@@ -479,6 +479,13 @@ Item {
             tryVerify(() => item("taskNotToday").word === "task-enough-today", 2000, "« Assez pour aujourd'hui »")
             compare(item("taskNotToday").means, "task-enough-adds")
             compare(item("taskGiveUp").word, "task-stop-routine")
+            // Planned with a limit: it comes back tomorrow whatever the routine does, never ended nor skipped.
+            for (const undone of ["adds", "skips"]) {
+                shown.now = Object.assign({}, shown.now, { now: Object.assign({}, step, { routine: true, worked: true, undone: undone, limited: true }) })
+                page.tasksText = JSON.stringify(shown)
+                tryVerify(() => item("taskNotToday").word === "task-not-today", 2000, undone)
+                compare(item("taskNotToday").means, "task-not-today-said", undone)
+            }
             page.tasksText = mock.tasks
             shell.moment = was
         }

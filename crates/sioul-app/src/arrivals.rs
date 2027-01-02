@@ -170,11 +170,17 @@ pub(crate) fn settle_in_background(hours: &crate::hours::Hours) {
         let more = engine.on_items_here(tr());
         out.notices.extend(more.notices);
         out.problems.extend(more.problems);
+        out.unfinished.extend(more.unfinished);
+        out.timer_stopped |= more.timer_stopped;
     }
     // Public services' hours the presets wait for: asked at this step, written at the next one.
     let _ = crate::publichours::step(&config);
-    for problem in &out.problems {
+    for problem in out.problems.iter().chain(&out.unfinished) {
         eprintln!("sioul: rules: {problem}");
+    }
+    // A timer a rule stopped with its task: the calls' table made again.
+    if out.timer_stopped {
+        crate::calls::timer_changed(hours);
     }
     post_on_phone(hours, &config, &out);
 }
@@ -356,7 +362,12 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
             crate::tell::tell(&shared.hours, notice.clone());
         }
     }
-    let mut lines: Vec<String> = Vec::new();
+    // A timer stopped with the task a rule closed: the window's own shown stopped at once.
+    if rules.timer_stopped {
+        crate::work::timer_stopped(qt, shared);
+    }
+    // What could not be written after it (its turn, its steps) is said, as after a tick here.
+    let mut lines: Vec<String> = rules.unfinished.clone();
     for title in &rules.taken_out {
         lines.push(crate::backend::say("rules-paper-taken-out", &[("title", title.clone())]));
     }

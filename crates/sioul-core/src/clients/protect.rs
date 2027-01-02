@@ -100,6 +100,9 @@ pub struct Kept {
     pub things: BTreeSet<String>,
     /// Mail addresses, lowercase: the mail from or to them (`Consent::keep_addresses`).
     pub mail: BTreeSet<String>,
+    /// A client's file, or its settings, does not open: who is kept can't be told, and every
+    /// client is (`kept_as_read`).
+    pub unknown: bool,
 }
 
 /// A mail address as `Kept::mail` holds it; "" for none.
@@ -298,7 +301,7 @@ fn kept_as_read(opening: &super::door::Opening, config: &crate::config::Config, 
     let protect = &config.clients.protect;
     let invoices = crate::invoice::all_in(&crate::invoice::folder());
     let health: Vec<String> = invoices.iter().filter(|i| i.health).map(invoice_address).collect();
-    let every_card = |health: Vec<String>| -> Kept { Kept { things: loaded.contacts.iter().map(|c| crate::links::contact_uri(&c.uid)).chain(health).collect(), mail: addresses_of(loaded.contacts.iter()).collect() } };
+    let every_card = |health: Vec<String>| -> Kept { Kept { unknown: true, things: loaded.contacts.iter().map(|c| crate::links::contact_uri(&c.uid)).chain(health).collect(), mail: addresses_of(loaded.contacts.iter()).collect() } };
     let profiles = config.records_root().and_then(|r| super::Clients::read_file(&r).ok());
     let door = match opening {
         super::door::Opening::Open(door) => door.clone(),
@@ -315,13 +318,13 @@ fn kept_as_read(opening: &super::door::Opening, config: &crate::config::Config, 
                         let cards: BTreeSet<String> = p.list.iter().filter_map(|p| super::ties::card_of_address(&p.contact)).collect();
                         let mut mail: BTreeSet<String> = addresses_of(loaded.contacts.iter().filter(|c| cards.contains(&c.uid))).chain(p.list.iter().map(|p| mail_address(&p.email))).collect();
                         mail.remove("");
-                        return Kept { things: cards.iter().map(|uid| crate::links::contact_uri(uid)).chain(health).collect(), mail };
+                        return Kept { things: cards.iter().map(|uid| crate::links::contact_uri(uid)).chain(health).collect(), mail, unknown: false };
                     }
                     None if config.records_root().is_some() => return every_card(health),
                     None => {}
                 }
             }
-            return Kept { things: health.into_iter().collect(), mail: BTreeSet::new() };
+            return Kept { things: health.into_iter().collect(), mail: BTreeSet::new(), unknown: false };
         }
     };
     // The joined ones too: what still names one is tied to the client it joined.
@@ -421,7 +424,7 @@ mod tests {
 
     /// A client marked kept: the mail from them, to them and in copy, by the
     /// index or by its card alone, the draft going to them, the message their
-    /// invoice left with and the task a rule made of their mail reach no
+    /// invoice left with and what a rule or the person made of their mail reach no
     /// agent, whatever the project says; another client's do. A record that
     /// does not open keeps everyone's.
     #[test]
@@ -446,7 +449,14 @@ mod tests {
         let draft = |id: &str, to: &str| Draft { id: id.into(), to: vec![to.into()], ..Draft::default() };
         let made = |mail: &str, task: &str| Edge { from: task_uri(task), to: mail_uri(mail), how: crate::routetasks::MADE.into() };
         let local = LocalLinks { links: vec![Edge { from: mail_uri("bill@x"), to: invoice_uri("2026-7"), how: "link".into() }, made("from@x", "t-kept"), made("other@x", "t-other")], ..LocalLinks::default() };
-        let loaded = Loaded { contacts: vec![card("c-kept", "Me@Kept.example"), card("c-other", "me@other.example")], mail: mail.into(), drafts: vec![draft("d-kept", "Someone <me@kept.example>"), draft("d-other", "me@other.example")], local, ..Loaded::default() };
+        // What the person made from a message: its `via` link, or the note's own line.
+        let via = |mail: &str| vec![crate::tasks::Link { uri: mail_uri(mail), label: String::new(), rel: "via".into() }];
+        let task = |uid: &str, mail: &str, rel: &str| crate::tasks::Task { uid: uid.into(), links: via(mail).into_iter().map(|l| crate::tasks::Link { rel: rel.into(), ..l }).collect(), ..Default::default() };
+        let tasks = vec![task("t-via", "from@x", "via"), task("t-via-other", "other@x", "via"), task("t-beside", "from@x", "related")];
+        let events = vec![crate::agenda::EventRef { uid: "e-via".into(), links: via("to@x"), ..Default::default() }];
+        let note = |path: &str, mail: &str| crate::notes::Note { path: path.into(), kind: crate::notes::NoteKind::Text, title: path.into(), tags: vec![], aliases: vec![], links: vec![], checkboxes: vec![], front: [("mail".to_string(), vec![mail_uri(mail)])].into(), modified: 0, created: None };
+        let vault = Some(std::sync::Arc::new(crate::notes::Vault::of_notes(std::path::Path::new("/vault"), vec![note("kept.md", "from@x"), note("other.md", "other@x")], vec![])));
+        let loaded = Loaded { tasks, events, vault, contacts: vec![card("c-kept", "Me@Kept.example"), card("c-other", "me@other.example")], mail: mail.into(), drafts: vec![draft("d-kept", "Someone <me@kept.example>"), draft("d-other", "me@other.example")], local, ..Loaded::default() };
         let config = crate::config::Config::default();
         let read = || {
             let mut consent = crate::consent::Consent::of(&loaded, true, None);
@@ -456,10 +466,10 @@ mod tests {
             consent
         };
         let consent = read();
-        for uri in [mail_uri("from@x"), mail_uri("to@x"), mail_uri("books@x"), mail_uri("bill@x"), mail_uri("tied@x"), "mid:%3Cfrom%40x%3E".into(), draft_uri("d-kept"), task_uri("t-kept")] {
+        for uri in [mail_uri("from@x"), mail_uri("to@x"), mail_uri("books@x"), mail_uri("bill@x"), mail_uri("tied@x"), "mid:%3Cfrom%40x%3E".into(), draft_uri("d-kept"), task_uri("t-kept"), task_uri("t-via"), "sioul:event/e-via".into(), crate::notes::uri_of("kept.md")] {
             assert!(!consent.allows(&uri), "{uri}");
         }
-        for uri in [mail_uri("other@x"), draft_uri("d-other"), task_uri("t-other")] {
+        for uri in [mail_uri("other@x"), draft_uri("d-other"), task_uri("t-other"), task_uri("t-via-other"), task_uri("t-beside"), crate::notes::uri_of("other.md")] {
             assert!(consent.allows(&uri), "{uri}");
         }
         assert!(!consent.allows_mail(Some("<bill@x>"), None) && consent.closes_mail("mid:to@x") && !consent.closes_mail("mid:other@x"));
@@ -473,6 +483,7 @@ mod tests {
         door.damage(&record::record_path(&other.id));
         let consent = read();
         assert!(!consent.allows(&mail_uri("other@x")) && !consent.allows("sioul:contact/c-other"));
+        assert!(kept_for_agents_in(&Opening::Open(door.clone()), &config, &loaded, &consent).unknown, "and it is known that it can't be told");
     }
 
     /// At issue, an invoice for a client whose file holds a health mark is

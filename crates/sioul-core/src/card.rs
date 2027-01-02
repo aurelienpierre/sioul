@@ -174,10 +174,6 @@ impl Card {
 /// version may be a stand-in for the HTML one.
 const STUB: usize = 160;
 
-/// The start of the text: the text version; when it is a stand-in that says
-/// much less than the HTML version ("View this email in your browser", or
-/// nothing but links), the HTML read as text after it, so that the code or
-/// the link a site sent is read where it is.
 /// The addresses a message is from or to beside its first sender: From, Sender,
 /// Reply-To, To, Cc and Bcc, lowercase, each once, a thousand at most.
 fn parties_of(message: &mail_parser::Message<'_>) -> Vec<String> {
@@ -196,6 +192,19 @@ fn parties_of(message: &mail_parser::Message<'_>) -> Vec<String> {
     out
 }
 
+/// `Card::parties` from a message's headers alone (`head`, as
+/// `mailcache::headers_of` gives them); None where the message itself may say
+/// them, sealed in its body (S/MIME).
+pub fn parties_in(head: &[u8]) -> Option<Vec<String>> {
+    let message = mail_parser::MessageParser::default().parse_headers([head, b"\r\n\r\n"].concat().as_slice()).map(|m| m.into_owned())?;
+    let sealed = message.content_type().is_some_and(|t| t.subtype().is_some_and(|s| s.to_ascii_lowercase().contains("pkcs7")));
+    (!sealed).then(|| parties_of(&message))
+}
+
+/// The start of the text: the text version; when it is a stand-in that says
+/// much less than the HTML version ("View this email in your browser", or
+/// nothing but links), the HTML read as text after it, so that the code or
+/// the link a site sent is read where it is.
 fn excerpt_of(message: &mail_parser::Message<'_>) -> String {
     start_of(&message.body_text(0).unwrap_or_default(), || message.body_html(0).map(|html| mail_parser::decoders::html::html_to_text(&html)))
 }

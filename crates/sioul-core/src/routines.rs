@@ -483,6 +483,9 @@ pub struct Row {
     /// What ▶ plays (`played`): its open steps, then its checklist's open
     /// items; None when it has neither.
     pub play: Option<Routine>,
+    /// Its turn as planned (« Prévoir… », `runs::Run`), for the panel to change; None for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<crate::runs::Asked>,
 }
 
 /// One routine Sioul offers, as « Proposées » lists it.
@@ -496,6 +499,10 @@ pub struct Offered {
     /// The form « Ajouter » opens rather than taking it (`Shipped::form`): "" none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub form: String,
+    /// The day of its first run, were it added now (`runs::first_day`), and
+    /// that in words: « première fois le 23 janvier »; "" for « quand je veux ».
+    pub first: String,
+    pub first_said: String,
 }
 
 /// The tab « Routines » as it reads now: today's open turns (the plan's
@@ -520,6 +527,64 @@ pub struct View {
     /// holds (never on the window's thread, review 24 R24-13); none here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub admin_play: Option<Routine>,
+    /// Routines never done fall together, and can be spread (`runs::spread`):
+    /// « 15 routines jamais faites tombent le même jour. »; "" when none do.
+    pub spread: String,
+}
+
+/// What the first runs' days and the planned runs' limits are read with.
+pub struct Days<'a> {
+    pub tasks: &'a [crate::tasks::Task],
+    pub sessions: &'a [crate::timelog::Session],
+    /// The task timed now.
+    pub running: Option<&'a str>,
+    pub settings: &'a crate::plan::Settings,
+    pub south: bool,
+    pub now: &'a jiff::Zoned,
+}
+
+/// A first run's day in words: `id` ends with -today, -tomorrow or -on.
+pub fn first_said(tr: &crate::i18n::Translator, id: &str, title: &str, day: jiff::civil::Date, today: jiff::civil::Date) -> String {
+    let mut args = crate::i18n::args();
+    args.set("title", title.to_string());
+    args.set("day", tr.day_month(day));
+    let end = match (day - today).get_days() {
+        0 => "today",
+        1 => "tomorrow",
+        _ => "on",
+    };
+    tr.text(&format!("{id}-{end}"), Some(&args))
+}
+
+/// `view` with the day each offered routine would first be done, the limit
+/// of each run planned, and whether routines never done are to be spread.
+/// Read from what is loaded: no file.
+pub fn with_days(mut view: View, tr: &crate::i18n::Translator, days: &Days) -> View {
+    let (today, zone, estimate) = (days.now.date(), days.now.time_zone(), days.settings.default_estimate);
+    let load = crate::runs::load(days.tasks, estimate, today, crate::runs::AHEAD, &Default::default());
+    let presets = shipped();
+    for offered in &mut view.offered {
+        let Some(preset) = presets.iter().find(|p| p.id == offered.id) else { continue };
+        if let Some(day) = crate::runs::first_day(preset, &load, days.south, today, &crate::runs::fits(days.settings, &preset.area)) {
+            offered.first = day.to_string();
+            offered.first_said = first_said(tr, "routine-tab-first", "", day, today);
+        }
+    }
+    for row in &mut view.today {
+        let Some(task) = days.tasks.iter().find(|t| t.uid == row.uid) else { continue };
+        if let Some(by) = task.run.as_ref().and_then(|run| run.by) {
+            let at = days.now.timestamp().as_second();
+            let timing = crate::runs::timing(task, days.tasks, by, days.settings, at, zone);
+            row.word = crate::runs::limit_said(tr, by, &timing, at, zone);
+        }
+    }
+    let crowd = crate::runs::crowd(days.tasks, days.sessions, days.running, today, zone);
+    if crowd > 0 && !crate::runs::spread(days.tasks, days.sessions, days.running, estimate, today, zone, days.settings).is_empty() {
+        let mut args = crate::i18n::args();
+        args.set("count", crowd as i64);
+        view.spread = tr.text("routine-spread-line", Some(&args));
+    }
+    view
 }
 
 /// What ▶ plays of a routine or a task (« Pas à pas », chores-routines
@@ -527,9 +592,9 @@ pub struct View {
 /// open items of its checklist, each read as a sequence's step is (« 10 min
 /// Ranger le salon »: ten minutes on its timer). None when nothing is open.
 pub fn played(task: &crate::tasks::Task, tasks: &[crate::tasks::Task]) -> Option<Routine> {
-    let mut steps: Vec<Step> = crate::tasks::steps_of(tasks, &task.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Step { title: s.title.clone(), minutes: 0, open: format!("sioul:task/{}", s.uid) }).collect();
+    let mut steps: Vec<Step> = crate::tasks::steps_of(tasks, &task.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Step { title: s.named(), minutes: 0, open: format!("sioul:task/{}", s.uid) }).collect();
     steps.extend(crate::checklist::items(&task.notes).into_iter().filter(|i| i.mark == crate::checklist::Mark::Open).map(|i| step_of_item(&i.text)));
-    (!steps.is_empty()).then(|| Routine { id: format!("task:{}", task.uid), title: task.title.clone(), auto: task.play_auto, steps, converted: String::new() })
+    (!steps.is_empty()).then(|| Routine { id: format!("task:{}", task.uid), title: task.named(), auto: task.play_auto, steps, converted: String::new() })
 }
 
 /// What the tab's head asks (chores-routines §5.1): the search's words, the
@@ -624,6 +689,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         ("", _) => tr.text("routine-tab-when-wanted", None),
         (unit, every) => say(&format!("routine-tab-every-{unit}"), &[("every", every.to_string())]),
     };
+    let planned = |t: &crate::tasks::Task| t.run.as_ref().map(|r| crate::runs::Asked { note: r.note.clone(), by: r.by });
     let last = |t: &crate::tasks::Task| t.turn.and_then(|turn| jiff::Timestamp::from_second(turn.at).ok()).map(|at| say("routine-tab-last", &[("day", tr.day_short(at.to_zoned(zone.clone()).date()))]));
     // What an offer is found by: its name, its group's (« ménage ») and its steps'.
     let presets = shipped();
@@ -639,7 +705,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
     let mut total = 0u32;
     let mut about = false;
     let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()).collect();
-    out.any = !routines.is_empty();
+    out.any = routines.iter().any(|t| t.status.is_open() || t.status == Status::Cancelled);
     routines.retain(|t| narrow.keeps(t, of, &words_of));
     routines.sort_by_key(|a| a.title.to_lowercase());
     for t in routines {
@@ -657,7 +723,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         }
         if open_today {
             let usual = crate::amount::usual_of(t, estimate, today);
-            let (minutes, said) = match crate::amount::now_of(t, estimate, sessions, today, zone) {
+            let (minutes, said) = match crate::amount::now_of(t, tasks, estimate, sessions, today, zone) {
                 Some(amount) => {
                     let (m, roughly) = crate::amount::rounded(&amount);
                     about |= roughly;
@@ -666,7 +732,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
                 None => (usual, length(usual)),
             };
             total += minutes;
-            out.today.push(Row { uid: t.uid.clone(), title: t.title.clone(), length: said, minutes, word: rhythm(t), steps: has_steps(t), play: played(t, tasks) });
+            out.today.push(Row { uid: t.uid.clone(), title: t.named(), length: said, minutes, word: rhythm(t), steps: has_steps(t), play: played(t, tasks), run: planned(t) });
         } else {
             let word = if t.resting() {
                 last(t).map_or_else(|| tr.text("routine-tab-when-wanted", None), |l| format!("{} · {l}", tr.text("routine-tab-when-wanted", None)))
@@ -677,7 +743,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
                     None => rhythm(t),
                 }
             };
-            out.resting.push(Row { uid: t.uid.clone(), title: t.title.clone(), word, steps: has_steps(t), play: played(t, tasks), ..Row::default() });
+            out.resting.push(Row { uid: t.uid.clone(), title: t.named(), word, steps: has_steps(t), play: played(t, tasks), run: planned(t), ..Row::default() });
         }
     }
     let sum = length(total);
@@ -702,7 +768,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         if matches!(preset.tight.as_str(), "skips" | "adds") {
             parts.push(tr.text(&format!("routine-tab-tight-{}", preset.tight), None));
         }
-        out.offered.push(Offered { id: preset.id.clone(), title, group, said: parts.join(" · "), form: preset.form.clone() });
+        out.offered.push(Offered { id: preset.id.clone(), title, group, said: parts.join(" · "), form: preset.form.clone(), ..Offered::default() });
     }
     out
 }
@@ -1020,6 +1086,9 @@ mod tests {
         let nothing = narrowed(r#"{"words":"balai"}"#);
         assert!(nothing.any && nothing.today.is_empty() && nothing.resting.is_empty());
         assert!(!view(&[], &[], &fr, today, 30, &zone, &Narrow::default(), &of).any);
+        // One closed for good shows nowhere: the offer stays open by itself.
+        let over = Task { uid: "o".into(), title: "Finie".into(), rhythm: Rhythm::WhenWanted, status: Status::Completed, ..Task::default() };
+        assert!(!view(&[over], &[], &fr, today, 30, &zone, &Narrow::default(), &of).any);
         let mut household = tasks.to_vec();
         household[0].area = "household".into();
         household[1].area = "admin".into();

@@ -54,7 +54,8 @@ pub enum Mark {
 }
 
 impl Mark {
-    fn of(c: char) -> Option<Mark> {
+    /// The mark that character says; None for any other.
+    pub fn of(c: char) -> Option<Mark> {
         match c {
             ' ' => Some(Mark::Open),
             'x' | 'X' => Some(Mark::Done),
