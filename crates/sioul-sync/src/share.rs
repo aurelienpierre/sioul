@@ -3244,6 +3244,11 @@ fn blank(path: &Path) -> bool {
     }
 }
 
+/// Whether `path` changed in the last seconds (`LIST_SETTLES`): a save in place may not be over.
+fn being_written(path: &Path) -> bool {
+    crate::files::metadata(path).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < LIST_SETTLES)
+}
+
 /// Sioul's own lists (`LISTS`), and the persons' store (`guarded_lists`), of
 /// the stores read now that this device knew and that are gone, or of no
 /// bytes but blanks, their folder there (a notes folder not mounted is
@@ -3262,7 +3267,7 @@ fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory)
             // A save in place caught between its truncation and its writing looks blank for an
             // instant: one written in the last seconds is looked at again at the next exchange,
             // never rebuilt over what its editor writes then (review S34).
-            let settling = crate::files::metadata(&path).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < LIST_SETTLES);
+            let settling = being_written(&path);
             let born = file == SETTINGS_FILE && !gone && !settling && born_again(store, &path, memory);
             let lost = gone || (blank(&path) && !settling);
             (lost || born).then(|| (file.to_string(), !lost))
@@ -11467,6 +11472,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         // One of Sioul's own lists (`LISTS`) gone, or left blank, since this exchange looked
         // (`lists_lost` took it before): the same, never written from what came alone.
         let list_gone = is_list(file) && (!path.present() || blank(&path)) && known_here(&memory, file) && !rebuilt(file);
+        if list_gone && path.present() && being_written(&path) {
+            // Its editor may be between its truncation and its writing: what came waits for the
+            // next exchange, as `lists_lost` does.
+            continue;
+        }
         if (of_medicines(store) && !path.present() && sioul_core::health::witnessed(&path) && !rebuilt(file)) || list_gone {
             outcome.problems.push(format!("{}:{file}", if list_gone { "share-list-back" } else { "share-not-medicines" }));
             if !memory.rebuild.contains(file.as_str()) {
@@ -12482,9 +12492,11 @@ fn apart_settled(stores: &[Store], memory: &Memory, found: &Found) -> bool {
 }
 
 /// Whether every settings file and log stamped as it stood was read: one that
-/// did not read once may hold a change its stamp will not show again.
+/// did not read once may hold a change its stamp will not show again. One too
+/// large to travel (`LARGEST`) is not waited for: its stamp tells when it changes.
 fn all_read_here(standing: &Standing, stores: &[Store], found: &Found) -> bool {
-    found.unknown.iter().filter(|file| !found.too_big.contains(*file)).all(|file| locate(stores, file).is_none_or(|(_, path)| !standing.files.contains_key(&path)))
+    let too_large = |path: &Path| crate::files::metadata(path).is_ok_and(|meta| meta.len() > LARGEST);
+    found.unknown.iter().filter(|file| !found.too_big.contains(*file)).all(|file| locate(stores, file).is_none_or(|(_, path)| !standing.files.contains_key(&path) || too_large(&path)))
 }
 
 /// Whether a folder of notes or papers stands as this process last listed it

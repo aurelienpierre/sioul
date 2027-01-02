@@ -3477,6 +3477,24 @@ fn a_file_that_did_not_read_is_never_settled() {
     w.done();
 }
 
+/// A file too large to travel keeps no exchange awake; cut down again, it goes.
+#[cfg(unix)]
+#[test]
+fn a_file_too_large_to_travel_keeps_no_exchange_awake() {
+    let w = Windows::new("quiet-large");
+    let desk = &w.desk;
+    desk.write("config/safe-senders.txt", "a@example.org\n");
+    w.turn(desk);
+    desk.write("config/safe-senders.txt", &"b@example.org\n".repeat(LARGEST as usize / 14 + 1));
+    w.turn(desk);
+    w.settle(desk);
+    assert!(w.turn(desk).quiet);
+    desk.write("config/safe-senders.txt", "a@example.org\nc@example.org\n");
+    let went = w.turn(desk);
+    assert!(!went.quiet && went.sent > 0, "{went:?}");
+    w.done();
+}
+
 /// Another device asks for a full round in its notes: seen at the next exchange.
 #[cfg(unix)]
 #[test]

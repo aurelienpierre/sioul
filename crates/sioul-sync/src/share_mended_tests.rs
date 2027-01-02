@@ -1285,12 +1285,49 @@ fn a_list_left_blank_between_the_look_and_the_write_loses_nothing() {
     (list.set)(&phone, "three", "three");
     exchange_lists(&pair, &pair.phone);
     let path = desk.join(list.file);
-    while_it_runs(move || files::write(&path, "\n").unwrap());
+    while_it_runs(move || {
+        files::write(&path, "\n").unwrap();
+        LISTS_HERE[1].settled(path.parent().unwrap());
+    });
     exchange_lists(&pair, &pair.desk);
     assert!(list.held(&pair.desk).is_empty() || list.held(&pair.desk).len() == 3, "never the new one alone: {:?}", list.held(&pair.desk));
     turns(4);
     for device in [&pair.desk, &pair.phone] {
         assert_eq!(list.held(device).len(), 3, "{:?}", list.held(device));
+    }
+}
+
+/// A list caught between an editor's truncation and its writing, as another
+/// device's entry comes: the editor's save stands, and the entry comes too.
+#[test]
+fn a_list_caught_while_an_editor_saves_it_keeps_that_save() {
+    let pair = lists_pair("caught-blank");
+    let list = &LISTS_HERE[1];
+    let (desk, phone) = (pair.desk.path("data/records"), pair.phone.path("data/records"));
+    let turns = |n: usize| {
+        for _ in 0..n {
+            for device in [&pair.desk, &pair.phone] {
+                pair.now.set(pair.now.get() + MINUTE);
+                exchange_lists(&pair, device);
+            }
+        }
+    };
+    (list.set)(&desk, "one", "first");
+    list.settled(&desk);
+    turns(2);
+    (list.set)(&phone, "two", "two");
+    exchange_lists(&pair, &pair.phone);
+    let path = desk.join(list.file);
+    let edited = files::read_to_string(&path).unwrap().replace("first", "edited");
+    let caught = path.clone();
+    while_it_runs(move || files::write(&caught, "").unwrap());
+    exchange_lists(&pair, &pair.desk);
+    files::write(&path, edited).unwrap();
+    list.settled(&desk);
+    turns(4);
+    for device in [&pair.desk, &pair.phone] {
+        let held = list.held(device);
+        assert_eq!((held.get("one").map(String::as_str), held.get("two").map(String::as_str)), (Some("edited"), Some("two")), "{held:?}");
     }
 }
 

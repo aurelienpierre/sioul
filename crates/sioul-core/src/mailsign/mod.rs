@@ -240,7 +240,7 @@ fn typed_at_the_end<'a>(body: &'a str, account: &Account) -> Option<(&'a str, St
 /// signed with the words alone, the links or the pictures left to say, gives
 /// those words to the whole signature below, so that none is said twice. A
 /// name alone on the last line closes the text only under "-- ", a blank line
-/// or a line that ends with a comma: else it may be a list's last name.
+/// or a closing (`closes_here`): else it may be a list's last name.
 pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
     draft.signature_below = true;
     let Some(account) = account else { return };
@@ -251,12 +251,21 @@ pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
         draft.signature_below = false;
         return;
     }
-    let closing = before.trim().is_empty() || before.ends_with("\n\n") || before.trim_end().ends_with(',') || before.trim_end_matches('\n').lines().next_back() == Some(SIGNATURE_LINE);
+    let closing = before.trim().is_empty() || before.ends_with("\n\n") || before.trim_end_matches('\n').lines().next_back().is_some_and(closes_here);
     if !form.contains('\n') && !closing {
         return;
     }
     let before = before.trim_end_matches('\n');
     draft.body = before.strip_suffix(SIGNATURE_LINE).filter(|b| b.is_empty() || b.ends_with('\n')).unwrap_or(before).trim_end().to_string();
+}
+
+/// Closings written without a comma.
+const CLOSINGS: [&str; 16] = ["cordialement", "bien cordialement", "cordialement vôtre", "bien à vous", "sincèrement", "respectueusement", "merci", "merci d’avance", "regards", "kind regards", "best regards", "warm regards", "best wishes", "sincerely", "yours sincerely", "thank you"];
+
+/// Whether a name on the line below `line` signs the text: "-- ", a comma at its end, or a closing.
+fn closes_here(line: &str) -> bool {
+    let words = line.trim().trim_end_matches(['.', '!']).trim_end().replace('\'', "’").to_lowercase();
+    line == SIGNATURE_LINE || words.ends_with(',') || CLOSINGS.contains(&words.as_str())
 }
 
 fn links_of(account: &Account) -> Vec<Link> {

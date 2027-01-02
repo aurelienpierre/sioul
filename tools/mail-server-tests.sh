@@ -119,7 +119,7 @@ against() {
     if [ ${#asked[@]} -gt 0 ]; then
         # `--exact` with a name no test has is a success: each name is looked for first.
         for test in "${asked[@]}"; do
-            run --list --ignored --exact "$test" | grep -q ': test$' || { echo "No test named $test"; exit 1; }
+            run --list --ignored --exact "$test" | grep ': test$' > /dev/null || { echo "No test named $test"; exit 1; }
         done
         tests=("${asked[@]}")
     else
