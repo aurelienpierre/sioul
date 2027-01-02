@@ -1225,6 +1225,8 @@ pub struct Planned {
     pub importance: Importance,
     /// The last day it can start for every date after it to hold.
     pub latest_start: Option<Date>,
+    /// Goes before what is important for its date: near (`SOON_DAYS`), or with few days left to do it.
+    pub near: bool,
     /// The days the plan gives it.
     pub start: Option<Date>,
     pub finish: Option<Date>,
@@ -1650,6 +1652,8 @@ fn loops(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
 const UNSAID: u8 = 5;
 /// A latest start this many days ahead, or nearer, comes before what is important.
 pub const SOON_DAYS: i64 = 2;
+/// How far ahead, in days, a date is looked at for how few days are left to do its task.
+const SOON_LOOKED: i64 = 31;
 
 /// How the plan ranks two tasks: smaller comes first.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -1971,13 +1975,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // The usual places it cannot be done at: hours spent there take none of it.
     let bars: Vec<Bars> = (0..n).map(|i| settings.barred(tasks[i], edge[i].is_some())).collect();
     let weekly: Vec<u32> = (0..n).map(|i| settings.week.iter().map(|r| r.for_task(usable[i], bars[i])).sum()).collect();
-    let mut latest: Vec<Option<Date>> = vec![None; n];
     // The day a task must be done by, its hour counted (`Task::due_at`): an hour that leaves it
     // no room that morning makes it the day before's. A tie's date past presses nothing. Not
     // negotiable: its edge's day, laid then whatever its hours hold.
     let due_by: Vec<Option<Date>> = (0..n).map(|i| edge[i].map(|e| e.date).or_else(|| done_by(tasks[i], laid[i], usable[i], bars[i], settings, moment, &plan_zone))).collect();
+    let latest_by = |due: &dyn Fn(usize) -> Option<Date>| {
+    let mut latest: Vec<Option<Date>> = vec![None; n];
     for &i in topological.iter().rev() {
-        let mut finish = due_by[i];
+        let mut finish = due(i);
         for &s in &order_edges[i] {
             let gap = preds[s].iter().find(|(p, _)| *p == i).map_or(Gap::default(), |(_, g)| *g);
             if let Some(start) = latest[s] {
@@ -1990,6 +1995,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let days = if weekly[i] == 0 { 0 } else { i64::from(laid[i]) * 7 / i64::from(weekly[i]) };
         latest[i] = finish.map(|f| add_days(f, -days));
     }
+    latest
+    };
+    let latest = latest_by(&|i| due_by[i]);
 
     // How important each is (docs/tasks.md, "Important, normal, can wait"): its own number, else
     // its nearest bigger task's. Held to a time, one that can wait goes as a normal one: not
@@ -2064,8 +2072,26 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     // Today's order as first planned, in a steady plan: each kept task's place.
     let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
-    let must_start_today = |i: usize| !can_wait(i) && latest[i].is_some_and(|d| d <= today);
-    let soon_by = day_number(add_days(today, SOON_DAYS));
+    // The latest start that orders: the date of a task that can wait presses nothing that it waits for.
+    let pressing: Vec<Option<Date>> = if importance.contains(&Importance::CanWait) { latest_by(&|i| due_by[i].filter(|_| !can_wait(i))) } else { latest.clone() };
+    let must_start_today = |i: usize| !can_wait(i) && pressing[i].is_some_and(|d| d <= today);
+    let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
+    let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
+    let office_closed = |i: usize, day: Date| followed[i].shut_on(&settings.holidays, day);
+    // Near: within `SOON_DAYS`, or with no more than that many days left, today and up to it, on which the task can be
+    // done (its hours, days off, its office's days, what events leave): hours of one day a week
+    // are not lost to a task that is important and has no date.
+    let soon_by = add_days(today, SOON_DAYS);
+    let soon = |i: usize| -> Option<Date> {
+        let start = pressing[i].filter(|_| !can_wait(i))?;
+        let could = |day: Date| {
+            let shut = settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][day.weekday().to_monday_zero_offset() as usize] || office_closed(i, day)));
+            !shut && settings.room_on(day).for_task(usable[i], bars[i]) >= laid[i].clamp(1, 60)
+        };
+        let left = day_number(start) - day_number(today);
+        let few = || (1..=SOON_DAYS as usize + 1).contains(&(0..=left).map(|k| add_days(today, k)).filter(|&day| could(day)).take(SOON_DAYS as usize + 2).count());
+        (start <= soon_by || (weekly[i] > 0 && left <= SOON_LOOKED && few())).then_some(start)
+    };
     // Where the person is, as the plan reads it: no device asked, so « with a computer » orders nothing.
     let here = crate::whereabouts::Here { at: settings.at.clone(), book: settings.stand.book.clone(), computer: None };
     let rank = |i: usize| Rank {
@@ -2083,9 +2109,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             None if must_start_today(i) => (0, 0),
             None => (2, 0),
         },
-        soon: latest[i].map(day_number).filter(|&day| day <= soon_by && !can_wait(i)).unwrap_or(i64::MAX),
+        soon: soon(i).map_or(i64::MAX, day_number),
         importance: importance[i],
-        latest_start: latest[i].map_or(i64::MAX, day_number),
+        latest_start: if can_wait(i) { latest[i] } else { pressing[i] }.map_or(i64::MAX, day_number),
         unblocks: Reverse(unblocks[i]),
         priority: number[i],
         place: here.fit(&tasks[i].place),
@@ -2181,9 +2207,6 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let order = kahn(n, &order_edges, &open, |i| keyed(&best_open, i));
     // The days each task's office opens: its own hours, else its office's card's, else offices' usual days;
     // and the days it is shut besides (public holidays, the days its card says closed).
-    let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
-    let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
-    let office_closed = |i: usize, day: Date| followed[i].shut_on(&settings.holidays, day);
     // The day's test by minutes (places §5): a task that asks its place open, or for daylight or dry
     // weather, goes on a day only when the minutes where its place is open, its conditions hold
     // and its hours are free (meals and times for you aside, today from now) hold its step. A place
@@ -3000,6 +3023,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 unblocks: unblocks[i],
                 importance: importance[i],
                 latest_start: latest[i],
+                near: soon(i).is_some(),
                 start: start[i],
                 finish: finish[i],
                 tight,

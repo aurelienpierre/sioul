@@ -832,6 +832,15 @@ impl Bank {
             .fold(None, |span: Option<(Date, Date)>, d| Some(span.map_or((d, d), |(a, b)| (a.min(d), b.max(d)))));
         // The ids this statement gives: an older line of one of them is that line, never another's.
         let given: std::collections::BTreeSet<&str> = statement.movements.iter().map(|m| m.id.as_str()).filter(|id| !id.is_empty()).collect();
+        // A line this source names by its own id, paired before with another id of this source: that
+        // one was another payment, which its next coming adds.
+        if origin != FROM_MAIL {
+            for old in self.movements.iter().filter(|old| ours(&old.account) && given.contains(old.id.as_str())) {
+                if let Some(mark) = self.marks.get_mut(&(old.account.clone(), old.id.clone())).filter(|mark| mark.origin != origin && mark.origin != FROM_MAIL && !mark.aliases.is_empty() && !mark.aliases.contains(&old.id)) {
+                    mark.aliases = vec![old.id.clone()];
+                }
+            }
+        }
         let mut paired_now: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
         // A line's merchant category, as the statement gives it, kept on the line it is (never over one known).
         let mut categories: Vec<((String, String), String)> = Vec::new();
@@ -1525,7 +1534,7 @@ mod tests {
     fn a_payment_beside_one_of_the_same_id_is_never_lost() {
         let aaa = || line("", "AAA", "2026-12-10", 4820, "SHOP ONE");
         for day in ["2026-12-10", "2026-12-11"] {
-            for fetches in [vec![vec![aaa(), line("", "BBB", day, 4820, "SHOP TWO")]], vec![vec![line("", "BBB", day, 4820, "SHOP TWO"), aaa()]], vec![vec![aaa()], vec![line("", "BBB", day, 4820, "SHOP TWO")]]] {
+            for fetches in [vec![vec![aaa(), line("", "BBB", day, 4820, "SHOP TWO")]], vec![vec![line("", "BBB", day, 4820, "SHOP TWO"), aaa()]], vec![vec![aaa()], vec![line("", "BBB", day, 4820, "SHOP TWO")]], vec![vec![line("", "BBB", day, 4820, "SHOP TWO")], vec![line("", "BBB", day, 4820, "SHOP TWO"), aaa()]]] {
                 let mut bank = Bank::default();
                 bank.import(&Statement { account: "main".into(), movements: vec![aaa()], ..Statement::default() });
                 for movements in fetches {

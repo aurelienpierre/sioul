@@ -81,6 +81,7 @@ jobs:
       sync: ${{ steps.scope.outputs.sync }}
       window: ${{ steps.scope.outputs.window }}
       qml: ${{ steps.scope.outputs.qml }}
+      site: ${{ steps.scope.outputs.site }}
       rust: ${{ steps.scope.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -125,6 +126,12 @@ jobs:
           fi
           echo "$(echo $qml | wc -w) QML tests"
           echo "qml=$qml" >> "$GITHUB_OUTPUT"
+          # The website: built when its pages, the notes or what builds them changed.
+          if [ -n "$base" ] && git diff --quiet "$base" "$GITHUB_SHA" -- website docs tools/qml-docs.py .github/workflows/fast.yml; then
+            echo "site=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          fi
           # Clippy reads every crate at once: nothing to read again when no Rust changed.
           if [ -n "$base" ] && git diff --quiet "$base" "$GITHUB_SHA" -- 'crates/*.rs' 'crates/*/Cargo.toml' Cargo.toml Cargo.lock .github/workflows/fast.yml; then
             echo "rust=false" >> "$GITHUB_OUTPUT"
@@ -251,6 +258,41 @@ jobs:
           SIOUL_RUST_ALONE: '1'
           QMAKE: /usr/bin/qmake6
         run: cargo clippy --profile fast --locked --keep-going --workspace --all-targets -- -D warnings
+
+      # The code's documentation, which the website publishes (pages.yml): a broken link in a
+      # comment leaves it out of the site.
+      - name: The code's documentation
+        if: ${{ !cancelled() }}
+        env:
+          SIOUL_RUST_ALONE: '1'
+          QMAKE: /usr/bin/qmake6
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --profile fast --locked --keep-going --workspace --no-deps --document-private-items
+
+  # The guide and the design notes as pages.yml builds them: a link to an anchor that is not there
+  # stops the site's publication.
+  website:
+    name: Website
+    needs: sources
+    if: needs.sources.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - run: pip install zensical==0.0.67 polib==1.2.0
+      - name: The translations, checked
+        run: |
+          if ! command -v msgmerge > /dev/null; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gettext
+          fi
+          python3 website/i18n.py ci fr
+      - name: The design notes, then the site
+        run: bash website/build.sh --strict
 
   # The window's unit tests, in a D-Bus session of their own. Its QML goes in
   # as bytecode (crates/sioul-app/build.rs, `qml_as_bytecode`), its C++ and
@@ -379,7 +421,7 @@ jobs:
 
   green:
     name: Green
-    needs: [sources, rust, clippy, window, qml]
+    needs: [sources, rust, clippy, website, window, qml]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

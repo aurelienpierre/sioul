@@ -1272,12 +1272,11 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         }
         // What its word decided: put before others that are not as important, or offered since nothing
         // else can be done now.
-        let soon = planned.latest_start.is_some_and(|d| days_between(cx.today, d) <= crate::plan::SOON_DAYS);
         let passed = |t: &&Task| cx.planned(&t.uid).is_some_and(|p| p.importance > planned.importance);
         if planned.importance == Importance::CanWait && free.iter().all(|t| can_wait(t)) {
             why.insert(0, cx.tr.text("task-why-can-wait", None));
-        } else if planned.importance == Importance::Important && !firm && !soon && first.status != Status::InProcess && candidates.iter().any(passed) {
-            let own = first.priority > 0 || crate::tasks::importance_above(cx.tasks, first) == Importance::Important;
+        } else if planned.importance == Importance::Important && !firm && !planned.near && first.status != Status::InProcess && candidates.iter().any(passed) {
+            let own = if first.priority > 0 { Importance::of(first.priority) } else { crate::tasks::importance_above(cx.tasks, first) } == Importance::Important;
             why.insert(0, cx.tr.text(if own { "task-why-important" } else { "task-why-important-after" }, None));
         }
         if why.is_empty() {

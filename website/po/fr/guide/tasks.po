@@ -1380,8 +1380,8 @@ msgstr "**Une attente en minutes ou en heures** : une attente qui n’est pas 
 
 #. item
 #: docs/guide/tasks.md:416
-msgid "**The next step**, among the tasks free to start: the one you started; then the one whose date is behind or within two days, counting the work behind it; then what is **Important**; then the one whose date comes soonest; then the one that frees the most others; then the smaller one. What **can wait** comes after all of them ([Important, normal, can wait](#importance))."
-msgstr "**L’étape suivante**, parmi les tâches libres de commencer : celle que vous avez commencée ; puis celle dont la date est passée ou arrive dans les deux jours, en comptant le travail qui attend derrière elle ; puis ce qui est **Important** ; puis celle dont la date vient le plus tôt ; puis celle qui en libère le plus ; puis la plus petite. Ce qui **peut attendre** vient après toutes les autres ([Importante, normale, peut attendre](#importance))."
+msgid "**The next step**, among the tasks free to start: the one you started; then the one whose date is behind or within two days, counting the work behind it, or that leaves it three days or fewer in your hours; then what is **Important**; then the one whose date comes soonest; then the one that frees the most others; then the smaller one. What **can wait** comes after all of them ([Important, normal, can wait](#importance))."
+msgstr "**L’étape suivante**, parmi les tâches libres de commencer : celle que vous avez commencée ; puis celle dont la date est passée ou arrive dans les deux jours, en comptant le travail qui attend derrière elle, ou qui ne lui laisse que trois jours ou moins dans vos heures ; puis ce qui est **Important** ; puis celle dont la date vient le plus tôt ; puis celle qui en libère le plus ; puis la plus petite. Ce qui **peut attendre** vient après toutes les autres ([Importante, normale, peut attendre](#importance))."
 
 #. item
 #: docs/guide/tasks.md:417
@@ -2013,8 +2013,8 @@ msgstr "Une tâche n’a besoin ni de date ni d’heure pour venir à son tour�
 
 #. item
 #: docs/guide/tasks.md:575
-msgid "**Important** comes before the others, except what must start within two days to keep its date. Now says \"It is important.\""
-msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date. Maintenant dit « Elle est importante. »"
+msgid "**Important** comes before the others, except what must start within two days to keep its date, or has only three days or fewer left in your hours. Now says \"It is important.\""
+msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou n’a plus que trois jours ou moins dans vos heures. Maintenant dit « Elle est importante. »"
 
 #. item
 #: docs/guide/tasks.md:576
@@ -3832,8 +3832,8 @@ msgstr "**L’ordre** : le tri topologique de Kahn sur les tâches ouvertes 
 
 #. item
 #: docs/guide/tasks.md:888
-msgid "**The next step**, among the tasks free to start: the one started; then the one whose latest start (its date asked, minus the work behind it) has come or comes within two days; then the more important (`PRIORITY`: 1 to 4 important, 5 or none normal, 6 to 9 can wait); then the one whose latest start comes first; then the one that frees the most; then the smaller. What can wait comes after the others, started or not. A task is at least as important as what waits for it."
-msgstr "**L’étape suivante**, parmi les tâches libres de commencer : celle qui est commencée ; puis celle dont le début au plus tard (sa date demandée, moins le travail qui attend derrière elle) est arrivé ou arrive dans les deux jours ; puis la plus importante (`PRIORITY` : de 1 à 4 importante, 5 ou rien normale, de 6 à 9 peut attendre) ; puis celle dont le début au plus tard vient d’abord ; puis celle qui en libère le plus ; puis la plus petite. Ce qui peut attendre vient après les autres, commencé ou non. Une tâche est au moins aussi importante que ce qui l’attend."
+msgid "**The next step**, among the tasks free to start: the one started; then the one whose latest start (its date asked, minus the work behind it) has come, comes within two days, or leaves it three days or fewer in your hours; then the more important (`PRIORITY`: 1 to 4 important, 5 or none normal, 6 to 9 can wait); then the one whose latest start comes first; then the one that frees the most; then the smaller. What can wait comes after the others, started or not. A task is at least as important as what waits for it."
+msgstr "**L’étape suivante**, parmi les tâches libres de commencer : celle qui est commencée ; puis celle dont le début au plus tard (sa date demandée, moins le travail qui attend derrière elle) est arrivé, arrive dans les deux jours, ou ne lui laisse que trois jours ou moins dans vos heures ; puis la plus importante (`PRIORITY` : de 1 à 4 importante, 5 ou rien normale, de 6 à 9 peut attendre) ; puis celle dont le début au plus tard vient d’abord ; puis celle qui en libère le plus ; puis la plus petite. Ce qui peut attendre vient après les autres, commencé ou non. Une tâche est au moins aussi importante que ce qui l’attend."
 
 #. item
 #: docs/guide/tasks.md:889

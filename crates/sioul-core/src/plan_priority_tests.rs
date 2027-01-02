@@ -287,6 +287,37 @@ fn what_is_important_loses_no_near_date() {
     assert!(!plan.items["dated"].tight, "{:?}", plan.days);
 }
 
+/// Near is counted in days the task can be done on: with hours on two days of the week, or an
+/// office open one day, an important task without a date takes no dated task's last day.
+#[test]
+fn what_is_important_leaves_the_last_day_of_hours() {
+    let week = |hours: [u32; 7]| Settings { week: Settings::flat(hours).week, ..settings() };
+    // Hours on Monday and on Friday; asked for Thursday: Monday alone holds it.
+    let plan = made_with(&[said(task("important", 120), 1), dated(task("dated", 30), "2026-10-08")], &week([120, 0, 0, 0, 120, 0, 0]));
+    assert!(plan.items["dated"].near && !plan.items["dated"].tight && plan.items["dated"].finish <= Some(day("2026-10-08")), "{:?}", plan.days);
+    // An office open on Mondays alone.
+    let office = Settings { office_days: [true, false, false, false, false, false, false], ..week([120; 7]) };
+    let plan = made_with(&[said(task("important", 900), 1), Task { office_hours: true, ..dated(task("office", 90), "2026-10-08") }], &office);
+    assert!(plan.items["office"].near && !plan.items["office"].tight && plan.items["office"].start == Some(day("2026-10-05")), "{:?}", plan.days);
+    // Every day open: three days ahead is not near, and days off count as none.
+    let four = [said(task("important", 30), 1), dated(task("dated", 30), "2026-10-06")];
+    assert!(!made(&four).items["dated"].near);
+    let off = Settings { closed: [day("2026-10-04")].into(), ..settings() };
+    assert!(made_with(&four, &off).items["dated"].near);
+}
+
+/// The date of what can wait presses nothing it waits for; the card still says it.
+#[test]
+fn a_date_that_can_wait_pushes_nothing_ahead() {
+    let tasks = [waits(said(dated(task("shoes", 20), "2026-09-28"), 9), "polish"), task("polish", 20), said(task("important", 60), 1)];
+    let plan = made(&tasks);
+    assert_eq!(plan.ready[0], "important", "{:?}", plan.ready);
+    assert!(plan.items["polish"].latest_start < Some(today()) && !plan.items["polish"].near);
+    // Another task that cannot wait, with a date of its own: that one presses.
+    let plan = made(&[tasks.to_vec(), vec![waits(dated(task("walk", 20), "2026-10-04"), "polish")]].concat());
+    assert_eq!(plan.ready[0], "polish", "{:?}", plan.ready);
+}
+
 /// Held to a time, one that can wait goes as a normal one.
 #[test]
 fn a_time_that_holds_keeps_its_place() {
