@@ -605,7 +605,8 @@ pub(crate) fn as_it_reads(raw: &[u8], body: usize, content: &[u8], too: &[&str])
     for line in head.split_inclusive(|b| *b == b'\n') {
         if !line.starts_with(b" ") && !line.starts_with(b"\t") {
             let name = String::from_utf8_lossy(line.split(|b| *b == b':').next().unwrap_or_default()).trim().to_ascii_lowercase();
-            keep = name.starts_with("content-") || too.contains(&name.as_str());
+            // A line with no colon is no header: what is folded under it would be read as one.
+            keep = line.contains(&b':') && (name.starts_with("content-") || too.contains(&name.as_str()));
         }
         if keep {
             out.extend_from_slice(line);
