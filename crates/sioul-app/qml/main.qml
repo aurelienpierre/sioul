@@ -1549,17 +1549,14 @@ SioulWindow {
         budgetsPage.openMovement(address)
     }
 
-    // A client, or a part of their file, by its address.
+    // A client, or a part of their file, by its address (`clients::address`; ClientsPage.qml,
+    // `openPart`): a record, a note, an attachment; a part no longer there is said.
     function openClientPart(address) {
-        // `clients::address`: "<id>/db/<kind>/<row>", "<id>/note/<note>"; another part, their page.
-        const [client, part, kind, row] = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
-        if (part === "db" && row)
-            window.showClientRecord(client, kind + "/" + row)
-        else {
-            window.showClient(client)
-            if (part === "note" && kind)
-                window.clientsPage.openNote(client, kind, "")
-        }
+        const parts = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
+        window.showClient(parts[0])
+        // Written again from what it reads as: a "%" alone in it stops nothing.
+        if (parts.length > 1)
+            window.clientsPage.openPart("sioul:client/" + parts.map(encodeURIComponent).join("/"))
     }
 
     // A message, from anywhere but Mail's own list and the Porch's own rows (the
