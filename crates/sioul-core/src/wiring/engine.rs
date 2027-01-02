@@ -749,13 +749,20 @@ pub struct Outcome {
     /// Papers taken out because an antivirus refused their file, by title:
     /// said once by the device that read them.
     pub taken_out: Vec<String>,
+    /// A timer stopped with a task a rule closed: the caller says so wherever
+    /// the time running shows.
+    #[serde(skip)]
+    pub timer_stopped: bool,
+    /// What could not be written after a task a rule closed (its turn, its
+    /// steps), for the caller to say.
+    pub unfinished: Vec<String>,
     /// What could not be written, said once.
     pub problems: Vec<String>,
 }
 
 impl Outcome {
     pub fn is_empty(&self) -> bool {
-        self.done.is_empty() && self.notices.is_empty() && self.refused.is_empty() && self.taken_out.is_empty() && self.problems.is_empty()
+        self.done.is_empty() && self.notices.is_empty() && self.refused.is_empty() && self.taken_out.is_empty() && self.problems.is_empty() && !self.timer_stopped && self.unfinished.is_empty()
     }
 }
 
@@ -1657,13 +1664,33 @@ impl<'a> Engine<'a> {
             if self.open_steps_or_waits(&uid, &task) {
                 return Err("rules-refused-open-steps");
             }
+            // A routine timed, or a step of it, since the moment, its timer running here or stopped: its turn is
+            // being done after it, and that time would be the next one's.
+            if task.comes_back() {
+                let since = stamp.timestamp().as_second();
+                let timed: Vec<String> = crate::timelog::running().filter(|r| r.start > since).map(|r| r.task).into_iter().chain(crate::timelog::sessions().into_iter().filter(|s| s.start > since).map(|s| s.task)).collect();
+                if !timed.is_empty() {
+                    let tasks = super::kept::every_task(self);
+                    let family = crate::turns::family(&tasks, &uid);
+                    if timed.iter().any(|t| family.contains(t.as_str())) {
+                        return Err("rules-refused-timed");
+                    }
+                }
+            }
             let done = crate::tasks::set_status(&text, crate::tasks::Status::Completed, &self.zone, &stamp).map_err(|_| "rules-refused-write")?;
-            planned.push((uid, list, path, text, done));
+            planned.push((uid, list, path, text, done, task));
         }
         let mut doings = Vec::new();
-        for (uid, list, path, text, done) in planned {
+        let before = if c.mode == Mode::Preview || planned.is_empty() { Vec::new() } else { super::kept::every_task(self) };
+        for (uid, list, path, text, done, was) in planned {
+            let mut files = vec![FileChange { path: path.clone(), before: Some(text), after: Some(done.clone()) }];
             if c.mode != Mode::Preview {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
+                // Its timer, its turn and its steps, as after any tick.
+                let after = crate::turns::after_done(&before, std::slice::from_ref(&uid), &stamp, self.config.tasks.estimate.unwrap_or(30));
+                FileChange::joined(&mut files, after.files);
+                c.work.timer_stopped |= after.stopped.is_some();
+                c.work.unfinished.extend(after.problems);
             }
             // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
             // A cooking ended as its meal began says so (`cooked`, preset B.17, phase 25).
@@ -1673,8 +1700,8 @@ impl<'a> Engine<'a> {
                 _ if paid => "paid-closed",
                 _ => "closed",
             };
-            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
-            doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
+            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), was: if was.comes_back() { super::kept::ended_was(&was, files[0].before.as_deref().unwrap_or_default(), &files[1..], &self.zone) } else { String::new() }, ..c.base.clone() };
+            doings.push(Doing { act, files, ..Doing::default() });
         }
         Ok(doings)
     }
@@ -2115,6 +2142,8 @@ impl Outcome {
         self.notices.extend(other.notices);
         self.refused.extend(other.refused);
         self.taken_out.extend(other.taken_out);
+        self.timer_stopped |= other.timer_stopped;
+        self.unfinished.extend(other.unfinished);
         for problem in other.problems {
             if !self.problems.contains(&problem) {
                 self.problems.push(problem);

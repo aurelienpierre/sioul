@@ -75,7 +75,7 @@ pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
             "uri": links::task_uri(&task.uid), "uid": task.uid, "title": task.title, "rhythm": rhythm, "state": is,
             "next_turn": if task.template() && !task.called() { Value::Null } else { json!(sioul_core::tasks::turn_day(task).map(|d| d.to_string())) },
             "last_done": task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done).map(|t| super::fields::local_time(t.at)),
-            "area": areas.of(task).id(), "amount": sioul_core::amount::now_of(task, estimate, &sessions, now.date(), now.time_zone()),
+            "area": areas.of(task).id(), "amount": sioul_core::amount::now_of(task, &loaded.tasks, estimate, &sessions, now.date(), now.time_zone()),
             "auto": task.play_auto, "steps": played.map(|p| p.steps).unwrap_or_default(),
             "sequence": sequence.map(|r| r.id.clone()), "fields": sequence.map_or(Value::Null, |r| Value::Object(routine_record(r))),
         }));
@@ -267,6 +267,7 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
     let seen: Vec<sioul_core::tasks::Task> = loaded.tasks.iter().filter(|t| consent.allows(&links::task_uri(&t.uid))).cloned().collect();
     let taken = sioul_core::routines::taken(&seen);
     let word = |key: String| s.tr.text(&key, None);
+    let first_of = first_days(s, &loaded.tasks, &sioul_core::zone::now());
     let mut lines = Vec::new();
     let mut out = Vec::new();
     for preset in sioul_core::routines::shipped() {
@@ -278,17 +279,34 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
             (unit, false, _) => format!("{unit}, every {}", preset.every.max(1)),
         };
         let is_taken = taken.contains(&preset.id);
-        lines.push(format!("{} <{}>: {rhythm}, {} min{}{}.", one_line(&title), preset.id, preset.minutes, if preset.long > 0 { format!(" or {}", preset.long) } else { String::new() }, if is_taken { ", taken" } else { "" }));
+        let first = first_of(&preset).filter(|_| !is_taken);
+        lines.push(format!("{} <{}>: {rhythm}, {} min{}{}.", one_line(&title), preset.id, preset.minutes, if preset.long > 0 { format!(" or {}", preset.long) } else { String::new() }, match first.filter(|_| !is_taken) {
+            Some(day) => format!(", first run {day} if added now"),
+            None if is_taken => ", taken".to_string(),
+            None => String::new(),
+        }));
         let steps: Vec<Value> = preset.steps.iter().enumerate().map(|(n, st)| json!({ "title": word(format!("routine-preset-{}-step-{}", preset.id, n + 1)), "minutes": st[0], "wait": st[1], "at_most": st[2] })).collect();
         let items: Vec<String> = (1..=preset.items).map(|n| word(format!("routine-preset-{}-item-{n}", preset.id))).collect();
         out.push(json!({
             "preset": preset.id, "title": title, "group": preset.group, "group_title": word(format!("routine-group-{}", preset.group)),
             "rhythm": preset.rhythm, "every": preset.every, "since_done": preset.since_done, "every_winter": preset.winter,
             "tight": if preset.tight.is_empty() { "waits" } else { preset.tight.as_str() }, "minutes": preset.minutes, "long": preset.long,
-            "home": preset.home, "home_steps": preset.home_steps, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "list": preset.list, "form": preset.form, "taken": is_taken,
+            "home": preset.home, "home_steps": preset.home_steps, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "list": preset.list, "form": preset.form, "taken": is_taken, "first": first,
         }));
     }
     Ok(Answer { text: lines.join("\n"), data: json!({ "presets": out }) })
+}
+
+/// The day of an offered routine's first run, were it added now
+/// (`runs::first_day`), as the window's row says it: counted over every
+/// routine, those kept from agents too, which are never named by it.
+fn first_days(s: &Session, tasks: &[sioul_core::tasks::Task], now: &jiff::Zoned) -> impl Fn(&sioul_core::routines::Shipped) -> Option<jiff::civil::Date> + use<> {
+    use sioul_core::runs;
+    // The plan's own settings: the days off and today's hours left, as the window's.
+    let settings = super::read::Desk::read(s).settings;
+    let load = runs::load(tasks, settings.default_estimate, now.date(), runs::AHEAD, &Default::default());
+    let (south, today) = (sioul_core::tasks::south_of(&s.config), now.date());
+    move |preset| runs::first_day(preset, &load, south, today, &runs::fits(&settings, &preset.area))
 }
 
 /// A routine Sioul offers taken, as « Proposées » ▸ « Ajouter » takes it
@@ -296,7 +314,7 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// list new tasks go to), each step waiting for the one before by a written
 /// wait; said in the window with Undo. Refused, nothing written, when no such
 /// routine is offered or things in no project are closed to agents.
-fn take_preset(s: &Session, id: &str, list: Option<&str>, collections: Option<&Value>) -> Result<Answer, String> {
+fn take_preset(s: &Session, id: &str, list: Option<&str>, first: Option<jiff::civil::Date>, collections: Option<&Value>) -> Result<Answer, String> {
     if let Some((old, instead)) = sioul_core::routines::RETIRED.iter().find(|(old, _)| *old == id.trim()) {
         let instead: Vec<String> = instead.iter().map(|i| format!("“{}” <{i}>", one_line(&s.tr.text(&format!("routine-preset-{i}"), None)))).collect();
         return Err(format!("The routine “{old}” is no longer offered. Offered instead: {}. One taken earlier stays as it is. Nothing was written.", instead.join(", ")));
@@ -317,8 +335,21 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>, collections: Option<&V
     }
     let list = super::write::target_list(s, list)?;
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let today = now.date();
+    if first.is_some_and(|day| day < today) {
+        return Err("“first” is a day already past. Nothing was written.".into());
+    }
+    if first.is_some() && preset.rhythm == "when-wanted" {
+        return Err("This routine is done when wanted: it has no first day (“first”); call_template opens its turn. Nothing was written.".into());
+    }
     let south = sioul_core::tasks::south_of(&s.config);
-    let files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, now.date(), &zone, &now)?;
+    let chosen = first;
+    let first = first.or_else(|| first_days(s, &loaded.tasks, &now)(&preset));
+    let mut files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, first.unwrap_or(today), &zone, &now)?;
+    // A day given is the person's choice: « Étaler » never moves it.
+    if let (Some(day), Some(root)) = (chosen, files.first_mut()) {
+        root.1 = sioul_core::runs::first_chosen(&root.1, day, &zone, &now).map_err(|e| sioul_core::runs::refusal(&s.tr, e))?;
+    }
     let mut written: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
     for (_, text) in &files {
         let path = super::write::free_item(sioul_core::tasks::new_path(&list), || sioul_core::tasks::new_path(&list));
@@ -335,7 +366,8 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>, collections: Option<&V
     super::items::say_in_window(s.say("agent-routine-made", &[("title", one_line(&title))]), written);
     let uid = files.first().map(|(uid, _)| uid.clone()).unwrap_or_default();
     let uri = links::task_uri(&uid);
-    Ok(Answer { text: format!("{}  [{uid}]  <{uri}>, {} steps.", title, files.len() - 1), data: json!({ "preset": preset.id, "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "steps": files[1..].iter().map(|(u, _)| links::task_uri(u)).collect::<Vec<_>>() }) })
+    let when = first.map(|day| format!(" First run: {day}.")).unwrap_or_default();
+    Ok(Answer { text: format!("{}  [{uid}]  <{uri}>, {} steps.{when}", title, files.len() - 1), data: json!({ "preset": preset.id, "first": first, "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "steps": files[1..].iter().map(|(u, _)| links::task_uri(u)).collect::<Vec<_>>() }) })
 }
 
 /// The bins taken through their form « Collectes » (`bins::make`): the
@@ -396,7 +428,10 @@ fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Re
 /// Adds a routine, every field in `fields`; or one Sioul offers (`preset`).
 pub fn add_routine(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(preset) = args.text("preset")? {
-        return take_preset(s, &preset, args.text("list")?.as_deref(), args.raw("collections"));
+        return take_preset(s, &preset, args.text("list")?.as_deref(), args.date("first")?, args.raw("collections"));
+    }
+    if args.has("first") {
+        return Err("“first” goes with “preset”: the day of an offered routine's first run. Nothing was written.".into());
     }
     let given = super::fields::given(args)?.ok_or("add_routine needs “fields”: its title, and its steps (step), each {title, minutes, open}.")?;
     // It writes a task in no project: refused before anything is written while those are closed (review 24 R24-18).

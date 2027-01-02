@@ -24,6 +24,10 @@ SioulWindow {
     function stop() {
         panel.stop()
     }
+    // Whether `session` is the timer this window shows (`RoutinePanel::times`).
+    function times(session) {
+        return player.visible && panel.times(session)
+    }
 
     title: panel.routine ? panel.routine.title : ""
     width: 340
@@ -32,8 +36,11 @@ SioulWindow {
     flags: Qt.Window | Qt.WindowStaysOnTopHint
     visible: false
 
-    // Closed: hidden, its time standing still until it is played again.
-    onClosing: panel.visible = false
+    // Closed: hidden, its time standing still until it is played again; its step's timer stopped.
+    onClosing: {
+        panel.endTimer()
+        panel.visible = false
+    }
     onVisibleChanged: {
         if (!player.visible || player.screen === null)
             return

@@ -347,8 +347,10 @@ pub fn kept_around(index: &sioul_core::ties::TieIndex, consent: &Consent, world:
 /// title, notes, a place, ties), to be left out wherever they are listed.
 pub fn redact(loaded: &mut Loaded, consent: &Consent) {
     for task in loaded.tasks.iter_mut().filter(|t| !consent.allows(&links::task_uri(&t.uid))) {
-        *task = Task { title: KEPT.into(), notes: String::new(), location: String::new(), categories: Vec::new(), links: Vec::new(), contacts: Vec::new(), ..task.clone() };
+        *task = Task { title: KEPT.into(), notes: String::new(), location: String::new(), categories: Vec::new(), links: Vec::new(), contacts: Vec::new(), run: task.run.clone().map(|run| sioul_core::runs::Run { note: String::new(), ..run }), ..task.clone() };
     }
+    // What a run kept from them is for, gone from its own name and its steps'.
+    sioul_core::runs::mark_notes(&mut loaded.tasks);
     for project in loaded.projects.iter_mut().filter(|c| !consent.is_open(&c.id)) {
         project.title = KEPT.into();
         project.client = None;

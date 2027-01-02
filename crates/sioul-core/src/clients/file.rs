@@ -1304,10 +1304,10 @@ fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {
 pub(super) fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings, out: &mut super::folders::Moving) -> Result<(), Error> {
     use super::folders::Moved;
     let health = move_keeps_health(door, id, from, to, settings)?;
-    let mut done = |id: &str, file: &str, moved: Result<Option<Moved>, Error>| match moved {
+    let mut done = |id: &str, item: &str, moved: Result<Option<Moved>, Error>| match moved {
         Ok(moved) => out.moved.extend(moved),
         Err(e) => {
-            eprintln!("sioul: clients: {id}: {file} not moved out of its folder: {e}");
+            eprintln!("sioul: clients: {id}: {item} not moved out of its folder: {e}");
             out.stayed += 1;
         }
     };

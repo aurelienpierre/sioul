@@ -729,6 +729,12 @@ pub struct Placed {
     /// A task « Non négociable »: its menu has no « Pas aujourd'hui » (review 32 R32-13).
     #[serde(default)]
     pub firm: bool,
+    /// A routine whose turn « Pas aujourd'hui » skips, or ends done once worked on (`turns::enough_ends_done`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skips: bool,
+    /// Minutes are on that turn already, set by the window.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worked: bool,
     /// A task whose date asked is behind (`OfDay::asked_before`): that date, "2026-12-14"; "" otherwise.
     #[serde(default)]
     pub asked: String,
@@ -803,8 +809,8 @@ fn asked_up_chain(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], zone:
         if !seen.insert(t.uid.as_str()) {
             break;
         }
-        if let Some(date) = t.due_date() {
-            return Some((date, t.due_at(zone)));
+        if let Some(asked) = crate::runs::asked_of(t, zone) {
+            return Some(asked);
         }
         at = t.parent().and_then(|p| tasks.iter().find(|o| o.uid == p));
     }
@@ -874,11 +880,11 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
 pub fn from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>, out_of_plan: &std::collections::BTreeSet<String>) -> Vec<OfDay> {
     let today = day.to_string();
     // Listed with the day already: starting today, or a step laid.
-    let wanted = |t: &crate::tasks::Task| !t.resting() && !t.not_yours && !t.elsewhere && !out_of_plan.contains(&t.list_id) && !aside.contains(&t.uid) && t.due_date().is_some_and(|due| due < day) && t.start.get(..10).is_none_or(|start| start < today.as_str());
+    let wanted = |t: &crate::tasks::Task| !t.resting() && !t.not_yours && !t.elsewhere && !out_of_plan.contains(&t.list_id) && !aside.contains(&t.uid) && t.asked_by().is_some_and(|due| due < day) && t.start.get(..10).is_none_or(|start| start < today.as_str());
     let mut out: Vec<OfDay> = unlaid_where(laid, tasks, wanted)
         .iter()
         .filter_map(|uid| tasks.iter().find(|t| &t.uid == uid))
-        .map(|task| OfDay { uid: task.uid.clone(), minutes: task.estimate, put_back: later.contains(&task.uid), uncounted: true, asked_before: task.due_date(), ..OfDay::default() })
+        .map(|task| OfDay { uid: task.uid.clone(), minutes: task.estimate, put_back: later.contains(&task.uid), uncounted: true, asked_before: task.asked_by(), ..OfDay::default() })
         .collect();
     out.sort_by_key(|of| of.asked_before);
     out
@@ -886,12 +892,12 @@ pub fn from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView
 
 /// `from_before` as the page's rows (`Placed`), at no time.
 pub fn placed_from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>, out_of_plan: &std::collections::BTreeSet<String>) -> Vec<Placed> {
-    from_before(day, laid, tasks, later, aside, out_of_plan).iter().filter_map(|of| tasks.iter().find(|t| t.uid == of.uid).map(|task| placed_task(task, of))).collect()
+    from_before(day, laid, tasks, later, aside, out_of_plan).iter().filter_map(|of| tasks.iter().find(|t| t.uid == of.uid).map(|task| placed_task(day, task, of))).collect()
 }
 
-/// A task of the day as a row of the page.
-fn placed_task(task: &crate::tasks::Task, of: &OfDay) -> Placed {
-    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
+/// A task of `day` as a row of the page.
+fn placed_task(day: jiff::civil::Date, task: &crate::tasks::Task, of: &OfDay) -> Placed {
+    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: crate::runs::firm(task, day), skips: crate::turns::enough_ends_done(task, 1), worked: false, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
 }
 
 /// The time budget to an hour of today (tasks-availability §4.6, T8): the
@@ -945,7 +951,7 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
         .collect();
     for of in of_the_day(day, zone, laid, tasks, later) {
         let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
-        out.push(placed_task(task, &of));
+        out.push(placed_task(day, task, &of));
     }
     // Whole days, then by time, then at no time; the sort keeps the day's order within each.
     out.sort_by_key(|p| match (p.all_day, p.start > 0) {

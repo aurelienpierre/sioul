@@ -117,6 +117,10 @@ fn a_turn_skipped_skips_what_waited_for_it_link_by_link() {
     chore(&list, "run-the-wash", "");
     chore(&list, "hang-the-laundry", "run-the-wash");
     chore(&list, "fold-the-laundry", "hang-the-laundry");
+    let noted = crate::runs::plan(&text_of(&list, "hang-the-laundry"), &crate::runs::Asked { note: "the sheets".into(), by: None }, &jiff::tz::TimeZone::UTC, &at("2026-11-23T08:00")).unwrap();
+    crate::vdir::write_item(&list.dir.join("hang-the-laundry.ics"), &noted).unwrap();
+    let run = task(&list, "hang-the-laundry").run;
+    assert!(run.is_some());
     let (mut desk, mut phone) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
     assert!(pass(&dir, "desk", &mut desk, BOTH).done.is_empty());
     assert!(pass(&dir, "phone", &mut phone, BOTH).done.is_empty());
@@ -141,7 +145,8 @@ fn a_turn_skipped_skips_what_waited_for_it_link_by_link() {
     let undone = engine::undo(&act, &place(&dir, "desk"), None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap();
     assert!(undone.put_back);
     let back = task(&list, "hang-the-laundry");
-    assert_eq!((back.due.as_str(), back.start.as_str(), back.turn), ("2026-11-23", "2026-11-23", None));
+    assert_eq!((back.due.as_str(), back.start.as_str(), back.turn, back.run), ("2026-11-23", "2026-11-23", None, run));
+    assert!(!act.was.contains("sheets"), "never its words");
     assert!(!crate::turns::all_in(&crate::turns::folder()).iter().any(|t| t.task == "hang-the-laundry" && t.at == skipped_at), "out of the record");
     crate::turns::forget("fold-the-laundry", skipped_at).unwrap();
     let _ = std::fs::remove_dir_all(&dir);

@@ -162,11 +162,25 @@ impl Shelves {
     /// amount counts nothing (a strength, "75 µg", or no number). Refused
     /// when the medicine has a supply already.
     pub fn add_for(&self, medicine: &Medicine, code: &str, unit: &str, now: i64) -> Result<String, Refused> {
+        self.add_for_box(medicine, code, unit, None, now)
+    }
+
+    /// `add_for`, with what the official list says of the box
+    /// (`medicine_list::find`): its label as the packaging, and how many a
+    /// full box holds, when that count is in the supply's unit. A medicine
+    /// whose amount counts something else keeps its own unit, and the count is asked.
+    pub fn add_for_box(&self, medicine: &Medicine, code: &str, unit: &str, listed: Option<&crate::medicine_list::Named>, now: i64) -> Result<String, Refused> {
         if let Some(there) = self.of_medicine(&medicine.id) {
             return Err(Refused::new("supplies-medicine-tied", there.name_shown()));
         }
         let unit = if unit.trim().is_empty() { unit_of(medicine).unwrap_or_default() } else { unit.trim().to_string() };
-        let change = Change { name: Some(medicine.short_name()), unit: Some(unit).filter(|u| !u.is_empty()), ean: Some(code.to_string()).filter(|c| !c.trim().is_empty()), medicine: Some(medicine.id.clone()), medicine_since: Some(now), ..Change::default() };
+        let mut of_box = listed.map(|l| box_listed(l, &unit)).unwrap_or_default();
+        // "1000 mg" a take, of any take, and boxes of 500 mg: a take is not one of what the box counts.
+        let amounts = || medicine.takes().into_iter().map(|t| t.amount).chain([amount_of(medicine)]);
+        if listed.is_some_and(|l| amounts().any(|amount| !holds_strength(&l.name, &amount))) {
+            (of_box.per_pack, of_box.unit) = (None, None);
+        }
+        let change = Change { name: Some(medicine.short_name()), unit: Some(unit).filter(|u| !u.is_empty()).or(of_box.unit), ean: Some(code.to_string()).filter(|c| !c.trim().is_empty()), medicine: Some(medicine.id.clone()), medicine_since: Some(now), per_pack: of_box.per_pack, packaging: of_box.packaging, ..Change::default() };
         self.add(true, &change)
     }
 
@@ -462,13 +476,79 @@ fn is_strength(word: &str) -> bool {
     word.contains('%') || matches!(word, "mg" | "µg" | "μg" | "mcg" | "ug" | "g" | "kg" | "ng" | "ui" | "iu" | "u" | "mui" | "miu" | "mmol" | "µmol" | "meq" | "ppm")
 }
 
+/// What the official list says of a box, as a new supply's fields: its label
+/// as the packaging; its count as what a full box holds, with its unit, when
+/// the supply counts nothing yet (`unit` "") or counts the same.
+pub fn box_listed(listed: &crate::medicine_list::Named, unit: &str) -> Change {
+    let counted = listed.units().filter(|(_, word)| unit.trim().is_empty() || unit_word(unit) == unit_word(word));
+    Change { packaging: Some(listed.label.clone()).filter(|l| !l.is_empty()), per_pack: counted.as_ref().map(|(n, _)| n.to_string()), unit: counted.map(|(_, word)| word), ..Change::default() }
+}
+
+/// A medicine's usual amount, in its own words.
+fn amount_of(medicine: &Medicine) -> String {
+    if matches!(medicine.schedule, Schedule::Day { .. }) { medicine.usual() } else { medicine.dose.clone() }
+}
+
+/// Every strength a text says, each its number in its smallest unit and that
+/// unit: « 1 000 mg », "1 g" and « 1,0 g » are the same.
+fn strengths(text: &str) -> Vec<(i64, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let space = |c: char| matches!(c, ' ' | '\u{a0}' | '\u{202f}');
+    let (mut out, mut at) = (Vec::new(), 0);
+    while at < chars.len() {
+        if !chars[at].is_ascii_digit() {
+            at += 1;
+            continue;
+        }
+        let mut number = String::new();
+        while at < chars.len() {
+            let thousands = space(chars[at]) && chars.len() > at + 3 && chars[at + 1..at + 4].iter().all(char::is_ascii_digit) && chars.get(at + 4).is_none_or(|c| !c.is_ascii_digit());
+            match chars[at] {
+                c if c.is_ascii_digit() => number.push(c),
+                '.' | ',' if chars.get(at + 1).is_some_and(char::is_ascii_digit) => number.push('.'),
+                _ if thousands => {}
+                _ => break,
+            }
+            at += 1;
+        }
+        while at < chars.len() && space(chars[at]) {
+            at += 1;
+        }
+        let unit: String = chars[at..].iter().take_while(|c| c.is_alphabetic() || **c == '%').collect::<String>().to_lowercase();
+        at += unit.chars().count();
+        let (times, unit) = match unit.as_str() {
+            "kg" => (1e12, "ng"),
+            "g" | "gramme" | "grammes" => (1e9, "ng"),
+            "mg" | "milligramme" | "milligrammes" => (1e6, "ng"),
+            "µg" | "μg" | "mcg" | "ug" | "microgramme" | "microgrammes" => (1e3, "ng"),
+            "ng" => (1.0, "ng"),
+            "mui" | "miu" => (1e9, "ui"),
+            "ui" | "iu" | "u" => (1e3, "ui"),
+            other if is_strength(other) => (1e3, other),
+            _ => continue,
+        };
+        if let Ok(value) = number.parse::<f64>() {
+            out.push(((value * times).round() as i64, unit.to_string()));
+        }
+    }
+    out
+}
+
+/// Whether a medicine named `name` has the strength `amount` says; true when
+/// the amount says none (« 2 comprimés », nothing at all).
+fn holds_strength(name: &str, amount: &str) -> bool {
+    // « 1 000 mg »: the word after the first figures is the rest of the number.
+    let figures = |word: &str| !word.is_empty() && word.chars().all(|c| c.is_ascii_digit());
+    let asked = if leading_number(amount).is_some_and(|(_, word)| is_strength(&word) || figures(&word)) { strengths(amount) } else { Vec::new() };
+    asked.first().is_none_or(|one| strengths(name).contains(one))
+}
+
 /// The word a medicine's own amount counts: "2 tablets" gives "tablets",
 /// "½ comprimé" gives "comprimé", "10 ml" gives "ml". None when its usual
 /// amount starts with no number, has no word after it, says a strength, or
 /// when that word counts nothing (« une le matin »).
 pub fn unit_of(medicine: &Medicine) -> Option<String> {
-    let amount = if matches!(medicine.schedule, Schedule::Day { .. }) { medicine.usual() } else { medicine.dose.clone() };
-    let (_, word) = leading_number(&amount)?;
+    let (_, word) = leading_number(&amount_of(medicine))?;
     let word = word.trim_end_matches(['.', ',', ';', ':', ')']).trim_start_matches('(').to_string();
     Some(word).filter(|word| !word.is_empty() && !is_strength(word) && !counts_nothing(word) && word.chars().any(char::is_alphabetic))
 }

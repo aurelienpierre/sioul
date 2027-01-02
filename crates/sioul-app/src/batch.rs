@@ -124,7 +124,7 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
     if written.is_empty() {
         return Answer { said: String::new(), left, error: String::new() };
     }
-    let files = match written.write() {
+    let mut files = match written.write() {
         Ok(files) => files,
         // One of them written since it was read (a sync, the phone, a tick): nothing written,
         // the lists read again so that a second press starts from what is there (review 101 R101-9).
@@ -148,6 +148,10 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
     // Done: what each used of the supplies written as one tick writes it, a repeating task's turn
     // included, which comes back open with nothing of it left to find (data-loss brief 3).
     let (used, turns) = if asked.status.as_deref() == Some("completed") { supplies_used(&before.tasks, &changed) } else { (Vec::new(), Vec::new()) };
+    // Its timer, its turn and its steps, as after one tick: what it writes goes with the one Undo.
+    if asked.status.as_deref() == Some("completed") {
+        sioul_core::agentwrites::FileChange::joined(&mut files, crate::work::after_done(qt, shared, &before.tasks, &changed));
+    }
     let accounts: BTreeSet<String> = files.iter().filter_map(|f| pim::account_of(&f.path)).collect();
     for account in &accounts {
         pim::nudge(shared, account);

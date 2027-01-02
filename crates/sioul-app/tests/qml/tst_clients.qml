@@ -602,6 +602,12 @@ Item {
                 tryCompare(page, "problem", "clients-part-gone", 2000, gone)
                 compare(page.openId, "c-1")
             }
+            // Another page shown before the file is read: nothing opens over it.
+            page.openPart("sioul:client/c-1/note/n-1")
+            page.visible = false
+            wait(200)
+            compare([page.partAsked, all(overlay(), "clientNoteTitle").length], ["", 0])
+            page.visible = true
             page.openPart("sioul:client/c-1")
             compare([page.openId, page.problem, page.partAsked], ["c-1", "", ""])
         }

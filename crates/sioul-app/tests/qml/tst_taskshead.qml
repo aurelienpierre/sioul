@@ -65,6 +65,7 @@ Item {
         property var asked: []
         function openCard(ref) { shell.asked.push(ref) }
         function showNewMenu(item) { shell.asked.push("new") }
+        property var undoShow: null
     }
 
     QtObject {
@@ -83,7 +84,9 @@ Item {
         property string tasks: "{}"
         signal linksChanged
         signal porchChanged
+        signal routineTaken(string uid, string title, string day, string line)
 
+        function setTaskTurn(uid, what, day) { mock.calls.push({ what: "turn", uid: uid, turn: what, day: day }) }
         function text(key) { return mock.words[key] || key }
         function fill(text, args) {
             let out = text
@@ -243,6 +246,23 @@ Item {
         // The tab « Routines » (chores-routines R5): the search, its own État (« À faire » and « Au
         // repos » at rest, kept as the view "routines"), « Liste »'s Domaine and Catégorie; none of
         // the other filters; « Tout montrer » takes its states back to the usual two.
+        // Back after a link (LinkTrail.qml): the tab and the project as they were left.
+        function test_back_gives_the_tab_again() {
+            const page = open("now")
+            page.mode = "day"
+            const left = page.keptState()
+            page.showProject("home", "board")
+            tryCompare(page, "projectFilter", "home")
+            page.restoreState(left)
+            tryCompare(page, "projectFilter", "")
+            compare(page.mode, "day")
+            // A page just made, its filters not read yet: none is written over.
+            mock.calls = []
+            page.tasksText = ""
+            page.restoreState(Object.assign({}, left, { project: "home" }))
+            verify(!mock.calls.some(c => c.what === "display"))
+        }
+
         function test_the_routines_line() {
             const page = open("routines")
             verify(named(page, "viewSearch") !== null, "the search")
@@ -292,6 +312,28 @@ Item {
             compare(page.mode, "routines")
             compare(started, 2, "from « Nouveau » too")
             shell.cardHost = null
+        }
+
+        // A suggested routine added: « Autre jour… » waits beside Undo, opens its first day, and sends the day chosen.
+        function test_a_routine_added_offers_another_first_day() {
+            open("routines")
+            const line = "« Changer les draps » ajoutée, première fois samedi 9 janvier."
+            mock.routineTaken("sheets", "Changer les draps", "2099-01-09", line)
+            compare([shell.undoShow.line, shell.undoShow.words], [line, mock.text("routine-first-other")])
+            shell.undoShow.show()
+            tryVerify(() => popup("firstRunDay") !== null && popup("firstRunDay").visible)
+            const field = popup("firstRunDay")
+            const choose = popup("dialogMain")
+            compare([field.date, choose.enabled], ["2099-01-09", true])
+            field.date = "2020-01-01"
+            field.edited()
+            verify(!choose.enabled, "a day past is not chosen")
+            field.date = "2099-01-12"
+            field.edited()
+            verify(choose.enabled)
+            choose.clicked()
+            compare(last("turn"), { what: "turn", uid: "sheets", turn: "first", day: "2099-01-12" })
+            shell.undoShow = null
         }
 
         // A routine taken, the offer is folded: the head's search brings what it finds into sight.

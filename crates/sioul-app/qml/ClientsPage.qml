@@ -309,7 +309,13 @@ Item {
         joinAsk.ask(page.sioul.textArgs("clients-join-title", JSON.stringify({ name: name, other: other.name })), page.sioul.text("clients-join-says"), page.sioul.text("clients-join-do"))
     }
 
-    onVisibleChanged: if (page.visible) page.reload()
+    onVisibleChanged: {
+        if (page.visible)
+            page.reload()
+        // Another page chosen before the file was read: its part never opens over that one.
+        else
+            page.partAsked = ""
+    }
     Component.onCompleted: page.reload()
 
     Connections {

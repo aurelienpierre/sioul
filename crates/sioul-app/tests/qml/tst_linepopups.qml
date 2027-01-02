@@ -243,6 +243,40 @@ Item {
             mock.status = ""
         }
 
+        // A follow-up beside Undo that says its own words (« Autre jour… » of a routine just added)
+        // shows them on a phone too, within the screen, and goes once the line is another.
+        function test_a_follow_up_says_its_words_on_a_phone() {
+            const line = made(true)
+            const said = "« Changer les draps » ajoutée, première fois samedi 9 janvier."
+            let shown = 0
+            mock.status = said
+            mock.undoLine = said
+            shell.undoShow = { line: said, words: "Autre jour…", icon: "view-calendar-day", show: () => shown += 1 }
+            const find = item => {
+                for (const child of item.children || []) {
+                    const found = child.objectName === "lineShowIt" ? child : find(child)
+                    if (found)
+                        return found
+                }
+                return null
+            }
+            tryVerify(() => find(line) !== null && find(line).visible)
+            const button = find(line)
+            waitForRendering(line)
+            compare([button.text, button.compact, button.icon.name], ["Autre jour…", false, "view-calendar-day"])
+            verify(button.mapToItem(root, button.width, 0).x <= root.width + 0.5, "within the screen")
+            button.chosen()
+            compare([shown, shell.undoShow], [1, null])
+            verify(!button.visible, "asked once")
+            shell.undoShow = { line: said, show: () => shown += 1 }
+            compare([button.visible, button.text, button.compact], [true, "rules-show-it", true], "a rule's, as it was")
+            mock.undoLine = "Autre chose."
+            verify(!button.visible, "another change since")
+            mock.undoLine = ""
+            mock.status = ""
+            shell.undoShow = null
+        }
+
         // Review 40 R40-3: a file that does not read, refused by its writer, is said in the
         // window's words, never the English error, and « Set it aside » is offered beside it; any
         // other line keeps its own words and no such button.

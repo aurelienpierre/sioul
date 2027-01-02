@@ -688,7 +688,7 @@ pub(super) struct Desk {
     offices: Offices,
     pub plan: Plan,
     /// The days' room the plan was made with: the day's layout needs it too.
-    settings: plan::Settings,
+    pub settings: plan::Settings,
     /// The calendars as the settings read them, once, and the span read
     /// (today's midnight to the plan's reach): an agent's days take theirs
     /// from it (review of 1880bce, L16).
@@ -710,6 +710,10 @@ impl Desk {
         // The plan is the person's, closed projects' tasks in it, but nothing of them is given.
         let consent = access::of(s, &loaded);
         access::redact(&mut loaded, &consent);
+        // What a run is for, as an agent reads it wherever a task is named (`Task::named`).
+        for task in loaded.tasks.iter_mut().filter(|t| !t.run_note.is_empty()) {
+            task.run_note = super::items::masked_notes(s, &task.run_note);
+        }
         let now = sioul_core::zone::now();
         let today = Today::load(&Today::default_path(), now.date());
         let sessions = timelog::sessions();
@@ -948,7 +952,8 @@ fn hours_line(s: &Session, desk: &Desk) -> Option<String> {
     Some(format!("Now: {kind}.{line} These tasks wait for their own hours."))
 }
 
-/// A task by UID, else by the start of its title, else by a word of it; one only.
+/// A task by UID, else by the start of its title, else by a word of it, else by its name as
+/// the lists say it, with what its run is for (`Task::named`); one only.
 pub(super) fn find_task<'a>(s: &Session, tasks: &'a [Task], wanted: &str) -> Result<&'a Task, String> {
     let wanted = wanted.trim();
     if let Some(task) = tasks.iter().find(|t| t.uid == wanted || links::task_uri(&t.uid) == wanted) {
@@ -957,6 +962,9 @@ pub(super) fn find_task<'a>(s: &Session, tasks: &'a [Task], wanted: &str) -> Res
     let lower = wanted.to_lowercase();
     let starting: Vec<&Task> = tasks.iter().filter(|t| t.title.to_lowercase().starts_with(&lower)).collect();
     let found: Vec<&Task> = if starting.is_empty() { tasks.iter().filter(|t| t.title.to_lowercase().contains(&lower)).collect() } else { starting };
+    let named = |with: &dyn Fn(&str) -> bool| -> Vec<&Task> { tasks.iter().filter(|t| !t.run_note.is_empty() && with(&t.named().to_lowercase())).collect() };
+    let found = if found.is_empty() { named(&|name| name.starts_with(&lower)) } else { found };
+    let found = if found.is_empty() { named(&|name| name.contains(&lower)) } else { found };
     match found.as_slice() {
         [one] => Ok(one),
         [] => Err(s.say("task-not-found", &[("what", one_line(wanted))])),
@@ -1411,7 +1419,7 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         let fold = |t: &str| sioul_core::text::fold(t).into_iter().collect::<String>();
         let words: Vec<String> = query.split_whitespace().map(fold).collect();
         let found = |t: &Task| {
-            let all = fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" ")));
+            let all = fold(&taskview::searched(t));
             words.iter().all(|w| all.contains(w.as_str()))
         };
         read = desk.loaded.tasks.iter().map(|t| if found(t) { super::items::as_read(s, t) } else { t.clone() }).collect();
@@ -1426,8 +1434,10 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         closed += before - group.rows.len();
     }
     view.groups.retain(|g| !g.rows.is_empty());
-    // Each task's own dates, as data: its day to start and its date asked, local ("" for none).
-    let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), t.due.as_str()))).collect();
+    // Each task's own dates, as data: its day to start and its date asked, local ("" for none); one
+    // planning moved is asked for by its evening's day.
+    let evenings: BTreeMap<&str, String> = desk.loaded.tasks.iter().filter(|t| !t.due.is_empty() && sioul_core::runs::date_moved(t)).filter_map(|t| Some((t.uid.as_str(), t.asked_by()?.to_string()))).collect();
+    let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), evenings.get(t.uid.as_str()).unwrap_or(&t.due).as_str()))).collect();
     // Whom each is assigned to (`tasks::Assignee`), and those assigned to others alone, which the plan never takes.
     let assigned: BTreeMap<&str, (Vec<sioul_core::tasks::Assignee>, usize)> = desk.loaded.tasks.iter().filter(|t| !t.assigned_to.is_empty()).map(|t| (t.uid.as_str(), super::items::assignees_shown(&desk.loaded, &desk.consent, &t.assigned_to))).collect();
     let theirs: std::collections::BTreeSet<&str> = desk.loaded.tasks.iter().filter(|t| t.for_others).map(|t| t.uid.as_str()).collect();

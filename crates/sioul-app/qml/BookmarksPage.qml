@@ -232,8 +232,12 @@ Item {
     // A web bookmark's page in Sioul's view; `captureNow`: one page captured once loaded.
     function openView(id, captureNow) {
         const mark = page.shown.bookmarks.find(b => b.id === id)
-        if (!mark || mark.address === "")
+        // A file's, or one no longer kept: its card, which opens the file or says it is gone.
+        if (!mark || mark.address === "") {
+            page.viewing = null
+            page.window.openCard({ kind: "bookmark", itemId: id })
             return
+        }
         page.viewing = mark
         viewLoader.active = true
         viewLoader.item.show(mark, captureNow)

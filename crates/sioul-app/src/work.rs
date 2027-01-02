@@ -3807,9 +3807,10 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let step_was = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|t| (PathBuf::from(&t.key), crate::files::read_to_string(&t.key).ok()));
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
-    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    // Done while its timer runs, or a step's: the time stops there, kept in the turn that ends; the
+    // turn kept in the record, its steps open again.
     if status == Status::Completed {
-        next_turn(qt, shared, &before.loaded.tasks, uid);
+        after_done(qt, shared, &before.loaded.tasks, &[uid.to_string()]);
     }
     // A step done: the rules' pass at once rather than at the next minute (its bigger task closed with it,
     // `bigger-task-closes`, phase 12), said with Undo as every rule's act (`arrivals::items_tick`).
@@ -3833,6 +3834,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         if let Some((path, was)) = step_was {
             files.insert(0, sioul_core::agentwrites::FileChange::of(&path, was));
         }
+        after_done(qt, shared, &before.loaded.tasks, &wholes.iter().map(|t| t.uid.clone()).collect::<Vec<_>>());
         // Done, their blocks not begun go, as any task's (`blocks`).
         for done in std::iter::once(uid).chain(wholes.iter().map(|t| t.uid.as_str())) {
             crate::blocks::closed(qt, shared, done, Timestamp::now().as_second(), true);
@@ -3902,47 +3904,53 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let used = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|was| crate::supplies::finished(was, after.loaded.tasks.iter().find(|t| t.uid == uid))).unwrap_or_default();
     let line = if used.is_empty() { line } else { format!("{line} {used}") };
     tell(qt, shared, line.clone());
-    // « Fait » says its minutes (tasks-availability §4.5, T6): those the timer measured on it
-    // today, else about its estimate, the minutes a link that corrects them; nothing is written.
-    let (minutes, measured) = done_minutes(before.loaded.tasks.iter().find(|t| t.uid == uid), uid);
+    // « Fait » says its minutes (tasks-availability §4.5, T6): those timed or noted on it
+    // that day, else about its estimate, the minutes a link that corrects them; nothing is written.
+    let ticked = after.loaded.tasks.iter().find(|t| t.uid == uid).and_then(|t| sioul_core::turns::done_at(t, &after.loaded.tasks));
+    let (minutes, measured) = done_minutes(&before.loaded.tasks, uid, ticked);
+    let by_uid = sioul_core::turns::by_uid(&before.loaded.tasks);
+    let turn = by_uid.get(uid).is_some_and(|t| sioul_core::turns::routine_of(&by_uid, t).is_some());
     let done = uid.to_string();
-    let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured));
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured, turn));
     // "How was it?" offered on the status line, after the line that says it is done.
     let done = uid.to_string();
     let _ = qt.queue(move |mut sioul| sioul.as_mut().task_done(QString::from(&done)));
     Ok(line)
 }
 
-/// The minutes « Fait » says of `task` ticked now (tasks-availability §4.5): those the timer
-/// measured on it today (true), else its estimate for today (false: « environ »), 0 with none.
-fn done_minutes(task: Option<&Task>, uid: &str) -> (u32, bool) {
+/// The minutes « Fait » says of `task`, done at `ticked` as its file says it (tasks-availability
+/// §4.5): those timed or noted on it and on its steps that day, a routine's turn whole
+/// (`turns::said_done`; true, or false when a part is estimated), else its estimate for today
+/// (false: « environ »), 0 with none.
+fn done_minutes(tasks: &[Task], uid: &str, ticked: Option<i64>) -> (u32, bool) {
+    let Some(task) = tasks.iter().find(|t| t.uid == uid) else { return (0, false) };
     let now = sioul_core::zone::now();
-    let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    match timelog::measured_between(&timelog::sessions(), uid, from, now.timestamp().as_second()) {
-        Some(minutes) => (minutes, true),
-        None => (task.map_or(0, |t| t.estimate_for(now.date())), false),
-    }
+    // As it was before its tick: a step is read as just done (`turns::just_done`).
+    let done = if task.comes_back() { task.clone() } else { Task { status: Status::Completed, ..task.clone() } };
+    sioul_core::turns::said_done(&sioul_core::turns::folder(), &timelog::sessions(), &done, tasks, ticked.unwrap_or_else(|| now.timestamp().as_second()), now.time_zone()).unwrap_or_else(|| (task.estimate_for(now.date()), false))
 }
 
 /// « Temps passé » kept (tasks-availability §4.5, T6): `minutes` and what was done (`did`) for
-/// the task `uid` ticked today, on a thread of its own: the day's measured stretches corrected,
-/// else one stretch noted by hand ending at the tick (a second correction replaces it); a
-/// routine's turn takes the minutes too. Never a new kind of minutes; said once.
+/// the task `uid`, as of its tick, whenever that was (`turns::done_at`), on a thread of its own:
+/// its stretches and its steps' add up to them, else one stretch noted by hand until the tick (a
+/// second correction replaces it); a routine's turn takes the minutes too (`turns::correct_done_in`).
+/// Never a new kind of minutes; said once. `minutes` 0: left as they are, what was done alone
+/// written (`turns::say_did_in`).
 pub(crate) fn correct_done(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: u32, did: &str) {
     let now = sioul_core::zone::now();
-    let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    let task = find(shared, uid).ok();
-    let ticked = task.as_ref().and_then(|t| t.completed).filter(|at| *at >= from).unwrap_or_else(|| now.timestamp().as_second());
-    let result = timelog::correct_done_in(&timelog::folder(), uid, from, ticked, minutes, did).and_then(|()| {
-        if task.as_ref().is_some_and(Task::comes_back) {
-            sioul_core::turns::correct_in(&sioul_core::turns::folder(), uid, from, minutes).map(|_| ())
-        } else {
-            Ok(())
-        }
-    });
+    let all = loaded(shared);
+    // Its file as it is now: the tick is the one it says.
+    let task = find(shared, uid).ok().and_then(|known| from_its_file(&known));
+    let ticked = task.as_ref().and_then(|t| sioul_core::turns::done_at(t, &all.tasks)).unwrap_or_else(|| now.timestamp().as_second());
+    let named = task.unwrap_or_else(|| Task { uid: uid.to_string(), ..Task::default() });
+    let (time, turns) = (timelog::folder(), sioul_core::turns::folder());
+    let result = match minutes {
+        0 => sioul_core::turns::say_did_in(&time, &turns, &named, &all.tasks, ticked, did, now.time_zone()),
+        _ => sioul_core::turns::correct_done_in(&time, &turns, &named, &all.tasks, ticked, minutes, did, now.time_zone()).map(|()| minutes),
+    };
     match result {
-        Ok(()) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.max(1).to_string())])),
-        Err(e) => tell(qt, shared, e),
+        Ok(minutes) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.to_string())])),
+        Err(e) => tell(qt, shared, e.said(tr())),
     }
 }
 
@@ -3994,6 +4002,53 @@ pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &s
             change(qt, shared, uid, |text| tasks::turn_today(text, &sioul_core::zone::current(), &now))?;
             return Ok(say(if what == "again" { "routine-again-said" } else { "task-template-called" }, &[("title", title)]));
         }
+        // « Prévoir… » (`runs::plan`, `value` its JSON `runs::Asked`) and « Ne plus prévoir »; « Autre
+        // jour… », the day `value` of its first run (`runs::first_chosen`); with Undo.
+        "plan" | "unplan" | "first" => {
+            let task = find(shared, uid)?;
+            if task.read_only {
+                return Err(tr().text("task-read-only", None));
+            }
+            let zone = sioul_core::zone::current();
+            let refused = |e: String| sioul_core::runs::refusal(tr(), e);
+            let before = crate::files::read_to_string(&task.key).map_err(|e| e.to_string())?;
+            let first = value.parse::<jiff::civil::Date>().ok().filter(|_| what == "first");
+            let after = if what == "plan" {
+                let asked: sioul_core::runs::Asked = serde_json::from_str(value).map_err(|e| e.to_string())?;
+                sioul_core::runs::plan(&before, &asked, &zone, &now).map_err(refused)?
+            } else if what == "first" {
+                sioul_core::runs::first_chosen(&before, first.ok_or("no day")?, &zone, &now).map_err(refused)?
+            } else {
+                // Its steps as their files say now: one ticked a moment ago on another device counts.
+                let known = tasks_now(shared);
+                let task = known.tasks.iter().find(|t| t.uid == uid).unwrap_or(&task);
+                // A timer that does not read may be this one's: the turn then stays open.
+                let begun = match sioul_core::timelog::running_read() {
+                    Ok(running) => sioul_core::runs::begun(task, &known.tasks, &sioul_core::timelog::sessions(), running.as_ref().map(|r| r.task.as_str()), &zone),
+                    Err(_) => true,
+                };
+                sioul_core::runs::unplan(&before, begun, &zone, &now)?
+            };
+            if after != before {
+                write(qt, shared, Path::new(&task.key), &after)?;
+                let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: vec![sioul_core::agentwrites::FileChange { path: PathBuf::from(&task.key), before: Some(before), after: Some(after) }] };
+                let line = match first {
+                    Some(day) => sioul_core::routines::first_said(tr(), "routine-first-said", &task.title, day, today),
+                    None => say(if what == "plan" { "run-planned-said" } else { "run-unplanned-said" }, &[("title", task.title.clone())]),
+                };
+                if let Some(day) = first {
+                    say_taken(qt, uid, &task.title, day, &line);
+                }
+                mail::offer_back_quietly(qt, shared, line, move |qt, shared| {
+                    if !said.put_back() {
+                        return tr().text("undo-too-late", None);
+                    }
+                    look_at_everything(shared);
+                    show_work(qt, shared);
+                    String::new()
+                });
+            }
+        }
         _ => return Err(format!("no turn's choice “{what}”")),
     }
     Ok(String::new())
@@ -4035,6 +4090,10 @@ fn routines_shown(shared: &Shared, desk: &Desk, display: &sioul_core::viewdispla
     let narrow = sioul_core::routines::Narrow { words: words.to_string(), areas: ticked.filter(|a| *a != Area::ALL), categories: display.categories.clone(), states: own.states.unwrap_or_default() };
     let now = sioul_core::zone::now();
     let mut view = sioul_core::routines::view(&desk.loaded.tasks, &desk.sessions, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas);
+    // The first runs' days, the limits of the runs planned, what may be spread (`runs`).
+    let running = sioul_core::timelog::running();
+    let days = sioul_core::routines::Days { tasks: &desk.loaded.tasks, sessions: &desk.sessions, running: running.as_ref().map(|r| r.task.as_str()), settings: &desk.settings, south: tasks::south_of(&load_config()), now: &now };
+    view = sioul_core::routines::with_days(view, tr(), &days);
     // What its ▶ plays, made here on the plan's thread with the desk at hand (review 24 R24-13).
     view.admin_play = view.admin.then(|| admin_routine(desk));
     view
@@ -4126,23 +4185,58 @@ fn converted_once(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
+/// The first run of the routine `uid` said to be on `day` by `line`, Undo's: « Autre jour… » shows
+/// beside it (TasksPage.qml).
+fn say_taken(qt: &QtThread, uid: &str, title: &str, day: jiff::civil::Date, line: &str) {
+    let (uid, title, day, line) = (uid.to_string(), title.to_string(), day.to_string(), line.to_string());
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().routine_taken(QString::from(&uid), QString::from(&title), QString::from(&day), QString::from(&line)));
+}
+
+/// One routine taken, or first runs spread, at a time: each counts the days
+/// the one before it took.
+static ROUTINES_PLACED: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The tasks as the files are now, off the window's thread: the writes of a
+/// moment ago counted.
+fn tasks_now(shared: &Shared) -> Arc<Loaded> {
+    look_at_everything(shared);
+    read_loaded(shared)
+}
+
+/// The settings of the plan shown, else the usual ones.
+fn settings_shown() -> Settings {
+    plan_shown().map(|p| p.settings().clone()).unwrap_or_default()
+}
+
 /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5;
 /// `routines::take`): its task and its steps written in the usual list, on a
 /// thread of its own; said with Undo, which takes them out while they are as
-/// written. What went wrong is said.
+/// written, « Autre jour… » beside it. Its first run goes to the least loaded
+/// day as it is then (`runs::first_day`). What went wrong is said.
 pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
     crate::spawn_named("routine-take", move || {
-        let taken = || -> Result<(String, Vec<sioul_core::agentwrites::FileChange>, String), String> {
+        let taken = || -> Result<(String, Option<(String, String, jiff::civil::Date)>, Vec<sioul_core::agentwrites::FileChange>, String), String> {
+            let _one = ROUTINES_PLACED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id).ok_or_else(|| tr().text("task-gone", None))?;
+            let title = tr().text(&format!("routine-preset-{}", preset.id), None);
+            let known = tasks_now(&shared);
             // Taken once (review 24 R24-17): a second press, before the tab knows the first, writes nothing.
-            if sioul_core::routines::taken(&loaded(&shared).tasks).contains(&preset.id) {
-                return Err(say("routine-taken-already", &[("title", tr().text(&format!("routine-preset-{}", preset.id), None))]));
+            if sioul_core::routines::taken(&known.tasks).contains(&preset.id) {
+                return Err(say("routine-taken-already", &[("title", title)]));
             }
             let target = target_list("")?;
             let config = load_config();
             let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
-            let files = sioul_core::routines::take(&preset, tr(), &mut vdir::new_name, tasks::south_of(&config), now.date(), &zone, &now)?;
+            let (today, south, settings) = (now.date(), tasks::south_of(&config), settings_shown());
+            let load = sioul_core::runs::load(&known.tasks, settings.default_estimate, today, sioul_core::runs::AHEAD, &BTreeSet::new());
+            let first = sioul_core::runs::first_day(&preset, &load, south, today, &sioul_core::runs::fits(&settings, &preset.area));
+            let files = sioul_core::routines::take(&preset, tr(), &mut vdir::new_name, south, first.unwrap_or(today), &zone, &now)?;
+            let chosen = first.zip(files.first()).map(|(day, (uid, _))| (uid.clone(), title.clone(), day));
+            let said = match first {
+                Some(day) => sioul_core::routines::first_said(tr(), "routine-tab-taken", &title, day, today),
+                None => say("routine-tab-taken", &[("title", title)]),
+            };
             let mut written: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
             for (uid, text) in &files {
                 let path = target.dir.join(format!("{uid}.ics"));
@@ -4155,25 +4249,91 @@ pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
                 }
                 written.push(sioul_core::agentwrites::FileChange { path, before: None, after: Some(text.clone()) });
             }
-            Ok((tr().text(&format!("routine-preset-{}", preset.id), None), written, target.account.clone()))
+            Ok((said, chosen, written, target.account.clone()))
         };
         match taken() {
-            Ok((title, files, account)) => {
-                pim::nudge(&shared, &account);
-                show_work(&qt, &shared);
-                let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
-                mail::offer_back(&qt, &shared, say("routine-tab-taken", &[("title", title)]), move |qt, shared| {
-                    if !said.put_back() {
-                        return tr().text("undo-too-late", None);
-                    }
-                    pim::nudge(shared, &account);
-                    show_work(qt, shared);
-                    String::new()
-                });
+            Ok((line, chosen, files, account)) => {
+                if let Some((uid, title, day)) = chosen {
+                    say_taken(&qt, &uid, &title, day, &line);
+                }
+                said_with_undo(&qt, &shared, line, files, vec![account]);
             }
             Err(e) => tell(&qt, &shared, e),
         }
     });
+}
+
+/// Files written in one go, said with one Undo that puts them all back while
+/// they are as written.
+fn said_with_undo(qt: &QtThread, shared: &Arc<Shared>, line: String, files: Vec<sioul_core::agentwrites::FileChange>, accounts: Vec<String>) {
+    accounts.iter().for_each(|account| pim::nudge(shared, account));
+    show_work(qt, shared);
+    let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+    mail::offer_back(qt, shared, line, move |qt, shared| {
+        if !said.put_back() {
+            return tr().text("undo-too-late", None);
+        }
+        accounts.iter().for_each(|account| pim::nudge(shared, account));
+        show_work(qt, shared);
+        String::new()
+    });
+}
+
+/// « Étaler » (`runs::spread`): the routines never done that fall together,
+/// each moved to a day of its rhythm, on a thread of its own and with one
+/// Undo. Read again from the files before anything is written.
+pub(crate) fn spread_routines(qt: &QtThread, shared: &Arc<Shared>) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("routines-spread", move || {
+        let spread = || -> Result<(Vec<sioul_core::agentwrites::FileChange>, BTreeSet<String>), String> {
+            let _one = ROUTINES_PLACED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let known = tasks_now(&shared);
+            let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+            let settings = settings_shown();
+            let running = sioul_core::timelog::running_read()?;
+            let moves = sioul_core::runs::spread(&known.tasks, &sioul_core::timelog::sessions(), running.as_ref().map(|r| r.task.as_str()), settings.default_estimate, now.date(), &zone, &settings);
+            let (mut written, mut accounts) = (Vec::new(), BTreeSet::new());
+            for (uid, day) in moves {
+                let Some(task) = known.tasks.iter().find(|t| t.uid == uid) else { continue };
+                let path = PathBuf::from(&task.key);
+                let moved = crate::files::read_to_string(&path).map_err(|e| e.to_string()).and_then(|before| {
+                    let after = sioul_core::runs::first_moved(&before, day, &zone, &now)?;
+                    vdir::write_item(&path, &after)?;
+                    Ok(sioul_core::agentwrites::FileChange { path: path.clone(), before: Some(before), after: Some(after) })
+                });
+                match moved {
+                    Ok(change) => {
+                        written.push(change);
+                        accounts.insert(task.list_id.split('/').next().unwrap_or_default().to_string());
+                    }
+                    Err(e) => eprintln!("sioul: a routine's first day is not moved: {e}"),
+                }
+            }
+            Ok((written, accounts))
+        };
+        match spread() {
+            Ok((files, _)) if files.is_empty() => show_work(&qt, &shared),
+            Ok((files, accounts)) => {
+                let mut args = sioul_core::i18n::args();
+                args.set("count", files.len() as i64);
+                let line = tr().text("routine-spread-said", Some(&args));
+                said_with_undo(&qt, &shared, line, files, accounts.into_iter().collect());
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
+/// What planning a run would do (`runs::preview`), as JSON: of the routine
+/// `uid`; `by`, the day by whose evening it
+/// is done, "" for none. Read from the plan shown: no file, on the window's thread.
+pub(crate) fn run_preview(uid: &str, by: &str) -> String {
+    let now = sioul_core::zone::now();
+    let by = by.parse::<jiff::civil::Date>().ok();
+    let Some(shown) = plan_shown() else { return "{}".into() };
+    let tasks = &shown.loaded().tasks;
+    let Some(task) = tasks.iter().find(|t| t.uid == uid) else { return "{}".into() };
+    crate::backend::json(&sioul_core::runs::preview(task, tasks, by, shown.settings(), tr(), &now))
 }
 
 /// The form « Collectes » made (`bins::make`, the bins' design §1.6): refused
@@ -4530,23 +4690,50 @@ fn may_name_meals(configured: bool, shares_health: bool, exchanged: bool) -> boo
     !configured || !shares_health || exchanged
 }
 
+/// Each routine's turn whose day is over and that waits for no one goes to
+/// its next one (`tasks::lapsed`): one that skips, one brought to that day.
+/// One begun since it was brought, called or planned stays open until it is
+/// done; a rhythm's own that skips, through the day after (`runs::stays_open`);
+/// when the timer running does not read, each that may stay does.
 fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -> Vec<PathBuf> {
     let zone = sioul_core::zone::current();
     let mut written = Vec::new();
+    // Read once, and only when a turn's day is over.
+    let mut worked = None;
     // A routine that skips, or a turn brought to a day that passed (« Refaire », review 24 R24-14).
-    let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && tasks::turn_day(t).is_some_and(|d| d < today);
+    let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some() || t.run.as_ref().is_some_and(|run| run.from.is_some())) && tasks::turn_day(t).is_some_and(|d| d < today);
     // A cooking whose meal of today is over: its turn is today's, gone with it.
     let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && sioul_core::mealtie::followed(t) && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
     for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(t) || with_meal(t))) {
+        let (log, running) = worked.get_or_insert_with(|| (sioul_core::timelog::sessions(), sioul_core::timelog::running_read()));
+        let stays = match running {
+            Ok(running) => sioul_core::runs::stays_open(task, tasks, log, running.as_ref().map(|r| r.task.as_str()), &zone, today),
+            Err(_) => sioul_core::runs::may_stay(task, today),
+        };
+        // Its meal over, a cooking's own turn goes with it, its day not over.
+        if stays && (day_over(task) || task.brought_from.is_some() || task.template() || task.run.is_some()) {
+            continue;
+        }
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
-        match tasks::lapsed(&text, &zone, from) {
-            Ok(Some(next)) if next != text => match vdir::write_item(&path, &next) {
-                Ok(()) => written.push(path),
-                Err(e) => eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}"),
-            },
-            Ok(_) => {}
+        match sioul_core::turns::lapsed(&text, task, tasks, &zone, from) {
+            // Its own file first; then its steps, open for the next turn, each whatever became of the others.
+            Ok(Some((next, steps))) => {
+                let own = path.clone();
+                for (path, text) in std::iter::once((path, next)).chain(steps) {
+                    match vdir::write_item(&path, &text) {
+                        Ok(()) => written.push(path),
+                        Err(e) => {
+                            eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}");
+                            if path == own {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(None) => {}
             Err(e) => eprintln!("sioul: a turn that is skipped once its day is over does not read: {e}"),
         }
     }
@@ -4562,20 +4749,30 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     let all = loaded(shared);
     let tasks = &all.tasks;
     // Not negotiable: it stays on its date asked; "Not today" is refused, with why (review 9).
-    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && t.non_negotiable) {
+    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && sioul_core::runs::firm(t, sioul_core::zone::now().date())) {
         tell(qt, shared, tr().text("task-not-today-firm", None));
         return;
     }
-    // « Assez pour aujourd'hui » on a routine that skips, minutes worked on its open turn: this
-    // time ends here, done with its minutes (chores-routines §4.5), decided from the routine and
-    // the minutes the plan holds, never from words shown (review 23 R23-11).
-    if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) {
-        let spent = plan_shown().and_then(|p| p.desk.spent.get(uid).copied()).unwrap_or(0);
-        if sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_on_turn(task, spent)) {
+    // « Assez pour aujourd'hui » on a routine that skips, minutes worked on its open turn or its
+    // timer, or a step's, a whole minute in: this time ends here, done with its minutes
+    // (chores-routines §4.5), decided from the routine and the time kept (`turns::enough_now`),
+    // never from words shown. Under a minute, the turn is skipped as the menu says, its timer stopped.
+    if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let spent = timelog::spent_now(&timelog::sessions(), tasks, &sioul_core::zone::current());
+        let stamp = Timestamp::now().as_second();
+        if sioul_core::turns::enough_now(task, tasks, &spent, timelog::running().as_ref(), stamp) {
             if let Err(e) = set_status_said(qt, shared, uid, "completed") {
                 tell(qt, shared, e);
             }
             return;
+        }
+        match timelog::stop_undone_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), tasks, uid, stamp) {
+            Ok(Some(_)) => timer_stopped(qt, shared),
+            Ok(None) => {}
+            Err(e) => {
+                tell(qt, shared, e);
+                return;
+            }
         }
     }
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway, or
@@ -4638,6 +4835,8 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
             let time = Timestamp::from_second(until.from).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
             if title.is_empty() { say("task-set-later-from", &[("time", time)]) } else { say("task-set-later-after", &[("title", title.clone()), ("time", time)]) }
         }
+        // A run planned for this evening, or one before: aside, and late.
+        None if until_tomorrow && let Some(late) = tasks.iter().find(|t| t.uid == uid).and_then(|t| sioul_core::runs::aside_said(tr(), t, tasks, now.date())) => late,
         None => tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None),
     };
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
@@ -4773,7 +4972,33 @@ fn resume_now_all(qt: &QtThread, shared: &Arc<Shared>, each: &[String], said: bo
     problem
 }
 
-/// After a turn of `uid` ended (done or skipped): the turn kept in the record
+/// The timer stopped with its task: the window, the notification and the calls told.
+pub(crate) fn timer_stopped(qt: &QtThread, shared: &Arc<Shared>) {
+    focus_said(qt, shared);
+    crate::calls::timer_changed(&shared.hours);
+}
+
+/// After `done` were marked done and written, here, in a batch or with their project
+/// (`turns::after_done`): their timer, their turns, their steps, said where it must be and sent.
+/// `before` holds the tasks as they were. The steps opened again, for an Undo.
+pub(crate) fn after_done(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], done: &[String]) -> Vec<sioul_core::agentwrites::FileChange> {
+    let after = sioul_core::turns::after_done(before, done, &sioul_core::zone::now(), load_config().tasks.estimate.unwrap_or(30));
+    if after.stopped.is_some() {
+        timer_stopped(qt, shared);
+    }
+    for problem in after.problems {
+        tell(qt, shared, problem);
+    }
+    for account in after.files.iter().filter_map(|f| account_of(&f.path)).collect::<BTreeSet<_>>() {
+        pim::nudge(shared, &account);
+    }
+    if !after.files.is_empty() {
+        show_work(qt, shared);
+    }
+    after.files
+}
+
+/// After a turn of `uid` was skipped: the turn kept in the record
 /// (`turns::keep`), and its steps opened again for the next turn
 /// (`turns::steps_reopened`, TODO 15r). `before` holds the tasks as they were.
 fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
@@ -4781,7 +5006,7 @@ fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     let Some(was) = before.iter().find(|t| t.uid == uid && t.comes_back()) else { return };
     let zone = sioul_core::zone::current();
     let Ok(text) = crate::files::read_to_string(&was.key) else { return };
-    if let Err(e) = sioul_core::turns::keep(was, &text, &zone, load_config().tasks.estimate.unwrap_or(30)) {
+    if let Err(e) = sioul_core::turns::keep(was, &text, before, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         tell(qt, shared, e);
     }
     let Some(now_task) = tasks::task_of_text(&text, &zone) else { return };
@@ -4843,7 +5068,7 @@ fn repair_one(task: &Task, all: &[Task], cutoff: &tasks::RepairCutoff, now: &Zon
     let completed = tasks::completion_instant(&text, &zone).unwrap_or_default();
     let before = tasks::task_of_text(&text, &zone).map(|t| Task { key: task.key.clone(), ..t }).unwrap_or_else(|| task.clone());
     let taken_back = tasks::kept_closed(&text, completed, now)?;
-    if let Err(e) = sioul_core::turns::keep(&before, &reopened, &zone, load_config().tasks.estimate.unwrap_or(30)) {
+    if let Err(e) = sioul_core::turns::keep(&before, &reopened, all, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
     }
     vdir::write_item(path, &reopened)?;
@@ -4977,7 +5202,7 @@ pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &st
     let mut today = Today::load(&path, now.date());
     let hand = today.hand.get(&today.date).cloned().unwrap_or_default();
     let (before, ..) = laid(&today);
-    let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(|t| t.title.clone()).unwrap_or_default();
+    let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(tasks::Task::named).unwrap_or_default();
     let asked = match dayorder::asked(&before, &hand, uid, &to, now.timestamp().as_second()) {
         Ok(asked) => asked,
         Err(stays) => {
@@ -5127,6 +5352,8 @@ fn found_tasks(tasks: &[Task], query: &str, except: &str) -> Vec<serde_json::Val
 struct FocusShown {
     /// The task in hand; "" when none is and only tasks in the background show.
     task: String,
+    /// It and every task above it (`turns::above`): what a menu of theirs says while it runs.
+    of: Vec<String>,
     title: String,
     start: i64,
     planned: u32,
@@ -5175,7 +5402,7 @@ fn held_shown(tasks: &[Task], background: &sioul_core::background::Background, n
         .now_held(&closed)
         .into_iter()
         .map(|(uid, held)| {
-            let title = tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
+            let title = tasks.iter().find(|t| t.uid == uid).map(Task::named).unwrap_or_default();
             HeldShown { task: uid.to_string(), line: sioul_core::background::line(&title, held, now, tr()), asks: held.asked(now).is_some(), back_at: held.back_at.unwrap_or(0), title }
         })
         .collect()
@@ -5195,7 +5422,7 @@ fn just_ended(running: &Running, sessions: &[timelog::Session], tasks: &[Task], 
         .filter(|s| !s.task.is_empty() && s.task != running.task && !s.done && !background.held.contains_key(&s.task))
         .filter(|s| (running.start - 120..=running.start + 60).contains(&(s.start + i64::from(s.minutes) * 60)))
         .max_by_key(|s| s.start)?;
-    let title = tasks.iter().find(|t| t.uid == ended.task).map(|t| t.title.clone()).unwrap_or_default();
+    let title = tasks.iter().find(|t| t.uid == ended.task).map(|t| t.named()).unwrap_or_default();
     Some(EndedShown { task: ended.task.clone(), line: say("focus-background-ended", &[("title", title), ("minutes", ended.minutes.to_string())]) })
 }
 
@@ -5210,12 +5437,12 @@ fn focus_view(running: Option<&Running>, tasks: &[Task], left: Option<sioul_core
         if background.is_empty() {
             return String::new();
         }
-        return crate::backend::json(&FocusShown { task: String::new(), title: String::new(), start: 0, planned: 0, paused_at: None, paused: 0, stopped: String::new(), background, ended: None });
+        return crate::backend::json(&FocusShown { task: String::new(), of: Vec::new(), title: String::new(), start: 0, planned: 0, paused_at: None, paused: 0, stopped: String::new(), background, ended: None });
     };
-    let title = tasks.iter().find(|t| t.uid == running.task).map(|t| t.title.clone()).unwrap_or_default();
+    let title = tasks.iter().find(|t| t.uid == running.task).map(|t| t.named()).unwrap_or_default();
     let left = left.filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text);
     let stopped = left.or_else(|| last.get(&running.task).cloned()).unwrap_or_default();
-    crate::backend::json(&FocusShown { stopped, task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused, background, ended })
+    crate::backend::json(&FocusShown { stopped, of: sioul_core::turns::above(&sioul_core::turns::by_uid(tasks), &running.task), task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused, background, ended })
 }
 
 /// The focus window from the time folder `dir` and the tasks read: the
@@ -5333,7 +5560,7 @@ pub(crate) fn leave_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, start
 /// Where you stopped, as JSON: {text, when, task, title}; "null" when no line is left.
 pub(crate) fn stopped(shared: &Shared) -> String {
     let Some(stopped) = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()) else { return "null".into() };
-    let title = loaded(shared).tasks.iter().find(|t| t.uid == stopped.task).map(|t| t.title.clone()).unwrap_or_default();
+    let title = loaded(shared).tasks.iter().find(|t| t.uid == stopped.task).map(|t| t.named()).unwrap_or_default();
     let when = Timestamp::from_second(stopped.at).map(|t| tr().when(&t.to_zoned(sioul_core::zone::current()))).unwrap_or_default();
     serde_json::json!({ "text": stopped.text, "when": when, "task": stopped.task, "title": title }).to_string()
 }
@@ -6266,6 +6493,11 @@ pub(crate) fn ask_appointments(qt: &QtThread, shared: &Arc<Shared>, query: Strin
 pub(crate) fn link_target(shared: &Shared, source: &str, href: &str) -> String {
     let loaded = loaded(shared);
     let target = loaded.world().link_target(source, href);
+    // Not found in a reading older than the last change, or before the first: not read yet, which
+    // is not "gone" (`ThingOpener.whole` asks again).
+    if !target.found && source.is_empty() && sioul_core::sealed::on_window_thread() && shared.loaded.lock().is_ok_and(|l| l.is_none()) {
+        return "null".to_string();
+    }
     taskview::related_views(tr(), std::slice::from_ref(&target)).into_iter().next().map_or_else(|| "null".to_string(), |view| crate::backend::json(&view))
 }
 
@@ -7908,6 +8140,49 @@ mod tests {
         assert_eq!(written, [PathBuf::from(&shower.key)]);
         assert_eq!(tasks::turn_day(&tasks::read(Path::new(&shower.key), &list, &zone).unwrap()), Some(today));
         assert_eq!(std::fs::read_to_string(sioul_core::turns::folder().join(format!("{}.toml", today.year()))).unwrap_or_default(), record_before, "nothing kept in the record");
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// A routine's turn brought to a day and begun stays open past midnight, its step left
+    /// ticked; one not begun goes back to its day, and one planned for an evening stays.
+    #[test]
+    fn a_turn_begun_stays_open_past_midnight() {
+        sioul_core::config::stand_ins_only();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "turns begun", None, &["VTODO"]).unwrap();
+        let zone = sioul_core::zone::current();
+        let today = Zoned::now().date();
+        let evening = today.yesterday().unwrap().at(20, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let usual = today.checked_add(jiff::Span::new().days(5)).unwrap();
+        let read = |uid: &str| {
+            let path = list.dir.join(format!("{uid}.ics"));
+            Task { key: path.display().to_string(), ..tasks::read(&path, &list, &zone).unwrap() }
+        };
+        let write = |uid: &str, text: &str| vdir::write_item(&list.dir.join(format!("{uid}.ics")), text).unwrap();
+        let chore = |uid: &str| {
+            let edit = tasks::TaskEdit { title: uid.into(), start: usual.to_string(), repeat: "weekly".into(), every: 2, ..tasks::TaskEdit::default() };
+            tasks::turn_today(&tasks::new_task(&edit, uid, &zone, &evening).unwrap(), &zone, &evening).unwrap()
+        };
+        for uid in ["begun-wash", "begun-dust", "begun-iron"] {
+            write(uid, &chore(uid));
+        }
+        let step = tasks::new_task(&tasks::TaskEdit { title: "machine".into(), parent: "begun-wash".into(), ..tasks::TaskEdit::default() }, "begun-step", &zone, &evening).unwrap();
+        write("begun-step", &tasks::set_status(&step, Status::Completed, &zone, &evening).unwrap());
+        let asked = sioul_core::runs::Asked { note: String::new(), by: Some(today.yesterday().unwrap()) };
+        write("begun-iron", &sioul_core::runs::plan(&chore("begun-iron"), &asked, &zone, &evening).unwrap());
+        // A rhythm's own turn that skips, begun yesterday, one begun the day before, one not begun.
+        for (uid, back) in [("begun-tidy", 1), ("begun-old", 2), ("begun-none", 1)] {
+            let start = today.checked_sub(jiff::Span::new().days(back)).unwrap().to_string();
+            let edit = tasks::TaskEdit { title: uid.into(), start, repeat: "daily".into(), every: 1, tight: tasks::Tight::Skips, notes: if uid == "begun-none" { "- [ ] floor" } else { "- [x] floor" }.into(), ..tasks::TaskEdit::default() };
+            write(uid, &tasks::new_task(&edit, uid, &zone, &evening).unwrap());
+        }
+        let skipping = ["begun-tidy", "begun-old", "begun-none"].map(read);
+        assert_eq!(lapse_turns(&skipping, today, &|_| false), [PathBuf::from(&skipping[1].key), PathBuf::from(&skipping[2].key)], "begun yesterday, it stays through today");
+        let all = ["begun-wash", "begun-step", "begun-dust", "begun-iron"].map(read);
+        let written = lapse_turns(&all, today, &|_| false);
+        assert_eq!(written, [PathBuf::from(&all[2].key)], "the one not begun alone");
+        assert_eq!(tasks::turn_day(&read("begun-dust")), Some(usual));
+        assert_eq!(tasks::turn_day(&read("begun-wash")), today.yesterday().ok());
+        assert_eq!((read("begun-iron").asked_by(), read("begun-iron").status.is_open()), (today.yesterday().ok(), true), "late, never dropped");
         let _ = std::fs::remove_dir_all(&list.dir);
     }
 

@@ -340,7 +340,7 @@ pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &s
             Err(e) => return error(e),
         }
     };
-    let tasks_said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+    let mut tasks_said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
     let file = store.file();
     let was = match projects::set_state(&file, &project.id, state) {
         Ok(was) => was,
@@ -354,6 +354,8 @@ pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &s
         for uid in &uids {
             crate::blocks::closed(qt, shared, uid, now.timestamp().as_second(), true);
         }
+        // Their timer, their turns and their steps, as after one tick: what it writes goes with the one Undo.
+        sioul_core::agentwrites::FileChange::joined(&mut tasks_said.files, work::after_done(qt, shared, &loaded.tasks, &uids));
     }
     let accounts: std::collections::BTreeSet<String> = tasks_said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect();
     for account in &accounts {
@@ -523,12 +525,14 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     let by_area = timereport::estimates_by_area(&all, &loaded.tasks, &leans, &counts, from, to, &sioul_core::zone::current());
     // The routines' time by domain, « Ménage » first, a line a routine, the turns ticked without a timer
     // said apart (chores-routines §5.5, R8): from the stretches the page shows and the turns' record.
-    let turns = sioul_core::turns::all_in(&sioul_core::turns::folder());
+    let untimed = sioul_core::turns::untimed(&sioul_core::turns::all_in(&sioul_core::turns::folder()), &loaded.tasks, &sessions, &sioul_core::zone::current());
     let shown: Vec<&Entry> = all.iter().filter(|e| shows(e)).collect();
     // Each routine under the domain it says (its own, its bigger task's, its categories' and
     // projects'), « Sans domaine » when it says none; the domains ticked kept (review 24 R24-12).
     let said_area = |t: &sioul_core::tasks::Task| sioul_core::areas::Area::parse(&t.area).or_else(|| sioul_core::areas::Area::parse(&t.parent_area)).unwrap_or_else(|| task_areas.by_tags(t));
-    let routines = if project.is_empty() { timereport::routines_by_domain(&shown, &turns, &loaded.tasks, &said_area, ticked, from, to, tr()) } else { Vec::new() };
+    // One project chosen: its routines' time, those turns with it that no stretch holds.
+    let shown: Vec<&Entry> = shown.into_iter().filter(|e| project.is_empty() || e.project == project).collect();
+    let routines = timereport::routines_by_domain(&shown, &untimed, &loaded.tasks, project, &said_area, ticked, from, to, tr());
     #[derive(serde::Serialize)]
     struct Shown {
         #[serde(flatten)]

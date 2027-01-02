@@ -131,6 +131,8 @@ CardFrame {
     }
     // A task not read yet: new, or just made (`newTaskForm`, no card).
     readonly property bool fresh: panel.detail !== null && !panel.detail.card
+    // « Prévoir… »'s panel, null until it is asked for.
+    readonly property var planRunForm: planRun.form
     readonly property bool canEdit: panel.fresh || (panel.card !== null && !panel.card.read_only)
     // A new task's line, or one just made and not read yet: what it holds is kept in the card.
     readonly property bool form: panel.making || panel.fresh
@@ -228,9 +230,14 @@ CardFrame {
     property real timerNow: Date.now() / 1000
     onTimerChanged: panel.timerNow = Date.now() / 1000
     // Its minutes so far, pauses left out.
-    // Its timer read with it: a binding may read `timerHere` before the timer it follows went
-    // (a TypeError in the tests' log).
-    readonly property int timerMinutes: panel.timerHere && panel.timer !== null ? Math.floor(Math.max(0, (panel.timer.paused_at ? panel.timer.paused_at : panel.timerNow) - panel.timer.start - (panel.timer.paused || 0)) / 60) : 0
+    readonly property int timerMinutes: panel.minutesOf(panel.timerHere ? panel.timer : null)
+
+    // The minutes of `timer` so far, pauses left out; none, 0: a binding may ask of one that
+    // just went (a TypeError in the tests' log).
+    function minutesOf(timer) {
+        return timer === null ? 0 : Math.floor(Math.max(0, (timer.paused_at ? timer.paused_at : panel.timerNow) - timer.start - (timer.paused || 0)) / 60)
+    }
+
     // Its time, as the Start button says it: « En cours · 12 min », « En pause · 12 min ».
     readonly property string timerTime: panel.timerMinutes === 0 ? "0 min" : panel.minutesText(panel.timerMinutes)
 
@@ -2460,6 +2467,15 @@ CardFrame {
             color: panel.theme.muted
         }
     }
+    // « Prévoir… »: one run of this routine, or the one planned changed (PlanRun.qml).
+    BareButton {
+        objectName: "taskPlanRun"
+        visible: !panel.form && panel.canEdit && panel.detail !== null && panel.detail.plannable === true
+        enabled: !panel.busy
+        implicitHeight: panel.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
+        text: panel.sioul.text("run-plan")
+        onClicked: planRun.now().show(panel.uid, panel.edit.title, panel.detail.run || null)
+    }
     // How long things like it take you, against the first guess: on request only.
     BareButton {
         id: ratioAsk
@@ -2656,7 +2672,8 @@ CardFrame {
     }
 
     // Its steps, in their order, and one more in a line; played one at a time
-    // (docs/tasks.md, "Step by step"): nothing written, no timer.
+    // (docs/tasks.md, "Step by step"): nothing written, no timer but the one
+    // pressed on a step's row.
     Loader {
         id: stepsLoader
 
@@ -2737,16 +2754,31 @@ CardFrame {
                         required property var modelData
                         required property int index
 
+                        // Its own timer running, as Sioul keeps it; null for none, or another's.
+                        readonly property var timer: panel.timer !== null && panel.timer.task === stepHolder.modelData.uid ? panel.timer : null
+                        readonly property bool timed: stepHolder.timer !== null
+                        // Its minutes of this turn, those of its timer running now with them.
+                        readonly property int minutes: (panel.detail && panel.detail.step_minutes ? panel.detail.step_minutes[stepHolder.index] || 0 : 0) + panel.minutesOf(stepHolder.timer)
+                        readonly property real rowHeight: Math.max(stepRow.implicitHeight, stepTimer.visible ? stepTimer.implicitHeight : 0)
+
                         objectName: "taskStep"
                         Layout.fillWidth: true
-                        implicitHeight: stepRow.implicitHeight + (stepWait.visible ? stepWait.implicitHeight + 2 : 0)
+                        implicitHeight: stepHolder.rowHeight + (stepWait.visible ? stepWait.implicitHeight + 2 : 0)
+
+                        Timer {
+                            interval: 30000
+                            repeat: true
+                            running: stepHolder.timer !== null && !stepHolder.timer.paused_at
+                            triggeredOnStart: true
+                            onTriggered: panel.timerNow = Date.now() / 1000
+                        }
 
                         // The wait its end starts, or until when at most it can be done (taskview.rs `step_waits`).
                         Label {
                             id: stepWait
 
                             objectName: "taskStepWait"
-                            anchors.top: stepRow.bottom
+                            y: stepHolder.rowHeight
                             x: 32
                             width: parent.width - 32
                             visible: text !== ""
@@ -2758,7 +2790,8 @@ CardFrame {
                         TaskRow {
                             id: stepRow
 
-                            width: parent.width
+                            y: (stepHolder.rowHeight - stepRow.implicitHeight) / 2
+                            width: parent.width - (stepTime.visible ? stepTime.implicitWidth + 6 : 0) - (stepTimer.visible ? stepTimer.width + 2 : 0)
                             task: stepHolder.modelData
                             theme: panel.theme
                             sioul: panel.sioul
@@ -2778,6 +2811,52 @@ CardFrame {
                                     panel.focusStep = ""
                                     stepRow.forceActiveFocus()
                                 }
+                            }
+                        }
+                        // Its minutes of this turn, quietly; none, nothing.
+                        Label {
+                            id: stepTime
+
+                            objectName: "taskStepTime"
+                            anchors.right: stepTimer.visible ? stepTimer.left : parent.right
+                            anchors.rightMargin: panel.theme.cardBarInset
+                            height: stepHolder.rowHeight
+                            verticalAlignment: Text.AlignVCenter
+                            visible: stepHolder.minutes > 0 || stepHolder.timed
+                            text: panel.theme.plain(stepHolder.minutes > 0 ? panel.minutesText(stepHolder.minutes) : "0 min")
+                            font.pixelSize: 12
+                            font.features: { "tnum": 1 }
+                            color: stepHolder.timed ? panel.theme.accent : panel.theme.muted
+                        }
+                        // Its timer: the card's Start and Stop, counting up, on this step. One with steps of
+                        // its own is timed by them, as its card's.
+                        ToolButton {
+                            id: stepTimer
+
+                            readonly property string does: stepHolder.timer !== null ? panel.sioul.textWith(stepHolder.timer.paused_at ? "task-timer-paused-stop" : "task-timer-running-stop", "time", stepTime.text) : panel.sioul.text("task-time-step")
+
+                            objectName: "taskStepTimer"
+                            anchors.right: parent.right
+                            width: stepTimer.implicitWidth
+                            height: stepTimer.implicitHeight
+                            y: (stepHolder.rowHeight - stepTimer.height) / 2
+                            implicitWidth: panel.theme.touch ? 48 : 32
+                            implicitHeight: panel.theme.touch ? 48 : 32
+                            visible: panel.canEdit && !stepRow.done && !stepHolder.modelData.has_steps && !stepHolder.modelData.read_only
+                            focusPolicy: Qt.StrongFocus
+                            display: AbstractButton.IconOnly
+                            icon.name: stepHolder.timed ? "media-playback-stop" : "chronometer-start"
+                            icon.color: stepHolder.timed ? panel.theme.accent : panel.theme.muted
+                            Accessible.name: stepTimer.does
+                            Accessible.description: stepHolder.modelData.title
+                            ToolTip.visible: stepTimer.hovered
+                            ToolTip.text: panel.theme.plain(stepTimer.does)
+                            ToolTip.delay: 400
+                            onClicked: {
+                                if (stepHolder.timed)
+                                    panel.sioul.focusStop(false, "", "")
+                                else
+                                    panel.focusRequested(stepHolder.modelData.uid, 0)
                             }
                         }
                         // Where the step dragged would go: a line above the step it would come before, or under the last.
@@ -4308,6 +4387,17 @@ CardFrame {
         }
     }
 
+    Later {
+        id: planRun
+
+        sourceComponent: Component {
+            PlanRun {
+                sioul: panel.sioul
+                theme: panel.theme
+            }
+        }
+    }
+
     // ⋮: the time spent noted by hand, and Give up (Stop, for a routine), as the event's ⋮ holds
     // its states; Start, Done and Put off keep their words in the bar.
     Later {
@@ -4343,14 +4433,17 @@ CardFrame {
             PutOffMenu {
                 sioul: panel.sioul
                 theme: panel.theme
-                firm: panel.firm
+                // Planned for an evening to come, one that is not negotiable is put off too (`runs::firm`).
+                firm: panel.firm && !(panel.detail && panel.detail.run && panel.detail.run.by && panel.card && panel.card.non_negotiable === false)
                 repeats: panel.repeats
                 skippable: panel.skippable
                 canGiveUp: panel.canEdit && !panel.busy
                 openSteps: panel.openSteps().length
                 routine: panel.comesBack
+                uid: panel.uid
                 worked: panel.detail !== null && (panel.detail.worked || 0) > 0
                 tight: panel.edit ? panel.edit.tight || "" : ""
+                limited: Boolean(panel.detail && panel.detail.run && panel.detail.run.by)
                 onNotNow: panel.notNow()
                 onNotToday: panel.notToday()
                 onDoAt: doAt.now().ask()
@@ -5210,6 +5303,13 @@ CardFrame {
                     enabled: panel.canMoveSteps && panel.detail !== null && panel.menuStep < panel.detail.steps.length - 1
                     text: panel.sioul.text("task-step-later")
                     onTriggered: panel.shiftStep(panel.menuStep, 1)
+                }
+                // Time spent on it without the timer: the same form as its own card's.
+                MenuItem {
+                    objectName: "stepNoteTime"
+                    enabled: stepActions.step !== null && !stepActions.step.read_only
+                    text: panel.theme.plain(panel.sioul.text("task-note-time"))
+                    onTriggered: panel.window.openCard({ kind: "time", making: true, fill: { task: stepActions.step.uid, minutes: 30 } }, true)
                 }
                 MenuSeparator {}
                 // Steps of its own, opened with the line to add them (docs/tasks.md, "Composed tasks").

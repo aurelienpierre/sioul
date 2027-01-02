@@ -37,6 +37,8 @@ ColumnLayout {
 
     // Something changed: the card reads the bookmark again.
     signal changed
+    // Its file, in clear for the desktop's own application (`window.openFile`).
+    signal fileOpened(string url)
 
     // The calls to Rust waiting for their answers, by ticket.
     property var waiting: ({})
@@ -130,6 +132,25 @@ ColumnLayout {
         flat: true
         text: block.sioul.text("bookmarks-open-browser")
         onClicked: Qt.openUrlExternally(block.record.address)
+    }
+    Button {
+        objectName: "bookmarkOpenFile"
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
+        visible: !block.web && String(block.record.file || "") !== ""
+        flat: true
+        text: block.sioul.text("ui-open")
+        onClicked: {
+            const id = block.bookmarkId
+            block.call("file-open", { id: id }, text => {
+                if (id !== block.bookmarkId)
+                    return
+                const answer = JSON.parse(text)
+                block.problem = answer.problem
+                if (answer.problem === "")
+                    block.fileOpened(answer.url)
+            })
+        }
     }
     CopyText {
         sioul: block.sioul

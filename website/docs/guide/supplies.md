@@ -14,7 +14,7 @@ description: Supplies in Sioul - what you use up or sell (stamps, envelopes, car
 - Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other.
 - What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not.
 - The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles ("Resupply: Stamps") are there too.
-- A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never looked up nor compared ([A medicine's boxes](#a-medicines-boxes)).
+- A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never sent to a website ([A medicine's boxes](#a-medicines-boxes)).
 
 ## The page {#the-page}
 
@@ -90,9 +90,11 @@ A medicine's boxes are supplies of a list of their own, kept with your health, s
 - a box of a medicine you already keep opens its card with **Add this box**, filled with the expiry, the batch and the serial number its code holds; nothing is added until you confirm, and **Read another box** goes on with the next;
 - the same box read twice is recognised by its serial number: "Box already recorded on 30 December.", and nothing is offered to add;
 - a box without a serial number, of the same batch as one at home: **Add another box of this lot**. Sioul does not guess whether it is the same box: you say;
-- a medicine's code Sioul has not seen yet: **This box is:** one of your medicines, or **Another medicine**, with its name.
+- a medicine's code Sioul has not seen yet: **This box is:** one of your medicines, or **Another medicine**, with its name. For a box sold in France, Sioul proposes the name.
 
-**What a box's code does not give.** It holds the product's number, the expiry, the batch and the serial number: not the medicine's name, nor how many a box holds. Sioul keeps no list of medicines' names on your device yet, so you type the name, the unit and **Per box** once for each medicine. Each box's batch is kept, and Sioul looks it up nowhere: it cannot tell you that a batch was recalled.
+**Where the name comes from.** A code holds the product's number, the expiry, the batch and the serial number, never a name. Sioul keeps on your device the names of the boxes sold in France, from the public list "Base de données publique des médicaments", and says the day it was read. When the box's label says it clearly, it also fills how many a full box holds; check it on the box. The name is yours to change, and nothing you typed is replaced. A box the list does not have, or one from another country: type its name once.
+
+**The list is renewed once a month**, whole, on your phone only on Wi-Fi or another unmetered network; no box's code is ever sent. The Health page's ⚙ ▸ **Names of medicines** says its day and turns the renewal off. Each box's batch is kept, and Sioul looks it up nowhere: it cannot tell you that a batch was recalled.
 
 **An expired box** that still holds something goes on a task of your errands, "Take expired medicines back to a pharmacy", the day after its date: one task for all of them, with a line for each box, its batch and what it holds. Only the medicines go back; the cardboard box and the leaflet go with the paper to recycle. When the task is done, its boxes are counted at zero, with **Undo**. If you ticked some lines, only those boxes are; if you ticked none, all of them. A box you counted again meanwhile is left as it is. Once Undo has gone, **Count again…** on the box gives it its number back. Deleted, the task does not come back for the same boxes. The Rules page has a switch for the task and one for the count ([Rules](rules.md#presets)).
 

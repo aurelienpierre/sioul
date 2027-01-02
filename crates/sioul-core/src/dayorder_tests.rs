@@ -100,6 +100,27 @@ fn the_hours_follow_the_order() {
     assert!(day.laid().0.blocks.iter().all(|b| !b.pinned));
 }
 
+/// A date asked that planning moved here holds no hour: the plan lays nothing before it, and no move passes it.
+#[test]
+fn a_moved_date_holds_no_hour_of_the_day() {
+    let run = crate::runs::Run { by: "2026-10-07".parse().ok(), from: "2026-10-12".parse().ok(), ..Default::default() };
+    let wash = |due: &str| Task { repeat: "weekly".into(), every: 1, start: "2026-10-05".into(), due: due.into(), run: Some(run.clone()), run_note: "shirts".into(), ..task("wash", 30) };
+    let of = |due: &str| Day::of(vec![task("long", 200), wash(due)], vec![]);
+    let mut day = of("2026-10-05T11:45");
+    assert_eq!(day.said(), of("2026-10-05").said());
+    assert_eq!(day.put_losing("long", "before wash"), []);
+    assert!(day.said()[1].ends_with("wash · shirts"), "{:?}", day.said());
+    assert_eq!(of("2026-10-05T11:45").put("wash", "after long"), Ok(Outcome::There));
+    // Beside one asked by a later hour of the day, which goes first.
+    let beside = Day::of(vec![Task { due: "2026-10-05T17:00".into(), ..task("long", 200) }, wash("2026-10-05T11:45")], vec![]);
+    assert!(beside.said()[0].ends_with("long"), "{:?}", beside.said());
+    // At no time, its name says what it is for too.
+    let mut full = of("2026-10-05");
+    full.hours = vec![("09:00", "09:10", "work")];
+    full.tasks[1].run = Some(crate::runs::Run { by: "2026-10-05".parse().ok(), ..run.clone() });
+    assert!(full.rows().iter().any(|r| r.key == "wash" && r.from == i64::MAX && r.title == "wash · shirts"), "{:?}", full.said());
+}
+
 /// Over the word, over being started, over a steady plan's own order and over what can wait.
 #[test]
 fn the_order_holds_over_the_word_and_what_is_started() {
@@ -257,6 +278,13 @@ fn what_a_move_takes_from_others_is_named() {
     let mut day = Day::of(vec![due("soon", 30, "2026-10-05T09:30"), task("long", 90)], vec![]);
     assert_eq!(day.said(), ["09:00 soon", "09:35 long"]);
     assert_eq!(day.put_losing("long", "before soon"), [Lost { title: "soon".into(), late: Some((on("09:30"), on("11:05"))) }], "{:?}", day.said());
+    // A step of what is asked for today, and a task already late.
+    let part = Task { relations: vec![Relation { uid: "big".into(), kind: "PARENT".into(), ..Default::default() }], ..task("part", 60) };
+    for (big, asked, title) in [(Some(due("big", 0, "2026-10-05")), part, "part"), (None, due("late", 60, "2026-10-02"), "late")] {
+        let mut day = Day::of([big, Some(asked), Some(task("a", 90)), Some(task("e", 120))].into_iter().flatten().collect(), vec![event("meeting", "11:30", "16:00")]);
+        assert_eq!(day.said()[0], format!("09:00 {title}"));
+        assert_eq!(day.put_losing("e", &format!("before {title}")), [Lost { title: title.into(), late: None }], "{:?}", day.said());
+    }
     // Nothing asked for today: nothing to name.
     let mut day = Day::of(vec![task("a", 30), task("b", 60)], vec![]);
     assert!(day.put_losing("b", "before a").is_empty());

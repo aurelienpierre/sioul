@@ -84,6 +84,9 @@ ColumnLayout {
     signal reached(Item item)
     // The code of a supply that is not shown was read (an entry of `known`): the page shows it.
     signal hiddenAsked(var supply)
+    // A medicine's code no supply has: the page asks which medicine it is (its own list, with
+    // Health on), or gives it back (`beginWith`).
+    signal medicineCode(string code)
 
     // The columns as they open (design §3.1).
     readonly property var usualColumns: ["name", "category", "area", "counted", "batch", "expiry", "opened", "keeps_months", "limit", "low_at", "unit", "packaging", "ean", "buy", "buy_vat"]
@@ -690,8 +693,16 @@ ColumnLayout {
             table.focusCell(table.placeOf(sent.sentAs), "name")
             return
         }
+        const digits = String(code).replace(/\s/g, "")
+        if (scanned.isMedicine(digits))
+            table.medicineCode(digits)
+        else
+            table.beginWith(digits)
+    }
+    // The last row begun with a code.
+    function beginWith(code) {
         const last = table.rows.length - 1
-        table.type(table.rows[last], "ean", String(code).replace(/\s/g, ""))
+        table.type(table.rows[last], "ean", code)
         table.focusCell(last, "name")
     }
 

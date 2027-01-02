@@ -459,6 +459,7 @@ pub mod reach;
 pub mod receipts;
 pub mod reviews;
 pub mod routines;
+pub mod runs;
 pub mod remindkept;
 pub mod remindlog;
 pub mod remindpresets;
@@ -503,6 +504,8 @@ pub mod stopped;
 pub mod subscribed;
 // What a medicine needs beside the health file: its reminders' repeat, its stock ahead, its takes' meals (docs/health.md).
 pub mod medicine_extras;
+// The names of France's medicines by their boxes' codes, on the device (docs/supplies.md, "A box's name").
+pub mod medicine_list;
 pub mod medicine_returns;
 // Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
 pub mod supplies;

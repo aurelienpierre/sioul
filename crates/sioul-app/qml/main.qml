@@ -301,6 +301,13 @@ SioulWindow {
             sioul.crashPlace(window.pageNames[window.page] || "")
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
+        // By hand: what a link still waits for no longer opens over the page chosen.
+        if (!linkTrail.moving)
+            window.dropWaiting()
+        linkTrail.pageLeft()
+        // Texts left any other way than its Back: where a link opened it from is forgotten.
+        if (window.page !== 14)
+            window.textsFrom = null
         // Sites asked for while it is being made: finished at once.
         if (window.page === 3)
             sitesPageLoader.asynchronous = false
@@ -367,6 +374,7 @@ SioulWindow {
     function openChain(uri) {
         if ((uri || "") === "")
             return
+        window.linkLeaves("")
         cardHost.leave()
         if (window.page !== 16)
             window.chainFrom = window.page
@@ -379,24 +387,59 @@ SioulWindow {
 
     // Back from the chain: the page it was opened from.
     function closeChain() {
+        if (linkTrail.any) {
+            linkTrail.back()
+            return
+        }
         cardHost.leave()
         window.page = window.chainFrom
     }
     // The page in view; on a phone, a page showing one thing it opened
     // (a message, a task) says so (canGoBack) and closes it (back()).
     readonly property var shownPage: pages.children[window.page] ? pages.children[window.page].item : null
-    readonly property bool canGoBack: window.compact && (cardHost.open || window.shownPage !== null && window.shownPage.canGoBack === true)
+    readonly property bool oneShown: window.compact && (cardHost.open || window.shownPage !== null && window.shownPage.canGoBack === true)
+    // Back goes somewhere: that one thing's list, or the place a link left.
+    readonly property bool canGoBack: window.oneShown || window.compact && linkTrail.any
+    // The way back after links (LinkTrail.qml): each door to another place leaves a step first.
+    LinkTrail {
+        id: linkTrail
+
+        window: window
+    }
+    function linkLeaves(title) {
+        // Another link: what the one before still waits for no longer opens.
+        if (!linkTrail.moving)
+            window.dropWaiting()
+        linkTrail.leaving(title)
+    }
+    // What a link asked and has not yet: a thing's lists, a dated card, a text, a setting's page.
+    function dropWaiting() {
+        thingOpener.drop()
+        datedOpener.opening = null
+        textsDoor.opening = null
+        settingDoor.waiting = ""
+    }
+    // Back after links, on a computer: the card's previous card, else the place a link left.
+    function linkBack() {
+        if (cardHost.previous !== null)
+            cardHost.back()
+        else
+            linkTrail.back()
+    }
+    // What a page shows was opened by a link: leaving it goes back along the trail. A row chosen
+    // by hand in its list (`openedByHand`) goes back to that list.
+    readonly property bool cameByLink: linkTrail.cameByLink
+    function openedByHand() {
+        linkTrail.byHand()
+    }
     // Every object's card, where you are (CardHost.qml), and what it shows: the agenda, Tasks
     // and Health outline the open thing.
     readonly property alias cardHost: cardHost
     readonly property var cardRef: cardHost.ref
 
-    // Back, on a phone (its button and Android's) and Escape: the card first, then what the page opened.
+    // Back, on a phone (its button and Android's): one step (LinkTrail.qml, `stepBack`).
     function goBack() {
-        if (cardHost.open)
-            cardHost.back()
-        else if (window.shownPage !== null && window.shownPage.canGoBack === true)
-            window.shownPage.back()
+        linkTrail.stepBack()
     }
 
     // Android's Back (and a mouse's), under whatever popup is open, which closes first
@@ -409,6 +452,8 @@ SioulWindow {
             window.drafts[window.drafts.length - 1].close()
         else if (window.placesOpen)
             window.placesOpen = false
+        else if (!window.compact && linkTrail.any)
+            window.linkBack()
         else if (window.canGoBack || cardHost.open)
             window.goBack()
         else if (window.page !== 0)
@@ -587,6 +632,7 @@ SioulWindow {
 
     // A sender's contact, from a message.
     function openContact(key) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 5
         contactsPage.open(key)
@@ -594,6 +640,7 @@ SioulWindow {
 
     // A person's page, in Contacts (docs/persons.md).
     function openPerson(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 5
         contactsPage.openPerson(id)
@@ -630,12 +677,14 @@ SioulWindow {
 
     // A contact card's « Lire »: « S'abonner à un agenda… » in Agenda ⚙, its address filled in.
     function subscribeTo(url, owner, card) {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.askSubscribe(url, owner, card)
     }
 
     // A contact card's line of an agenda read here: that agenda's card in Agenda ⚙ ▸ Your agendas.
     function openAgendaSetup(place) {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.openSettings(true, "agendas")
         Qt.callLater(() => agendaPage.openAgendaLine(place))
@@ -643,12 +692,14 @@ SioulWindow {
 
     // Today in the agenda's Day: what Tasks ▸ The day opens (the unified agenda, part 2).
     function showAgendaDay() {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.showDay(window.today)
     }
 
     // This week in the agenda's Week: what Health's Week opens (part 5, for one release).
     function showAgendaWeek() {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.anchor = new Date(window.today + "T12:00:00")
         if (agendaPage.mode === "week")
@@ -664,6 +715,7 @@ SioulWindow {
 
     // « La journée » at `date` ("YYYY-MM-DD"): a day's page found in Notes opens there (bullet journal phase 2).
     function showDayPage(date) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 1
         tasksPage.showDayPage(date)
@@ -671,6 +723,7 @@ SioulWindow {
 
     // A note, at one of its headings when `anchor` names one ("Money").
     function openNote(path, anchor) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 6
         notesPage.openAt(path, anchor || "")
@@ -956,8 +1009,8 @@ SioulWindow {
         // A task done: "How was it?" beside the line that says so, gone with it; what it used
         // of your supplies, "Change…" beside it; a task to resupply asks how many came in.
         // The minutes « Fait » says (tasks-availability §4.5), told just before the task is done.
-        function onDoneMinutes(uid, minutes, measured) {
-            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured }
+        function onDoneMinutes(uid, minutes, measured, turn) {
+            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured, turn: turn }
         }
         function onTaskDone(uid) {
             window.lastDone = uid
@@ -988,7 +1041,7 @@ SioulWindow {
 
     // The task just done, and the status line that said so.
     property string lastDone: ""
-    // The minutes « Fait » said of it: {uid, minutes, measured}; null before.
+    // The minutes « Fait » said of it: {uid, minutes, measured, turn}; null before.
     property var lastDoneMinutes: null
     // « Temps passé » from those minutes (TimeSpent.qml), made the first time it is asked.
     function timeSpent(anchor, uid, minutes) {
@@ -996,7 +1049,8 @@ SioulWindow {
             timeSpentForm.setSource("TimeSpent.qml", { sioul: sioul, theme: theme, anchor: anchor })
         else
             timeSpentForm.item.anchor = anchor
-        timeSpentForm.item.ask(uid, minutes)
+        const said = window.lastDoneMinutes || {}
+        timeSpentForm.item.ask(uid, minutes, said.measured === true, said.turn === true)
     }
     Loader {
         id: timeSpentForm
@@ -1045,14 +1099,13 @@ SioulWindow {
 
     // A file a notice names (a file a site offered, in Downloads or a folder you chose):
     // a folder in the file manager; a file with the desktop's own application, a
-    // program never, its folder instead (docs/sites.md, "Downloads").
+    // program never, its folder instead (docs/sites.md, "Downloads"). False when nothing took it.
     function openFile(url) {
         if (!url.endsWith("/") && sioul.isProgram(url)) {
-            Qt.openUrlExternally(url.slice(0, url.lastIndexOf("/") + 1))
-            return
+            return Qt.openUrlExternally(url.slice(0, url.lastIndexOf("/") + 1))
         }
         // A sealed file (placed inside Sioul's folders) opens through a copy in clear.
-        Qt.openUrlExternally(url.endsWith("/") ? url : sioul.openableUrl(url))
+        return Qt.openUrlExternally(url.endsWith("/") ? url : sioul.openableUrl(url))
     }
 
     // What a download's notice opens (`sioul:download/<id>`), as this session kept it (downloads.rs).
@@ -1119,11 +1172,13 @@ SioulWindow {
     // rule kept in Mail (a filter, a topic's senders) is changed.
     // Accounts, from an event's card whose invitation waits for an account to send it.
     function openAccounts() {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 11
     }
 
     function openMailSetting(key) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 2
         if (!mailPage)
@@ -1326,6 +1381,7 @@ SioulWindow {
 
         function onAnswered(key, answer) {
             datedOpener.heard(key, answer)
+            textsDoor.heard(key, answer)
         }
     }
 
@@ -1336,6 +1392,7 @@ SioulWindow {
     // for; `project`: one project's rules, by its id; `rule`: that rule's card open (RulesTab.qml's
     // `showDoor`).
     function showRules(section, words, project, rule) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 19
         if (section || words || project || rule)
@@ -1346,6 +1403,7 @@ SioulWindow {
     }
 
     function openLetter(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 15
         Qt.callLater(() => {
@@ -1357,6 +1415,7 @@ SioulWindow {
     // A new letter in the letters' editor, its recipient given (`to_name`, `to_address`,
     // `to_contact`): "Write a letter" on a contact's address.
     function writeLetterTo(fields) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 15
         Qt.callLater(() => {
@@ -1367,6 +1426,7 @@ SioulWindow {
 
     // A contract's page, or a budget's (a dated card's "Its page").
     function openPage(kind, key) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 9
         if (kind === "contract")
@@ -1452,154 +1512,51 @@ SioulWindow {
     // A dose's day in Health, its row lit there (a dose's card, "Open in Health"); on a
     // phone the card over the page closes first, so that Health shows.
     function openHealthDay(date, key) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 10
         if (window.healthPage)
             window.healthPage.openRow(date, key)
     }
 
-    // Whatever a link leads to: a task's or an event's card where you are
-    // (from a card, `fromCard`, the card it came from kept), the rest opened where it lives.
+    // Whatever a link leads to, in its own view (ThingOpener.qml, the one door of every link).
+    ThingOpener {
+        id: thingOpener
+
+        window: window
+        sioul: sioul
+    }
     function openThing(item, fromCard) {
-        const id = uri => decodeURIComponent(item.uri.slice(uri.length))
-        // A place (a message, a note, a contact, a project, a page): on a phone
-        // the card over the page closes first, so that the place shows, even
-        // the page already shown. A task and an appointment open their card; a
-        // dose and a meal answer a notification as before.
-        if (["task", "event", "dose", "need", "stopped"].indexOf(item.kind) < 0)
-            cardHost.leave()
-        if (item.kind === "task")
-            window.openCard({ kind: "task", owner: (item.uri || "").startsWith("sioul:task/") ? id("sioul:task/") : item.key, title: item.title || "" }, fromCard)
-        else if (item.kind === "note") {
-            // Its path and its heading, each decoded apart: a "#" in a name is written "%23".
-            const [path, anchor] = (item.uri || "").slice("sioul:note/".length).split("#")
-            const decoded = words => {
-                try {
-                    return decodeURIComponent(words)
-                } catch (malformed) {
-                    return words
-                }
-            }
-            window.openNote(decoded(path), decoded(anchor || ""))
-        }
-        else if (item.kind === "event") {
-            // Its time as the row gave it, or as a reminder named it with its file.
-            const at = cardHost.eventTime(item.key)
-            window.openCard({ kind: "event", srcKey: at.key, srcStart: item.start || at.start, title: item.title || "" }, fromCard)
-        } else if (item.kind === "mail") {
-            // Its address (a tie's, a link's, a notification's) and the file this device last saw as a hint.
-            window.openMail(mailOpener.refOf(item))
-        } else if (item.kind === "draft")
-            window.openDraft(item.key)
-        else if (item.kind === "contact")
-            window.openContact(item.key)
-        // A person of the household: their page, in Contacts (docs/persons.md).
-        else if (item.kind === "person")
-            window.openPerson(item.key || decodeURIComponent((item.uri || "").slice("sioul:person/".length)))
-        // A call of a phone: its card (CallCard.qml).
-        else if (item.kind === "call" || (item.uri || "").startsWith("sioul:call/"))
-            window.openCard({ kind: "call", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
-        // A text of a phone: its card (TextCard.qml), its conversation one press away.
-        else if (item.kind === "text" || (item.uri || "").startsWith("sioul:text/"))
-            window.openCard({ kind: "text", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
-        // A money movement: the Budgets page's Movements tab, opened on it.
-        else if ((item.uri || "").startsWith("sioul:movement/")) {
-            window.page = 9
-            budgetsPage.openMovement(item.uri)
-        }
-        // A paper, a contract, a letter, an invoice, a payment's line: its dated card where
-        // you are, when it reads (the unified agenda, part 4); else its page.
-        else if (window.openDated(item, fromCard))
-            return
-        // A budget named by its address (a budget's rule on the Rules page): its details.
-        else if (item.kind === "budget" && item.key && item.uri === "sioul:budget/" + item.key)
-            window.openPage("budget", item.key)
-        else if (item.kind === "budget")
-            window.page = 9
-        else if (item.kind === "paper") {
-            window.page = 13
-            papersPage.open(item.key || decodeURIComponent(item.uri.slice("sioul:paper/".length)))
-        } else if (item.kind === "contract") {
-            window.openPage("contract", item.key || decodeURIComponent(item.uri.slice("sioul:contract/".length)))
-        } else if (item.kind === "letter")
-            window.openLetter(item.key || decodeURIComponent((item.uri || "").slice("sioul:letter/".length)))
-        // An invoice without a card here (paid, a credit note): its pane in Money ▸ Invoices.
-        else if (item.kind === "invoice")
-            window.openInvoice(item.key || decodeURIComponent((item.uri || "").slice("sioul:invoice/".length)))
-        // A project's address, or as it was written before the one name ("sioul:case/").
-        else if (item.kind === "project")
-            window.openProject(item.key || decodeURIComponent(item.uri.replace(/^sioul:(project|case)\//, "")))
-        // A client, or a part of their file: their page (ClientsPage.qml); a billing profile alone, its side card.
-        else if (item.kind === "client")
-            window.showClient(decodeURIComponent((item.uri || "").slice("sioul:client/".length).split("/")[0]))
-        else if (item.kind === "health")
-            window.page = 10
-        // The usual meals, naps and the night, in Settings ▸ Hours at their heading (the
-        // Porch's "Set my night", a meal's card, What reaches you ▸ Exceptions, Health's ⚙).
-        else if (item.kind === "needs")
-            window.showParameters("needs")
-        // Who may reach you on one channel: Settings ▸ What reaches you ▸ By person, at that channel.
-        else if (item.kind === "reach-mail" || item.kind === "reach-calls" || item.kind === "reach-messages")
-            window.showParameters("attention." + item.kind.slice("reach-".length))
-        // A rule kept in Mail ⚙ (a row of the Rules page): "mail-settings:mail.filter", "mail-settings:topics.list".
-        else if (item.kind.startsWith("mail-settings:"))
-            window.openMailSetting(item.kind.slice("mail-settings:".length))
-        // A setting, from another tab's link: "settings:attention.pause", What reaches you at the pause's card.
-        else if (item.kind.startsWith("settings:"))
-            window.showParameters(item.kind.slice("settings:".length))
-        // Where Sioul keeps its lists (Settings ▸ Sharing): the window of the move.
-        else if (item.kind === "storage-move")
-            window.showStorageMove()
-        else if (item.kind === "agenda")
-            window.page = 4
-        else if (item.kind === "sites")
-            window.page = 3
-        // What reaches you's line of what is set elsewhere: a person's own times are on their sheet, in Contacts.
-        else if (item.kind === "contacts")
-            window.page = 5
-        else if (item.kind === "porch")
-            window.page = 0
-        // New mail's notification of several messages: the mailbox at its top (decision 3).
-        else if (item.kind === "mailbox") {
-            window.page = 2
-            mailPage.openBoxTop()
-        }
-        // A message of the phone's home screen card (homecard.rs): on the
-        // Porch, in its Reader, while the Porch shows it; else the one opener.
-        // Its address (a card of this version), else its file (an older card's).
-        else if (item.kind === "card-mail") {
-            window.page = 0
-            if (window.porchPage)
-                window.porchPage.openCardMessage(item.uri || "", item.key || "")
-        }
-        // The phone's home screen card (homecard.rs): Now; its step's details
-        // when Now shows another step (the card was older than the plan).
-        else if (item.kind === "now") {
-            window.page = 1
-            tasksPage.mode = "now"
-            const step = item.uri.startsWith("sioul:task/") ? id("sioul:task/") : ""
-            const shown = tasksPage.shown
-            if (step !== "" && !(shown && shown.now.now && shown.now.now.uid === step))
-                tasksPage.open(step)
-        }
-        else if (item.kind === "dose")
-            window.askDose(item.key)
-        else if (item.kind === "need")
-            window.askNeed(item.key)
-        else if (item.kind === "stopped")
-            window.askNeed("")
-        else if (item.kind === "review")
-            window.reviewDay(item.key || "work")
-        else if (item.kind === "site") {
-            window.page = 3
-            sitesPage.open(item.key || decodeURIComponent(item.uri.slice("sioul:site/".length)))
-        }
-        // Anything else, outside Sioul; a link to a paper's or a scan's old place in the notes
-        // folder (a task's or an event's, never rewritten) opens the moved file (`storage::moved_to`).
-        else if (item.key !== "") {
-            const moved = item.key.startsWith("file:") ? sioul.movedFile(item.key) : ""
-            Qt.openUrlExternally(moved !== "" ? moved : item.key)
-        }
+        thingOpener.open(item, fromCard)
+    }
+    // A web address, a file's: outside Sioul (`ThingOpener.openOutside`).
+    function openOutside(address) {
+        thingOpener.openOutside(address)
+    }
+    function webAddress(words) {
+        return thingOpener.webAddress(words)
+    }
+
+    // A message, as a link or a notice names it.
+    function openMailThing(item) {
+        window.openMail(mailOpener.refOf(item))
+    }
+
+    // A money movement: the Budgets page's Movements tab, opened on it.
+    function openMovement(address) {
+        window.linkLeaves("")
+        window.page = 9
+        budgetsPage.openMovement(address)
+    }
+
+    // A client, or a part of their file, by its address (`clients::address`; ClientsPage.qml,
+    // `openPart`): a record, a note, an attachment; a part no longer there is said.
+    function openClientPart(address) {
+        const parts = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
+        window.showClient(parts[0])
+        // Written again from what it reads as: a "%" alone in it stops nothing.
+        if (parts.length > 1)
+            window.clientsPage.openPart("sioul:client/" + parts.map(encodeURIComponent).join("/"))
     }
 
     // A message, from anywhere but Mail's own list and the Porch's own rows (the
@@ -1612,16 +1569,25 @@ SioulWindow {
         sioul: sioul
     }
     property alias mailFrom: mailOpener.from
+    // A row of the mailbox's list: the same opener, no link followed.
+    function openMailRow(ref) {
+        mailOpener.open(ref)
+    }
     function openMail(ref) {
+        window.linkLeaves("")
         mailOpener.open(ref)
     }
     function mailBack() {
+        if (linkTrail.back())
+            return true
         mailOpener.back()
+        return false
     }
 
     // A web bookmark's page in Sioul's view, on the Bookmarks page (its side card's « Ouvrir »;
     // `captureNow`: one just made, captured once loaded).
     function openBookmark(id, captureNow) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 18
         if (window.bookmarksPage)
@@ -1630,6 +1596,7 @@ SioulWindow {
 
     // A site of the Sites page, opened (from its side card's « Ouvrir » too: the card leaves).
     function openSite(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 3
         sitesPage.open(id)
@@ -1637,6 +1604,7 @@ SioulWindow {
 
     // A project's page.
     function openProject(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 7
         projectsPage.open(id)
@@ -1649,6 +1617,7 @@ SioulWindow {
 
     // Money ▸ Invoices, a draft in its editor: a project's Make the invoice, a contact's Bill this client.
     function openInvoiceDraft(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 9
         budgetsPage.openInvoiceDraft(id)
@@ -1684,6 +1653,7 @@ SioulWindow {
 
     // A client's page, by their id.
     function showClient(id) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 20
         window.clientsPage.open(id)
@@ -1698,6 +1668,7 @@ SioulWindow {
 
     // Money ▸ Invoices, an issued invoice in its pane.
     function openInvoice(number) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 9
         budgetsPage.openInvoice(number)
@@ -1705,6 +1676,7 @@ SioulWindow {
 
     // The declaration view at a day of its period ("" today's): the Porch's declaration and DES rows.
     function openDeclaration(anchor) {
+        window.linkLeaves("")
         cardHost.leave()
         window.page = 9
         budgetsPage.openDeclaration(anchor, -1)
@@ -1712,6 +1684,7 @@ SioulWindow {
 
     // A project's tasks, as a board, a list or a calendar.
     function showTasksOf(id, mode) {
+        window.linkLeaves("")
         window.page = 1
         tasksPage.showProject(id, mode)
     }
@@ -1883,15 +1856,26 @@ SioulWindow {
     // device with telephony (a phone, a tablet with a SIM) the page reads the
     // same archive while the part Texts is on there (docs/texts.md, "A text
     // is an object"); else its own SMS app opens the conversation.
-    function openTexts(id, text) {
-        if (sioul.telephony && JSON.parse(sioul.texts("readable", "{}") || "{}").readable !== true) {
-            if (id !== "")
-                Qt.openUrlExternally("sms:" + id)
-            return
-        }
-        window.page = 14
-        if (id !== "" && window.textsPage)
-            window.textsPage.select(id, text || "")
+    // `from`: where a link opened it ({page, card}), for Back (`textsBack`); none from Texts' own doors.
+    function openTexts(id, text, from) {
+        textsDoor.openTexts(id, text, from)
+    }
+    // A conversation, one text, opened by a link; Back from them (TextsDoor.qml).
+    TextsDoor {
+        id: textsDoor
+
+        window: window
+        sioul: sioul
+    }
+    property alias textsFrom: textsDoor.from
+    function openTalk(id, text) {
+        textsDoor.openTalk(id, text)
+    }
+    function openText(address, title, fromCard) {
+        textsDoor.openText(address, title, fromCard)
+    }
+    function textsBack() {
+        return linkTrail.back()
     }
 
     // A setting, by its key, where it lives (SettingDoor.qml): Settings at its
@@ -2052,7 +2036,8 @@ SioulWindow {
     Binding {
         target: focusWindowLoader.item
         property: "session"
-        value: sioul.focusSession ? JSON.parse(sioul.focusSession) : null
+        // A step timed in « Pas à pas » shows its time there, at the same corner.
+        value: sioul.focusSession && !(window.routinePlayer && window.routinePlayer.times(sioul.focusSession)) ? JSON.parse(sioul.focusSession) : null
         when: focusWindowLoader.item !== null
     }
     Connections {
@@ -2223,7 +2208,8 @@ SioulWindow {
     // meal, a nap or the night, "Every day" beside it ({line, date, key}); null without.
     property var undoMore: null
     property var everyDay: null
-    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo.
+    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo;
+    // a routine just added ({line, words, icon, show}): « Autre jour… ».
     property var undoShow: null
 
     // A meal or a nap had already ("Had it"): watched on the agenda's timeline, as a move is.
@@ -9004,7 +8990,7 @@ SioulWindow {
     // a field being typed into) leaves it to the frame's keys below.
     Shortcut {
         sequence: "Back"
-        enabled: window.oneWindow && window.drafts.length > 0 || window.placesOpen || window.canGoBack || cardHost.open || window.page !== 0
+        enabled: window.oneWindow && window.drafts.length > 0 || window.placesOpen || linkTrail.any || window.canGoBack || cardHost.open || window.page !== 0
         onActivated: window.backTaken()
     }
     // Escape: the card open first (a computer's; a phone's Back above).
@@ -9195,8 +9181,20 @@ SioulWindow {
                         anchors.rightMargin: theme.gap
                         spacing: 4
 
+                        // Back to the page's list, from what it opened, or to the place a link left.
                         ToolButton {
-                            visible: !window.canGoBack
+                            visible: window.canGoBack
+                            Layout.preferredWidth: 48
+                            Layout.fillHeight: true
+                            icon.name: "go-previous"
+                            icon.color: theme.text
+                            display: AbstractButton.IconOnly
+                            Accessible.name: sioul.text("ui-back")
+                            onClicked: window.goBack()
+                        }
+                        // The places; with what the page opened by itself, not offered: Back first.
+                        ToolButton {
+                            visible: !window.oneShown
                             Layout.preferredWidth: 48
                             Layout.fillHeight: true
                             icon.name: "application-menu"
@@ -9220,23 +9218,12 @@ SioulWindow {
                                 anchors.margins: 10
                             }
                         }
-                        // Back to the page's list, from what it opened.
-                        ToolButton {
-                            visible: window.canGoBack
-                            Layout.preferredWidth: 48
-                            Layout.fillHeight: true
-                            icon.name: "go-previous"
-                            icon.color: theme.text
-                            display: AbstractButton.IconOnly
-                            Accessible.name: sioul.text("ui-back")
-                            onClicked: window.goBack()
-                        }
                         // A page that gives its tabs to the bar (the agenda's views, design B): they ride
                         // here in place of the page's name, which stays their accessible name.
                         Tabs {
                             id: barTabs
 
-                            readonly property var given: window.shownPage && window.shownPage.barTabs && !window.canGoBack ? window.shownPage.barTabs : null
+                            readonly property var given: window.shownPage && window.shownPage.barTabs && !window.oneShown ? window.shownPage.barTabs : null
 
                             objectName: "barTabs"
                             visible: barTabs.given !== null
@@ -9270,8 +9257,8 @@ SioulWindow {
                             readonly property var where: window.shownPage && window.shownPage.barWhere ? window.shownPage.barWhere : ({ title: "", icon: "" })
 
                             objectName: "barTree"
-                            visible: barTree.drop !== null && !window.canGoBack
-                            Layout.maximumWidth: parent.width - 60
+                            visible: barTree.drop !== null && !window.oneShown
+                            Layout.maximumWidth: parent.width - (window.canGoBack ? 112 : 60)
                             theme: theme
                             iconName: barTree.where.icon || "folder-symbolic"
                             text: theme.plain(barTree.where.title || "")
@@ -9295,7 +9282,7 @@ SioulWindow {
                         // The page's ⚙, where the page gives its rows' whole width to its tabs (Money: `barSettings`).
                         ToolButton {
                             objectName: "barSettings"
-                            visible: !window.canGoBack && window.shownPage !== null && window.shownPage.barSettings === true
+                            visible: !window.oneShown && window.shownPage !== null && window.shownPage.barSettings === true
                             Layout.preferredWidth: 48
                             Layout.fillHeight: true
                             icon.name: "settings-configure"
@@ -9305,6 +9292,14 @@ SioulWindow {
                             onClicked: window.shownPage.openSettings(true, "")
                         }
                     }
+                }
+
+                LinkBack {
+                    sioul: sioul
+                    theme: theme
+                    window: window
+                    trail: linkTrail
+                    Layout.fillWidth: true
                 }
 
                 // The pages, and every object's card where you are (CardHost.qml): beside

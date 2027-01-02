@@ -907,6 +907,12 @@ pub fn set_project_state(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo. Its open tasks are left as they are."), data: json!({ "project": project.id, "state": state.id(), "changed": true }) })
 }
 
+/// What could not be written after a task was marked done, in a sentence of the answer, never an
+/// error: an agent told that it failed would mark it done again, and end a second turn.
+pub(super) fn missed_said(missed: &[String]) -> Option<String> {
+    (!missed.is_empty()).then(|| format!("It is done; do not mark it done again. Not written after it: {}", one_line(&missed.join("; "))))
+}
+
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let desk = Desk::read(s);
@@ -923,31 +929,39 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let minutes = if args.has("minutes") { Some(u32::try_from(args.number("minutes", 0, 1, 1440)?).unwrap_or(1)) } else { None };
     let did = one_line(&args.text("did")?.unwrap_or_default()).chars().take(500).collect::<String>();
     let at = done_at.clone().unwrap_or_else(|| now.clone());
-    let day_from = at.date().to_zoned(at.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    let measured = sioul_core::timelog::measured_between(&sioul_core::timelog::sessions(), &task.uid, day_from, at.timestamp().as_second()).is_some();
-    if minutes.is_none() && !did.trim().is_empty() && !measured {
-        return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+    let already = task.status == Status::Completed && !task.comes_back();
+    // Done now, whatever it was when read: a step's time is read as of its tick.
+    let done = if task.comes_back() { task.clone() } else { tasks::Task { status: Status::Completed, ..task.clone() } };
+    // The last stretch the timer measured of what is done at `ticked`, its steps' with it, never one on an invoice.
+    let last_timed = |sessions: &[sioul_core::timelog::Session], ticked: i64| -> Option<sioul_core::timelog::Session> {
+        let held = sioul_core::turns::just_done(&sioul_core::turns::folder(), &done, &desk.loaded.tasks, sessions, ticked, at.time_zone()).0;
+        held.into_iter().rfind(|x| sioul_core::timelog::Kind::timed(x.kind) && x.invoice.is_empty()).cloned()
+    };
+    if minutes.is_none() && !did.trim().is_empty() {
+        let sessions = sioul_core::timelog::sessions();
+        let ticked = if already { task.completed } else { None }.unwrap_or_else(|| at.timestamp().as_second());
+        // Its timer still running, or a step's, is stopped by this call: measured too.
+        let runs = !already && (done_at.is_none() || task.comes_back()) && sioul_core::timelog::running().is_some_and(|r| sioul_core::turns::family(&desk.loaded.tasks, &task.uid).contains(r.task.as_str()));
+        if !runs && last_timed(&sessions, ticked).is_none() {
+            return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+        }
     }
-    // The minutes said: the day's measured stretches corrected, else one typed stretch ending at the
-    // tick (a second call replaces it); a routine's turn takes them too (`turns::correct_in`). Never
-    // a new kind of minutes. A task done already: at the tick it has.
+    // The minutes said: the stretches of what was done at `ticked` add up to them, else one typed
+    // stretch until the tick (a second call replaces it); a routine's turn takes them too
+    // (`turns::correct_done_in`). Never a new kind of minutes. A task done already: at the tick it has.
     let say_minutes = |ticked: i64| -> Result<(), String> {
         if let Some(m) = minutes {
-            sioul_core::timelog::correct_done_in(&sioul_core::timelog::folder(), &task.uid, day_from, ticked, m, &did)?;
-            if task.comes_back() {
-                sioul_core::turns::correct_in(&sioul_core::turns::folder(), &task.uid, day_from, m)?;
-            }
-        } else if !did.trim().is_empty() {
-            let last = sioul_core::timelog::sessions().into_iter().rfind(|x| x.task == task.uid && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind));
-            if let Some(last) = last {
-                sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &task.uid, last.start, &did)?;
-            }
+            sioul_core::turns::correct_done_in(&sioul_core::timelog::folder(), &sioul_core::turns::folder(), &done, &desk.loaded.tasks, ticked, m, &did, at.time_zone()).map_err(|e| e.said(&s.tr))?;
+        } else if !did.trim().is_empty()
+            && let Some(last) = last_timed(&sioul_core::timelog::sessions(), ticked)
+        {
+            sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &last.task, last.start, &did)?;
         }
         Ok(())
     };
     // Done already, and not one that comes back (a repeat or « quand je veux », review 18 R18-9): nothing
     // to write, unless its day done is set right (`done_on`).
-    if task.status == Status::Completed && !task.comes_back() {
+    if already {
         let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
             if minutes.is_some() || !did.trim().is_empty() {
                 say_minutes(task.completed.unwrap_or_else(|| now.timestamp().as_second()))?;
@@ -959,6 +973,14 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         vdir::write_item(Path::new(&task.key), &completed_on(&current, &at, &now)?)?;
         let day = at.date().to_string();
         return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
+    }
+    // What is on an invoice already, above the minutes said: refused now, nothing written, not once the turn is ended.
+    if let Some(m) = minutes {
+        let ticked = if task.comes_back() { &now } else { &at }.timestamp().as_second();
+        let billed = sioul_core::turns::billed_if_done(task, &desk.loaded.tasks, &sioul_core::timelog::sessions(), ticked, at.time_zone());
+        if billed > m {
+            return Err(sioul_core::timelog::Uncorrected::Billed(billed).said(&s.tr));
+        }
     }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
@@ -988,9 +1010,11 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         None
     };
     vdir::write_item(Path::new(&task.key), &text)?;
-    closing.write()?;
-    // A turn of a task that comes back ended: kept, its steps open again (TODO 15f, 15r).
-    crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
+    let closed = closing.write()?;
+    // Done while its timer runs, or a step's: the time stops there, in the turn that ends; the
+    // turn kept, its steps open again.
+    let mut missed = crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid).problems;
+    missed.extend(crate::tasks::after_closing(s, &desk.loaded.tasks, &closed));
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
@@ -1001,8 +1025,14 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
     let comes_back = task.comes_back();
-    say_minutes(at.timestamp().as_second())?;
-    let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
+    // At the tick its file says now: the day of the turn, or the day given.
+    let ticked = tasks::task_of_text(&text, &sioul_core::zone::current()).and_then(|t| sioul_core::turns::done_at(&t, &[])).unwrap_or_else(|| at.timestamp().as_second());
+    let kept = say_minutes(ticked);
+    if let Err(why) = &kept {
+        missed.push(format!("the minutes said (note them with add_time or update_time): {why}"));
+    }
+    let minutes = minutes.filter(|_| kept.is_ok());
+    let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used), missed_said(&missed).unwrap_or_default()].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used, "minutes": minutes, "did": did }) })
 }
 
@@ -1027,6 +1057,12 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
+    }
+    if ["note", "done_by"].iter().any(|name| args.has(name) || args.null_given(name)) || args.flag("unplan")? {
+        if day != now.date() {
+            return Err("“day” goes with neither “note”, “done_by” nor “unplan”: a run is planned from today, and “done_by” says by which evening it is done. Nothing was changed.".into());
+        }
+        return plan_run(s, args, &desk, task, &now);
     }
     // A routine with a rhythm (chores-routines §4.4): its next turn brought to today, « Faire
     // aujourd'hui », or one more turn today once done today, « Refaire »; its rhythm kept.
@@ -1061,6 +1097,55 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "start": day.to_string() }) })
 }
 
+/// One run of a routine planned, as « Prévoir… » plans it (`runs::plan`):
+/// `note`, what it is for; `done_by`, the day by whose evening its last step
+/// is done. What is not given stays as it was planned. `unplan` takes it back.
+/// Said in the window with Undo.
+fn plan_run(s: &Session, args: &Args, desk: &Desk, task: &tasks::Task, now: &jiff::Zoned) -> Result<Answer, String> {
+    use sioul_core::runs;
+    if !task.status.is_open() {
+        return Err(format!("“{}” is stopped or closed: resume it first (update_task, status \"needs-action\"); nothing was changed.", one_line(&task.title)));
+    }
+    let zone = now.time_zone();
+    let title = one_line(&task.title);
+    let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+    let agent = |line: String| s.say("agent-run-said", &[("line", line)]);
+    if args.flag("unplan")? {
+        if args.has("note") || args.has("done_by") {
+            return Err("“unplan” goes alone, without “note” or “done_by”. Nothing was changed.".into());
+        }
+        let running = sioul_core::timelog::running_read()?;
+        let begun = runs::begun(task, &desk.loaded.tasks, &sioul_core::timelog::sessions(), running.as_ref().map(|r| r.task.as_str()), zone);
+        let text = runs::unplan(&current, begun, zone, now)?;
+        if text == current {
+            return Ok(Answer { text: format!("No run of “{title}” is planned: nothing changed."), data: json!({ "uid": task.uid, "changed": false }) });
+        }
+        vdir::write_item(Path::new(&task.key), &text)?;
+        let line = agent(s.say("run-unplanned-said", &[("title", title)]));
+        super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "planned": false }) });
+    }
+    let before = task.run.clone().unwrap_or_default();
+    let note = if args.null_given("note") { String::new() } else { args.text("note")?.unwrap_or(before.note) };
+    let by = if args.null_given("done_by") { None } else { args.date("done_by")?.or(before.by) };
+    if by.is_some_and(|by| by < now.date() && before.by != Some(by)) {
+        return Err("“done_by” is a day already past. Nothing was changed.".into());
+    }
+    let said = runs::preview(task, &desk.loaded.tasks, by, &desk.settings, &s.tr, now);
+    let text = runs::plan(&current, &runs::Asked { note, by }, zone, now).map_err(|e| runs::refusal(&s.tr, e))?;
+    // Its note as an agent reads any, the person's own kept from before too.
+    let run = tasks::task_of_text(&text, zone).and_then(|t| t.run).map(|run| runs::Run { note: super::items::masked_notes(s, &run.note), ..run });
+    vdir::write_item(Path::new(&task.key), &text)?;
+    let line = agent(s.say("run-planned-said", &[("title", title)]));
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+    let told: Vec<String> = [line, said.limit.clone(), said.place.clone()].into_iter().filter(|l| !l.is_empty()).collect();
+    let optional = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    Ok(Answer {
+        text: format!("{} Sioul's window says so, with Undo.", told.join(" ")),
+        data: json!({ "uid": task.uid, "changed": true, "planned": true, "run": run, "start_by": optional(&said.start_by), "earliest_end": optional(&said.earliest_end), "too_late": said.late, "takes_place": said.takes, "usual": said.usual, "next": said.next }),
+    })
+}
+
 /// "Not now" or "Not today", as the task card's Put off… says them (docs/tasks.md,
 /// principle 3; the light cards, item J): `until` "later" puts the task back after the
 /// day's other steps, offered again later today (`Today::put_back`); "tomorrow" puts it and
@@ -1091,12 +1176,18 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let open = desk.open_tasks();
     let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
     // Not negotiable: it stays on its date asked, as the card says (review of the light cards, 9).
-    if until == "tomorrow" && task.non_negotiable {
+    if until == "tomorrow" && sioul_core::runs::firm(task, sioul_core::zone::now().date()) {
         return Err(s.tr.text("task-not-today-firm", None));
     }
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
     // (`turns::not_today`, TODO 15m), as the card does it.
     if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        // Worked on, this turn ends here, done with its minutes, as in the window.
+        if crate::tasks::worked_before_skip(&desk.loaded.tasks, task)? {
+            let asked = serde_json::Map::from_iter([("task".to_string(), json!(links::task_uri(&task.uid)))]);
+            let done = complete_task(s, &Args::of(&asked))?;
+            return Ok(Answer { data: json!({ "uid": task.uid, "until": until, "skipped": false, "done": true }), ..done });
+        }
         let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let text = sioul_core::tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
         vdir::write_item(Path::new(&task.key), &text)?;
@@ -1131,14 +1222,15 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
         }
     }
     today.save(&path)?;
-    let said = s.tr.text(
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, &desk.loaded.tasks, now.date()) } else { None };
+    let said = late.unwrap_or_else(|| s.tr.text(
         match until.as_str() {
             "tomorrow" => "task-set-aside",
             "now" => "task-offered-again",
             _ => "task-set-later",
         },
         None,
-    );
+    ));
     let put_back = today.until.get(&task.uid).map(|u| json!({ "after": u.after, "from": if u.from > 0 { read::instant(u.from) } else { String::new() } }));
     Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid), "put_back": put_back }) })
 }

@@ -814,6 +814,10 @@ sioul-core/src/projects.rs	rename_file	1	crate::files::write(new.with_extension(
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(new.with_extension("toml.new"), &new)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
 
+# sioul-core/src/medicine_list.rs: the official list of medicines' names and the note of when the next is asked for, kept on this device (`state/medicines/`): public data, no item.
+sioul-core/src/medicine_list.rs	renew	1	crate::filelock::replace(path, &packed)
+sioul-core/src/medicine_list.rs	note_next	1	crate::filelock::replace(&next_path(path), day.to_string().as_bytes())
+
 # sioul-core/src/publicservices.rs: the directory's answers about public services' hours, kept on this device (`state/hours/public.json`): no item.
 sioul-core/src/publicservices.rs	save	1	crate::files::write_whole(path, &temporary, text)
 
@@ -901,6 +905,7 @@ sioul-core/src/timelog.rs	write_atomically	1	crate::files::write_whole(path, &te
 sioul-core/src/timelog.rs	record_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	update_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	remove_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
+sioul-core/src/timelog.rs	replace_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	crate::files::remove_file(&path)
 # sioul-core/src/timelog.rs: a session file that does not read set aside under another name, its bytes kept (time sessions): no item.
@@ -1611,7 +1616,7 @@ sioul-core/src/supplies.rs	unrecord	1	write_whole(&file, &doc.to_string())
 sioul-core/src/tasks.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
 sioul-core/src/tasks.rs	save	1	crate::files::rename(&temporary, path)
 # sioul-core/src/turns.rs: the turns' record (TOML, « Temps passé » after « Fait »): no item.
-sioul-core/src/turns.rs	correct_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+sioul-core/src/turns.rs	revise_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
 # sioul-core/src/uidrename.rs: « Envoyer comme nouvel élément »: the TOML records that named the old UID (links, own time, the time noted) under their lock, and their Undo; the items themselves go through vdir::write_item and the agents' Undo.
 sioul-core/src/uidrename.rs	put_back	1	crate::files::write(&change.path, before)
 sioul-core/src/uidrename.rs	rename	1	crate::files::write(path, &after)

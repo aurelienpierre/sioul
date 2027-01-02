@@ -65,7 +65,9 @@ Item {
             const gs1 = text.startsWith("(01)")
             const reading = { kind: gs1 ? "gs1" : "product", gtin: known ? "4006381333931" : "9520123456788", expiry: gs1 ? "2027-01-31" : "", best_before: false, batch: gs1 ? "ABC1" : "", count: null, kilograms: null, link: "", text: "" }
             // A medicine's code no supply has: Health's medicines come with it.
-            if (text.indexOf("03400930000120") >= 0)
+            if (text === "3400930000137")
+                return { reading: Object.assign(reading, { gtin: text }), line: "EAN " + text, product: null, count: "", can_look_up: false, nothing: false }
+            if (text.indexOf("3400930000120") >= 0)
                 return { reading: Object.assign(reading, { gtin: "3400930000120" }), line: "use by 31 January 2027", product: null, count: "", can_look_up: false, nothing: false, which: [{ id: "thyro", name: "Thyrolan" }, { id: "ferro", name: "Ferrolin" }] }
             return { reading: reading, line: "EAN " + reading.gtin, product: known ? { id: "envelopes", title: "Envelopes" } : null, count: gs1 ? "12" : "", can_look_up: true, nothing: false }
         }
@@ -475,6 +477,24 @@ Item {
             tryVerify(() => shell.opened.length === 1, 2000)
             compare([shell.opened[0].itemId, shell.opened[0].title, shell.opened[0].code.read.reading.batch, shell.opened[0].code.lookUp].join("|"), "ferrolin-80|Ferrolin|ABC1|false")
             compare(shell.made.length, 0)
+            verify(!page.keepMade)
+        }
+
+        // The same code typed in the inventory asks the same; with Health off (no medicines given),
+        // the last row begins with it, as with any product's.
+        function test_a_medicine_s_code_typed_in_the_inventory() {
+            find(page, "suppliesTabs").chosen("inventory")
+            tryVerify(() => find(page, "inventoryRow-new") !== null, 2000)
+            const table = find(page, "suppliesInventory").made
+            table.toCode("3400930000120")
+            const boxes = () => root.found(page, c => c.objectName === "healthBoxWhich")
+            tryVerify(() => boxes().length === 1 && boxes()[0].opened, 2000)
+            compare(table.shownOf(table.rows[table.rows.length - 1], "ean"), "", "no new product")
+            boxes()[0].close()
+            table.toCode("3400930000137")
+            tryVerify(() => table.shownOf(table.rows[table.rows.length - 1], "ean") === "3400930000137", 2000)
+            compare(shell.made.length + shell.opened.length, 0)
+            table.forget(table.rows[table.rows.length - 1], "ean")
             verify(!page.keepMade)
         }
 

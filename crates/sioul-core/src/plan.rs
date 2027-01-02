@@ -1230,6 +1230,9 @@ pub struct Planned {
     pub importance: Importance,
     /// The last day it can start for every date after it to hold.
     pub latest_start: Option<Date>,
+    /// A run planned for an evening: when it must be begun, and its earliest end (`runs::timing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<crate::runs::Timing>,
     /// Goes before what is important for its date: near (`SOON_DAYS`), or lost otherwise.
     pub near: bool,
     /// Its latest start by the dates of what cannot wait alone.
@@ -1422,6 +1425,15 @@ pub struct Cushion {
     pub room: u32,
 }
 
+/// The day `task` is asked for and its hour: a run planned, its evening's end (`runs`),
+/// or its own date's hour when that one comes first and planning did not move it; else its date asked.
+fn asked_at(task: &Task, settings: &Settings, now: i64, zone: &TimeZone) -> Option<(Date, Option<i64>)> {
+    let own = task.due_date().map(|day| (day, task.due_at(zone)));
+    let Some(by) = task.run.as_ref().and_then(|run| run.by) else { return own };
+    let evening = crate::runs::evening_end(by, settings, now_date(now, zone), zone);
+    own.filter(|(_, at)| !crate::runs::date_moved(task) && at.is_some_and(|at| at > now && at < evening)).or(Some((by, Some(evening))))
+}
+
 /// The day `task` must be done by, as the plan orders it: the day asked; with an
 /// hour (`Task::due_at`), that day when its hours hold `minutes` before that hour,
 /// else the last day before it that has hours for it, its hour being "done by",
@@ -1429,8 +1441,8 @@ pub struct Cushion {
 /// (`Task::tie_passed`): nothing presses it, or counts it. No day with hours for it
 /// in the week before says the day: nothing can be laid before its hour anyway.
 fn done_by(task: &Task, minutes: u32, kinds: Area, bars: Bars, settings: &Settings, now: i64, zone: &TimeZone) -> Option<Date> {
-    let day = task.due_date()?;
-    let Some(at) = task.due_at(zone) else { return Some(day) };
+    let (day, at) = asked_at(task, settings, now, zone)?;
+    let Some(at) = at else { return Some(day) };
     if task.tie_passed(now, zone) {
         return None;
     }
@@ -1440,6 +1452,11 @@ fn done_by(task: &Task, minutes: u32, kinds: Area, bars: Bars, settings: &Settin
         return Some(day);
     }
     Some((1..=7).map(|back| add_days(day, -back)).find(|on| !open(*on).is_empty()).unwrap_or(day))
+}
+
+/// The day it is at `now`.
+fn now_date(now: i64, zone: &TimeZone) -> Date {
+    jiff::Timestamp::from_second(now).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default()
 }
 
 /// The instant the plan is made at, for a date asked with an hour: now while
@@ -1456,7 +1473,7 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
     let open = |uid: &str| plan.items.get(uid).filter(|p| p.column != Column::Done && !p.optional && !p.others);
     let zone = crate::zone::current();
     let moment = moment_of(today, &zone);
-    let mut wanted: Vec<String> = tasks.iter().filter(|t| t.due_date().is_some_and(|d| d <= date) && !t.tie_passed(moment, &zone) && open(&t.uid).is_some()).map(|t| t.uid.clone()).collect();
+    let mut wanted: Vec<String> = tasks.iter().filter(|t| t.asked_by().is_some_and(|d| d <= date) && !t.tie_passed(moment, &zone) && open(&t.uid).is_some()).map(|t| t.uid.clone()).collect();
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut need = 0u32;
     // The hours these tasks can take.
@@ -1789,7 +1806,7 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
                 return None;
             }
             let holder = tasks[std::iter::once(i).chain(graph.ancestors(i)).find(|&j| tasks[j].due_date().is_some())?];
-            let (date, at) = (holder.due_date()?, holder.due_at(&plan_zone));
+            let (date, at) = asked_at(holder, settings, moment, &plan_zone)?;
             let to_come = !holder.tie_passed(moment, &plan_zone) && date >= today && at.is_none_or(|at| at > moment);
             to_come.then_some(Firm { date, at })
         })
@@ -2052,11 +2069,12 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
 
     // How important each is (docs/tasks.md, "Important, normal, can wait"): its own number, else
     // its nearest bigger task's. Held to a time, one that can wait goes as a normal one: not
-    // negotiable, pinned, asked by an hour to come, a meal's cooking, before an appointment to come.
+    // negotiable, a run planned for an evening, pinned, asked by an hour to come, a meal's cooking, before an appointment to come.
     let up = |i: usize| std::iter::once(i).chain(graph.ancestors(i));
     let held_to_a_time = |i: usize| {
         edge[i].is_some()
             || matches!(cook[i], crate::mealtie::Cook::Before(..))
+            || up(i).any(|j| crate::runs::limited(tasks[j]))
             || up(i).any(|j| settings.pins.get(&tasks[j].uid).is_some_and(|pin| pin.end > moment) || tasks[j].at_on(today, &plan_zone).is_some())
             || up(i).find(|&j| tasks[j].due_date().is_some()).is_some_and(|j| tasks[j].due_at(&plan_zone).is_some_and(|at| at > moment))
             || (!parked[i] && up(i).find(|&j| crate::pairs::appointment_of(tasks[j]).is_some()).is_some_and(|j| !tasks[j].tie_passed(moment, &plan_zone) && !matches!(appointment[i], Some(Some(Some(day))) if day < today)))
@@ -2226,7 +2244,7 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
     // that is not over goes the same way.
     let later = |i: usize| settings.later.contains(&tasks[i].uid);
     // Of the day: asked for today (up its chain), starting today, or it must start today; never one that can wait.
-    let day_owns = |i: usize| !can_wait(i) && (must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()) == Some(today));
+    let day_owns = |i: usize| !can_wait(i) && (must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].asked_by()) == Some(today));
     let ready = crate::today::put_back_in(&ready, |&i| later(i) || settings.hand.held_until_past(&tasks[i].uid, moment), |&i| day_owns(i));
     // The errands of one place one after the other, at the first of them.
     let ready = crate::itinerary::gather(ready, |&i| gathered(i), |_, _| false);
@@ -2333,16 +2351,16 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
     // Dated today (tasks-availability rule 2): an open task whose nearest date asked up its chain
     // is today, its hour still to come; the value, that hour (i64::MAX for the day alone). Not what
     // is not negotiable (laid above, firmer), an optional task, a routine's turn (its routine
-    // decides: it waits, is skipped or adds up), a parked preparation, a task held by others; nor
+    // decides: it waits, is skipped or adds up) unless it is planned with a limit, a parked preparation, a task held by others; nor
     // what was said « Pas aujourd'hui » today, nor its stream (review 32 R32-5); nor what can wait.
-    let dated_ok = |i: usize| open[i] && !can_wait(i) && edge[i].is_none() && !parked[i] && !meal_gone[i] && cooking_pins[i].is_none() && !held_by_others[i] && !optional[i] && !tasks[i].comes_back() && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
+    let dated_ok = |i: usize| open[i] && !can_wait(i) && edge[i].is_none() && !parked[i] && !meal_gone[i] && cooking_pins[i].is_none() && !held_by_others[i] && !optional[i] && (!tasks[i].comes_back() || crate::runs::limited(tasks[i])) && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
     let mut dated: Vec<Option<i64>> = (0..n)
         .map(|i| {
             if !dated_ok(i) {
                 return None;
             }
-            let holder = tasks[std::iter::once(i).chain(graph.ancestors(i)).find(|&j| tasks[j].due_date().is_some())?];
-            let (date, at) = (holder.due_date()?, holder.due_at(&plan_zone));
+            let holder = tasks[std::iter::once(i).chain(graph.ancestors(i)).find(|&j| tasks[j].asked_by().is_some())?];
+            let (date, at) = asked_at(holder, settings, moment, &plan_zone)?;
             (date == today && !holder.tie_passed(moment, &plan_zone) && at.is_none_or(|at| at > moment)).then_some(at.unwrap_or(i64::MAX))
         })
         .collect();
@@ -3081,6 +3099,7 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
                 unblocks: unblocks[i],
                 importance: importance[i],
                 latest_start: latest[i],
+                run: tasks[i].run.as_ref().filter(|_| open[i]).and_then(|run| run.by).map(|by| crate::runs::timing(tasks[i], &made, by, settings, moment, &plan_zone)),
                 near: soon(i).is_some(),
                 presses_from: presses[i],
                 start: start[i],

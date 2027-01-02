@@ -1201,6 +1201,7 @@ Item {
                 return
             const address = String(view.url)
             const title = view.title
+            page.window.linkLeaves("")
             page.window.page = 18
             if (page.window.bookmarksPage)
                 page.window.bookmarksPage.captureFromSite(address, title)

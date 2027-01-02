@@ -284,7 +284,7 @@ pub fn rows(view: &DayView, plan: &Plan, tasks: &[Task], events: &[Occurrence], 
             continue;
         }
         let Some(task) = task_of(uid) else { continue };
-        out.push(Row { key: uid.clone(), named: (crate::links::task_uri(uid), 0), title: task.title.clone(), from: i64::MAX, to: i64::MAX, task: true, need: false, fixed: fixed(task, 0, false) });
+        out.push(Row { key: uid.clone(), named: (crate::links::task_uri(uid), 0), title: task.named(), from: i64::MAX, to: i64::MAX, task: true, need: false, fixed: fixed(task, 0, false) });
     }
     out
 }
@@ -436,7 +436,7 @@ pub fn outcome<'a>(after: &'a [Row], asked: &Asked, plan: &Plan, settings: &Sett
         (Some(below), _) => below.from,
         (_, Some(above)) => above.to,
         (None, None) => {
-            let by = task.due_at(zone).or(planned.dated_by).filter(|by| *by < row.to && *by > now.timestamp().as_second());
+            let by = crate::runs::asked_of(task, zone).and_then(|(_, at)| at).or(planned.dated_by).filter(|by| *by < row.to && *by > now.timestamp().as_second());
             return (Some(row), by.map_or(Outcome::There, Outcome::PastHour));
         }
     };
@@ -470,7 +470,22 @@ pub struct Lost {
     pub late: Option<(i64, i64)>,
 }
 
-/// The tasks asked for today that `before` held in time and `after`, the day laid again once `uid`
+/// The day a task is asked for: its own, else its nearest bigger task's that has one.
+fn asked_for(task: &Task, tasks: &[Task], zone: &jiff::tz::TimeZone) -> Option<jiff::civil::Date> {
+    let mut at = Some(task);
+    // A chain that turns on itself ends.
+    for _ in 0..32 {
+        let here = at?;
+        if let Some((day, _)) = crate::runs::asked_of(here, zone) {
+            return Some(day);
+        }
+        let up = here.parent();
+        at = tasks.iter().find(|t| up == Some(&t.uid) || up.is_none() && t.relations.iter().any(|r| r.kind == "CHILD" && r.uid == here.uid));
+    }
+    None
+}
+
+/// The tasks asked for today, or late, that `before` held in time and `after`, the day laid again once `uid`
 /// was put elsewhere, no longer does.
 pub fn lost(before: &[Row], after: &[Row], uid: &str, plan: &Plan, tasks: &[Task], now: &Zoned) -> Vec<Lost> {
     let (today, zone) = (now.date(), now.time_zone());
@@ -479,8 +494,8 @@ pub fn lost(before: &[Row], after: &[Row], uid: &str, plan: &Plan, tasks: &[Task
         .filter(|row| row.task && row.key != uid && row.from != i64::MAX)
         .filter_map(|row| {
             let task = tasks.iter().find(|t| t.uid == row.key)?;
-            let by = task.due_at(zone).or_else(|| plan.items.get(&row.key).and_then(|p| p.dated_by)).filter(|by| zone.to_datetime(jiff::Timestamp::from_second(*by).unwrap_or_default()).date() == today);
-            if by.is_none() && task.due_date() != Some(today) {
+            let by = crate::runs::asked_of(task, zone).and_then(|(_, at)| at).or_else(|| plan.items.get(&row.key).and_then(|p| p.dated_by)).filter(|by| zone.to_datetime(jiff::Timestamp::from_second(*by).unwrap_or_default()).date() == today);
+            if by.is_none() && asked_for(task, tasks, zone).is_none_or(|day| day > today) {
                 return None;
             }
             let lost = |late| Some(Lost { title: row.title.clone(), late });

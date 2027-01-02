@@ -8,7 +8,10 @@
 // moves on by itself if it was asked to, else it waits, saying so, never
 // ringing. A step without minutes has no timer at all: Done moves on (a
 // countdown is pressure for someone who avoids demands; design 11.4). Done,
-// skip, five more minutes, pause, stop: none of them is counted. On a
+// skip, five more minutes, pause, stop: none of them is counted. A step that
+// is a task can be timed, when its button is pressed and never by itself
+// (the card's own timer, counting up): moving on, or closing, stops it, its
+// minutes kept. On a
 // computer in a window of its own (RoutinePlayer.qml), on a phone over the
 // main window's pages (main.qml), so that a phone's Sioul never has a second
 // window (docs/android.md, "One window").
@@ -47,6 +50,37 @@ Item {
     readonly property real remaining: player.length - player.elapsed
     readonly property bool over: player.timed && player.remaining <= 0
 
+    // The task this step is, by its UID; "" for a step that is none: no timer of its own then.
+    readonly property string stepTask: player.step !== null && (player.step.open || "").startsWith("sioul:task/") ? decodeURIComponent(player.step.open.slice("sioul:task/".length)) : ""
+    // The timer running, as Sioul keeps it (`focusSession`), when it is this step's; else null.
+    readonly property var timer: player.timerOf(player.sioul.focusSession)
+    readonly property int timerMinutes: player.timer === null ? 0 : Math.floor(Math.max(0, (player.timer.paused_at ? player.timer.paused_at : player.now / 1000) - player.timer.start - (player.timer.paused || 0)) / 60)
+
+    onTimerChanged: player.now = Date.now()
+
+    function timerOf(session) {
+        if (player.stepTask === "" || typeof session !== "string" || session === "")
+            return null
+        const read = JSON.parse(session)
+        return read.task === player.stepTask ? read : null
+    }
+
+    // "12 min", "1 h 05".
+    function timeText(m) {
+        return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60 < 10 ? "0" : "") + m % 60 : "")
+    }
+
+    // Whether `session` is the timer this panel shows: no other panel does then (main.qml).
+    function times(session) {
+        return player.timerOf(session) !== null
+    }
+
+    // This step left: its timer stops, its minutes kept (said with Undo, as every Stop).
+    function endTimer() {
+        if (player.timer !== null)
+            player.sioul.focusStop(false, "", "")
+    }
+
     // What a step opens: "porch", "sioul:task/<UID>".
     signal openThing(string what)
     // Played: brought to the front (its window shown and raised).
@@ -55,10 +89,17 @@ Item {
     signal stopped()
 
     function play(routine) {
+        player.endTimer()
         player.routine = routine
         player.begin(0)
         player.visible = true
         player.wantsFront()
+    }
+
+    // Done, or Skip: the next one, this one's timer stopped.
+    function moveOn() {
+        player.endTimer()
+        player.begin(player.index + 1)
     }
 
     function begin(index) {
@@ -70,7 +111,10 @@ Item {
         player.pausedFor = 0
     }
 
+    // Pause, Resume: this step's timer with it, so that the break is not in its minutes.
     function pause() {
+        if (player.timer !== null && (player.timer.paused_at > 0) === player.paused)
+            player.sioul.focusPause()
         if (player.paused) {
             player.pausedFor += Date.now() - player.pausedAt
             player.pausedAt = 0
@@ -80,6 +124,7 @@ Item {
     }
 
     function stop() {
+        player.endTimer()
         player.routine = null
         player.visible = false
         player.stopped()
@@ -97,8 +142,15 @@ Item {
         onTriggered: {
             player.now = Date.now()
             if (player.over && player.routine.auto)
-                player.begin(player.index + 1)
+                player.moveOn()
         }
+    }
+    // The minutes of the step's timer, moved on while it runs.
+    Timer {
+        running: player.visible && player.timer !== null && !player.timer.paused_at && !player.timed
+        interval: 15000
+        repeat: true
+        onTriggered: player.now = Date.now()
     }
 
     // What the window shows, for the window's images.
@@ -200,7 +252,7 @@ Item {
                     objectName: "routineDone"
                     highlighted: true
                     text: player.sioul.text("routine-done")
-                    onClicked: player.begin(player.index + 1)
+                    onClicked: player.moveOn()
                 }
                 Button {
                     visible: player.step !== null && player.step.open !== undefined && player.step.open !== ""
@@ -215,15 +267,33 @@ Item {
                     onClicked: player.extra += 300
                 }
             }
+            // Its timer, when wanted: « Chronométrer cette étape », then its time, a press stops it.
+            Button {
+                objectName: "routineTime"
+                visible: !player.finished && player.stepTask !== ""
+                flat: true
+                Layout.maximumWidth: parent.width
+                icon.name: player.timer !== null ? "media-playback-stop" : "chronometer-start"
+                icon.color: player.theme.text
+                text: player.theme.plain(player.timer !== null ? player.sioul.textWith(player.timer.paused_at ? "task-timer-paused" : "task-timer-running", "time", player.timeText(player.timerMinutes)) : player.sioul.text("task-time-step"))
+                Accessible.name: player.timer !== null ? player.sioul.textWith(player.timer.paused_at ? "task-timer-paused-stop" : "task-timer-running-stop", "time", player.timeText(player.timerMinutes)) : player.sioul.text("task-time-step")
+                onClicked: {
+                    if (player.timer !== null)
+                        player.endTimer()
+                    else
+                        player.sioul.focusStart(player.stepTask, 0)
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
                 Button {
+                    objectName: "routineSkip"
                     visible: !player.finished
                     flat: true
                     text: player.sioul.text("routine-skip")
-                    onClicked: player.begin(player.index + 1)
+                    onClicked: player.moveOn()
                 }
                 Button {
                     objectName: "routinePause"
@@ -236,6 +306,7 @@ Item {
                     Layout.fillWidth: true
                 }
                 Button {
+                    objectName: "routineStop"
                     flat: !player.finished
                     highlighted: player.finished
                     text: player.sioul.text(player.finished ? "ui-close" : "routine-stop")

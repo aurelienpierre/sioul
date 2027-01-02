@@ -108,6 +108,8 @@ Item {
         // The window's place shown and its Agenda (main.qml), for Tasks ▸ The day's way to « Liste ».
         property int page: 0
         property var agendaPage: null
+        function linkLeaves(title) {
+        }
         property var cardHost: QtObject {
             function eventMenu(row) {}
             function needMenu(row) {}
@@ -910,6 +912,16 @@ Item {
             const loader = root.find(phone, "agendaSearch")
             tryVerify(() => loader.item !== null && loader.item.head.folded, 2000)
             tryVerify(() => loader.item.head.filtersSheet.opened, 2000, "« Liste »'s filters opened")
+        }
+
+        // Back after a link (LinkTrail.qml): the view as it was left.
+        function test_back_gives_the_view_again() {
+            const page = makePage()
+            page.mode = "month"
+            const left = page.keptState()
+            page.mode = "week"
+            page.restoreState(left)
+            compare(page.mode, "month")
         }
 
         // Tasks ▸ The day is the Agenda's Day: the same tag, which opens the Agenda's « Liste ».

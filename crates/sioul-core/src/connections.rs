@@ -104,7 +104,7 @@ fn is_none(n: &u16) -> bool {
 
 /// Every part that asks: its name and what it carries are the messages
 /// `connection-part-…` and `connection-carries-…`.
-pub const PARTS: [&str; 31] = [
+pub const PARTS: [&str; 32] = [
     "mail",
     "mail-search",
     "mail-watch",
@@ -132,6 +132,7 @@ pub const PARTS: [&str; 31] = [
     "map-tiles",
     "places",
     "products",
+    "medicine-names",
     "keys",
     "shield-ai",
     "site-check",

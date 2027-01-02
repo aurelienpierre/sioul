@@ -344,6 +344,13 @@ pub(super) struct Hidden {
     assigned: Vec<tasks::Assignee>,
 }
 
+/// A turn of the record as agents read it: a step kept from them is not named among those estimated.
+pub(super) fn turn_shown(turn: &sioul_core::turns::Ended, allows: &dyn Fn(&str) -> bool) -> sioul_core::turns::Ended {
+    let mut shown = turn.clone();
+    shown.estimated_steps.retain(|step, _| allows(&links::task_uri(step)));
+    shown
+}
+
 /// A task's whole record, as agents read it (`get_task`'s `fields`): its
 /// form's fields (`TaskEdit`), its notes masked as any text, its time as
 /// planned (its block, `items::planned_of`), its waits from both sides
@@ -406,7 +413,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             "amount" => {
                 // One count for every reader (review 22 R22-13): `amount::now_of`.
                 let now = sioul_core::zone::now();
-                json!(sioul_core::amount::now_of(task, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
+                json!(sioul_core::amount::now_of(task, &loaded.tasks, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
             }
             // « Refaire » stands on it (chores-routines §4.4): done today, no turn open today.
             "done_today" => {
@@ -416,7 +423,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             // The turns kept in the record (review 22 R22-17): the newest twenty, with their minutes.
             "turns" => {
                 let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();
-                json!(super::items::turns_read(s, task, all[all.len().saturating_sub(20)..].to_vec()))
+                json!(super::items::turns_read(s, task, all[all.len().saturating_sub(20)..].to_vec()).iter().map(|t| turn_shown(t, &|uri| consent.allows(uri))).collect::<Vec<_>>())
             }
             // Put back for later today (« Pas maintenant », tasks-availability §7.4): its moment, else null.
             "put_back" => {
@@ -432,6 +439,9 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             // "" while the person keeps their time from agents (the `time` row: a stretch's note is time's).
             "stopped" if !sioul_core::agents::Access::of(&s.config).reach("time").reads() => json!(""),
             "stopped" => json!(sioul_core::timelog::sessions().iter().rev().find(|x| x.task == task.uid && !x.note.is_empty()).map(|x| super::items::masked_notes(s, &x.note)).unwrap_or_default()),
+            // What its run is for: the person's words, masked as any.
+            "run" => json!(task.run.clone().map(|run| sioul_core::runs::Run { note: super::items::masked_notes(s, &run.note), ..run })),
+            "run_note" => json!(super::items::masked_notes(s, &task.run_note)),
             // Where its office hours come from, as the plan reads them: `office_times: ""` alone
             // read as the usual hours while the task follows its place's card.
             "office_hours_from" => office_hours_from(s, loaded, consent, task),

@@ -162,7 +162,7 @@ fn held_now(shared: Option<&Arc<Shared>>, now: i64) -> Vec<(String, String, bool
 fn title_of(uid: &str, tasks: &[Task], projects: &[Project]) -> String {
     let Some(task) = tasks.iter().find(|t| t.uid == uid) else { return String::new() };
     if !task.title.trim().is_empty() {
-        return task.title.clone();
+        return task.named();
     }
     task.projects.iter().find_map(|id| projects.iter().find(|c| c.id == *id)).map(|c| c.title.clone()).unwrap_or_default()
 }

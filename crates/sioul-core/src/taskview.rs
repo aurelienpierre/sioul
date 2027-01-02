@@ -507,7 +507,7 @@ impl Context<'_> {
     }
 
     fn title(&self, uid: &str) -> String {
-        self.task(uid).map(|t| t.title.clone()).unwrap_or_else(|| uid.to_string())
+        self.task(uid).map(Task::named).unwrap_or_else(|| uid.to_string())
     }
 
     /// Whether the task `uid` was given up for good (`turns::given_up`): what
@@ -603,7 +603,7 @@ fn firm_hour(cx: &Context, task: &Task) -> String {
     for _ in 0..32 {
         let Some(t) = at else { break };
         if t.due_date().is_some() {
-            return t.due.get(11..16).unwrap_or_default().to_string();
+            return if crate::runs::date_moved(t) { String::new() } else { t.due.get(11..16).unwrap_or_default().to_string() };
         }
         at = t.parent().and_then(|p| cx.task(p));
     }
@@ -630,11 +630,30 @@ fn moment(cx: &Context) -> (TimeZone, i64) {
     (zone, stamp)
 }
 
+/// The limit of the planned run `task` is part of, in words (`runs::limit_said`):
+/// its own, else its bigger task's; None without one.
+fn run_limit(cx: &Context, task: &Task) -> Option<String> {
+    let mut at = Some(task);
+    for _ in 0..32 {
+        let t = at?;
+        if let Some(by) = t.run.as_ref().and_then(|run| run.by) {
+            let (zone, stamp) = moment(cx);
+            let timing = cx.planned(&t.uid).and_then(|p| p.run)?;
+            return Some(crate::runs::limit_said(cx.tr, by, &timing, stamp, &zone));
+        }
+        at = t.parent().and_then(|p| cx.task(p));
+    }
+    None
+}
+
 /// The date asked, as time left; once passed, only the date it was. Tied to
 /// one time of a repeating event, the date being the tie's: what it comes
 /// before ("Before: Team meeting, Tue 10 Nov 11:00"), and once that time passed,
 /// "Was before…", never a mark (`Task::tie_passed`).
 fn due_text(cx: &Context, task: &Task) -> String {
+    if let Some(limit) = task.run.as_ref().filter(|run| run.by.is_some()).and_then(|_| run_limit(cx, task)) {
+        return limit;
+    }
     let Some(due) = task.due_date() else { return String::new() };
     if !task.status.is_open() {
         return String::new();
@@ -744,6 +763,9 @@ pub struct CardView {
     /// Minutes were spent on its open turn (`turns::worked_on_turn`: the turn's alone for a
     /// routine, none for one at rest), never read from words shown (review 23 R23-11).
     pub worked: bool,
+    /// Its run is planned with a limit (`runs::limited`): « Pas aujourd'hui » puts it off, whatever its routine does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub limited: bool,
     /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
     pub open_steps: usize,
 }
@@ -845,6 +867,8 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let parent = if parent_uid.is_empty() { String::new() } else { cx.say("task-part-of", &[("title", cx.title(&parent_uid))]) };
     let spent = cx.spent.get(&task.uid).copied().unwrap_or(0);
     let tight = match (planned.tight, task.due_date(), planned.finish) {
+        // A run planned says its limit (`due_text`).
+        _ if crate::runs::limited(task) => String::new(),
         // Its date behind already: said plainly, never as a pace that would pass it (nothing is « late »).
         (true, Some(due), Some(_)) if due < cx.today => cx.say("task-date-passed", &[("date", cx.tr.day_month(due))]),
         (true, Some(due), Some(_)) => cx.say("task-tight", &[("date", cx.tr.day_month(due))]),
@@ -865,7 +889,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     CardView {
         uid: task.uid.clone(),
         key: task.key.clone(),
-        title: if task.title.trim().is_empty() { cx.tr.text("task-untitled", None) } else { task.title.clone() },
+        title: if task.title.trim().is_empty() { cx.tr.text("task-untitled", None) } else { task.named() },
         list: task.list.clone(),
         list_id: task.list_id.clone(),
         color: task.color.clone(),
@@ -876,7 +900,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         estimate: if steps_total > 0 { String::new() } else { estimate_text(cx.tr, task.estimate) },
         minutes: planned.left,
         due: due_text(cx, task),
-        due_soon: task.status.is_open() && task.due_date().is_some_and(|d| (0..=7).contains(&days_between(cx.today, d))) && !{
+        due_soon: task.status.is_open() && task.asked_by().is_some_and(|d| (0..=7).contains(&days_between(cx.today, d))) && !{
             let (zone, stamp) = moment(cx);
             task.tie_passed(stamp, &zone)
         },
@@ -903,11 +927,13 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
             said if task.status.is_open() => cx.tr.text(&format!("task-importance-{}", said.id()), None),
             _ => String::new(),
         },
-        non_negotiable: task.non_negotiable,
+        non_negotiable: crate::runs::firm(task, cx.today),
         repeats: !task.repeat.is_empty(),
         routine: task.comes_back(),
         undone: if task.comes_back() { task.tight.word() } else { "" },
-        worked: crate::turns::worked_on_turn(task, spent) > 0,
+        // A bigger task's with its steps': a timer runs on the step being done.
+        worked: if steps_total > 0 { crate::turns::worked_now(task, cx.tasks, cx.spent) } else { crate::turns::worked_on_turn(task, spent) } > 0,
+        limited: crate::runs::limited(task),
         open_steps: planned.open_steps,
         done_on,
         folded: false,
@@ -940,7 +966,7 @@ fn next_step<'a>(cx: &Context<'a>, task: &Task) -> Option<&'a Task> {
 fn fold_line(cx: &Context, task: &Task) -> String {
     let (zone, stamp) = moment(cx);
     let when = crate::pairs::outing_of(task, cx.tasks, cx.outings).filter(|o| o.start > stamp).and_then(|o| Timestamp::from_second(o.start).ok()).map(|t| cx.tr.date(&t.to_zoned(zone), true));
-    let next = next_step(cx, task).map(|s| cx.say("task-fold-next", &[("title", s.title.clone())]));
+    let next = next_step(cx, task).map(|s| cx.say("task-fold-next", &[("title", s.named())]));
     when.into_iter().chain(next).collect::<Vec<_>>().join(" · ")
 }
 
@@ -1004,7 +1030,7 @@ fn dates_after(cx: &Context, uid: &str) -> Vec<(String, String, Date)> {
             if seen.insert(next.uid.clone()) {
                 stack.push(next.uid.clone());
                 // Its own date, or its bigger task's: the step that waits is named, not the bigger task.
-                let step = cx.task(&next.uid).map(|t| t.title.clone()).unwrap_or_default();
+                let step = cx.title(&next.uid);
                 let mut at = cx.task(&next.uid);
                 while let Some(task) = at {
                     if let Some(due) = task.due_date().filter(|d| *d >= cx.today) {
@@ -1212,6 +1238,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             let (zone, stamp) = moment(cx);
             !first.tie_passed(stamp, &zone)
         });
+        // A run planned for an evening: when it must be begun, never as a date.
+        if let Some(limit) = run_limit(cx, first) {
+            why.push(limit);
+        }
         if let Some(due) = own_due {
             why.push(cx.say("task-why-due", &[("date", due_words(cx, first, due)), ("left", time_left(cx, days_between(cx.today, due)))]));
         }
@@ -1521,7 +1551,7 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     let folded = if query.trim().is_empty() { folded } else { Fold::Open };
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
+    let matches = |t: &Task| words.iter().all(|w| fold(&searched(t)).contains(w.as_str()));
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     // What an appointment over set aside, with the done ones, however old: the way back that
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
@@ -1636,12 +1666,14 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
 fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     // Those an appointment set aside are the list's by project alone, unless « Given up » is ticked.
     let listed = flat(cx, done, query).into_iter().filter(|t| t.status != Status::Cancelled || cx.filter.states.contains(&Status::Cancelled));
-    let (mut dated, undated): (Vec<&Task>, Vec<&Task>) = listed.partition(|t| t.due_date().is_some());
+    let (mut dated, undated): (Vec<&Task>, Vec<&Task>) = listed.partition(|t| t.asked_by().is_some());
+    // A run planned, by its limit.
+    let asked = |t: &Task| t.run.as_ref().and_then(|run| run.by).map_or_else(|| t.due.clone(), |by| by.to_string());
     // "2026-11-12" before "2026-11-12T09:00": a whole day, then its hours; open before done.
-    dated.sort_by(|a, b| (!a.status.is_open(), a.due_date(), a.due.len(), &a.due, &a.title).cmp(&(!b.status.is_open(), b.due_date(), b.due.len(), &b.due, &b.title)));
+    dated.sort_by(|a, b| (!a.status.is_open(), a.asked_by(), asked(a).len(), asked(a), &a.title).cmp(&(!b.status.is_open(), b.asked_by(), asked(b).len(), asked(b), &b.title)));
     // Each its own row: a step says its bigger task in its line ("Part of: …"), never by its place.
     let row = |t: &Task| CardView { depth: 0, ..card(cx, t) };
-    let passed = |t: &Task| t.due_date().is_some_and(|d| d < cx.today);
+    let passed = |t: &Task| t.asked_by().is_some_and(|d| d < cx.today);
     let (open, done): (Vec<&Task>, Vec<&Task>) = dated.into_iter().partition(|t| t.status.is_open());
     let mut before: Vec<CardView> = open.iter().filter(|t| passed(t)).map(|t| row(t)).collect();
     let mut coming: Vec<CardView> = open.iter().filter(|t| !passed(t)).map(|t| row(t)).collect();
@@ -1675,7 +1707,7 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
 fn flat<'c>(cx: &'c Context, done: bool, query: &str) -> Vec<&'c Task> {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
+    let matches = |t: &Task| words.iter().all(|w| fold(&searched(t)).contains(w.as_str()));
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     let everything = !words.is_empty() || cx.filter.from.is_some() || cx.filter.to.is_some();
     cx.tasks.iter().filter(|t| matches(t) && cx.filter.wants(t) && cx.filter.state_wanted(t, done, everything, fortnight)).collect()
@@ -1694,11 +1726,16 @@ fn by_moment(cx: &Context, by: &str, done: bool, query: &str) -> ListView {
     ListView { groups: if rows.is_empty() { Vec::new() } else { vec![GroupView { id: by.to_string(), title: String::new(), rows }] } }
 }
 
-/// Whether the words asked find a task (its title, notes and categories), for
+/// What a search reads of a task: its title, what its run is for, its notes and its categories.
+pub fn searched(task: &Task) -> String {
+    format!("{} {} {} {}", task.title, task.run_note, task.notes, task.categories.join(" "))
+}
+
+/// Whether the words asked find a task (`searched`), for
 /// the views that show no list of their own (the board, the Gantt).
 pub fn holds_words(task: &Task, query: &str) -> bool {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
-    let held = fold(&format!("{} {} {}", task.title, task.notes, task.categories.join(" ")));
+    let held = fold(&searched(task));
     query.split_whitespace().all(|w| held.contains(fold(w).as_str()))
 }
 
@@ -1883,6 +1920,9 @@ pub struct DetailView {
     /// done, « then 30 min, at most 1 h », and, while it runs, until when at most the next one
     /// can be done, « by 14:40 at the latest »; "" for a step with neither (TODO 15at.3; `step_waits`).
     pub step_waits: Vec<String>,
+    /// The minutes spent on each step in this turn, its own steps' with them, in
+    /// the order of `steps` (`turns::sessions_of`): what its row says, 0 for none.
+    pub step_minutes: Vec<u32>,
     /// A task whose steps have waits between them, both its sizes: « 45 min of work over 26 h »
     /// (`spread_said`); "" for any other.
     pub spread_said: String,
@@ -1914,7 +1954,7 @@ pub struct DetailView {
     /// « environ 30 min »; "" for any other task (`amount::of`, the minutes
     /// worked on its turn off).
     pub amount_said: String,
-    /// The minutes worked on its open turn (`turns::worked_on_turn`): what
+    /// The minutes worked on its open turn, its steps' with them (`turns::worked_now`): what
     /// « Temporiser… » reads, « Assez pour aujourd'hui » once more than none
     /// (review 23 R23-11: never the grey label, which says a routine's usual
     /// length at rest).
@@ -1926,6 +1966,10 @@ pub struct DetailView {
     /// (`tasks::done_today`): its card's bar offers « Refaire » alone
     /// (chores-routines §4.4, §5.3).
     pub done_today: bool,
+    /// A routine that is not stopped has « Prévoir… »; its open turn as
+    /// planned (`runs::Run`), for the panel to change.
+    pub plannable: bool,
+    pub run: Option<crate::runs::Asked>,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The rounds that say what was done in them (« Ce qui a été fait »,
@@ -2234,20 +2278,31 @@ fn short_minutes(cx: &Context, minutes: u32) -> String {
 }
 
 /// The time spent on `task`, said after its title on its card: its own
-/// sessions and its steps' (`steps`); on a task that comes back (a repeat
+/// sessions and its steps', at every depth; on a task that comes back (a repeat
 /// or « quand je veux », `Task::comes_back`), today's alone (TODO 15k,
 /// chores-routines R1: the sum of every turn says nothing of this one); ""
-/// when nothing was spent. A routine « quand je veux » with nothing spent
+/// when nothing was spent. A step of such a task: this turn's
+/// (`turns::sessions_of`), else, nothing spent in it yet, its usual length. A
+/// routine « quand je veux » with nothing spent
 /// today says its usual length and the last time instead (`template_said`).
 /// Longer than planned reads the same: no remark.
-pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+pub fn spent_said(cx: &Context, task: &Task, sessions: &[crate::timelog::Session]) -> String {
     let (zone, _) = moment(cx);
     let comes_back = task.comes_back();
+    if !comes_back && crate::turns::routine_of(&crate::turns::by_uid(cx.tasks), task).is_some() {
+        let minutes = crate::turns::sessions_of(task, cx.tasks, sessions, &zone).into_iter().fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+        if minutes == 0 {
+            return usual_minutes(cx, task, sessions).map(|m| cx.say("task-template-usual", &[("time", short_minutes(cx, m))])).unwrap_or_default();
+        }
+        let mut args = cx.tr.counted(minutes as usize);
+        args.set("time", short_minutes(cx, minutes));
+        return cx.tr.text("task-spent-said", Some(&args));
+    }
     let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
-    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
-    let minutes: u32 = sessions.iter().filter(|s| ours(&s.task) && (!comes_back || on_today(s.start))).fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    let ours = crate::turns::family(cx.tasks, &task.uid);
+    let minutes: u32 = sessions.iter().filter(|s| ours.contains(s.task.as_str()) && (!comes_back || on_today(s.start))).fold(0u32, |sum, s| sum.saturating_add(s.minutes));
     if task.template() && minutes == 0 {
-        return template_said(cx, task, steps, sessions);
+        return template_said(cx, task, sessions);
     }
     if minutes == 0 {
         return String::new();
@@ -2257,23 +2312,36 @@ pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate:
     cx.tr.text(if comes_back { "task-spent-today" } else { "task-spent-said" }, Some(&args))
 }
 
+/// The minutes of each day `task` or one of its steps was worked on.
+fn minutes_by_day(cx: &Context, task: &Task, sessions: &[crate::timelog::Session]) -> BTreeMap<Date, u32> {
+    let (zone, _) = moment(cx);
+    let ours = crate::turns::family(cx.tasks, &task.uid);
+    let mut by_day: BTreeMap<Date, u32> = BTreeMap::new();
+    for session in sessions.iter().filter(|s| ours.contains(s.task.as_str())) {
+        if let Ok(at) = Timestamp::from_second(session.start) {
+            *by_day.entry(at.to_zoned(zone.clone()).date()).or_insert(0) += session.minutes;
+        }
+    }
+    by_day
+}
+
+/// The usual length of a turn of `task`, from its own: the median of the
+/// minutes of each day it was done, the last ten; None when never timed.
+fn usual_minutes(cx: &Context, task: &Task, sessions: &[crate::timelog::Session]) -> Option<u32> {
+    let mut last: Vec<u32> = minutes_by_day(cx, task, sessions).into_values().rev().take(10).collect();
+    last.sort_unstable();
+    last.get(last.len() / 2).copied().filter(|m| *m > 0)
+}
+
 /// A template's line after its title (TODO 15z, task-templates design part 2):
 /// its usual length, from its own turns (the median of the minutes of each day
 /// it was done, the last ten), and the last time it was done: « 35 min
 /// d'habitude, la dernière fois samedi ». No streak, no count, no goal; ""
 /// when it was never done.
-fn template_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+fn template_said(cx: &Context, task: &Task, sessions: &[crate::timelog::Session]) -> String {
     let (zone, _) = moment(cx);
-    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
-    let mut by_day: BTreeMap<Date, u32> = BTreeMap::new();
-    for session in sessions.iter().filter(|s| ours(&s.task)) {
-        if let Ok(at) = Timestamp::from_second(session.start) {
-            *by_day.entry(at.to_zoned(zone.clone()).date()).or_insert(0) += session.minutes;
-        }
-    }
-    let mut last: Vec<u32> = by_day.values().rev().take(10).copied().collect();
-    last.sort_unstable();
-    let usual = last.get(last.len() / 2).copied().filter(|m| *m > 0);
+    let by_day = minutes_by_day(cx, task, sessions);
+    let usual = usual_minutes(cx, task, sessions);
     let last_day = task.turn.and_then(|t| t.day.or_else(|| Timestamp::from_second(t.at).ok().map(|at| at.to_zoned(zone.clone()).date()))).or_else(|| by_day.keys().next_back().copied());
     let day = last_day.map(|d| relative_day(cx, d));
     match (usual, day) {
@@ -2304,7 +2372,8 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
     let frees: Vec<(String, String)> = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
     // Its time spent as the card says it after its title: read from every session, before
     // `sessions` below becomes the lines of the last eight.
-    let spent_said = spent_said(cx, task, &steps, sessions);
+    let spent_said = spent_said(cx, task, sessions);
+    let step_minutes: Vec<u32> = steps.iter().map(|t| crate::turns::sessions_of(t, cx.tasks, sessions, &crate::zone::current()).into_iter().fold(0u32, |sum, s| sum.saturating_add(s.minutes))).collect();
     let mut mine: Vec<&crate::timelog::Session> = sessions.iter().filter(|s| s.task == task.uid).collect();
     mine.sort_by_key(|s| std::cmp::Reverse(s.start));
     let said_of = |s: &crate::timelog::Session| {
@@ -2312,7 +2381,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
     };
     // One count for every reader (review 23 R23-10): the settings' estimate, the minutes worked since the day of the person's word.
-    let amount_said = crate::amount::now_of(task, estimate, sessions, cx.today, &crate::zone::current())
+    let amount_said = crate::amount::now_of(task, cx.tasks, estimate, sessions, cx.today, &crate::zone::current())
             .map(|a| {
                 let (minutes, about) = crate::amount::rounded(&a);
                 let said = short_minutes(cx, minutes);
@@ -2328,6 +2397,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
         step_waits: step_waits(cx, &steps),
+        step_minutes,
         spread_said: spread_said(cx, &steps),
         start_said: String::new(),
         given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
@@ -2337,8 +2407,10 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         alarms: crate::reminders::task_alarms_said(cx.tr, &task.alarms, &crate::zone::current()),
         amount_said,
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
-        worked: crate::turns::worked_on_turn(task, cx.spent.get(&task.uid).copied().unwrap_or(0)),
+        worked: crate::turns::worked_now(task, cx.tasks, cx.spent),
         play: crate::routines::played(task, cx.tasks),
+        plannable: task.comes_back() && task.status.is_open() && task.parent().is_none() && !task.read_only && !task.not_yours,
+        run: task.run.as_ref().map(|r| crate::runs::Asked { note: r.note.clone(), by: r.by }),
         waits_for,
         frees,
         sessions,
@@ -3196,17 +3268,17 @@ mod tests {
         let tr = Translator::new("en");
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         let sessions = vec![session("2026-12-01", 30), session("2026-12-05", 40), session("2026-12-05", 5), session("2026-12-12", 35)];
-        assert_eq!(spent_said(&cx, &piano, &[], &sessions), "35 min usually, last time Saturday");
+        assert_eq!(spent_said(&cx, &piano, &sessions), "35 min usually, last time Saturday");
         let never = Task { turn: None, ..piano.clone() };
-        assert_eq!(spent_said(&cx, &never, &[], &[]), "");
+        assert_eq!(spent_said(&cx, &never, &[]), "");
         // Chores-routines R1: called for today and timed today, it says today's minutes alone,
         // as a repeat does; the turns before are not summed into it.
         let called = Task { start: "2026-12-16".into(), ..piano.clone() };
         let today_too = [sessions.clone(), vec![session("2026-12-16", 12)]].concat();
         let mut args = tr.counted(12);
         args.set("time", short_minutes(&cx, 12));
-        assert_eq!(spent_said(&cx, &called, &[], &today_too), tr.text("task-spent-today", Some(&args)));
-        assert_eq!(spent_said(&cx, &called, &[], &sessions), spent_said(&cx, &piano, &[], &sessions), "nothing today: its usual length and its last time");
+        assert_eq!(spent_said(&cx, &called, &today_too), tr.text("task-spent-today", Some(&args)));
+        assert_eq!(spent_said(&cx, &called, &sessions), spent_said(&cx, &piano, &sessions), "nothing today: its usual length and its last time");
     }
 
     /// The card's two pills read today (TODO 15g): a task that comes back
@@ -3456,7 +3528,7 @@ mod tests {
             let tasks = vec![routine.clone()];
             let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
             let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
-            let counted = crate::amount::now_of(&routine, 12, &sessions, today, &zone).expect("it adds up");
+            let counted = crate::amount::now_of(&routine, &tasks, 12, &sessions, today, &zone).expect("it adds up");
             let (minutes, _) = crate::amount::rounded(&counted);
             let card = detail(&cx, &routine, &sessions, &[], 12).amount_said;
             assert!(card.contains(&minutes.to_string()), "the card: {card}, counted {minutes}");
@@ -3494,11 +3566,11 @@ mod tests {
         for (language, spent, today_only, long) in [("en", "12 min spent", "8 min today", "1 h 05 spent"), ("fr", "12 min passées", "8 min aujourd’hui", "1 h 05 passées")] {
             let tr = Translator::new(language);
             let cx = Context { filter: &everything, offices: offices.clone(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
-            assert_eq!(spent_said(&cx, &once, &[&step], &sessions), spent, "every session, its step's added");
-            assert_eq!(spent_said(&cx, &makeup, &[], &sessions), today_only, "a task that comes back: today's turn alone");
-            assert_eq!(spent_said(&cx, &idle, &[], &sessions), "", "nothing spent: no label");
+            assert_eq!(spent_said(&cx, &once, &sessions), spent, "every session, its step's added");
+            assert_eq!(spent_said(&cx, &makeup, &sessions), today_only, "a task that comes back: today's turn alone");
+            assert_eq!(spent_said(&cx, &idle, &sessions), "", "nothing spent: no label");
             let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
-            assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
+            assert_eq!(spent_said(&cx, &idle, &hour), long);
             assert_eq!(detail(&cx, &once, &sessions, &[], 30).spent_said, spent, "its card's view says it");
             // A routine whose turns add up (chores-routines R6): its length pill says what waits.
             let dishes = Task { repeat: "daily".into(), every: 1, start: "2026-10-03".into(), estimate: 10, tight: crate::tasks::Tight::Adds, ..task("dishes", "Dishes") };
@@ -3524,6 +3596,49 @@ mod tests {
             assert_eq!((card(&cx, &once).open_steps, card(&cx, &idle).open_steps), (1, 0), "its open steps, which Give up takes along");
             let worked = BTreeMap::from([("dishes".to_string(), 12u32)]);
             assert!(card(&Context { spent: &worked, ..cx }, &dishes).worked, "minutes on its turn");
+        }
+    }
+
+    /// A chore's card says each step's minutes in this turn, its own steps' with them; the step's own
+    /// card says them too, else its usual length, from its own past turns, its estimate as it was;
+    /// « Temporiser… » reads the steps' time as the chore's.
+    #[test]
+    fn a_chore_s_steps_say_their_time() {
+        use crate::tasks::{Turn, TurnEnd};
+        use crate::timelog::Session;
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |when: &str| when.parse::<Timestamp>().unwrap().as_second();
+        let under = |uid: &str, of: &str| {
+            let mut t = task(uid, uid);
+            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() });
+            t
+        };
+        let wash = Task { repeat: "daily".into(), every: 1, start: "2026-10-05".into(), due: "2026-10-05".into(), turn: Some(Turn { how: TurnEnd::Done, at: at("2026-10-04T18:00:00Z"), day: None }), ..task("wash", "Laundry") };
+        let hang = Task { estimate: 10, ..under("hang", "wash") };
+        let tasks = vec![wash.clone(), under("load", "wash"), hang.clone(), under("pegs", "load"), under("fold", "wash")];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let session = |task: &str, start: &str, minutes: u32| Session { task: task.into(), start: at(start), minutes, ..Session::default() };
+        let sessions = vec![
+            session("hang", "2026-10-02T09:00:00Z", 12),
+            session("hang", "2026-10-03T09:00:00Z", 20),
+            session("hang", "2026-10-04T09:00:00Z", 14),
+            session("load", "2026-10-05T08:00:00Z", 3),
+            session("pegs", "2026-10-05T08:10:00Z", 4),
+        ];
+        let offices = Offices { now: Some("2026-10-05T12:00:00+00:00[UTC]".parse().unwrap()), ..Offices::always() };
+        let everything = Filter::default();
+        let spent = crate::timelog::spent_now(&sessions, &tasks, &jiff::tz::TimeZone::UTC);
+        for (language, this_turn, usually) in [("en", "7 min spent", "14 min usually"), ("fr", "7 min passées", "14 min d’habitude")] {
+            let tr = Translator::new(language);
+            let cx = Context { filter: &everything, offices: offices.clone(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &spent, stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let chore = detail(&cx, &wash, &sessions, &[], 30);
+            let said: BTreeMap<&str, u32> = chore.steps.iter().map(|s| s.uid.as_str()).zip(chore.step_minutes.iter().copied()).collect();
+            assert_eq!(said, BTreeMap::from([("load", 7), ("hang", 0), ("fold", 0)]), "this turn's alone");
+            assert_eq!(chore.worked, 7);
+            assert!(card(&cx, &wash).worked, "worked on, by its steps");
+            assert_eq!(spent_said(&cx, &tasks[1], &sessions), this_turn);
+            assert_eq!((spent_said(&cx, &hang, &sessions).as_str(), detail(&cx, &hang, &sessions, &[], 30).edit.estimate), (usually, 10));
+            assert_eq!(spent_said(&cx, &tasks[4], &sessions), "", "never timed: nothing");
         }
     }
 
