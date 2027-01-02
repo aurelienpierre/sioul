@@ -898,6 +898,7 @@ sioul-core/src/timelog.rs	write_atomically	1	crate::files::write_whole(path, &te
 sioul-core/src/timelog.rs	record_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	update_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	remove_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
+sioul-core/src/timelog.rs	replace_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	crate::files::remove_file(&path)
 # sioul-core/src/timelog.rs: a session file that does not read set aside under another name, its bytes kept (time sessions): no item.

@@ -124,6 +124,45 @@ fn a_bigger_task_closes_with_its_last_step_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A routine closed by a rule of the person's own with its last step ends its turn as a tick does:
+/// kept in the record, its steps open again in the same Undo.
+#[test]
+fn a_routine_closed_with_its_last_step_keeps_its_turn() {
+    let dir = scratch("bigger-routine");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "rule-closes-the-wash", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), ..TaskEdit::default() }, &made);
+    write(&list, "rule-closes-the-load", TaskEdit { parent: "rule-closes-the-wash".into(), ..TaskEdit::default() }, &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let pass = |desk: &mut Memory| {
+        let items = steps_counted(&tasks_of(&list));
+        let mut engine = engine(&dir, "desk", Acts::read(&dir.join("acts")), &[]);
+        let mut rules = Rules::default();
+        rules.rules.push(crate::wiring::store::Rule {
+            id: "r-chore-done".into(),
+            on: true,
+            since: at("2026-11-20T00:00").timestamp().as_second(),
+            when: crate::wiring::store::When { kind: "task".into(), event: "last-step-done".into(), ..Default::default() },
+            then: crate::wiring::store::Then { kind: "task".into(), action: "mark-done".into(), ..Default::default() },
+            ..Default::default()
+        });
+        engine.rules = rules;
+        engine.on_items(&items, &kinds_of(&items), desk, &Translator::new("en"))
+    };
+    assert!(pass(&mut desk).done.is_empty());
+    set(&list, "rule-closes-the-load", Status::Completed, &at("2026-11-23T11:00"));
+    let out = pass(&mut desk);
+    assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+    assert_eq!(out.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["whole-done"]);
+    let of = || crate::turns::all_in(&crate::turns::folder()).into_iter().filter(|t| t.task == "rule-closes-the-wash").map(|t| t.how).collect::<Vec<_>>();
+    assert_eq!(of(), ["done"], "its turn kept");
+    assert_eq!(status(&list, "rule-closes-the-load"), Status::NeedsAction, "open again for the next turn");
+    assert_eq!(out.done[0].said.files.len(), 2, "the step in the same Undo");
+    assert_eq!(out.done[0].said.undo(), crate::agentwrites::Undone::Whole);
+    assert!(of().is_empty(), "put back: out of the record");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// B.4 on a bigger task whose file is not named by its UID, as the window, an
 /// agent (`tasks::new_path`), a move to another list or a server name theirs
 /// (CI run 49281764248: the engine looked for `<UID>.ics` alone and closed

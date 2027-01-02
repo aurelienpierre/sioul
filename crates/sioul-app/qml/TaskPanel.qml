@@ -2785,7 +2785,7 @@ CardFrame {
 
                             objectName: "taskStepTime"
                             anchors.right: stepTimer.visible ? stepTimer.left : parent.right
-                            anchors.rightMargin: 2
+                            anchors.rightMargin: panel.theme.cardBarInset
                             height: stepHolder.rowHeight
                             verticalAlignment: Text.AlignVCenter
                             visible: stepHolder.minutes > 0 || stepHolder.timed

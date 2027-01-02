@@ -340,7 +340,7 @@ pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &s
             Err(e) => return error(e),
         }
     };
-    let tasks_said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+    let mut tasks_said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
     let file = store.file();
     let was = match projects::set_state(&file, &project.id, state) {
         Ok(was) => was,
@@ -354,6 +354,8 @@ pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &s
         for uid in &uids {
             crate::blocks::closed(qt, shared, uid, now.timestamp().as_second(), true);
         }
+        // Their timer, their turns and their steps, as after one tick: what it writes goes with the one Undo.
+        sioul_core::agentwrites::FileChange::joined(&mut tasks_said.files, work::after_done(qt, shared, &loaded.tasks, &uids));
     }
     let accounts: std::collections::BTreeSet<String> = tasks_said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect();
     for account in &accounts {

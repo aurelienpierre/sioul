@@ -38,6 +38,12 @@ Item {
             mock.focusSession = JSON.stringify({ task: uid, start: Math.floor(Date.now() / 1000) - 12 * 60 - 5, planned: 0, paused_at: null, paused: 0 })
             return ""
         }
+        function focusPause() {
+            mock.asked.push("pause")
+            const read = JSON.parse(mock.focusSession)
+            read.paused_at = read.paused_at ? null : Math.floor(Date.now() / 1000)
+            mock.focusSession = JSON.stringify(read)
+        }
         function focusStop(done, note, did) {
             mock.asked.push("stop " + done)
             mock.focusSession = ""
@@ -144,6 +150,30 @@ Item {
             verify(!panel.times(mock.focusSession))
             mouseClick(root.named(panel, "routineDone")[0])
             compare(mock.asked, [])
+            mock.focusSession = ""
+        }
+
+        // A step with minutes that is a task: Pause holds its countdown and its timer together,
+        // Resume takes both up again; a timer paused elsewhere already is left so.
+        function test_pause_holds_the_step_s_timer() {
+            mock.asked = []
+            mock.focusSession = ""
+            const panel = createTemporaryObject(panelComponent, root)
+            panel.play({ id: "x", title: "Laundry", auto: false, step: [{ title: "Fold", minutes: 10, open: "sioul:task/fold" }] })
+            waitForRendering(panel)
+            mouseClick(root.named(panel, "routinePause")[0])
+            mouseClick(root.named(panel, "routinePause")[0])
+            compare(mock.asked, [], "not timed: nothing to hold")
+            mouseClick(root.named(panel, "routineTime")[0])
+            mouseClick(root.named(panel, "routinePause")[0])
+            verify(panel.paused && panel.timer.paused_at > 0)
+            mouseClick(root.named(panel, "routinePause")[0])
+            verify(!panel.paused && !panel.timer.paused_at)
+            compare(mock.asked, ["start fold 0", "pause", "pause"])
+            mock.focusPause()
+            mouseClick(root.named(panel, "routinePause")[0])
+            verify(panel.paused && panel.timer.paused_at > 0, "held already")
+            compare(mock.asked.length, 4)
             mock.focusSession = ""
         }
 

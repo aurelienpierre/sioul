@@ -111,7 +111,10 @@ Item {
         player.pausedFor = 0
     }
 
+    // Pause, Resume: this step's timer with it, so that the break is not in its minutes.
     function pause() {
+        if (player.timer !== null && (player.timer.paused_at > 0) === player.paused)
+            player.sioul.focusPause()
         if (player.paused) {
             player.pausedFor += Date.now() - player.pausedAt
             player.pausedAt = 0

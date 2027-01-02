@@ -923,32 +923,39 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let minutes = if args.has("minutes") { Some(u32::try_from(args.number("minutes", 0, 1, 1440)?).unwrap_or(1)) } else { None };
     let did = one_line(&args.text("did")?.unwrap_or_default()).chars().take(500).collect::<String>();
     let at = done_at.clone().unwrap_or_else(|| now.clone());
-    let day_from = at.date().to_zoned(at.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    // Its steps' time is its own: a timer runs on the step being done.
-    let ours = sioul_core::turns::family(&desk.loaded.tasks, &task.uid);
-    let measured = sioul_core::timelog::measured_between(&sioul_core::timelog::sessions(), &ours, day_from, at.timestamp().as_second()).is_some();
-    if minutes.is_none() && !did.trim().is_empty() && !measured {
-        return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+    let already = task.status == Status::Completed && !task.comes_back();
+    // Done now, whatever it was when read: a step's time is read as of its tick.
+    let done = if task.comes_back() { task.clone() } else { tasks::Task { status: Status::Completed, ..task.clone() } };
+    // The last stretch the timer measured of what is done at `ticked`, its steps' with it, never one on an invoice.
+    let last_timed = |sessions: &[sioul_core::timelog::Session], ticked: i64| -> Option<sioul_core::timelog::Session> {
+        let held = sioul_core::turns::just_done(&sioul_core::turns::folder(), &done, &desk.loaded.tasks, sessions, ticked, at.time_zone()).0;
+        held.into_iter().rfind(|x| sioul_core::timelog::Kind::timed(x.kind) && x.invoice.is_empty()).cloned()
+    };
+    if minutes.is_none() && !did.trim().is_empty() {
+        let sessions = sioul_core::timelog::sessions();
+        let ticked = if already { task.completed } else { None }.unwrap_or_else(|| at.timestamp().as_second());
+        // Its timer still running, or a step's, is stopped by this call: measured too.
+        let runs = !already && (done_at.is_none() || task.comes_back()) && sioul_core::timelog::running().is_some_and(|r| sioul_core::turns::family(&desk.loaded.tasks, &task.uid).contains(r.task.as_str()));
+        if !runs && last_timed(&sessions, ticked).is_none() {
+            return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+        }
     }
-    // The minutes said: the day's measured stretches corrected, else one typed stretch ending at the
-    // tick (a second call replaces it); a routine's turn takes them too (`turns::correct_done_in`). Never
-    // a new kind of minutes. A task done already: at the tick it has.
+    // The minutes said: the stretches of what was done at `ticked` add up to them, else one typed
+    // stretch until the tick (a second call replaces it); a routine's turn takes them too
+    // (`turns::correct_done_in`). Never a new kind of minutes. A task done already: at the tick it has.
     let say_minutes = |ticked: i64| -> Result<(), String> {
         if let Some(m) = minutes {
-            // Done now, whatever it was when read: a step's time is read as of its tick.
-            let done = if task.comes_back() { task.clone() } else { tasks::Task { status: Status::Completed, ..task.clone() } };
-            sioul_core::turns::correct_done_in(&sioul_core::timelog::folder(), &sioul_core::turns::folder(), &done, &desk.loaded.tasks, day_from, ticked, m, &did, at.time_zone())?;
-        } else if !did.trim().is_empty() {
-            let last = sioul_core::timelog::sessions().into_iter().rfind(|x| ours.contains(x.task.as_str()) && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind));
-            if let Some(last) = last {
-                sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &last.task, last.start, &did)?;
-            }
+            sioul_core::turns::correct_done_in(&sioul_core::timelog::folder(), &sioul_core::turns::folder(), &done, &desk.loaded.tasks, ticked, m, &did, at.time_zone()).map_err(|e| e.said(&s.tr))?;
+        } else if !did.trim().is_empty()
+            && let Some(last) = last_timed(&sioul_core::timelog::sessions(), ticked)
+        {
+            sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &last.task, last.start, &did)?;
         }
         Ok(())
     };
     // Done already, and not one that comes back (a repeat or « quand je veux », review 18 R18-9): nothing
     // to write, unless its day done is set right (`done_on`).
-    if task.status == Status::Completed && !task.comes_back() {
+    if already {
         let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
             if minutes.is_some() || !did.trim().is_empty() {
                 say_minutes(task.completed.unwrap_or_else(|| now.timestamp().as_second()))?;
@@ -989,14 +996,11 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         None
     };
     vdir::write_item(Path::new(&task.key), &text)?;
-    closing.write()?;
-    // Done while its timer runs, or a step's: the time stops there, in the turn that ends.
-    // One that cannot be stopped loses no turn: it runs on, the turn kept all the same.
-    if let Err(e) = sioul_core::timelog::stop_with_in(&sioul_core::timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &desk.loaded.tasks, &task.uid, now.timestamp().as_second()) {
-        eprintln!("sioul: the timer could not be stopped: {e}");
-    }
-    // A turn of a task that comes back ended: kept, its steps open again (TODO 15f, 15r).
-    crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
+    let closed = closing.write()?;
+    // Done while its timer runs, or a step's: the time stops there, in the turn that ends; the
+    // turn kept, its steps open again.
+    crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid);
+    crate::tasks::after_closing(s, &desk.loaded.tasks, &closed);
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
@@ -1007,7 +1011,9 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
     let comes_back = task.comes_back();
-    say_minutes(at.timestamp().as_second())?;
+    // At the tick its file says now: the day of the turn, or the day given.
+    let ticked = tasks::task_of_text(&text, &sioul_core::zone::current()).and_then(|t| sioul_core::turns::done_at(&t, &[])).unwrap_or_else(|| at.timestamp().as_second());
+    say_minutes(ticked)?;
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used, "minutes": minutes, "did": did }) })
 }
@@ -1157,6 +1163,12 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
     // (`turns::not_today`, TODO 15m), as the card does it.
     if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        // Worked on, this turn ends here, done with its minutes, as in the window.
+        if crate::tasks::worked_before_skip(&desk.loaded.tasks, task)? {
+            let asked = serde_json::Map::from_iter([("task".to_string(), json!(links::task_uri(&task.uid)))]);
+            let done = complete_task(s, &Args::of(&asked))?;
+            return Ok(Answer { data: json!({ "uid": task.uid, "until": until, "skipped": false, "done": true }), ..done });
+        }
         let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let text = sioul_core::tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
         vdir::write_item(Path::new(&task.key), &text)?;

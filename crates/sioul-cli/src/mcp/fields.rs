@@ -344,6 +344,13 @@ pub(super) struct Hidden {
     assigned: Vec<tasks::Assignee>,
 }
 
+/// A turn of the record as agents read it: a step kept from them is not named among those estimated.
+pub(super) fn turn_shown(turn: &sioul_core::turns::Ended, allows: &dyn Fn(&str) -> bool) -> sioul_core::turns::Ended {
+    let mut shown = turn.clone();
+    shown.estimated_steps.retain(|step, _| allows(&links::task_uri(step)));
+    shown
+}
+
 /// A task's whole record, as agents read it (`get_task`'s `fields`): its
 /// form's fields (`TaskEdit`), its notes masked as any text, its time as
 /// planned (its block, `items::planned_of`), its waits from both sides
@@ -416,7 +423,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             // The turns kept in the record (review 22 R22-17): the newest twenty, with their minutes.
             "turns" => {
                 let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();
-                json!(all[all.len().saturating_sub(20)..])
+                json!(all[all.len().saturating_sub(20)..].iter().map(|t| turn_shown(t, &|uri| consent.allows(uri))).collect::<Vec<_>>())
             }
             // Put back for later today (« Pas maintenant », tasks-availability §7.4): its moment, else null.
             "put_back" => {
