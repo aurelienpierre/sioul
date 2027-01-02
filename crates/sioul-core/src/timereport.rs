@@ -235,7 +235,10 @@ pub fn routines_by_domain(entries: &[&Entry], untimed: &[crate::turns::Untimed],
     };
     let order = ["household", "work", "admin", "leisure", "none"];
     let mut out: Vec<DomainTime> = order.iter().map(|a| DomainTime { area: a, minutes: 0, estimated: 0, said: String::new(), routines: Vec::new() }).collect();
-    for task in tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()) {
+    let by_uid = crate::turns::by_uid(tasks);
+    // A routine that is a step of a task done once has its own line; one under another routine is counted in it.
+    let apart = |t: &Task| t.parent().and_then(|p| by_uid.get(p)).is_none_or(|bigger| crate::turns::routine_of(&by_uid, bigger).is_none());
+    for task in tasks.iter().filter(|t| t.comes_back() && apart(t)) {
         let ours = crate::turns::family(tasks, &task.uid);
         let measured: u32 = entries.iter().filter(|e| e.day >= from && e.day <= to && ours.contains(e.task.as_str())).map(|e| e.minutes).sum();
         let estimated: u32 = untimed.iter().filter(|t| t.task == task.uid && t.day.parse::<Date>().is_ok_and(|d| d >= from && d <= to)).map(|t| t.minutes).sum();
@@ -617,6 +620,24 @@ mod tests {
         let spent = vec![Session { task: "wash".into(), start: at("2026-10-06", 19), minutes: 25, ..Session::default() }, Session { task: "taxes".into(), start: at("2026-10-06", 9), minutes: 30, ..Session::default() }];
         let rows = estimates_by_area(&entries(&spent, &finished, &[], &zone), &finished, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), &|_| true, from, to, &zone);
         assert_eq!(rows.iter().map(|r| r.area).collect::<Vec<_>>(), ["admin", "household"]);
+    }
+
+    /// A routine that is a step of a task done once has its own line, its steps counted in it; one
+    /// under another routine is counted in that one alone.
+    #[test]
+    fn a_routine_inside_a_task_keeps_its_line() {
+        let zone = TimeZone::UTC;
+        let day: Date = "2026-10-07".parse().unwrap();
+        let at = day.at(18, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let under = |uid: &str, parent: &str, repeat: &str| Task { uid: uid.into(), title: uid.into(), repeat: repeat.into(), every: 1, relations: if parent.is_empty() { Vec::new() } else { vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..Default::default() }] }, ..Task::default() };
+        let fold = Task { estimate: 20, status: crate::tasks::Status::Completed, completed: Some(at), ..under("fold", "laundry", "") };
+        let tasks = vec![under("house", "", ""), under("laundry", "house", "weekly"), fold, under("filter", "laundry", "monthly")];
+        let sessions = [Session { task: "filter".into(), start: at - 3600, minutes: 5, ..Session::default() }];
+        let untimed = [crate::turns::Untimed { task: "laundry".into(), day: day.to_string(), minutes: 20 }];
+        let all = entries(&sessions, &tasks, &[], &zone);
+        let by = routines_by_domain(&all.iter().collect::<Vec<_>>(), &untimed, &tasks, &|_| crate::areas::Area::ALL, crate::areas::Area::ALL, day, day, &Translator::new("en"));
+        assert_eq!(by.iter().flat_map(|d| &d.routines).map(|r| (r.uid.as_str(), r.minutes, r.estimated)).collect::<Vec<_>>(), [("laundry", 25, 20)]);
+        assert!(estimated(&sessions, &tasks, &[], &zone, day, day).is_empty(), "never twice");
     }
 
     /// Time for every area (the owner's word, 18 November 2026): time

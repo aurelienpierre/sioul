@@ -1604,9 +1604,15 @@ impl<'a> Engine<'a> {
             planned.push((uid, list, path, text, done));
         }
         let mut doings = Vec::new();
+        let before = if c.mode == Mode::Preview || planned.is_empty() { Vec::new() } else { super::kept::every_task(self) };
         for (uid, list, path, text, done) in planned {
+            let mut files = vec![FileChange { path: path.clone(), before: Some(text), after: Some(done.clone()) }];
             if c.mode != Mode::Preview {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
+                // Its timer, its turn and its steps, as after any tick.
+                let after = crate::turns::after_done(&before, std::slice::from_ref(&uid), &stamp, self.config.tasks.estimate.unwrap_or(30));
+                FileChange::joined(&mut files, after.files);
+                c.work.problems.extend(after.problems);
             }
             // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
             // A cooking ended as its meal began says so (`cooked`, preset B.17, phase 25).
@@ -1617,7 +1623,7 @@ impl<'a> Engine<'a> {
                 _ => "closed",
             };
             let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
-            doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
+            doings.push(Doing { act, files, ..Doing::default() });
         }
         Ok(doings)
     }

@@ -780,6 +780,32 @@ pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> R
     Ok(())
 }
 
+/// After `uid` was marked done and written: its timer, its turn, its steps (`turns::after_done`),
+/// what could not be done said in the log. The steps opened again, for an Undo.
+pub(crate) fn after_done(s: &Session, before: &[tasks::Task], uid: &str) -> Vec<sioul_core::agentwrites::FileChange> {
+    let after = sioul_core::turns::after_done(before, &[uid.to_string()], &sioul_core::zone::now(), s.config.tasks.estimate.unwrap_or(30));
+    for problem in &after.problems {
+        eprintln!("sioul: after a task done: {problem}");
+    }
+    after.files
+}
+
+/// `after_done` for the bigger tasks a step done closed with it (`composed::close_with`), by their
+/// files: a timer on one of them stops too.
+pub(crate) fn after_closing(s: &Session, before: &[tasks::Task], closed: &[sioul_core::agentwrites::FileChange]) {
+    for whole in before.iter().filter(|t| closed.iter().any(|f| f.path == Path::new(&t.key))) {
+        after_done(s, before, &whole.uid);
+    }
+}
+
+/// Before a routine's turn is skipped (« Pas aujourd'hui »): its timer, or a step's, stops, and
+/// whether minutes were worked on this turn that end it done instead (`turns::enough_ends_done`).
+pub(crate) fn worked_before_skip(all: &[tasks::Task], task: &tasks::Task) -> Result<bool, String> {
+    timelog::stop_with_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), all, &task.uid, sioul_core::zone::now().timestamp().as_second())?;
+    let spent = timelog::spent_now(&timelog::sessions(), all, &sioul_core::zone::current());
+    Ok(sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_now(task, all, &spent)))
+}
+
 fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
@@ -792,10 +818,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     // Done while its timer runs, or a step's: the time stops there. A turn of a task that comes
     // back ended: kept in the record, its steps open again (TODO 15f, 15r).
     if status == Status::Completed {
-        if let Err(e) = timelog::stop_with_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
-            eprintln!("sioul: the timer could not be stopped: {e}");
-        }
-        next_turn(&desk.loaded.tasks, task, &text)?;
+        after_done(s, &desk.loaded.tasks, &task.uid);
     }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
@@ -809,7 +832,8 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
         if sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
             let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
             if !closing.is_empty() {
-                closing.write()?;
+                let closed = closing.write()?;
+                after_closing(s, &desk.loaded.tasks, &closed);
                 let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
                 println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
                 return write_task(s, task, &text);
@@ -842,6 +866,10 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
     // (`turns::not_today`, TODO 15m), as the window does it.
     if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        // Worked on, this turn ends here, done with its minutes, as in the window.
+        if worked_before_skip(&desk.loaded.tasks, task)? {
+            return set_status(s, &uid, Status::Completed);
+        }
         let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let text = tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
         vdir::write_item(Path::new(&task.key), &text)?;

@@ -8487,6 +8487,85 @@ fn a_chore_s_steps_are_timed_through_mcp() {
     }
 }
 
+/// Every way an agent ends a chore's turn does the same after it: the timer of a step stops, the
+/// turn is kept with its minutes, its steps open again. `update_task` with the status done;
+/// `put_off` until tomorrow on a turn worked on, which ends it done and never skips it. `did`
+/// alone goes with the timer that the call itself stops.
+#[test]
+fn a_chore_ended_any_way_keeps_its_turn_and_its_time() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let time = sioul_core::timelog::folder();
+    for (n, (tool, arguments)) in [("update_task", json!({ "status": "completed" })), ("put_off", json!({ "until": "tomorrow" })), ("complete_task", json!({ "did": "two loads" }))].into_iter().enumerate() {
+        let made = call(&mut server, "add_task", json!({ "title": format!("Zz ended {n}"), "estimate": 20, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "skips" } }));
+        assert_eq!(made["isError"], false, "{made}");
+        let chore = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+        call(&mut server, "add_steps", json!({ "task": chore, "steps": [{ "title": format!("Zz ended {n} load"), "estimate": 10 }, { "title": format!("Zz ended {n} hang"), "estimate": 10 }] }));
+        let got = call(&mut server, "get_task", json!({ "task": chore }));
+        let steps: Vec<String> = got["structuredContent"]["steps"].as_array().unwrap().iter().map(|s| s["uid"].as_str().unwrap().to_string()).collect();
+        assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[1] }))["isError"], false);
+        assert_eq!(call(&mut server, "timer", json!({ "action": "start", "task": steps[0] }))["isError"], false);
+        sioul_core::timelog::change_running_in(&time, |r| r.start -= 18 * 60).unwrap();
+        let mut asked = arguments.clone();
+        asked["task"] = json!(chore);
+        let done = call(&mut server, tool, asked);
+        assert_eq!(done["isError"], false, "{tool}: {done}");
+        assert!(sioul_core::timelog::running_in(&time).is_none(), "{tool}: the step's timer stops");
+        let got = call(&mut server, "get_task", json!({ "task": chore }));
+        let turns = got["structuredContent"]["fields"]["turns"].as_array().unwrap().clone();
+        assert_eq!(turns.len(), 1, "{tool}: {got}");
+        assert_eq!((turns[0]["how"].as_str(), turns[0]["known"].as_str(), turns[0]["estimated"].as_u64()), (Some("done"), Some("measured"), Some(10)), "{tool}: {}", turns[0]);
+        assert_eq!(turns[0]["minutes"].as_u64(), Some(28), "{tool}: {}", turns[0]);
+        assert!(got["structuredContent"]["steps"].as_array().unwrap().iter().all(|s| s["status"] == "needs-action"), "{tool}: its steps open again: {got}");
+        let of: Vec<_> = sioul_core::timelog::sessions().into_iter().filter(|x| steps.contains(&x.task)).collect();
+        assert_eq!(of.iter().map(|x| (x.minutes, x.did.as_str())).collect::<Vec<_>>(), [(18, if tool == "complete_task" { "two loads" } else { "" })], "{tool}");
+        sioul_core::timelog::remove_in(&time, &of.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+        for gone in steps.iter().chain([&chore]) {
+            assert_eq!(call(&mut server, "delete_task", json!({ "task": gone }))["isError"], false);
+        }
+    }
+}
+
+/// The minutes said of a task done are its whole time, noted by hand or timed, on the day it was
+/// done; time on an invoice is never changed, and minutes below it are refused, in words.
+#[test]
+fn minutes_said_are_the_whole_time_and_never_what_is_billed() {
+    let _home = home_lock();
+    let mut server = server();
+    let zone = sioul_core::zone::current();
+    let past = sioul_core::zone::now().date().checked_sub(9.days()).unwrap();
+    let noon = past.at(12, 0, 0, 0).to_zoned(zone).unwrap().timestamp().as_second();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz billed before", "estimate": 20 }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let time = sioul_core::timelog::folder();
+    let stretch = |start: i64, minutes: u32, invoice: &str| sioul_core::timelog::Session { task: uid.clone(), start, minutes, invoice: invoice.into(), kind: Some(sioul_core::timelog::Kind::Typed), ..Default::default() };
+    sioul_core::timelog::record_in(&time, &stretch(noon - 7200, 30, "zz-2026-1")).unwrap();
+    sioul_core::timelog::record_in(&time, &stretch(noon - 3600, 15, "")).unwrap();
+    let of = || sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid).collect::<Vec<_>>();
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": uid, "done_on": past.to_string() }))["isError"], false);
+    let said = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 40 }));
+    assert_eq!(said["isError"], false, "{said}");
+    let now = of();
+    assert_eq!(now.iter().map(|x| x.minutes).sum::<u32>(), 40, "the day it was done, not today: {now:?}");
+    let billed = now.iter().find(|x| !x.invoice.is_empty()).cloned().unwrap();
+    assert_eq!((billed.start, billed.minutes), (noon - 7200, 30));
+    let refused = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 20 }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(refused.to_string().contains("30"), "the minutes billed are said: {refused}");
+    assert_eq!(of(), now, "nothing written");
+    sioul_core::timelog::remove_in(&time, &now.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// A turn read by an agent never names a step kept from it among those counted at their estimate.
+#[test]
+fn a_turn_names_no_step_kept_from_agents() {
+    let turn = sioul_core::turns::Ended { task: "wash".into(), estimated: Some(15), estimated_steps: [("load".to_string(), 5), ("kept".to_string(), 10)].into(), ..Default::default() };
+    let shown = super::fields::turn_shown(&turn, &|uri| uri != "sioul:task/kept");
+    assert_eq!((shown.estimated, shown.estimated_steps.into_iter().collect::<Vec<_>>()), (Some(15), vec![("load".to_string(), 5)]));
+}
+
 /// Tasks-availability T7 (§7.4): `put_off` takes an hour of today and `after`; the moment is
 /// read in `get_task`'s `fields.put_back` and in `list_tasks` now's `put_back`; an hour passed,
 /// or an `after` that is no address, is refused before anything is written; "now" takes it off.
