@@ -222,3 +222,14 @@ fn many_bookmarks_removed_list_the_folder_once() {
     assert_eq!(ASKED.take(), [TAKEN_OUT, "marks"]);
     assert!(list(&door).unwrap().bookmarks.is_empty());
 }
+
+/// A large removal (an import undone): each bookmark is noted as taken out on purpose,
+/// whatever room their files and captures ask for.
+#[test]
+fn a_large_removal_notes_every_bookmark() {
+    let door = Memory::default();
+    let paths: Vec<String> = (0..4_100).flat_map(|n| [format!("captures/m{n}/"), format!("files/m{n}/"), format!("marks/m{n}.toml")]).collect();
+    say_taken_out(&door, &paths);
+    let text = door.read_text(&format!("{FOLDER}/{TAKEN_OUT}")).unwrap().unwrap().0;
+    assert_eq!(taken_out(&text).iter().filter(|path| path.starts_with("marks/")).count(), 4_100);
+}

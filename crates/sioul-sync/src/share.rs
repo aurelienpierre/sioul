@@ -11177,8 +11177,12 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         by_file.entry(file_of(key).to_string()).or_default().push((key.clone(), value.clone()));
     }
     let mut order: Vec<&String> = by_file.keys().collect();
-    // A bookmark before its file and its captures: they go once it is gone (`bookmark_back`).
-    order.sort_by_key(|file| (!(file.starts_with(FILES) && by_file[*file].first().is_some_and(|(_, value)| value.is_none())), bookmark_of(file).is_none()));
+    // A bookmark taken out before its file and its captures, which go once it is gone
+    // (`bookmark_back`); one that comes, after them.
+    order.sort_by_key(|file| {
+        let taken_out = file.starts_with(FILES) && by_file[*file].first().is_some_and(|(_, value)| value.is_none());
+        (!taken_out, taken_out && bookmark_of(file).is_none())
+    });
     let mut written_keys: BTreeSet<String> = BTreeSet::new();
     // Those left as they are here, changed since the look (`AtTheLook`).
     let mut left_keys: BTreeSet<String> = BTreeSet::new();
