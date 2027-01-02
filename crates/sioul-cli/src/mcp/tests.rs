@@ -1647,7 +1647,7 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     }
     // What says that an account is a work account, whose mail its own switch opens: key by key, or taken out.
     let before = std::fs::read(sioul_core::config::default_path()).ok();
-    for (key, value) in [("account.work.microsoft_kind", json!("personal")), ("account.work.microsoft_kind", Value::Null), ("account.work.auth", json!("password")), ("account.work.kind", json!("dav")), ("account.work.maildir", json!("/tmp/elsewhere")), ("account.work", json!({ "microsoft_kind": "personal" }))] {
+    for (key, value) in [("account.work.microsoft_kind", json!("personal")), ("account.work.microsoft_kind", Value::Null), ("account.work.auth", json!("password")), ("account.work.kind", json!("dav")), ("account.work.maildir", json!("/tmp/elsewhere")), ("account.work.id", json!("old")), ("account.home.id", json!("work")), ("account.work", json!({ "id": "old" })), ("account.work", json!({ "microsoft_kind": "personal" }))] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
         assert!(refused["isError"] == true && text(&refused).contains("whose mail the person opens to agents") && text(&refused).contains("Nothing was changed"), "{key}: {refused}");
     }

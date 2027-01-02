@@ -1054,10 +1054,10 @@ pub const SCANS_FOLDER: &str = "letters.inbox";
 pub const SCANS_FOLDER_KEPT: &str = "Where scans arrive is the person's own to choose (the Letters page's ⚙): every PDF and picture there is read as a letter, whose text agents get. Agents read it, never change it.";
 
 /// What says which mail an account holds and whether it is a work account
-/// (`config::Account::is_microsoft_work`, `maildir_path`): written by the
-/// account's sign-in and by the person. An agent that changed one would open
+/// (`config::Account::is_microsoft_work`, `maildir_path`, the `id` its folder
+/// is named after): written by the account's sign-in and by the person. An agent that changed one would open
 /// to itself the mail the work accounts' switch keeps.
-pub const ACCOUNT_IDENTITY: [&str; 4] = ["kind", "maildir", "auth", "microsoft_kind"];
+pub const ACCOUNT_IDENTITY: [&str; 5] = ["id", "kind", "maildir", "auth", "microsoft_kind"];
 
 /// Why an agent never sets one of `ACCOUNT_IDENTITY`.
 pub const ACCOUNT_IDENTITY_KEPT: &str = "What an account is, how it signs in and where its mail lies are written by its sign-in in Settings ▸ Accounts: they say whether it is a work account, whose mail the person opens to agents or not. Agents read them, never change them.";

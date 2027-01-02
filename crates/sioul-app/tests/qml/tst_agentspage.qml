@@ -419,6 +419,32 @@ Item {
             popup.font.pixelSize = size
         }
 
+        // A list taller than its room, scrolled: a press that slips by a point is made where it was.
+        function test_a_press_in_a_scrolled_list_moves_nothing() {
+            const over = root.Window.window.Overlay.overlay
+            const popup = walk(narrow, i => i.openWord !== undefined, [])[0].popupItem
+            const size = popup.font.pixelSize
+            popup.font.pixelSize = 40
+            mock.saved = []
+            press(narrow, "project")
+            const list = popup.contentItem
+            tryVerify(() => list.contentHeight > list.height + 60, 3000, "taller than its room")
+            compare(list.contentY, 0)
+            wait(50)
+            list.contentY = Math.min(list.contentHeight - list.height, 200)
+            const inside = i => { const y = i.mapToItem(list, 0, 0).y; return y >= 0 && y + i.height <= list.height }
+            const row = walk(over, i => i.visible && i.checked === false && i.Accessible.name !== "" && inside(i), [])[0]
+            verify(row)
+            const was = list.contentY
+            mousePress(row, row.width / 2, row.height / 2)
+            mouseMove(row, row.width / 2, row.height / 2 + 1)
+            compare(list.contentY, was)
+            mouseRelease(row, row.width / 2, row.height / 2 + 1)
+            compare(mock.saved.length, 1)
+            closePopup()
+            popup.font.pixelSize = size
+        }
+
         // Its word made again elsewhere by another change: the pop-up is by it still.
         function test_a_word_moved_by_another_change() {
             press(wide, "mcp.ring")

@@ -56,7 +56,7 @@ Popup {
         let moves = 0
         for (let on = item; on; on = on.parent)
             moves += on.x + on.y
-        return isNaN(moves) ? Qt.point(0, 0) : item.mapToItem(popup.overlay, 0, 0)
+        return !item || isNaN(moves) ? Qt.point(0, 0) : item.mapToItem(popup.overlay, 0, 0)
     }
     // The window's safe area (its system bars, a notch), as SioulMenu.qml keeps to it.
     readonly property var safe: popup.overlay ? popup.overlay.SafeArea.margins : null
@@ -86,6 +86,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     // What held the focus in it lets it go as it closes: kept, a field would raise a phone's
     // keyboard the next time it opens (docs/qt-quick.md, "The focus and a phone's keyboard").
+    onAboutToShow: flick.contentY = 0
     onOpened: flick.settle()
     onClosed: {
         if (popup.background) {
@@ -131,6 +132,9 @@ Popup {
                 return
             const top = flick.held.mapToItem(column, 0, 0).y
             const bottom = top + flick.held.height
+            // In view already: nothing moves under the finger that presses it.
+            if (top >= flick.contentY && bottom <= flick.contentY + flick.height)
+                return
             if (bottom <= flick.height)
                 flick.contentY = 0
             else if (bottom > flick.contentY + flick.height)
