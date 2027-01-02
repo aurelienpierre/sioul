@@ -21,7 +21,7 @@
 
 use super::door::Door;
 use super::record::{self, Client};
-use super::template::{FieldDef, FieldType, KindDef, Settings};
+use super::template::{FieldDef, FieldType, FolderDef, KindDef, Settings};
 use super::ties::{Index, TieHow};
 use super::{Error, file};
 use jiff::civil::Date;
@@ -197,6 +197,30 @@ pub fn stays(client: &Client, index: &Index) -> Stays {
     out
 }
 
+/// The day the keeping time set for these records of one client ends, while it is to come.
+fn kept_until(door: &dyn Door, all: &[&Client], settings: &Settings, index: &Index, today: Date) -> Result<Option<Date>, Error> {
+    let years = settings.protect.kept_years;
+    if years == 0 {
+        return Ok(None);
+    }
+    Ok(last_said(door, all, index, today)?.and_then(|last| years_after(last, years)).filter(|end| *end > today))
+}
+
+/// The day to say before client `id` is erased: the end of the keeping time
+/// set, while it is to come, for a file that holds health (or that cannot be
+/// told free of it), as long as the question of the health profession has no
+/// answer. A yes refuses the erase (`erase`), a no asks for nothing.
+pub fn said_kept_until(door: &dyn Door, id: &str, settings: &Settings, index: &Index, today: Date) -> Result<Option<Date>, Error> {
+    if !settings.protect.health_profession.is_empty() {
+        return Ok(None);
+    }
+    let client = record::read(door, id)?.ok_or(Error::NotFound)?;
+    let joined = record::joined_into(door, id)?;
+    let all: Vec<&Client> = std::iter::once(&client).chain(joined.iter()).collect();
+    let end = kept_until(door, &all, settings, index, today)?;
+    Ok(end.filter(|_| file::holds_health(door, id, settings).unwrap_or(true)))
+}
+
 /// Client `id` erased through the store's purge: everything ever written
 /// under its folder, parts removed earlier included, with their earlier
 /// versions; the records of clients joined into it; its profile in
@@ -208,10 +232,8 @@ pub fn erase(door: &dyn Door, id: &str, settings: &Settings, index: &Index, toda
     // Those joined into it through another too: each has a record of its own.
     let joined = record::joined_into(door, id)?;
     let all: Vec<&Client> = std::iter::once(&client).chain(joined.iter()).collect();
-    let p = &settings.protect;
-    if p.health_profession() && p.kept_years > 0
-        && let Some(end) = last_said(door, &all, index, today)?.and_then(|l| years_after(l, p.kept_years))
-        && end > today
+    if settings.protect.health_profession()
+        && let Some(end) = kept_until(door, &all, settings, index, today)?
     {
         return Err(Error::KeptUntil(end));
     }
@@ -352,17 +374,18 @@ pub struct Export {
 }
 
 /// A field's value as an export says it: a choice, a supply and an attachment
-/// by their names, everything else as it is kept.
-fn json(def: Option<&FieldDef>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
-    let choice = |id: &str| def.and_then(|d| d.choice.get(id)).map_or_else(|| id.to_string(), |c| c.name.clone());
+/// by their names, words as the page says them (`words`, `Row::in_words`),
+/// everything else as it is kept.
+fn json(def: Option<&FieldDef>, words: Option<String>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
+    let choice = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
-        (Some(FieldType::Choice), toml::Value::String(id)) => choice(id).into(),
-        (Some(FieldType::Choices), toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         (Some(FieldType::Supply), toml::Value::Table(t)) => {
             let id = t.get("id").and_then(toml::Value::as_str).unwrap_or_default();
             serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
         }
         (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
+        _ if words.is_some() => words.into(),
+        (_, toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
     }
 }
@@ -456,7 +479,11 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
             .items
             .iter()
             .map(|r| {
-                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), json(def.and_then(|k| k.field.get(f)), v, supply, &files))).collect();
+                let said = |f: &String, v: &toml::Value| {
+                    let field = def.and_then(|k| k.field.get(f));
+                    json(field, field.and_then(|d| r.in_words(d, f)), v, supply, &files)
+                };
+                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), said(f, v))).collect();
                 let mut one = serde_json::json!({ "id": r.id, "when": r.when, "fields": fields });
                 if !r.supplies.is_empty() {
                     one["supplies"] = r.supplies.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect();
@@ -513,6 +540,15 @@ pub fn same_as(door: &dyn Door, a: &str, b: &str) -> Result<Client, Error> {
     record::read(door, keep)?.ok_or(Error::NotFound)
 }
 
+/// A folder of a client's own once another is joined into it: theirs where it
+/// has none; its own marked health where theirs is, or may be by the folder it
+/// is in. None where its own stays as it is.
+fn own_folder(mine: Option<&FolderDef>, theirs: &FolderDef) -> Option<FolderDef> {
+    let Some(mine) = mine else { return Some(theirs.clone()) };
+    let health = theirs.health || !theirs.parent.is_empty() && theirs.parent != mine.parent;
+    (health && !mine.health).then(|| FolderDef { health, ..mine.clone() })
+}
+
 /// What the record `from` says that `into` does not, written on `into`.
 fn merge(door: &dyn Door, into: &Client, from: &Client) -> Result<(), Error> {
     let fill = |mine: &str, theirs: &str| (mine.trim().is_empty() && !theirs.trim().is_empty()).then(|| theirs.to_string());
@@ -528,7 +564,7 @@ fn merge(door: &dyn Door, into: &Client, from: &Client) -> Result<(), Error> {
         mark: fill(&into.mark, &from.mark),
         kept_from_agents: (from.kept_from_agents && !into.kept_from_agents).then_some(true),
         agreed,
-        own_folders: from.own_folders.iter().filter(|(id, _)| !into.own_folders.contains_key(*id)).map(|(id, f)| (id.clone(), Some(f.clone()))).collect(),
+        own_folders: from.own_folders.iter().filter_map(|(id, theirs)| own_folder(into.own_folders.get(id), theirs).map(|f| (id.clone(), Some(f)))).collect(),
         billing_whole: (into.billing == record::Billing::default() && from.billing != record::Billing::default()).then(|| from.billing.clone()),
         ..record::Change::default()
     };
@@ -958,7 +994,7 @@ mod tests {
     use crate::clients::door::Memory;
     use crate::clients::record::Billing;
     use crate::clients::ties::{self, Said, Sources};
-    use crate::clients::template::{ChoiceDef, FolderDef};
+    use crate::clients::template::ChoiceDef;
 
     fn settings() -> Settings {
         let mut s = Settings { kinds_version: 1, folders_version: 1, ..Settings::default() };
@@ -1013,6 +1049,12 @@ mod tests {
         let one = &rows["rows"][0];
         assert_eq!((&one["fields"]["Note"], &one["fields"]["Note (2)"], &one["fields"]["Touch"]), (&"After".into(), &"Before".into(), &"Very dry".into()));
         assert_eq!(one["supplies"], serde_json::json!([{ "name": "The cream", "quantity": 2.0 }]));
+        // The field became words before the two were kept apart: what it held is still said by the choice's name.
+        let touch = s.kind.get_mut("treatment").unwrap().field.get_mut("touch").unwrap();
+        (touch.kind, touch.retyped) = (FieldType::Line, s.kinds_version + 1);
+        let out = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
+        let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+        assert_eq!(rows["rows"][0]["fields"]["Touch"], "Very dry (dry)");
     }
 
     /// Erase goes through the purge and says what stays; refused within the
@@ -1090,6 +1132,40 @@ mod tests {
         let _ = std::fs::remove_dir_all(&records);
     }
 
+    /// The question of the health profession not answered: the day a file that holds health should
+    /// be kept until is said before the erase, which then goes through; nothing to say of another
+    /// file, once the day has come, without a keeping time, nor once it is answered.
+    #[test]
+    fn not_answered_the_day_is_said_before_an_erase() {
+        let door = Memory::new();
+        let mut s = settings();
+        s.protect.kept_years = 20;
+        let today: Date = "2027-01-10".parse().unwrap();
+        s.kind.get_mut("treatment").unwrap().field.insert("what".into(), FieldDef { name: "What".into(), ..FieldDef::default() });
+        let made = |fields: &[(&str, &str)]| {
+            let c = record::make(&door, "Marie", &[], Billing::default()).unwrap();
+            let fields = fields.iter().map(|(f, v)| (f.to_string(), toml::Value::from(*v))).collect();
+            file::add_row(&door, &c.id, "treatment", "2026-11-03", fields, &s).unwrap();
+            c.id
+        };
+        let said = |id: &str, s: &Settings, day: Date| said_kept_until(&door, id, s, &Index::build(&door, &record::list(&door).unwrap().items, &Sources::default()), day).unwrap();
+        let (marie, robin) = (made(&[("skin", "Dry")]), made(&[("what", "Hedge")]));
+        let end: Date = "2046-11-03".parse().unwrap();
+        assert_eq!((said(&marie, &s, today), said(&robin, &s, today)), (Some(end), None));
+        assert_eq!(said(&marie, &s, end), None, "over");
+        for (answer, years) in [("yes", 20), ("no", 20), ("", 0)] {
+            let mut other = s.clone();
+            (other.protect.health_profession, other.protect.kept_years) = (answer.into(), years);
+            assert_eq!(said(&marie, &other, today), None, "{answer} {years}");
+        }
+        // A part that does not open cannot be told free of health.
+        let note = file::write_note(&door, &robin, &file::Note { text: "x".into(), ..Default::default() }, &s).unwrap();
+        door.damage(&file::note_path(&robin, &note.id));
+        assert!(said(&robin, &s, today).is_some());
+        let index = Index::build(&door, &record::list(&door).unwrap().items, &Sources::default());
+        assert!(erase(&door, &marie, &s, &index, today, None).is_ok(), "the person goes on");
+    }
+
     /// Same as…: one client of two, every part moved and every key merged,
     /// the smaller id kept whichever way it was said, the other redirecting.
     #[test]
@@ -1130,6 +1206,31 @@ mod tests {
         let t = ties::ties_of(&here, &kept.id).unwrap().items;
         assert_eq!(t[0].at, crate::clients::address::row_uri(&kept.id, "treatment", &row.id));
         assert!(ties::ties_of(&here, other).unwrap().items.is_empty());
+    }
+
+    /// Both clients have a folder of one name, one of the two marked: what is in it stays health,
+    /// whichever is kept. And a part of the other that did not open, left where it was, counts.
+    #[test]
+    fn a_join_keeps_the_mark_of_a_folder_both_have() {
+        let s = settings();
+        for marked in [0, 1] {
+            let door = Memory::new();
+            let two = ["Marie", "Robin"].map(|name| record::make(&door, name, &[], Billing::default()).unwrap().id);
+            for (n, id) in two.iter().enumerate() {
+                let folder = FolderDef { name: "X-rays".into(), health: n == marked, ..FolderDef::default() };
+                record::change(&door, id, &record::Change { own_folders: vec![("x-rays".into(), Some(folder))], ..Default::default() }).unwrap();
+            }
+            file::write_note(&door, &two[marked], &file::Note { folder: "x-rays".into(), text: "x".into(), ..Default::default() }, &s).unwrap();
+            let kept = same_as(&door, &two[0], &two[1]).unwrap();
+            assert!(kept.own_folders["x-rays"].health && file::holds_health(&door, &kept.id, &s).unwrap(), "{marked}");
+        }
+        let door = Memory::new();
+        let two = ["Marie", "Robin"].map(|name| record::make(&door, name, &[], Billing::default()).unwrap().id);
+        let (keep, other) = (two.iter().min().unwrap(), two.iter().max().unwrap());
+        let note = file::write_note(&door, other, &file::Note { text: "x".into(), ..Default::default() }, &s).unwrap();
+        door.damage(&file::note_path(other, &note.id));
+        assert_eq!(&same_as(&door, keep, other).unwrap().id, keep);
+        assert!(file::notes(&door, keep).unwrap().items.is_empty() && file::holds_health(&door, keep, &s).unwrap(), "it stayed in the other's folder");
     }
 
     /// What another device wrote on a client joined meanwhile comes to the one kept, through

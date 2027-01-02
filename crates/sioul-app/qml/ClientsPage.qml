@@ -55,6 +55,10 @@ Item {
     // On a phone, the client open takes the page; Back closes it (main.qml).
     readonly property bool canGoBack: page.openId !== ""
     readonly property string barManual: page.openId !== "" ? "client-files#a-clients-file" : ""
+    // Something of a client's file is in sight: their page, a record's or a note's form, what a
+    // search found, the answer of Count and the records behind it. The phone's Recents keep
+    // Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
+    readonly property bool fileShown: rowDialog.visible || noteDialog.visible || (page.visible && (page.openId !== "" || (page.searching && page.found !== null) || (page.tab === "count" && countView.answer !== null)))
     function back() {
         page.openId = ""
         page.file = null

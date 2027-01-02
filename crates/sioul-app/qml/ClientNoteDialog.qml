@@ -30,9 +30,34 @@ SafeDialog {
     // The file's folders: those of its page, which may come after the note (opened from the search).
     readonly property var folders: (dialog.page.file && dialog.page.file.id === dialog.asked.client && dialog.page.file.folders || dialog.asked.folders || []).filter(f => f.id !== "")
     readonly property var folderIds: [""].concat(dialog.folders.map(f => f.id))
+    // Its own health mark, as the form holds it; its folder's, in words, which it can't take off ("" none).
+    property bool health: false
+    readonly property string healthBy: dialog.byFolder(dialog.folder)
+    // The mark was ticked by leaving the folder that says it, not by hand: back in it, it goes.
+    property bool carried: false
+
+    function byFolder(id) {
+        return (dialog.folders.find(f => f.id === id) || {}).health_by || ""
+    }
+    // Marked as far as this device knows, and not only in doubt.
+    function marks(id) {
+        return dialog.byFolder(id) !== "" && dialog.folders.find(f => f.id === id).health_unknown !== true
+    }
+    // Out of the folder that made it health, the note keeps the mark as its own, ticked in sight;
+    // out of one this device does not know, nothing is ticked for it.
+    function choose(folder) {
+        const was = dialog.marks(dialog.folder)
+        dialog.folder = folder
+        dialog.chosen = true
+        if (was && !dialog.marks(folder) && !dialog.health && dialog.marks(dialog.note.folder || ""))
+            dialog.health = dialog.carried = true
+        else if (dialog.marks(folder) && dialog.carried)
+            dialog.health = dialog.carried = false
+    }
 
     readonly property Asked noteAsk: Asked {
         sioul: dialog.sioul
+        fresh: true
         onArrived: text => {
             if (!dialog.visible || dialog.note !== null)
                 return
@@ -49,6 +74,8 @@ SafeDialog {
         titleField.text = note.title
         textField.show(note.text)
         dialog.folder = note.folder || ""
+        dialog.health = note.health === true
+        dialog.carried = false
         dialog.chosen = note.id === ""
         dialog.place()
         Qt.callLater(() => (note.title === "" ? titleField : textField).forceActiveFocus())
@@ -71,8 +98,6 @@ SafeDialog {
         }
         dialog.noteAsk.kind = "client-note"
         dialog.noteAsk.args = JSON.stringify({ client: asked.client, id: asked.id })
-        dialog.noteAsk.text = ""
-        dialog.noteAsk.textKey = ""
         dialog.noteAsk.again(true)
     }
     function save() {
@@ -83,6 +108,9 @@ SafeDialog {
         const asked = { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), generation: dialog.note.generation }
         if (dialog.chosen)
             asked.folder = dialog.folder
+        // Said too when the folder no longer says it: unticked there, it is not health.
+        if (dialog.health !== (dialog.note.health === true) || dialog.healthBy === "" && dialog.byFolder(dialog.note.folder || "") !== "")
+            asked.health = dialog.health
         dialog.page.act("note", asked, answer => {
             dialog.saving = false
             if (answer.problem !== "")
@@ -134,9 +162,18 @@ SafeDialog {
                 model: [dialog.sioul.text("clients-no-folder")].concat(dialog.folders.map(f => dialog.theme.plain(f.name)))
                 Accessible.name: dialog.sioul.text("clients-folder")
                 onModelChanged: dialog.place()
-                onActivated: index => {
-                    dialog.folder = dialog.folderIds[index] || ""
-                    dialog.chosen = true
+                onActivated: index => dialog.choose(dialog.folderIds[index] || "")
+            }
+            HealthMark {
+                objectName: "clientNoteHealth"
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                on: dialog.health
+                by: dialog.healthBy
+                onMarked: on => {
+                    dialog.health = on
+                    dialog.carried = false
                 }
             }
             MarkdownField {

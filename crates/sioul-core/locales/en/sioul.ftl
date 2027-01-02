@@ -14850,7 +14850,7 @@ clients-folder-no-longer = No longer in your template
 clients-folder-not-yet = Not in this device's template yet
 clients-value-as-written = as written before
 clients-fields-newer = Fields of a newer template
-clients-row-read-only = Written with a newer template: update Sioul on this device to change it.
+clients-row-read-only = It holds something this device does not know, such as a field or a choice: it can only be read here. If another device has a newer Sioul, update this one.
 clients-from-extension = { $count ->
         [one] One client from { $extension }.
        *[other] { $count } clients from { $extension }.
@@ -14859,17 +14859,35 @@ clients-set-theirs = These people are your clients
 clients-set-not-mine = They are not my clients
 clients-not-a-client = Not a client
 clients-lock-screen = Sioul: about a client
+clients-health = Health
+clients-health-by-folder = Health, by its folder
+clients-health-by-kind = Health, as every “{ $kind }”
+clients-health-by-field = Health, by “{ $field }”
+clients-health-unknown = Health, while this device does not have your whole template
+clients-health-unmark-says = What counted as health by this alone no longer will, in every client's file.
+clients-health-mark = Mark as health
+clients-health-unmark = Take off the health mark
+clients-said-health = Marked as health.
+clients-said-health-off = Health mark taken off.
+clients-health-profession = Is yours a health profession?
+clients-agreed-note = Note the day they agreed
+clients-proposed = Protections you can turn on
 clients-propose-keep-tied = Keep from AI agents what is tied to a client: their cards, appointments, messages, tasks and invoices are left out of what agents get.
-clients-propose-stay-here = Clients' files stay on this device: they no longer travel to your other devices, so an invoice for one of these clients can be made only here.
+clients-propose-stay-here = Clients' files stay on this device: they no longer travel to your other devices, which keep what they already hold, as it was. Make these clients' invoices here: another device may not know what changed since.
+clients-share-again = For what changed here meanwhile, what your other devices hold takes its place. Your version stays beside it, and you choose on the client's page. What you removed here comes back if they still hold it.
 clients-propose-keeping = Keeping times and archiving by itself: Sioul archives a client by itself once the time you set has passed since the last contact, and never erases anything by itself.
 clients-erase-says = On this device the file goes at once, with its earlier versions. Your other devices that hold your clients take it out, with theirs, when they next exchange; one whose part Clients' files is off keeps it until you turn the part on there, then takes it out. Its sealed copies stay in your sharing folder for up to two weeks, unreadable without your key; what your provider keeps in its own trash or backups, and any backup of yours, Sioul cannot reach.
+clients-erase-kept-said = By the keeping time you set, this file should be kept until { $day }. You can still erase it.
 clients-erase-kept-until = This file is kept until { $day } by the keeping times you set.
 clients-error-damaged = A part of this client's file does not open: what could be read is shown.
-clients-error-changed = It was changed elsewhere meanwhile: here it is as it is now.
+clients-error-changed = It was changed elsewhere meanwhile, so nothing was written.
+clients-row-changed = It was changed elsewhere meanwhile, so nothing was written. What you typed is still here: Save writes it.
+clients-field-now = In the record now: { $value }
 clients-error-not-found = It is no longer there.
 clients-error-empty = Nothing was filled in, so nothing was kept.
 clients-error-not-here = This client's file is not on this device.
 clients-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.
+clients-error-op = A condition no longer fits what its field holds: choose it again.
 clients-error-other = It could not be done: { $why }
 
 # The Clients page (ClientsPage.qml, clientsview.rs; docs/clients.md, "The view").
@@ -14973,11 +14991,22 @@ clients-hour = Hour
 clients-history = History
 clients-templates = Folders and records…
 clients-start-from = Start from a trade
-clients-fields = Its fields
+clients-fields = Its settings and fields
 clients-field-new = A new field
 clients-field-type = What the field holds
+clients-field-settings = Settings
+clients-field-unit = Unit
+clients-field-shown = In the record’s line, on the client’s page
+clients-field-retype-says = What is already written and does not fit stays “as written before”.
+clients-field-retype = Change the type
+clients-field-unit-says = What is already written will read in the new unit.
+clients-field-unit-change = Change the unit
+clients-field-none-shown = While none is chosen, the first three filled in show.
 clients-choice-new = A new choice
 clients-kind-appointments = Offered on an appointment, as its session
+clients-kind-default = The one “Write the session” opens
+clients-move-up = Move up
+clients-move-down = Move down
 clients-template-back = Bring back
 clients-type-line = A line
 clients-type-text = A text
@@ -15032,6 +15061,7 @@ clients-said-archived = Client archived.
 clients-said-unarchived = Client out of the archive.
 clients-said-tied = Appointment tied to the client.
 clients-said-template = Folders and records changed.
+clients-said-part-health = Marked Health, since your clients' files already hold something there. You can take the mark off here: { $part }
 clients-move-to = Move to: { $folder }
 clients-move-out = Take out of its folder
 clients-said-file-moved = Attachment moved.
@@ -15059,8 +15089,9 @@ set-clients-kept-years = { $count ->
     [one] A year after the last contact
    *[other] { $count } years after the last contact
 }
-set-clients-health = Yours is a health profession bound by secrecy
-set-clients-health-help = On, Sioul refuses to erase a client's file before that time is over.
+set-clients-health = Is yours a health profession bound by secrecy where you work?
+set-clients-health-help = Yes: Sioul refuses to erase a client's file before its keeping time is over. Not answered: it tells you, and lets you. No: a client's page offers to note the day they agreed.
+set-clients-health-none = Not answered
 clients-kept-over = { $n ->
     [one] An archived client is past the { $years } years you keep a file. Erasing it is up to you.
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.

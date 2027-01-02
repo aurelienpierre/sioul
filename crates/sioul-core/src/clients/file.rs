@@ -21,11 +21,11 @@
 //! has no file (`has_file`).
 
 use super::door::{Door, Expect, folder_of, name_of};
-use super::template::{FieldDef, FieldType, KindDef, Settings};
+use super::template::{FieldDef, FieldType, FolderDef, KindDef, Settings};
 use super::{Error, Read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::{DocumentMut, Item};
 
 fn client_folder(id: &str) -> Result<String, Error> {
@@ -360,6 +360,10 @@ pub struct Row {
     pub health: bool,
     /// Its fields' values by field id, as written.
     pub fields: BTreeMap<String, toml::Value>,
+    /// The words typed in a field that would read otherwise in a row of an
+    /// older version (`kept_words`), by field id: they read as typed while
+    /// the field still holds them, whatever `schema` says.
+    pub typed: BTreeMap<String, String>,
     pub supplies: Vec<SupplyUse>,
     pub generation: u64,
 }
@@ -377,6 +381,8 @@ struct RowFile {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     supplies: Vec<SupplyUse>,
     fields: BTreeMap<String, toml::Value>,
+    #[serde(deserialize_with = "super::template::lenient_map", skip_serializing_if = "BTreeMap::is_empty")]
+    typed: BTreeMap<String, String>,
 }
 
 /// A time written as a text or as a TOML date-time.
@@ -423,50 +429,187 @@ pub enum Value {
     Unknown(toml::Value),
 }
 
+/// The figure words say, when they say one only: digits, a sign, one mark
+/// before the decimals. None for what reads two ways ("1,500"), for a row of
+/// figures that is no quantity (a telephone's, "007") and for more digits
+/// than a number holds.
+fn figure(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let bare = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let (whole, part) = bare.split_once([',', '.']).unwrap_or((bare, "0"));
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let thousands = part.len() == 3 && whole.len() <= 3 && whole != "0";
+    if !digits(whole) || !digits(part) || thousands || whole.len() + part.len() > 15 || (whole.len() > 1 && whole.starts_with('0')) {
+        return None;
+    }
+    text.replace(',', ".").parse().ok()
+}
+
+/// A number of units as an amount, when its cents say it whole.
+fn cents(units: f64) -> Option<crate::money::Money> {
+    let read = crate::money::Money::from_units(units);
+    (read.cents() as f64 / 100.0 == units).then_some(read)
+}
+
+/// The whole minutes of a duration, in a field made a number or an amount
+/// since the row (of version `schema`) was written: a form writes a number as
+/// a decimal and an amount as a text, so that only a duration is a whole
+/// number there.
+fn minutes_left(def: &FieldDef, schema: u32, raw: &toml::Value) -> bool {
+    schema < def.retyped && raw.is_integer()
+}
+
 /// An amount as written: a number of units ("65.00", "65,5", 65).
-fn amount(raw: &toml::Value) -> Option<crate::money::Money> {
+fn amount(def: &FieldDef, schema: u32, raw: &toml::Value) -> Option<crate::money::Money> {
     match raw {
-        toml::Value::Integer(n) => Some(crate::money::Money(n.checked_mul(100)?)),
-        toml::Value::Float(f) if f.is_finite() => Some(crate::money::Money::from_units(*f)),
-        toml::Value::String(s) => s.trim().replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite()).map(crate::money::Money::from_units),
+        toml::Value::Integer(n) if !minutes_left(def, schema, raw) => Some(crate::money::Money(n.checked_mul(100)?)),
+        // A number of something else than euros, before the field became an amount, is none.
+        toml::Value::Float(f) if def.in_euros() => cents(*f),
+        toml::Value::String(s) if !names_another(def, s) => figure(s).and_then(cents),
         _ => None,
     }
 }
 
-fn as_text(raw: &toml::Value) -> String {
+/// Whether two words are the same, their case and accents aside.
+fn alike(a: &str, b: &str) -> bool {
+    crate::text::fold(a.trim()).into_iter().eq(crate::text::fold(b.trim()))
+}
+
+/// Whether `text` is the id of a choice of the field's that is named otherwise ("5", for "-5").
+fn names_another(def: &FieldDef, text: &str) -> bool {
+    def.choice.get(text).is_some_and(|c| !alike(&c.name, text))
+}
+
+/// The words of a text a row of version `schema` holds: a list's choice by
+/// its name; in a field of words, the text as it was typed. A field that was
+/// a list before words and lists were kept apart may hold a choice's id where
+/// a word typed would be: a row not written since says the choice, and the
+/// text as it is beside it where the two differ. Nothing is ever read for the
+/// other. An amount written before the field was one of words says its euros.
+fn kept_words(def: &FieldDef, schema: u32, text: &str) -> String {
+    if def.in_words() && schema >= def.retyped {
+        return text.to_string();
+    }
+    let Some(choice) = def.choice.get(text) else {
+        let euros = def.in_words() && !def.unit.trim().is_empty() && def.in_euros() && amount_kept(text);
+        return if euros { format!("{text} {}", def.unit.trim()) } else { text.to_string() };
+    };
+    match def.kind {
+        FieldType::Choice | FieldType::Choices => choice.name.clone(),
+        _ if alike(&choice.name, text) => choice.name.clone(),
+        _ => format!("{} ({text})", choice.name),
+    }
+}
+
+/// Whether a text is written as an amount is kept: "65.00", "-1234.50".
+fn amount_kept(text: &str) -> bool {
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    text.strip_prefix('-').unwrap_or(text).split_once('.').is_some_and(|(units, cents)| digits(units) && cents.len() == 2 && digits(cents))
+}
+
+/// Whether what is typed in a field of words would read otherwise in a row
+/// written before the field was one (`kept_words`).
+fn typed_reads_otherwise(def: &FieldDef, raw: &toml::Value) -> bool {
+    def.in_words() && raw.as_str().is_some_and(|text| kept_words(def, 0, text) != text)
+}
+
+/// The day a text says, alone or with its hour ("10:30", or what follows the
+/// "T" of a date and time); None with any other word beside it.
+fn day_alone(text: &str) -> Option<Date> {
+    let (day, rest) = text.trim().split_at_checked(10)?;
+    let hour = match rest.chars().next() {
+        None => true,
+        Some('T') => text.trim().parse::<jiff::civil::DateTime>().is_ok() || text.trim().parse::<jiff::Timestamp>().is_ok(),
+        // Figures and colons alone: "10:30-11:30" is no hour and its zone.
+        Some(' ') => rest[1..].contains(':') && rest[1..].bytes().all(|b| b.is_ascii_digit() || b == b':') && rest[1..].parse::<jiff::civil::Time>().is_ok(),
+        Some(_) => false,
+    };
+    hour.then(|| day.parse().ok())?
+}
+
+/// A number in words, with its field's unit.
+fn with_unit(def: &FieldDef, number: f64) -> String {
+    format!("{number} {}", def.unit).trim().to_string()
+}
+
+/// A value as a text, a choice of its field's list by its name.
+fn as_text(def: &FieldDef, schema: u32, raw: &toml::Value) -> String {
     match raw {
-        toml::Value::String(s) => s.clone(),
+        toml::Value::String(s) => kept_words(def, schema, s),
+        toml::Value::Float(f) => with_unit(def, *f),
+        toml::Value::Array(a) if !a.is_empty() && a.iter().all(toml::Value::is_str) => a.iter().filter_map(toml::Value::as_str).map(|s| def.choice_name(s)).collect::<Vec<_>>().join(", "),
         other => other.to_string(),
     }
 }
 
+/// The choices a value names, one or several, however many its field takes now.
+fn chosen(raw: &toml::Value) -> Vec<&str> {
+    raw.as_array().map_or_else(|| raw.as_str().into_iter().collect(), |a| a.iter().filter_map(toml::Value::as_str).collect())
+}
+
 /// Whether a choice's value names a choice this device's list lacks: an id
-/// (as Sioul makes them), never free text.
+/// (as Sioul makes them), never free text. Whenever its field's type changed:
+/// a list takes the place of another list alone, so that an id is a choice's.
 fn newer_choice(def: &FieldDef, value: &str) -> bool {
     super::address::valid_id(value) && !def.choice.contains_key(value)
 }
 
+/// Whether every value a field of type `from` was given still reads once it
+/// is of type `to`, among those it can become (`FieldDef::becomes`); else
+/// some may be left "as written before" (`Row::value`).
+pub fn still_reads(from: &FieldType, to: &FieldType) -> bool {
+    use FieldType::{Amount, Choice, Choices, Day, Line, Number, Text};
+    from == to || matches!((from, to), (Line, Text) | (Number | Amount | Day, Line | Text) | (Amount, Number) | (Choice, Choices))
+}
+
 impl Row {
+    /// The version field `field`'s words are read by: the row's, or the
+    /// latest where they are those typed since (`typed`).
+    fn read_by(&self, field: &str) -> u32 {
+        let noted = self.typed.get(field).is_some_and(|typed| self.fields.get(field).and_then(toml::Value::as_str) == Some(typed));
+        if noted { u32::MAX } else { self.schema }
+    }
+
+    /// What field `field` (`def`) holds, as the page says it, where it is
+    /// words: a text, or a number, a day… in a field of words. None for
+    /// anything else, which each reader says its own way.
+    pub fn in_words(&self, def: &FieldDef, field: &str) -> Option<String> {
+        let raw = self.fields.get(field)?;
+        (raw.is_str() || def.in_words() && !raw.is_array()).then(|| as_text(def, self.read_by(field), raw))
+    }
+
     /// Field `field`'s value, read through its kind's template.
     pub fn value(&self, kind: Option<&KindDef>, field: &str) -> Value {
         let Some(raw) = self.fields.get(field) else { return Value::Empty };
         let Some(def) = kind.and_then(|k| k.field.get(field)) else { return Value::Unknown(raw.clone()) };
-        let unfit = || Value::AsWrittenBefore(as_text(raw));
+        let unfit = || Value::AsWrittenBefore(as_text(def, self.read_by(field), raw));
+        // In a field of words: a text, or the number or the day written before it was one.
+        let words = || match raw {
+            toml::Value::String(s) => Some(kept_words(def, self.read_by(field), s)).filter(|words| !def.choice.contains_key(s) || alike(words, s)),
+            toml::Value::Float(f) => Some(with_unit(def, *f)),
+            toml::Value::Datetime(d) => Some(d.to_string()),
+            _ => None,
+        };
         match &def.kind {
-            FieldType::Line => raw.as_str().map_or_else(unfit, |s| Value::Line(s.to_string())),
-            FieldType::Text => raw.as_str().map_or_else(unfit, |s| Value::Text(s.to_string())),
+            FieldType::Line => words().map_or_else(unfit, Value::Line),
+            FieldType::Text => words().map_or_else(unfit, Value::Text),
             FieldType::Number => match raw {
-                toml::Value::Integer(n) => Value::Number { value: *n as f64, unit: def.unit.clone() },
+                toml::Value::Integer(n) if !minutes_left(def, self.schema, raw) => Value::Number { value: *n as f64, unit: def.unit.clone() },
                 toml::Value::Float(f) => Value::Number { value: *f, unit: def.unit.clone() },
-                toml::Value::String(s) => s.trim().replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite()).map_or_else(unfit, |value| Value::Number { value, unit: def.unit.clone() }),
+                toml::Value::String(s) if !names_another(def, s) => figure(s).map_or_else(unfit, |value| Value::Number { value, unit: def.unit.clone() }),
                 _ => unfit(),
             },
-            FieldType::Amount => amount(raw).map_or_else(unfit, Value::Amount),
-            FieldType::Day => raw.as_str().and_then(|s| s.trim().get(..10)?.parse().ok()).or_else(|| raw.as_datetime().and_then(|d| d.to_string().get(..10)?.parse().ok())).map_or_else(unfit, Value::Day),
+            FieldType::Amount => amount(def, self.schema, raw).map_or_else(unfit, Value::Amount),
+            FieldType::Day => raw.as_str().filter(|s| !names_another(def, s)).and_then(day_alone).or_else(|| raw.as_datetime().and_then(|d| d.to_string().get(..10)?.parse().ok())).map_or_else(unfit, Value::Day),
             FieldType::Duration => raw.as_integer().map_or_else(unfit, Value::Duration),
             // A text that names no choice of the list (a line before its type changed) reads as written before.
-            FieldType::Choice => raw.as_str().filter(|c| def.choice.contains_key(*c)).map_or_else(unfit, |s| Value::Choices(vec![s.to_string()])),
-            FieldType::Choices => raw.as_array().and_then(|a| a.iter().map(|v| v.as_str().filter(|c| def.choice.contains_key(*c)).map(str::to_string)).collect::<Option<Vec<_>>>()).map_or_else(unfit, Value::Choices),
+            // One choice reads as several, and a list of one as a choice: what a change between the two leaves.
+            FieldType::Choice => raw.as_str().or_else(|| raw.as_array().filter(|a| a.len() == 1)?[0].as_str()).filter(|c| def.choice.contains_key(*c)).map_or_else(unfit, |s| Value::Choices(vec![s.to_string()])),
+            FieldType::Choices => match raw {
+                toml::Value::Array(a) => a.iter().map(|v| v.as_str().filter(|c| def.choice.contains_key(*c)).map(str::to_string)).collect::<Option<Vec<_>>>(),
+                one => one.as_str().filter(|c| def.choice.contains_key(*c)).map(|c| vec![c.to_string()]),
+            }
+            .map_or_else(unfit, Value::Choices),
             FieldType::YesNo => raw.as_bool().map_or_else(unfit, Value::YesNo),
             FieldType::Supply => raw.clone().try_into::<SupplyUse>().map_or_else(|_| unfit(), Value::Supply),
             FieldType::Attachment => raw.as_str().filter(|s| super::address::valid_id(s)).map_or_else(unfit, |s| Value::Attachment(s.to_string())),
@@ -486,11 +629,9 @@ impl Row {
             None => true,
             Some(def) => match &def.kind {
                 FieldType::Unknown(_) => true,
-                // A choice's id the list lacks: a newer template's. Free text (a line
-                // before the field became a choice) reads "as written before" and the
-                // row stays editable (the second review, E).
-                FieldType::Choice => raw.as_str().is_some_and(|c| newer_choice(def, c)),
-                FieldType::Choices => raw.as_array().is_some_and(|a| a.iter().any(|c| c.as_str().is_some_and(|c| newer_choice(def, c)))),
+                // A choice's id the list lacks: a newer template's. Free text reads
+                // "as written before", and the row stays editable.
+                FieldType::Choice | FieldType::Choices => chosen(raw).into_iter().any(|c| newer_choice(def, c)),
                 _ => false,
             },
         })
@@ -502,7 +643,7 @@ impl Row {
     }
 
     fn of(file: RowFile, generation: u64) -> Row {
-        Row { id: file.id, kind: file.kind, schema: file.schema, when: file.when, health: file.health, fields: file.fields, supplies: file.supplies, generation }
+        Row { id: file.id, kind: file.kind, schema: file.schema, when: file.when, health: file.health, fields: file.fields, typed: file.typed, supplies: file.supplies, generation }
     }
 }
 
@@ -655,15 +796,21 @@ pub fn rows_everywhere(door: &dyn Door, kind: &str) -> Result<Read<Vec<(String, 
 /// A row with no field filled is not kept (`Error::Empty`). A kind the
 /// template does not hold, or holds archived, is refused.
 pub fn add_row(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeMap<String, toml::Value>, settings: &Settings) -> Result<Row, Error> {
+    add_row_marked(door, id, kind, when, fields, false, settings)
+}
+
+/// `add_row`, marked health by the person too (`health`), in the one write.
+pub fn add_row_marked(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeMap<String, toml::Value>, health: bool, settings: &Settings) -> Result<Row, Error> {
     let at = written_on(door, id)?;
     let id = at.as_str();
     let def = settings.kind.get(checked(kind)?).filter(|k| k.archived == 0).ok_or(Error::NotFound)?;
+    // What its kind or a field makes of it is read each time, never written as its own mark.
     let fields: BTreeMap<String, toml::Value> = fields.into_iter().filter(|(k, v)| def.field.contains_key(k) && !blank(v)).collect();
     if fields.is_empty() {
         return Err(Error::Empty);
     }
-    let health = def.health || fields.keys().any(|f| def.field.get(f).is_some_and(|d| d.health));
-    let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, supplies: Vec::new(), fields };
+    let typed = fields.iter().filter(|(id, raw)| typed_reads_otherwise(&def.field[*id], raw)).filter_map(|(id, raw)| Some((id.clone(), raw.as_str()?.to_string()))).collect();
+    let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, supplies: Vec::new(), fields, typed };
     let text = toml::to_string(&file).map_err(|_| Error::Refused("row"))?;
     let generation = door.write(&row_path(id, kind, &file.id), text.as_bytes(), Expect::Absent)?;
     list_row(door, id, &file.id, Some(&RowHead { id: String::new(), kind: file.kind.clone(), when: file.when.clone() }))?;
@@ -688,6 +835,20 @@ pub struct RowChange {
     pub when: Option<String>,
     pub health: Option<bool>,
     pub supplies: Option<Vec<SupplyUse>>,
+    /// The generation the form read: a row changed since is `Error::Changed`,
+    /// nothing written. None: over whatever is there.
+    pub read: Option<u64>,
+}
+
+/// The bytes at `path` while they are still of `generation`, for a change that
+/// goes over the version read alone; None when none is asked.
+fn as_read(door: &dyn Door, path: &str, generation: Option<u64>) -> Result<Option<Vec<u8>>, Error> {
+    let Some(generation) = generation else { return Ok(None) };
+    match door.read(path)? {
+        Some(now) if now.generation == generation => Ok(Some(now.bytes)),
+        Some(_) => Err(Error::Changed),
+        None => Err(Error::NotFound),
+    }
 }
 
 /// A row changed field by field: every key it does not change stays as
@@ -698,9 +859,13 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
     let path = row_path(id, checked(kind)?, checked(row_id)?);
     let mut found = false;
     let mut refused = false;
+    let read = as_read(door, &path, change.read)?;
     door.update(&path, &mut |now| {
         let Some(now) = now else { return Ok(None) };
         found = true;
+        if read.as_ref().is_some_and(|read| read != now) {
+            return Err(Error::Changed);
+        }
         let text = std::str::from_utf8(now).map_err(|_| Error::Damaged(path.clone()))?;
         let row = parse_row(&path, kind, row_id, text, 0)?;
         if row.read_only(settings) {
@@ -747,8 +912,35 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
             }
             doc["supplies"] = toml_edit::value(array);
         }
-        // Written now with this device's template.
-        doc["schema"] = toml_edit::value(i64::from(settings.kinds_version.max(row.schema)));
+        // What is typed now reads as typed, whatever another field keeps the version at.
+        for (field, value) in &change.fields {
+            let def = settings.kind.get(kind).and_then(|k| k.field.get(field));
+            let typed = value.as_ref().filter(|raw| def.is_some_and(|def| typed_reads_otherwise(def, raw))).and_then(toml::Value::as_str);
+            match typed {
+                Some(text) => {
+                    if let Some(table) = doc.entry("typed").or_insert_with(toml_edit::table).as_table_like_mut() {
+                        table.insert(field, toml_edit::value(text));
+                    }
+                }
+                None => {
+                    doc.get_mut("typed").and_then(Item::as_table_like_mut).map(|table| table.remove(field));
+                }
+            }
+        }
+        // Written now with this device's template, but for a value left as it was whose
+        // reading hangs on the version it was written with (`kept_words`, `minutes_left`).
+        let hangs = |(id, raw): (&String, &toml::Value)| {
+            let left = !change.fields.iter().any(|(changed, _)| changed == id);
+            let def = settings.kind.get(kind).and_then(|k| k.field.get(id)).filter(|def| left && row.schema < def.retyped);
+            def.is_some_and(|def| match def.kind {
+                FieldType::Line | FieldType::Text => row.read_by(id) < def.retyped && typed_reads_otherwise(def, raw),
+                FieldType::Number | FieldType::Amount => minutes_left(def, row.schema, raw),
+                _ => false,
+            })
+        };
+        if !row.fields.iter().any(hangs) {
+            doc["schema"] = toml_edit::value(i64::from(settings.kinds_version.max(row.schema)));
+        }
         Ok(Some(doc.to_string().into_bytes()))
     })?;
     if refused {
@@ -803,6 +995,9 @@ pub struct Attachment {
     /// address, for a mail's attachment): its bytes keep no earlier versions.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// The generation its description was read at; 0 on one just written.
+    #[serde(skip)]
+    pub generation: u64,
 }
 
 fn files_folder(id: &str) -> String {
@@ -824,8 +1019,8 @@ pub fn attachments(door: &dyn Door, id: &str) -> Result<Read<Vec<Attachment>>, E
     for path in &all {
         let Some(file) = name_of(path).strip_suffix(".meta.toml") else { continue };
         match door.read_text(path) {
-            Ok(Some((text, _))) => match toml::from_str::<Attachment>(&text) {
-                Ok(a) => out.items.push(Attachment { id: file.to_string(), has_text: texts.contains(file), ..a }),
+            Ok(Some((text, generation))) => match toml::from_str::<Attachment>(&text) {
+                Ok(a) => out.items.push(Attachment { id: file.to_string(), has_text: texts.contains(file), generation, ..a }),
                 Err(_) => out.damaged += 1,
             },
             Ok(None) => {}
@@ -873,10 +1068,12 @@ fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, m
         row: row.to_string(),
         media: media.to_string(),
         size: bytes.len() as u64,
-        health: settings.folder.get(folder).is_some_and(|f| f.health),
+        // Its own mark alone: its folder's is read each time.
+        health: false,
         made: jiff::Timestamp::now().to_string(),
         has_text: false,
         source: source.replace(['\n', '\r'], " ").trim().to_string(),
+        generation: 0,
     };
     door.write(&meta, toml::to_string(&attachment).map_err(|_| Error::Refused("attachment"))?.as_bytes(), Expect::Absent)?;
     file_used(door, id, settings)?;
@@ -906,11 +1103,20 @@ pub fn pdf_text(door: &dyn Door, id: &str, file: &str) -> Result<Option<String>,
 
 /// An attachment's description changed (its name, folder, row or health mark).
 pub fn change_attachment(door: &dyn Door, id: &str, file: &str, change: &dyn Fn(&mut Attachment)) -> Result<Attachment, Error> {
+    change_attachment_read(door, id, file, None, change)
+}
+
+/// `change_attachment` over the description read at `generation` alone.
+fn change_attachment_read(door: &dyn Door, id: &str, file: &str, generation: Option<u64>, change: &dyn Fn(&mut Attachment)) -> Result<Attachment, Error> {
     client_folder(id)?;
     let (_, meta, _) = attachment_paths(id, checked(file)?);
     let mut out = None;
+    let read = as_read(door, &meta, generation)?;
     door.update(&meta, &mut |now| {
         let Some(now) = now else { return Ok(None) };
+        if read.as_ref().is_some_and(|read| read != now) {
+            return Err(Error::Changed);
+        }
         let text = std::str::from_utf8(now).map_err(|_| Error::Damaged(meta.clone()))?;
         let mut a: Attachment = toml::from_str(text).map_err(|_| Error::Damaged(meta.clone()))?;
         change(&mut a);
@@ -922,13 +1128,13 @@ pub fn change_attachment(door: &dyn Door, id: &str, file: &str, change: &dyn Fn(
     out.ok_or(Error::NotFound)
 }
 
-/// An attachment put in folder `to` ("" the file's root); a folder marked as
-/// health marks what enters it, as one attached there would be.
+/// An attachment put in folder `to` ("" the file's root); health by the folder
+/// it leaves and not by the one it enters, it takes the mark as its own.
 pub fn move_attachment(door: &dyn Door, id: &str, file: &str, to: &str, settings: &Settings) -> Result<Attachment, Error> {
-    let health = settings.folder.get(to).is_some_and(|f| f.health);
+    let own = own_folders(door, id)?;
     change_attachment(door, id, file, &|a| {
+        a.health |= leaves_health(settings, &own, &a.folder, to);
         a.folder = to.to_string();
-        a.health |= health;
     })
 }
 
@@ -982,8 +1188,10 @@ fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {
 /// ("" the file's root). How many moved.
 pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<usize, Error> {
     let mut moved = 0;
+    let health = move_keeps_health(door, id, from, to, settings)?;
     for head in notes(door, id)?.items.into_iter().filter(|n| n.folder == from) {
         if let Some(mut n) = note(door, id, &head.id)? {
+            n.health |= health;
             n.folder = to.to_string();
             write_note(door, id, &n, settings)?;
             moved += 1;
@@ -996,35 +1204,171 @@ pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, set
     Ok(moved)
 }
 
-/// A health mark set on a note, a row or an attachment of a file.
-pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bool, settings: &Settings) -> Result<(), Error> {
+// ---------------------------------------------------------------- health marks
+
+/// A client's own folders, beside the template's.
+fn own_folders(door: &dyn Door, id: &str) -> Result<BTreeMap<String, FolderDef>, Error> {
+    Ok(super::record::read(door, id)?.map(|c| c.own_folders).unwrap_or_default())
+}
+
+/// What makes what is in a folder health.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderHealth {
+    /// The folder, or the one it is in, is marked.
+    Marked,
+    /// One of the two is not in this device's template, or does not read there: its mark cannot be told.
+    Unknown,
+}
+
+/// What makes what is in `folder` health, in the template or among the
+/// client's own folders (`own`); None at the file's root.
+pub fn folder_health_by(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> Option<FolderHealth> {
+    if folder.is_empty() {
+        return None;
+    }
+    let of = |id: &str| [settings.folder.get(id), own.get(id)].into_iter().flatten().collect::<Vec<_>>();
+    let mine = of(folder);
+    let above: Vec<_> = mine.iter().filter(|f| !f.parent.is_empty()).map(|f| of(&f.parent)).collect();
+    if mine.iter().chain(above.iter().flatten()).any(|f| f.health) {
+        Some(FolderHealth::Marked)
+    } else {
+        (mine.is_empty() || above.iter().any(Vec::is_empty)).then_some(FolderHealth::Unknown)
+    }
+}
+
+/// Whether what is in `folder` is health by it (`folder_health_by`).
+pub fn folder_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> bool {
+    folder_health_by(settings, own, folder).is_some()
+}
+
+/// Whether a thing moved leaves a folder known to be marked for one that is
+/// not. Out of one this device does not know, its doubt is never written down:
+/// the mark would travel to devices that have none.
+fn leaves_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, from: &str, to: &str) -> bool {
+    let marked = |folder: &str| folder_health_by(settings, own, folder) == Some(FolderHealth::Marked);
+    marked(from) && !marked(to)
+}
+
+/// The template's folders that the clients' files name, by id: those their
+/// notes and attachments are in, and those a folder of a client's own is in.
+/// A client's own folders are left out, and what does not open is passed over.
+pub fn folders_in_use(door: &dyn Door) -> Result<BTreeSet<String>, Error> {
+    let mut used = BTreeSet::new();
+    for id in super::record::ids(door)? {
+        let own = match own_folders(door, &id) {
+            Err(Error::Damaged(_)) => BTreeMap::new(),
+            own => own?,
+        };
+        let held = notes(door, &id)?.items.into_iter().map(|n| n.folder).chain(attachments(door, &id)?.items.into_iter().map(|a| a.folder));
+        used.extend(held.chain(own.values().map(|f| f.parent.clone())).filter(|f| !f.is_empty() && !own.contains_key(f)));
+    }
+    Ok(used)
+}
+
+/// What the clients' files name of the template: the folders
+/// (`folders_in_use`), the kinds of their records and the fields those fill.
+/// What does not open is passed over, its kind alone known by its folder.
+pub fn in_use(door: &dyn Door) -> Result<super::template::InUse, Error> {
+    let mut used = super::template::InUse { folders: folders_in_use(door)?, ..Default::default() };
+    for id in super::record::ids(door)? {
+        let db = format!("{}/db", client_folder(&id)?);
+        for folder in door.folders(&db)? {
+            let kind = name_of(&folder);
+            if folder_of(&folder) != db || !super::address::valid_id(kind) || door.list(&folder)?.is_empty() {
+                continue;
+            }
+            let fields = used.records.entry(kind.to_string()).or_default();
+            for row in rows_of_kind(door, &id, kind)?.items {
+                fields.extend(row.fields.into_iter().filter(|(_, v)| !blank(v)).map(|(field, _)| field));
+            }
+        }
+    }
+    Ok(used)
+}
+
+/// Whether a thing of client `id` moved from folder `from` to `to` takes a
+/// health mark of its own: what made it health stays behind.
+pub fn move_keeps_health(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<bool, Error> {
+    Ok(leaves_health(settings, &own_folders(door, id)?, from, to))
+}
+
+/// What makes a row health beside its own mark.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RowHealth<'a> {
+    Kind,
+    /// A marked field it holds a value of, by its definition.
+    Field(&'a FieldDef),
+    /// Its kind, or a field it fills, is not in this device's template or does
+    /// not read there: what is marked cannot be told. Never because of a
+    /// version number, which may go back (`Row::read_only`).
+    Unknown,
+}
+
+/// What of its kind makes a row health: the kind marked, one of the fields
+/// filled (one removed from the template since too), or a template this
+/// device does not have whole.
+pub fn row_health_by<'a>(settings: &'a Settings, row: &Row) -> Option<RowHealth<'a>> {
+    let Some(kind) = settings.kind.get(&row.kind) else { return Some(RowHealth::Unknown) };
+    if kind.health {
+        return Some(RowHealth::Kind);
+    }
+    let filled = || row.fields.iter().filter(|(_, v)| !blank(v)).map(|(id, _)| kind.field.get(id));
+    filled().flatten().find(|f| f.health).map(RowHealth::Field).or_else(|| filled().any(|f| f.is_none()).then_some(RowHealth::Unknown))
+}
+
+/// A health mark set on, or taken off, a note, a row or an attachment. Taken
+/// off, it goes over the version read alone (`read`, its generation): one
+/// changed since is `Error::Changed`, nothing written. Set on, it goes over
+/// whatever is there: in doubt, it is health.
+pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bool, read: u64, settings: &Settings) -> Result<(), Error> {
     use super::address::Address as A;
     match address {
         A::Note { client, note } => {
             let mut n = self::note(door, client, note)?.ok_or(Error::NotFound)?;
+            if !health && n.generation != read {
+                return Err(Error::Changed);
+            }
             n.health = health;
             write_note(door, client, &n, settings).map(|_| ())
         }
-        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), ..Default::default() }, settings).map(|_| ()),
-        A::File { client, file } => change_attachment(door, client, file, &|a| a.health = health).map(|_| ()),
+        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), read: (!health).then_some(read), ..Default::default() }, settings).map(|_| ()),
+        A::File { client, file } => change_attachment_read(door, client, file, (!health).then_some(read), &|a| a.health = health).map(|_| ()),
         _ => Err(Error::Refused("a health mark goes on a note, a row or an attachment")),
     }
 }
 
 /// Whether anything of a file holds a health mark: a note, a row, an
 /// attachment, or a part of the template its contents use (a kind, a field
-/// filled, a folder holding something).
+/// filled, a folder holding something, or the one that folder is in); the
+/// other version of one of them, kept by the sharing until the person
+/// settles it, too; and what a client joined into this one still holds
+/// under its own folder (a part that did not open then).
 ///
-/// **Fails closed**: a note, an attachment or a row that does not open
-/// cannot be told free of a health mark, so it counts as one (what a health
-/// mark protects is then protected: an invoice named by its number alone).
+/// **Fails closed**: a note, an attachment or a row that does not open, and
+/// a folder, a kind or a field this device's template does not have or does
+/// not read, cannot be told free of a health mark, so each counts as one (what
+/// a health mark protects is then protected: an invoice named by its number alone).
 pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bool, Error> {
+    if folder_holds_health(door, id, settings)? {
+        return Ok(true);
+    }
+    for c in super::record::joined_into(door, id)? {
+        if folder_holds_health(door, &c.id, settings)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `holds_health` of what lies under client `id`'s own folder.
+fn folder_holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bool, Error> {
+    let own = own_folders(door, id)?;
     let notes = notes(door, id)?;
-    if notes.damaged > 0 || notes.items.iter().any(|n| n.health || settings.folder.get(&n.folder).is_some_and(|f| f.health)) {
+    if notes.damaged > 0 || notes.items.iter().any(|n| n.health || folder_health(settings, &own, &n.folder)) {
         return Ok(true);
     }
     let attachments = attachments(door, id)?;
-    if attachments.damaged > 0 || attachments.items.iter().any(|a| a.health || settings.folder.get(&a.folder).is_some_and(|f| f.health)) {
+    if attachments.damaged > 0 || attachments.items.iter().any(|a| a.health || folder_health(settings, &own, &a.folder)) {
         return Ok(true);
     }
     let rows = rows(door, id)?;
@@ -1032,15 +1376,14 @@ pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bo
         return Ok(true);
     }
     for head in rows.items {
-        let kind = settings.kind.get(&head.kind);
-        if kind.is_some_and(|k| k.health) {
+        if settings.kind.get(&head.kind).is_none_or(|k| k.health) {
             return Ok(true);
         }
         match row(door, id, &head.kind, &head.id) {
-            Ok(Some(r)) if r.health || r.fields.keys().any(|f| kind.and_then(|k| k.field.get(f)).is_some_and(|d| d.health)) => return Ok(true),
+            Ok(Some(r)) if r.health || row_health_by(settings, &r).is_some() => return Ok(true),
             Ok(_) => {}
             Err(_) => return Ok(true),
         }
     }
-    Ok(false)
+    super::copies::hold_health(door, id, settings, &own)
 }
