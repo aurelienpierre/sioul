@@ -686,7 +686,7 @@ pub(crate) fn view(shared: &Shared) -> String {
     // The three dates the reminders took back are Settings ▸ Reminders' rows (`call::drawn`).
     for preset in declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id)) {
         let on = sioul_core::wiring::call::preset_on(&config, preset.id);
-        if !on && replaced.contains(preset.id) {
+        if !on && replaced.contains(preset.id) || preset.id == declare::SESSION_TO_WRITE && !sessions_offered(&config) {
             continue;
         }
         let rule = engine::preset_with_params(&config, &preset);
@@ -966,6 +966,13 @@ pub(crate) fn catalogue() -> String {
     if !places_offered() {
         without_places(&mut value);
     }
+    if !sessions_offered(&load_config()) && !rules().is_ok_and(|r| r.rules.iter().any(|r| r.when.event == sioul_core::wiring::objects::SESSION)) {
+        for t in value["types"].as_array_mut().into_iter().flatten() {
+            if let Some(events) = t["events"].as_array_mut() {
+                events.retain(|e| e["id"] != sioul_core::wiring::objects::SESSION);
+            }
+        }
+    }
     if !has_voicemails() {
         let why = tr().text("rules-voicemail-none", None);
         for t in value["types"].as_array_mut().into_iter().flatten().filter(|t| t["id"] == "call") {
@@ -976,6 +983,11 @@ pub(crate) fn catalogue() -> String {
         }
     }
     json(&value)
+}
+
+/// Whether the page speaks of a session to write: the person has a kind of record appointments make.
+fn sessions_offered(config: &Config) -> bool {
+    sioul_core::clients::view::session_kind(&config.clients).is_some()
 }
 
 /// Whether the page speaks of places: one of the person's has a sign, or a rule already reads one.
@@ -1133,9 +1145,10 @@ fn kept_preview(rule: &Rule) -> Result<(Vec<sioul_core::wiring::items::Item>, Ve
         .find(|kind| *kind == rule.when.kind)
         .ok_or_else(|| "This rule type has no current phase-3 preview.".to_string())?;
     let config = load_config();
-    let items = sioul_core::wiring::items::read(&BTreeSet::from([kind]));
+    let mut items = sioul_core::wiring::items::read(&BTreeSet::from([kind]));
     let memory = sioul_core::wiring::items::Memory::load(&sioul_core::wiring::items::Memory::path());
     let engine = engine_here(&config);
+    engine.mark_sessions([rule], &mut items);
     let would = engine.preview_items(rule, &items, &memory, tr());
     Ok((items, would))
 }
@@ -2110,7 +2123,9 @@ pub(crate) fn starts(qt: &QtThread, shared: &Arc<Shared>) {
         let list = rules().unwrap_or_default();
         let projects = project_store(&config);
         let running = |id: &str| sioul_core::wiring::call::preset_on(&config, id);
-        let presets = preset_starts(&declare::presets(), &list, &running, &names(&config, projects.as_ref(), &list, Some(&*shared)));
+        let mut offered = declare::presets();
+        offered.retain(|p| p.id != declare::SESSION_TO_WRITE || sessions_offered(&config));
+        let presets = preset_starts(&offered, &list, &running, &names(&config, projects.as_ref(), &list, Some(&*shared)));
         let json = json(&serde_json::json!({ "messages": messages, "presets": presets }));
         let _ = qt.queue(move |mut sioul| sioul.as_mut().rules_starts_found(QString::from(&json)));
     });

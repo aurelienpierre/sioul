@@ -24,6 +24,9 @@ SafeDialog {
     property var note: null
     property string problem: ""
     property bool saving: false
+    // Which opening of the form this is: an answer that comes once it was left for another is the
+    // page's to say (ClientsPage.qml), and changes nothing here.
+    property int turn: 0
     // Its folder, and whether it was chosen here: one that was not is never written.
     property string folder: ""
     property bool chosen: false
@@ -85,6 +88,7 @@ SafeDialog {
         folderBox.currentIndex = dialog.folderIds.indexOf(dialog.folder)
     }
     function begin(asked) {
+        dialog.turn += 1
         dialog.asked = asked
         dialog.note = null
         dialog.problem = ""
@@ -105,6 +109,7 @@ SafeDialog {
             return
         dialog.saving = true
         dialog.problem = ""
+        const turn = dialog.turn
         const asked = { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), generation: dialog.note.generation }
         if (dialog.chosen)
             asked.folder = dialog.folder
@@ -112,6 +117,8 @@ SafeDialog {
         if (dialog.health !== (dialog.note.health === true) || dialog.healthBy === "" && dialog.byFolder(dialog.note.folder || "") !== "")
             asked.health = dialog.health
         dialog.page.act("note", asked, answer => {
+            if (turn !== dialog.turn)
+                return
             dialog.saving = false
             if (answer.problem !== "")
                 dialog.problem = answer.problem
@@ -175,6 +182,12 @@ SafeDialog {
                     dialog.health = on
                     dialog.carried = false
                 }
+            }
+            MarkdownBar {
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                field: textField
             }
             MarkdownField {
                 id: textField

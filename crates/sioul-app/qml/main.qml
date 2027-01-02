@@ -1542,10 +1542,15 @@ SioulWindow {
 
     // A client, or a part of their file, by its address.
     function openClientPart(address) {
-        const rest = address.replace(/^sioul:client\//, "")
-        window.showClient(thingOpener.decoded(rest.split("/")[0]))
-        if (rest.indexOf("/") >= 0 && typeof window.clientsPage.openPart === "function")
-            window.clientsPage.openPart(address)
+        // `clients::address`: "<id>/db/<kind>/<row>", "<id>/note/<note>"; another part, their page.
+        const [client, part, kind, row] = address.replace(/^sioul:client\//, "").split("/").map(thingOpener.decoded)
+        if (part === "db" && row)
+            window.showClientRecord(client, kind + "/" + row)
+        else {
+            window.showClient(client)
+            if (part === "note" && kind)
+                window.clientsPage.openNote(client, kind, "")
+        }
     }
 
     // A message, from anywhere but Mail's own list and the Porch's own rows (the
@@ -1642,6 +1647,13 @@ SioulWindow {
         cardHost.leave()
         window.page = 20
         window.clientsPage.open(id)
+    }
+
+    // A record of a client's file (`<kind>/<row>`), over their page.
+    function showClientRecord(id, row) {
+        window.showClient(id)
+        const at = row.split("/")
+        window.clientsPage.openRow(id, at[0], at[1], null)
     }
 
     // Money ▸ Invoices, an issued invoice in its pane.

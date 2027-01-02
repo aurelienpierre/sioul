@@ -648,6 +648,14 @@ CardFrame {
         onArrived: text => card.took(text)
     }
 
+    // The clients' records written on this time of it (`clientsview::records_on`).
+    readonly property Asked recordsAsk: Asked {
+        sioul: card.sioul
+        kind: "event-records"
+        onArrived: text => card.records = JSON.parse(text || "[]")
+    }
+    property var records: []
+
     function read() {
         // Being made: nothing to read yet (its answer is `newAsk`'s).
         if (card.making)
@@ -685,6 +693,15 @@ CardFrame {
         card.turn = card.there && whole.turn ? whole.turn : null
         pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
+        if (card.there && !card.isTask && card.source !== null) {
+            const args = JSON.stringify({ uri: card.source.uri, start: card.event.start })
+            if (card.recordsAsk.args !== args)
+                card.records = []
+            card.recordsAsk.args = args
+            card.recordsAsk.again()
+        } else {
+            card.records = []
+        }
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
         card.refused = card.there && whole.refused ? whole.refused : null
         card.gathering = card.there && !card.isTask && whole.gathering ? whole.gathering : null
@@ -2310,6 +2327,23 @@ CardFrame {
                     }
                 }
             }
+        }
+    }
+    // The record a client has of it, which opens over their page.
+    Repeater {
+        model: card.records
+
+        delegate: Button {
+            id: record
+
+            required property var modelData
+
+            objectName: "eventCardRecord"
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
+            flat: true
+            text: card.theme.plain(record.modelData.words)
+            onClicked: card.window.showClientRecord(record.modelData.client, record.modelData.row)
         }
     }
     // What it is tied to: its first three, then "and 2 others", which opens the chain of ties,

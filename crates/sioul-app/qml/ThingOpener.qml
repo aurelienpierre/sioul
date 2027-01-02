@@ -263,7 +263,7 @@ QtObject {
             opener.window.openPage("budget", id !== "" ? id.replace(/\/\d+$/, "") : it.key)
         },
         "project": it => opener.window.openProject(it.key || opener.idIn(it.uri)),
-        // A client, or a part of their file (ClientsPage.qml, `openPart` where it has it).
+        // A client, or a record or a note of their file (main.qml, `openClientPart`).
         "client": it => opener.window.openClientPart(it.uri !== "" ? it.uri : it.key),
         "site": it => opener.window.openSite(it.key || opener.idIn(it.uri)),
         // A bookmark: its page in Sioul's view; a file's, its card.

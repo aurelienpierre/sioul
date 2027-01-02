@@ -22,7 +22,7 @@
 use super::door::Door;
 use super::record::{self, Client};
 use super::template::{FieldDef, FieldType, FolderDef, KindDef, Settings};
-use super::ties::{Index, TieHow};
+use super::ties::{Index, KeptIn, Tie, TieHow};
 use super::{Error, file};
 use jiff::civil::Date;
 use std::collections::{BTreeMap, BTreeSet};
@@ -176,14 +176,20 @@ pub struct Erased {
     pub stays: Stays,
 }
 
+/// Whether a tie is an invoice billing the client or one of its rows: what the invoice says itself,
+/// or an external one, whose client is a tie file. One only linked with it is someone else's.
+pub fn bills(tie: &Tie) -> bool {
+    matches!(tie.kept, KeptIn::Invoice | KeptIn::InvoiceLine) || (tie.how == TieHow::Invoice && tie.other.starts_with(crate::invoice::external::ADDRESS))
+}
+
 /// What stays if client `id` is erased.
 pub fn stays(client: &Client, index: &Index) -> Stays {
     let mut out = Stays { cards: client.cards.clone(), ..Stays::default() };
     for tie in index.of_client(&client.id) {
         match tie.how {
-            TieHow::Invoice if tie.other.starts_with("sioul:invoice/") => out.invoices.push(tie.title.clone()),
-            TieHow::Invoice => out.drafts.push(tie.other.clone()),
-            TieHow::Project => out.projects.push(tie.other.clone()),
+            _ if bills(tie) && tie.other.starts_with("sioul:invoice/") => out.invoices.push(tie.title.clone()),
+            _ if bills(tie) => out.drafts.push(tie.other.clone()),
+            TieHow::Project if tie.kept == KeptIn::Project => out.projects.push(tie.other.clone()),
             TieHow::Appointment => out.events.push(tie.other.clone()),
             _ => {}
         }
@@ -1055,6 +1061,27 @@ mod tests {
         let out = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
         let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
         assert_eq!(rows["rows"][0]["fields"]["Touch"], "Very dry (dry)");
+    }
+
+    /// An invoice or a project only linked with a client is someone else's: it neither bills them nor
+    /// is said to stay. Their own, and an external one tied to them, are.
+    #[test]
+    fn what_is_only_linked_is_not_the_client_s() {
+        let door = Memory::new();
+        let (a, b) = (record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap(), record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap());
+        for other in ["sioul:invoice/2026-7", "sioul:project/site"] {
+            ties::tie(&door, &Address::Client { id: a.id.clone() }, other, &Said::default()).unwrap();
+        }
+        let invoices = vec![crate::invoice::Invoice { number: "2026-7".into(), client_ref: b.uri(), ..Default::default() }];
+        let projects = vec![crate::projects::Project { id: "site".into(), client: Some(b.uri()), ..Default::default() }];
+        let said = |c: &Client| {
+            let index = ties::Index::build(&door, &record::list(&door).unwrap().items, &Sources { invoices: &invoices, projects: &projects, ..Sources::default() });
+            (index.of_client(&c.id).iter().any(bills), stays(c, &index))
+        };
+        assert_eq!(said(&a), (false, Stays::default()));
+        assert_eq!(said(&b), (true, Stays { invoices: vec!["2026-7".into()], projects: vec!["sioul:project/site".into()], ..Stays::default() }));
+        ties::tie(&door, &Address::Client { id: a.id.clone() }, &crate::invoice::external::address("service", "1"), &Said::default()).unwrap();
+        assert!(said(&a).0);
     }
 
     /// Erase goes through the purge and says what stays; refused within the

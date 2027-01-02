@@ -193,10 +193,23 @@ fn said_with_stuck(s: &Session, said: String, stuck: usize) -> String {
     format!("{said} {}", s.tr.text("note-tasks-not-followed", Some(&args)))
 }
 
-/// Sioul's own ties to the notes moved, followed to their new paths.
-fn ties_follow(moved: &[(String, String)]) {
+/// The clients' own ties to things whose address changed (`moved`), followed to the new one: how
+/// many did, and what to say when they could not, never whose.
+pub(super) fn clients_follow(s: &Session, moved: &[(String, String)]) -> (usize, String) {
+    match sioul_core::clients::linked::follow_here(moved) {
+        Ok(followed) => (followed, String::new()),
+        Err(e) => {
+            eprintln!("sioul: clients: the ties to a note moved keep its old name: {e}");
+            (0, format!(" {}", s.tr.text("note-clients-not-followed", None)))
+        }
+    }
+}
+
+/// Sioul's own ties to the notes moved, and the clients' (`clients_follow`), followed to their new
+/// paths; what to say of those that could not.
+fn ties_follow(s: &Session, moved: &[(String, String)]) -> String {
     if moved.is_empty() {
-        return;
+        return String::new();
     }
     let pairs: Vec<(String, String)> = moved.iter().map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
     let _ = LocalLinks::change(&LocalLinks::default_path(), |ties| {
@@ -211,6 +224,7 @@ fn ties_follow(moved: &[(String, String)]) {
         }
         changed
     });
+    clients_follow(s, &pairs).1
 }
 
 fn change_folder(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -278,16 +292,16 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
         "rename" => {
             let (new_path, moved) = notes::with_lock(|| notes::rename_folder(&vault, folder, name))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
-            ties_follow(&moved);
+            let left = ties_follow(s, &moved);
             let stuck = tasks_follow(loaded, &moved);
-            Ok(said_with_stuck(s, s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]), stuck))
+            Ok(said_with_stuck(s, s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]), stuck) + &left)
         }
         "move" => {
             let (new_path, moved) = notes::with_lock(|| notes::move_folder(&vault, folder, into))?;
             plain_moved(&state, &root.join(folder), &root.join(&new_path));
-            ties_follow(&moved);
+            let left = ties_follow(s, &moved);
             let stuck = tasks_follow(loaded, &moved);
-            Ok(said_with_stuck(s, s.say("tree-folder-moved", &[("name", leaf(folder))]), stuck))
+            Ok(said_with_stuck(s, s.say("tree-folder-moved", &[("name", leaf(folder))]), stuck) + &left)
         }
         _ => {
             // An empty folder goes; one that holds something goes to the notes' trash file by file, as in the window.
@@ -387,9 +401,9 @@ fn move_note(s: &Session, args: &Args) -> Result<Answer, String> {
     if new_path != path {
         plain_moved(&sioul_core::config::state_dir(), &root.join(&path), &root.join(&new_path));
     }
-    ties_follow(&[(path.clone(), new_path.clone())]);
+    let left = ties_follow(s, &[(path.clone(), new_path.clone())]);
     let stuck = tasks_follow(&loaded, &[(path.clone(), new_path.clone())]);
-    let said = said_with_stuck(s, s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]), stuck);
+    let said = said_with_stuck(s, s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]), stuck) + &left;
     say_in_window(said.clone(), Vec::new());
     Ok(Answer { text: format!("{said} <{}>", notes::uri_of(&new_path)), data: json!({ "uri": notes::uri_of(&new_path), "path": new_path, "changed": changed }) })
 }

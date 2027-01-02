@@ -90,6 +90,9 @@ pub struct Consent {
     /// What is a person's kept from agents, by address (`keep_persons`): a
     /// closed person's papers and address, others' health papers.
     persons: BTreeSet<String>,
+    /// The addresses whose mail is kept from agents, from them or to them,
+    /// lowercase (`keep_addresses`).
+    kept_addresses: BTreeSet<String>,
     /// The calls of the person's phones (`sioul:call/…`): open to agents
     /// only with their switch (Settings ▸ AI agents, “Calls”,
     /// `agents::Protection::Calls`; unsaid, the texts' row, as decided 27
@@ -130,10 +133,17 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
     config.every_account().filter(|a| a.is_microsoft_work()).map(|a| (a.id.clone(), a.maildir_path())).collect()
 }
 
+/// A message as the things kept are written: its `mid:` from a Message-ID
+/// however written; an address of another kind (`sioul:…`) as it is.
+fn mail_key(id: &str) -> std::borrow::Cow<'_, str> {
+    let id = id.trim();
+    if id.starts_with("sioul:") { id.into() } else { links::mail_uri(id).into() }
+}
+
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, whereabouts: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, whereabouts: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), kept_addresses: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// Keeps the things of each optional feature that is off from agents
@@ -190,6 +200,53 @@ impl Consent {
     /// among what it left out, never which.
     pub fn keep_persons(&mut self, kept: impl IntoIterator<Item = String>) {
         self.persons.extend(kept);
+    }
+
+    /// Keeps the mail from or to these addresses from agents, whatever its
+    /// projects and its account (a client's, `clients::protect`): the
+    /// messages of the index by their own address, the drafts going to one,
+    /// what a link of Sioul's own ties to an invoice kept (a mail sent with
+    /// it, whoever it went to), and what a rule or a route made of any of
+    /// them. A message the index does not hold is known by its card
+    /// (`allows_mail`). Called after `keep_persons`. Each tool counts them
+    /// among what it left out, never which.
+    pub fn keep_addresses(&mut self, addresses: impl IntoIterator<Item = String>, loaded: &Loaded) {
+        self.kept_addresses.extend(addresses);
+        if self.persons.is_empty() && self.kept_addresses.is_empty() {
+            return;
+        }
+        let of_them = |m: &crate::mailindex::MailRef| self.keeps_address(&m.address) || m.parties.iter().any(|a| self.keeps_address(a));
+        let mut kept: Vec<String> = Vec::new();
+        if !self.kept_addresses.is_empty() {
+            kept.extend(loaded.mail.iter().filter(|(_, m)| of_them(m)).map(|(id, _)| links::mail_uri(id)));
+            kept.extend(loaded.mail.without_id().filter(|(_, m)| of_them(m)).map(|(uri, _)| uri));
+            let goes = |d: &crate::compose::Draft| d.to.iter().chain(&d.cc).chain(&d.bcc).filter_map(|to| crate::compose::address_of(to)).any(|to| self.keeps_address(&to));
+            kept.extend(loaded.drafts.iter().filter(|d| goes(d)).map(|d| links::draft_uri(&d.id)));
+        }
+        let invoice = |uri: &str| links::kind_of(uri) == Kind::Invoice && self.persons.contains(uri.trim());
+        for edge in &loaded.local.links {
+            for (end, other) in [(&edge.from, &edge.to), (&edge.to, &edge.from)] {
+                if invoice(end) && matches!(links::kind_of(other), Kind::Mail | Kind::Draft) {
+                    kept.push(mail_key(other).into_owned());
+                }
+            }
+        }
+        kept.extend(loaded.drafts.iter().filter(|d| d.links.iter().any(|l| invoice(l))).map(|d| links::draft_uri(&d.id)));
+        self.persons.extend(kept);
+        let made: Vec<String> = self.made.iter().filter(|(_, mail)| self.persons.contains(mail_key(mail).as_ref())).map(|(made, _)| made.clone()).collect();
+        self.persons.extend(made);
+    }
+
+    /// Whether mail from or to this address is kept from agents (`keep_addresses`).
+    pub fn keeps_address(&self, address: &str) -> bool {
+        !self.kept_addresses.is_empty() && self.kept_addresses.contains(address.trim().to_ascii_lowercase().as_str())
+    }
+
+    /// Whether a message is kept for a person's sake: by its own address, or, read, by whom it is from or to.
+    fn kept_by_person(&self, message_id: Option<&str>, card: Option<&Card>) -> bool {
+        let named = |id: &str| !id.trim().is_empty() && self.persons.contains(mail_key(id).as_ref());
+        message_id.is_some_and(named)
+            || card.is_some_and(|c| c.message_id.as_deref().is_some_and(named) || c.from_address.as_deref().is_some_and(|a| self.keeps_address(a)) || c.parties.iter().any(|a| self.keeps_address(a)))
     }
 
     /// Whether a thing is kept for a person's sake (`keep_persons`, `keep_agendas`), by its address.
@@ -591,11 +648,11 @@ impl Consent {
     }
 
     /// Whether a message is kept from agents by its address alone: its
-    /// account kept, or tied to a project that is closed. Never refuses what
+    /// account kept, its person's, or tied to a project that is closed. Never refuses what
     /// `allows_mail` would let through (which weighs routes too): asked
     /// before a message not here is brought from its server for an agent.
     pub fn closes_mail(&self, uri: &str) -> bool {
-        self.kept_by_account(Some(uri), None) || self.projects_of(uri).iter().any(|p| !p.is_empty() && self.knows(p) && !self.is_open(p))
+        self.kept_by_account(Some(uri), None) || self.kept_by_person(Some(uri), None) || self.projects_of(uri).iter().any(|p| !p.is_empty() && self.knows(p) && !self.is_open(p))
     }
 
     /// Whether a thing reaches an agent, by its address.
@@ -615,7 +672,7 @@ impl Consent {
     /// What `allows` asks beside the projects: its type, its feature, its
     /// account, whose it is, its health.
     fn open_but_projects(&self, uri: &str) -> bool {
-        if links::kind_of(uri.trim()) == Kind::Mail && self.kept_by_account(Some(uri), None) {
+        if links::kind_of(uri.trim()) == Kind::Mail && (self.kept_by_account(Some(uri), None) || self.kept_by_person(Some(uri), None)) {
             return false;
         }
         let kind = links::kind_of(uri.trim());
@@ -710,13 +767,17 @@ impl Consent {
 
     /// Whether a message reaches an agent: its type's row not off (a type
     /// off is off in every project: the owner's rule 3 of 15 December 2026),
-    /// not in an account kept from agents, and in projects that are all open
+    /// not in an account kept from agents, from or to nobody kept from them
+    /// (`keep_addresses`), and in projects that are all open
     /// (or in none, while those are).
     pub fn allows_mail(&self, message_id: Option<&str>, card: Option<&Card>) -> bool {
         if self.kept_kinds.contains(&Kind::Mail) {
             return false;
         }
         if self.kept_by_account(message_id.or(card.and_then(|c| c.message_id.as_deref())), card) {
+            return false;
+        }
+        if self.kept_by_person(message_id, card) {
             return false;
         }
         self.allows_projects(self.mail_projects(message_id, card).iter().map(String::as_str))
