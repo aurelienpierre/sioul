@@ -114,6 +114,15 @@ pub fn date_moved(task: &Task) -> bool {
     limited(task) && task.run.as_ref().is_some_and(|run| run.from.is_some())
 }
 
+/// The date `task` is asked for, and its own hour: of a run planned with a
+/// limit, that evening's day, without an hour (`plan::asked_at` counts it),
+/// unless a date of its own that planning left where it was comes first.
+pub fn asked_of(task: &Task, zone: &TimeZone) -> Option<(Date, Option<i64>)> {
+    let own = task.due_date().map(|day| (day, task.due_at(zone)));
+    let Some(by) = task.run.as_ref().and_then(|run| run.by) else { return own };
+    own.filter(|(day, at)| !date_moved(task) && at.is_some() && *day <= by).or(Some((by, None)))
+}
+
 /// Whether `task` is not negotiable on `today`, « Pas aujourd'hui » refused:
 /// not while the evening it is planned for is to come, nothing else dating it.
 pub fn firm(task: &Task, today: Date) -> bool {
@@ -1031,7 +1040,8 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("sioul-runs-steps-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let step = |uid: &str| new_task(&TaskEdit { title: uid.into(), parent: "c".into(), ..TaskEdit::default() }, uid, &paris(), &at("2026-12-01T09:00")).unwrap();
-        let texts = [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), done(&step("floor"), "2027-01-02T20:00"), done(&step("bin"), "2027-01-04T08:00")];
+        let under = |uid: &str, parent: &str, notes: &str| new_task(&TaskEdit { title: uid.into(), parent: parent.into(), notes: notes.into(), ..TaskEdit::default() }, uid, &paris(), &at("2026-12-01T09:00")).unwrap();
+        let texts = [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), done(&step("floor"), "2027-01-02T20:00"), done(&step("bin"), "2027-01-04T08:00"), under("items", "c", "- [x] one\n- [ ] two"), done(&under("deep", "items", ""), "2027-01-02T20:00"), step("left")];
         let mut tasks: Vec<Task> = texts.iter().map(|t| of(t)).collect();
         for (task, text) in tasks.iter_mut().zip(&texts) {
             let path = folder.join(format!("{}.ics", task.uid));
@@ -1040,12 +1050,42 @@ mod tests {
         }
         let today = day("2027-01-04");
         let (next, steps) = crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap();
-        assert_eq!(steps.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>(), [folder.join("floor.ics")], "one ticked since is today's");
-        let after = [of(&next), of(&steps[0].1)];
+        assert_eq!(steps.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>(), ["floor.ics", "items.ics", "deep.ics"].map(|f| folder.join(f)), "one ticked since is today's; one left as it was is not written");
+        let after: Vec<Task> = std::iter::once(&next).chain(steps.iter().map(|(_, text)| text)).map(|t| of(t)).collect();
         assert!(!begun(&after[0], &after, &[], None, &paris()));
         assert_eq!(crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap().1, steps, "the same on every device");
         assert!(crate::turns::lapsed(&next, &after[0], &tasks, &paris(), today).unwrap().is_none());
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// What was worked on a turn that went by itself is not a planned run's, with a limit or without.
+    #[test]
+    fn a_planned_run_takes_no_minutes_of_a_turn_gone() {
+        let first = done(&skipping("c", "weekly", "2026-12-26", "", Rhythm::Fixed), "2026-12-26T10:00");
+        let next = lapsed(&first, &paris(), day("2027-01-03")).unwrap().unwrap();
+        assert_eq!(turn_day(&of(&next)), Some(day("2027-01-09")));
+        let worked = [crate::timelog::Session { task: "c".into(), start: now_of("2027-01-02T15:00"), minutes: 20, ..Default::default() }];
+        for by in ["", "2027-01-05"] {
+            let task = of(&plan(&next, &asked("x", by), &paris(), &at("2027-01-05T10:00")).unwrap());
+            assert!(crate::turns::sessions_of(&task, std::slice::from_ref(&task), &worked, &paris()).is_empty(), "{by}");
+        }
+    }
+
+    /// A date asked that planning moved is no date of the day's page: it is asked for by its evening.
+    #[test]
+    fn a_moved_date_is_not_said_on_the_day() {
+        let now = at("2027-01-02T10:00");
+        let edit = TaskEdit { title: "c".into(), due: "2027-01-09T11:45".into(), repeat: "weekly".into(), every: 1, estimate: 10, non_negotiable: true, ..TaskEdit::default() };
+        let text = new_task(&edit, "c", &paris(), &at("2026-12-01T09:00")).unwrap();
+        let tasks = [of(&plan(&text, &asked("", "2027-01-04"), &paris(), &now).unwrap())];
+        assert_eq!(tasks[0].due, "2027-01-02T11:45");
+        let on = |date: &str| crate::days::placed(day(date), &paris(), Some(&crate::dayview::DayView { unlaid: vec!["c".into()], ..Default::default() }), &[], &tasks, &BTreeSet::new()).remove(0);
+        assert_eq!((on("2027-01-02").by, on("2027-01-02").dated, on("2027-01-02").firm), (0, false, false));
+        assert_eq!((on("2027-01-03").asked.as_str(), on("2027-01-05").asked.as_str()), ("", "2027-01-04"));
+        assert!(on("2027-01-04").dated && on("2027-01-04").firm);
+        // One that planning left where it was keeps its hour.
+        let open = new_task(&TaskEdit { due: "2027-01-02T11:45".into(), ..edit }, "c", &paris(), &at("2026-12-01T09:00")).unwrap();
+        assert_eq!(asked_of(&of(&plan(&open, &asked("", "2027-01-04"), &paris(), &now).unwrap()), &paris()), Some((day("2027-01-02"), Some(now_of("2027-01-02T11:45")))));
     }
 
     /// Not negotiable, its date asked moved by planning: firm on its evening's day, put off before it. On its
@@ -1102,6 +1142,11 @@ mod tests {
         for rhythm in [Rhythm::Fixed, Rhythm::SinceDone] {
             let one = skipping("c", "daily", "2027-01-02", "", rhythm);
             assert_eq!(turn_day(&of(&done(&one, "2027-01-03T00:20"))), Some(day("2027-01-03")), "{rhythm:?}");
+            // Planned, for its own evening or from the next day's turn: that day's own still comes.
+            for (start, by) in [("2027-01-02", "2027-01-02"), ("2027-01-02", ""), ("2027-01-03", "2027-01-02")] {
+                let planned = plan(&skipping("c", "daily", start, "", rhythm), &asked("x", by), &paris(), &at("2027-01-02T18:00")).unwrap();
+                assert_eq!(turn_day(&of(&done(&planned, "2027-01-03T00:20"))), Some(day("2027-01-03")), "{start} {by} {rhythm:?}");
+            }
             for later in ["2027-01-03T05:00", "2027-01-03T10:00", "2027-01-03T19:00"] {
                 assert_eq!(turn_day(&of(&done(&one, later))), Some(day("2027-01-04")), "{later} {rhythm:?}");
             }

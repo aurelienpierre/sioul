@@ -210,17 +210,20 @@ fn a_rule_undone_on_a_routine_puts_back_what_its_turn_held() {
     set(&list, "undo-the-soup", Status::InProcess, &at("2026-11-23T10:00"));
     let file = list.dir.join("undo-the-soup.ics");
     let text = crate::tasks::set_amount_on(&std::fs::read_to_string(&file).unwrap(), Some(("2026-11-23".parse().unwrap(), 25)), &at("2026-11-23T10:00")).unwrap();
+    // Planned too, for someone and for the evening after.
+    let text = crate::runs::plan(&text, &crate::runs::Asked { note: "the guests".into(), by: "2026-11-24".parse().ok() }, &jiff::tz::TimeZone::UTC, &at("2026-11-23T10:00")).unwrap();
     crate::vdir::write_item(&file, &text.replace("END:VTODO", "X-SIOUL-AT:20261123T100000Z\r\nEND:VTODO")).unwrap();
     let mut desk = Memory::load(&dir.join("desk.json"));
     assert!(pass_mine(&dir, &list, &mut desk).done.is_empty());
     let read = || tasks_of(&list).into_iter().find(|t| t.uid == "undo-the-soup").unwrap();
-    let held = |t: &crate::tasks::Task| (t.notes.clone(), t.status, t.at.clone(), t.amount_on, t.start.clone(), t.due.clone(), t.turn);
+    let held = |t: &crate::tasks::Task| (t.notes.clone(), t.status, t.at.clone(), t.amount_on, t.start.clone(), t.due.clone(), t.turn, t.run.clone());
     let was = held(&read());
+    assert!(was.7.as_ref().is_some_and(|run| run.note == "the guests" && run.by.is_some()));
     set(&list, "undo-the-broth", Status::Completed, &at("2026-11-23T11:00"));
     let act = pass_mine(&dir, &list, &mut desk).done.remove(0).act;
-    assert!(!act.was.contains("onions"), "never its words: {}", act.was);
+    assert!(!act.was.contains("onions") && !act.was.contains("guests"), "never its words: {}", act.was);
     let ended = read();
-    assert!(ended.status == Status::NeedsAction && ended.amount_on.is_none() && !ended.notes.contains("[x]"));
+    assert!(ended.status == Status::NeedsAction && ended.amount_on.is_none() && ended.run.is_none() && !ended.notes.contains("[x]"));
     let turn = ended.turn.unwrap().at;
     let root = dir.join("records");
     std::fs::create_dir_all(&root).unwrap();
@@ -268,6 +271,21 @@ fn a_rule_stops_the_timer_now_and_says_so() {
     assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-timed"), "{:?}", out.refused);
     assert_eq!(running.as_deref(), Some("rule-leaves-the-wash"));
     assert!(tasks_of(&list).iter().any(|t| t.uid == "rule-leaves-the-wash" && t.turn.is_none() && t.status.is_open()));
+    // The same, its timer stopped before the moment is read.
+    let _ = std::fs::remove_dir_all(&dir);
+    let dir = scratch("timer-stopped");
+    let list = self::list(&dir);
+    write(&list, "rule-leaves-the-iron", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), ..TaskEdit::default() }, &made);
+    write(&list, "rule-leaves-the-board", TaskEdit { parent: "rule-leaves-the-iron".into(), ..TaskEdit::default() }, &made);
+    let mut late = Memory::load(&dir.join("late.json"));
+    assert!(pass_mine(&dir, &list, &mut late).done.is_empty());
+    set(&list, "rule-leaves-the-board", Status::Completed, &at("2026-11-23T09:00"));
+    let stretch = crate::timelog::Session { task: "rule-leaves-the-iron".into(), start, minutes: 30, ..Default::default() };
+    crate::timelog::record(&stretch).unwrap();
+    let out = pass_mine(&dir, &list, &mut late);
+    crate::timelog::remove_in(&crate::timelog::folder(), &[stretch.key()]).unwrap();
+    assert!(out.refused.iter().any(|r| r.why == "rules-refused-timed"), "{:?}", out.refused);
+    assert!(tasks_of(&list).iter().any(|t| t.uid == "rule-leaves-the-iron" && t.turn.is_none() && t.status.is_open()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

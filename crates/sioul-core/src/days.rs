@@ -809,8 +809,8 @@ fn asked_up_chain(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], zone:
         if !seen.insert(t.uid.as_str()) {
             break;
         }
-        if let Some(date) = t.due_date() {
-            return Some((date, t.due_at(zone)));
+        if let Some(asked) = crate::runs::asked_of(t, zone) {
+            return Some(asked);
         }
         at = t.parent().and_then(|p| tasks.iter().find(|o| o.uid == p));
     }
@@ -892,12 +892,12 @@ pub fn from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView
 
 /// `from_before` as the page's rows (`Placed`), at no time.
 pub fn placed_from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>, out_of_plan: &std::collections::BTreeSet<String>) -> Vec<Placed> {
-    from_before(day, laid, tasks, later, aside, out_of_plan).iter().filter_map(|of| tasks.iter().find(|t| t.uid == of.uid).map(|task| placed_task(task, of))).collect()
+    from_before(day, laid, tasks, later, aside, out_of_plan).iter().filter_map(|of| tasks.iter().find(|t| t.uid == of.uid).map(|task| placed_task(day, task, of))).collect()
 }
 
-/// A task of the day as a row of the page.
-fn placed_task(task: &crate::tasks::Task, of: &OfDay) -> Placed {
-    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, skips: crate::turns::enough_ends_done(task, 1), worked: false, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
+/// A task of `day` as a row of the page.
+fn placed_task(day: jiff::civil::Date, task: &crate::tasks::Task, of: &OfDay) -> Placed {
+    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: crate::runs::firm(task, day), skips: crate::turns::enough_ends_done(task, 1), worked: false, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
 }
 
 /// The time budget to an hour of today (tasks-availability §4.6, T8): the
@@ -951,7 +951,7 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
         .collect();
     for of in of_the_day(day, zone, laid, tasks, later) {
         let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
-        out.push(placed_task(task, &of));
+        out.push(placed_task(day, task, &of));
     }
     // Whole days, then by time, then at no time; the sort keeps the day's order within each.
     out.sort_by_key(|p| match (p.all_day, p.start > 0) {

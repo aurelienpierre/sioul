@@ -3781,7 +3781,7 @@ fn next_turn(task: &Task, rule: &str, now: &Zoned, how: TurnEnd) -> NextTurn {
     let today = now.date();
     // A turn that skips, done in the small hours after its day (`runs::SMALL_HOURS`): counted from its
     // day, so that today's own turn still comes. Later in the day, the next one is after today.
-    let overnight = now.hour() < crate::runs::SMALL_HOURS && how == TurnEnd::Done && task.tight == Tight::Skips && task.run.is_none() && task.brought_from.is_none_or(|d| d < today);
+    let overnight = now.hour() < crate::runs::SMALL_HOURS && how == TurnEnd::Done && task.tight == Tight::Skips && (task.run.is_some() || task.brought_from.is_none_or(|d| d < today));
     let today = turn_day(task).filter(|day| overnight && day.tomorrow().is_ok_and(|next| next == today)).unwrap_or(today);
     let every = i64::from(interval_of(rule).max(task.every).max(1));
     // A delay that follows the season: the one of the day it ended (the amendment of 23 December).

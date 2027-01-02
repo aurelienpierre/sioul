@@ -735,27 +735,46 @@ pub fn back_prepared(act: &Act, u: &Undoing) -> Result<bool, String> {
 
 // ---------------------------------------------------------------- a turn skipped (phase 13)
 
-/// What a turn's skip replaced, kept in its act for Undo: its start, its
+/// What a turn's end replaced, kept in its act for Undo: its start, its
 /// date asked and the trace of its turn before (`tasks::turn_line`), one a
-/// line ("" for none).
+/// line ("" for none). After a skip, `turn_lines` follows.
 fn skip_was(task: &Task) -> String {
     format!("{}\n{}\n{}", task.start, task.due, task.turn.map(|t| crate::tasks::turn_line(&t)).unwrap_or_default())
 }
 
 /// The lines of a routine that end with its turn (`tasks::end_turn`), its dates and its trace aside (`turn_back`).
-const OF_THE_TURN: [&str; 4] = [crate::tasks::AT, crate::tasks::AMOUNT, crate::tasks::BROUGHT, crate::supplies::TURN_USED];
+const OF_THE_TURN: [&str; 6] = [crate::tasks::AT, crate::tasks::AMOUNT, crate::tasks::BROUGHT, crate::supplies::TURN_USED, crate::runs::RUN, crate::runs::FIRST_CHOSEN];
+
+/// "=" and each line of `text` that ends with its turn (`OF_THE_TURN`), a line
+/// each. A run planned (`runs::Run`) is kept without its words: what it is for
+/// is in the turn's record, where `lines_back` reads it.
+fn turn_lines(text: &str) -> String {
+    let own = crate::lines::unfold(text).into_iter().take_while(|l| !l.eq_ignore_ascii_case("END:VTODO")).filter(|l| OF_THE_TURN.contains(&crate::lines::name(l).as_str()));
+    own.filter_map(|l| if crate::lines::name(&l) == crate::runs::RUN { crate::runs::Run::of_line(&l).map(|run| crate::runs::Run { note: String::new(), ..run }.line()) } else { Some(l) }).map(|l| format!("\n={l}")).collect()
+}
+
+/// The lines `turn_lines` kept in `was`, put back in `text`: a run planned with
+/// what it was for, as the record of the turn of `uid` ended at `at` has it,
+/// read before that turn leaves it (`turns::forget`).
+fn lines_back(text: &str, was: &str, uid: &str, at: i64, now: &jiff::Zoned) -> Result<String, String> {
+    let run = |line: &str| {
+        let note = crate::turns::all_in(&crate::turns::folder()).into_iter().find(|t| t.task == uid && t.at == at).map(|t| t.note).unwrap_or_default();
+        crate::runs::Run::of_line(line).map(|run| crate::runs::Run { note, ..run }.line())
+    };
+    let lines = was.split('\n').skip(3).filter_map(|l| l.strip_prefix('=')).filter_map(|l| if crate::lines::name(l) == crate::runs::RUN { run(l) } else { Some(l.to_string()) }).collect();
+    crate::tasks::replace_lines(text, |l| OF_THE_TURN.contains(&crate::lines::name(l).as_str()), lines, now)
+}
 
 /// What a routine whose turn a rule ended was: `skip_was`; then, a line each,
 /// its steps opened again with it that were done (when, and their UID); "~" and
 /// its checklist's marks, in order, never its words; "!" when it was under way;
-/// "=" and each of its lines that ended with the turn (`OF_THE_TURN`).
+/// then its lines that ended with the turn (`turn_lines`).
 pub(crate) fn ended_was(task: &Task, text: &str, steps: &[FileChange], zone: &jiff::tz::TimeZone) -> String {
     let done = steps.iter().filter_map(|f| crate::tasks::task_of_text(f.before.as_deref()?, zone)).filter_map(|t| t.completed.filter(|_| t.status == Status::Completed).map(|at| format!("\n{at} {}", t.uid)));
     let marks: String = crate::checklist::items(&task.notes).iter().map(|i| i.mark.char()).collect();
     let marks = if marks.trim().is_empty() { String::new() } else { format!("\n~{marks}") };
     let under_way = if task.status == Status::InProcess { "\n!" } else { "" };
-    let lines = crate::lines::unfold(text).into_iter().take_while(|l| !l.eq_ignore_ascii_case("END:VTODO")).filter(|l| OF_THE_TURN.contains(&crate::lines::name(l).as_str())).map(|l| format!("\n={l}"));
-    format!("{}{}{marks}{under_way}{}", skip_was(task), done.collect::<String>(), lines.collect::<String>())
+    format!("{}{}{marks}{under_way}{}", skip_was(task), done.collect::<String>(), turn_lines(text))
 }
 
 /// The turn of `task` put back in `text`, as `was` says it (`skip_was`): its
@@ -804,8 +823,7 @@ pub(crate) fn back_turn_ended_in(records: Option<&std::path::Path>, uid: &str, p
     if kept.contains(&"!") {
         back = crate::tasks::set_status(&back, Status::InProcess, &zone, now)?;
     }
-    let lines = kept.iter().filter_map(|l| l.strip_prefix('=')).map(str::to_string).collect();
-    back = crate::tasks::replace_lines(&back, |l| OF_THE_TURN.contains(&crate::lines::name(l).as_str()), lines, now)?;
+    back = lines_back(&back, &act.was, uid, turn.at, now)?;
     crate::vdir::write_item(path, &back)?;
     for (at, step) in kept.iter().filter(|l| !l.starts_with(['~', '!', '='])).filter_map(|l| l.split_once(' ')) {
         let Some((file, ticked)) = engine::task_file(step, &act.list, u.find_list, u.all_lists).zip(at.parse().ok().and_then(|at| jiff::Timestamp::from_second(at).ok())) else { continue };
@@ -922,6 +940,7 @@ pub fn run_skip_waiting_turns(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Ve
     let mut doings = Vec::new();
     for (was, path, before, after, list) in planned {
         let Some(is) = crate::tasks::task_of_text(&after, &zone) else { continue };
+        let held = format!("{}{}", skip_was(&was), turn_lines(&before));
         let mut files = vec![FileChange { path, before: Some(before), after: Some(after.clone()) }];
         // Its steps open again for its next turn (TODO 15r), as the window's « Pas aujourd'hui » opens them.
         for (step, reopened) in crate::turns::steps_reopened(&tasks, &Task { key: was.key.clone(), ..is.clone() }, &zone, &now) {
@@ -939,7 +958,7 @@ pub fn run_skip_waiting_turns(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Ve
                 c.work.problems.push(why);
             }
         }
-        let act = Act { act: "skipped".into(), result: links::task_uri(&was.uid), wrote: true, list, digest: digest(after.as_bytes()), was: skip_was(&was), ..c.base.clone() };
+        let act = Act { act: "skipped".into(), result: links::task_uri(&was.uid), wrote: true, list, digest: digest(after.as_bytes()), was: held, ..c.base.clone() };
         doings.push(Doing { act, files, named: vec![(links::task_uri(&was.uid), was.title.clone())], ..Doing::default() });
     }
     Ok(doings)
@@ -1009,8 +1028,9 @@ pub fn back_turn(act: &Act, u: &Undoing) -> Result<bool, String> {
     let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
     let back = match act.act.as_str() {
         "skipped" => {
-            let back = turn_back(&text, &task, &act.was, &zone, &now)?;
+            let mut back = turn_back(&text, &task, &act.was, &zone, &now)?;
             if let Some(turn) = task.turn {
+                back = lines_back(&back, &act.was, &uid, turn.at, &now)?;
                 crate::turns::forget(&uid, turn.at)?;
             }
             back

@@ -1626,13 +1626,18 @@ impl<'a> Engine<'a> {
             if self.open_steps_or_waits(&uid, &task) {
                 return Err("rules-refused-open-steps");
             }
-            // A routine's timer here, or a step's, begun after the moment: its turn is being done now, and its time
-            // would be the next one's.
-            if task.comes_back()
-                && let Some(running) = crate::timelog::running().filter(|r| r.start > stamp.timestamp().as_second())
-                && crate::turns::family(&super::kept::every_task(self), &uid).contains(running.task.as_str())
-            {
-                return Err("rules-refused-timed");
+            // A routine timed, or a step of it, since the moment, its timer running here or stopped: its turn is
+            // being done after it, and that time would be the next one's.
+            if task.comes_back() {
+                let since = stamp.timestamp().as_second();
+                let timed: Vec<String> = crate::timelog::running().filter(|r| r.start > since).map(|r| r.task).into_iter().chain(crate::timelog::sessions().into_iter().filter(|s| s.start > since).map(|s| s.task)).collect();
+                if !timed.is_empty() {
+                    let tasks = super::kept::every_task(self);
+                    let family = crate::turns::family(&tasks, &uid);
+                    if timed.iter().any(|t| family.contains(t.as_str())) {
+                        return Err("rules-refused-timed");
+                    }
+                }
             }
             let done = crate::tasks::set_status(&text, crate::tasks::Status::Completed, &self.zone, &stamp).map_err(|_| "rules-refused-write")?;
             planned.push((uid, list, path, text, done, task));

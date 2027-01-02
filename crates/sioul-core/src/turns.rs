@@ -271,8 +271,8 @@ fn own_day(task: &Task, zone: &jiff::tz::TimeZone, ended: Option<i64>) -> Option
     let on = turn_day(task)?;
     let start = task.start_date().map_or(on, |d| d.min(on));
     let date = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
-    // Brought to another day, its rhythm is that of the day it was for.
-    let before = turn_before(task, task.brought_from.filter(|d| *d >= on).unwrap_or(on));
+    // Brought to another day, by planning too (`runs::Run::from`), its rhythm is that of the day it was for.
+    let before = turn_before(task, task.brought_from.or(task.run.as_ref().and_then(|run| run.from)).filter(|d| *d >= on).unwrap_or(on));
     let first = match before {
         Some(before) => {
             if task.turn.is_some_and(|t| t.day.max(date(t.at)).is_some_and(|d| d >= before)) {
@@ -1053,16 +1053,18 @@ pub fn put_back(files: &[crate::agentwrites::FileChange]) {
 }
 
 /// The steps of `parent`, a task that comes back whose turn just ended,
-/// opened again for its next turn (TODO 15r): each step done, given up or
-/// started and left so, with its file's new text, for the caller to write. A task that does not
+/// opened again for its next turn (TODO 15r), at every depth (`family`): each step done, given up or
+/// started and left so, or to do with items ticked, with its file's new text, for the caller to write. A task that does not
 /// come back opens nothing.
 pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Vec<(PathBuf, String)> {
     if !parent.comes_back() {
         return Vec::new();
     }
-    crate::tasks::steps_of(tasks, &parent.uid)
-        .into_iter()
-        .filter(|step| step.status != Status::NeedsAction && !step.key.is_empty())
+    let family = family(tasks, &parent.uid);
+    tasks
+        .iter()
+        .filter(|step| step.uid != parent.uid && family.contains(step.uid.as_str()) && !step.key.is_empty())
+        .filter(|step| step.status != Status::NeedsAction || !crate::checklist::done_items(&step.notes).is_empty())
         .filter_map(|step| {
             let text = crate::files::read_to_string(&step.key).ok()?;
             Some((PathBuf::from(&step.key), reopen_text(&text, zone, now).ok()?))
@@ -1078,8 +1080,8 @@ pub fn lapsed(text: &str, task: &Task, tasks: &[Task], zone: &jiff::tz::TimeZone
     let Some(next) = crate::tasks::lapsed(text, zone, today)?.filter(|next| next != text) else { return Ok(None) };
     let eve = today.yesterday().and_then(|d| d.to_zoned(zone.clone())).map_err(|e| e.to_string())?;
     let midnight = today.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
-    let before: Vec<Task> = tasks.iter().filter(|t| t.completed.is_none_or(|at| at < midnight)).cloned().collect();
-    Ok(Some((next, steps_reopened(&before, task, zone, &eve))))
+    let since: BTreeSet<PathBuf> = tasks.iter().filter(|t| t.completed.is_some_and(|at| at >= midnight)).map(|t| PathBuf::from(&t.key)).collect();
+    Ok(Some((next, steps_reopened(tasks, task, zone, &eve).into_iter().filter(|(path, _)| !since.contains(path)).collect())))
 }
 
 /// One step's file opened again for a new turn: to do, its checklist open.

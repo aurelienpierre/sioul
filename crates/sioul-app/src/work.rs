@@ -4518,14 +4518,17 @@ fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
         match sioul_core::turns::lapsed(&text, task, tasks, &zone, from) {
-            // Its own file first; then its steps, open for the next turn.
+            // Its own file first; then its steps, open for the next turn, each whatever became of the others.
             Ok(Some((next, steps))) => {
+                let own = path.clone();
                 for (path, text) in std::iter::once((path, next)).chain(steps) {
                     match vdir::write_item(&path, &text) {
                         Ok(()) => written.push(path),
                         Err(e) => {
                             eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}");
-                            break;
+                            if path == own {
+                                break;
+                            }
                         }
                     }
                 }
@@ -4999,7 +5002,7 @@ pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &st
     let mut today = Today::load(&path, now.date());
     let hand = today.hand.get(&today.date).cloned().unwrap_or_default();
     let (before, ..) = laid(&today);
-    let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(|t| t.title.clone()).unwrap_or_default();
+    let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(tasks::Task::named).unwrap_or_default();
     let asked = match dayorder::asked(&before, &hand, uid, &to, now.timestamp().as_second()) {
         Ok(asked) => asked,
         Err(stays) => {
@@ -5199,7 +5202,7 @@ fn held_shown(tasks: &[Task], background: &sioul_core::background::Background, n
         .now_held(&closed)
         .into_iter()
         .map(|(uid, held)| {
-            let title = tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
+            let title = tasks.iter().find(|t| t.uid == uid).map(Task::named).unwrap_or_default();
             HeldShown { task: uid.to_string(), line: sioul_core::background::line(&title, held, now, tr()), asks: held.asked(now).is_some(), back_at: held.back_at.unwrap_or(0), title }
         })
         .collect()
