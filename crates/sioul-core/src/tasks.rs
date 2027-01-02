@@ -1763,7 +1763,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
         task.status = Status::Completed;
     }
     task.alarms = alarms_of(&source, &range, &task, zone);
-    task.run = crate::runs::live(&task, task.run.clone());
+    task.run = crate::runs::live(&task, task.run.clone(), zone);
     task.run_note = task.run.as_ref().map(|r| r.note.clone()).unwrap_or_default();
     Some(task)
 }
@@ -3165,9 +3165,14 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     let written = applied(text, edit, zone, now, used)?;
     let Some(before) = task_of_text(text, zone).filter(|t| t.run.is_some() || (!t.preset.is_empty() && t.turn.is_none() && !t.first_chosen && !t.template())) else { return Ok(written) };
     let edited = Task { start: edit.start.clone(), due: edit.due.clone(), ..Task::default() };
-    let Some(day) = turn_day(&edited).filter(|day| turn_day(&before) != Some(*day)) else { return Ok(written) };
-    let run = before.run.map(|run| crate::runs::Run { day: Some(day), ..run }.line());
-    let chosen = (!before.preset.is_empty() && before.turn.is_none()).then(|| format!("{}:TRUE", crate::runs::FIRST_CHOSEN));
+    let (Some(day), mark) = (turn_day(&edited), crate::runs::mark_of(&edited, zone)) else { return Ok(written) };
+    let moved = turn_day(&before) != Some(day);
+    if !moved && mark == crate::runs::mark_of(&before, zone) {
+        return Ok(written);
+    }
+    let chosen = (before.first_chosen || (moved && !before.preset.is_empty() && before.turn.is_none())).then(|| format!("{}:TRUE", crate::runs::FIRST_CHOSEN));
+    // Moved past its evening, it has no limit any more; what it is for stays.
+    let run = before.run.map(|run| crate::runs::Run { day: mark, by: run.by.filter(|by| *by >= day), ..run }.line());
     replace_lines(&written, |l| matches!(lines::name(l).as_str(), crate::runs::RUN | crate::runs::FIRST_CHOSEN), run.into_iter().chain(chosen).collect(), now)
 }
 
@@ -3375,7 +3380,7 @@ pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>
         let midnight = today.yesterday().map_err(|e| e.to_string())?.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
         let back_text = moved_to(text, back, zone, &midnight)?;
         // What the person said this run is for goes with the turn to its day.
-        let note: Vec<String> = task.run.iter().filter(|run| !run.note.is_empty()).map(|run| crate::runs::Run { from: None, takes: false, day: Some(back), opened: false, ..run.clone() }.line()).collect();
+        let note: Vec<String> = task.run.iter().filter(|run| !run.note.is_empty()).map(|run| crate::runs::Run { from: None, takes: false, day: task_of_text(&back_text, zone).as_ref().and_then(|t| crate::runs::mark_of(t, zone)), opened: false, ..run.clone() }.line()).collect();
         return replace_lines(&back_text, |l| matches!(lines::name(l).as_str(), BROUGHT | crate::runs::RUN), note, &midnight).map(Some);
     }
     if task.tight != Tight::Skips || !task.comes_back() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
@@ -3451,7 +3456,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
         .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
         .map(|i| lines::value(&source[i]).to_string())
         .unwrap_or_default();
-    let next = next_turn(task, &rule, now.date(), how);
+    let next = next_turn(task, &rule, now, how);
     // A rule that ends (UNTIL, as another application may write it) before the next turn: its last.
     let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
     if until.is_some_and(|until| day_of(&next.start).or_else(|| day_of(&next.due)).is_some_and(|day| day > until)) {
@@ -3772,10 +3777,11 @@ struct NextTurn {
 /// for good. By a delay (TODO 15y) the next turn is the day it ended plus the
 /// delay. One without dates waits one turn from today. A turn skipped (`how`)
 /// takes no other's place: the usual one it was brought from comes.
-fn next_turn(task: &Task, rule: &str, today: Date, how: TurnEnd) -> NextTurn {
-    // A turn that skips, begun and done the day after its own (`runs::stays_open`): counted from its
-    // day, so that today's own turn still comes.
-    let overnight = how == TurnEnd::Done && task.tight == Tight::Skips && task.run.is_none() && task.brought_from.is_none_or(|d| d < today);
+fn next_turn(task: &Task, rule: &str, now: &Zoned, how: TurnEnd) -> NextTurn {
+    let today = now.date();
+    // A turn that skips, done in the small hours after its day (`runs::SMALL_HOURS`): counted from its
+    // day, so that today's own turn still comes. Later in the day, the next one is after today.
+    let overnight = now.hour() < crate::runs::SMALL_HOURS && how == TurnEnd::Done && task.tight == Tight::Skips && task.run.is_none() && task.brought_from.is_none_or(|d| d < today);
     let today = turn_day(task).filter(|day| overnight && day.tomorrow().is_ok_and(|next| next == today)).unwrap_or(today);
     let every = i64::from(interval_of(rule).max(task.every).max(1));
     // A delay that follows the season: the one of the day it ended (the amendment of 23 December).

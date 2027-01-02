@@ -1158,7 +1158,7 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let open = desk.open_tasks();
     let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
     // Not negotiable: it stays on its date asked, as the card says (review of the light cards, 9).
-    if until == "tomorrow" && task.non_negotiable {
+    if until == "tomorrow" && sioul_core::runs::firm(task, sioul_core::zone::now().date()) {
         return Err(s.tr.text("task-not-today-firm", None));
     }
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
@@ -1204,7 +1204,7 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
         }
     }
     today.save(&path)?;
-    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, now.date()) } else { None };
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, &desk.loaded.tasks, now.date()) } else { None };
     let said = late.unwrap_or_else(|| s.tr.text(
         match until.as_str() {
             "tomorrow" => "task-set-aside",

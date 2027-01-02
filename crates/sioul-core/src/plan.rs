@@ -1420,11 +1420,13 @@ pub struct Cushion {
     pub room: u32,
 }
 
-/// The day `task` is asked for and its hour: a run planned, its evening's end (`runs`);
-/// else its date asked.
+/// The day `task` is asked for and its hour: a run planned, its evening's end (`runs`),
+/// or its own date's hour when that one comes first and planning did not move it; else its date asked.
 fn asked_at(task: &Task, settings: &Settings, now: i64, zone: &TimeZone) -> Option<(Date, Option<i64>)> {
-    let evening = task.run.as_ref().and_then(|run| run.by).map(|by| crate::runs::evening_end(by, settings, now_date(now, zone), zone));
-    Some((task.asked_by()?, evening.or_else(|| task.due_at(zone))))
+    let own = task.due_date().map(|day| (day, task.due_at(zone)));
+    let Some(by) = task.run.as_ref().and_then(|run| run.by) else { return own };
+    let evening = crate::runs::evening_end(by, settings, now_date(now, zone), zone);
+    own.filter(|(_, at)| !crate::runs::date_moved(task) && at.is_some_and(|at| at > now && at < evening)).or(Some((by, Some(evening))))
 }
 
 /// The day `task` must be done by, as the plan orders it: the day asked; with an
@@ -1791,7 +1793,7 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
                 return None;
             }
             let holder = tasks[std::iter::once(i).chain(graph.ancestors(i)).find(|&j| tasks[j].due_date().is_some())?];
-            let (date, at) = (holder.due_date()?, holder.due_at(&plan_zone));
+            let (date, at) = asked_at(holder, settings, moment, &plan_zone)?;
             let to_come = !holder.tie_passed(moment, &plan_zone) && date >= today && at.is_none_or(|at| at > moment);
             to_come.then_some(Firm { date, at })
         })

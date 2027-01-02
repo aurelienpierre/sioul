@@ -35,6 +35,9 @@ pub const FIRST_CHOSEN: &str = "X-SIOUL-FIRST-CHOSEN";
 /// When an evening ends where no night is set (`evening_end`): 22:00.
 pub const EVENING: i8 = 22;
 
+/// The hour a night that went past midnight ends at: 5:00.
+pub const SMALL_HOURS: i8 = 5;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     /// What this run is for (« T-shirts »); "" for nothing said.
@@ -49,7 +52,7 @@ pub struct Run {
     pub takes: bool,
     /// When it was planned, Unix seconds.
     pub at: i64,
-    /// The day its turn is on: another one there, written by what does not know the line, makes it stale.
+    /// The day its turn is on (`mark_of`): another one there, written by what does not know the line, makes it stale.
     #[serde(skip)]
     pub day: Option<Date>,
     /// Planning brought or called this turn; else it was open already, and stays so once the plan is taken back.
@@ -77,16 +80,23 @@ pub fn note_of(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(NOTE_MOST).collect::<String>().trim_end().to_string()
 }
 
+/// The day of a turn as its line keeps it (`Run::day`): with an hour, its day
+/// in UTC, so that two time zones read the same; else its day.
+pub fn mark_of(task: &Task, zone: &TimeZone) -> Option<Date> {
+    let text = if task.due_date().is_some() { &task.due } else { &task.start };
+    let hour = text.parse::<jiff::civil::DateTime>().ok().filter(|_| text.contains('T')).and_then(|t| t.to_zoned(zone.clone()).ok());
+    hour.map(|t| t.with_time_zone(TimeZone::UTC).date()).or_else(|| turn_day(task))
+}
+
 /// The run `task` reads from its line: of its open turn alone, never of a
 /// turn that ended since (a line an older Sioul left), nor of a chore at
 /// rest, stopped, or that no longer comes back. Nor once its dates went on
 /// without a trace (0.7.1 at midnight for one that skips, another program's
-/// tick): its turn is of a later day, past the limit, or, without one, not
-/// the day it was brought from, where 0.7.1 sends it back.
-pub fn live(task: &Task, run: Option<Run>) -> Option<Run> {
+/// tick): its turn is of a later day (`mark_of`), past the limit, or, without
+/// one, not the day it was brought from, where 0.7.1 sends it back.
+pub fn live(task: &Task, run: Option<Run>, zone: &TimeZone) -> Option<Run> {
     let gone_on = |r: &Run| {
-        let later = r.day.zip(turn_day(task)).filter(|(was, is)| was < is);
-        later.is_some_and(|(_, is)| r.by.map_or(r.from != Some(is), |by| by < is))
+        r.day.zip(mark_of(task, zone)).is_some_and(|(was, is)| was < is) && turn_day(task).is_some_and(|is| r.by.map_or(r.from != Some(is), |by| by < is))
     };
     run.filter(|r| task.comes_back() && task.status.is_open() && !task.resting() && task.turn.is_none_or(|t| t.at <= r.at) && !gone_on(r))
 }
@@ -97,10 +107,26 @@ pub fn limited(task: &Task) -> bool {
     task.run.as_ref().is_some_and(|run| run.by.is_some())
 }
 
-/// What « Pas aujourd'hui » answers of a run whose evening is today or
-/// before: aside until tomorrow as any task, and late. None for any other task.
-pub fn aside_said(tr: &Translator, task: &Task, today: Date) -> Option<String> {
-    let by = task.run.as_ref().and_then(|run| run.by).filter(|by| *by <= today)?;
+/// Whether the date asked of `task` is where planning brought it, the evening
+/// being its limit: it rings nothing, holds nothing and is not said. On a turn
+/// open already, nothing was moved: its date stands.
+pub fn date_moved(task: &Task) -> bool {
+    limited(task) && task.run.as_ref().is_some_and(|run| run.from.is_some())
+}
+
+/// Whether `task` is not negotiable on `today`, « Pas aujourd'hui » refused:
+/// not while the evening it is planned for is to come, nothing else dating it.
+pub fn firm(task: &Task, today: Date) -> bool {
+    task.non_negotiable && !(date_moved(task) && task.asked_by().is_some_and(|by| by > today))
+}
+
+/// What « Pas aujourd'hui » answers of a run whose evening is today or before,
+/// or of a step of one: aside until tomorrow as any task, and late. None for
+/// any other task.
+pub fn aside_said(tr: &Translator, task: &Task, tasks: &[Task], today: Date) -> Option<String> {
+    let mut seen = BTreeSet::new();
+    let up = std::iter::successors(Some(task), |t| tasks.iter().find(|p| t.parent() == Some(p.uid.as_str()))).take_while(|t| seen.insert(t.uid.as_str()));
+    let by = up.into_iter().find_map(|t| t.run.as_ref()?.by).filter(|by| *by <= today)?;
     Some(said(tr, "run-aside-late", &[("when", evening_words(tr, by, today))]))
 }
 
@@ -205,7 +231,7 @@ pub fn plan(text: &str, asked: &Asked, zone: &TimeZone, now: &Zoned) -> Result<S
     let text_today = if task.template() && later { crate::tasks::moved_to(text, today, zone, now)? } else { crate::tasks::turn_today(text, zone, now)? };
     let from = usual_of(&task, today);
     let takes = from.is_some_and(|usual| takes_place(&task, asked.by.unwrap_or(today).max(today), usual));
-    let on = crate::tasks::task_of_text(&text_today, zone).as_ref().and_then(turn_day);
+    let on = crate::tasks::task_of_text(&text_today, zone).as_ref().and_then(|t| mark_of(t, zone));
     // Another device's clock may be ahead: never planned before the last turn ended.
     let at = now.timestamp().as_second().max(task.turn.map_or(0, |t| t.at));
     let run = Run { note: note_of(&asked.note), by: asked.by, from, takes, at, day: on, opened: before.opened || later || task.resting() };
@@ -287,7 +313,7 @@ pub fn evening_end(day: Date, settings: &crate::plan::Settings, today: Date, zon
         return start.min(last);
     }
     // Set after midnight, or put later than it: the next day's list holds it.
-    let small_hours = last + 5 * 3600;
+    let small_hours = last + i64::from(SMALL_HOURS) * 3600;
     let after_midnight = day.tomorrow().is_ok_and(|next| settings.laid_on(next, zone, today, &[]).iter().any(|k| k.kind == "sleep" && k.start >= afternoon && k.start < small_hours));
     if after_midnight { last } else { at(EVENING, 0) }
 }
@@ -932,9 +958,9 @@ mod tests {
             let planned = of(&plan(&chore, &asked("T-shirts", "2027-01-03"), &paris(), &now).unwrap());
             assert_eq!(not_today(&planned, today), NotToday::Aside);
             assert!(!enough_ends_done(&planned, 30), "minutes noted do not end it");
-            assert_eq!(aside_said(&tr, &planned, today), None, "its evening is to come");
-            assert_eq!(aside_said(&tr, &planned, day("2027-01-03")).as_deref(), Some("Mise de côté jusqu’à demain. Voulue pour ce soir\u{202f}: elle reste à faire, en retard."));
-            assert!(aside_said(&tr, &planned, day("2027-01-04")).unwrap().contains("hier soir"));
+            assert_eq!(aside_said(&tr, &planned, &[], today), None, "its evening is to come");
+            assert_eq!(aside_said(&tr, &planned, &[], day("2027-01-03")).as_deref(), Some("Mise de côté jusqu’à demain. Voulue pour ce soir\u{202f}: elle reste à faire, en retard."));
+            assert!(aside_said(&tr, &planned, &[], day("2027-01-04")).unwrap().contains("hier soir"));
             let bare = of(&plan(&chore, &asked("T-shirts", ""), &paris(), &now).unwrap());
             assert_eq!(not_today(&bare, today), NotToday::SkipTurn, "no limit: as its routine does");
         }
@@ -974,7 +1000,71 @@ mod tests {
         assert_eq!(of(&rolled(&brought, "2027-01-08")).named(), "c · T-shirts");
         // Moved by hand here, past its limit too: the run is of the new day.
         let by_hand = crate::tasks::apply(&planned, &TaskEdit { start: "2027-01-06".into(), ..TaskEdit::of(&of(&planned)) }, &paris(), &now).unwrap();
-        assert_eq!(of(&by_hand).named(), "c · T-shirts");
+        assert_eq!((of(&by_hand).named(), of(&by_hand).run.unwrap().by), ("c · T-shirts".into(), None), "no limit behind it");
+        let within = crate::tasks::apply(&planned, &TaskEdit { start: "2027-01-03".into(), ..TaskEdit::of(&of(&planned)) }, &paris(), &now).unwrap();
+        assert_eq!(of(&within).run.unwrap().by, Some(day("2027-01-03")));
+    }
+
+    /// An hour is written in UTC: read in another zone, its turn is of another day and its run stays.
+    #[test]
+    fn a_run_reads_the_same_in_another_time_zone() {
+        let away = TimeZone::get("America/Montreal").unwrap();
+        let now: Zoned = "2027-01-02T10:00:00-05:00[America/Montreal]".parse().unwrap();
+        let edit = TaskEdit { title: "c".into(), start: "2027-01-02T20:00".into(), repeat: "daily".into(), every: 1, tight: Tight::Skips, ..TaskEdit::default() };
+        let text = new_task(&edit, "c", &away, &now).unwrap();
+        for by in ["2027-01-02", ""] {
+            let planned = plan(&text, &asked("T-shirts", by), &away, &now).unwrap();
+            assert_eq!(turn_day(&of(&planned)), Some(day("2027-01-03")), "{by}");
+            assert_eq!(of(&planned).named(), "c · T-shirts", "{by}");
+            assert!(task_of_text(&planned, &away).unwrap().run.is_some());
+            // Its hour moved within the day, its day in UTC going on: still its run.
+            let early = new_task(&TaskEdit { start: "2027-01-02T08:00".into(), ..edit.clone() }, "c", &away, &now).unwrap();
+            let early = plan(&early, &asked("T-shirts", by), &away, &now).unwrap();
+            let moved = crate::tasks::apply(&early, &TaskEdit { start: "2027-01-02T20:00".into(), ..TaskEdit::of(&task_of_text(&early, &away).unwrap()) }, &away, &now).unwrap();
+            assert!(task_of_text(&moved, &away).unwrap().run.is_some() && of(&moved).run.is_some(), "{by}");
+        }
+    }
+
+    /// A step ticked in a turn that goes by itself is open again for the next: that turn is not begun by it.
+    #[test]
+    fn a_turn_gone_by_itself_opens_its_steps() {
+        let folder = std::env::temp_dir().join(format!("sioul-runs-steps-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let step = |uid: &str| new_task(&TaskEdit { title: uid.into(), parent: "c".into(), ..TaskEdit::default() }, uid, &paris(), &at("2026-12-01T09:00")).unwrap();
+        let texts = [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), done(&step("floor"), "2027-01-02T20:00"), done(&step("bin"), "2027-01-04T08:00")];
+        let mut tasks: Vec<Task> = texts.iter().map(|t| of(t)).collect();
+        for (task, text) in tasks.iter_mut().zip(&texts) {
+            let path = folder.join(format!("{}.ics", task.uid));
+            std::fs::write(&path, text).unwrap();
+            task.key = path.display().to_string();
+        }
+        let today = day("2027-01-04");
+        let (next, steps) = crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap();
+        assert_eq!(steps.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>(), [folder.join("floor.ics")], "one ticked since is today's");
+        let after = [of(&next), of(&steps[0].1)];
+        assert!(!begun(&after[0], &after, &[], None, &paris()));
+        assert_eq!(crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap().1, steps, "the same on every device");
+        assert!(crate::turns::lapsed(&next, &after[0], &tasks, &paris(), today).unwrap().is_none());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Not negotiable, its date asked moved by planning: firm on its evening's day, put off before it. On its
+    /// limit's own evening a step says it is late as its routine does.
+    #[test]
+    fn a_plan_s_evening_is_what_is_firm() {
+        let (now, today) = (at("2027-01-02T10:00"), day("2027-01-02"));
+        let edit = TaskEdit { title: "c".into(), due: "2027-01-09".into(), repeat: "weekly".into(), every: 1, estimate: 10, non_negotiable: true, ..TaskEdit::default() };
+        let text = new_task(&edit, "c", &paris(), &at("2026-12-01T09:00")).unwrap();
+        let task = of(&plan(&text, &asked("", "2027-01-03"), &paris(), &now).unwrap());
+        let settings = Settings { zone: Some(paris()), now: Some(now_of("2027-01-02T10:00")), ..Settings::flat([480; 7]) };
+        let laid = crate::plan::plan(std::slice::from_ref(&task), today, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(laid.firm.get("c").map(|f| f.date), Some(day("2027-01-03")));
+        assert!(!firm(&task, today) && firm(&task, day("2027-01-03")) && firm(&of(&text), today));
+        let mut texts = wash(Rhythm::Fixed, "weekly", 1, "2027-01-05");
+        texts[0] = plan(&texts[0], &asked("", "2027-01-03"), &paris(), &now).unwrap();
+        let (tasks, tr) = (all(&texts), Translator::new("fr"));
+        assert!(aside_said(&tr, &tasks[2], &tasks, day("2027-01-03")).is_some_and(|said| said.contains("ce soir")));
+        assert_eq!(aside_said(&tr, &tasks[2], &tasks, today), None);
     }
 
     /// « Quand je veux » called for a later day comes to today, and goes back there; one open before
@@ -999,8 +1089,8 @@ mod tests {
         assert_eq!((turn_day(&back(&brought)), back(&brought).brought_from), (Some(day("2027-01-02")), Some(day("2027-01-08"))));
     }
 
-    /// A rhythm's own turn that skips, begun: it stays through the day after its own, and done then,
-    /// that day's own turn still comes.
+    /// A rhythm's own turn that skips, begun: it stays through the day after its own; done in the small
+    /// hours, that day's own turn still comes, done later, it does not come straight back.
     #[test]
     fn a_turn_that_skips_begun_on_its_day_lives_through_the_next() {
         let begun_one = skipping("c", "daily", "2027-01-02", "- [x] floor\n- [ ] bin", Rhythm::Fixed);
@@ -1012,6 +1102,9 @@ mod tests {
         for rhythm in [Rhythm::Fixed, Rhythm::SinceDone] {
             let one = skipping("c", "daily", "2027-01-02", "", rhythm);
             assert_eq!(turn_day(&of(&done(&one, "2027-01-03T00:20"))), Some(day("2027-01-03")), "{rhythm:?}");
+            for later in ["2027-01-03T05:00", "2027-01-03T10:00", "2027-01-03T19:00"] {
+                assert_eq!(turn_day(&of(&done(&one, later))), Some(day("2027-01-04")), "{later} {rhythm:?}");
+            }
             assert_eq!(turn_day(&of(&done(&one, "2027-01-02T20:00"))), Some(day("2027-01-03")));
             assert_eq!(turn_day(&of(&skip_turn(&one, &paris(), &at("2027-01-03T10:00")).unwrap())), Some(day("2027-01-04")), "« Pas aujourd'hui » is not today");
         }
@@ -1056,12 +1149,23 @@ mod tests {
     #[test]
     fn a_limit_silences_the_date_asked() {
         let now = at("2027-01-02T08:00");
-        let edit = TaskEdit { title: "c".into(), due: "2027-01-09".into(), repeat: "weekly".into(), every: 1, also_remind: crate::ownremind::Own::read("PT0M", None, None).map(|own| vec![own]), ..TaskEdit::default() };
+        let edit = TaskEdit { title: "c".into(), due: "2027-01-09".into(), repeat: "weekly".into(), every: 1, also_remind: crate::ownremind::Own::read("PT1H", None, None).map(|own| vec![own]), ..TaskEdit::default() };
         let text = new_task(&edit, "c", &paris(), &at("2026-12-01T09:00")).unwrap();
         let told = |text: &str| crate::reminders::all(&crate::config::Config::default(), &Translator::new("en"), &now, &[], &[of(text)], None, &[], &[], None, |_| true).len();
         let brought = turn_today(&text, &paris(), &now).unwrap();
         assert!(told(&brought) > 0, "the chore alone is told");
-        assert_eq!(told(&plan(&text, &asked("", "2027-01-03"), &paris(), &now).unwrap()), 0);
+        let alarm = |text: &str| crate::tasks::replace_lines(text, |_| false, ["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER;RELATED=END:-PT0M", "END:VALARM"].map(String::from).to_vec(), &now).unwrap();
+        assert!(of(&alarm(&brought)).alarms.len() == 1 && told(&alarm(&brought)) > told(&brought), "another program's too");
+        let planned = plan(&text, &asked("", "2027-01-03"), &paris(), &now).unwrap();
+        assert_eq!((told(&planned), told(&alarm(&planned))), (0, 0));
+        // Open already, due today at its own hour: nothing was moved, so that hour stands and rings.
+        let office = TaskEdit { due: "2027-01-02T11:45".into(), estimate: 10, also_remind: crate::ownremind::Own::read("PT45M", None, None).map(|own| vec![own]), ..edit.clone() };
+        let office = of(&plan(&new_task(&office, "c", &paris(), &at("2026-12-01T09:00")).unwrap(), &asked("papers", "2027-01-02"), &paris(), &now).unwrap());
+        let told = crate::reminders::all(&crate::config::Config::default(), &Translator::new("en"), &now, &[], std::slice::from_ref(&office), None, &[], &[], None, |_| true);
+        assert!(told.iter().any(|r| r.key.starts_with("own:") && r.at == now_of("2027-01-02T11:00")), "{told:?}");
+        let settings = Settings { zone: Some(paris()), now: Some(now_of("2027-01-02T08:00")), ..Settings::flat([480; 7]) };
+        let laid = crate::plan::plan(&[office], day("2027-01-02"), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(laid.items["c"].dated_by, Some(now_of("2027-01-02T11:45")));
     }
 
     /// The person's choice of a first day is marked, whichever way it is made, and nothing else marks it.

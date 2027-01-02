@@ -603,7 +603,7 @@ fn firm_hour(cx: &Context, task: &Task) -> String {
     for _ in 0..32 {
         let Some(t) = at else { break };
         if t.due_date().is_some() {
-            return t.due.get(11..16).unwrap_or_default().to_string();
+            return if crate::runs::date_moved(t) { String::new() } else { t.due.get(11..16).unwrap_or_default().to_string() };
         }
         at = t.parent().and_then(|p| cx.task(p));
     }
@@ -927,7 +927,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
             said if task.status.is_open() => cx.tr.text(&format!("task-importance-{}", said.id()), None),
             _ => String::new(),
         },
-        non_negotiable: task.non_negotiable,
+        non_negotiable: crate::runs::firm(task, cx.today),
         repeats: !task.repeat.is_empty(),
         routine: task.comes_back(),
         undone: if task.comes_back() { task.tight.word() } else { "" },

@@ -4458,12 +4458,20 @@ fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
-        match tasks::lapsed(&text, &zone, from) {
-            Ok(Some(next)) if next != text => match vdir::write_item(&path, &next) {
-                Ok(()) => written.push(path),
-                Err(e) => eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}"),
-            },
-            Ok(_) => {}
+        match sioul_core::turns::lapsed(&text, task, tasks, &zone, from) {
+            // Its own file first; then its steps, open for the next turn.
+            Ok(Some((next, steps))) => {
+                for (path, text) in std::iter::once((path, next)).chain(steps) {
+                    match vdir::write_item(&path, &text) {
+                        Ok(()) => written.push(path),
+                        Err(e) => {
+                            eprintln!("sioul: a turn that is skipped once its day is over is not written: {e}");
+                            break;
+                        }
+                    }
+                }
+            }
+            Ok(None) => {}
             Err(e) => eprintln!("sioul: a turn that is skipped once its day is over does not read: {e}"),
         }
     }
@@ -4479,7 +4487,7 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     let all = loaded(shared);
     let tasks = &all.tasks;
     // Not negotiable: it stays on its date asked; "Not today" is refused, with why (review 9).
-    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && t.non_negotiable) {
+    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && sioul_core::runs::firm(t, sioul_core::zone::now().date())) {
         tell(qt, shared, tr().text("task-not-today-firm", None));
         return;
     }
@@ -4565,7 +4573,7 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
             if title.is_empty() { say("task-set-later-from", &[("time", time)]) } else { say("task-set-later-after", &[("title", title.clone()), ("time", time)]) }
         }
         // A run planned for this evening, or one before: aside, and late.
-        None if until_tomorrow && let Some(late) = tasks.iter().find(|t| t.uid == uid).and_then(|t| sioul_core::runs::aside_said(tr(), t, now.date())) => late,
+        None if until_tomorrow && let Some(late) = tasks.iter().find(|t| t.uid == uid).and_then(|t| sioul_core::runs::aside_said(tr(), t, tasks, now.date())) => late,
         None => tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None),
     };
     // Not saved (its lock refused, the file there not read), its sentence says where it went.

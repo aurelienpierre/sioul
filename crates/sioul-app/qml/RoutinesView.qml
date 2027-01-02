@@ -118,8 +118,9 @@ ColumnLayout {
         contentItem: Label {
             id: lineText
 
-            text: planLine.said
-            textFormat: Text.PlainText
+            // It ends with the word it acts by, in the links' colour (rich on purpose: every word escaped).
+            text: view.theme.escaped(planLine.said) + (planLine.said === "" ? "" : " · ") + "<font color=\"" + view.theme.accent + "\">" + view.theme.escaped(view.sioul.text("run-plan")) + "</font>"
+            textFormat: Text.StyledText
             verticalAlignment: Text.AlignVCenter
             color: view.theme.muted
             wrapMode: Text.Wrap

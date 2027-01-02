@@ -1433,8 +1433,10 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         closed += before - group.rows.len();
     }
     view.groups.retain(|g| !g.rows.is_empty());
-    // Each task's own dates, as data: its day to start and its date asked, local ("" for none).
-    let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), t.due.as_str()))).collect();
+    // Each task's own dates, as data: its day to start and its date asked, local ("" for none); one
+    // planning moved is asked for by its evening's day.
+    let evenings: BTreeMap<&str, String> = desk.loaded.tasks.iter().filter(|t| !t.due.is_empty() && sioul_core::runs::date_moved(t)).filter_map(|t| Some((t.uid.as_str(), t.asked_by()?.to_string()))).collect();
+    let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), evenings.get(t.uid.as_str()).unwrap_or(&t.due).as_str()))).collect();
     // Whom each is assigned to (`tasks::Assignee`), and those assigned to others alone, which the plan never takes.
     let assigned: BTreeMap<&str, (Vec<sioul_core::tasks::Assignee>, usize)> = desk.loaded.tasks.iter().filter(|t| !t.assigned_to.is_empty()).map(|t| (t.uid.as_str(), super::items::assignees_shown(&desk.loaded, &desk.consent, &t.assigned_to))).collect();
     let theirs: std::collections::BTreeSet<&str> = desk.loaded.tasks.iter().filter(|t| t.for_others).map(|t| t.uid.as_str()).collect();

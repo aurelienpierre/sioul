@@ -9162,6 +9162,40 @@ fn a_run_is_planned_through_mcp() {
     let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }
 
+/// What a run of a task kept from agents is for is read nowhere: no search counts it, no step of
+/// an open project says it. A date planning moved is asked for by its evening, and put off.
+#[test]
+fn a_kept_run_says_nothing_of_what_it_is_for() {
+    let _home = home_lock();
+    home();
+    let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let put = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
+    let day = |n: i64| now.date().checked_add(jiff::Span::new().days(n)).unwrap();
+    let weekly = TaskEdit { repeat: "weekly".into(), every: 1, estimate: 10, ..TaskEdit::default() };
+    put("zz-kept-run", TaskEdit { title: "Zz kept".into(), start: day(0).to_string(), projects: vec!["taxes".into()], ..weekly.clone() });
+    put("zz-shown-step", TaskEdit { title: "Zz shown step".into(), parent: "zz-kept-run".into(), projects: vec!["housing".into()], ..TaskEdit::default() });
+    put("zz-firm-run", TaskEdit { title: "Zz firm".into(), due: day(3).to_string(), non_negotiable: true, ..weekly });
+    for (uid, note, by) in [("zz-kept-run", "zzsecret", None), ("zz-firm-run", "", Some(day(1)))] {
+        let path = list.dir.join(format!("{uid}.ics"));
+        let text = sioul_core::runs::plan(&std::fs::read_to_string(&path).unwrap(), &sioul_core::runs::Asked { note: note.into(), by }, &zone, &now).unwrap();
+        vdir::write_item(&path, &text).unwrap();
+    }
+    let mut server = server();
+    let asked = call(&mut server, "list_tasks", json!({ "query": "zzsecret" }));
+    assert_eq!((asked["isError"].clone(), asked["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0)), (json!(false), 0), "{asked}");
+    let step = call(&mut server, "list_tasks", json!({ "query": "Zz shown step" }));
+    assert!(text(&step).contains("Zz shown step") && !step.to_string().contains("zzsecret"), "{step}");
+    let firm = call(&mut server, "list_tasks", json!({ "query": "Zz firm" }));
+    assert!(text(&firm).contains(&format!("Asked: {}", day(1))), "{firm}");
+    let off = call(&mut server, "put_off", json!({ "task": "zz-firm-run", "until": "tomorrow" }));
+    assert_eq!((off["isError"].clone(), off["structuredContent"]["aside"].clone()), (json!(false), json!(true)), "{off}");
+    let _ = call(&mut server, "put_off", json!({ "task": "zz-firm-run", "until": "now" }));
+    for uid in ["zz-kept-run", "zz-shown-step", "zz-firm-run"] {
+        let _ = std::fs::remove_file(list.dir.join(format!("{uid}.ics")));
+    }
+}
+
 /// A routine added from the offer goes to the day routine_presets says, or to the one chosen;
 /// the next one added counts it.
 #[test]

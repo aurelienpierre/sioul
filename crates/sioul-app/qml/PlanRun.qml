@@ -63,11 +63,13 @@ SafeDialog {
             noteField.forceActiveFocus()
     }
 
+    // Confirmed past midnight, the evening chosen stays the one read, unless it is past.
     function confirm() {
+        const shown = form.by
         form.today = form.dayAfter(0)
         if (!form.ready)
             return
-        const run = { note: noteField.text.trim(), by: form.by || null }
+        const run = { note: noteField.text.trim(), by: (shown >= form.today ? shown : form.by) || null }
         form.sioul.setTaskTurn(form.uid, "plan", JSON.stringify(run))
         form.close()
     }

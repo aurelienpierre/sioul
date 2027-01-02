@@ -859,7 +859,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
 fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
-    if until == "tomorrow" && task.non_negotiable {
+    if until == "tomorrow" && sioul_core::runs::firm(task, sioul_core::zone::now().date()) {
         return Err(s.tr.text("task-not-today-firm", None));
     }
     let uid = task.uid.clone();
@@ -878,7 +878,7 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         return Ok(());
     }
     let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
-    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, sioul_core::zone::now().date()) } else { None };
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, &desk.loaded.tasks, sioul_core::zone::now().date()) } else { None };
     let mut today = desk.today;
     for each in all {
         match until {

@@ -261,9 +261,11 @@ Item {
             compare(buttons("routineResting_w"), ["routinePlay", "routinePlan"])
             compare(buttons("routineOffered_laundry"), ["routineAdd"])
             const line = find(find(view, "routineToday_d"), "routineSaid")
+            const plain = line => line.contentItem.text.replace(/<[^>]*>/g, "")
+            verify(line.contentItem.text.endsWith("<font color=\"" + phone.accent + "\">run-plan</font>"), "the word it acts by, as a link")
             line.contentItem.font.pixelSize = Math.round(line.contentItem.font.pixelSize * data.scale)
             waitForRendering(view)
-            verify(line.contentItem.text.endsWith(limit) && !line.contentItem.truncated && line.contentItem.contentWidth <= line.contentItem.width + 0.5, "when to begin is never cut")
+            verify(plain(line).endsWith(limit + " · run-plan") && !line.contentItem.truncated && line.contentItem.contentWidth <= line.contentItem.width + 0.5, "when to begin is never cut")
             verify(line.contentItem.contentHeight <= line.contentItem.height + 0.5)
             verify(line.Accessible.name.endsWith("run-plan-title:" + today.title) && line.Accessible.name.startsWith("environ 30 min · " + limit))
             if (phone.touch)
@@ -382,6 +384,12 @@ Item {
             mock.later = 2
             inside("dialogMain").clicked()
             compare(mock.calls[2].value.by, form.dayAfter(0), "midnight passed while it was open")
+            form.show("w", "Lessive", null)
+            inside("planRunBy_tomorrow").clicked()
+            const read = form.dayAfter(1)
+            mock.later = 3
+            inside("dialogMain").clicked()
+            compare(mock.calls[3].value.by, read, "« Demain soir », the evening read")
             mock.later = 0
         }
 

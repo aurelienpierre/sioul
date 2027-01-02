@@ -4433,7 +4433,8 @@ CardFrame {
             PutOffMenu {
                 sioul: panel.sioul
                 theme: panel.theme
-                firm: panel.firm
+                // Planned for an evening to come, one that is not negotiable is put off too (`runs::firm`).
+                firm: panel.firm && !(panel.detail && panel.detail.run && panel.detail.run.by && panel.card && panel.card.non_negotiable === false)
                 repeats: panel.repeats
                 skippable: panel.skippable
                 canGiveUp: panel.canEdit && !panel.busy

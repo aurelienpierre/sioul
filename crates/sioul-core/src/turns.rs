@@ -967,6 +967,18 @@ pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, 
         .collect()
 }
 
+/// A turn that goes by itself once its day is over (`tasks::lapsed`): its
+/// file, and its steps' ticked or started in it, opened again for the next one.
+/// Stamped at the midnight it goes at, so that two devices write the same; a
+/// step ticked since is the next turn's. None when nothing goes.
+pub fn lapsed(text: &str, task: &Task, tasks: &[Task], zone: &jiff::tz::TimeZone, today: Date) -> Result<Option<(String, Vec<(PathBuf, String)>)>, String> {
+    let Some(next) = crate::tasks::lapsed(text, zone, today)?.filter(|next| next != text) else { return Ok(None) };
+    let eve = today.yesterday().and_then(|d| d.to_zoned(zone.clone())).map_err(|e| e.to_string())?;
+    let midnight = today.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
+    let before: Vec<Task> = tasks.iter().filter(|t| t.completed.is_none_or(|at| at < midnight)).cloned().collect();
+    Ok(Some((next, steps_reopened(&before, task, zone, &eve))))
+}
+
 /// One step's file opened again for a new turn: to do, its checklist open.
 pub fn reopen_text(text: &str, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<String, String> {
     let open = crate::tasks::set_status(text, Status::NeedsAction, zone, now)?;
