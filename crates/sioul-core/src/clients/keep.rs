@@ -125,6 +125,24 @@ pub fn reached_end(clients: &[Client], index: &Index, settings: &Settings, today
         .collect()
 }
 
+/// Where the day the person saw how many files are past their time is kept, on this device.
+pub fn past_seen_path() -> std::path::PathBuf {
+    crate::config::state_dir().join("clients-past-seen")
+}
+
+/// Whether the clients' page says it at its head today (`reached_end` finding some): once a
+/// year, from the day it was last seen. A day that does not read, or still to come (a clock set
+/// ahead then), is none: said, rather than silent.
+pub fn past_word_due(path: &std::path::Path, today: Date) -> bool {
+    let seen = crate::files::read_to_string(path).ok().and_then(|text| text.trim().parse::<Date>().ok());
+    seen.filter(|day| *day <= today).and_then(|day| years_after(day, 1)).is_none_or(|end| end <= today)
+}
+
+/// The word seen `today`: not said again for a year on this device.
+pub fn past_word_seen(path: &std::path::Path, today: Date) -> std::io::Result<()> {
+    crate::filelock::replace(path, today.to_string().as_bytes())
+}
+
 /// The last day each client with a file came to an appointment, noted beside
 /// its record while the calendar says it (`super::came`): an appointment
 /// deleted or let go at the end of a care leaves the day the keeping time
@@ -1853,5 +1871,23 @@ mod tests {
         assert_eq!(erase(&door, &d.id, &s, &index, today, None), Err(Error::KeptUntil(years_after(today, 20).unwrap())));
         let none = record::make(&door, "C", &[], Billing::default()).unwrap();
         assert!(erase(&door, &none.id, &s, &index, today, None).is_ok(), "no file, nothing to keep");
+    }
+
+    /// How many files are past their time is said once a year: a day that does not read or is
+    /// still to come silences nothing.
+    #[test]
+    fn the_word_on_files_past_their_time_comes_once_a_year() {
+        let folder = std::env::temp_dir().join(format!("sioul-past-seen-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("clients-past-seen");
+        let day = |text: &str| text.parse::<Date>().unwrap();
+        assert!(past_word_due(&path, day("2027-03-01")), "never seen");
+        past_word_seen(&path, day("2027-03-01")).unwrap();
+        assert!(!past_word_due(&path, day("2027-03-01")) && !past_word_due(&path, day("2028-02-29")));
+        assert!(past_word_due(&path, day("2028-03-01")), "a year later");
+        assert!(past_word_due(&path, day("2027-02-01")), "seen on a day still to come");
+        std::fs::write(&path, "soon").unwrap();
+        assert!(past_word_due(&path, day("2027-03-01")));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

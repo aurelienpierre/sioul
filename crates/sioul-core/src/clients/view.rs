@@ -1004,6 +1004,11 @@ fn kind_words(base: &Base, row: &file::Row) -> String {
     }
 }
 
+/// Whether an attachment is too large to go with the rest, where clients' files travel (`door::travels`).
+fn stays_here(size: u64, travels: bool) -> bool {
+    travels && size > file::LARGEST_SHARED
+}
+
 /// The folders, the file's root first: the loose notes and attachments, then each folder's.
 fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments: Vec<file::Attachment>) -> Vec<FolderFile> {
     let used: BTreeSet<String> = notes.iter().map(|n| n.folder.clone()).chain(attachments.iter().map(|a| a.folder.clone())).collect();
@@ -1038,7 +1043,8 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         out[at].notes.push(NoteLine { id: n.id, title, day, health });
     }
     for a in attachments {
-        let line = [made(&a.made), crate::view::size(base.tr, usize::try_from(a.size).unwrap_or(0))].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+        let stays = if stays_here(a.size, super::door::travels()) { base.tr.text("clients-file-stays-here", None) } else { String::new() };
+        let line = [made(&a.made), crate::view::size(base.tr, usize::try_from(a.size).unwrap_or(0)), stays].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
         let at = out.iter().position(|f| f.id == a.folder).unwrap_or(0);
         let by = out[at].health_by.clone();
         out[at].files.push(FileLine { id: a.id, name: a.name, line, health: a.health || !by.is_empty(), marked: a.health, health_by: by, read: a.generation.to_string() });
@@ -2224,5 +2230,11 @@ mod tests {
         assert_eq!(unwritten_of(&door, &settings, all, &contacts, now - 6 * 86_400, now).into_keys().collect::<Vec<_>>(), ["sioul:event/weekly"]);
         assert_eq!(read.get(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file larger than what the sharing carries says that it stays here, only where files travel.
+    #[test]
+    fn a_file_too_large_to_travel_stays_here() {
+        assert!(stays_here(file::LARGEST_SHARED + 1, true) && !stays_here(file::LARGEST_SHARED, true) && !stays_here(u64::MAX, false));
     }
 }

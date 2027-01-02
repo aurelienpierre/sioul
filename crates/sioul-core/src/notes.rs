@@ -249,6 +249,12 @@ pub fn untrash(root: &Path, trashed: &str, path: &str) -> Result<(), String> {
 /// Markdown links by path, `sioul:note/` addresses. Returns its new path and
 /// the notes changed.
 pub fn rename(vault: &Vault, path: &str, name: &str) -> Result<(String, Vec<String>), String> {
+    rename_telling(vault, path, name, &mut |_| {})
+}
+
+/// `rename`, `before` told just before the file moves of each note that will, from and to: what has to
+/// be kept for what follows, should Sioul stop in between. Not called when nothing moves.
+pub fn rename_telling(vault: &Vault, path: &str, name: &str, before: &mut dyn FnMut(&[(String, String)])) -> Result<(String, Vec<String>), String> {
     let note = vault.note(path).ok_or_else(|| format!("{path}: no such note"))?;
     let clean: String = name.trim().chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '#' | '^' | '[' | ']') && !c.is_control()).collect();
     // Nothing hidden: a name starting with a dot would take the note out of the list.
@@ -267,6 +273,7 @@ pub fn rename(vault: &Vault, path: &str, name: &str) -> Result<(String, Vec<Stri
     if vault.root.join(&new_path).present() {
         return Err(format!("{new_path}: taken"));
     }
+    before(&[(path.to_string(), new_path.clone())]);
     crate::files::rename(vault.root.join(path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(path), &vault.root.join(&new_path));
     // Both its names: the notes changed below name themselves (`write`).
@@ -333,6 +340,11 @@ pub fn make_folder(root: &Path, parent: &str, name: &str) -> Result<String, Stri
 /// their path follow (`[[folder/note]]`, Markdown links, `sioul:note/`
 /// addresses). Returns its new path and each note moved, from and to.
 pub fn rename_folder(vault: &Vault, path: &str, name: &str) -> Result<(String, Vec<(String, String)>), String> {
+    rename_folder_telling(vault, path, name, &mut |_| {})
+}
+
+/// `rename_folder`, `before` told as `rename_telling` tells it.
+pub fn rename_folder_telling(vault: &Vault, path: &str, name: &str, before: &mut dyn FnMut(&[(String, String)])) -> Result<(String, Vec<(String, String)>), String> {
     let path = normalize(path).ok_or_else(|| format!("{path}: outside the notes"))?;
     let name = folder_name(name)?;
     let new_path = match path.rsplit_once('/') {
@@ -345,10 +357,10 @@ pub fn rename_folder(vault: &Vault, path: &str, name: &str) -> Result<(String, V
     if vault.root.join(&new_path).present() {
         return Err(format!("{new_path}: taken"));
     }
+    let moved = moved_with(vault, &path, &new_path);
+    before(&moved);
     crate::files::rename(vault.root.join(&path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&path), &vault.root.join(&new_path));
-    let prefix = format!("{path}/");
-    let moved: Vec<(String, String)> = vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect();
     // Every name it changed, its folders' too: read by name, never a walk (the notes changed below name themselves).
     crate::changes::said_of(crate::changes::Kind::Notes, &moved_names(vault, &path, &new_path, &moved));
     for other in vault.notes.iter().filter(|n| n.kind == NoteKind::Text) {
@@ -370,6 +382,12 @@ pub fn rename_folder(vault: &Vault, path: &str, name: &str) -> Result<(String, V
         }
     }
     Ok((new_path, moved))
+}
+
+/// The notes of a folder that goes from `path` to `new_path`, each from and to.
+fn moved_with(vault: &Vault, path: &str, new_path: &str) -> Vec<(String, String)> {
+    let prefix = format!("{path}/");
+    vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect()
 }
 
 /// Notes moved by Sioul, each from and to (paths in the vault), their files
@@ -419,6 +437,11 @@ fn follow_moves(vault: &Vault, moves: &[(String, String)]) -> Result<Vec<String>
 /// Refused into itself or one of its own folders, onto a name taken there.
 /// Returns its new path and each note moved, from and to.
 pub fn move_folder(vault: &Vault, path: &str, parent: &str) -> Result<(String, Vec<(String, String)>), String> {
+    move_folder_telling(vault, path, parent, &mut |_| {})
+}
+
+/// `move_folder`, `before` told as `rename_telling` tells it.
+pub fn move_folder_telling(vault: &Vault, path: &str, parent: &str, before: &mut dyn FnMut(&[(String, String)])) -> Result<(String, Vec<(String, String)>), String> {
     let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
     let parent = if parent.trim().is_empty() { String::new() } else { normalize(parent).ok_or_else(|| format!("{parent}: outside the notes"))? };
     let name = path.rsplit('/').next().unwrap_or(&path).to_string();
@@ -438,10 +461,10 @@ pub fn move_folder(vault: &Vault, path: &str, parent: &str) -> Result<(String, V
     if vault.root.join(&new_path).present() {
         return Err(format!("{new_path}: taken"));
     }
+    let moved = moved_with(vault, &path, &new_path);
+    before(&moved);
     crate::files::rename(vault.root.join(&path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&path), &vault.root.join(&new_path));
-    let prefix = format!("{path}/");
-    let moved: Vec<(String, String)> = vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect();
     crate::changes::said_of(crate::changes::Kind::Notes, &moved_names(vault, &path, &new_path, &moved));
     follow_moves(vault, &moved)?;
     Ok((new_path, moved))
@@ -453,6 +476,11 @@ pub fn move_folder(vault: &Vault, path: &str, parent: &str) -> Result<(String, V
 /// Refused into a folder that is not there, onto a name taken there.
 /// Returns its new path and the notes changed.
 pub fn move_note(vault: &Vault, path: &str, folder: &str) -> Result<(String, Vec<String>), String> {
+    move_note_telling(vault, path, folder, &mut |_| {})
+}
+
+/// `move_note`, `before` told as `rename_telling` tells it.
+pub fn move_note_telling(vault: &Vault, path: &str, folder: &str, before: &mut dyn FnMut(&[(String, String)])) -> Result<(String, Vec<String>), String> {
     let note = vault.note(path).ok_or_else(|| format!("{path}: no such note"))?;
     let folder = if folder.trim().is_empty() { String::new() } else { normalize(folder).ok_or_else(|| format!("{folder}: outside the notes"))? };
     if !folder.is_empty() && !crate::files::is_dir(vault.root.join(&folder)) {
@@ -466,6 +494,7 @@ pub fn move_note(vault: &Vault, path: &str, folder: &str) -> Result<(String, Vec
     if vault.root.join(&new_path).present() {
         return Err(format!("{new_path}: taken"));
     }
+    before(&[(note.path.clone(), new_path.clone())]);
     crate::files::rename(vault.root.join(&note.path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&note.path), &vault.root.join(&new_path));
     crate::changes::said_of(crate::changes::Kind::Notes, &[note.path.clone(), new_path.clone()]);

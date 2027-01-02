@@ -12,7 +12,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 - A client's file is sealed on your device and in the folder between your devices: only Sioul reads it. No client's name is in the name of a file.
 - It is kept only on a device where the files Sioul keeps are sealed. On a device where they are not yet, Clients shows your clients' billing details alone.
-- AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents)).
+- AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents)). When you keep a client from them, their mail is kept too, by the addresses on their card and on their invoices: when a client changes address, keep the old one on their card.
 - An attachment opens in another application through a copy in clear, which Sioul takes away the next time it starts. A program or a script never opens.
 - What you can take back says so with **Undo** in the status line. Erasing is the exception, and asks first.
 
@@ -20,7 +20,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 **Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students. **Archive a client by itself** puts away those you have not seen for the years you choose (never, until you say so). Sioul leaves in the list a client with an appointment to come or one that repeats, a project still open, or a newer note, and tells you how many it archived, with **Undo**. It never erases anything. A client you take out of the archive stays out for as many years again.
 
-**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time; while you have not answered, it tells you until when a file that holds health should be kept, and lets you erase it. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
+**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, the page tells you once a year how many there are, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time; while you have not answered, it tells you until when a file that holds health should be kept, and lets you erase it. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
 
 - **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
 - **All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
@@ -33,7 +33,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, and anything you tied to them with **Link to…**, a message, a task, a note, a letter; each one press away. **⋮** on an appointment that is over writes its session, or opens the one written. A record shows its appointment, and the appointment's card its record.
-- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders (out of a folder marked as health, it stays health), marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders (out of a folder marked as health, it stays health), marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)). A file can be up to 1 GB; one larger than 64 MB stays on this device, and its line says so.
 - **History**: what happened, on one line of time.
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
@@ -78,7 +78,7 @@ The arrow at the end of a field's row opens its settings:
 
 A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**.
 
-Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone.
+Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone. A folder you removed says how many things it still holds, and in how many clients' files: **Move them all** puts them in another folder, with one **Undo**.
 
 ## Health {#health}
 

@@ -2910,23 +2910,31 @@ fn send_now(id: &str, shared: &Shared) -> String {
 /// agent's links): sending it does no task. A project its draft is tied to is
 /// tied to the message as the person's own tie would be. A draft letter whose
 /// PDF it carried (`wiring::handed::carried`) is tied as the task is: the
-/// rules mark it sent.
+/// rules mark it sent. An invoice its draft is tied to (« Write the mail ») is
+/// tied to the message too: what an invoice is kept from, its mail is, whoever
+/// it went to (`Consent::keep_addresses`).
 fn sent_for_tasks(draft: &Draft, message_id: Option<&str>) {
     let Some(id) = message_id.filter(|id| !id.is_empty()) else { return };
-    let message = sioul_core::links::mail_uri(id);
-    let edges: Vec<sioul_core::links::Edge> = Some(draft.for_task.trim())
-        .filter(|uid| !uid.is_empty())
-        .map(|uid| sioul_core::links::Edge { from: message.clone(), to: sioul_core::links::task_uri(uid), how: sioul_core::wiring::engine::SENT_FOR.into() })
-        .into_iter()
-        // The projects its draft is tied to (« Hand over… »): its answer joins them with it.
-        .chain(draft.links.iter().filter(|uri| sioul_core::links::kind_of(uri) == sioul_core::links::Kind::Project).map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri.clone(), how: "link".into() }))
-        .chain(letters_carried(draft).into_iter().map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri, how: sioul_core::wiring::engine::SENT_FOR.into() }))
-        .collect();
+    let edges = edges_sent(draft, id, letters_carried(draft));
     if !edges.is_empty()
         && let Err(e) = sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &edges)
     {
         eprintln!("sioul: a message sent, its tasks: {e}");
     }
+}
+
+/// The ties a message sent takes from its draft (`sent_for_tasks`), `letters` those it carried.
+fn edges_sent(draft: &Draft, id: &str, letters: Vec<String>) -> Vec<sioul_core::links::Edge> {
+    use sioul_core::links::Kind;
+    let message = sioul_core::links::mail_uri(id);
+    Some(draft.for_task.trim())
+        .filter(|uid| !uid.is_empty())
+        .map(|uid| sioul_core::links::Edge { from: message.clone(), to: sioul_core::links::task_uri(uid), how: sioul_core::wiring::engine::SENT_FOR.into() })
+        .into_iter()
+        // The projects its draft is tied to (« Hand over… »): its answer joins them with it. And the invoices.
+        .chain(draft.links.iter().filter(|uri| matches!(sioul_core::links::kind_of(uri), Kind::Project | Kind::Invoice)).map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri.clone(), how: "link".into() }))
+        .chain(letters.into_iter().map(|uri| sioul_core::links::Edge { from: message.clone(), to: uri, how: sioul_core::wiring::engine::SENT_FOR.into() }))
+        .collect()
 }
 
 /// The draft letters whose PDF the draft carries, read before it goes.
@@ -3717,6 +3725,23 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A message sent is linked to the invoices its draft names, as « Write the mail » makes it: an
+    /// invoice kept from agents keeps its message too, whoever it went to.
+    #[test]
+    fn a_message_sent_with_an_invoice_is_linked_to_it() {
+        use sioul_core::links::{Edge, contact_uri, invoice_uri, mail_uri, task_uri};
+        let draft = Draft { links: vec![invoice_uri("2026-7"), contact_uri("c-1")], for_task: "t-1".into(), ..Draft::default() };
+        let edges = edges_sent(&draft, "<sent@x>", vec![]);
+        let linked = |to: String, how: &str| Edge { from: mail_uri("<sent@x>"), to, how: how.into() };
+        assert_eq!(edges, [linked(task_uri("t-1"), sioul_core::wiring::engine::SENT_FOR), linked(invoice_uri("2026-7"), "link")]);
+        let loaded = sioul_core::links::Loaded { local: sioul_core::links::LocalLinks { links: edges, ..sioul_core::links::LocalLinks::default() }, ..Default::default() };
+        let mut consent = sioul_core::consent::Consent::of(&loaded, true, None);
+        assert!(consent.allows(&mail_uri("sent@x")));
+        consent.keep_persons([invoice_uri("2026-7")]);
+        consent.keep_addresses([], &loaded);
+        assert!(!consent.allows(&mail_uri("sent@x")));
+    }
 
     /// A removal whose effect waits for its ten seconds (`offer_back_then`): while it waits, the
     /// thing is left out of its list; past them, its act is done once and says its words, and

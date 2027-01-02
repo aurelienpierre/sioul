@@ -45,8 +45,8 @@ msgstr "Il n’est gardé que sur un appareil où les fichiers que Sioul garde s
 
 #. item
 #: docs/guide/client-files.md:15
-msgid "AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents))."
-msgstr "Les agents d’IA ne lisent pas les dossiers tant que vous ne le permettez pas ([Paramètres ▸ Agents d’IA](settings.md#ai-agents))."
+msgid "AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents)). When you keep a client from them, their mail is kept too, by the addresses on their card and on their invoices: when a client changes address, keep the old one on their card."
+msgstr "Les agents d’IA ne lisent pas les dossiers tant que vous ne le permettez pas ([Paramètres ▸ Agents d’IA](settings.md#ai-agents)). Quand vous leur cachez un client, ses courriels leur sont cachés aussi, d’après les adresses de sa carte et de ses factures : s’il change d’adresse, gardez l’ancienne sur sa carte."
 
 #. item
 #: docs/guide/client-files.md:16
@@ -70,8 +70,8 @@ msgstr "**Clients** est le dernier des lieux. **⚙** ▸ **Comment vous les app
 
 #. paragraph
 #: docs/guide/client-files.md:23
-msgid "**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time; while you have not answered, it tells you until when a file that holds health should be kept, and lets you erase it. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file."
-msgstr "**Combien de temps vous gardez le dossier d’un client**, au même endroit, sert à ce que la loi ou votre profession vous demande : les années après le dernier contact. Le dernier rendez-vous compte même une fois supprimé, ou sa série arrêtée : Sioul note son jour, une fois par jour, tant que votre agenda le garde. Une fois ce temps passé pour un client archivé, **Tous** le dit, et effacer son dossier reste votre choix. Si vous dites exercer une profession de santé tenue au secret, Sioul refuse d’effacer un dossier avant la fin de ce temps ; tant que vous n’avez pas répondu, il vous dit jusqu’à quand un dossier qui touche à la santé devrait être gardé, et vous laisse l’effacer. La durée qui vous concerne dépend de votre pays et de votre métier ; en France, la CNIL indique vingt ans après les derniers soins pour le dossier d’un patient."
+msgid "**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, the page tells you once a year how many there are, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time; while you have not answered, it tells you until when a file that holds health should be kept, and lets you erase it. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file."
+msgstr "**Combien de temps vous gardez le dossier d’un client**, au même endroit, sert à ce que la loi ou votre profession vous demande : les années après le dernier contact. Le dernier rendez-vous compte même une fois supprimé, ou sa série arrêtée : Sioul note son jour, une fois par jour, tant que votre agenda le garde. Une fois ce temps passé pour un client archivé, **Tous** le dit, la page vous dit une fois par an combien ils sont, et effacer son dossier reste votre choix. Si vous dites exercer une profession de santé tenue au secret, Sioul refuse d’effacer un dossier avant la fin de ce temps ; tant que vous n’avez pas répondu, il vous dit jusqu’à quand un dossier qui touche à la santé devrait être gardé, et vous laisse l’effacer. La durée qui vous concerne dépend de votre pays et de votre métier ; en France, la CNIL indique vingt ans après les derniers soins pour le dossier d’un patient."
 
 #. item
 #: docs/guide/client-files.md:25
@@ -115,8 +115,8 @@ msgstr "**Lié à ce client** : ses factures, ses projets, ses rendez-vous, et
 
 #. item
 #: docs/guide/client-files.md:36
-msgid "**Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders (out of a folder marked as health, it stays health), marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads))."
-msgstr "**Son dossier** : une seule ligne, **Garder des notes et des fiches sur ce client…**, tant que vous n’avez rien écrit. Ensuite sa description, vos fiches par modèle, la plus récente d’abord, et vos notes et pièces jointes par dossier. Le **⋮** d’une pièce jointe l’enregistre ailleurs, la déplace dans un autre de vos dossiers (sortie d’un dossier marqué comme santé, elle le reste), la marque comme santé ou la retire. Un fichier qu’un site propose peut s’ajouter ici dès qu’il arrive ([Sites](sites.md#downloads))."
+msgid "**Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders (out of a folder marked as health, it stays health), marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)). A file can be up to 1 GB; one larger than 64 MB stays on this device, and its line says so."
+msgstr "**Son dossier** : une seule ligne, **Garder des notes et des fiches sur ce client…**, tant que vous n’avez rien écrit. Ensuite sa description, vos fiches par modèle, la plus récente d’abord, et vos notes et pièces jointes par dossier. Le **⋮** d’une pièce jointe l’enregistre ailleurs, la déplace dans un autre de vos dossiers (sortie d’un dossier marqué comme santé, elle le reste), la marque comme santé ou la retire. Un fichier qu’un site propose peut s’ajouter ici dès qu’il arrive ([Sites](sites.md#downloads)). Un fichier peut peser jusqu’à 1 Go ; au-delà de 64 Mo, il reste sur cet appareil, et sa ligne le dit."
 
 #. item
 #: docs/guide/client-files.md:37
@@ -255,8 +255,8 @@ msgstr "Un modèle de fiche se déplace de la même façon, sous **Ses réglages
 
 #. paragraph
 #: docs/guide/client-files.md:81
-msgid "Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone."
-msgstr "Renommez tout, quand vous voulez. Retirer un champ, un modèle ou un dossier le cache de ce qui vient ensuite : ce que vos dossiers y contiennent est gardé, et **Remettre** le montre de nouveau. D’ici là, sa ligne s’ouvre sur sa seule marque de santé."
+msgid "Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone. A folder you removed says how many things it still holds, and in how many clients' files: **Move them all** puts them in another folder, with one **Undo**."
+msgstr "Renommez tout, quand vous voulez. Retirer un champ, un modèle ou un dossier le cache de ce qui vient ensuite : ce que vos dossiers y contiennent est gardé, et **Remettre** le montre de nouveau. D’ici là, sa ligne s’ouvre sur sa seule marque de santé. Un dossier retiré dit combien d’éléments il contient encore, et chez combien de clients : **Tout déplacer** les met dans un autre dossier, avec un seul **Annuler**."
 
 #. heading
 #: docs/guide/client-files.md:83
@@ -292,6 +292,9 @@ msgstr "Pas encore là"
 #: docs/guide/client-files.md:95
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
+
+#~ msgid "AI agents do not read the files until you let them ([Settings ▸ AI agents](settings.md#ai-agents))."
+#~ msgstr "Les agents d’IA ne lisent pas les dossiers tant que vous ne le permettez pas ([Paramètres ▸ Agents d’IA](settings.md#ai-agents))."
 
 #~ msgid "**Tied to this client**: their invoices, projects and appointments, each one press away."
 #~ msgstr "**Lié à ce client** : ses factures, ses projets et ses rendez-vous, chacun à un appui."

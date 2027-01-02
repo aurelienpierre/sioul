@@ -3972,6 +3972,10 @@ pub mod qobject {
         #[qinvokable]
         fn extension_book(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
+        /// Whether the people of an extension's set are the person's clients: false is « They are not my clients », true takes it back.
+        #[qinvokable]
+        fn extension_clients(self: Pin<&mut Sioul>, id: &QString, set: &QString, mine: bool);
+
         /// The task list an extension's set of tasks goes into: `choice` "" (not brought), `new:<account>/<name typed>` or `place:<account/id>`.
         #[qinvokable]
         fn extension_list(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
@@ -13243,6 +13247,10 @@ impl qobject::Sioul {
 
     fn extension_book(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
         crate::extensions::choose_book(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), &choice.to_string());
+    }
+
+    fn extension_clients(self: Pin<&mut Self>, id: &QString, set: &QString, mine: bool) {
+        crate::extensions::choose_clients(&self.qt_thread(), &self.shared(), &id.to_string(), &set.to_string(), mine);
     }
 
     fn extension_list(self: Pin<&mut Self>, id: &QString, set: &QString, choice: &QString) {
