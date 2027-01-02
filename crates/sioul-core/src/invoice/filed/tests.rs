@@ -423,38 +423,6 @@ fn a_filed_invoice_is_not_declared() {
     assert_eq!(declared(&with_one_issued_elsewhere("declared")), declared(&dir("declared-none")));
 }
 
-fn next_number(dir: &Path) -> String {
-    use crate::invoice::series;
-    let pattern = series::Pattern::parse("{YYYY}-{N:3}", series::Reset::Yearly).unwrap();
-    series::next(&pattern, today(), &series::Journal::load(dir), &crate::invoice::numbers_taken(dir).unwrap(), &BTreeMap::new()).0
-}
-
-/// A number the person gave elsewhere is never given again: from the moment
-/// its invoice is filed, or its number or its direction said.
-#[test]
-fn a_number_given_elsewhere_is_kept_from_siouls_numbering() {
-    let dir = with_one_issued_elsewhere("numbers");
-    assert_eq!(next_number(&dir), "2026-002");
-    // A supplier's number is not the person's, nor one whose seller nobody said.
-    filed(put(&dir, "desk", &offer(&xml("2026-007", SHOP, ME)), NOW));
-    let scan = filed(put(&dir, "desk", &Offer { name: "scan.pdf", ..offer(b"%PDF-1.7 no data") }, NOW));
-    set_fields(&dir, "desk", &scan, &[("number", "2026-009")], NOW + 1).unwrap();
-    assert_eq!(next_number(&dir), "2026-002");
-    set_fields(&dir, "desk", &scan, &[("direction", "issued")], NOW + 2).unwrap();
-    assert_eq!(next_number(&dir), "2026-010");
-    // Another shape than Sioul's takes nothing.
-    set_fields(&dir, "desk", &scan, &[("number", "B/9")], NOW + 3).unwrap();
-    assert_eq!(next_number(&dir), "2026-002");
-}
-
-/// While what was filed cannot be listed, no number is given: one could be given twice.
-#[test]
-fn no_number_while_the_filed_ones_do_not_read() {
-    let dir = dir("numbers-closed");
-    std::fs::write(dir.join(FOLDER), b"not a folder").unwrap();
-    assert!(crate::invoice::numbers_taken(&dir).is_err());
-}
-
 /// A list opens no original: one changed without its size shows as here,
 /// one of another size as damaged, and `all` tells both.
 #[test]

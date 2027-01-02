@@ -3,8 +3,8 @@
 
 //! Filed invoices (docs/projects.md, "Filed invoices"): a PDF, an electronic
 //! invoice's XML or a picture, received or issued elsewhere, kept as it came.
-//! Sioul never numbers nor counts them, and never gives a number the person
-//! gave elsewhere (`taken_numbers`).
+//! Sioul never numbers nor counts them, and never gives by itself a number
+//! the person gave elsewhere (`super::elsewhere`).
 //!
 //! - **The original**: `invoices/filed/<key>.<ext>`, its bytes as they came,
 //!   never written again. The key is the first 32 hexadecimal digits of its
@@ -589,19 +589,6 @@ pub fn set_disputed(dir: &Path, device: &str, address: &str, on: bool, now_ms: i
         let word = FiledField { field: DISPUTED.into(), value: if on { "yes".into() } else { String::new() }, way: Way::Said, ..FiledField::default() };
         say(dir, device, address, &filed.life, None, vec![word], now_ms)
     })
-}
-
-/// The numbers of the invoices the person issued elsewhere (said, or read by
-/// the seller's identifiers, `mine` being theirs), as records Sioul's
-/// numbering reads (`series::next`): it gives none of them. An error when
-/// they cannot be read now: no number is given then.
-pub fn taken_numbers(dir: &Path, mine: &BTreeSet<(String, String)>) -> Result<Vec<super::Invoice>, String> {
-    let issued = |f: &Filed| match f.get("direction") {
-        "issued" => true,
-        "received" => false,
-        _ => !mine.is_disjoint(&identities(f.get("seller_ids"))),
-    };
-    Ok(list(dir, &Lives::load_whole(dir)?)?.iter().filter(|f| !f.get("number").is_empty() && issued(f)).map(|f| super::Invoice { number: f.get("number").to_string(), date: f.get("day").to_string(), ..super::Invoice::default() }).collect())
 }
 
 /// Words taken back by their ids (`set_fields`' Undo): what was said or read before them counts again.

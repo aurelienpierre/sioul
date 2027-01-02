@@ -169,12 +169,7 @@ pub fn issuer_on(s: &InvoiceSettings, day: Date) -> Issuer {
     let legal_form = legal_form_of(s);
     let mark = preset.form(&legal_form).map_or("", |f| f.mark.as_str());
     let (scheme, mention) = scheme_on(s, day);
-    let mut ids: Vec<Identifier> = s.ids.iter().filter(|i| !i.value.trim().is_empty()).map(|i| Identifier { kind: i.kind.trim().to_string(), value: i.value.trim().to_string(), printed: i.printed }).collect();
-    if ids.is_empty() && !s.siret.trim().is_empty() {
-        let digits = super::ids::compact(&s.siret);
-        let kind = if preset.id == "fr" && digits.len() == 9 { "siren" } else { "siret" };
-        ids.push(Identifier { kind: kind.into(), value: s.siret.trim().to_string(), printed: true });
-    }
+    let ids = issuer_ids(s);
     let country = if s.country.trim().is_empty() { preset.country.clone() } else { s.country.trim().to_uppercase() };
     Issuer {
         preset: preset.id.clone(),
@@ -193,6 +188,17 @@ pub fn issuer_on(s: &InvoiceSettings, day: Date) -> Issuer {
         insurance: s.insurance.trim().to_string(),
         email: s.email.trim().to_string(),
     }
+}
+
+/// The identifiers of the settings, an older table's SIRET when it has no other.
+pub fn issuer_ids(s: &InvoiceSettings) -> Vec<Identifier> {
+    let mut ids: Vec<Identifier> = s.ids.iter().filter(|i| !i.value.trim().is_empty()).map(|i| Identifier { kind: i.kind.trim().to_string(), value: i.value.trim().to_string(), printed: i.printed }).collect();
+    if ids.is_empty() && !s.siret.trim().is_empty() {
+        let digits = super::ids::compact(&s.siret);
+        let kind = if preset_of(s).id == "fr" && digits.len() == 9 { "siren" } else { "siret" };
+        ids.push(Identifier { kind: kind.into(), value: s.siret.trim().to_string(), printed: true });
+    }
+    ids
 }
 
 /// The currency of a new invoice: the client's, the settings', the preset's, euros.
@@ -1204,6 +1210,11 @@ pub enum NotIssued {
     Moved(String),
     /// Refused as `issue` refuses, in words.
     Refused(String),
+    /// Its next number is one an invoice issued elsewhere holds
+    /// (`elsewhere`): nothing was issued, and the person says whether it is
+    /// this invoice (`all::say`, of `draft` and `held`'s addresses) or that
+    /// the number is not theirs (`elsewhere::say`).
+    Held { words: String, draft: String, held: super::elsewhere::Held },
 }
 
 impl From<crate::filelock::LockRefused> for NotIssued {
@@ -1222,11 +1233,21 @@ pub fn issue_as_read(dir: &Path, id: &str, revision: &str, s: &InvoiceSettings, 
         if !now.is_empty() && now != revision {
             return Err(NotIssued::Moved(tr.text("invoice-draft-moved", None)));
         }
-        issue(dir, id, s, day, numbering, steps, tr).map_err(NotIssued::Refused)
+        let mut held = None;
+        issue_or(dir, id, s, day, numbering, steps, tr, &mut held).map_err(|words| match held {
+            Some(held) => NotIssued::Held { words, draft: crate::links::draft_uri(id), held },
+            None => NotIssued::Refused(words),
+        })
     })
 }
 
 pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &Numbering, steps: &Steps, tr: &Translator) -> Result<Invoice, String> {
+    issue_or(dir, id, s, day, numbering, steps, tr, &mut None)
+}
+
+/// `issue`, and the invoice issued elsewhere that holds the next number when that is why not.
+#[allow(clippy::too_many_arguments)]
+fn issue_or(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &Numbering, steps: &Steps, tr: &Translator, held: &mut Option<super::elsewhere::Held>) -> Result<Invoice, String> {
     // Sharing on, the `drafts` part off: the records do not travel, so the
     // other devices' numbers may not be known here.
     if numbering.sharing && !numbering.drafts_shared {
@@ -1283,18 +1304,24 @@ pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &N
     let freed = if invoice.kind == Kind::CreditNote { freed_sessions(&invoice, &records) } else { Vec::new() };
     // Numbered and kept under the numbering's lock: one number at a time on this device.
     let lock = dir.join(series::LOCK);
-    let mut set_aside = Vec::new();
+    let (mut set_aside, mut joined) = (Vec::new(), Vec::new());
     let (given, before) = crate::filelock::with_lock(&lock, || -> Result<(u64, Option<series::Last>), String> {
         // What an issue stopped halfway left, finished or set aside first: it never blocks a number.
         set_aside = super::kept::tidy(dir, tr);
         let journal = Journal::load(dir);
-        // Sioul's own records, and the numbers of invoices issued elsewhere: never given again.
-        let records = super::numbers_taken(dir).map_err(|why| {
-            let mut args = crate::i18n::args();
-            args.set("why", why);
-            tr.text("invoice-filed-wait", Some(&args))
-        })?;
+        // Sioul's own records and a service's: the series goes on from them.
+        let records = super::numbers_taken(dir);
         let (number, n) = series::next(&pattern, day, &journal, &records, &numbering.claimed);
+        // The number an invoice issued elsewhere holds is never given by itself, nor left out: the person says which it is.
+        let elsewhere = super::elsewhere::held(dir, s, &records).map_err(|why| why.text(tr))?;
+        let draft = crate::links::draft_uri(id);
+        let (same, other): (Vec<_>, Vec<_>) = elsewhere.into_iter().filter(|h| h.is(&pattern, day, &number, n)).partition(|h| h.same.contains(&draft));
+        if let Some(other) = other.into_iter().next() {
+            let words = other.text(&number, tr);
+            *held = Some(other);
+            return Err(words);
+        }
+        joined = same.into_iter().map(|h| h.address).collect();
         invoice.number = number.clone();
         invoice.series = pattern.sequence(day);
         invoice.period_default = false;
@@ -1431,6 +1458,12 @@ pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &N
         }
         undo_record(&unmark);
         return Err(e);
+    }
+    // Said the same as its draft: the same as the invoice it became.
+    if !joined.is_empty()
+        && let Err(e) = super::all::say(dir, &numbering.device, &[crate::links::invoice_uri(&invoice.number)], &joined, super::all::Word::TheSame, jiff::Timestamp::now().as_millisecond())
+    {
+        eprintln!("sioul: an invoice: {e}");
     }
     invoice.said = set_aside;
     Ok(invoice)

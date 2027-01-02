@@ -749,6 +749,30 @@ pub fn change_own<R>(dir: &Path, device: &str, change: impl FnOnce(&mut Book) ->
     })
 }
 
+/// Words among the refusals said on `device`: each pair, held (`true`) or
+/// taken back, placed past every word said of it, so that a clock set ahead
+/// elsewhere does not win over this one. Their ids (`kind` begins them).
+pub(super) fn say_refused(dir: &Path, device: &str, kind: &str, pairs: Vec<((String, String), bool)>, now_ms: i64) -> Result<Vec<String>, String> {
+    if pairs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut latest: BTreeMap<(String, String), i64> = BTreeMap::new();
+    for r in books(dir).into_iter().flat_map(|b| b.refused) {
+        let kept = latest.entry((r.invoice, r.other)).or_insert(0);
+        *kept = r.at.max(*kept);
+    }
+    let words: Vec<NotThis> = pairs
+        .into_iter()
+        .map(|(pair, on)| {
+            let at = now_ms.max(latest.get(&pair).copied().unwrap_or(0).saturating_add(1));
+            NotThis { id: word_id(kind, &format!("{}|{}", pair.0, pair.1), device, at), invoice: pair.0, other: pair.1, on, at }
+        })
+        .collect();
+    let ids = words.iter().map(|w| w.id.clone()).collect();
+    change_own(dir, device, |book| book.refused.extend(words))?;
+    Ok(ids)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

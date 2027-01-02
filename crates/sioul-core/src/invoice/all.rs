@@ -10,17 +10,25 @@
 //! - **Unknown stays unknown**: an amount nobody said is none, never 0.
 //! - **What does not read is said** (`Every::unread`), never an empty list.
 //! - **One invoice that came by several ways is one line**, its records the
-//!   line's `carriers`. Certain joins by itself: the same file, or the same
-//!   seller, number and year. Probable is asked (`Any::maybe`). The person's
-//!   word goes over both (`say`), kept in the life files and read by every
-//!   device; « not the same » wins over « the same ».
+//!   line's `carriers`. Certain joins by itself: the same file; or the same
+//!   seller by its identifiers, the same number, the same currency, and the
+//!   same day or the same total. Anything less is asked (`Any::maybe`): two
+//!   services under one number, or a service and Sioul, unless the service
+//!   says it took the invoice from the other; two establishments of one
+//!   company; a kind nobody said. Two records to ask about are never in one
+//!   line because of a third. The person's word goes over both (`say`), kept
+//!   in the life files and read by every device; « not the same » wins over
+//!   « the same ».
 //! - **Never one**, whatever else agrees: a credit note and an invoice, two
-//!   records of Sioul's own, two of one service, two sellers known to differ.
+//!   records of Sioul's own, two of one service, two sellers known to differ,
+//!   a corrected invoice and the one it replaces, tied as such (`Any::replaces`).
 
 use super::external::{self, Record, ties::words};
 use super::filed::{self, Filed, identities, identity};
-use super::lives::{self, Lives, NotThis, Settled};
+use super::elsewhere;
+use super::lives::{self, Lives, Settled};
 use super::record::{Invoice, Kind, Status};
+use super::series::{self, reading};
 use crate::config::InvoiceSettings;
 use jiff::civil::Date;
 use std::collections::{BTreeMap, BTreeSet};
@@ -210,6 +218,15 @@ pub struct Differs {
     pub currency: String,
 }
 
+/// What another record of a line says of its payment, or that it is
+/// cancelled, and the line does not: `Paid`, `PartlyPaid` or `Cancelled`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Says {
+    pub address: String,
+    pub source: String,
+    pub standing: Standing,
+}
+
 /// One invoice, whatever store it is in. What its first record does not say
 /// is taken from the next ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -247,13 +264,19 @@ pub struct Any {
     pub copy_of: String,
     /// A filed one's file name; "" none.
     pub file_name: String,
-    /// What one that was filed still lacks (`filed::Filed::missing`).
+    /// What one that was filed still lacks (`filed::Filed::missing`), and `kind` for one issued whose kind nobody said.
     pub missing: Vec<&'static str>,
     /// Its records, the first one leading.
     pub carriers: Vec<Carrier>,
     /// The address of the record whose file is its original; "" when none names a file.
     pub original: String,
     pub differs: Vec<Differs>,
+    pub says: Vec<Says>,
+    /// The lines of the invoices this corrected one replaces, and those of the corrected ones that replace it.
+    pub replaces: Vec<String>,
+    pub replaced: Vec<String>,
+    /// The filed record whose number Sioul's numbering does not heed until the person confirms it (`elsewhere::say`); "" none.
+    pub confirm: String,
     /// The lines that are probably this one: to ask.
     pub maybe: Vec<String>,
     /// The lines that would be joined or asked about, but for the person's « not the same ».
@@ -286,11 +309,17 @@ pub struct Unread {
 }
 
 /// Every invoice, and what does not read.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Every {
     /// Drafts first, then those without a day, then the newest first.
     pub lines: Vec<Any>,
     pub unread: Vec<Unread>,
+    /// Sioul's own issued records with their life, those that do not read among them, by number.
+    pub issued: Vec<Invoice>,
+    /// As `invoice::twice_in`, `Lives::newer` and `invoice::missing_in` give them.
+    pub twice: Vec<super::Twice>,
+    pub newer: Vec<std::path::PathBuf>,
+    pub missing: Result<Vec<series::Missing>, elsewhere::Unknown>,
 }
 
 /// The three stores as read, and what joins them.
@@ -308,6 +337,7 @@ pub struct Sources {
     /// The identifiers of the person's business.
     pub mine: BTreeSet<(String, String)>,
     pub unread: Vec<Unread>,
+    pub twice: Vec<super::Twice>,
 }
 
 impl Sources {
@@ -323,12 +353,14 @@ impl Sources {
             }
         };
         unread.extend(lives.unread.iter().map(|p| Unread { store: "lives", what: p.strip_prefix(dir).unwrap_or(p).display().to_string() }));
-        let mut own = super::records_in(dir);
+        let read = super::read_own(dir);
+        let mine = super::mine(settings, &read.issued);
+        let mut own = read.issued;
         lives.apply(&mut own);
-        own.extend(super::drafts_in(dir));
-        unread.extend(super::unread_in(dir).into_iter().map(|what| Unread { store: "own", what }));
-        let external = external::all_in(dir);
-        unread.extend(external::unread_in(dir).into_iter().map(|what| Unread { store: "external", what }));
+        own.extend(read.drafts);
+        unread.extend(read.unread.into_iter().map(|what| Unread { store: "own", what }));
+        let (external, closed) = external::read_in(dir);
+        unread.extend(closed.into_iter().map(|what| Unread { store: "external", what }));
         // Without the life files, a filed one removed would come back, and none says anything.
         let filed = if blind { Err(filed::FOLDER.to_string()) } else { filed::list(dir, &lives) };
         let filed = filed.unwrap_or_else(|why| {
@@ -344,16 +376,27 @@ impl Sources {
             let world = filed::ties::world(loaded, &filed);
             clients.extend(filed.iter().filter_map(|f| Some((f.address(), external::ties::client_address(filed::ties::ties(f, &world).client.one()?)))));
         }
-        let mine = settings.ids.iter().map(|i| (&i.kind, &i.value)).chain(own.iter().flat_map(|i| &i.issuer.ids).map(|i| (&i.kind, &i.value))).filter_map(|(kind, value)| identity(kind, value)).collect();
-        Sources { own, external, filed, lives, blind, clients, mine, unread }
+        Sources { own, external, filed, lives, blind, clients, mine, unread, twice: read.twice }
     }
 }
 
 /// Every invoice of `dir`, one line each: `Sources::read`, then `lines`.
 pub fn every(dir: &Path, settings: &InvoiceSettings, loaded: Option<&crate::links::Loaded>) -> Every {
     let mut sources = Sources::read(dir, settings, loaded);
-    let unread = std::mem::take(&mut sources.unread);
-    Every { lines: lines(&sources), unread }
+    let (unread, twice, newer) = (std::mem::take(&mut sources.unread), std::mem::take(&mut sources.twice), sources.lives.newer.clone());
+    let lines = lines(&sources);
+    let held = match unread.iter().find(|u| u.store == "filed") {
+        Some(closed) => Err(elsewhere::Unknown::Closed(closed.what.clone())),
+        None => elsewhere::held_of(dir, &sources.lives, &sources.filed, &sources.mine),
+    };
+    let number = |number: &str| Invoice { number: number.to_string(), ..Invoice::default() };
+    let mut issued: Vec<Invoice> = sources.own.into_iter().filter(|i| !i.is_draft()).collect();
+    issued.sort_by(|a, b| super::natural(&a.number, &b.number));
+    let missing = held.map(|held| {
+        let known: Vec<Invoice> = issued.iter().map(|i| &i.number).chain(sources.external.iter().map(|r| &r.number)).chain(held.iter().map(|h| &h.number)).filter(|n| !n.is_empty()).map(|n| number(n)).collect();
+        series::missing(&series::Journal::load(dir), &known)
+    });
+    Every { lines, unread, issued, twice, newer, missing }
 }
 
 // One record as a line of its own, and what tells whether two are one.
@@ -364,23 +407,37 @@ struct Item {
     totals: Vec<i64>,
     /// A credit note or not; none when nobody said what it is.
     credit: Option<bool>,
+    /// Nobody said its kind.
+    unsaid: bool,
+    /// One that replaces another (type 384), or not; none when its store has no word for it.
+    corrected: Option<bool>,
     /// The person's business is its seller.
     me: bool,
     seller: BTreeSet<(String, String)>,
+    /// Its seller's establishments (SIRET), whole.
+    sirets: BTreeSet<String>,
     /// The seller's name, as words.
     name: Vec<String>,
-    /// Its number, without spaces nor case.
+    /// Its number, as `series::reading` gives it.
     number: String,
     /// The first 32 digits of its file's SHA-256.
     file: String,
     /// The service, of an external one.
     service: String,
+    /// What another service names it by, and what its service says it was made from.
+    id: String,
+    reference: String,
     /// The day a filed one was filed.
     filed_on: Option<Date>,
 }
 
 fn file_key(sha: &str) -> String {
     sha.trim().to_lowercase().get(..32).unwrap_or("").to_string()
+}
+
+/// The establishments a seller's identifiers name.
+fn sirets<'a>(ids: impl Iterator<Item = (&'a str, &'a str)>) -> BTreeSet<String> {
+    ids.filter(|(kind, _)| *kind == "siret").map(|(_, value)| super::ids::compact(value)).filter(|v| v.len() == 14).collect()
 }
 
 fn first_line(text: &str) -> String {
@@ -396,7 +453,14 @@ fn of_own(i: &Invoice, all: &[Invoice], sources: &Sources) -> Item {
     let status = i.status(all);
     let draft = i.is_draft();
     let known = !draft && !sources.blind;
-    let standing = if known || matches!(status, Status::Draft | Status::Credited | Status::CreditNote) { Standing::of(status) } else { Standing::Unknown };
+    let standing = if status == Status::Issued && i.older.is_some() {
+        // Nobody could say then that it was sent.
+        Standing::Unknown
+    } else if known || matches!(status, Status::Draft | Status::Credited | Status::CreditNote) {
+        Standing::of(status)
+    } else {
+        Standing::Unknown
+    };
     let credit = i.kind == Kind::CreditNote;
     let address = if draft { crate::links::draft_uri(&i.draft) } else { crate::links::invoice_uri(&i.number) };
     // Before format 2, no sending was ever noted.
@@ -429,17 +493,26 @@ fn of_own(i: &Invoice, all: &[Invoice], sources: &Sources) -> Item {
             carriers: vec![carrier],
             original: String::new(),
             differs: Vec::new(),
+            says: Vec::new(),
+            replaces: Vec::new(),
+            replaced: Vec::new(),
+            confirm: String::new(),
             maybe: Vec::new(),
             parted: Vec::new(),
         },
         totals: vec![i.totals.due, i.totals.with_tax],
         credit: Some(credit),
+        unsaid: false,
+        corrected: Some(false),
+        sirets: sirets(i.issuer.ids.iter().map(|x| (x.kind.as_str(), x.value.as_str()))),
         me: true,
         seller: if seller.is_empty() { sources.mine.clone() } else { seller },
         name: Vec::new(),
-        number: compact(&i.number),
+        number: reading(&i.number),
         file: file_key(&i.file_sha256),
         service: String::new(),
+        id: reading(&i.number),
+        reference: String::new(),
         filed_on: None,
     }
 }
@@ -453,14 +526,21 @@ fn service_standing(r: &Record) -> (Standing, Option<Remark>) {
     if r.credit_note() {
         return (Standing::CreditNote, None);
     }
-    match r.state.trim().to_lowercase().as_str() {
+    let state = r.state.trim().to_lowercase();
+    // What is left tells more than a word that says it waits.
+    let partly = !r.paid && r.total_cents().zip(external::cents(&r.left)).is_some_and(|(total, left)| left > 0 && left < total);
+    let back = ["refund", "credited", "charged_back", "chargeback", "disputed"].iter().any(|w| state.contains(w));
+    match state.as_str() {
         "paid" => (Standing::Paid, None),
         "marked_as_paid" => (Standing::Paid, Some(Remark::MarkedPaid)),
         "partially_paid" | "partly_paid" | "partly-paid" => (Standing::PartlyPaid, None),
         "cancelled" | "canceled" | "void" | "voided" => (Standing::Cancelled, None),
+        // Money that went back is not paid, whatever the flag says.
+        _ if back => (Standing::Unknown, None),
         _ if r.paid => (Standing::Paid, None),
-        "uncollectible" => (Standing::Sent, Some(Remark::GivenUp)),
-        "" | "upcoming" | "late" | "unpaid" | "open" | "sent" => (Standing::Sent, None),
+        "uncollectible" => (if partly { Standing::PartlyPaid } else { Standing::Sent }, Some(Remark::GivenUp)),
+        _ if partly => (Standing::PartlyPaid, None),
+        "upcoming" | "late" | "unpaid" | "open" | "sent" => (Standing::Sent, None),
         _ => (Standing::Unknown, None),
     }
 }
@@ -508,17 +588,26 @@ fn of_external(r: &Record, sources: &Sources) -> Item {
             carriers: vec![Carrier { address, origin: Origin::External, source, standing, total, currency: r.currency.trim().to_uppercase(), file, data: file && r.factur_x, state: None }],
             original: String::new(),
             differs: Vec::new(),
+            says: Vec::new(),
+            replaces: Vec::new(),
+            replaced: Vec::new(),
+            confirm: String::new(),
             maybe: Vec::new(),
             parted: Vec::new(),
         },
         totals: total.into_iter().collect(),
         credit: Some(r.credit_note()),
+        unsaid: false,
+        corrected: None,
+        sirets: BTreeSet::new(),
         me: true,
         seller: sources.mine.clone(),
         name: Vec::new(),
-        number: compact(&r.number),
+        number: reading(&r.number),
         file: file_key(&r.file_sha256),
         service: r.extension.clone(),
+        id: reading(&r.id),
+        reference: reading(&r.external_reference),
         filed_on: None,
     }
 }
@@ -543,13 +632,15 @@ fn of_filed(f: &Filed, sources: &Sources) -> Item {
     sources.lives.apply(&mut life);
     let (noted, settled) = (life[0].paid(), sources.lives.settled.contains_key(&address));
     let waits = match (direction, life[0].sent.is_empty()) {
+        // Below zero, it is the seller who owes: nobody says more here.
+        _ if total.is_some_and(|t| t < 0) => Standing::Unknown,
         (Direction::Received, _) => Standing::ToPay,
         (Direction::Issued, false) => Standing::Sent,
         _ => Standing::Unknown,
     };
     let standing = if credit == Some(true) {
         Standing::CreditNote
-    } else if settled || total.is_some_and(|t| noted >= t && (noted > 0 || direction == Direction::Received)) {
+    } else if settled || total.is_some_and(|t| t >= 0 && noted >= t && (noted > 0 || direction == Direction::Received)) {
         Standing::Paid
     } else if f.disputed() {
         Standing::Disputed
@@ -592,28 +683,32 @@ fn of_filed(f: &Filed, sources: &Sources) -> Item {
             credits: String::new(),
             copy_of: String::new(),
             file_name: f.file_name().to_string(),
-            missing: f.missing(),
+            missing: f.missing().into_iter().chain((direction == Direction::Issued && f.get("kind").is_empty()).then_some("kind")).collect(),
             carriers: vec![Carrier { address, origin: Origin::Filed, source: f.source().to_string(), standing, total, currency, file: true, data: f.carries_data(), state: Some(f.state) }],
             original: String::new(),
             differs: Vec::new(),
+            says: Vec::new(),
+            replaces: Vec::new(),
+            replaced: Vec::new(),
+            confirm: if elsewhere::to_confirm(f, &sources.lives, &sources.mine) { f.address() } else { String::new() },
             maybe: Vec::new(),
             parted: Vec::new(),
         },
         totals: total.into_iter().collect(),
         credit,
+        unsaid: f.get("kind").is_empty(),
+        corrected: (!f.get("kind").is_empty()).then(|| f.get("kind") == "corrected"),
+        sirets: sirets(f.get("seller_ids").lines().filter_map(|l| l.split_once(':'))),
         me,
         seller: if seller.is_empty() && me { sources.mine.clone() } else { seller },
         name: words(f.get("seller").lines().next().unwrap_or("")),
-        number: compact(f.get("number")),
+        number: reading(f.get("number")),
         file: f.key.clone(),
         service: String::new(),
+        id: String::new(),
+        reference: String::new(),
         filed_on: f.filed_on(),
     }
-}
-
-/// A number as two records compare it: no space, no case.
-fn compact(number: &str) -> String {
-    number.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_uppercase).collect()
 }
 
 /// Whether a number holds its year: four digits that begin a run of them
@@ -623,37 +718,61 @@ fn holds_year(number: &str, day: Date) -> bool {
     number.match_indices(&year).any(|(at, _)| !number[..at].ends_with(|c: char| c.is_ascii_digit()))
 }
 
-/// Whether two sellers are one; none when nothing tells.
-fn same_seller(a: &Item, b: &Item) -> Option<bool> {
-    if !a.seller.is_disjoint(&b.seller) {
-        return Some(true);
-    }
+/// What the sellers of two records are to each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sellers {
+    /// An identifier in common, and none that says otherwise.
+    Same,
+    /// One company by its two establishments, or the person's business by a word alone.
+    Ask,
+    Other,
+    Unknown,
+}
+
+fn sellers(a: &Item, b: &Item) -> Sellers {
     // VAT numbers of two countries may be one seller's.
     let clash = |x: &(String, String), y: &(String, String)| x.0 == y.0 && (x.0 != "vat" || x.1.get(..2) == y.1.get(..2));
+    let siren = |i: &Item| i.seller.iter().filter(|(kind, _)| kind == "siren").map(|(_, v)| v.clone()).collect::<BTreeSet<_>>();
+    let (one, other) = (siren(a), siren(b));
+    // Two companies of one group may give one VAT number: their SIREN goes first.
+    if !one.is_empty() && !other.is_empty() && one.is_disjoint(&other) {
+        return Sellers::Other;
+    }
+    if !a.seller.is_disjoint(&b.seller) {
+        return if !a.sirets.is_empty() && !b.sirets.is_empty() && a.sirets.is_disjoint(&b.sirets) { Sellers::Ask } else { Sellers::Same };
+    }
     if a.seller.iter().any(|x| b.seller.iter().any(|y| clash(x, y))) {
-        return Some(false);
+        return Sellers::Other;
     }
     let received = |i: &Item| i.any.direction == Direction::Received;
     match (a.me, b.me) {
-        (true, true) => Some(true),
-        (true, false) if received(b) => Some(false),
-        (false, true) if received(a) => Some(false),
-        _ => None,
+        (true, true) => Sellers::Ask,
+        (true, false) if received(b) => Sellers::Other,
+        (false, true) if received(a) => Sellers::Other,
+        _ => Sellers::Unknown,
     }
 }
 
 /// What two records are to each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Link {
-    /// One invoice: the same file, the person's word, or the same seller, number and year.
+    /// One invoice: the same file, the person's word, or all that is certain (see the module).
     File,
     Said,
     Key,
     /// Probably one: asked.
     Maybe,
     None,
+    /// A corrected invoice and the one it replaces: two, tied as such.
+    Replaces,
     /// Never one, nor through a third.
     Apart,
+}
+
+/// Whether a service says it took its invoice from the other record.
+fn taken(a: &Item, b: &Item) -> bool {
+    let names = |from: &Item, of: &Item| !from.reference.is_empty() && from.reference == of.id;
+    names(a, b) || names(b, a)
 }
 
 fn link(a: &Item, b: &Item, said: bool) -> Link {
@@ -664,33 +783,41 @@ fn link(a: &Item, b: &Item, said: bool) -> Link {
     if !a.file.is_empty() && a.file == b.file {
         return Link::File;
     }
-    let seller = same_seller(a, b);
-    if seller == Some(false) {
+    let seller = sellers(a, b);
+    if seller == Sellers::Other {
         return Link::Apart;
     }
-    if said {
-        return Link::Said;
-    }
-    if a.number.is_empty() || a.number != b.number {
-        return Link::None;
-    }
+    let one_number = !a.number.is_empty() && a.number == b.number;
     let days = a.any.day.zip(b.any.day);
-    let one_day = days.map(|(a, b)| a == b);
-    let one_total = same_total(a, b);
     // The year tells two invoices apart only when the number does not hold it.
     let year = match (a.any.day, b.any.day) {
         (Some(day), other) | (other, Some(day)) if holds_year(&a.number, day) || other.is_some_and(|d| holds_year(&a.number, d)) => Some(true),
         _ => days.map(|(a, b)| a.year() == b.year()),
     };
+    if a.corrected.zip(b.corrected).is_some_and(|(a, b)| a != b) {
+        return if one_number && seller == Sellers::Same && year != Some(false) { Link::Replaces } else { Link::Apart };
+    }
+    if said {
+        return Link::Said;
+    }
+    if !one_number {
+        return Link::None;
+    }
+    let one_day = days.map(|(a, b)| a == b) == Some(true);
+    let one_total = same_total(a, b) == Some(true);
     match (seller, year) {
-        (Some(true), Some(false)) => Link::Apart,
-        // A credit note may hold the number of an invoice of another series: one whose kind is not said is asked about.
-        (Some(true), Some(true)) if a.credit != b.credit && (a.credit == Some(true) || b.credit == Some(true)) => Link::Maybe,
-        // Another day and another amount: two invoices given one number, as likely as one.
-        (Some(true), Some(true)) if one_day == Some(false) && one_total == Some(false) => Link::Maybe,
-        (Some(true), Some(true)) => Link::Key,
-        (Some(true), None) => Link::Maybe,
-        _ if one_total == Some(true) && (one_day == Some(true) || (!a.name.is_empty() && a.name == b.name)) => Link::Maybe,
+        (Sellers::Same, Some(false)) => Link::Apart,
+        (Sellers::Ask, Some(false)) => Link::None,
+        (Sellers::Same, Some(true)) => {
+            let currency = !a.any.currency.is_empty() && a.any.currency.eq_ignore_ascii_case(&b.any.currency);
+            // A service has no word for a corrected invoice: which one it holds is not known.
+            let told = a.corrected.is_some() == b.corrected.is_some() || (a.corrected != Some(true) && b.corrected != Some(true));
+            let kind = !a.unsaid && !b.unsaid && told;
+            let two_makers = a.any.origin != Origin::Filed && b.any.origin != Origin::Filed;
+            if currency && kind && (one_day || one_total) && (!two_makers || taken(a, b)) { Link::Key } else { Link::Maybe }
+        }
+        (Sellers::Same | Sellers::Ask, _) => Link::Maybe,
+        _ if one_total && (one_day || (!a.name.is_empty() && a.name == b.name)) => Link::Maybe,
         _ => Link::None,
     }
 }
@@ -731,15 +858,17 @@ pub fn lines(sources: &Sources) -> Vec<Any> {
         pairs.extend(group.iter().enumerate().flat_map(|(n, a)| group[n + 1..].iter().map(|b| (*a, *b))));
     }
     let linked = |a: usize, b: usize| link(&items[a], &items[b], same.contains(&(a.min(b), a.max(b))));
-    let apart = |a: usize, b: usize| parted.contains(&(a.min(b), a.max(b))) || linked(a, b) == Link::Apart;
+    let apart = |a: usize, b: usize| parted.contains(&(a.min(b), a.max(b))) || linked(a, b) >= Link::Replaces;
     // Sioul's own records take theirs first, then the surest ties.
     let mut sure: Vec<(bool, Link, usize, usize)> = pairs.iter().map(|(a, b)| (items[*a].any.origin != Origin::Own, linked(*a, *b), *a, *b)).filter(|(_, link, ..)| *link <= Link::Key).collect();
     sure.sort();
     let mut group_of: Vec<usize> = (0..items.len()).collect();
     let mut groups: Vec<Vec<usize>> = (0..items.len()).map(|n| vec![n]).collect();
-    for (_, _, a, b) in sure {
+    for (_, tie, a, b) in sure {
         let (one, other) = (group_of[a].min(group_of[b]), group_of[a].max(group_of[b]));
-        if one == other || groups[one].iter().any(|x| groups[other].iter().any(|y| apart(*x, *y))) {
+        // Two to ask about are never joined by a third, unless the file or the person says it.
+        let keeps = |x: usize, y: usize| apart(x, y) || (tie == Link::Key && linked(x, y) == Link::Maybe);
+        if one == other || groups[one].iter().any(|x| groups[other].iter().any(|y| keeps(*x, *y))) {
             continue;
         }
         let moved = std::mem::take(&mut groups[other]);
@@ -748,19 +877,25 @@ pub fn lines(sources: &Sources) -> Vec<Any> {
         groups[one].sort_unstable();
     }
     let (mut maybe, mut refused) = (BTreeSet::new(), BTreeSet::new());
+    let (mut replaces, mut replaced) = (BTreeSet::new(), BTreeSet::new());
     for (a, b) in &pairs {
         let (one, other) = (group_of[*a], group_of[*b]);
+        if linked(*a, *b) == Link::Replaces && !parted.contains(&(*a, *b)) {
+            let (new, old) = if items[*a].corrected == Some(true) { (one, other) } else { (other, one) };
+            replaces.insert((new, old));
+            replaced.insert((old, new));
+        }
         if one == other || linked(*a, *b) > Link::Maybe {
             continue;
         }
         if parted.contains(&(*a, *b)) {
             refused.extend([(one, other), (other, one)]);
-        } else if linked(*a, *b) == Link::Maybe && !groups[one].iter().any(|x| groups[other].iter().any(|y| apart(*x, *y))) {
+        } else if !groups[one].iter().any(|x| groups[other].iter().any(|y| apart(*x, *y))) {
             maybe.extend([(one, other), (other, one)]);
         }
     }
     let named = |pairs: &BTreeSet<(usize, usize)>, group: usize| pairs.iter().filter(|(one, _)| *one == group).map(|(_, other)| items[groups[*other][0]].any.address.clone()).collect::<Vec<_>>();
-    let mut out: Vec<Any> = groups.iter().enumerate().filter(|(_, group)| !group.is_empty()).map(|(n, group)| Any { maybe: named(&maybe, n), parted: named(&refused, n), ..joined(&items, group) }).collect();
+    let mut out: Vec<Any> = groups.iter().enumerate().filter(|(_, group)| !group.is_empty()).map(|(n, group)| Any { maybe: named(&maybe, n), parted: named(&refused, n), replaces: named(&replaces, n), replaced: named(&replaced, n), ..joined(&items, group) }).collect();
     out.sort_by(|a, b| {
         let draft = |x: &Any| x.standing == Standing::Draft;
         draft(b).cmp(&draft(a)).then_with(|| a.day.is_some().cmp(&b.day.is_some())).then_with(|| b.day.cmp(&a.day)).then_with(|| super::natural(&b.number, &a.number)).then_with(|| b.address.cmp(&a.address))
@@ -788,7 +923,7 @@ fn joined(items: &[Item], group: &[usize]) -> Any {
     line.day = of.iter().find_map(|i| i.any.day);
     line.due = of.iter().find_map(|i| i.any.due);
     line.total = of.iter().find_map(|i| i.any.total);
-    line.missing = filed::NEEDED.iter().copied().filter(|f| of.iter().all(|i| i.any.missing.contains(f))).collect();
+    line.missing = filed::NEEDED.iter().copied().chain(["kind"]).filter(|f| of.iter().all(|i| i.any.missing.contains(f))).collect();
     line.carriers = of.iter().flat_map(|i| i.any.carriers.iter().cloned()).collect();
     // Its own life says where an invoice of Sioul's stands; elsewhere, the record that says the most.
     if line.origin != Origin::Own {
@@ -799,6 +934,15 @@ fn joined(items: &[Item], group: &[usize]) -> Any {
             line.remarks.push(Remark::Gone);
         }
     }
+    line.confirm = if line.origin == Origin::Filed { said(&of, |a| &a.confirm) } else { String::new() };
+    // What another record says of it and this line does not: said, never written here.
+    let told = |standing: Standing| match standing {
+        Standing::Paid => line.standing != Standing::Paid,
+        Standing::PartlyPaid => !matches!(line.standing, Standing::Paid | Standing::PartlyPaid),
+        Standing::Cancelled => !matches!(line.standing, Standing::Cancelled | Standing::Credited),
+        _ => false,
+    };
+    line.says = line.carriers.iter().filter(|c| told(c.standing)).map(|c| Says { address: c.address.clone(), source: c.source.clone(), standing: c.standing }).collect();
     // The file Sioul issued; else one that carries data, over a printed page.
     line.original = line.carriers.iter().filter(|c| c.file).min_by_key(|c| (c.origin != Origin::Own, !c.data)).map(|c| c.address.clone()).unwrap_or_default();
     if let Some(first) = of.iter().find(|i| i.any.total.is_some()) {
@@ -822,6 +966,16 @@ pub enum Word {
     Unsaid,
 }
 
+/// The records the person said are the one at `address`, and did not part since.
+pub(super) fn said_same(lives: &Lives, address: &str) -> Vec<String> {
+    let of = |(one, other): &(String, String)| -> Option<String> {
+        let one = one.strip_prefix(THE_SAME)?;
+        let found = if one == address { other.as_str() } else if other == address { one } else { return None };
+        (!lives.refused.contains(&(format!("{NOT_THE_SAME}{}", one.min(other)), one.max(other).to_string()))).then(|| found.to_string())
+    };
+    lives.refused.iter().filter_map(of).collect()
+}
+
 /// The marks of these words among the refusals (`lives::Book::refused`),
 /// before the first address, so that none reads as a refusal of a tie.
 const NOT_THE_SAME: &str = "not-the-same:";
@@ -834,59 +988,54 @@ const THE_SAME: &str = "the-same:";
 /// was said already. An error while the life files cannot be read now.
 pub fn say(dir: &Path, device: &str, these: &[String], those: &[String], word: Word, now_ms: i64) -> Result<Vec<String>, String> {
     let refused = Lives::load_whole(dir)?.refused;
-    let latest: BTreeMap<(String, String), i64> = lives::books(dir).into_iter().flat_map(|b| b.refused).fold(BTreeMap::new(), |mut at, r| {
-        let kept = at.entry((r.invoice, r.other)).or_insert(0);
-        *kept = r.at.max(*kept);
-        at
-    });
     let mut words = Vec::new();
     for (one, other) in these.iter().flat_map(|a| those.iter().map(move |b| (a.min(b), a.max(b)))).filter(|(a, b)| a != b).collect::<BTreeSet<_>>() {
         for (mark, on) in [(NOT_THE_SAME, word == Word::NotTheSame), (THE_SAME, word == Word::TheSame)] {
             let pair = (format!("{mark}{one}"), other.clone());
-            if refused.contains(&pair) == on {
-                continue;
+            if refused.contains(&pair) != on {
+                words.push((pair, on));
             }
-            // Past every word said of the two, so that a clock set ahead elsewhere does not win over this one.
-            let at = now_ms.max(latest.get(&pair).copied().unwrap_or(0).saturating_add(1));
-            words.push(NotThis { id: lives::word_id("same", &format!("{}|{}", pair.0, pair.1), device, at), invoice: pair.0, other: pair.1, on, at });
         }
     }
-    if words.is_empty() {
-        return Ok(Vec::new());
-    }
-    let ids = words.iter().map(|w| w.id.clone()).collect();
-    lives::change_own(dir, device, |book| book.refused.extend(words))?;
-    Ok(ids)
+    lives::say_refused(dir, device, "same", words, now_ms)
 }
 
 /// A line not made by Sioul said paid on `day` by `means` (as
 /// `life::pay_rest`), or no longer paid (none): the ids of what was written
-/// or taken back. Only one that was filed: a service says its own.
+/// or taken back. Said of each of its filed records, so that it stays when
+/// one of them goes. Only one that was filed: a service says its own.
 pub fn set_paid(dir: &Path, device: &str, line: &Any, day: Option<Date>, means: &str) -> Result<Vec<String>, String> {
     let filed: Vec<&str> = line.filed().collect();
-    let first = filed.first().filter(|_| line.origin != Origin::Own).ok_or_else(|| format!("{}: no filed invoice", line.address))?;
+    if filed.is_empty() || line.origin == Origin::Own {
+        return Err(format!("{}: no filed invoice", line.address));
+    }
     let lives = Lives::load_whole(dir)?;
     let Some(day) = day else {
         let ids: Vec<String> = filed.iter().flat_map(|address| lives.said_by_hand(address, false)).collect();
         super::life::take_back(dir, device, &ids)?;
         return Ok(ids);
     };
-    if filed.iter().any(|address| lives.settled.contains_key(*address)) {
+    let words: Vec<Settled> = filed
+        .iter()
+        .filter(|address| !lives.settled.contains_key(**address))
+        .map(|address| Settled { id: lives::settled_id(address, lives.next_rank(&format!("settled:{address}/"))), invoice: address.to_string(), date: day.to_string(), means: means.to_string() })
+        .collect();
+    if words.is_empty() {
         return Ok(Vec::new());
     }
-    let id = lives::settled_id(first, lives.next_rank(&format!("settled:{first}/")));
-    lives::change_own(dir, device, |book| book.settled.push(Settled { id: id.clone(), invoice: first.to_string(), date: day.to_string(), means: means.to_string() }))?;
-    Ok(vec![id])
+    let ids = words.iter().map(|w| w.id.clone()).collect();
+    lives::change_own(dir, device, |book| book.settled.extend(words))?;
+    Ok(ids)
 }
 
-/// A filed line the person disputes (`on`), or no longer: the ids of the words said.
+/// A filed line the person disputes (`on`), or no longer, said of each of its filed records: the ids of the words said.
 pub fn set_disputed(dir: &Path, device: &str, line: &Any, on: bool, now_ms: i64) -> Result<Vec<String>, String> {
     let filed: Vec<&str> = line.filed().collect();
     if filed.is_empty() || line.direction != Direction::Received {
         return Err(format!("{}: only an invoice received is disputed", line.address));
     }
     let mut ids = Vec::new();
-    for address in filed.into_iter().take(if on { 1 } else { usize::MAX }) {
+    for address in filed {
         ids.extend(filed::set_disputed(dir, device, address, on, now_ms)?);
     }
     Ok(ids)

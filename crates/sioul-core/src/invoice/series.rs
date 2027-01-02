@@ -212,8 +212,10 @@ impl Pattern {
     }
 
     /// The counter of `number` when it belongs to `day`'s sequence.
+    /// One past `MOST` is no number of a sequence.
     pub fn counter(&self, day: Date, number: &str) -> Option<u64> {
-        let mut rest = number;
+        let number = reading(number);
+        let mut rest = number.as_str();
         let mut found = None;
         let year = |digits: usize, rest: &mut &str, wanted: Option<String>| -> Option<()> {
             let head = rest.get(..digits)?;
@@ -225,7 +227,11 @@ impl Pattern {
         };
         for (i, part) in self.parts.iter().enumerate() {
             match part {
-                Part::Text(t) => rest = rest.strip_prefix(t.as_str())?,
+                Part::Text(t) => {
+                    let text = one_case(t);
+                    let text = if i == 0 { text.trim_start() } else { text.as_str() };
+                    rest = rest.strip_prefix(if i + 1 == self.parts.len() { text.trim_end() } else { text })?;
+                }
                 Part::Year4 => year(4, &mut rest, (self.reset != Reset::Never).then(|| format!("{:04}", day.year())))?,
                 Part::Year2 => year(2, &mut rest, (self.reset != Reset::Never).then(|| format!("{:02}", day.year() % 100)))?,
                 Part::Month => year(2, &mut rest, (self.reset == Reset::Daily).then(|| format!("{:02}", day.month())))?,
@@ -243,13 +249,37 @@ impl Pattern {
                     if take == 0 {
                         return None;
                     }
-                    found = rest[..take].parse::<u64>().ok();
+                    found = rest[..take].parse::<u64>().ok().filter(|n| *n <= MOST);
                     rest = &rest[take..];
                 }
             }
         }
         if rest.is_empty() { found } else { None }
     }
+}
+
+/// The largest counter of a sequence. A number that says more (a service's, a
+/// file's) is none of Sioul's.
+pub const MOST: u64 = 999_999_999_999;
+
+/// Its letters in one case, its spaces one where they follow one another.
+fn one_case(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if !c.is_whitespace() {
+            out.extend(c.to_uppercase());
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out
+}
+
+/// A number as Sioul reads it everywhere, for its numbering as for telling
+/// two invoices apart: neither its case nor how many spaces follow one
+/// another tell anything; a space parts two numbers (« 1 23 », « 12 3 »).
+pub fn reading(number: &str) -> String {
+    one_case(number).trim().to_string()
 }
 
 /// One sequence's last number given.
@@ -370,18 +400,22 @@ pub fn next(pattern: &Pattern, day: Date, journal: &Journal, records: &[Invoice]
     (pattern.number(day, n), n)
 }
 
-/// A number of a sequence the journal gave, with no record here.
+/// Numbers of a sequence the journal gave that follow one another, with no record here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Missing {
     pub sequence: String,
+    /// The first one's counter, and the last one's: the same when it is alone.
     pub counter: u64,
-    /// The number itself, when the sequence says it whole (its year written
-    /// in, no month): else only its counter is known.
+    pub last: u64,
+    /// The first number itself and the last one, when the sequence says them
+    /// whole (its year written in, no month): else only the counters are known.
     pub number: Option<String>,
+    pub last_number: Option<String>,
 }
 
 /// The numbers of each sequence of the journal, up to its last, with no
-/// record in `records`: each said, never given again.
+/// record in `records`, in runs: said, never given again. Its work is by the
+/// records there are, whatever the journal's last number.
 pub fn missing(journal: &Journal, records: &[Invoice]) -> Vec<Missing> {
     let mut out = Vec::new();
     for (sequence, last) in &journal.series {
@@ -390,7 +424,14 @@ pub fn missing(journal: &Journal, records: &[Invoice]) -> Vec<Missing> {
         let Ok(pattern) = Pattern::parse(sequence, Reset::Never) else { continue };
         let whole = !pattern.parts.iter().any(|p| matches!(p, Part::Year4 | Part::Year2 | Part::Month | Part::Day));
         let have: std::collections::BTreeSet<u64> = records.iter().filter_map(|r| pattern.counter(day, &r.number)).collect();
-        out.extend((1..=last.last).filter(|n| !have.contains(n)).map(|n| Missing { sequence: sequence.clone(), counter: n, number: whole.then(|| pattern.number(day, n)) }));
+        let named = |n: u64| whole.then(|| pattern.number(day, n));
+        let mut from = 1;
+        for held in have.into_iter().filter(|n| (1..=last.last).contains(n)).chain([last.last.saturating_add(1)]) {
+            if held > from {
+                out.push(Missing { sequence: sequence.clone(), counter: from, last: held - 1, number: named(from), last_number: named(held - 1) });
+            }
+            from = held.saturating_add(1);
+        }
     }
     out
 }
@@ -492,6 +533,31 @@ mod tests {
         assert_eq!(yearly.counter(day("2026-12-28"), "20260301-007"), Some(7));
     }
 
+    /// The work is by the numbers there are, never by their size.
+    #[test]
+    fn a_number_far_above_the_others_costs_nothing() {
+        let usual = Pattern::of_prefix("");
+        let mut journal = Journal::default();
+        journal.series.insert("2026-{N:3}".into(), Last { last: 1_000_000_000_000, number: "2026-1000000000000".into(), day: "2026-11-10".into() });
+        let gone = missing(&journal, &numbered(&["2026-001", "2026-003"]));
+        assert_eq!(gone.iter().map(|m| (m.counter, m.last)).collect::<Vec<_>>(), [(2, 2), (4, 1_000_000_000_000)]);
+        // One no sequence can hold is none of it: the next is as if it were not there.
+        for huge in ["2026-18446744073709551615", "2026-18446744073709551616", "2026-1000000000000"] {
+            assert_eq!(next(&usual, day("2026-11-16"), &Journal::default(), &numbered(&["2026-004", huge]), &BTreeMap::new()).0, "2026-005", "{huge}");
+        }
+    }
+
+    /// Case and doubled spaces tell nothing; a space parts two numbers.
+    #[test]
+    fn a_number_is_read_one_way() {
+        let pattern = Pattern::parse("F-{YYYY} {N:3}", Reset::Yearly).unwrap();
+        for written in ["F-2026 004", "f-2026  004", " F-2026\u{a0}004 "] {
+            assert_eq!(pattern.counter(day("2026-11-16"), written), Some(4), "{written}");
+        }
+        assert_eq!(pattern.counter(day("2026-11-16"), "F-2026004"), None);
+        assert_ne!(reading("1 23"), reading("12 3"));
+    }
+
     /// A number is never given twice: the journal remembers past a record
     /// deleted by hand, and another device's claim past a record not come yet.
     #[test]
@@ -505,6 +571,9 @@ mod tests {
         let claimed = BTreeMap::from([("2026-{N:3}".to_string(), 8u64)]);
         assert_eq!(next(&usual, today, &journal, &records, &claimed).0, "2026-009");
         assert_eq!(missing(&journal, &records).into_iter().map(|m| m.number).collect::<Vec<_>>(), [Some("2026-004".to_string())]);
+        // Two that follow one another are one run.
+        let run = missing(&journal, &numbered(&["2026-001", "2026-004"])).into_iter().map(|m| (m.counter, m.last, m.last_number)).collect::<Vec<_>>();
+        assert_eq!(run, [(2, 3, Some("2026-003".to_string())), (5, 5, Some("2026-005".to_string()))]);
         // A month in the pattern: the missing counter is said, its month not guessed.
         let mut monthly = Journal::default();
         monthly.series.insert("F2026{MM}-{N:3}".into(), Last { last: 2, number: "F202611-002".into(), day: "2026-11-10".into() });

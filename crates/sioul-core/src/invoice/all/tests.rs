@@ -90,7 +90,7 @@ fn one_invoice_by_three_ways_is_one() {
     let dir = dir("three");
     let frozen = b"%PDF-1.7 issued by Sioul";
     keep_issued(&dir, &Invoice { file: "2026-001.pdf".into(), file_sha256: crate::ids::sha256(frozen), ..own("2026-001", 12_000) }).unwrap();
-    let there = service("ledger", "1", "2026-001", "120.00");
+    let there = Record { file_sha256: crate::ids::sha256(frozen), ..service("ledger", "1", "2026-001", "120.00") };
     write(&dir, &there);
     // Its own PDF downloaded again, and its electronic copy from a portal.
     let pdf = file(&dir, frozen);
@@ -138,7 +138,8 @@ fn a_year_counts_only_when_the_number_does_not_hold_it() {
 fn totals_that_differ_are_said() {
     let dir = dir("differ");
     keep_issued(&dir, &own("2026-001", 12_000)).unwrap();
-    let mut there = service("ledger", "1", "2026-001", "150.00");
+    // The service says it took it from Sioul's.
+    let mut there = Record { external_reference: "2026-001".into(), ..service("ledger", "1", "2026-001", "150.00") };
     write(&dir, &there);
     let all = lines_of(&dir);
     assert_eq!((all.len(), all[0].total), (1, Some(12_000)));
@@ -153,7 +154,7 @@ fn totals_that_differ_are_said() {
     let mut last = own("2026-002", 7_000);
     last.totals.with_tax = 12_000;
     keep_issued(&dir, &last).unwrap();
-    write(&dir, &service("ledger", "2", "2026-002", "120.00"));
+    write(&dir, &Record { external_reference: "2026-002".into(), ..service("ledger", "2", "2026-002", "120.00") });
     assert!(lines_of(&dir)[0].differs.is_empty());
 }
 
@@ -183,7 +184,7 @@ fn a_probable_one_is_asked_and_joined_by_the_person() {
 fn not_the_same_holds_on_two_devices() {
     let (desk, phone) = (dir("parted-desk"), dir("parted-phone"));
     keep_issued(&desk, &own("2026-001", 12_000)).unwrap();
-    let there = service("ledger", "1", "2026-001", "120.00");
+    let there = Record { external_reference: "2026-001".into(), ..service("ledger", "1", "2026-001", "120.00") };
     write(&desk, &there);
     let copy = file(&desk, &xml(380, "2026-001", "2026-11-20", "120.00", ME, SHOP));
     let exchange = |from: &Path, to: &Path, device: &str| {
@@ -272,13 +273,25 @@ fn a_service_s_words_are_the_person_s() {
         let all = of_service(vec![Record { state: state.into(), ..service("ledger", "1", "A-1", "50.00") }]);
         (all[0].standing, all[0].remarks.clone(), all[0].left)
     };
-    for state in ["open", "SENT", "UNPAID", "upcoming", "late", ""] {
+    for state in ["open", "SENT", "UNPAID", "upcoming", "late"] {
         assert_eq!(stands(state), (Standing::Sent, vec![], Some(5_000)), "{state}");
     }
     assert_eq!(stands("void"), (Standing::Cancelled, vec![], Some(0)));
     assert_eq!(stands("uncollectible"), (Standing::Sent, vec![Remark::GivenUp], Some(5_000)));
     assert_eq!(stands("MARKED_AS_PAID"), (Standing::Paid, vec![Remark::MarkedPaid], Some(0)));
-    assert_eq!(stands("archived"), (Standing::Unknown, vec![], Some(5_000)), "never taken for unpaid");
+    for state in ["archived", ""] {
+        assert_eq!(stands(state), (Standing::Unknown, vec![], Some(5_000)), "never taken for unpaid, nor for sent");
+    }
+    // What is left of it tells more than a word that waits; money that went back is not paid, whatever the flag.
+    let with = |state: &str, left: &str, paid: bool| {
+        let line = of_service(vec![Record { state: state.into(), left: left.into(), paid, ..service("ledger", "1", "A-1", "100.00") }]).remove(0);
+        (line.standing, line.paid, line.left)
+    };
+    for state in ["open", "late", "", "uncollectible", "archived"] {
+        assert_eq!(with(state, "60.00", false), (Standing::PartlyPaid, Some(4_000), Some(6_000)), "{state}");
+    }
+    assert_eq!(with("refunded", "0.00", true).0, Standing::Unknown);
+    assert_eq!(with("", "0.00", true).0, Standing::Paid);
 }
 
 #[test]
@@ -362,4 +375,156 @@ fn every_word_has_its_text() {
         }
         assert!(Standing::ALL.iter().all(|s| Standing::named(s.id()) == Some(*s)));
     }
+}
+
+/// Two who make invoices, each with its own numbers, may give one number the
+/// same day for the same amount: asked, never joined by themselves.
+#[test]
+fn one_number_of_two_services_is_asked() {
+    let first = service("ledger", "1", "0007", "120.00");
+    let mut second = Record { date: "2026-05-02".into(), customer_name: "Autre".into(), ..service("shop", "2", "0007", "120.00") };
+    for on in ["2026-05-02", "2026-11-20"] {
+        second.date = on.into();
+        let all = of_service(vec![first.clone(), second.clone()]);
+        assert_eq!(all.len(), 2, "{on}");
+        assert_eq!((all[0].maybe.clone(), all[1].maybe.clone()), (vec![all[1].address.clone()], vec![all[0].address.clone()]), "{on}");
+    }
+    // One of a service and one of Sioul's, the same.
+    let sources = Sources { own: vec![own("0007", 12_000)], external: vec![first.clone()], ..Sources::default() };
+    assert_eq!(lines(&sources).iter().map(|l| l.maybe.len()).collect::<Vec<_>>(), [1, 1]);
+    // The same file, or the one saying it took it from the other: one.
+    let sha = crate::ids::sha256(b"one file");
+    assert_eq!(of_service(vec![Record { file_sha256: sha.clone(), ..first.clone() }, Record { file_sha256: sha, ..second.clone() }]).len(), 1);
+    let mine = crate::invoice::mine(&settings(), []);
+    let taken = Sources { external: vec![Record { id: "inv-1".into(), ..first }, Record { external_reference: "inv-1".into(), ..second }], mine, ..Sources::default() };
+    assert_eq!(lines(&taken).len(), 1);
+}
+
+/// An electronic invoice whose seller is known by these identifiers.
+fn of_seller(number: &str, on: &str, total: &str, ids: &[(&str, &str)]) -> (Vec<u8>, String) {
+    (xml(380, number, on, total, (SHOP.0, ""), ME), ids.iter().map(|(kind, value)| format!("{kind}:{value}")).collect::<Vec<_>>().join("\n"))
+}
+
+fn filed_of(dir: &Path, seller: (Vec<u8>, String)) -> String {
+    let address = file(dir, &seller.0);
+    filed::set_fields(dir, "desk", &address, &[("seller_ids", seller.1.as_str())], NOW).unwrap();
+    address
+}
+
+/// Each establishment of a company may keep its own numbers: one number of
+/// two SIRETs is asked. Two SIRENs are two, one VAT number of their group or not.
+#[test]
+fn two_establishments_are_asked_and_two_companies_are_two() {
+    let two = |name: &str, one: &[(&str, &str)], other: &[(&str, &str)]| {
+        let dir = dir(name);
+        filed_of(&dir, of_seller("1042", "2026-11-20", "120.00", one));
+        filed_of(&dir, of_seller("1042", "2026-11-20", "80.00", other));
+        lines_of(&dir).iter().map(|l| l.maybe.len()).collect::<Vec<_>>()
+    };
+    assert_eq!(two("sirets", &[("siret", "40483304800012")], &[("siret", "40483304800020")]), [1, 1]);
+    assert_eq!(two("one-siret", &[("siret", "404 833 048 00012")], &[("siret", "40483304800012")]), [0], "one line");
+    assert_eq!(two("siren-alone", &[("siren", "404833048")], &[("siret", "40483304800020")]), [0], "one gives its SIREN alone");
+    assert_eq!(two("group", &[("siren", "404833048"), ("vat", "BE0123456749")], &[("siren", "552100554"), ("vat", "BE0123456749")]), [0, 0]);
+}
+
+/// Two invoices as likely two as one stay two lines, whatever a third one
+/// agrees with, and in whatever order they came.
+#[test]
+fn a_third_record_joins_no_two_to_ask_about() {
+    let a = xml(380, "12", "2026-03-01", "100.00", SHOP, ME);
+    let b = xml(380, "12", "2026-03-01", "120.00", SHOP, ME);
+    let c = xml(380, "12", "2026-04-09", "120.00", SHOP, ME);
+    for (n, order) in [[&a, &b, &c], [&a, &c, &b], [&b, &a, &c], [&b, &c, &a], [&c, &a, &b], [&c, &b, &a]].iter().enumerate() {
+        let dir = dir(&format!("third-{n}"));
+        let of: Vec<(String, &Vec<u8>)> = order.iter().map(|bytes| (file(&dir, bytes), *bytes)).collect();
+        let address = |bytes: &Vec<u8>| of.iter().find(|(_, b)| *b == bytes).unwrap().0.clone();
+        let all = lines_of(&dir);
+        assert_eq!(all.len(), 2, "{n}");
+        assert!(all.iter().all(|l| l.maybe.len() == 1 && !(l.addresses().contains(&address(&a)) && l.addresses().contains(&address(&c)))), "{n}: {all:#?}");
+        // The person's word goes over it.
+        say(&dir, "desk", &all[0].addresses(), &all[1].addresses(), Word::TheSame, NOW).unwrap();
+        assert_eq!(lines_of(&dir).len(), 1, "{n}");
+    }
+}
+
+/// A corrected invoice under the number of the one it replaces: two lines,
+/// each saying the other. A kind nobody said is asked, and is to complete on one issued.
+#[test]
+fn a_corrected_one_replaces_and_an_unsaid_kind_is_asked() {
+    let dir = dir("corrected");
+    let old = file(&dir, &xml(380, "F-12", "2026-11-20", "120.00", SHOP, ME));
+    let new = file(&dir, &xml(384, "F-12", "2026-11-20", "100.00", SHOP, ME));
+    let all = lines_of(&dir);
+    let of = |address: &str| all.iter().find(|l| l.address == address).unwrap();
+    assert_eq!((all.len(), of(&new).kind.as_str(), of(&new).total), (2, "corrected", Some(10_000)));
+    assert_eq!((of(&new).replaces.clone(), of(&old).replaced.clone()), (vec![old.clone()], vec![new.clone()]));
+    assert!(all.iter().all(|l| l.maybe.is_empty()) && of(&old).replaces.is_empty() && of(&new).replaced.is_empty());
+    // A scan of a credit note nobody said is one, under an invoice's number.
+    let dir = self::dir("kind-unsaid");
+    write(&dir, &service("ledger", "1", "12", "120.00"));
+    let scan = file(&dir, b"%PDF-1.7 no data");
+    filed::set_fields(&dir, "desk", &scan, &[("direction", "issued"), ("number", "12"), ("day", "2026-11-20"), ("total", "120.00"), ("currency", "EUR"), ("seller", ME.0)], NOW + 1).unwrap();
+    let all = lines_of(&dir);
+    let line = all.iter().find(|l| l.address == scan).unwrap();
+    assert_eq!((all.len(), line.maybe.len(), line.missing.clone()), (2, 1, vec!["kind"]));
+    filed::set_fields(&dir, "desk", &scan, &[("kind", "invoice")], NOW + 2).unwrap();
+    assert_eq!(lines_of(&dir).len(), 1);
+}
+
+/// Sioul's own life leads; what the service says of the payment is said beside, and written nowhere.
+#[test]
+fn what_another_record_says_of_the_payment_is_said() {
+    let dir = dir("says");
+    keep_issued(&dir, &own("2026-001", 12_000)).unwrap();
+    crate::invoice::life::mark_sent(&dir, "desk", "2026-001", day("2026-11-21")).unwrap();
+    let there = |state: &str| Record { external_reference: "2026-001".into(), state: state.into(), ..service("ledger", "1", "2026-001", "120.00") };
+    for (state, said) in [("paid", vec![Standing::Paid]), ("partially_paid", vec![Standing::PartlyPaid]), ("void", vec![Standing::Cancelled]), ("open", vec![]), ("archived", vec![])] {
+        write(&dir, &there(state));
+        let line = lines_of(&dir).remove(0);
+        assert_eq!((line.standing, line.paid, line.says.iter().map(|o| o.standing).collect::<Vec<_>>()), (Standing::Sent, Some(0), said), "{state}");
+    }
+    // A payment said on a filed copy is said the same way.
+    write(&dir, &there("open"));
+    let copy = file(&dir, &xml(380, "2026-001", "2026-11-20", "120.00", ME, SHOP));
+    set_paid(&dir, "desk", &lines(&Sources { filed: filed::all(&dir).unwrap(), ..Sources::default() })[0], Some(day("2026-12-02")), "transfer").unwrap();
+    let line = lines_of(&dir).remove(0);
+    assert_eq!((line.standing, line.says), (Standing::Sent, vec![Says { address: copy, source: String::new(), standing: Standing::Paid }]));
+    assert!(crate::invoice::all_in(&dir)[0].payments.is_empty());
+}
+
+/// « Paid » and « disputed » stay when the copy they were said of goes.
+#[test]
+fn paid_and_disputed_stay_when_a_copy_goes() {
+    for disputed in [false, true] {
+        let dir = dir(&format!("copies-{disputed}"));
+        for total in ["120.00", "120.0"] {
+            file(&dir, &xml(380, "F-12", "2026-11-20", total, SHOP, ME));
+        }
+        let line = lines_of(&dir).remove(0);
+        assert_eq!(line.carriers.len(), 2);
+        let ids = if disputed { set_disputed(&dir, "desk", &line, true, NOW).unwrap() } else { set_paid(&dir, "desk", &line, Some(day("2026-12-02")), "transfer").unwrap() };
+        assert_eq!(ids.len(), 2);
+        assert_eq!(lines_of(&dir)[0].paid, Some(if disputed { 0 } else { 12_000 }), "counted once");
+        filed::remove(&dir, "desk", &line.address, true, NOW + 1).unwrap();
+        let left = lines_of(&dir).remove(0);
+        assert_eq!((left.carriers.len(), left.standing), (1, if disputed { Standing::Disputed } else { Standing::Paid }));
+    }
+}
+
+/// An invoice of before sending was noted says so; one received below zero is never paid.
+#[test]
+fn what_nobody_could_say_is_not_known() {
+    let older = Invoice { older: Some(Default::default()), ..own("2026-001", 12_000) };
+    assert_eq!(lines(&Sources { own: vec![older], ..Sources::default() })[0].standing, Standing::Unknown);
+    let dir = dir("below-zero");
+    file(&dir, &xml(380, "F-12", "2026-11-20", "-50.00", SHOP, ME));
+    let line = lines_of(&dir).remove(0);
+    assert_eq!((line.standing, line.total, line.left), (Standing::Unknown, Some(-5_000), None));
+}
+
+/// A space parts two numbers; the way a number is written does not.
+#[test]
+fn a_number_is_read_as_the_numbering_reads_it() {
+    let two = |one: &str, other: &str| of_service(vec![service("ledger", "1", one, "120.00"), service("shop", "2", other, "120.00")])[0].maybe.len();
+    assert_eq!((two("f-2026  004", "F-2026 004"), two("1 23", "12 3")), (1, 0));
 }

@@ -13910,6 +13910,8 @@ impl qobject::Sioul {
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || Some(crate::offices::contact_hours(&key)).filter(|t| !t.is_empty()).unwrap_or_else(|| "null".into()))
             }
+            // Settings ▸ Invoices' next number (InvoiceSettings.qml): every invoice kept here is read for it.
+            "next-invoice-number" => Arc::new(crate::invoices::next_number),
             // The pages' own lists, read off the window's thread as each page opens (implementer 89's
             // « Left »): the wallet (PapersPage.qml), the letters (LettersPage.qml), each leaving out
             // what waits for its Undo's seconds (in memory); the Porch's cards (PorchPage.qml): the

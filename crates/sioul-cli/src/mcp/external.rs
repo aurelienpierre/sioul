@@ -16,6 +16,7 @@ use super::tools::{Answer, Args};
 use crate::Session;
 use serde_json::{Map, Value, json};
 use sioul_core::agentwrites::FileChange;
+use sioul_core::clients::for_invoices::HealthRead;
 use sioul_core::consent::Consent;
 use sioul_core::invoice::{self, external};
 use sioul_core::invoice::external::ties::{self, Tie, Ties, World};
@@ -53,10 +54,9 @@ fn clients_of(record: &external::Record, found: &Ties, world: &World) -> std::co
 /// project it is in open (none: while things outside projects are open),
 /// and no client it may be for holding a health mark in its file: tied,
 /// found by its customer's card or only offered, the presets on or off
-/// (`clients_of`), nor the client holding the card it bills.
-fn allowed(consent: &Consent, record: &external::Record, found: &Ties, world: &World) -> bool {
-    let opening = sioul_core::clients::door::opening();
-    allowed_by(consent, record, found, world, &|reference, card| sioul_core::clients::protect::health_at_issue(&opening, reference, card, None))
+/// (`clients_of`), nor the client holding the card it bills; the clients as `read`.
+fn allowed(consent: &Consent, record: &external::Record, found: &Ties, world: &World, read: &HealthRead) -> bool {
+    allowed_by(consent, record, found, world, &|reference, card| read.at_issue(reference, card, None))
 }
 
 /// `allowed`, the health of a client asked of `health` (a client's address
@@ -82,17 +82,16 @@ pub(super) fn kept(loaded: &Loaded) -> std::collections::BTreeSet<String> {
     if records.is_empty() {
         return Default::default();
     }
-    let opening = sioul_core::clients::for_invoices::opening();
+    // The clients read once, whatever the number of their invoices.
+    let read = HealthRead::of(&sioul_core::clients::for_invoices::opening());
     let world = ties::world(loaded, &invoice::folder(), &records, None);
-    // Each client asked once, whatever the number of their invoices.
-    let told: std::cell::RefCell<std::collections::BTreeMap<(String, String), bool>> = Default::default();
-    kept_among(&records, &world, &|reference, card| *told.borrow_mut().entry((reference.to_string(), card.to_string())).or_insert_with(|| sioul_core::clients::for_invoices::health_at_issue(&opening, reference, card, None)))
+    kept_among(&records, &world, read.blind(), &|reference, card| read.at_issue(reference, card, None))
 }
 
 /// `kept`, the health of a client asked of `health` as `allowed_by` does;
-/// asked of no client and no card it says whether nothing can be told.
-fn kept_among(records: &[external::Record], world: &World, health: &dyn Fn(&str, &str) -> bool) -> std::collections::BTreeSet<String> {
-    let (blind, open) = (health("", ""), Consent::new(&[], true));
+/// `blind` while who the clients are cannot be told whole.
+fn kept_among(records: &[external::Record], world: &World, blind: bool, health: &dyn Fn(&str, &str) -> bool) -> std::collections::BTreeSet<String> {
+    let open = Consent::new(&[], true);
     records.iter().filter(|r| blind || !allowed_by(&open, r, &ties::ties(r, world, &[], None), world, health)).map(external::Record::address).collect()
 }
 
@@ -199,15 +198,16 @@ pub fn external_invoices(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let (all, world) = read_all(s, &loaded);
     let lives = invoice::lives::Lives::load(&invoice::folder());
+    let read = HealthRead::of(&sioul_core::clients::for_invoices::opening());
     if let Some(address) = args.text("address")? {
         let (record, found) = all.iter().find(|(r, _)| r.address() == address).ok_or_else(|| format!("Sioul keeps no external invoice at “{}”: external_invoices lists them.", crate::one_line(&address)))?;
-        if !allowed(&consent, record, found, &world) {
+        if !allowed(&consent, record, found, &world, &read) {
             return Err(access::kept("This invoice"));
         }
         let fields = fields_of(record, found, &world, &lives);
         return Ok(Answer { text: line_of(s, record), data: json!({ "fields": fields }) });
     }
-    let shown: Vec<&(external::Record, Ties)> = all.iter().filter(|(r, t)| allowed(&consent, r, t, &world)).collect();
+    let shown: Vec<&(external::Record, Ties)> = all.iter().filter(|(r, t)| allowed(&consent, r, t, &world, &read)).collect();
     let kept = all.len() - shown.len();
     let mut lines: Vec<String> = shown.iter().map(|(r, _)| line_of(s, r)).collect();
     if lines.is_empty() && kept == 0 {
@@ -240,7 +240,7 @@ pub fn update_external_invoice(s: &Session, args: &Args) -> Result<Answer, Strin
     let consent = access::of(s, &loaded);
     let (all, world) = read_all(s, &loaded);
     let (record, found) = all.iter().find(|(r, _)| r.address() == address).ok_or_else(|| format!("Sioul keeps no external invoice at “{}”: external_invoices lists them.", crate::one_line(&address)))?;
-    if !allowed(&consent, record, found, &world) {
+    if !allowed(&consent, record, found, &world, &HealthRead::of(&sioul_core::clients::for_invoices::opening())) {
         return Err(access::kept("This invoice"));
     }
     let source = sioul_core::extensions::category(&record.extension);
@@ -414,8 +414,12 @@ mod tests {
         assert!(allowed_by(&open, &record, &found, &other, &marked), "{found:?}");
         // The consent keeps the same ones, for every other tool; all while nothing can be told.
         for (world, kept) in [(&off, 1), (&named, 1), (&refused, 1), (&hand, 1), (&other, 0)] {
-            assert_eq!(kept_among(std::slice::from_ref(&record), world, &marked).len(), kept);
+            assert_eq!(kept_among(std::slice::from_ref(&record), world, false, &marked).len(), kept);
         }
-        assert_eq!(kept_among(&[record], &other, &|_, _| true), [address].into());
+        // One with no client and no card: nothing tells it from a marked client's while a record does not read.
+        let nobody = external::Record { customer: String::new(), customer_name: String::new(), ..record };
+        let world = World::default();
+        assert!(kept_among(std::slice::from_ref(&nobody), &world, false, &marked).is_empty());
+        assert_eq!(kept_among(&[nobody], &world, true, &marked), [address].into());
     }
 }

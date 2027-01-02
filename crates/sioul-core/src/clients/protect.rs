@@ -139,33 +139,73 @@ pub fn health_invoice(door: &dyn super::door::Door, client: &str, settings: &sup
 /// so that the invoice is named by its number alone and kept from agents;
 /// false only where no client is kept (no store) or none is named.
 pub fn health_at_issue(opening: &super::door::Opening, reference: &str, contact: &str, profiles: Option<&super::Clients>) -> bool {
-    let door = match opening {
-        super::door::Opening::Open(door) => door.clone(),
-        super::door::Opening::Wait => return true,
-        super::door::Opening::NoStore => return false,
-    };
-    let reference = reference.trim();
-    let Ok(read) = super::record::every(door.as_ref()) else { return true };
-    if read.damaged > 0 && !reference.is_empty() {
-        return true;
+    HealthRead::of(opening).at_issue(reference, contact, profiles)
+}
+
+/// The clients read once, to ask `health_at_issue` of many invoices: each
+/// record is opened once, and each client's file once at most.
+pub struct HealthRead {
+    /// None while nothing can be told.
+    clients: Option<Vec<Client>>,
+    damaged: bool,
+    /// None with no store.
+    door: Option<std::sync::Arc<dyn super::door::Door>>,
+    told: std::cell::RefCell<std::collections::BTreeMap<String, bool>>,
+}
+
+impl HealthRead {
+    pub fn of(opening: &super::door::Opening) -> HealthRead {
+        let told = std::cell::RefCell::default();
+        match opening {
+            super::door::Opening::Wait => HealthRead { clients: None, damaged: false, door: None, told },
+            super::door::Opening::NoStore => HealthRead { clients: Some(Vec::new()), damaged: false, door: None, told },
+            super::door::Opening::Open(door) => {
+                let read = super::record::every(door.as_ref()).ok();
+                HealthRead { damaged: read.as_ref().is_some_and(|r| r.damaged > 0), clients: read.map(|r| r.items), door: Some(door.clone()), told }
+            }
+        }
     }
-    let clients = read.items;
-    let by_card = |address: &str| -> Option<String> {
-        let key = super::ties::card_key(address)?;
-        clients.iter().filter(|c| c.listed() && c.cards.iter().any(|u| super::ties::card_key(u).as_deref() == Some(key.as_str()))).map(|c| c.id.clone()).min()
-    };
-    let named_profile = profiles.and_then(|p| p.list.iter().find(|p| !reference.is_empty() && !p.id.starts_with(super::address::PREFIX) && (p.id == reference || p.name.eq_ignore_ascii_case(reference))));
-    let id = super::address::Address::parse(reference)
-        .map(|a| a.client().to_string())
-        .or_else(|| named_profile.and_then(|p| clients.iter().filter(|c| c.profile == p.id).map(|c| c.id.clone()).min().or_else(|| super::ties::card_of_address(&p.contact).and_then(|_| by_card(&p.contact)))))
-        .or_else(|| (!contact.trim().is_empty()).then(|| by_card(contact.trim())).flatten())
-        .or_else(|| super::ties::card_of_address(reference).and_then(|_| by_card(reference)));
-    let Some(id) = id else { return false };
-    let client = match super::record::find(door.as_ref(), &id) {
-        Ok(Some(c)) => c,
-        Ok(None) => return false,
-        Err(_) => return true,
-    };
+
+    /// Whether who the clients are cannot be told whole: the store waiting,
+    /// its list closed, or a record that does not read, whose name and cards
+    /// nothing says.
+    pub fn blind(&self) -> bool {
+        self.clients.is_none() || self.damaged
+    }
+
+    /// `health_at_issue`, of this reading.
+    pub fn at_issue(&self, reference: &str, contact: &str, profiles: Option<&super::Clients>) -> bool {
+        let (reference, contact) = (reference.trim(), contact.trim());
+        let Some(clients) = &self.clients else { return true };
+        if self.damaged && !(reference.is_empty() && contact.is_empty()) {
+            return true;
+        }
+        let Some(door) = &self.door else { return false };
+        let by_card = |address: &str| -> Option<String> {
+            let key = super::ties::card_key(address)?;
+            clients.iter().filter(|c| c.listed() && c.cards.iter().any(|u| super::ties::card_key(u).as_deref() == Some(key.as_str()))).map(|c| c.id.clone()).min()
+        };
+        let named_profile = profiles.and_then(|p| p.list.iter().find(|p| !reference.is_empty() && !p.id.starts_with(super::address::PREFIX) && (p.id == reference || p.name.eq_ignore_ascii_case(reference))));
+        let id = super::address::Address::parse(reference)
+            .map(|a| a.client().to_string())
+            .or_else(|| named_profile.and_then(|p| clients.iter().filter(|c| c.profile == p.id).map(|c| c.id.clone()).min().or_else(|| super::ties::card_of_address(&p.contact).and_then(|_| by_card(&p.contact)))))
+            .or_else(|| (!contact.is_empty()).then(|| by_card(contact)).flatten())
+            .or_else(|| super::ties::card_of_address(reference).and_then(|_| by_card(reference)));
+        let Some(mut id) = id else { return false };
+        // A join followed to the client it joined, as `record::find` does.
+        for _ in 0..super::record::JOINS {
+            let Some(client) = clients.iter().find(|c| c.id == id) else { return false };
+            if client.joined.is_empty() || client.joined == id {
+                return *self.told.borrow_mut().entry(id).or_insert_with_key(|id| file_health(door.as_ref(), id));
+            }
+            id = client.joined.clone();
+        }
+        false
+    }
+}
+
+/// Whether a client's file holds a health mark; true when it cannot be told.
+fn file_health(door: &dyn super::door::Door, id: &str) -> bool {
     // The templates' marks: none without a configuration; one that does not read cannot be told.
     let path = crate::config::default_path();
     let settings = match crate::config::Config::load(&path) {
@@ -173,7 +213,7 @@ pub fn health_at_issue(opening: &super::door::Opening, reference: &str, contact:
         Err(_) if !crate::files::exists(&path) => super::template::Settings::default(),
         Err(_) => return true,
     };
-    health_invoice(door.as_ref(), &client.id, &settings).unwrap_or(true)
+    health_invoice(door, id, &settings).unwrap_or(true)
 }
 
 /// The addresses of a client agents must not get because of what its cards
@@ -355,6 +395,57 @@ mod tests {
         let note = crate::clients::file::write_note(door.as_ref(), &plain.id, &crate::clients::file::Note { text: "x".into(), ..Default::default() }, &settings).unwrap();
         door.damage(&crate::clients::file::note_path(&plain.id, &note.id));
         assert!(health_at_issue(&open, "sioul:contact/c-plain", "", None), "a part that does not read counts");
+    }
+
+    /// A door that counts the clients' records it opens.
+    struct Counting(std::sync::Arc<Memory>, std::sync::Mutex<std::collections::BTreeMap<String, usize>>);
+
+    impl crate::clients::door::Door for Counting {
+        fn read(&self, path: &str) -> Result<Option<crate::clients::door::Opened>, crate::clients::Error> {
+            *self.1.lock().unwrap().entry(path.to_string()).or_default() += 1;
+            self.0.read(path)
+        }
+        fn write(&self, path: &str, bytes: &[u8], expect: crate::clients::door::Expect) -> Result<u64, crate::clients::Error> {
+            self.0.write(path, bytes, expect)
+        }
+        fn remove(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.remove(path)
+        }
+        fn list(&self, folder: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.list(folder)
+        }
+        fn folders(&self, under: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.folders(under)
+        }
+        fn purge(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.purge(path)
+        }
+        fn purge_under(&self, folder: &str) -> Result<usize, crate::clients::Error> {
+            self.0.purge_under(folder)
+        }
+    }
+
+    /// Many invoices asked of one reading open each client's record once; a
+    /// damaged record hides whose card a card is.
+    #[test]
+    fn many_invoices_read_each_client_once() {
+        let door = std::sync::Arc::new(Memory::new());
+        let clients: Vec<Client> = (0..3).map(|n| record::make(door.as_ref(), &format!("Client {n}"), &[format!("card-{n}")], Billing::default()).unwrap()).collect();
+        let counting = std::sync::Arc::new(Counting(door.clone(), Default::default()));
+        let read = HealthRead::of(&super::super::door::Opening::Open(counting.clone()));
+        assert!(!read.blind());
+        for _ in 0..4 {
+            for (n, client) in clients.iter().enumerate() {
+                assert!(!read.at_issue(&client.uri(), "", None) && !read.at_issue("", &format!("card-{n}"), None));
+            }
+        }
+        let counts = counting.1.lock().unwrap().clone();
+        assert!(clients.iter().all(|c| counts[&record::record_path(&c.id)] == 1) && counts.values().all(|n| *n == 1), "{counts:?}");
+        door.damage(&record::record_path(&clients[1].id));
+        let open = super::super::door::Opening::Open(door);
+        assert!(HealthRead::of(&open).blind());
+        assert!(health_at_issue(&open, "", "card-1", None), "the card's client may be the one that does not read");
+        assert!(!health_at_issue(&open, "", "", None), "nobody named");
     }
 
     /// A client follows its cards and projects: kept when a card is, or when a

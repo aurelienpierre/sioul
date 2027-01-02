@@ -18,7 +18,7 @@ use std::path::PathBuf;
 
 pub use super::address::{PREFIX, client_uri};
 pub use super::door::{Door, Opening, opening};
-pub use super::protect::health_at_issue;
+pub use super::protect::{HealthRead, health_at_issue};
 pub use super::{Clients, Profile, resolve};
 
 /// The external invoice at `invoice` tied to `client` in its tie files

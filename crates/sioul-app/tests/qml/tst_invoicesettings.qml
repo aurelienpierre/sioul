@@ -37,7 +37,7 @@ Item {
             name: "Camille Exemple", trade_name: "", address: "2 place de l’Exemple", postcode: "69001", city: "Lyon", country: "", country_default: "FR", email: "",
             banks: [{ holder: "Camille Exemple", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "", valid: true }], qr: true, payment: "",
             terms_days: null, terms_default: 30, end_of_month: false, penalty_rate: null, penalty_default: "12.15 % (ECB rate + 10 points)", penalty_help: mock.penaltyHelp,
-            language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: mock.reset, credit_pattern: "", next: "2026-015",
+            language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: mock.reset, credit_pattern: "",
             lines: [{ id: "penalties", text: "Late payment: { $rate }.", own: "", subject: "PMT", off: false, preset: true }], insurance: "", capital: "",
             declares: true, activities: ["services-bic"], activity_choices: [{ id: "services-bic", name: "Services (BIC)" }, { id: "bnc", name: "Liberal profession (BNC)" }], declare: "", periods: [{ id: "quarter", name: "Each quarter" }, { id: "month", name: "Each month" }],
             vl: false, started: "", vat_period: "", debits: false, contributions: [], platform: "", unread: [], external_overlap: mock.overlap
@@ -75,6 +75,16 @@ Item {
         }
         function textArgs(key, args) {
             return key
+        }
+        // The next number, or why there is none, asked off the window's thread.
+        property string nextLine: "2026-015"
+        property int nextAsks: 0
+        signal answered(string key, string answer)
+        function ask(kind, json) {
+            if (kind !== "next-invoice-number")
+                return ""
+            mock.nextAsks += 1
+            return mock.nextLine
         }
         function invoiceSettings() {
             return JSON.stringify(root.view(mock.asked))
@@ -160,6 +170,20 @@ Item {
             block = createTemporaryObject(blockComponent, root, { width: 700 })
             tryVerify(() => named(block, "externalOverlap").length === 1, 3000)
             compare(named(block, "externalOverlap")[0].text, mock.overlap)
+        }
+
+        // Under the numbering: the line read off the window's thread, asked again after a value is
+        // saved; never an empty « The next number: » when there is none, but why.
+        function test_the_next_number_or_why_there_is_none() {
+            mock.asked = false
+            const block = createTemporaryObject(blockComponent, root, { width: 700, more: true })
+            tryVerify(() => named(block, "nextNumber").length === 1, 3000)
+            compare(named(block, "nextNumber")[0].text, "2026-015")
+            const asks = mock.nextAsks
+            block.save("pattern", "F-{N:3}")
+            compare(mock.nextAsks, asks + 1)
+            mock.answered("next-invoice-number ", "The filed invoices cannot be read now: filed")
+            compare(named(block, "nextNumber")[0].text, "The filed invoices cannot be read now: filed")
         }
 
         // The words typed for one scheme are never another's: a scheme changed shows its own.

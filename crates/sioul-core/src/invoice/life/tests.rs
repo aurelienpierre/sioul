@@ -724,7 +724,7 @@ fn issuing_is_all_or_nothing() {
     assert!(twice.contains("2026-008"), "{twice}");
     // A record deleted by hand: its number is not given again; the gap is said.
     crate::invoice::remove_issued(&place.invoices(), "2026-008").unwrap();
-    assert_eq!(series::missing(&series::Journal::load(&place.invoices()), &all_in(&place.invoices())).last().and_then(|m| m.number.clone()).as_deref(), Some("2026-008"));
+    assert_eq!(series::missing(&series::Journal::load(&place.invoices()), &all_in(&place.invoices())).last().and_then(|m| m.last_number.clone()).as_deref(), Some("2026-008"));
     // A draft's id is its file's name: a path written inside a file is never one (F20).
     let drafts = place.invoices().join(crate::invoice::DRAFTS);
     std::fs::write(drafts.join("odd name.toml"), std::fs::read_to_string(drafts.join(format!("{}.toml", again.draft))).unwrap().replace(&format!("draft = \"{}\"", again.draft), "draft = \"../2026-001\"")).unwrap();

@@ -239,7 +239,11 @@ pub(crate) fn list(asked: &str) -> String {
     years.dedup();
     let statuses: Vec<Value> = STATUSES.iter().filter(|s| rows.iter().any(|r| r["status"] == **s)).map(|s| json!({ "id": s, "label": tr().text(&format!("invoices-status-{s}"), None) })).collect();
     let shown = shown_rows(rows, &asked);
-    let mut said = missing_words(invoice::series::missing(&journal, &all));
+    // The numbers invoices issued elsewhere hold are not missing; while they are not known, that is said instead.
+    let mut said = match invoice::missing_in(&folder, &settings_of(&load_config()), &all) {
+        Ok(missing) => missing.iter().map(missing_words).collect(),
+        Err(why) => vec![why.text(tr())],
+    };
     said.extend(invoice::twice_in(&folder).into_iter().map(|t| say("invoice-cli-twice", &[("number", t.number), ("first", t.clients.0), ("second", t.clients.1), ("file", t.copy.display().to_string())])));
     said.extend(invoice::lives::Lives::load(&folder).newer.iter().chain(invoice::series::Journal::newer(&folder).iter()).chain(invoice::newer_in(&folder).iter()).map(|p| say("invoice-cli-newer", &[("file", p.display().to_string())])));
     json!({ "rows": shown, "clients": clients, "years": years, "statuses": statuses, "said": said, "declares": !all.is_empty() }).to_string()
@@ -493,34 +497,15 @@ pub(crate) fn external_act(qt: &QtThread, shared: &Arc<Shared>, address: &str, a
     }
 }
 
-/// The numbers with no record here, said in few lines: a run of numbers
-/// that follow one another as one ("2026-001 to 2026-013 have no record on
-/// this device."), a number alone as itself.
-fn missing_words(missing: Vec<invoice::series::Missing>) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut run: Vec<invoice::series::Missing> = Vec::new();
-    let flush = |run: &mut Vec<invoice::series::Missing>, out: &mut Vec<String>| {
-        match run.as_slice() {
-            [] => {}
-            [one] => out.push(match &one.number {
-                Some(number) => say("invoice-cli-missing", &[("number", number.clone())]),
-                None => say("invoice-cli-missing-in", &[("sequence", one.sequence.clone()), ("n", one.counter.to_string())]),
-            }),
-            [first, .., last] => out.push(match (&first.number, &last.number) {
-                (Some(a), Some(b)) => say("invoices-missing-run", &[("first", a.clone()), ("last", b.clone())]),
-                _ => say("invoices-missing-run-in", &[("sequence", first.sequence.clone()), ("first", first.counter.to_string()), ("last", last.counter.to_string())]),
-            }),
-        }
-        run.clear();
-    };
-    for m in missing {
-        if run.last().is_some_and(|l| l.sequence != m.sequence || l.counter + 1 != m.counter) {
-            flush(&mut run, &mut out);
-        }
-        run.push(m);
+/// The numbers with no record here that follow one another, in one line
+/// ("2026-001 to 2026-013 have no record on this device."); one alone as itself.
+fn missing_words(gone: &invoice::series::Missing) -> String {
+    match (&gone.number, &gone.last_number) {
+        (Some(number), _) if gone.counter == gone.last => say("invoice-cli-missing", &[("number", number.clone())]),
+        (Some(first), Some(last)) => say("invoices-missing-run", &[("first", first.clone()), ("last", last.clone())]),
+        _ if gone.counter == gone.last => say("invoice-cli-missing-in", &[("sequence", gone.sequence.clone()), ("n", gone.counter.to_string())]),
+        _ => say("invoices-missing-run-in", &[("sequence", gone.sequence.clone()), ("first", gone.counter.to_string()), ("last", gone.last.to_string())]),
     }
-    flush(&mut run, &mut out);
-    out
 }
 
 // ---------------------------------------------------------------- the editor
@@ -966,6 +951,7 @@ pub(crate) fn issue(qt: &QtThread, shared: &Arc<Shared>, id: &str, revision: &st
             Ok(made) => made,
             Err(life::NotIssued::Moved(words)) => return Ok(json!({ "error": words, "moved": true })),
             Err(life::NotIssued::Refused(words)) => return Err(words),
+            Err(life::NotIssued::Held { words, draft, held }) => return Ok(json!({ "error": words, "number_held": { "address": held.address, "number": held.number, "file": held.file_name, "draft": draft } })),
         };
         // The claim says the new number at once, not at the next minute's renewal.
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
@@ -1727,9 +1713,6 @@ pub(crate) fn settings_view() -> String {
     asks.dedup();
     let pattern = life::pattern_of(s, Kind::Invoice);
     let folder = invoice::folder();
-    // The numbers of invoices issued elsewhere are never given (`invoice::numbers_taken`); none is said while they cannot be read.
-    let taken = invoice::numbers_taken(&folder).ok();
-    let next = pattern.as_ref().ok().zip(taken).map(|(p, taken)| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &taken, &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
     // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
     let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     // The rate as the invoice prints it: yours, else the preset's with its note (review 39 R39-5).
@@ -1810,7 +1793,6 @@ pub(crate) fn settings_view() -> String {
         "reset": life::pattern_of(s, Kind::Invoice).map_or_else(|_| invoice::series::Reset::named(s.reset.trim()).id(), |p| p.reset().id()),
         "reset_written": s.reset.trim(),
         "credit_pattern": s.credit_pattern,
-        "next": next,
         "lines": lines,
         "insurance": s.insurance,
         "capital": s.capital,
@@ -1836,6 +1818,22 @@ pub(crate) fn settings_view() -> String {
     }
     view
     .to_string()
+}
+
+/// Settings ▸ Invoices' line under the numbering: the next number, the
+/// invoice issued elsewhere that holds it, or why none is known now; a
+/// pattern that does not read says it in the view. Reads the invoices'
+/// folder: asked off the window's thread (`next-invoice-number`).
+pub(crate) fn next_number() -> String {
+    let config = load_config();
+    let (s, folder, today) = (settings_of(&config), invoice::folder(), today());
+    let Ok(pattern) = life::pattern_of(&s, Kind::Invoice) else { return " ".into() };
+    let records = invoice::numbers_taken(&folder);
+    let (number, n) = invoice::series::next(&pattern, today, &invoice::series::Journal::load(&folder), &records, &crate::share::claimed_series(projects::INVOICES));
+    match invoice::elsewhere::held(&folder, &s, &records) {
+        Err(why) => why.text(tr()),
+        Ok(held) => held.iter().find(|h| h.is(&pattern, today, &number, n)).map_or_else(|| say("invoices-settings-next", &[("number", number.clone())]), |h| h.text(&number, tr())),
+    }
 }
 
 /// A JSON object of a list's row made a TOML table: texts, switches and
@@ -2159,9 +2157,8 @@ mod tests {
     #[test]
     fn missing_numbers_are_said_as_runs() {
         use invoice::series::Missing;
-        let m = |n: u64| Missing { sequence: "2026-{N:3}".into(), counter: n, number: Some(format!("2026-{n:03}")) };
-        let said = missing_words(vec![m(1), m(2), m(3), m(7)]);
-        assert_eq!(said.len(), 2, "{said:?}");
+        let m = |n: u64, last: u64| Missing { sequence: "2026-{N:3}".into(), counter: n, last, number: Some(format!("2026-{n:03}")), last_number: Some(format!("2026-{last:03}")) };
+        let said = [missing_words(&m(1, 3)), missing_words(&m(7, 7))];
         assert!(said[0].contains("2026-001") && said[0].contains("2026-003") && !said[0].contains("2026-002"), "{said:?}");
         assert!(said[1].contains("2026-007"), "{said:?}");
     }

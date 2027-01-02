@@ -39,6 +39,12 @@ ColumnLayout {
     property var lines: []
     property var contributions: []
 
+    // The next number, or why there is none: read off the window's thread (`invoices::next_number`).
+    readonly property Asked nextAsk: Asked {
+        sioul: block.sioul
+        kind: "next-invoice-number"
+    }
+
     function reload() {
         block.view = JSON.parse(block.sioul.invoiceSettings() || "null")
         if (!block.view)
@@ -48,6 +54,7 @@ ColumnLayout {
         block.banks = block.view.banks.map(b => ({ holder: b.holder, iban: b.iban, bic: b.bic }))
         block.lines = block.view.lines.map(l => Object.assign({}, l))
         block.contributions = block.view.contributions.map(c => Object.assign({}, c))
+        block.nextAsk.again()
     }
 
     // One value saved (its key without "invoice."), then read again.
@@ -661,8 +668,9 @@ ColumnLayout {
             }
         }
         Label {
+            objectName: "nextNumber"
             Layout.fillWidth: true
-            text: block.view ? (block.view.pattern_problem !== "" ? block.view.pattern_problem : block.sioul.textWith("invoices-settings-next", "number", block.view.next)) : ""
+            text: block.view ? (block.view.pattern_problem !== "" ? block.view.pattern_problem : block.nextAsk.text.trim()) : ""
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.pixelSize: 12

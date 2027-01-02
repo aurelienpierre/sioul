@@ -25,6 +25,7 @@
 pub mod all;
 pub mod cii;
 pub mod edit;
+pub mod elsewhere;
 pub mod epc;
 pub mod external;
 pub mod filed;
@@ -206,16 +207,36 @@ pub fn records_in(dir: &Path) -> Vec<Invoice> {
     records_and_twice(dir).0
 }
 
-/// The numbers Sioul's numbering must never give (`series::next`): its own
-/// records', those external invoices hold (`external::taken_numbers`), and
-/// those of invoices issued elsewhere and filed (`filed::taken_numbers`). An
-/// error while the filed ones cannot be read: no number is given then.
-pub fn numbers_taken(dir: &Path) -> Result<Vec<Invoice>, String> {
+/// The numbers Sioul's numbering goes on from (`series::next`): its own
+/// records' and those external invoices hold (`external::taken_numbers`).
+/// Those of filed invoices never move it: `elsewhere::held`.
+pub fn numbers_taken(dir: &Path) -> Vec<Invoice> {
     let mut out = records_in(dir);
-    let mine = out.iter().flat_map(|i| &i.issuer.ids).filter_map(|i| filed::identity(&i.kind, &i.value)).collect();
     out.extend(external::taken_numbers(dir));
-    out.extend(filed::taken_numbers(dir, &mine)?);
-    Ok(out)
+    out
+}
+
+/// The identifiers of the person's business, as two parties compare them:
+/// the settings' and those of the invoices Sioul issued.
+pub(crate) fn mine<'a>(settings: &crate::config::InvoiceSettings, issued: impl IntoIterator<Item = &'a Invoice>) -> std::collections::BTreeSet<(String, String)> {
+    let of = |ids: &[Identifier]| ids.iter().filter_map(|i| filed::identity(&i.kind, &i.value)).collect::<Vec<_>>();
+    let mut out: std::collections::BTreeSet<_> = of(&life::issuer_ids(settings)).into_iter().collect();
+    out.extend(issued.into_iter().flat_map(|i| of(&i.issuer.ids)));
+    out
+}
+
+/// The numbers the journals of `dir` gave that no invoice known here holds,
+/// Sioul's own (`issued`), a service's or a filed one; an error while the
+/// filed ones cannot be read.
+pub fn missing_in(dir: &Path, settings: &crate::config::InvoiceSettings, issued: &[Invoice]) -> Result<Vec<series::Missing>, elsewhere::Unknown> {
+    let journal = series::Journal::load(dir);
+    if series::missing(&journal, issued).is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut known = external::taken_numbers(dir);
+    known.extend(elsewhere::held(dir, settings, issued)?.into_iter().map(|h| Invoice { number: h.number, ..Invoice::default() }));
+    known.extend(issued.iter().map(|i| Invoice { number: i.number.clone(), ..Invoice::default() }));
+    Ok(series::missing(&journal, &known))
 }
 
 /// The numbers two different records of `dir` hold (`Twice`).
@@ -296,12 +317,10 @@ fn draft_file_id(stem: &str) -> Option<(String, String)> {
 /// a copy of (`Invoice::copy_of`).
 pub fn drafts_in(dir: &Path) -> Vec<Invoice> {
     let Ok(entries) = crate::files::read_dir(dir.join(DRAFTS)) else { return Vec::new() };
-    let mut out: Vec<Invoice> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
-        .filter_map(|p| read_draft(&p))
-        .collect();
+    newest_drafts(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).filter_map(|p| read_draft(&p)).collect())
+}
+
+fn newest_drafts(mut out: Vec<Invoice>) -> Vec<Invoice> {
     out.sort_by(|a, b| b.draft.cmp(&a.draft).then_with(|| a.copy_of.cmp(&b.copy_of)));
     out.dedup_by(|a, b| a.draft == b.draft);
     out
@@ -316,21 +335,44 @@ pub fn drafts_in(dir: &Path) -> Vec<Invoice> {
 /// none: no invoice. For a client's Delete, which never takes out a client
 /// such an invoice may bill, and says which (review 61 R61-8).
 pub fn unread_in(dir: &Path) -> Vec<String> {
+    read_own(dir).unread
+}
+
+/// Sioul's own invoices of a folder, read once.
+#[derive(Debug, Default)]
+pub(crate) struct OwnRead {
+    /// As `records_in`, `twice_in`, `drafts_in` and `unread_in` give them.
+    pub issued: Vec<Invoice>,
+    pub twice: Vec<Twice>,
+    pub drafts: Vec<Invoice>,
+    pub unread: Vec<String>,
+}
+
+pub(crate) fn read_own(dir: &Path) -> OwnRead {
     let folder = |path: &Path| match crate::files::read_dir(path) {
         Ok(entries) => Ok(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect::<Vec<PathBuf>>()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(_) => Err(()),
     };
     let named = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut out: Vec<String> = match folder(dir) {
-        Ok(_) => records_in(dir).into_iter().filter(|i| i.unreadable).map(|i| i.number).collect(),
+    let (issued, twice) = records_and_twice(dir);
+    let mut unread: Vec<String> = match folder(dir) {
+        Ok(_) => issued.iter().filter(|i| i.unreadable).map(|i| i.number.clone()).collect(),
         Err(()) => vec![named(dir)],
     };
+    let mut drafts = Vec::new();
     match folder(&dir.join(DRAFTS)) {
-        Ok(paths) => out.extend(paths.iter().filter(|p| read_draft(p).is_none()).map(|p| format!("{DRAFTS}/{}", named(p)))),
-        Err(()) => out.push(DRAFTS.to_string()),
+        Ok(paths) => {
+            for path in &paths {
+                match read_draft(path) {
+                    Some(draft) => drafts.push(draft),
+                    None => unread.push(format!("{DRAFTS}/{}", named(path))),
+                }
+            }
+        }
+        Err(()) => unread.push(DRAFTS.to_string()),
     }
-    out
+    OwnRead { issued, twice, drafts: newest_drafts(drafts), unread }
 }
 
 /// One draft of `dir`, by its id: its one file read (its own, else the

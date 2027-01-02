@@ -9,7 +9,7 @@ crates/sioul-app/src/invoices.rs	sioul_app::clientcard	5
 crates/sioul-app/src/invoices.rs	sioul_core::clients	44
 crates/sioul-cli/src/invoices.rs	sioul_core::clients	4
 crates/sioul-cli/src/mcp/clients.rs	sioul_core::invoice	1
-crates/sioul-cli/src/mcp/external.rs	sioul_core::clients	7
+crates/sioul-cli/src/mcp/external.rs	sioul_core::clients	5
 crates/sioul-cli/src/mcp/invoices.rs	sioul_core::clients	1
 crates/sioul-core/src/clients/moving.rs	sioul_core::invoice	4
 crates/sioul-core/src/invoice/external/tests.rs	sioul_core::clients	9
@@ -39,6 +39,7 @@ crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject::client
 crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject::open
 crates/sioul-core/src/clients/for_invoices.rs	gives	Clients
 crates/sioul-core/src/clients/for_invoices.rs	gives	Door
+crates/sioul-core/src/clients/for_invoices.rs	gives	HealthRead
 crates/sioul-core/src/clients/for_invoices.rs	gives	Opening
 crates/sioul-core/src/clients/for_invoices.rs	gives	PREFIX
 crates/sioul-core/src/clients/for_invoices.rs	gives	Profile
