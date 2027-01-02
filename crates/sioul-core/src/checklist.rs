@@ -26,9 +26,11 @@
 //!   ("Bring:"); it lasts until the next words that are no item.
 //! - **Its detail**: the lines indented under an item.
 //! - **A tick** changes one character of one line, nothing else (`ticked`).
-//! - **The free text and the list apart** (`free_text`): an agent rewriting
-//!   the notes never wipes the list. Sioul writes a list in one form
-//!   (`written`): the free text, a blank line, then the groups.
+//! - **Several lists** stay where they are written, words between them. Notes
+//!   written whole by an agent keep the ticks of the items they still hold
+//!   (`with_ticks`), and say those they no longer hold (`gone`).
+//! - **The free text and the list apart** (`free_text`): a list Sioul writes
+//!   (`written`) is the free text, a blank line, then the groups.
 //! - **Two versions that differ only by their ticks** (two devices ticking
 //!   different items) merge, every tick kept: done before not needed before
 //!   to do (`merge_ticks`; a whole iCalendar file, `merge_calendar`). A tick
@@ -257,7 +259,7 @@ pub fn free_text(notes: &str) -> String {
 
 /// The notes with their free text replaced by `free`, their checklist kept
 /// as it is, line for line (its marks, bullets and groups): `free` first,
-/// then the list. What an agent writes as notes never wipes the list.
+/// then the list. Words typed without seeing the list never wipe it.
 pub fn with_free_text(notes: &str, free: &str) -> String {
     let (_, listed) = read(notes);
     let mut list: Vec<&str> = Vec::new();
@@ -371,6 +373,45 @@ pub fn appended(notes: &str, text: &str, mark: Mark, detail: &[String]) -> Strin
     out.push(item);
     out.extend(lines[end + 1..].iter().map(|l| l.to_string()));
     out.join("\n")
+}
+
+/// `given`, notes written over `before`: an item of the same words keeps the tick it has in
+/// `before` when `given` has it to do (a tick is never lost: `ticked` takes it away); every other
+/// byte as given. Of several items of the same words, those of the same mark are matched first,
+/// then the others in order.
+pub fn with_ticks(before: &str, given: &str) -> String {
+    let old = items(before);
+    let new = items(given);
+    let same = |a: &Item, b: &Item| crate::words::folded(&a.text) == crate::words::folded(&b.text);
+    let mut taken = vec![false; old.len()];
+    let mut met = vec![false; new.len()];
+    for (item, met) in new.iter().zip(met.iter_mut()) {
+        if let Some(at) = (0..old.len()).find(|&i| !taken[i] && old[i].mark == item.mark && same(&old[i], item)) {
+            (taken[at], *met) = (true, true);
+        }
+    }
+    let mut out = given.to_string();
+    for item in new.iter().zip(&met).filter(|(item, met)| !**met && item.mark == Mark::Open).map(|(item, _)| item) {
+        if let Some(at) = (0..old.len()).find(|&i| !taken[i] && same(&old[i], item)) {
+            taken[at] = true;
+            out = ticked(&out, item.line, old[at].mark).unwrap_or(out);
+        }
+    }
+    out
+}
+
+/// The words of the items of `before` that `after` no longer holds, in order; as many of the same
+/// words as are gone.
+pub fn gone(before: &str, after: &str) -> Vec<String> {
+    let mut left: Vec<String> = items(after).iter().map(|i| crate::words::folded(&i.text)).collect();
+    items(before)
+        .into_iter()
+        .filter(|i| {
+            let folded = crate::words::folded(&i.text);
+            left.iter().position(|l| *l == folded).map(|at| left.swap_remove(at)).is_none()
+        })
+        .map(|i| i.text)
+        .collect()
 }
 
 /// A mark changed by a tap: to do or not needed becomes done; done, to do again.
@@ -1033,6 +1074,24 @@ mod tests {
         assert_eq!(appended("", "Keys", Mark::Skipped, &[]), "- [-] Keys");
         // In the middle of the notes: after the last item, the words after it kept.
         assert_eq!(appended("- [ ] A\n  detail\n\nAfter.", "B", Mark::Open, &[]), "- [ ] A\n  detail\n- [ ] B\n\nAfter.");
+    }
+
+    #[test]
+    fn notes_written_whole_keep_their_ticks_and_say_what_is_gone() {
+        let before = "Bring:\n- [x] Carte Vitale\n- [-] Scarf\n\nThen call.\n\n1. [ ] Ask the price\n2. [x] Écharpe";
+        // Two lists, words between them, each kept where it is; an item given to do keeps its tick.
+        let given = "Early.\n\nBring:\n* [ ] carte vitale\n- [ ] Scarf\n- [ ] Keys\n\nThen write.\n\n1. [x] Ask the price\n2. [ ] echarpe";
+        let kept = with_ticks(before, given);
+        assert_eq!(kept, "Early.\n\nBring:\n* [x] carte vitale\n- [-] Scarf\n- [ ] Keys\n\nThen write.\n\n1. [x] Ask the price\n2. [x] echarpe");
+        assert_eq!(gone(before, &kept), Vec::<String>::new());
+        assert_eq!(with_ticks(before, before), before);
+        // Two of the same words: each its own mark, whatever the order.
+        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [x] A"), "- [ ] A\n- [x] A");
+        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [ ] A"), "- [ ] A\n- [x] A");
+        // A line drawn in a block of code is no item.
+        assert_eq!(with_ticks("- [x] A", "```\n- [ ] A\n```"), "```\n- [ ] A\n```");
+        assert_eq!(gone("- [x] A\n- [ ] A\n- [ ] B\n- [ ] C", "- [ ] c\n- [x] A"), ["A", "B"]);
+        assert_eq!(gone("Words.", ""), Vec::<String>::new());
     }
 
     #[test]

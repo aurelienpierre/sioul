@@ -230,8 +230,8 @@ msgstr "**Il coupe les grosses en étapes de quelques minutes**, une action chac
 
 #. item
 #: docs/guide/for-adhd.md:53
-msgid "**It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other; what to carry goes on a list to tick (`set_checklist`), which the appointment's card shows under **Bring**."
-msgstr "**Il lie les choses entre elles** : une tâche attend celle d’avant ; une tâche qui prépare un rendez-vous lui est liée (`attach_to_event`), pour que sa date suive le rendez-vous ; le message du propriétaire est lié à sa tâche (`search_mail`, `link`), pour que l’un ouvre l’autre ; ce qu’il faut emporter va sur une liste à cocher (`set_checklist`), que la fiche du rendez-vous montre sous **À emporter**."
+msgid "**It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other; what to carry goes on a list to tick in the task's notes (`update_task`), which the appointment's card shows under **Bring**."
+msgstr "**Il lie les choses entre elles** : une tâche attend celle d’avant ; une tâche qui prépare un rendez-vous lui est liée (`attach_to_event`), pour que sa date suive le rendez-vous ; le message du propriétaire est lié à sa tâche (`search_mail`, `link`), pour que l’un ouvre l’autre ; ce qu’il faut emporter va sur une liste à cocher dans les notes de la tâche (`update_task`), que la fiche du rendez-vous montre sous **À emporter**."
 
 #. paragraph
 #: docs/guide/for-adhd.md:55

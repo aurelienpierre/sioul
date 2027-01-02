@@ -10708,7 +10708,6 @@ agent-item-checked = Un agent d’IA a marqué « { $item } » { $state ->
         [skipped] pas utile cette fois
        *[open] à faire
     } dans « { $title } ».
-agent-list-written = Un agent d’IA a écrit la liste de « { $title } ».
 agent-step-moved = Un agent d’IA a déplacé l’étape « { $title } » parmi les étapes de « { $whole } ».
 agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » un rendez-vous, dans { $calendar }.
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.

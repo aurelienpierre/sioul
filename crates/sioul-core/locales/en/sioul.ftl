@@ -10648,7 +10648,6 @@ agent-item-checked = An AI agent marked “{ $item }” { $state ->
         [skipped] not needed this time
        *[open] to do
     } in “{ $title }”.
-agent-list-written = An AI agent wrote the list of “{ $title }”.
 agent-step-moved = An AI agent moved the step “{ $title }” among the steps of “{ $whole }”.
 agent-task-to-event = An AI agent made the task “{ $title }” an appointment, in { $calendar }.
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.

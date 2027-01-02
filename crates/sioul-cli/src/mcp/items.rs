@@ -114,8 +114,8 @@ fn event_json(found: &Found, edit: &EventEdit, s: &Session) -> Value {
         "end": edit.end,
         "all_day": edit.all_day,
         "location": edit.location,
-        // The free text and the checklist apart (`checklist`): notes written back never wipe the list.
-        "notes": checklist::free_text(&edit.notes),
+        // Whole, their lists where they are written; `checklist`, each item with the number check_item takes.
+        "notes": edit.notes,
         "checklist": checklist_json(&edit.notes),
         "repeat": edit.repeat,
         "every": edit.every.max(1),
@@ -271,9 +271,10 @@ fn refuse_marks(args: &Args, fields: &[&str]) -> Result<(), String> {
 
 /// The arguments, each of `names` an agent gave back as `record` reads it, or
 /// masked as it went out (`mask::json`), left out: the person's own text
-/// stays as it is (review 82). Any other of them holding a mask's mark is
+/// stays as it is (review 82). `notes`, the person's own, take back the
+/// lines given as read, masked (`notes_unmasked`). Any other of them holding a mask's mark is
 /// refused (`refuse_marks`), nothing written.
-fn named_as_read(args: &Args, names: &[&str], record: &serde_json::Map<String, Value>) -> Result<serde_json::Map<String, Value>, String> {
+fn named_as_read(s: &Session, args: &Args, names: &[&str], record: &serde_json::Map<String, Value>, notes: &str) -> Result<serde_json::Map<String, Value>, String> {
     let mut named = args.joined(serde_json::Map::new());
     for name in names {
         if let (Some(given), Some(read)) = (named.get(*name), record.get(*name))
@@ -281,6 +282,10 @@ fn named_as_read(args: &Args, names: &[&str], record: &serde_json::Map<String, V
         {
             named.remove(*name);
         }
+    }
+    if let Some(given) = named.get("notes").and_then(Value::as_str) {
+        let own = notes_unmasked(s, super::tools::text_lines(given).trim_end(), notes)?;
+        named.insert("notes".into(), json!(own));
     }
     refuse_marks(&Args::of(&named), names)?;
     Ok(named)
@@ -296,7 +301,7 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
-    let named = named_as_read(args, &["title", "location", "notes"], &record)?;
+    let named = named_as_read(s, args, &["title", "location", "notes"], &record, &agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.notes).unwrap_or_default())?;
     let args = &Args::of(&named);
     // What it is for (16u): the person's own word, in their own file (`own_time`) for any
     // event, never the event's file. Checked first, written last: a call refused for the
@@ -560,6 +565,7 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     let before = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
     // Its times read and given in the person's time zone, its own clock beside: as `fields` reads it.
     let own_clock = before.clock.clone();
+    let notes_before = before.notes.clone();
     let mut edit = agenda::on_zone(before, &zone);
     edit.clock = own_clock;
     // Every field (`fields`), merged over it; `calendar` given as its argument.
@@ -593,8 +599,12 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
         }
     }
     if args.has("notes") {
-        edit.notes = free_text_given(args, &edit.notes)?;
+        edit.notes = args.body("notes")?;
     }
+    // Written whole, by `notes` or `fields`: the ticks of the items they still hold stay.
+    let given_notes = std::mem::take(&mut edit.notes);
+    edit.notes = if given_notes == notes_before { given_notes.clone() } else { checklist::with_ticks(&notes_before, &given_notes) };
+    let lists = lists_said(s, &notes_before, &given_notes, &edit.notes);
     if let Some(repeat) = args.text("repeat")? {
         if !matches!(repeat.as_str(), "none" | "daily" | "weekly" | "monthly" | "yearly") {
             return Err(format!("“repeat” is none, daily, weekly, monthly or yearly; not “{}”.", one_line(&repeat)));
@@ -722,7 +732,8 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     }
     say_in_window(line.clone(), files);
     let calendar = pim_collection(&at).unwrap_or(found.calendar.clone());
-    Ok(Answer { text: format!("{line}{kept_line}"), data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "calendar": format!("{}/{}", calendar.account, calendar.id), "legs_moved": legs_moved, "legs_kept_back": kept_back, "sent": false }) })
+    let text = std::iter::once(format!("{line}{kept_line}")).chain(lists).collect::<Vec<_>>().join("\n");
+    Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "calendar": format!("{}/{}", calendar.account, calendar.id), "legs_moved": legs_moved, "legs_kept_back": kept_back, "sent": false }) })
 }
 
 /// A meeting with others asked to change: only the person's own time
@@ -1002,15 +1013,38 @@ fn checklist_lines(notes: &str) -> Vec<String> {
     checklist::items(notes).iter().map(checklist_line).collect()
 }
 
-/// The notes given (`notes`): their free text, the checklist they hold kept
-/// as it is (`checklist::with_free_text`). Lines of a checklist in them are
-/// refused: the list is set by set_checklist, ticked by check_item.
-fn free_text_given(args: &Args, notes: &str) -> Result<String, String> {
-    let given = args.body("notes")?;
-    if !checklist::items(&given).is_empty() {
-        return Err("“notes” is the free text: the checklist (its “- [ ]” lines) is kept as it is; set_checklist writes it, check_item ticks it.".into());
+/// `notes` given back whole, changed beside lines read masked: each of those lines is the person's
+/// own (`fields::unmasked`, line by line). Refused when what it hides would then be read: a code
+/// whose label is taken out, a line moved out of what hid it. `given` as it is without a mark, or
+/// when the mask hides across lines.
+fn notes_unmasked(s: &Session, given: &str, real: &str) -> Result<String, String> {
+    let shown_of = |notes: &str| mask::json(json!(masked_notes(s, notes))).as_str().unwrap_or_default().to_string();
+    let shown = shown_of(real);
+    let lines = |text: &str| json!(text.split('\n').collect::<Vec<_>>());
+    if mask::mark_in(given).is_none() || shown.split('\n').count() != real.split('\n').count() {
+        return Ok(given.to_string());
     }
-    Ok(checklist::with_free_text(notes, &given))
+    let own = super::fields::unmasked("notes", &lines(given), Some(&lines(&shown)), Some(&lines(real)))?;
+    let own = own.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join("\n");
+    // What agents read next is what was given, its marks with it: nothing hidden shows.
+    Ok(if shown_of(&own) == given { own } else { given.to_string() })
+}
+
+/// What is said of the lists of notes written whole: the items taken out, those whose tick was
+/// kept though given to do. Named as agents read them.
+fn lists_said(s: &Session, before: &str, given: &str, after: &str) -> Vec<String> {
+    let (before, given, after) = (masked_notes(s, before), masked_notes(s, given), masked_notes(s, after));
+    let named = |items: Vec<String>| items.iter().map(|i| format!("“{}”", one_line(i))).collect::<Vec<_>>().join(", ");
+    let gone = checklist::gone(&before, &after);
+    let kept: Vec<String> = checklist::items(&given).into_iter().zip(checklist::items(&after)).filter(|(g, a)| g.mark != a.mark).map(|(_, a)| a.text).collect();
+    let mut said = Vec::new();
+    if !gone.is_empty() {
+        said.push(format!("Items no longer in the notes: {}. Say so to the person; Undo is in Sioul's window.", named(gone)));
+    }
+    if !kept.is_empty() {
+        said.push(format!("Ticks kept, though given to do: {}. check_item, with open, takes one away.", named(kept)));
+    }
+    said
 }
 
 /// Files changed twice in one call: the first before, the last after (Undo
@@ -1225,74 +1259,6 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "line": line, "open": open, "of": all.len(), "sent": false }) })
 }
 
-/// The groups asked: a name each ("" for none) and items, a text each or {text, state}.
-fn groups_asked(args: &Args) -> Result<Vec<checklist::Group>, String> {
-    let wrong = || "“groups” is a list of {name, items}: items a list of texts, or of {text, state}.".to_string();
-    let groups = args.raw("groups").and_then(Value::as_array).ok_or_else(wrong)?;
-    let mut out = Vec::new();
-    let mut count = 0;
-    for group in groups {
-        let fields = group.as_object().ok_or_else(wrong)?;
-        if let Some(other) = fields.keys().find(|k| !matches!(k.as_str(), "name" | "items")) {
-            return Err(format!("A group takes “name” and “items”, not “{}”.", one_line(other)));
-        }
-        let name = fields.get("name").and_then(Value::as_str).unwrap_or_default();
-        let mut entries = Vec::new();
-        for item in fields.get("items").and_then(Value::as_array).ok_or_else(wrong)? {
-            let entry = match item {
-                Value::String(text) => checklist::Entry { text: text.clone(), ..checklist::Entry::default() },
-                Value::Object(item) => {
-                    if let Some(other) = item.keys().find(|k| !matches!(k.as_str(), "text" | "state")) {
-                        return Err(format!("An item takes “text” and “state”, not “{}”.", one_line(other)));
-                    }
-                    let mark = match item.get("state").and_then(Value::as_str) {
-                        None => None,
-                        Some(word) => Some(Mark::parse(word).ok_or_else(|| format!("An item's “state” is done, open or skipped; not “{}”.", one_line(word)))?),
-                    };
-                    checklist::Entry { text: item.get("text").and_then(Value::as_str).ok_or_else(wrong)?.to_string(), mark, detail: Vec::new() }
-                }
-                _ => return Err(wrong()),
-            };
-            if one_line(&entry.text).trim().is_empty() {
-                return Err("An item has words.".into());
-            }
-            count += 1;
-            entries.push(entry);
-        }
-        out.push(checklist::Group { name: one_line(name), items: entries });
-    }
-    if count > MOST_ITEMS {
-        return Err(format!("A list holds {MOST_ITEMS} items at most: it is for scanning once."));
-    }
-    Ok(out)
-}
-
-/// The most items one list holds.
-pub const MOST_ITEMS: usize = 60;
-
-pub fn set_checklist(s: &Session, args: &Args) -> Result<Answer, String> {
-    refuse_marks(args, &["groups"])?;
-    let desk = Desk::read(s);
-    let holder = holder(s, &desk, &args.needed("of")?)?;
-    let groups = groups_asked(args)?;
-    let notes = holder.notes();
-    // Its free text kept; an item of the same words keeps its tick when no state is given.
-    let written = checklist::written(&checklist::free_text(&notes), &groups, &notes);
-    let title = holder.title();
-    let mut lines = Vec::new();
-    match holder.write_notes(s, &written)? {
-        Some(change) => {
-            let line = s.say("agent-list-written", &[("title", one_line(&title))]);
-            say_in_window(line.clone(), vec![change]);
-            lines.push(line);
-        }
-        None => lines.push("Nothing changed: the list says so already.".into()),
-    }
-    let written = masked_notes(s, &written);
-    lines.extend(checklist_lines(&written));
-    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "checklist": checklist_json(&written), "sent": false }) })
-}
-
 fn find_open_task(s: &Session, desk: &Desk, wanted: &str) -> Result<Task, String> {
     let open = desk.open_tasks();
     // Asked for by its address, a task kept from agents (a closed project's, health) is refused, saying so.
@@ -1371,7 +1337,7 @@ fn task_json(task: &Task) -> Value {
         "uri": links::task_uri(&task.uid),
         "uid": task.uid,
         "title": task.title,
-        "notes": checklist::free_text(&task.notes),
+        "notes": task.notes,
         "checklist": checklist_json(&task.notes),
         "location": task.location,
         "status": match task.status { Status::NeedsAction => "needs-action", Status::InProcess => "in-process", Status::Completed => "completed", Status::Cancelled => "cancelled" },
@@ -1815,7 +1781,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let task = find_open_task(s, &desk, &args.needed("task")?)?;
     may_change(&desk.consent, &links::task_uri(&task.uid))?;
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
-    let named = named_as_read(args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0)?;
+    let named = named_as_read(s, args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0, &task.notes)?;
     let args = &Args::of(&named);
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
@@ -1873,8 +1839,12 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         edit.title = title;
     }
     if args.has("notes") {
-        edit.notes = free_text_given(args, &edit.notes)?;
+        edit.notes = args.body("notes")?;
     }
+    // Written whole, by `notes` or `fields`: the ticks of the items they still hold stay.
+    let given_notes = std::mem::take(&mut edit.notes);
+    edit.notes = if given_notes == task.notes { given_notes.clone() } else { checklist::with_ticks(&task.notes, &given_notes) };
+    let lists = lists_said(s, &task.notes, &given_notes, &edit.notes);
     if args.has("location") {
         let words = args.line("location")?.unwrap_or_default();
         // Words over a card kept from agents, which they read as none: refused (review 33 R33-2).
@@ -2138,7 +2108,8 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
     }
     say_in_window(line.clone(), files);
-    Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
+    let text = std::iter::once(line).chain(lists).collect::<Vec<_>>().join("\n");
+    Ok(Answer { text, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
 }
 
 /// What `other_ends` and the task's own waits would refuse, checked before
