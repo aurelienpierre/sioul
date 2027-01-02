@@ -219,19 +219,19 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        if (state.query) {
-            listHead.searchText = state.query
-            page.sioul.searchContacts(state.query)
+        if ((state.query || "") !== listHead.searchText) {
+            listHead.searchText = state.query || ""
+            page.sioul.searchContacts(listHead.searchText)
         }
-        if (state.map)
-            page.mapShown = true
+        if (page.mapShown !== (state.map === true))
+            page.mapShown = state.map === true
         if (state.person)
             page.openPerson(state.person)
         else if (state.open)
             page.open(state.open)
         else if (state.duplicates)
             page.showDuplicates()
-        if (state.selecting || (state.selected || []).length > 0) {
+        if (state.selecting || page.selecting || (state.selected || []).length > 0 || page.selectedKeys.length > 0) {
             const chosen = {}
             for (const key of state.selected || [])
                 chosen[key] = true

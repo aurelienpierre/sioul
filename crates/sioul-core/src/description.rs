@@ -12,8 +12,10 @@
 //!   words alone.
 //! - **Links for the browser.** Links to the web, to an address (`mailto:`)
 //!   and to a number (`tel:`) are kept, and the window hands them on; it never
-//!   fetches one itself. Any other link shows its words and, after them, its
-//!   address as text. A web address written plainly is a link.
+//!   fetches one itself. A link to a thing of Sioul's (`sioul:task/…`,
+//!   `mid:…`, `links::kind_of`) is kept too: the window opens it in its own
+//!   view. Any other link shows its words and, after them, its address as
+//!   text. A web address written plainly is a link.
 //! - **Task lists** (GFM: `- [ ] item`, `- [x] item`, and `- [-] item`
 //!   for not needed this time, `checklist`) show a box, ☐, ☑ or ⊟, and no
 //!   bullet (`task_tables`). Drawn to be ticked (`description_html_tickable`,
@@ -172,7 +174,7 @@ fn drawn(markdown: &str, tickable: bool) -> String {
                 events.push(Event::End(TagEnd::Paragraph));
             }
             Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
-                if pictures.is_empty() && (link_type == LinkType::Email || kept(&dest_url, KEPT)) {
+                if pictures.is_empty() && (link_type == LinkType::Email || kept(&dest_url, KEPT) || names_a_thing(&dest_url)) {
                     links.push(None);
                     events.push(Event::Start(Tag::Link { link_type, dest_url, title, id }));
                 } else {
@@ -226,26 +228,25 @@ fn kept(address: &str, schemes: &[&str]) -> bool {
     address.split_once(':').is_some_and(|(scheme, rest)| !rest.is_empty() && schemes.iter().any(|s| scheme.eq_ignore_ascii_case(s)))
 }
 
+/// Whether an address names a thing of Sioul's, of a kind it knows.
+fn names_a_thing(address: &str) -> bool {
+    let id = address.strip_prefix("mid:").or_else(|| address.strip_prefix("sioul:").and_then(|rest| rest.split_once('/')).map(|(_, id)| id));
+    id.is_some_and(|id| !id.trim().is_empty()) && crate::links::kind_of(address) != crate::links::Kind::Other
+}
+
 /// A text with its web addresses ("https://…") made links, the way a message's
 /// plain text has them (`reading::linkify`): an address ends at a space, a
 /// bracket or a quote, without the stop that ends its sentence.
 fn bare_links<'a>(text: &str, events: &mut Vec<Event<'a>>) {
     let mut rest = text;
-    while let Some(at) = crate::reading::next_link(rest) {
-        let length = rest[at..].find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | ')' | ']')).unwrap_or(rest.len() - at);
-        let address = rest[at..at + length].trim_end_matches(['.', ',', ';', ':', '!', '?']);
-        if address.len() <= "https://".len() {
-            events.push(Event::Text(CowStr::from(rest[..at + address.len()].to_string())));
-        } else {
-            if at > 0 {
-                events.push(Event::Text(CowStr::from(rest[..at].to_string())));
-            }
-            let dest = CowStr::from(address.to_string());
-            events.push(Event::Start(Tag::Link { link_type: LinkType::Autolink, dest_url: dest.clone(), title: CowStr::from(""), id: CowStr::from("") }));
-            events.push(Event::Text(dest));
-            events.push(Event::End(TagEnd::Link));
+    while let Some((at, length, address)) = crate::reading::next_link(rest) {
+        if at > 0 {
+            events.push(Event::Text(CowStr::from(rest[..at].to_string())));
         }
-        rest = &rest[at + address.len()..];
+        events.push(Event::Start(Tag::Link { link_type: LinkType::Autolink, dest_url: CowStr::from(address.to_string()), title: CowStr::from(""), id: CowStr::from("") }));
+        events.push(Event::Text(CowStr::from(rest[at..at + length].to_string())));
+        events.push(Event::End(TagEnd::Link));
+        rest = &rest[at + length..];
     }
     if !rest.is_empty() {
         events.push(Event::Text(CowStr::from(rest.to_string())));
@@ -322,6 +323,19 @@ mod tests {
         assert!(html.contains("<p><strong>Before</strong></p>") && !html.contains("<h1"), "{html}");
         assert!(html.contains("<ol>") && html.contains("<li>Call</li>"), "{html}");
         assert_eq!(description_html("  \n "), "");
+    }
+
+    #[test]
+    fn a_link_to_a_thing_of_sioul_s_is_kept() {
+        for address in ["sioul:task/abc-1", "sioul:note/Home.md#Boiler", "mid:abc@example.org", "sioul:text/0123456789abcdef"] {
+            let html = description_html(&format!("See [it]({address})."));
+            assert!(html.contains(&format!("<a href=\"{address}\">it</a>")), "{html}");
+        }
+        // A kind Sioul does not know, no thing named, a box of the checklist written by hand.
+        for address in ["sioul:dose/1", "sioul:task/", "sioul:task", "sioul-check:3", "mid:"] {
+            let html = description_html(&format!("See [it]({address})."));
+            assert!(!html.contains("<a "), "{html}");
+        }
     }
 
     #[test]

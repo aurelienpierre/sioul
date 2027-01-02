@@ -95,11 +95,13 @@ QtObject {
     function go(key, view) {
         const place = door.here(view) ? door.pages[view] : undefined
         if (place === undefined) {
+            door.window.linkLeaves("")
             door.window.page = 12
             if (door.window.parametersPage)
                 door.window.parametersPage.showSetting(key)
             return
         }
+        door.window.linkLeaves("")
         door.window.page = place[0]
         const page = door.window[place[1]]
         // A page without a ⚙ of its own on this device (Android's Sites page): the page alone.

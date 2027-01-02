@@ -99,7 +99,6 @@ ColumnLayout {
 
             Layout.fillWidth: true
             padding: 4
-            enabled: thing.modelData.found
             onClicked: related.openThing(thing.modelData)
             Accessible.name: thing.modelData.how + ": " + thing.modelData.title
 
@@ -190,7 +189,7 @@ ColumnLayout {
         property var target: null
 
         MenuItem {
-            enabled: tieMenu.target !== null && tieMenu.target.found
+            enabled: tieMenu.target !== null
             text: related.sioul.text("ui-open")
             onTriggered: related.openThing(tieMenu.target)
         }

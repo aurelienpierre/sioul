@@ -705,8 +705,10 @@ Item {
     function openMoney(row) {
         if (row.declaration)
             page.window.openDeclaration(row.declaration)
-        else
+        else {
+            page.window.linkLeaves("")
             page.window.page = 9
+        }
     }
 
     // A letter opened: on its scan, as a letter opens until the Letters page opens it.
