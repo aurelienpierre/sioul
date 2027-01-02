@@ -323,8 +323,8 @@ impl Draft {
     /// written before `signature_below`): the text with the signature of the
     /// address it leaves from now. When « From » changes, the signature
     /// `before` at the end of the text (after the "-- " line, or on lines of its own) gives way to
-    /// `after`'s, or goes when the new address has none, but for a name alone that closes the text
-    /// without the "-- " line; a text whose signature was changed or typed after by hand is left as
+    /// `after`'s, or goes when the new address has none, but for one line alone that closes the text
+    /// without the "-- " line (a name typed); a text whose signature was changed or typed after by hand is left as
     /// it is; a text that had none (the address before had none) gets the new address's.
     pub fn signature_swapped(body: &str, before: Option<&str>, after: Option<&str>) -> String {
         let said = |signature: Option<&str>| signature.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
@@ -340,7 +340,8 @@ impl Draft {
                     let held = body.trim_end().strip_suffix(before.as_str()).filter(|rest| rest.is_empty() || rest.ends_with('\n'));
                     // Under a "-- " line, a signature written otherwise by hand.
                     return match (held.filter(|rest| !rest.lines().any(|line| line == SIGNATURE_LINE)), &after) {
-                        (Some(rest), Some(after)) => format!("{rest}{after}"),
+                        // One line alone may be the name someone closes with: it stays.
+                        (Some(rest), Some(after)) if before.contains('\n') => format!("{rest}{after}"),
                         (Some(rest), None) if before.contains('\n') => rest.trim_end().to_string(),
                         _ => body.to_string(),
                     };
@@ -2355,7 +2356,9 @@ mod tests {
         // Closed with the words alone, as an agent or an invoice signs: the new signature in their place.
         assert_eq!(Draft::signature_swapped("Hello.\nJane\nArchitect\n", Some("Jane\nArchitect"), Some("Work\nDesk")), "Hello.\nWork\nDesk");
         assert_eq!(Draft::signature_swapped("Hello.\nJane\nArchitect", Some("Jane\nArchitect"), None), "Hello.");
-        assert_eq!(Draft::signature_swapped("Regards,\nJane", Some("Jane"), None), "Regards,\nJane", "a name alone stays");
+        for after in [None, Some("Jane Doe\nDesk")] {
+            assert_eq!(Draft::signature_swapped("Regards,\nJane", Some("Jane"), after), "Regards,\nJane", "a name alone stays");
+        }
         for kept in ["Hello.\n\n-- \nDr Jane\nJane", "I am Jane"] {
             assert_eq!(Draft::signature_swapped(kept, Some("Jane"), Some("Work")), kept);
         }

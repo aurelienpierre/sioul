@@ -238,7 +238,9 @@ fn typed_at_the_end<'a>(body: &'a str, account: &Account) -> Option<(&'a str, St
 /// text written: the signature of `account`, the one it leaves from, goes
 /// below the text. A text signed already, all said, gets none there; one
 /// signed with the words alone, the links or the pictures left to say, gives
-/// those words to the whole signature below, so that none is said twice.
+/// those words to the whole signature below, so that none is said twice. A
+/// name alone on the last line closes the text only under "-- ", a blank line
+/// or a line that ends with a comma: else it may be a list's last name.
 pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
     draft.signature_below = true;
     let Some(account) = account else { return };
@@ -247,6 +249,10 @@ pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
     let pictured = pictures && Block { in_replies: account.signature_pictures_in_replies, ..Block::default() }.pictured(draft);
     if !pictured && typed_forms(account).first() == Some(&form) {
         draft.signature_below = false;
+        return;
+    }
+    let closing = before.trim().is_empty() || before.ends_with("\n\n") || before.trim_end().ends_with(',') || before.trim_end_matches('\n').lines().next_back() == Some(SIGNATURE_LINE);
+    if !form.contains('\n') && !closing {
         return;
     }
     let before = before.trim_end_matches('\n');
