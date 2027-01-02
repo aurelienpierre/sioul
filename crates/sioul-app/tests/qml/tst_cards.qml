@@ -1512,6 +1512,21 @@ Item {
             verify(!host.open)
         }
 
+        // A new thing's form, and the very thing opened again (its reminder), are never behind a card.
+        function test_what_back_never_gives() {
+            const host = makeHost()
+            host.show({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            compare([host.ref.title, host.previous.title, host.older.length], ["B", "A", 0])
+            host.close()
+            host.startNew("project", {})
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            compare(host.previous, null)
+            host.back()
+            verify(!host.open)
+        }
+
         // Review 41 R41-3: a card opened from another card shows « ‹ previous title », which fills
         // as the actions do. With a long title Qt shrank both in proportion and cut ⋮, Put off and
         // Done off a computer's card. The actions keep their room; « ‹ » gives way first, its title

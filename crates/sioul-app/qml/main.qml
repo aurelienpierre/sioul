@@ -302,11 +302,8 @@ SioulWindow {
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
         // By hand: what a link still waits for no longer opens over the page chosen.
-        if (!linkTrail.moving) {
-            thingOpener.drop()
-            datedOpener.opening = null
-            textsDoor.opening = null
-        }
+        if (!linkTrail.moving)
+            window.dropWaiting()
         linkTrail.pageLeft()
         // Texts left any other way than its Back: where a link opened it from is forgotten.
         if (window.page !== 14)
@@ -410,7 +407,17 @@ SioulWindow {
         window: window
     }
     function linkLeaves(title) {
+        // Another link: what the one before still waits for no longer opens.
+        if (!linkTrail.moving)
+            window.dropWaiting()
         linkTrail.leaving(title)
+    }
+    // What a link asked and has not yet: a thing's lists, a dated card, a text, a setting's page.
+    function dropWaiting() {
+        thingOpener.drop()
+        datedOpener.opening = null
+        textsDoor.opening = null
+        settingDoor.waiting = ""
     }
     // Back after links, on a computer: the card's previous card, else the place a link left.
     function linkBack() {

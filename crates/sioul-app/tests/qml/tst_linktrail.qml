@@ -66,13 +66,14 @@ Item {
         property string openId: ""
         property int tab: 0
         readonly property bool canGoBack: money.openId !== "" || money.tab === 4 && money.invoices.invoice !== null
-        function back() {
-            money.invoices.invoice = null
-        }
         property var invoices: QtObject {
             property var invoice: null
             property var external: null
             property string draftId: ""
+            function back() {
+                invoice = null
+                external = null
+            }
         }
         function openInvoice(number) {
             money.tab = 4
@@ -254,6 +255,20 @@ Item {
             stand.compact = false
         }
 
+        // A card's link whose page is known a while later: one Back gives the card.
+        function test_a_place_known_later_leaves_one_step() {
+            stand.compact = true
+            host.leftRef = { kind: "task", title: "Form" }
+            trail.leaving("")
+            settle()
+            host.leftRef = null
+            link(5, contacts, "noa", "Noa")
+            compare(trail.steps.length, 1)
+            trail.back()
+            compare([stand.page, host.ref.title], [0, "Form"])
+            stand.compact = false
+        }
+
         // On a phone, what you open yourself where a link led goes back to its list first.
         function test_opened_by_hand_goes_to_its_list() {
             stand.compact = true
@@ -297,12 +312,24 @@ Item {
             trail.clear()
             stand.page = 9
             money.tab = 4
-            money.back()
+            money.invoices.back()
             trail.leaving("")
             money.openInvoice("2027-2")
             settle()
             trail.back()
             compare([money.tab, money.invoices.invoice], [4, null])
+            // The same after a third page, and for an invoice an extension brought.
+            settle()
+            link(5, contacts, "noa", "Noa")
+            trail.leaving("")
+            stand.page = 9
+            money.tab = 4
+            money.invoices.external = { address: "sioul:external-invoice/a" }
+            settle()
+            trail.back()
+            settle()
+            trail.back()
+            compare([stand.page, money.tab, money.invoices.external], [9, 4, null])
             settle()
             trail.clear()
             stand.page = 9

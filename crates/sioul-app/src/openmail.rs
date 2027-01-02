@@ -304,7 +304,8 @@ mod tests {
     }
 
     /// The opener leaves the dose's path as it was (the brief's rule): in
-    /// ThingOpener.qml, the kinds that keep a phone's card open, and the
+    /// ThingOpener.qml, the kinds that keep a phone's card open (those
+    /// with a dated card until it is known), and the
     /// dose, need and stopped routes answering a notification; the message's
     /// route through the window's one opener.
     #[test]
@@ -312,7 +313,7 @@ mod tests {
         let read = |name: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml").join(name)).unwrap();
         let (opener, main) = (read("ThingOpener.qml"), read("main.qml"));
         let kept = [
-            "        if ([\"task\", \"event\", \"call\", \"supply\", \"dose\", \"need\", \"stopped\", \"text\", \"web\", \"file\", \"other\"].indexOf(it.kind) < 0)\n            opener.window.cardHost.leave()\n",
+            "        if ([\"task\", \"event\", \"call\", \"supply\", \"dose\", \"need\", \"stopped\", \"text\", \"web\", \"file\", \"other\", \"paper\", \"contract\", \"letter\", \"invoice\", \"budget\"].indexOf(it.kind) < 0)\n            opener.window.cardHost.leave()\n",
             "        \"dose\": it => opener.window.askDose(it.key),\n        \"need\": it => opener.window.askNeed(it.key),\n        \"stopped\": () => opener.window.askNeed(\"\"),\n",
             "        \"mail\": it => opener.window.openMailThing(it),\n",
         ];

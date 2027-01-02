@@ -914,6 +914,16 @@ Item {
             tryVerify(() => loader.item.head.filtersSheet.opened, 2000, "« Liste »'s filters opened")
         }
 
+        // Back after a link (LinkTrail.qml): the view as it was left.
+        function test_back_gives_the_view_again() {
+            const page = makePage()
+            page.mode = "month"
+            const left = page.keptState()
+            page.mode = "week"
+            page.restoreState(left)
+            compare(page.mode, "month")
+        }
+
         // Tasks ▸ The day is the Agenda's Day: the same tag, which opens the Agenda's « Liste ».
         // Review-3 T3: the window makes the Agenda's page the first time it is shown, so it is
         // not there before the press: the press shows the Agenda first, then finds its page.

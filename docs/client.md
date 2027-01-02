@@ -322,7 +322,7 @@ A newsletter or a list's message says how to leave it in `List-Unsubscribe` (RFC
 - **On a phone**: the bar's arrow and Android's Back: one step at a time (`LinkTrail.stepBack`): the card first, then what was opened by hand in the page since the link (a message chosen in Mail's list goes back to that list), then the place the link left. The bar keeps the places' button, the page's tabs, its folders and its ⚙ beside the arrow where the page shows its list (`window.oneShown`).
 - **Escape in Mail and Texts** follows the trail too when a link opened what shows (`window.cameByLink`), else it goes to the list. Messages read row by row leave no step.
 - **An opening that waits for its answer** (a text, a dated card, a thing asked as Sioul starts) is let go once another page is chosen by hand.
-- **A new thing's form** is never given back: leaving it made the thing, or nothing.
+- **A new thing's form** is never given back, nor kept behind another card: leaving it made the thing, or nothing.
 - **Not given back**: a bookmark's page and a site, once another was opened in their page; in Money, the declaration, a contract and a movement (their tab alone).
 - **Tested**: `tst_linktrail.qml`, `tst_backwalks.qml`, `tst_openmail.qml` (Mail's own), `tst_cards.qml` (`test_back_through_every_card`), `tst_textobjects.qml`.
 

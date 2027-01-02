@@ -370,7 +370,7 @@ Item {
         return {
             account: box ? "" : page.account, folder: box ? "" : page.folder, drafts: page.draftsShown,
             open: page.fromLink ? "" : page.openKey, link: page.fromLink ? page.openKey : "",
-            query: page.query, marks: page.boxMarks, threads: page.threadsOpen, search: search,
+            query: page.query, marks: page.boxMarks, threads: page.threadsOpen, search: search, form: page.searchFormShown,
             rows: search !== null ? 0 : box ? page.boxRows.length : page.folderItems.length,
             scroll: search !== null ? 0 : box ? boxScroll.place() : folderScroll.place(),
             selected: page.selectedKeys, choosing: page.choosing
@@ -379,9 +379,12 @@ Item {
     function restoreState(state) {
         if (!state)
             return
+        // The mailbox as it shows already (Back after a link): its rows stay, and the place in them.
+        const same = page.boxShown && !page.searchOpen && !state.search && !state.drafts && !state.account
+            && page.query === (state.query || "") && JSON.stringify(page.boxMarks) === JSON.stringify(state.marks || [])
         page.boxMarks = state.marks || []
         page.threadsOpen = state.threads || ({})
-        const ask = { query: state.query || "", rows: state.rows || 0, search: state.search || null }
+        const ask = { query: state.query || "", rows: state.rows || 0, search: state.search || null, form: state.form === true }
         if (state.drafts) {
             page.openDrafts()
         } else if (state.account) {
@@ -391,8 +394,14 @@ Item {
             // The mailbox: as Mail opens anyway, once its addresses are read (`onAccountsChanged`).
             page.keptAsk = Object.assign({ box: true }, ask)
             // Mail there already (Back after a link): at once.
-            if (page.accounts.length > 0)
+            if (same) {
+                page.keptAsk = null
+                page.fromLink = false
+                page.openKey = ""
+                page.answer = null
+            } else if (page.accounts.length > 0) {
                 page.openBox(false)
+            }
         }
         // A message a link or the opener brought: open again at once, whatever the list shows.
         if (state.link) {
@@ -411,6 +420,9 @@ Item {
     // Once the list holds every row asked (or all there are): the message, the selection, the place.
     function reopenKept() {
         if ((page.keptOpen === "" && page.keptList === null) || page.listItems.length === 0)
+            return
+        // The mailbox asked anew: the rows still shown go as its first page comes.
+        if (page.boxListed && page.boxFresh)
             return
         const list = page.keptList
         const more = page.searchOpen ? false : page.boxListed ? page.boxMore : page.shown !== null && page.shown.more === true
@@ -663,8 +675,10 @@ Item {
         page.boxShown = true
         page.askBoxAgain(kept !== null ? kept.rows : 0)
         page.bringFolders()
-        if (kept !== null && kept.search !== null)
+        if (kept !== null && kept.search !== null) {
             page.startSearch(kept.search.conditions || [], kept.search.match === "any", keepOpen)
+            page.searchFormShown = kept.form
+        }
     }
 
     // New mail's notification of several messages: the mailbox at its top (decision 3).
@@ -1185,8 +1199,10 @@ Item {
         page.foldersShown = false
         page.folderRows = kept !== null ? Math.max(page.boxPage, kept.rows) : page.boxPage
         page.sioul.openFolder(account, folder, page.folderRows, page.query)
-        if (kept !== null && kept.search !== null)
+        if (kept !== null && kept.search !== null) {
             page.startSearch(kept.search.conditions || [], kept.search.match === "any", keepOpen)
+            page.searchFormShown = kept.form
+        }
     }
 
     // A folder's list end in sight while it holds more: its next page, the list kept where it was.

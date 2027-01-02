@@ -195,13 +195,22 @@ Item {
         return host.place(ref, host.open)
     }
 
+    function sameThing(a, b) {
+        const named = ref => JSON.stringify([ref.card, ref.owner, ref.srcKey, ref.itemId, ref.srcDate, ref.keys])
+        return !b.making && named(a) === named(b) && (a.srcStart === b.srcStart || !a.srcStart || !b.srcStart)
+    }
+
     function place(ref, keep) {
         const card = host.cardOf(ref)
         if (card === "")
             return false
         host.leaveTask()
-        host.older = keep && host.previous !== null ? host.older.concat([host.previous]).slice(-20) : []
-        host.previous = keep ? host.ref : null
+        // A new thing's form is no card to go back to, nor is the very thing opened again (its
+        // reminder tapped over it): what was behind them stays behind.
+        if (!(keep && (host.ref.making === true || host.sameThing(host.ref, host.copyOf(ref, card))))) {
+            host.older = keep && host.previous !== null ? host.older.concat([host.previous]).slice(-20) : []
+            host.previous = keep ? host.ref : null
+        }
         const made = Object.assign({}, host.made)
         made[card] = true
         // A phone keeps the card shown and the one Back goes to, no other; but

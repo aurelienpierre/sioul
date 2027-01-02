@@ -82,7 +82,11 @@ QtObject {
             return
         }
         trail.moving = true
-        trail.steps = trail.steps.concat([trail.here()]).slice(-trail.most)
+        const now = trail.here()
+        const last = trail.any ? trail.steps[trail.steps.length - 1] : null
+        // A link of a card whose place is known a while later (a setting): one step for it, the card's.
+        if (!(last !== null && last.card && now.card === null && trail.samePlace(last, now)))
+            trail.steps = trail.steps.concat([now]).slice(-trail.most)
         trail.arrived = title || ""
         Qt.callLater(trail.opening)
     }
@@ -140,6 +144,9 @@ QtObject {
 
     // Back to the last place a link left; false when there is none.
     function back() {
+        // What another link still waits for no longer opens over what Back gives.
+        if (trail.any && typeof trail.window.dropWaiting === "function")
+            trail.window.dropWaiting()
         while (trail.any) {
             const step = trail.steps[trail.steps.length - 1]
             trail.steps = trail.steps.slice(0, -1)
@@ -187,11 +194,11 @@ QtObject {
             else if (state.draft)
                 item.openInvoiceDraft(state.draft)
             else {
-                // Its list: the invoice or the draft opened since closes.
-                item.openId = ""
-                if (item.tab === 4 && state.tab === 4 && item.canGoBack === true)
-                    item.back()
                 item.tab = state.tab
+                // The invoices' list: the invoice or the draft opened since closes.
+                const held = item.invoices || null
+                if (state.tab === 4 && held !== null && (held.invoice !== null || held.external !== null || held.draftId !== ""))
+                    held.back()
             }
             item.openId = state.open
             return

@@ -90,8 +90,8 @@ msgstr "**Chaque lien ouvre son objet** : un SMS, un site sans `https://`, le 
 
 #. item
 #: docs/guide/status.md:27
-msgid "**Back after links**: **Back to: …** above the page on a computer, the arrow and Android's Back on a phone, return to each thing you left, one link at a time. Tried with stand-ins only."
-msgstr "**Revenir après des liens** : **Revenir à : …** au-dessus de la page sur un ordinateur, la flèche et le Retour d’Android sur un téléphone, ramènent à chaque objet quitté, un lien à la fois. Essayé avec des doublures seulement."
+msgid "**Back after links**: **Back to: …** above the page on a computer, the arrow and Android's Back on a phone, return to where you were, one link at a time. Tried with stand-ins only."
+msgstr "**Revenir après des liens** : **Revenir à : …** au-dessus de la page sur un ordinateur, la flèche et le Retour d’Android sur un téléphone, ramènent là où vous étiez, un lien à la fois. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:28

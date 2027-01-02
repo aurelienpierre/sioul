@@ -69,7 +69,9 @@ Item {
         function bringFolders() {
         }
         property var mailboxAsked: []
+        property int boxAsks: 0
         function openMailbox(ask) {
+            mock.boxAsks += 1
             mock.mailboxAsked = mock.mailboxAsked.concat([ask])
         }
         function mailboxView() {
@@ -397,6 +399,24 @@ Item {
             verify(!trail.any)
             page.back()
             compare([fakeWindow.page, page.reading], [2, false])
+        }
+
+        // A long list, scrolled: a message, its link, Back: the list where it was, nothing asked again.
+        function test_back_keeps_the_place_in_the_list() {
+            fakeWindow.trailed = true
+            fakeWindow.page = 2
+            const page = fakeWindow.mailPage
+            tryVerify(() => page.boxShown)
+            const keys = Array.from({ length: 150 }, (_, i) => "k" + i)
+            mock.mailboxPage(JSON.stringify({ start: 0, more: false, rows: keys.map(k => ({ key: "/stand-in/mail/alice/cur/" + k, account: "alice", folder: "INBOX", uri: "mid:" + k + "@example.org", who: "Ben", address: "ben@example.org", subject: "Message " + k, day: "today", time: "09:00" })), addresses: [], hidden: [], sentence: "", chip: "all", prefix: "" }))
+            page.openKey = "/stand-in/mail/alice/cur/k130"
+            fakeWindow.openMail({ address: "mid:plan@example.org" })
+            settle()
+            tryCompare(page, "openKey", root.messageKey)
+            mock.boxAsks = 0
+            trail.back()
+            settle()
+            compare([page.openKey, page.listItems.length, page.keptAsk, mock.boxAsks], ["/stand-in/mail/alice/cur/k130", 150, null, 0])
         }
 
         // From a message to another of Mail and back: Escape as Back, the mailbox again though a

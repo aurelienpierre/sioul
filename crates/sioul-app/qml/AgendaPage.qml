@@ -464,15 +464,19 @@ Item {
     function keptState() {
         if (page.embedded)
             return null
-        return { at: page.followsToday ? 0 : page.anchor.getTime(), list: comesScroll.place() }
+        return { mode: page.mode, at: page.followsToday ? 0 : page.anchor.getTime(), list: comesScroll.place() }
     }
     function restoreState(state) {
         if (!state)
             return
-        if (state.at || !page.followsToday) {
+        const moved = state.at || !page.followsToday
+        if (moved)
             page.anchor = state.at ? new Date(state.at) : new Date(page.window.today + "T12:00:00")
+        // Another way of showing reads by itself (`onModeChanged`).
+        if (state.mode && state.mode !== page.mode)
+            page.mode = state.mode
+        else if (moved)
             page.load()
-        }
         comesScroll.restore(state.list)
     }
     KeptScroll {
