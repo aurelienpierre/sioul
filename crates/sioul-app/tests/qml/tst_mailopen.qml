@@ -983,7 +983,7 @@ Item {
             }
         }
 
-        // A sender who is a contact: ⋮ opens their card, Add… still offers a new contact
+        // A sender who is a contact: « Contact card » in the row opens their card, Add… still offers a new contact
         // (a different act); a message no rule sees (held on the Porch): no door to a rule.
         function test_the_reader_s_known_sender_and_held_mail() {
             mock.ruleWanted = false
@@ -991,7 +991,7 @@ Item {
             compare(shown.senderContact, "ana-card")
             const acts = readerActs(shown)
             const every = checkOnce(acts, "known sender")
-            verify(acts.more.indexOf("act:contact") >= 0, "Open the contact, in ⋮")
+            verify(acts.row.indexOf("act:contact") >= 0, "their card, in the row: " + acts.row)
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 

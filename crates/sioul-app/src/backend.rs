@@ -1315,6 +1315,7 @@ pub mod qobject {
         /// phone's tab « Par application »: `phonemsgs::call`'s "setup", "set", "part"; the Porch's
         /// "reply", "take-back", "block"), "texts" {verb, args} (`texts::call`: the Porch's "send",
         /// "again", what the Texts page writes or opens), "letters-folder" ({folder}),
+        /// "sender-card" {verb: "find"|"search", …} (`sendercard::call`),
         /// "written-kit" {verb, …} (`writtenkit::call`), "letter-envelopes" {verb, …} (`writing::envelopes`), "hand-over" {verb, …} (`handover::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
@@ -1411,14 +1412,6 @@ pub mod qobject {
         /// "send-by-mail", "send-again": `pim::invitation_act`): the line said.
         #[qinvokable]
         fn invitation_act(self: Pin<&mut Sioul>, key: &QString, act: &QString) -> QString;
-
-        /// The contact with this address, by file; empty when none.
-        #[qinvokable]
-        fn contact_for(self: &Sioul, address: &QString) -> QString;
-
-        /// Makes a contact of a sender.
-        #[qinvokable]
-        fn add_sender(self: Pin<&mut Sioul>, name: &QString, address: &QString);
 
         /// Answers an invitation: "accepted", "tentative", "declined"; "add" or "remove" for events sent without a question.
         #[qinvokable]
@@ -1924,6 +1917,13 @@ pub mod qobject {
         /// thread after every order asked before it, told by `thing_written` with `token`.
         #[qinvokable]
         fn change_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString, read: &QString);
+
+        /// A number, an e-mail address or a postal address (`field`: "phones", "emails",
+        /// "addresses") added to a contact's card from a message's sender, every line there
+        /// kept (`things::add_line`), by the forms' thread, with its Undo; told by
+        /// `thing_written` with `token`.
+        #[qinvokable]
+        fn add_to_contact(self: &Sioul, token: &QString, id: &QString, field: &QString, value: &QString);
 
         /// A new thing made from its side card (`things::make`): its fields as the card held
         /// them (`edit`, JSON), then the ties its « Lier à… » held (`ties`, addresses), one change
@@ -7017,6 +7017,8 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             answer.to_string()
         }
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
+        // Whose contact card a message's sender has, or the cards to add them to (SenderCard.qml): read only.
+        "sender-card" => crate::sendercard::call(&text("verb"), &asked).to_string(),
         "health-professional" => crate::health::for_professional(&text("prescription")),
         "task-read" => work::task(shared, &text("uid")),
         "felt" => serde_json::json!({ "problem": work::set_felt(qt, shared, &text("uid"), &asked["felt"].to_string()) }).to_string(),
@@ -10623,16 +10625,6 @@ impl qobject::Sioul {
         QString::from(&pim::invitation_act(&key.to_string(), &act.to_string()))
     }
 
-    fn contact_for(&self, address: &QString) -> QString {
-        QString::from(&pim::contact_for(&address.to_string()))
-    }
-
-    fn add_sender(mut self: Pin<&mut Self>, name: &QString, address: &QString) {
-        if let Err(e) = pim::add_sender(&self.qt_thread(), &self.shared(), &name.to_string(), &address.to_string()) {
-            self.as_mut().set_status(QString::from(&e));
-        }
-    }
-
     fn answer_invitation(mut self: Pin<&mut Self>, key: &QString, answer: &QString) {
         // Sending waits on the network: on a thread.
         let (qt, shared, key, answer) = (self.qt_thread(), self.shared(), key.to_string(), answer.to_string());
@@ -11196,6 +11188,10 @@ impl qobject::Sioul {
 
     fn change_thing(&self, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString, read: &QString) {
         crate::things::change(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string(), field.to_string(), value.to_string(), read.to_string());
+    }
+
+    fn add_to_contact(&self, token: &QString, id: &QString, field: &QString, value: &QString) {
+        crate::things::add_line(&self.qt_thread(), &self.shared(), token.to_string(), id.to_string(), field.to_string(), value.to_string());
     }
 
     fn make_thing(&self, token: &QString, kind: &QString, edit: &QString, ties: &QString) {

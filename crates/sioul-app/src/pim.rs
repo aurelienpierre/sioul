@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use jiff::Zoned;
 use sioul_core::agenda::{self, EventEdit};
 use sioul_core::config::{self, Account};
-use sioul_core::contacts::{self, ContactEdit};
+use sioul_core::contacts;
 use sioul_core::vdir::{self, Collection, Kind};
 use sioul_core::{maildir, reading, view};
 use sioul_sync::dav::{self, Homes};
@@ -495,53 +495,6 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     }
     // The refresh button turns until every side of every account has answered.
     shared.refresh.answered(&crate::refresh::Of::Dav(account.id.clone()));
-}
-
-/// Saves the contact form: into its file, or a new one in the address book
-/// the form chose (else the one Sioul chooses first, `new_contact_book`);
-/// then sent. Returns the contact's file.
-pub(crate) fn save_contact(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str) -> Result<String, String> {
-    let path = write_contact(shared, key, edit)?;
-    if let Some(account) = account_of(&path) {
-        nudge(shared, &account);
-    }
-    tell(qt, shared, tr().text("contact-saved", None));
-    show_pim(qt, shared);
-    Ok(path.display().to_string())
-}
-
-/// `save_contact`'s writing: a card that exists changed in its file, where it
-/// stays; a new one written into the book its edit names (`ContactEdit::book`),
-/// refused in words when that book is gone or takes no new card, and kept
-/// as the book of the last card made on this device; a new one that names
-/// none (a sender added) goes where Sioul chooses first.
-fn write_contact(shared: &Shared, key: &str, edit: &str) -> Result<PathBuf, String> {
-    let edit: ContactEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
-    if edit.name_or_parts().is_empty() && edit.emails.iter().all(|e| e.value.trim().is_empty()) {
-        return Err(tr().text("contact-no-name", None));
-    }
-    if let Some(path) = ours(key) {
-        let current = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
-        vdir::write_item(&path, &contacts::apply(&current, &edit))?;
-        return Ok(path);
-    }
-    let chosen = edit.book.as_deref().map(str::trim).filter(|place| !place.is_empty());
-    let book = match chosen {
-        Some(place) => contacts::book_to_write(place).map_err(|refused| match refused {
-            contacts::BookRefused::Gone => tr().text("contact-book-gone", None),
-            contacts::BookRefused::Closed(book) => say("contact-book-closed", &[("book", book.label(&load_config(), tr()))]),
-        })?,
-        None => {
-            let place = new_contact_book(shared);
-            contacts::writable_books().into_iter().find(|b| format!("{}/{}", b.account, b.id) == place).ok_or_else(|| tr().text("dav-no-book", None))?
-        }
-    };
-    let path = contacts::new_path(&book);
-    vdir::write_item(&path, &contacts::new_card(&edit))?;
-    if let Some(place) = chosen {
-        crate::work::keep_contact_book(shared, place);
-    }
-    Ok(path)
 }
 
 /// The address book a new card's form proposes, "account/id" ("" when none
@@ -2535,16 +2488,6 @@ pub(crate) fn contact_for(address: &str) -> String {
     contacts::by_address(&contacts::all(), address).map(|c| c.key.clone()).unwrap_or_default()
 }
 
-/// A sender becomes a contact, in the first address book.
-pub(crate) fn add_sender(qt: &QtThread, shared: &Arc<Shared>, name: &str, address: &str) -> Result<String, String> {
-    let edit = ContactEdit {
-        name: if name.trim().is_empty() { address.to_string() } else { name.trim().to_string() },
-        emails: vec![contacts::Labeled { label: String::new(), value: address.trim().to_string() }],
-        ..ContactEdit::default()
-    };
-    save_contact(qt, shared, "", &serde_json::to_string(&serde_json::json!({ "name": edit.name, "emails": edit.emails })).unwrap_or_default())
-}
-
 #[derive(serde::Serialize)]
 struct InvitationView {
     /// "REQUEST": answer; "CANCEL": take it out; "PUBLISH": add; "REPLY": a
@@ -4341,10 +4284,10 @@ mod tests {
         let home = vdir::create(Kind::Contacts, vdir::LOCAL, "Chosen book home", None, &[]).unwrap();
         let team = vdir::create(Kind::Contacts, vdir::LOCAL, "Chosen book team", None, &[]).unwrap();
         let place = |b: &Collection| format!("{}/{}", b.account, b.id);
-        let edit = |book: &str| serde_json::json!({ "name": "Ada Exemple", "emails": [{ "label": "", "value": "ada@example.org" }], "book": book }).to_string();
+        let edit = |book: &str| serde_json::json!({ "name": "Ada Exemple", "emails": [{ "label": "", "value": "ada@example.org" }], "book": book });
         let cards = |b: &Collection| std::fs::read_dir(&b.dir).unwrap().filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "vcf")).count();
         let shared = Shared::default();
-        let made = write_contact(&shared, "", &edit(&place(&team))).unwrap();
+        let made = PathBuf::from(crate::contactcard::make(&shared, &edit(&place(&team))).unwrap());
         assert_eq!(made.parent(), Some(team.dir.as_path()), "written into the book named");
         assert!(std::fs::read_to_string(&made).unwrap().contains("FN:Ada Exemple"));
         assert_eq!(crate::work::contact_book(&shared), place(&team), "kept as the last book used here");
@@ -4352,9 +4295,9 @@ mod tests {
         // The list filtered on one book that can be written: that one first.
         shared.pim.lock().unwrap().filter.books = vec![place(&home)];
         assert_eq!(new_contact_book(&shared), place(&home), "the book the list shows");
-        // Changed, the card stays in its book, whatever the edit names.
-        let changed = serde_json::json!({ "name": "Ada Exemple-Martin", "book": place(&home) }).to_string();
-        assert_eq!(write_contact(&shared, &made.display().to_string(), &changed).unwrap(), made, "a card that exists stays where it is");
+        // Changed, the card stays in its book, whichever the list shows.
+        let changed = crate::contactcard::write_field(&made.display().to_string(), "name", &serde_json::json!("Ada Exemple-Martin"), None).unwrap();
+        assert_eq!(PathBuf::from(changed.0), made, "a card that exists stays where it is");
         // A book that can only be read: refused, said with its name, nothing written.
         let state_path = home.state_path();
         let mut state = vdir::State::load(&state_path);
@@ -4362,11 +4305,11 @@ mod tests {
         state.save(&state_path).unwrap();
         let before = cards(&home);
         let label = home.label(&load_config(), tr());
-        assert_eq!(write_contact(&shared, "", &edit(&place(&home))).err(), Some(say("contact-book-closed", &[("book", label)])));
+        assert_eq!(crate::contactcard::make(&shared, &edit(&place(&home))).err(), Some(say("contact-book-closed", &[("book", label)])));
         assert_eq!(cards(&home), before, "nothing written");
         assert_eq!(new_contact_book(&shared), place(&team), "a filter on a book that can only be read: the last one used");
         // A book gone.
-        assert_eq!(write_contact(&shared, "", &edit("local/no-such-book")).err(), Some(tr().text("contact-book-gone", None)));
+        assert_eq!(crate::contactcard::make(&shared, &edit("local/no-such-book")).err(), Some(tr().text("contact-book-gone", None)));
         let _ = std::fs::remove_dir_all(&home.dir);
         let _ = std::fs::remove_dir_all(&team.dir);
         let _ = std::fs::remove_file(&state_path);
