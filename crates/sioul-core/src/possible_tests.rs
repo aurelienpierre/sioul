@@ -447,7 +447,7 @@ fn thousands_of_tasks_are_asked_at_once() {
     assert_eq!(held, 2_500);
 }
 
-/// Where the person is, said or seen, holds back what is done elsewhere, not negotiable too, and
+/// Where the person is, said or seen, holds back what is done elsewhere, but what is not negotiable, and
 /// says no moment for it; supposed or unknown, it holds nothing; it never frees what the hours hold.
 #[test]
 fn a_task_waits_for_its_place_only_when_it_is_known() {
@@ -472,11 +472,19 @@ fn a_task_waits_for_its_place_only_when_it_is_known() {
     assert_eq!(held_at(&file, Hours::of(&outside)), unknown, "supposed: nothing more");
     file.see("desk", Some("me/w"), now().timestamp().as_second());
     let at_work = held_at(&file, Hours::default());
-    assert_eq!((at_work[0], at_work[2]), (held(Held::Elsewhere, None), held(Held::Elsewhere, None)));
+    assert_eq!((at_work[0], at_work[2]), (held(Held::Elsewhere, None), unknown[2]));
     assert_eq!((at_work[1], at_work[3]), (unknown[1], unknown[3]), "its place is here: its hours hold it all the same");
     file.say(Some("me/h"), now().timestamp().as_second() + 3600, now().timestamp().as_second());
     let at_home = held_at(&file, Hours::default());
     assert_eq!((at_home[0], at_home[2], at_home[1].held), (unknown[0], unknown[2], Some(Held::Elsewhere)));
     file.say(Some(AWAY), now().timestamp().as_second() + 3600, now().timestamp().as_second());
-    assert!(held_at(&file, Hours::default())[..3].iter().all(|p| p.held == Some(Held::Elsewhere)));
+    let away = held_at(&file, Hours::default());
+    assert!(away[..2].iter().all(|p| p.held == Some(Held::Elsewhere)) && away[2] == unknown[2]);
+    // On a phone, with no place declared: a task with a computer waits for one, not one that is not negotiable.
+    let phone = Stand { computer: false, ..Stand::default() };
+    let offices = Offices { here: phone.here(&now()), ..offices(&now()) };
+    let tasks = [needs("desk", "computer"), Task { due: "2026-10-01".into(), non_negotiable: true, ..needs("firm", "computer") }];
+    let made = planned(&tasks, &settings(&now()), &[]);
+    let ask = |t: &Task| possible(t, &made.items[&t.uid], &Moment { today: now().date(), quiet: None, offices: &offices, frames: &[] }).unwrap().held;
+    assert_eq!((ask(&tasks[0]), ask(&tasks[1])), (Some(Held::Elsewhere), None));
 }

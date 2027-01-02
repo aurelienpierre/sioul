@@ -124,7 +124,7 @@ sioul-app/src/dnd.rs	save	1	crate::files::rename(&fresh, path)
 sioul-app/src/downloads.rs	place_held	1	sioul_core::filelock::place_new(file, folder, &names, true)
 sioul-app/src/downloads.rs	place_held	1	sioul_core::filelock::Pending::prepare(file, &root.join(&sub), true)
 sioul-app/src/downloads.rs	done	2	crate::files::remove_dir_all(&hold)
-sioul-app/src/downloads.rs	offer_client_back	1	crate::files::remove_dir_all(&hold)
+sioul-app/src/downloads.rs	offer_client_back	2	crate::files::remove_dir_all(&h
 sioul-app/src/downloads.rs	failed	1	crate::files::remove_dir_all(hold)
 sioul-app/src/downloads.rs	drop_held	1	crate::files::remove_dir_all(&hold)
 sioul-app/src/downloads.rs	at_start	1	crate::files::rename(&root, &aside)

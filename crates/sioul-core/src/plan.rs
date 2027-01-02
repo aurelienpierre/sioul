@@ -2100,8 +2100,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let aside_streams: BTreeSet<usize> = (0..n).filter(|&i| set_aside.contains(&tasks[i].uid)).map(|i| stream[i]).collect();
     let not_aside = |i: &&usize| !set_aside.contains(&tasks[**i].uid);
     // The next step: it keeps part of today (below), so that Now and the day agree.
-    // One held back by its place is none: Now offers it nowhere but there.
-    let not_away = |i: &&usize| !here.holds_back(&tasks[**i].place);
+    // One held back by its place is none: Now offers it nowhere but there (`possible::of_tie`).
+    let not_away = |i: &&usize| edge[**i].is_some_and(|firm| firm.date == today) || !here.holds_back(&tasks[**i].place);
     let next: Option<usize> = ready.iter().filter(not_aside).filter(not_away).find(|&&i| !aside_streams.contains(&stream[i])).or_else(|| ready.iter().filter(not_aside).find(not_away)).or_else(|| ready.iter().find(not_aside)).copied();
 
     // The plan's order, then the days: first days with room, after what each waits for.

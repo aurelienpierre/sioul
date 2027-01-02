@@ -329,6 +329,8 @@ impl File {
             self.seen.remove(ALONE);
         }
         let Some(place) = place else {
+            // The stay that no sight nor word of now tells is where the person was.
+            self.stay.take_if(|stay| !self.seen.values().any(|s| s.place == stay.place) && self.said.as_ref().is_none_or(|s| s.place != stay.place));
             let Some(seen) = self.seen.get_mut(id).filter(|s| s.lost == 0) else { return };
             seen.lost = now;
             let gone = seen.place.clone();

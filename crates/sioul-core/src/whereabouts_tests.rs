@@ -196,6 +196,10 @@ fn what_no_longer_says_where_is_forgotten() {
     file.say(Some("me/a"), t + 60 * MIN, t);
     file.see("desk", Some("me/h"), t + 49 * 60 * MIN);
     assert!(!toml::to_string(&file).unwrap().contains("me/a"), "{file:?}");
+    let mut alone = File::default();
+    alone.see("laptop", Some("me/a"), t);
+    alone.see("laptop", None, t + 49 * 60 * MIN);
+    assert_eq!(alone, File::default(), "nothing seen for two days: nothing kept");
     let year = 365 * 24 * 60 * MIN;
     file.say(Some(AWAY), t + year + 60 * MIN, t + year);
     assert!(file.sure_at(&book, "desk", t + 50 * 60 * MIN).is_none_or(|w| w.how != How::Said));

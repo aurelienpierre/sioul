@@ -129,6 +129,9 @@ fn scan_kind(name: &str) -> bool {
     ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp"].contains(&extension.as_str())
 }
 
+/// The largest file a client's file takes from a site: read whole, sealed, opened again whole.
+const CLIENT_BYTES: u64 = 1 << 30;
+
 /// Why a place cannot take a file of this name, type and size (`bytes`, 0
 /// when not known yet): None when it can. Notes take what Notes show, a
 /// text up to `notes::TEXT_NOTE_BYTES`, never a name Sioul reads as its own
@@ -155,6 +158,8 @@ fn refusal(config: &Config, place: Place, name: &str, mime: &str, bytes: u64) ->
         Place::Letters if config.letters_inbox().is_none() => Some(tr().text("download-letters-none", None)),
         Place::Letters => None,
         // Any file, as one attached from the client's page: never started from there.
+        // Read whole to be sealed: never a file larger than the memory of a phone takes.
+        Place::Client if bytes > CLIENT_BYTES => Some(tr().text("download-client-large", None)),
         Place::Client => client_refusal(&sioul_core::clients::door::opening()),
     }
 }
@@ -437,6 +442,10 @@ fn place_held(place: Place, file: &Path, name: &str, mime: &str, folder: &str, d
 /// The held file made an attachment of the client picked, the held one left
 /// where it is: « Annuler » asks about it again. What it made, for its Undo.
 fn in_client_file(file: &Path, name: &str, client: &str, folder: &str) -> Result<(Placed, crate::clientsview::Filed), String> {
+    let bytes = crate::files::metadata(file).map(|m| m.len()).unwrap_or(0);
+    if let Some(problem) = refusal(&load_config(), Place::Client, name, "", bytes) {
+        return Err(problem);
+    }
     let made = crate::clientsview::file_download(file, name, client, folder)?;
     let address = sioul_core::clients::address::Address::File { client: made.client.clone(), file: made.file.clone() }.uri();
     Ok((Placed { path: PathBuf::new(), address, id: made.file.clone() }, made))
@@ -454,8 +463,16 @@ fn offer_client_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: Pa
         line,
         String::new(),
         move |qt, _| {
-            if let Err(problem) = crate::clientsview::unfile_download(&made) {
-                return problem;
+            match crate::clientsview::unfile_download(&made) {
+                Ok(true) => {}
+                // Changed since: it stays there whole, and its held copy goes.
+                Ok(false) => {
+                    let _ = crate::files::remove_dir_all(&held);
+                    let hold = held.display().to_string();
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().download_filed(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::default(), cxx_qt_lib::QString::default()));
+                    return crate::clientsview::changed_since();
+                }
+                Err(problem) => return problem,
             }
             crate::tell::settle(&about);
             let hold = held.display().to_string();
@@ -566,6 +583,7 @@ fn tell_notice(hours: &crate::hours::Hours, notice: Notice, opens: String) {
 pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
     let asked: Ended = serde_json::from_str(asked).unwrap_or_default();
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    let placing = Placing::begin();
     crate::spawn_named("downloads", move || {
         let name = rules::clean_name(&asked.name);
         let shown = rules::shortened(&name, SHOWN_CHARS);
@@ -616,10 +634,12 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             tell_notice(&shared.hours, notice, opens);
             over(hold.display().to_string(), place.id(), placed.id.clone());
             offer_client_back(&qt, &shared, line, hold, about, made);
+            drop(placing);
             return;
         }
         let _ = crate::files::remove_dir_all(&hold);
         crate::backend::mark_from_outside(&placed.path);
+        drop(placing);
         crate::backend::tell(&qt, &shared, line);
         tell_notice(&shared.hours, notice, opens);
         over(hold.display().to_string(), place.id(), placed.id.clone());
@@ -634,6 +654,37 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             crate::letters::tick(&qt, &shared);
         }
     });
+}
+
+/// How many held files are on their way to their place now.
+static PLACED_NOW: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// One held file on its way, from Save until it is placed or refused: closing waits for it (`wait_idle`).
+struct Placing;
+
+impl Placing {
+    fn begin() -> Placing {
+        PLACED_NOW.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Placing
+    }
+}
+
+impl Drop for Placing {
+    fn drop(&mut self) {
+        PLACED_NOW.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Waits, `limit` at most, until no held file is on its way to its place (the window closes).
+pub(crate) fn wait_idle(limit: std::time::Duration) {
+    let begin = std::time::Instant::now();
+    while PLACED_NOW.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+        if begin.elapsed() >= limit {
+            eprintln!("sioul: downloads: closing while a file is being placed");
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Why a file did not come whole, in words: Qt's reason (`WebEngineDownloadRequest.interruptReason`).
@@ -910,6 +961,7 @@ mod tests {
         assert_eq!(client_refusal(&Opening::Open(Arc::new(sioul_core::clients::door::Memory::new()))), None);
         assert_eq!(client_refusal(&Opening::NoStore), Some(tr().text("download-client-none", None)));
         assert_eq!(client_refusal(&Opening::Wait), Some(tr().text("clients-error-not-open", None)));
+        assert_eq!(refusal(&config, Place::Client, "archive.zip", "", CLIENT_BYTES + 1), Some(tr().text("download-client-large", None)));
         // The place chosen last for this site first; a site of its own its own.
         memory.chose("bank", Place::Papers, "");
         assert_eq!(offer_view(&config, &asked("statement.pdf", ""), &memory).first, "papers");
