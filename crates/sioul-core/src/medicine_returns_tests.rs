@@ -453,3 +453,33 @@ fn a_line_of_one_s_own_ticked_is_no_word_about_the_boxes() {
     count(&root, DESK, &desk, &record, &at(11, 9, 1));
     assert_eq!(holds(&root, &id, &a), "0");
 }
+
+/// Done by a clock behind the one that listed it: its own box is counted, once, and the next
+/// expired box gets its task.
+#[test]
+fn a_task_done_before_its_own_listing_still_takes_its_box_back() {
+    let (root, mut desk, mut record) = begun("clock-behind");
+    let id = supply(&root, "Thyrolan");
+    let a = a_box(&root, &id, "A", "2030-03-08", 3, 0);
+    minute(&root, DESK, &mut desk, &mut record, &at(10, 9, 0));
+    let uid = only(&desk).uid;
+    done(&mut desk, &uid, &at(10, 8, 50));
+    assert_eq!(count(&root, DESK, &desk, &record, &at(10, 9, 1)).len(), 1);
+    assert_eq!(holds(&root, &id, &a), "0");
+    let b = a_box(&root, &id, "B", "2030-03-09", 4, 1);
+    assert!(matches!(minute(&root, DESK, &mut desk, &mut record, &at(10, 9, 2)), Step::Make { boxes, .. } if boxes.iter().map(|x| &x.item).eq([&b])));
+}
+
+/// A box counted in the second it came in holds what was counted.
+#[test]
+fn a_box_counted_as_it_comes_in_is_counted_once() {
+    for round in 0..8 {
+        let (root, ..) = begun(&format!("same-second-{round}"));
+        let id = supply(&root, "Thyrolan");
+        let a = a_box(&root, &id, "A", "2031-03-31", 30, 0);
+        supplies::count_item(&root, DESK, read(&root).0.get(&id).unwrap(), &a, q(28), stamp(1, 8, 0)).unwrap();
+        assert_eq!(holds(&root, &id, &a), "28");
+        supplies::count_whole(&root, DESK, &id, q(27), stamp(1, 8, 0)).unwrap();
+        assert_eq!(holds(&root, &id, &a), "27");
+    }
+}
