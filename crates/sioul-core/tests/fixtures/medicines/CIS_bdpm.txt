@@ -1,0 +1,4 @@
+90000001	EXEMPLINE  500 mg, comprimé pelliculé	comprimé pelliculé	orale	Autorisation active	Procédure nationale	Commercialisée	01/01/2020			 LABORATOIRE EXEMPLE	Non
+90000002	FICTIVOL 20 mg, gélule	gélule	orale	Autorisation active	Procédure nationale	Commercialisée	01/01/2020			 LABORATOIRE EXEMPLE	Non
+90000003	SIROP INVENTÉ POUR L’EXEMPLE	sirop	orale	Autorisation active	Procédure nationale	Commercialisée	01/01/2020			 LABORATOIRE EXEMPLE	Non
+90000004	ŒNOTESTAT 1 %, crème	crème	orale	Autorisation active	Procédure nationale	Commercialisée	01/01/2020			 LABORATOIRE EXEMPLE	Non

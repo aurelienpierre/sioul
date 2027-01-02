@@ -74,6 +74,11 @@ Item {
         function saveNeeds(edit, shown) {
             return ""
         }
+        property var set: []
+        function setHealth(key, value) {
+            mock.set = [key, value]
+            return ""
+        }
         function healthSettings() {
             return JSON.stringify({ movement: { enabled: true, minutes: 45 }, chats: { enabled: false, minutes: 60, locked_minutes: 30 }, errands_list: "", lists: [] })
         }
@@ -174,6 +179,24 @@ Item {
             tryCompare(panel, "opened", true)
             compare(walk(panel.contentItem, i => i instanceof NeedsSection, []).length, 0, "not set there")
             compare(walk(panel.contentItem, i => i.objectName === "healthNeedsLink" || i.text === "needs-title", []).length, 0, "no line about them")
+            panel.close()
+        }
+
+        // The medicines' names: the list in use said with its source and its day, its monthly renewal a
+        // switch written at once; a view without it shows no such section.
+        function test_the_medicines_list_says_its_day_and_has_its_switch() {
+            const panel = createTemporaryObject(healthSettingsComponent, root)
+            panel.open()
+            tryCompare(panel, "opened", true)
+            const named = name => walk(panel.contentItem, i => i.objectName === name, [])[0]
+            verify(!named("healthMedicineListSwitch").visible, "not said: nothing shown")
+            panel.shown = Object.assign({}, panel.shown, { medicine_list: { renew: true, words: "The list, 2 January 2027" } })
+            verify(named("healthMedicineListSwitch").visible && named("healthMedicineListSwitch").checked)
+            compare(named("healthMedicineListDay").text, "The list, 2 January 2027")
+            named("healthMedicineListSwitch").checked = false
+            named("healthMedicineListSwitch").toggled()
+            compare(mock.set.join("|"), "medicines.renew|false")
+            compare([panel.shown.medicine_list.renew, panel.shown.medicine_list.words].join("|"), "false|The list, 2 January 2027")
             panel.close()
         }
 

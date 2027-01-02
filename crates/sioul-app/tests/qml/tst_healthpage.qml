@@ -328,12 +328,20 @@ Item {
                 compare([shell.opened.length, shell.opened[1].itemId, shell.opened[1].title, shell.opened[1].code.read.reading.batch], [2, "ferrolin-80", "Ferrolin", "CD34"])
                 // Another medicine, named by hand.
                 page.boxRead([code])
-                mock.thingWritten(mock.acts[3].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: unknown }))
+                const part = name => root.found(which.contentItem, c => c.objectName === name)[0]
+                verify(!part("healthBoxListed").visible && !part("healthBoxCredit").visible, "no list: nothing said of it")
+                // The official list knows the box: its name, its count and where they come from.
+                const listed = { name: "Exempline 500 mg", line: "Exempline 500 mg · 30", credit: "the list, 2 January 2027" }
+                mock.thingWritten(mock.acts[3].token, JSON.stringify({ kind: "supply", act: "code-read", id: "", problem: "", read: Object.assign({}, unknown, { listed: listed }) }))
                 tryVerify(() => which.opened, 2000)
-                verify(!ok.enabled, "asked anew: nothing chosen")
-                root.found(which.contentItem, c => c.objectName === "healthBoxOther")[0].clicked()
+                compare([part("healthBoxListed").text, part("healthBoxCredit").text], [listed.line, listed.credit])
+                verify(!ok.enabled, "asked anew: nothing chosen, whatever the list says")
+                part("healthBoxOther").clicked()
+                compare(part("healthBoxOtherName").text, listed.name, "proposed, to keep or to change")
+                verify(ok.enabled)
+                part("healthBoxOtherName").text = ""
                 verify(!ok.enabled, "another medicine needs its name")
-                root.found(which.contentItem, c => c.objectName === "healthBoxOtherName")[0].text = " Zincoral "
+                part("healthBoxOtherName").text = " Zincoral "
                 ok.clicked()
                 compare([mock.acts[4].act, mock.acts[4].args.medicine, mock.acts[4].args.name], ["box-new", "", "Zincoral"])
                 mock.thingWritten(mock.acts[4].token, JSON.stringify({ kind: "supply", act: "box-new", id: "", problem: "supplies-refused" }))

@@ -584,7 +584,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 
 A task needs no date and no hour to come at its turn: one word is enough. Every task is **Normal** until you say that it is **Important**, or that it **can wait**. Choose it in its pill on the task's card, in the menu of its row (right click, or a long press on a touch screen), or for several tasks at once. **Undo**, on the status line, puts back what a row's menu changed.
 
-- **Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead). Now says "It is important."
+- **Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead; for a further date, the task's card says when it would not be kept). Now says "It is important."
 - **Can wait** comes after everything else that can be done now, even if you started it, or if its date has passed. Now offers it when nothing else can be done, and says so. Its card still shows its date.
 - A task that something important waits for is as important. One that can wait never holds back one that cannot.
 - What is [not negotiable](#not-negotiable), at a set time, or before an appointment keeps its place, whatever the word.

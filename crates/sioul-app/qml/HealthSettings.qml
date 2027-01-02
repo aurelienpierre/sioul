@@ -314,6 +314,38 @@ SafePopup {
                 }
             }
 
+            // The names of medicines by their boxes' codes (`[medicines] renew`): the official
+            // list's source, its day, and whether a newer one is fetched once a month.
+            Section {
+                visible: panel.shown.medicine_list !== undefined
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                theme: panel.theme
+                title: panel.sioul.text("medicine-list-title")
+
+                WrapCheckBox {
+                    objectName: "healthMedicineListSwitch"
+                    Layout.fillWidth: true
+                    text: panel.sioul.text("medicine-list-renew")
+                    checked: panel.shown.medicine_list !== undefined && panel.shown.medicine_list.renew === true
+                    onToggled: {
+                        const problem = panel.sioul.setHealth("medicines.renew", String(checked))
+                        if (problem !== "")
+                            panel.sioul.status = problem
+                        panel.shown = Object.assign({}, panel.shown, { medicine_list: Object.assign({}, panel.shown.medicine_list, { renew: checked }) })
+                    }
+                }
+                Label {
+                    objectName: "healthMedicineListDay"
+                    Layout.fillWidth: true
+                    text: panel.shown.medicine_list !== undefined ? panel.shown.medicine_list.words || "" : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: panel.theme.muted
+                }
+            }
+
             // Your watch (preset J.4 « Votre montre allège la journée »), once a reading came: its one
             // choice, « Le dire seulement »; its switch is its row on the Rules page.
             Section {

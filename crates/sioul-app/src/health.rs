@@ -973,6 +973,8 @@ struct SettingsView {
     lists: Vec<serde_json::Value>,
     /// « Noter mes nuits et mes siestes » (`[sleep] noted`, the record of sleep).
     sleep_noted: bool,
+    /// The medicines' names: renewed by itself or not (`[medicines] renew`), the list in use in words.
+    medicine_list: serde_json::Value,
     /// « Le dire seulement », the preset J.4's one choice (`readings::SAY_ONLY`).
     reading_say_only: bool,
     /// « Rappeler une prise non notée »: the minutes between two reminders
@@ -1221,6 +1223,7 @@ pub(crate) fn settings_view() -> String {
         errands_list: errands_list(&health).unwrap_or_default(),
         lists: sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "local": c.account == sioul_core::vdir::LOCAL, "kept": c.kept(&config, tr()) })).collect(),
         sleep_noted: config.sleep.noted(),
+        medicine_list: serde_json::json!({ "renew": config.medicines_renewed(), "words": crate::medicine_list::in_use() }),
         reading_say_only: !sioul_core::readings::preset_of(&config).1,
         repeat: health.extras.repeat_usual(),
     })
@@ -5586,6 +5589,15 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
 /// switch, "sleep.noted" (config.toml's `[sleep] noted`, written on a thread of its own).
 pub(crate) fn set_setting(hours: &crate::hours::Hours, key: &str, value: &str) -> String {
     let number = || value.trim().parse::<u32>().unwrap_or(0);
+    if key == "medicines.renew" {
+        let on = value == "true";
+        crate::spawn_named("backend", move || {
+            if let Err(e) = sioul_core::config::set_value(&crate::backend::config_path(), "medicines.renew", &sioul_core::config::SettingValue::Bool(on)) {
+                eprintln!("sioul: the medicines' list: {e}");
+            }
+        });
+        return String::new();
+    }
     if key == "sleep.noted" {
         let on = value == "true";
         crate::spawn_named("backend", move || {

@@ -814,6 +814,10 @@ sioul-core/src/projects.rs	rename_file	1	crate::files::write(new.with_extension(
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(new.with_extension("toml.new"), &new)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
 
+# sioul-core/src/medicine_list.rs: the official list of medicines' names and the note of when the next is asked for, kept on this device (`state/medicines/`): public data, no item.
+sioul-core/src/medicine_list.rs	renew	1	crate::filelock::replace(path, &packed)
+sioul-core/src/medicine_list.rs	note_next	1	crate::filelock::replace(&next_path(path), day.to_string().as_bytes())
+
 # sioul-core/src/publicservices.rs: the directory's answers about public services' hours, kept on this device (`state/hours/public.json`): no item.
 sioul-core/src/publicservices.rs	save	1	crate::files::write_whole(path, &temporary, text)
 
