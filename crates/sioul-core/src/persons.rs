@@ -928,6 +928,11 @@ fn words_of(text: &str) -> BTreeSet<String> {
     key(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
+/// The words of each name of a letter's addressee (`letters::NAMES_APART` between them).
+fn names_apart(addressee: &str) -> Vec<BTreeSet<String>> {
+    addressee.split(crate::letters::NAMES_APART).map(words_of).filter(|words| !words.is_empty()).collect()
+}
+
 /// A name as compared: case and accents aside, spaces made one.
 pub fn key(text: &str) -> String {
     crate::words::folded(text).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -1431,8 +1436,8 @@ impl Persons {
     /// from agents, as `addressed` read the block while they were here
     /// (`Gone::named_in`). Someone here again is read by their own record.
     fn names_gone_kept(&self, addressee: &str) -> bool {
-        let words = words_of(addressee);
-        !words.is_empty() && self.gone_records.iter().any(|(id, gone)| !gone.agents && self.get(id).is_none() && gone.named_in(&words))
+        let names = names_apart(addressee);
+        self.gone_records.iter().any(|(id, gone)| !gone.agents && self.get(id).is_none() && names.iter().any(|words| gone.named_in(words)))
     }
 
     /// Whether someone of the household's health reaches AI agents: open to
@@ -1516,15 +1521,13 @@ impl Persons {
     /// (`letters::Reading::addressee`): you by your names, and each person of
     /// the household whose full name (or name, when none is said) is in it,
     /// its words in any order ("Léa MARTIN", "MARTIN Léa"), case and accents
-    /// aside. A block naming nobody here gives nobody.
+    /// aside; of several names ("Anne DURAND / Léa MARTIN"), each on its own.
+    /// A block naming nobody here gives nobody.
     pub fn addressed(&self, addressee: &str, own: &[String]) -> Vec<String> {
-        let words = words_of(addressee);
-        if words.is_empty() {
-            return Vec::new();
-        }
+        let names = names_apart(addressee);
         let within = |name: &str| {
             let wanted = words_of(name);
-            !wanted.is_empty() && wanted.iter().all(|w| words.contains(w))
+            !wanted.is_empty() && names.iter().any(|words| wanted.is_subset(words))
         };
         let mut out: Vec<String> = Vec::new();
         if own.iter().any(|name| within(name)) {
@@ -2391,6 +2394,8 @@ mod tests {
         assert_eq!(persons.addressed("MARTIN Léa", &own), [lea.clone()], "the full name's words in any order");
         assert_eq!(persons.addressed("Alex et Odile Durand", &own), [ME.to_string(), odile.clone()]);
         assert!(persons.addressed("Banque des Berges", &own).is_empty());
+        assert_eq!(persons.addressed("Anne PETIT / Léa MARTIN", &own), [lea.clone()]);
+        assert!(persons.addressed("Anne MARTIN / Léa PETIT", &own).is_empty(), "two names make no third");
         let mut local = LocalLinks::default();
         assert_eq!(persons.letter_for("l1", "Léa MARTIN", &local, &own), [lea.clone()]);
         assert!(tie_letter(&mut local, "l1", &[odile.clone()]));

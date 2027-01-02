@@ -7726,6 +7726,52 @@ fn an_agent_adds_papers_as_the_window_does() {
     }
 }
 
+/// A page of text as a PDF, its text layer read by `pdftotext`.
+fn typed_pdf(lines: &[&str]) -> Vec<u8> {
+    let shown: String = lines.iter().map(|l| format!("({l}) Tj T* ")).collect();
+    let content = format!("BT /F1 11 Tf 14 TL 60 780 Td {shown}ET");
+    let objects = ["<< /Type /Catalog /Pages 2 0 R >>".to_string(), "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(), format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into()];
+    let (mut out, mut at) = ("%PDF-1.4\n".to_string(), Vec::new());
+    for (i, object) in objects.iter().enumerate() {
+        at.push(out.len());
+        out.push_str(&format!("{} 0 obj\n{object}\nendobj\n", i + 1));
+    }
+    let table = out.len();
+    out.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
+    at.iter().for_each(|o| out.push_str(&format!("{o:010} 00000 n \n")));
+    out.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n", objects.len() + 1));
+    out.into_bytes()
+}
+
+/// A scan that names someone kept from agents is refused whoever the agent says it is for and
+/// whichever way it says it went; nothing moves. One that names someone open to agents is filed.
+#[test]
+fn a_scan_for_someone_kept_from_agents_is_never_filed_by_one() {
+    let _home = home_lock();
+    let _ = home();
+    let _persons = persons_lock();
+    let mut server = server();
+    let inbox = drop_box("kept-letter");
+    let page = |name: &str| typed_pdf(&["Example Water", "12 rue Haute", "69006 LYON", "", name, "3 rue des Exemples", "99200 MONTFICTIF", "", "Objet : votre dossier", "Votre dossier est complet, aucune autre demande ne vous sera faite cette fois-ci."]);
+    let scan = inbox.join("kept.pdf");
+    std::fs::write(&scan, page("Madame Quorvelle FENWRIGHT")).unwrap();
+    if sioul_sync::ocr::own_text(&scan).is_none() {
+        return; // no Poppler here: no text layer is read
+    }
+    let file = scan.display().to_string();
+    for given in [json!({}), json!({ "addressee": "Alix Exemplaire" }), json!({ "state": "sent" }), json!({ "state": "draft", "addressee": "Town Hall" })] {
+        let mut ask = json!({ "file": file, "move": true });
+        ask.as_object_mut().unwrap().extend(given.as_object().unwrap().clone());
+        let refused = call(&mut server, "add_letter", ask);
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{given}: {refused}");
+        assert!(!refused.to_string().contains("Quorvelle") && scan.is_file(), "{given}: {refused}");
+    }
+    let open = inbox.join("open.pdf");
+    std::fs::write(&open, page("Madame Alma TREVANE")).unwrap();
+    let filed = call(&mut server, "add_letter", json!({ "file": open.display().to_string(), "state": "sent" }));
+    assert_ne!(filed["isError"], true, "{filed}");
+}
+
 /// `add_letter` and `update_letter`: a scan read (its text layer) and filed
 /// under its state and year, the agent's fields over what was read; moved,
 /// no copy left; a sent letter done; a draft that becomes sent moves its

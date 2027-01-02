@@ -454,10 +454,13 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let looked = sioul_core::words::Words::of(&s.config);
     let read = sioul_sync::ocr::text_of(&source, &sioul_core::config::cache_dir().join("ocr").join(&id), &looked.ocr.tesseract);
     let mut letter = Letter { id: id.clone(), source: scan, received: Some(received), state, ..Letter::default() };
+    // Whom the scan itself names, whatever the agent says of it and whichever way it went.
+    let mut named = String::new();
     let text = match read {
         Ok(text) => {
             letter.reading = letters::read(&looked, &text, received);
             letter.reading.addressee = sioul_core::persons::letter_addressee(&text, &sioul_core::persons::Persons::default_path(), &s.config, &papers_kept(&places));
+            named = letter.reading.addressee.clone();
             // The reading understands letters received: of one sent or a draft, the person's own,
             // only its reference and its subject count (an amount, a date asked or a sender read there would be the person's figures).
             if state != State::Received {
@@ -487,7 +490,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.push(letter.project.clone());
     }
     write::may_write(&consent, &projects)?;
-    if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
+    if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), named), (id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
         return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // Something to do while received or a draft; done once sent, unless said.
