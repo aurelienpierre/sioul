@@ -264,6 +264,22 @@ CardFrame {
         return panel.limited.indexOf(field) < 0
     }
 
+    // What its bigger task says of it while it says nothing itself.
+    readonly property string importanceAbove: panel.detail !== null ? panel.detail.importance_above || "normal" : "normal"
+
+    // Its word, from its number (`tasks::Importance`): 1 to 4 important, 5 normal, 6 to 9 can
+    // wait; none, its bigger task's.
+    function importanceNow() {
+        const number = panel.edit !== null ? panel.edit.priority || 0 : 0
+        return number === 0 ? panel.importanceAbove : number < 5 ? "important" : number === 5 ? "normal" : "can-wait"
+    }
+
+    // Another word alone writes a number (`tasks::number_for`): another program's 3 stays 3.
+    function setImportance(word) {
+        if (word !== panel.importanceNow())
+            panel.change("priority", word === "important" ? 1 : word === "can-wait" ? 9 : panel.importanceAbove === "normal" ? 0 : 5)
+    }
+
     // Whether a place holds a pointer: the person's places or a card's address.
     function hasPlace(place) {
         return !!place && ((place.mine || []).length > 0 || (place.contact || "") !== "")
@@ -788,7 +804,7 @@ CardFrame {
     // For the window's tests: the menus and editors of the card, made, by name
     // ("putOff", "when", "length", "category", "area", "list", "more", "start").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryPills.editor, area: areaPill.menu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryPills.editor, area: areaPill.menu, importance: importanceMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
         return later ? later.now() : null
     }
 
@@ -1991,6 +2007,24 @@ CardFrame {
             // A new task's preset, said where it came from (its tags, its list, the hours).
             head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
             onAreaToggled: (id, on) => panel.setArea(id, on)
+        }
+        // How important it is (docs/tasks.md, "Important, normal, can wait"): faint while it is
+        // normal, and on a phone not there then, where it wrapped its row: in ⋮ (`moreMenu`). No
+        // date and no hour is asked for it.
+        Pill {
+            id: importancePill
+            theme: panel.theme
+            wordsWidth: panel.width - 3 * panel.pad - 40
+
+            objectName: "taskImportance"
+            iconName: ({ "important": "mail-flag", "can-wait": "list-remove" })[panel.importanceNow()] || "view-sort"
+            visible: !panel.theme.compact || panel.form || !importancePill.faint
+            enabled: panel.canEdit && panel.keeps("priority")
+            word: panel.sioul.text("task-importance-" + panel.importanceNow())
+            faint: panel.importanceNow() === "normal"
+            Accessible.name: panel.sioul.textWith("task-pill-importance", "name", panel.sioul.text("task-importance-" + panel.importanceNow()))
+            chosen: importanceMenu.item !== null && importanceMenu.item.visible
+            onClicked: importanceMenu.now().popup(importancePill, 0, importancePill.height)
         }
         // Its place (places §3): its short name, the editor under it; only when it has one.
         Pill {
@@ -3638,6 +3672,9 @@ CardFrame {
                     }
 
                     function save() {
+                        // Its reason goes from the status line too, unless it is said again below.
+                        if (officeTimes.wrong !== "" && panel.sioul.status === officeTimes.wrong)
+                            panel.sioul.status = ""
                         officeTimes.wrong = ""
                         // Beside one that does not read, the others are written with the hour kept for it.
                         const kept = officeTimes.parts || []
@@ -4559,6 +4596,29 @@ CardFrame {
         }
     }
 
+    // Its three words.
+    Later {
+        id: importanceMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                Repeater {
+                    model: ["important", "normal", "can-wait"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "taskImportance:" + modelData
+                        text: panel.sioul.text("task-importance-" + modelData)
+                        checkable: true
+                        checked: panel.importanceNow() === modelData
+                        onTriggered: panel.setImportance(modelData)
+                    }
+                }
+            }
+        }
+    }
+
     // « Another length… »: its minutes, typed.
     Later {
         id: otherLength
@@ -4646,15 +4706,30 @@ CardFrame {
             Popup {
                 id: whenForm
 
-                // Its fields as the task says them, each time it opens.
+                // Its fields as the task says them, each time it opens; an hour that does not read, left
+                // in this task's as it closed, is still there with why.
                 function ask(pill) {
                     whenForm.parent = pill
                     whenForm.y = pill.height
                     const e = panel.edit
                     dueField.date = e ? (e.due || "").slice(0, 10) : ""
-                    dueHour.text = e ? (e.due || "").slice(11, 16) : ""
+                    if (dueHour.refusal() === "" || dueField.date === "")
+                        dueHour.text = e ? (e.due || "").slice(11, 16) : ""
                     startField.date = e ? (e.start || "").slice(0, 10) : ""
                     whenForm.open()
+                }
+
+                readonly property Connections shownWith: Connections {
+                    target: panel
+
+                    // Another task, or the card closed: that hour goes, and its reason.
+                    function onUidChanged() {
+                        dueHour.letGo(() => dueHour.text = "")
+                    }
+                    function onVisibleChanged() {
+                        if (!panel.visible)
+                            dueHour.letGo(() => dueHour.text = "")
+                    }
                 }
 
                 // Its date asked and its hour on one line where the window has room (a computer's,
@@ -5119,6 +5194,14 @@ CardFrame {
             SioulMenu {
                 objectName: "taskMoreMenu"
 
+                // A normal task's importance on a phone, where its pill is not shown.
+                MenuItem {
+                    objectName: "taskDetail:importance"
+                    visible: !importancePill.visible && panel.canEdit && panel.keeps("priority")
+                    height: visible ? implicitHeight : 0
+                    text: panel.sioul.text("task-importance") + "…"
+                    onTriggered: Qt.callLater(() => importanceMenu.now().popup(pills, 0, 0))
+                }
                 Repeater {
                     model: panel.detailLines
 

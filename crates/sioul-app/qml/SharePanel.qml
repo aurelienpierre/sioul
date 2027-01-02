@@ -1065,6 +1065,8 @@ ColumnLayout {
             id: part
 
             required property var modelData
+            // Whether a sync app carries the notes folder: asked of the notes and papers alone.
+            readonly property string carriedAsk: part.modelData.id === "clients" ? "" : panel.status.carried_ask || ""
 
             Layout.fillWidth: true
             spacing: 8
@@ -1078,16 +1080,25 @@ ColumnLayout {
                 readonly property var heldNow: panel.partsHeld[part.modelData.id] || null
 
                 Layout.alignment: Qt.AlignTop
-                checked: askedNow !== null ? askedNow.on === true : heldNow !== null ? heldNow.on === true : part.modelData.on
+                // What is said before it is switched on waits for its word: off until then.
+                checked: panel.asking === part.modelData.id ? false : askedNow !== null ? askedNow.on === true : heldNow !== null ? heldNow.on === true : part.modelData.on
                 // Refused here (a sync app carries the notes folder): it can only be switched off.
                 enabled: (part.modelData.refused === "" || part.modelData.on) && askedNow === null
                 Accessible.name: part.modelData.name
                 onToggled: {
                     // Notes and papers: what would travel is said before they are switched on.
                     if (checked && (part.modelData.id === "notes" || part.modelData.id === "papers")) {
+                        // Let go first: pressed again while it asks, the switch is read again, off.
+                        panel.asking = ""
                         panel.asking = part.modelData.id
                         panel.estimate = ""
                         panel.sioul.shareEstimate(part.modelData.id)
+                        panel.reload()
+                    } else if (checked && part.modelData.id === "clients") {
+                        // Clients' files: whose version stands is said first.
+                        panel.asking = ""
+                        panel.asking = "clients"
+                        panel.estimate = panel.sioul.text("clients-share-again")
                         panel.reload()
                     } else {
                         const id = part.modelData.id, on = checked
@@ -1154,9 +1165,9 @@ ColumnLayout {
                 }
                 // On a phone, asked first: does a sync app there carry the notes folder?
                 Label {
-                    visible: panel.asking === part.modelData.id && panel.estimate !== "" && (panel.status.carried_ask || "") !== ""
+                    visible: panel.asking === part.modelData.id && panel.estimate !== "" && part.carriedAsk !== ""
                     Layout.fillWidth: true
-                    text: panel.status.carried_ask || ""
+                    text: part.carriedAsk
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
@@ -1171,11 +1182,11 @@ ColumnLayout {
                         width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         highlighted: true
                         enabled: !panel.shareActs.busy("carried") && !panel.shareActs.busy("part", part.modelData.id)
-                        text: panel.sioul.text((panel.status.carried_ask || "") !== "" ? "share-carried-not" : "share-switch-on")
+                        text: panel.sioul.text(part.carriedAsk !== "" ? "share-carried-not" : "share-switch-on")
                         onClicked: {
                             const id = part.modelData.id
                             const switchOn = () => panel.shareActs.act("part", { part: id, on: true }, () => panel.sioul.setSharePart(id, true), problem => panel.partActed(id, true, problem))
-                            if ((panel.status.carried_ask || "") !== "")
+                            if (part.carriedAsk !== "")
                                 panel.shareActs.act("carried", { carried: false }, () => panel.sioul.setNotesCarried(false), problem => problem === "" ? switchOn() : panel.acted(problem))
                             else
                                 switchOn()
@@ -1183,7 +1194,7 @@ ColumnLayout {
                         }
                     }
                     Button {
-                        visible: (panel.status.carried_ask || "") !== ""
+                        visible: part.carriedAsk !== ""
                         enabled: !panel.shareActs.busy("carried")
                         text: panel.sioul.text("share-carried-yes")
                         onClicked: {

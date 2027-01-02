@@ -128,9 +128,10 @@ sioul-app/src/downloads.rs	offer_client_back	2	crate::files::remove_dir_all(&h
 sioul-app/src/downloads.rs	failed	1	crate::files::remove_dir_all(hold)
 sioul-app/src/downloads.rs	drop_held	1	crate::files::remove_dir_all(&hold)
 sioul-app/src/downloads.rs	rescue	1	sioul_core::filelock::place_new(&file, downloads, &names, true)
+sioul-app/src/downloads.rs	rescue	2	crate::files::remove_dir_all(&hold)
 sioul-app/src/downloads.rs	at_start	1	crate::files::rename(&root, &aside)
 sioul-app/src/downloads.rs	at_start	1	crate::files::remove_dir_all(root)
-sioul-app/src/downloads.rs	mark_answered	1	crate::files::write(answered_mark(hold), mark)
+sioul-app/src/downloads.rs	mark_answered	1	crate::files::write(&part, mark)
 sioul-app/src/downloads.rs	forget_answered	1	crate::files::remove_file(answered_mark(hold))
 
 # sioul-app/src/eventalarms.rs: which app rings an event's own alarms, as this device last said it (state): no item.

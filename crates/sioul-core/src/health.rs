@@ -140,6 +140,10 @@ pub struct Medicine {
     /// Written only when given, as `generic`.
     #[serde(default, deserialize_with = "crate::budget::dates::optional", skip_serializing_if = "Option::is_none")]
     pub since: Option<Date>,
+    /// What a later version writes in a medicine, kept as it is and written
+    /// back by this version's writes, as `Prescription::other`.
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 /// When a medicine is taken.
@@ -2652,7 +2656,7 @@ mod tests {
     #[test]
     fn every_few_hours_the_hours_between_doses_are_kept() {
         let eight = || Health {
-            medicines: vec![Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: String::new(), schedule: Schedule::Hours { hours: 8, from: at("2026-10-05T08:00[Europe/Paris]").timestamp().as_second() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None }],
+            medicines: vec![Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: String::new(), schedule: Schedule::Hours { hours: 8, from: at("2026-10-05T08:00[Europe/Paris]").timestamp().as_second() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() }],
             ..Health::default()
         };
         let times = |health: &Health| -> Vec<String> { health.doses(&at("2026-10-05T12:00[Europe/Paris]"), &at("2026-10-06T12:00[Europe/Paris]")).iter().map(|d| d.at.strftime("%H:%M").to_string()).collect() };
@@ -3108,7 +3112,7 @@ mod tests {
     #[test]
     fn reminded_once_never_counted() {
         let health = Health {
-            medicines: vec![Medicine { id: "vitamin-d".into(), name: "Vitamin D".into(), dose: "1000 IU".into(), schedule: Schedule::Day { times: vec!["12:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None }],
+            medicines: vec![Medicine { id: "vitamin-d".into(), name: "Vitamin D".into(), dose: "1000 IU".into(), schedule: Schedule::Day { times: vec!["12:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() }],
             ..Health::default()
         };
         let mut state = HealthState::default();
@@ -3228,7 +3232,7 @@ mod tests {
     #[test]
     fn a_reminder_not_shown_is_still_asked_about_and_told_apart() {
         let health = Health {
-            medicines: vec![Medicine { id: "demo-pill".into(), name: "Demo pill".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into(), "09:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None }],
+            medicines: vec![Medicine { id: "demo-pill".into(), name: "Demo pill".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into(), "09:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() }],
             ..Health::default()
         };
         let now = at("2026-10-03T12:00[Europe/Paris]");
@@ -3422,6 +3426,52 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A key and a table a later version wrote in a medicine stay through this
+    /// version's writes: another medicine changed, its own plan and words, the
+    /// next dose a take moves. A file without any is written byte for byte as before.
+    #[test]
+    fn what_a_later_version_wrote_in_a_medicine_is_written_back() {
+        let dir = std::env::temp_dir().join(format!("sioul-health-later-medicine-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health.toml");
+        let corvan = "[[medicine]]\nid = \"corvan\"\nname = \"Corvan\"\ndose = \"1 g\"\n";
+        let schedule = "\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = 1800000000\n";
+        std::fs::write(&path, format!("{corvan}later_form = \"drops\"\n{schedule}\n[medicine.later_course]\nweeks = 3\n")).unwrap();
+        let kept = || {
+            let written = std::fs::read_to_string(&path).unwrap();
+            let table: toml::Table = toml::from_str(&written).unwrap();
+            let medicine = table["medicine"][0].clone();
+            assert_eq!((medicine["later_form"].as_str(), medicine["later_course"]["weeks"].as_integer()), (Some("drops"), Some(3)), "{written}");
+            medicine
+        };
+        Health::change(&path, |health| {
+            health.medicines.push(at_set_times("iron", "Iron"));
+            health.medicines[0].dose = "2 g".into();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(kept()["dose"].as_str(), Some("2 g"));
+        Health::change(&path, |health| Ok(health.taken_at("corvan@1800000000", 1_800_003_600))).unwrap();
+        assert_eq!(kept()["schedule"]["from"].as_integer(), Some(1_800_003_600 + 6 * 3600));
+        Health::change(&path, |health| {
+            let was = health.medicines[0].clone();
+            let wanted = Medicine { schedule: Schedule::Hours { hours: 8, from: 1_800_003_600 }, other: Default::default(), ..was.clone() };
+            health.medicines[0].set_plan_from_form(&was, &wanted, 1_800_003_600, &Rhythm::default(), true).unwrap();
+            health.medicines[0].set_takes("1 g", &[take("08:00", "")]).unwrap();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(kept()["schedule"]["every"].as_str(), Some("day"));
+
+        // Without any: the same bytes as a medicine that kept nothing.
+        std::fs::write(&path, format!("{corvan}{schedule}")).unwrap();
+        Health::change(&path, |_| Ok(())).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains(&format!("{corvan}{schedule}")), "{written}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_file_that_no_longer_reads_is_kept_aside() {
         let dir = std::env::temp_dir().join(format!("sioul-health-{}", std::process::id()));
@@ -3450,9 +3500,9 @@ mod tests {
     fn todays_doses_until_marked() {
         let health = Health {
             medicines: vec![
-                Medicine { id: "levo".into(), name: "Levothyroxine".into(), dose: "75 µg".into(), schedule: Schedule::Day { times: vec!["07:30".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None },
-                Medicine { id: "iron".into(), name: "Iron".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["12:00".into(), "21:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None },
-                Medicine { id: "zinc".into(), name: "Zinc".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["09:00".into(), "23:50".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None },
+                Medicine { id: "levo".into(), name: "Levothyroxine".into(), dose: "75 µg".into(), schedule: Schedule::Day { times: vec!["07:30".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() },
+                Medicine { id: "iron".into(), name: "Iron".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["12:00".into(), "21:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() },
+                Medicine { id: "zinc".into(), name: "Zinc".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["09:00".into(), "23:50".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() },
             ],
             ..Health::default()
         };
@@ -3571,7 +3621,7 @@ mod tests {
     }
 
     fn at_set_times(id: &str, name: &str) -> Medicine {
-        Medicine { id: id.into(), name: name.into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None }
+        Medicine { id: id.into(), name: name.into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() }
     }
 
     /// The doses of a day: time, name and amount, in order.
@@ -3782,7 +3832,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("health.toml");
         let start = at("2026-10-05T08:00[Europe/Paris]").timestamp().as_second();
-        let medicine = |from: i64| Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |from: i64| Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         Health { medicines: vec![medicine(start)], ..Health::default() }.save(&path).unwrap();
         assert!(witnessed(&path), "its witness made");
         assert_eq!(Health::read(&path).unwrap().medicines.len(), 1);
@@ -3829,7 +3879,7 @@ mod tests {
     /// back all the same.
     #[test]
     fn a_take_back_never_undoes_another_dose_s_move() {
-        let medicine = |from: i64| Medicine { id: "corvan".into(), name: "Corvan".into(), dose: "1 g".into(), schedule: Schedule::Hours { hours: 6, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |from: i64| Medicine { id: "corvan".into(), name: "Corvan".into(), dose: "1 g".into(), schedule: Schedule::Hours { hours: 6, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let from_of = |health: &Health| match health.medicines[0].schedule { Schedule::Hours { from, .. } => from, _ => 0 };
         let day = at("2026-10-05T00:00[Europe/Paris]").timestamp().as_second();
         let (h20, h02, h08, h10, h16) = (day - 4 * 3600, day + 2 * 3600, day + 8 * 3600, day + 10 * 3600, day + 16 * 3600);
@@ -3877,7 +3927,7 @@ mod tests {
     /// dose model). The 14:00 dose taken back: the phone's move alone holds.
     #[test]
     fn no_start_before_a_marked_take_s_interval_whichever_version_won() {
-        let medicine = |from: i64| Medicine { id: "corvan".into(), name: "Corvan".into(), dose: "1 g".into(), schedule: Schedule::Hours { hours: 6, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |from: i64| Medicine { id: "corvan".into(), name: "Corvan".into(), dose: "1 g".into(), schedule: Schedule::Hours { hours: 6, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let from_of = |health: &Health| match health.medicines[0].schedule { Schedule::Hours { from, .. } => from, _ => 0 };
         let day = at("2026-10-05T00:00[Europe/Paris]").timestamp().as_second();
         let (h08, h0830, h14, h1430, h20) = (day + 8 * 3600, day + 8 * 3600 + 1800, day + 14 * 3600, day + 14 * 3600 + 1800, day + 20 * 3600);
@@ -3911,7 +3961,7 @@ mod tests {
     fn a_move_lost_to_an_edit_elsewhere_is_mended() {
         let start = at("2026-10-05T08:00[Europe/Paris]").timestamp().as_second();
         let mut health = Health {
-            medicines: vec![Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet, with food".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None }],
+            medicines: vec![Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet, with food".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() }],
             ..Health::default()
         };
         let mut state = HealthState::default();
@@ -3934,7 +3984,7 @@ mod tests {
     #[test]
     fn two_moves_from_one_start_mend_to_the_latest_mark() {
         let start = at("2026-10-05T08:00[Europe/Paris]").timestamp().as_second();
-        let medicine = Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let mut state = HealthState::default();
         // The dose of 08:00 taken at 09:30 on the phone; the one of 16:00 taken at 16:45 on the desk, which still had 08:00 as its start.
         let (first, second) = (format!("antibiotic@{start}"), format!("antibiotic@{}", start + 8 * 3600));
@@ -3963,7 +4013,7 @@ mod tests {
     #[test]
     fn a_form_sets_only_what_it_changed_of_the_plan() {
         let daily = |dose: &str, takes: &[(&str, &str)]| {
-            let mut m = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+            let mut m = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
             m.set_takes(dose, &takes.iter().map(|(time, amount)| Take { time: (*time).into(), amount: (*amount).into() }).collect::<Vec<_>>()).unwrap();
             m
         };
@@ -4017,7 +4067,7 @@ mod tests {
         assert_eq!(next(&moved, 6, true), secs("2026-10-22T14:40[UTC]"));
         assert_eq!(next(&moved, 10, false), secs("2026-10-22T16:40[UTC]"), "a first dose still to come");
         // The record follows: neither the mend nor an older copy of the file puts the old start back.
-        let medicine = |schedule: &Schedule| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: schedule.clone(), prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |schedule: &Schedule| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: schedule.clone(), prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let (before, after, new) = (secs("2026-10-22T08:00[UTC]"), secs("2026-10-22T16:40[UTC]"), secs("2026-10-22T14:40[UTC]"));
         let key = format!("demo@{before}");
         let mut state = HealthState::default();
@@ -4048,7 +4098,7 @@ mod tests {
     fn a_mark_taken_back_after_a_new_interval_counts_from_its_dose() {
         let secs = |text: &str| at(text).timestamp().as_second();
         let (first, due, taken, old) = (secs("2026-10-03T08:00[UTC]"), secs("2026-10-22T08:00[UTC]"), secs("2026-10-22T08:40[UTC]"), secs("2026-10-22T16:40[UTC]"));
-        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let key = format!("demo@{due}");
         let mut state = HealthState::default();
         state.taken.insert(key.clone(), taken);
@@ -4090,7 +4140,7 @@ mod tests {
     fn a_dose_marked_under_the_old_interval_is_followed_by_the_new_one() {
         let secs = |text: &str| at(text).timestamp().as_second();
         let (due, taken, changed) = (secs("2026-10-22T08:00[UTC]"), secs("2026-10-22T08:40[UTC]"), secs("2026-10-22T09:00[UTC]"));
-        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let from_of = |health: &Health| match health.medicines[0].schedule { Schedule::Hours { from, .. } => from, _ => 0 };
         let key = format!("demo@{due}");
         for (old, new) in [(8_i64, 12_i64), (12, 6)] {
@@ -4145,7 +4195,7 @@ mod tests {
         let now = at("2026-10-22T18:00[UTC]");
         let stamp = now.timestamp().as_second();
         let secs = |text: &str| at(text).timestamp().as_second();
-        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |hours: u32, from: i64| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let keys = |doses: Vec<Dose>| doses.into_iter().map(|d| d.key).collect::<Vec<_>>();
         let (due, taken) = (secs("2026-10-22T08:00[UTC]"), secs("2026-10-22T08:40[UTC]"));
         let mut state = HealthState::default();
@@ -4182,7 +4232,7 @@ mod tests {
     /// the doses due before its pause.
     #[test]
     fn a_dose_due_before_its_medicine_was_added_is_not_asked_about() {
-        let medicine = |schedule: Schedule, paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |schedule: Schedule, paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let now = at("2026-10-22T16:41[Europe/Paris]");
         let asked = |m: &Medicine, extras: &crate::medicine_extras::Extras, now: &Zoned| -> Vec<String> {
             let health = Health { medicines: vec![m.clone()], ..Health::default() }.with_meals(extras.clone(), crate::dosemeals::MealsLaid::default);
@@ -4226,7 +4276,7 @@ mod tests {
     #[test]
     fn a_dose_left_open_is_asked_about_at_its_new_time() {
         let day = |times: &[&str]| Schedule::Day { times: times.iter().map(|t| t.to_string()).collect(), amounts: BTreeMap::new() };
-        let medicine = |schedule: Schedule| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |schedule: Schedule| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let now = at("2026-10-22T09:05[Europe/Paris]");
         let secs = |text: &str| at(&format!("2026-10-22T{text}[Europe/Paris]")).timestamp().as_second();
         let asked = |was: &Schedule, is: &Schedule, state: &HealthState| -> Vec<String> {
@@ -4258,7 +4308,7 @@ mod tests {
     /// A medicine saved while the clock was ahead: once it is right, its doses are asked about.
     #[test]
     fn a_note_of_a_moment_still_to_come_silences_no_question() {
-        let medicine = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let (now, state) = (at("2026-10-22T12:00[Europe/Paris]"), HealthState::default());
         let mut extras = crate::medicine_extras::Extras::default();
         extras.saved(None, &medicine, &state, &at("2026-10-23T18:00[Europe/Paris]"));
@@ -4270,7 +4320,7 @@ mod tests {
     /// started here: the dose left unanswered between the two pauses is asked about.
     #[test]
     fn a_dose_between_two_pauses_is_asked_about() {
-        let medicine = |paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["11:00".into(), "13:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["11:00".into(), "13:00".into()], amounts: BTreeMap::new() }, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let now = at("2026-10-22T16:00[Europe/Paris]");
         let eleven = at("2026-10-22T11:00[Europe/Paris]").timestamp().as_second();
         let mut state = HealthState::default();
@@ -4291,7 +4341,7 @@ mod tests {
     /// pause: started again, no dose of the pause is asked about.
     #[test]
     fn a_dose_taken_early_before_a_pause_asks_nothing_of_the_pause() {
-        let medicine = |paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours: 4, from: at("2026-10-21T20:00[Europe/Paris]").timestamp().as_second() }, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None };
+        let medicine = |paused: bool| Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours: 4, from: at("2026-10-21T20:00[Europe/Paris]").timestamp().as_second() }, prescription: None, until: None, paused, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let now = at("2026-10-22T15:00[Europe/Paris]");
         let eight = at("2026-10-21T20:00[Europe/Paris]").timestamp().as_second();
         let mut state = HealthState::default();

@@ -71,7 +71,11 @@ pub fn record_key(uid: &str) -> String {
 
 /// The UID of the task made for `first`: the same on every device.
 pub fn task_uid(first: &Expired) -> String {
-    crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("expired-return\n{}\n{}", first.supply, first.item))
+    uid_for(&first.supply, &first.item)
+}
+
+fn uid_for(supply: &str, item: &str) -> String {
+    crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("expired-return\n{supply}\n{item}"))
 }
 
 /// A box past its printed expiry on `today`: from the day after it.
@@ -99,9 +103,10 @@ fn line_of(health: &Health, supply: &Supply, lot: &Lot, tr: &Translator) -> Stri
 }
 
 /// Whether a box was listed on a task after it was done elsewhere (its line met the
-/// completion on the way): nobody took it back.
+/// completion on the way): nobody took it back. Never the box the task was made for, whatever
+/// the clocks say.
 fn too_late(listed: &Listed, task: &Task) -> bool {
-    task.status == Status::Completed && task.completed.is_some_and(|done| listed.at > done)
+    task.status == Status::Completed && listed.task != uid_for(&listed.supply, &listed.item) && task.completed.is_some_and(|done| listed.at > done)
 }
 
 /// The boxes of the health list (`list`) past their expiry on `today` that

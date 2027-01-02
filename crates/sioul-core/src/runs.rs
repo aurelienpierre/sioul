@@ -1112,6 +1112,11 @@ mod tests {
             assert_eq!((item.start, item.dated_today, item.dated_by), (Some(monday), true, Some(evening)), "{uid}: {item:?}");
         }
         assert!(!made.items["free"].dated_today, "its routine decides");
+        // « Peut attendre » never puts last a run that has an evening to hold.
+        let waits = tasks.clone().map(|t| Task { priority: 9, ..t });
+        let made = crate::plan::plan(&waits, monday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert!(["wash", "board"].iter().all(|uid| made.items[*uid].dated_today && made.items[*uid].importance == crate::tasks::Importance::Normal));
+        assert_eq!(made.items["free"].importance, crate::tasks::Importance::CanWait);
     }
 
     /// The plan of the day and « what can be done now » keep to the limit; past it, it is late.

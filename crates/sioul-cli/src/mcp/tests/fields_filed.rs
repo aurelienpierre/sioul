@@ -241,6 +241,8 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         registered: true,
         reference: "REF-7".into(),
         addressee: "Jane Example".into(),
+        subject: "The bill of January".into(),
+        sender_address: "1 Example Street\n99100 Exampleton".into(),
     };
     let sample = Letter {
         id: "zz-fields-letter".into(),
@@ -258,6 +260,8 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         state: State::Received,
         extra: vec![("zz_newer".into(), "\"kept\"".into())],
         markdown: String::new(),
+        said: vec!["zz_newer_field".into()],
+        by_agent: vec!["sender".into()],
     };
     Letters::try_change_at(&places, |all| {
         all.put(sample.clone());
@@ -276,6 +280,7 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         "registered": true, "reference": "REF-7", "addressee": "Jane Example", "id": "zz-fields-letter", "file": "2030-01-14 zz-office bill.pdf", "received": "2030-01-15", "project": "zz-fields",
         "status": "new", "task": format!("sioul:task/{first_task}"), "problem": "The second page did not read.", "linked": false, "tags": ["bills"], "state": "received",
         "extra": [["zz_newer", "\"kept\""]], "markdown": "", "folder": "", "sent_on": "", "sent_how": "", "tracking": "", "attachments": [], "text": "The Zz Office bill.",
+        "subject": "The bill of January", "sender_address": "1 Example Street\n99100 Exampleton", "said": ["zz_newer_field"], "by_agent": ["sender"],
     });
     reads_as_written(&first, expected.as_object().unwrap(), &[], "the letter as written");
     // Every field the table writes, changed at once; a written letter's day sent, way and tracking number apart.
@@ -290,6 +295,8 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         "registered": false,
         "reference": "REF-8",
         "addressee": "Sam Example",
+        "subject": "The reminder of January",
+        "sender_address": "2 Example Street\n99100 Exampleton",
         "received": "2030-01-21",
         "project": "housing",
         "status": "done",
@@ -305,6 +312,10 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     assert_ne!(answer["isError"], true, "{answer}");
     let second = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
     reads_as_written(&second, &changed, &[], "the letter");
+    // Each field an agent wrote is marked as its, until the person confirms it.
+    let marked: std::collections::BTreeSet<&str> = second["by_agent"].as_array().unwrap().iter().map(|f| f.as_str().unwrap()).collect();
+    assert_eq!(marked, sioul_core::letters::Field::ALL.iter().map(|f| f.id()).collect());
+    assert_eq!(second["said"], json!(["zz_newer_field"]));
     let moved = super::filed_letter(&second["file"]);
     assert!(moved.starts_with("letters/sent/Zz Office/2030/"), "moved under its state and folder: {moved}");
     assert_eq!(std::fs::read(store.join(&moved)).unwrap(), b"%PDF scan");
@@ -329,6 +340,8 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
         &[
             (json!({ "file": "letters/elsewhere.pdf" }), "read only"),
             (json!({ "text": "Another text." }), "read only"),
+            (json!({ "said": [] }), "read only"),
+            (json!({ "by_agent": [] }), "read only"),
             (json!({ "source": "elsewhere" }), "takes no field"),
             (json!({ "status": "maybe" }), "new or done"),
             (json!({ "appointment": "2030-02-02T25:00" }), "a day and a time"),
@@ -341,6 +354,37 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     let twice = call(&mut server, "update_letter", json!({ "letter": letter, "sender": "One", "fields": { "sender": "Two" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
     assert_eq!(std::fs::read_to_string(&list).unwrap(), letters, "nothing written");
+    // What the person confirmed, emptied included, is refused whole, its scan left where it is; the same value given back is not.
+    Letters::try_change_at(&places, |all| {
+        let letter = all.list.iter_mut().find(|l| l.id == "zz-fields-letter").unwrap();
+        letter.reading.subject.clear();
+        letter.said.clear();
+        letter.confirm(sioul_core::letters::Field::Amount);
+        letter.confirm(sioul_core::letters::Field::Subject);
+        letter.by_agent.clear();
+        Ok(())
+    })
+    .unwrap();
+    let confirmed = std::fs::read_to_string(&list).unwrap();
+    for fields in [json!({ "amount": 12.0, "reference": "REF-9", "state": "sent" }), json!({ "subject": "Another" })] {
+        let refused = call(&mut server, "update_letter", json!({ "letter": letter, "fields": fields }));
+        assert!(refused["isError"] == true && text(&refused).contains("confirmed or corrected"), "{refused}");
+    }
+    assert!(std::fs::read_to_string(&list).unwrap() == confirmed && store.join(scan).is_file(), "nothing written nor moved");
+    let beside = call(&mut server, "update_letter", json!({ "letter": letter, "amount": 42.5, "reference": "REF-9" }));
+    assert_ne!(beside["isError"], true, "{beside}");
+    let read = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    assert_eq!((&read["reference"], &read["by_agent"], &read["said"]), (&json!("REF-9"), &json!(["reference"]), &json!(["amount", "subject"])));
+    // Another value there than the one confirmed (an older Sioul's): no longer said, and an agent may put it right.
+    Letters::try_change_at(&places, |all| {
+        all.list.iter_mut().find(|l| l.id == "zz-fields-letter").unwrap().reading.amount = Some(sioul_core::money::Money(100));
+        Ok(())
+    })
+    .unwrap();
+    let read = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    assert_eq!(read["said"], json!(["subject"]));
+    let again = call(&mut server, "update_letter", json!({ "letter": letter, "amount": 12.0 }));
+    assert_ne!(again["isError"], true, "{again}");
     Letters::try_change_at(&places, |all| {
         all.list.retain(|l| l.id != "zz-fields-letter");
         Ok(())

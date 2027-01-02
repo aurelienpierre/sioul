@@ -51,7 +51,7 @@ fn due_of(key: &str) -> i64 {
 
 impl Device {
     fn new(hours: u32, from: i64) -> Device {
-        let medicine = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let medicine = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Hours { hours, from }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         let mut device = Device { health: Health { medicines: vec![medicine], ..Health::default() }, ..Device::default() };
         device.written(0);
         device

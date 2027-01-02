@@ -192,7 +192,7 @@ pub(crate) fn note(asked: &str) -> String {
     let read = door().and_then(|door| file::note(door.as_ref(), &client, &id).map_err(|e| words(&e))?.ok_or_else(|| words(&Error::NotFound)));
     match read {
         // Its generation as a text: a number of 64 bits is more than the page's numbers hold.
-        Ok(n) => json!({ "client": client, "id": n.id, "title": n.title, "text": n.text, "folder": n.folder, "generation": n.generation.to_string() }).to_string(),
+        Ok(n) => json!({ "client": client, "id": n.id, "title": n.title, "text": n.text, "folder": n.folder, "health": n.health, "generation": n.generation.to_string() }).to_string(),
         Err(e) => json!({ "client": client, "id": id, "gone": true, "problem": e }).to_string(),
     }
 }
@@ -232,15 +232,13 @@ pub(crate) fn count_form() -> String {
         .into_iter()
         .filter(|(_, k)| k.archived == 0)
         .map(|(id, k)| {
-            let mut fields: Vec<_> = k.field.iter().filter(|(_, f)| f.removed == 0).collect();
-            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-            let fields: Vec<Value> = fields
+            let fields: Vec<Value> = k
+                .fields()
                 .into_iter()
+                .filter(|(_, f)| f.removed == 0)
                 .map(|(id, f)| {
-                    let mut choices: Vec<_> = f.choice.iter().collect();
-                    choices.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
                     let unit = if f.kind == template::FieldType::Duration { "min" } else { f.unit.as_str() };
-                    json!({ "id": id, "name": f.name, "type": f.kind.id(), "unit": unit, "choices": choices.into_iter().map(|(id, c)| json!({ "id": id, "name": c.name })).collect::<Vec<_>>() })
+                    json!({ "id": id, "name": f.name, "type": f.kind.id(), "unit": unit, "choices": f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name })).collect::<Vec<_>>() })
                 })
                 .collect();
             json!({ "id": id, "name": k.name, "fields": fields })
@@ -281,23 +279,47 @@ pub(crate) fn counted_behind(shared: &Shared, asked: &str) -> String {
 }
 
 /// The templates as « Dossiers et fiches… » shows them (`ask("clients-templates")`):
-/// the folders, the kinds and their fields, the starts by trade, the types a field can be.
+/// the folders, the kinds and their fields, the starts by trade, the types a field can be;
+/// then where the protections a start proposes stand now (`start`'s `proposes`).
 pub(crate) fn templates() -> String {
     let settings = load_config().clients;
-    let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0 })).collect();
+    let mut out = templates_of(&settings);
+    out["tied_kept"] = json!(settings.protect.keep_tied);
+    out["stays_here"] = json!(!crate::share::shares("clients"));
+    out.to_string()
+}
+
+/// The types a field can be given here: a supply and an attachment are not yet.
+fn offered_types() -> impl Iterator<Item = template::FieldType> {
+    template::FieldType::KNOWN.into_iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply))
+}
+
+/// A field as its row and what opens under it show it. `types`: those it can become, its own among
+/// them where it is offered (`FieldDef::becomes`); `keeps`: those of them with every value already
+/// written still read; another may leave some "as written before".
+fn field_shown(kind: &template::KindDef, id: &str, f: &template::FieldDef) -> Value {
+    let choices: Vec<Value> = f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name, "removed": c.archived > 0 })).collect();
+    let types: Vec<template::FieldType> = offered_types().filter(|t| f.becomes(t)).collect();
+    let keeps: Vec<&str> = types.iter().filter(|t| file::still_reads(&f.kind, t)).map(template::FieldType::id).collect();
+    let types: Vec<&str> = types.iter().map(template::FieldType::id).collect();
+    json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "unit": f.unit, "shown": kind.shows(id), "health": f.health, "types": types, "keeps": keeps, "removed": f.removed > 0, "choices": choices })
+}
+
+fn templates_of(settings: &template::Settings) -> Value {
+    // The one appointments make now, chosen or the first (`view::session_kind`).
+    let default = view::session_kind(settings).map(|(id, _)| id.as_str());
+    let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0, "health": f.health, "by": !f.parent.is_empty() && settings.folder.get(&f.parent).is_none_or(|up| up.health) })).collect();
     let kinds: Vec<Value> = settings
         .kinds()
         .into_iter()
         .map(|(id, k)| {
-            let mut fields: Vec<_> = k.field.iter().collect();
-            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-            let fields: Vec<Value> = fields.into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "removed": f.removed > 0, "choices": f.choice.iter().filter(|(_, c)| c.archived == 0).map(|(_, c)| c.name.clone()).collect::<Vec<_>>() })).collect();
-            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "fields": fields })
+            let fields: Vec<Value> = k.fields().into_iter().map(|(id, f)| field_shown(k, id, f)).collect();
+            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "default": default == Some(id.as_str()), "health": k.health, "line_chosen": k.line_chosen(), "fields": fields })
         })
         .collect();
     let starts: Vec<Value> = template::starts(tr().language()).into_iter().map(|s| json!({ "id": s.id, "name": s.name, "about": s.about })).collect();
-    let types: Vec<Value> = template::FieldType::KNOWN.iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply)).map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
-    json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types }).to_string()
+    let types: Vec<Value> = offered_types().map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
+    json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types })
 }
 
 fn type_words(id: &str) -> String {
@@ -330,6 +352,9 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "other" => settle_other(qt, shared, &asked),
         "attach" => attach(&asked),
         "move" => move_attachment(qt, shared, &asked),
+        "health" => mark_attachment(qt, shared, &asked),
+        // The page leads to the question of the health profession: it has its place there from now on.
+        "health-asked" => settings_for(Some(true)).map(|_| (text(&asked, "client"), Value::Null)),
         "join" => join(&asked),
         "open" => open(&asked),
         "save-as" => save_as(&asked),
@@ -410,7 +435,17 @@ fn describe(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     Ok((id, Value::Null))
 }
 
-/// A note written: a new one (no `id`), or its title, text and folder over
+/// `[clients]` as it is, for a write that marks a thing as health or not: marked, that one was is
+/// noted first, so that the question of the health profession has its place (`protect::health_first_used`).
+fn settings_for(health: Option<bool>) -> Result<template::Settings, String> {
+    let settings = load_config().clients;
+    if health == Some(true) {
+        sioul_core::clients::protect::health_first_used(&sioul_core::config::default_path(), &settings.protect)?;
+    }
+    Ok(settings)
+}
+
+/// A note written: a new one (no `id`), or its title, text, folder and health mark over
 /// the one read. A new note with nothing in it is not kept.
 fn note_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let door = door()?;
@@ -436,23 +471,31 @@ fn note_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     }
     note.title = title;
     note.text = if body.is_empty() || body.ends_with('\n') { body } else { format!("{body}\n") };
+    let health = asked["health"].as_bool();
+    let settings = settings_for(health)?;
     if asked["folder"].is_string() {
-        note.folder = text(asked, "folder");
+        let from = std::mem::replace(&mut note.folder, text(asked, "folder"));
+        // Out of what made it health, a form that says nothing of it did not know: the note takes the mark.
+        note.health |= !id.is_empty() && file::move_keeps_health(door.as_ref(), &client, &from, &note.folder, &settings).map_err(|e| words(&e))?;
     }
+    note.health = health.unwrap_or(note.health);
     let before = if id.is_empty() { None } else { file::part_text(door.as_ref(), &file::note_path(&client, &id)).map_err(|e| words(&e))? };
-    let made = file::write_note(door.as_ref(), &client, &note, &load_config().clients).map_err(|e| words(&e))?;
+    let made = file::write_note(door.as_ref(), &client, &note, &settings).map_err(|e| words(&e))?;
     write_part(qt, shared, &file::note_path(&client, &made.id), before, tr().text("clients-said-note", None), |_| {})?;
     Ok((made.id, Value::Null))
 }
 
-/// A row written from its form: `{client, kind, id, day, time, fields: {id: value}, event, start}`;
-/// only the fields the form sends are written, and its day and hour only when it sends a day. A new
+/// A row written from its form: `{client, kind, id, day, time, fields: {id: value}, health,
+/// generation, event, start}`; only the fields the form sends are written, its day and hour only
+/// when it sends a day, its health mark only when it sends one, and over the row it read alone when it
+/// says which (`generation`: a mark taken off). A new
 /// one with no field filled is not kept; one made for an appointment (`event`, its address; `start`,
 /// when it begins) is tied to it and to its projects. A tie that fails is said beside the row's id:
 /// the row stands, and the form saved again ties it.
 fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let door = door()?;
-    let settings = load_config().clients;
+    let health = asked["health"].as_bool();
+    let settings = settings_for(health)?;
     let (kind, id) = (text(asked, "kind"), text(asked, "id"));
     // The client it was joined into meanwhile holds its file now: the row, its ties and its Undo are there.
     let client = file::written_on(door.as_ref(), &text(asked, "client")).map_err(|e| words(&e))?;
@@ -473,14 +516,18 @@ fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     if !id.is_empty() {
         let path = file::row_path(&client, &kind, &id);
         let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
-        let change = file::RowChange { fields, when, ..file::RowChange::default() };
-        file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings).map_err(|e| words(&e))?;
+        let change = file::RowChange { fields, when, health, read: health.and(generation(asked)), ..file::RowChange::default() };
+        match file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings) {
+            // Said apart from any other refusal: the form then reads what arrived.
+            Err(Error::Changed) => return Ok((String::new(), json!({ "problem": tr().text("clients-row-changed", None), "changed": true }))),
+            done => done.map_err(|e| words(&e))?,
+        };
         write_part(qt, shared, &path, before, say("clients-said-row", &[("kind", def.name.clone())]), |_| {})?;
         let (_, failed) = tie_row(shared, door.as_ref(), &Address::Row { client, kind, row: id.clone() }, asked);
         return Ok((id, failed.map_or(Value::Null, |problem| json!({ "problem": problem }))));
     }
     let filled = fields.into_iter().filter_map(|(f, v)| Some((f, v?))).collect();
-    let made = file::add_row(door.as_ref(), &client, &kind, &when.unwrap_or_default(), filled, &settings).map_err(|e| words(&e))?;
+    let made = file::add_row_marked(door.as_ref(), &client, &kind, &when.unwrap_or_default(), filled, health == Some(true), &settings).map_err(|e| words(&e))?;
     let at = Address::Row { client: client.clone(), kind: kind.clone(), row: made.id.clone() };
     let (tied, failed) = tie_row(shared, door.as_ref(), &at, asked);
     // Its ties go with it, then its row out of the list (`remove_row`, the row itself already taken out).
@@ -643,6 +690,19 @@ fn move_attachment(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     Ok((id, Value::Null))
 }
 
+/// An attachment marked as health, or no longer (`on`), over what the page read of it
+/// (`generation`), with « Annuler ».
+fn mark_attachment(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let door = door()?;
+    let (client, id, on) = (text(asked, "client"), text(asked, "id"), asked["on"].as_bool().unwrap_or(true));
+    let (_, path, _) = file::attachment_paths(&client, &id);
+    let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
+    let read = generation(asked).ok_or_else(|| words(&Error::Changed))?;
+    file::set_health(door.as_ref(), &Address::File { client, file: id.clone() }, on, read, &settings_for(Some(on))?).map_err(|e| words(&e))?;
+    write_part(qt, shared, &path, before, tr().text(if on { "clients-said-health" } else { "clients-said-health-off" }, None), |_| {})?;
+    Ok((id, Value::Null))
+}
+
 /// « Same client as… »: two clients that are one joined (`keep::same_as`),
 /// the person having confirmed it by both names; the answer's id is the one
 /// kept. Nothing undoes it.
@@ -751,7 +811,8 @@ fn export_count(shared: &Shared, asked: &Value) -> Made {
     Ok((String::new(), json!({ "said": saved })))
 }
 
-/// What erasing says before it is confirmed: what goes and when, what stays
+/// What erasing says before it is confirmed: until when it should be kept, while the question of the
+/// health profession has no answer (`keep::said_kept_until`), what goes and when, what stays
 /// (issued invoices, drafts, projects, cards, appointments), a line each.
 fn erase_asks(shared: &Shared, asked: &Value) -> Made {
     let door = door()?;
@@ -760,6 +821,9 @@ fn erase_asks(shared: &Shared, asked: &Value) -> Made {
         let client = base.clients.iter().find(|c| c.id == id).ok_or(Error::NotFound)?;
         let stays = keep::stays(client, base.index);
         let mut says = vec![tr().text("clients-erase-says", None)];
+        if let Some(end) = keep::said_kept_until(door.as_ref(), &id, base.settings, base.index, base.today)? {
+            says.insert(0, say("clients-erase-kept-said", &[("day", base.day_words(end))]));
+        }
         for (n, word) in [(stays.invoices.len(), "clients-stays-invoices"), (stays.drafts.len(), "clients-stays-drafts"), (stays.projects.len(), "clients-stays-projects"), (stays.cards.len(), "clients-stays-cards"), (stays.events.len(), "clients-stays-events")] {
             if n > 0 {
                 says.push(tr().text(word, Some(&tr().counted(n))));
@@ -832,43 +896,87 @@ fn tie_visit(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 }
 
 /// « Partir de… »: a trade's folders and records written into the templates,
-/// nothing over what is there.
+/// nothing over what is there. The protections it proposes go back with the answer: the
+/// person turns each on by its own control, the start none.
 fn start(asked: &Value) -> Made {
-    let (info, _) = template::start_from(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language())?;
+    let (info, _, marked) = template::start_from_beside(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language(), &named_parts()?)?;
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-    Ok((info.id, Value::Null))
+    let said = if marked.is_empty() { String::new() } else { say("clients-said-part-health", &[("part", marked.join(", "))]) };
+    Ok((info.id, json!({ "proposes": info.proposes, "said": said })))
 }
 
-/// One evolution of the templates: `what` ("folder", "kind", "field",
-/// "choice"), `does` ("add", "rename", "remove", "back"); a removal hides, it never takes
-/// what a file holds.
+/// What the clients' files name of the template: a folder, a kind or a field this device's template
+/// has not is made marked health.
+fn named_parts() -> Result<template::InUse, String> {
+    file::in_use(door()?.as_ref()).map_err(|e| words(&e))
+}
+
+/// One evolution of the templates at `path`: `what` ("folder", "kind", "field", "choice", a
+/// choice named by `choice` in its field `id`), `does` ("add", "rename", "remove", "back", "move"
+/// with `up`, and a setting's name with what it becomes); a removal hides, it never takes what a
+/// file holds. None when it changed nothing (moved past an end of its list, pressed twice): no
+/// Undo is offered for it. `named`: what the clients' files name (`named_parts`).
+fn evolved(path: &std::path::Path, asked: &Value, named: &template::InUse) -> Result<Option<template::Evolved>, String> {
+    use template::{FieldChange, KindChange};
+    let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
+    let (choice, on, up) = (text(asked, "choice"), asked["on"].as_bool(), asked["up"].as_bool().unwrap_or(false));
+    match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
+        ("folder", "add") => template::add_folder_beside(path, &name, "", named, template::Named::Mark),
+        ("folder", "rename") => template::rename_folder(path, &id, &name),
+        ("folder", "remove") => template::remove_folder(path, &id),
+        ("folder", "health") => template::mark_folder(path, &id, on == Some(true)),
+        ("folder", "back") => template::bring_back_folder(path, &id),
+        ("kind", "add") => template::add_kind_beside(path, &name, named, template::Named::Mark),
+        ("kind", "rename") => template::rename_kind(path, &id, &name),
+        ("kind", "remove") => template::archive_kind(path, &id),
+        ("kind", "back") => template::bring_back_kind(path, &id),
+        ("kind", "appointments") => template::set_kind(path, &id, &KindChange { appointments: on, ..KindChange::default() }),
+        ("kind", "default") => template::set_kind(path, &id, &KindChange { default: on, ..KindChange::default() }),
+        ("kind", "health") => template::set_kind(path, &id, &KindChange { health: on, ..KindChange::default() }),
+        ("kind", "move") => return template::move_kind(path, &id, up),
+        ("field", "add") => template::add_field_beside(path, &kind, &name, &text(asked, "type"), named, template::Named::Mark),
+        ("field", "rename") => template::rename_field(path, &kind, &id, &name),
+        ("field", "remove") => template::remove_field(path, &kind, &id),
+        ("field", "back") => template::bring_back_field(path, &kind, &id),
+        ("field", "type") => template::retype_field(path, &kind, &id, &text(asked, "type")),
+        ("field", "unit") => template::set_field(path, &kind, &id, &FieldChange { unit: Some(text(asked, "unit")), ..FieldChange::default() }),
+        ("field", "shown") => template::set_field(path, &kind, &id, &FieldChange { shown: on, ..FieldChange::default() }),
+        ("field", "health") => template::set_field(path, &kind, &id, &FieldChange { health: on, ..FieldChange::default() }),
+        ("field", "move") => return template::move_field(path, &kind, &id, up),
+        ("choice", "add") => template::add_choice(path, &kind, &id, &name),
+        ("choice", "rename") => template::rename_choice(path, &kind, &id, &choice, &name),
+        ("choice", "remove") => template::archive_choice(path, &kind, &id, &choice),
+        ("choice", "back") => template::bring_back_choice(path, &kind, &id, &choice),
+        _ => Err(tr().text("task-save-failed-unknown", None)),
+    }
+    .map(|done| Some(done).filter(|done| !done.keys.is_empty()))
+}
+
+/// The name of the folder, the kind or the field `made` by `asked`, when it is marked health.
+fn made_health(settings: &template::Settings, asked: &Value, made: &str) -> Option<String> {
+    match text(asked, "what").as_str() {
+        "folder" => settings.folder.get(made).filter(|f| f.health).map(|f| f.name.clone()),
+        "kind" => settings.kind.get(made).filter(|k| k.health).map(|k| k.name.clone()),
+        "field" => settings.kind.get(&text(asked, "in")).and_then(|k| k.field.get(made)).filter(|f| f.health).map(|f| f.name.clone()),
+        _ => None,
+    }
+}
+
+/// `evolved` on the person's own templates, said with « Annuler ».
 fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let path = sioul_core::config::default_path();
-    let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
-    let evolved = match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
-        ("folder", "add") => template::add_folder(&path, &name, ""),
-        ("folder", "rename") => template::rename_folder(&path, &id, &name),
-        ("folder", "remove") => template::remove_folder(&path, &id),
-        ("folder", "back") => template::bring_back_folder(&path, &id),
-        ("kind", "add") => template::add_kind(&path, &name),
-        ("kind", "rename") => template::rename_kind(&path, &id, &name),
-        ("kind", "remove") => template::archive_kind(&path, &id),
-        ("kind", "back") => template::bring_back_kind(&path, &id),
-        ("kind", "appointments") => template::set_kind(&path, &id, &template::KindChange { appointments: asked["on"].as_bool(), ..template::KindChange::default() }),
-        ("field", "add") => template::add_field(&path, &kind, &name, &text(asked, "type")),
-        ("field", "rename") => template::rename_field(&path, &kind, &id, &name),
-        ("field", "remove") => template::remove_field(&path, &kind, &id),
-        ("field", "back") => template::bring_back_field(&path, &kind, &id),
-        ("choice", "add") => template::add_choice(&path, &kind, &id, &name),
-        _ => return Err(tr().text("task-save-failed-unknown", None)),
-    };
-    let done = evolved?;
+    let adds = asked["does"] == "add" && asked["what"] != "choice";
+    let named = if adds { named_parts()? } else { template::InUse::default() };
+    let Some(done) = evolved(&path, asked, &named)? else { return Ok((text(asked, "id"), Value::Null)) };
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     let made = done.id.clone();
-    crate::mail::offer_back(qt, shared, tr().text("clients-said-template", None), move |_, _| {
+    // Marked as it is made: its id is one the files name.
+    let marked = made_health(&load_config().clients, asked, &made).filter(|_| adds);
+    let line = marked.map_or_else(|| tr().text("clients-said-template", None), |name| say("clients-said-part-health", &[("part", name)]));
+    crate::mail::offer_back(qt, shared, line, move |_, _| {
         let undone = template::undo(&path, &done);
         sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-        undone.err().unwrap_or_default()
+        undone.err().map_or_else(String::new, |why| if why == template::CHANGED_SINCE { tr().text("person-undo-changed", None) } else { why })
     });
     Ok((made, Value::Null))
 }
@@ -923,6 +1031,101 @@ mod tests {
         let found = |opens: &str, kind: &str, id: &str| view::FoundRow { client: "c-1".into(), opens: opens.into(), kind: kind.into(), id: id.into(), ..Default::default() };
         assert!(waits(&found("note", "", "n-1"), &hidden) && waits(&found("row", "visit", "r-1"), &hidden) && waits(&found("", "file", "f-1"), &hidden));
         assert!(!waits(&found("note", "", "n-2"), &hidden) && !waits(&found("", "", ""), &hidden));
+    }
+
+    /// « Dossiers et fiches… » gives each setting a control changes as it is: a field's type with
+    /// those that keep every value, its unit, its place in the line, its choices by id in their
+    /// order with those put away; the kind appointments make. Each of its acts reaches the core.
+    #[test]
+    fn the_templates_show_and_change_each_setting() {
+        let dir = std::env::temp_dir().join(format!("sioul-app-templates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        let act = |asked: Value| evolved(&path, &asked, &template::InUse { folders: BTreeSet::from(["letters".to_string()]), records: [("call".to_string(), BTreeSet::from(["about".to_string()]))].into() }).unwrap();
+        let shown = || {
+            let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            templates_of(&template::Settings::of(&read["clients"]))
+        };
+        for name in ["Visit", "Order"] {
+            act(json!({ "what": "kind", "does": "add", "name": name }));
+            act(json!({ "what": "kind", "does": "appointments", "id": name.to_lowercase(), "on": true }));
+        }
+        for (name, kind) in [("What", "line"), ("Time", "number"), ("Skin", "choice")] {
+            act(json!({ "what": "field", "does": "add", "in": "visit", "name": name, "type": kind }));
+        }
+        for name in ["Oily", "Calm", "Dry"] {
+            act(json!({ "what": "choice", "does": "add", "in": "visit", "id": "skin", "name": name }));
+        }
+        let first = shown();
+        assert_eq!((&first["kinds"][0]["default"], &first["kinds"][1]["default"]), (&json!(true), &json!(false)), "the first, while none is chosen");
+        act(json!({ "what": "kind", "does": "default", "id": "order", "on": true }));
+        act(json!({ "what": "kind", "does": "move", "id": "order", "up": true }));
+        assert_eq!(act(json!({ "what": "kind", "does": "move", "id": "order", "up": true })), None, "at its end");
+        act(json!({ "what": "choice", "does": "rename", "in": "visit", "id": "skin", "choice": "dry", "name": "Very dry" }));
+        act(json!({ "what": "choice", "does": "remove", "in": "visit", "id": "skin", "choice": "oily" }));
+        act(json!({ "what": "choice", "does": "remove", "in": "visit", "id": "skin", "choice": "calm" }));
+        act(json!({ "what": "choice", "does": "back", "in": "visit", "id": "skin", "choice": "calm" }));
+        act(json!({ "what": "field", "does": "unit", "in": "visit", "id": "time", "unit": "min" }));
+        assert_eq!(act(json!({ "what": "field", "does": "unit", "in": "visit", "id": "time", "unit": "min" })), None, "the same again: nothing to undo");
+        act(json!({ "what": "field", "does": "shown", "in": "visit", "id": "time", "on": true }));
+        act(json!({ "what": "field", "does": "move", "in": "visit", "id": "time", "up": true }));
+        let now = shown();
+        assert_eq!((&now["kinds"][0]["id"], &now["kinds"][0]["default"], &now["kinds"][1]["default"]), (&json!("order"), &json!(true), &json!(false)));
+        let fields = now["kinds"][1]["fields"].as_array().unwrap();
+        assert_eq!(fields.iter().map(|f| f["id"].as_str().unwrap()).collect::<Vec<_>>(), ["time", "what", "skin"]);
+        assert_eq!((&fields[0]["unit"], &fields[0]["shown"], &fields[1]["shown"]), (&json!("min"), &json!(true), &json!(false)));
+        assert_eq!(fields[2]["choices"], json!([{ "id": "oily", "name": "Oily", "removed": true }, { "id": "calm", "name": "Calm", "removed": false }, { "id": "dry", "name": "Very dry", "removed": false }]));
+        let types = |f: &Value| (f["types"].clone(), f["keeps"].clone());
+        assert_eq!(types(&fields[2]), (json!(["choice", "choices"]), json!(["choice", "choices"])), "a list stays one");
+        assert_eq!(types(&fields[1]), (json!(["line", "text", "number", "amount", "day"]), json!(["line", "text"])));
+        assert_eq!(types(&fields[0]), (json!(["line", "text", "number"]), json!(["line", "text", "number"])), "minutes are no amount");
+        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" }), &template::InUse::default()).is_err());
+        assert_eq!((&now["kinds"][0]["line_chosen"], &now["kinds"][1]["line_chosen"]), (&json!(false), &json!(true)));
+        // The health marks: a folder's, which the folders in it say they have by it, a kind's, a field's; each taken off as well.
+        act(json!({ "what": "folder", "does": "add", "name": "Consents" }));
+        template::add_folder(&path, "Signed", "consents").unwrap();
+        let marked = |now: &Value| [&now["folders"][0]["health"], &now["folders"][1]["health"], &now["folders"][1]["by"], &now["kinds"][1]["health"], &now["kinds"][1]["fields"][2]["health"]].map(|v| v.as_bool().unwrap());
+        assert_eq!(marked(&shown()), [false; 5]);
+        let mark = |on: bool| {
+            act(json!({ "what": "folder", "does": "health", "id": "consents", "on": on }));
+            act(json!({ "what": "kind", "does": "health", "id": "visit", "on": on }));
+            act(json!({ "what": "field", "does": "health", "in": "visit", "id": "skin", "on": on }));
+        };
+        mark(true);
+        assert_eq!(marked(&shown()), [true, false, true, true, true]);
+        mark(false);
+        assert_eq!(marked(&shown()), [false; 5]);
+        act(json!({ "what": "folder", "does": "add", "name": "Letters" }));
+        assert_eq!(shown()["folders"].as_array().unwrap().iter().find(|f| f["id"] == "letters").unwrap()["health"], true, "one the files name already");
+        // A kind and a field the records fill already, each said by its name.
+        let made = |asked: Value| {
+            let id = act(asked.clone()).expect("added").id;
+            let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            made_health(&template::Settings::of(&read["clients"]), &asked, &id)
+        };
+        assert_eq!(made(json!({ "what": "kind", "does": "add", "name": "Call" })).as_deref(), Some("Call"));
+        assert_eq!(made(json!({ "what": "field", "does": "add", "in": "call", "name": "About", "type": "line" })).as_deref(), Some("About"));
+        assert_eq!(made(json!({ "what": "field", "does": "add", "in": "call", "name": "Long", "type": "number" })), None);
+        act(json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "choices" }));
+        assert_eq!(shown()["kinds"][1]["fields"][2]["type"], "choices");
+        // A type not offered is said as it is, and is no choice of another field.
+        let odd = template::Settings::of(&toml::from_str("[kind.visit.field.used]\ntype = \"supply\"\n[kind.visit.field.later]\ntype = \"hologram\"\n[folder.signed]\nname = \"Signed\"\nparent = \"gone\"\n").unwrap());
+        let odd = templates_of(&odd);
+        assert_eq!((&odd["kinds"][0]["fields"][0]["type"], &odd["kinds"][0]["fields"][1]["type"]), (&json!("hologram"), &json!("supply")));
+        assert_eq!(odd["folders"][0]["by"], true, "in a folder this device does not know: health, and not by its own mark");
+        assert!(odd["types"].as_array().unwrap().iter().all(|t| t["id"] != "supply" && t["id"] != "hologram"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The phone's Recents keep Sioul's picture out while something of a client's file is in
+    /// sight (ClientsPage.qml's `fileShown`, tst_clients.qml): main.qml's guard holds it.
+    #[test]
+    fn a_client_s_file_keeps_the_picture_out_of_recents() {
+        let window = include_str!("../qml/main.qml");
+        let guard = window.split("    RecentsGuard {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(guard.contains("|| (window.clientsPage !== null && window.clientsPage.fileShown)"), "{guard}");
     }
 
     /// A file's text or a client's name never goes to a log from here: what is said there holds no value.

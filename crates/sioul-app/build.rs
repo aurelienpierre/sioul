@@ -158,6 +158,7 @@ fn main() {
         "qml/CallCard.qml",
         "qml/TextCard.qml",
         "qml/LetterDatesForm.qml",
+        "qml/LetterRecordForm.qml",
         "qml/TimeDrag.qml",
         "qml/Clock.qml",
         "qml/TasksPage.qml",
@@ -330,7 +331,9 @@ fn main() {
         "qml/ClientRowDialog.qml",
         "qml/ClientNoteDialog.qml",
         "qml/ClientPicker.qml",
+        "qml/HealthMark.qml",
         "qml/ClientTemplates.qml",
+        "qml/ClientProtections.qml",
         "qml/ClientsCount.qml",
         // Bookmarks (docs/bookmarks.md): the page, Sioul's view of a web page (a computer's; a phone's own file gives it to the browser), the card and the capture bar.
         "qml/BookmarksPage.qml",

@@ -514,6 +514,7 @@ const LETTER_FORM: &[FormRule] = &[
     ("amount", ReadWrite, "", "A number, in the books' currency (12.5); null for none."),
     ("appointment", ReadWrite, "", "A day, or a day and a time (2026-10-05T09:30); null for none."),
     ("addressee", ReadWrite, "", "As its address block names them; a letter addressed to someone the person keeps from agents is refused."),
+    ("sender_address", ReadWrite, "", "Lines separated by \\n."),
 ];
 
 const LETTER_FACTS: &[Fact] = &[
@@ -521,7 +522,9 @@ const LETTER_FACTS: &[Fact] = &[
     ("file", ReadOnly, "String", "The name of its scan or PDF, never its place.", "Filed by Sioul under its state, folder and year: state and folder move it.", ""),
     ("source", Internal, "String", "Its scan as it was when read: its name, size and time.", "Sioul's own mark, so that a scan is read once.", ""),
     ("received", ReadWrite, "Option<Date>", "The day it came.", "", ""),
-    ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee.", ""),
+    ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee, subject, sender_address.", ""),
+    ("said", ReadOnly, "Vec<String>", "The fields the person confirmed or corrected, emptied ones included: an agent's change of one is refused.", "The person says them in the window.", ""),
+    ("by_agent", ReadOnly, "Vec<String>", "The fields an agent wrote, not confirmed by the person since.", "Noted by Sioul as an agent writes a field.", ""),
     ("project", ReadWrite, "String", "Its project, by id; \"\" for none.", "", "A project open to agents, written as `case`, the key every Sioul reads."),
     ("status", ReadWrite, "String", "new until the person is done with it, done then.", "", ""),
     ("task", ReadWrite, "String", "The task made for its date, by its address (sioul:task/<uid>); \"\" for none.", "", "A task the agent may see, tied to the letter as link ties it."),
@@ -1031,8 +1034,18 @@ const MOVEMENT_FACTS: &[Fact] = &[
 /// work accounts, the spam filter's tools; the clients' files and what is
 /// tied to a client; the master switch of AI agents; the person's own
 /// health, whose row writes the persons' store). Agents never change their
-/// own access.
-pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai", crate::agents::OWN_HEALTH_KEY];
+/// own access; nor what keeps a client's file from being erased too soon
+/// (the keeping time, the answer on the health profession and what has it asked).
+pub const ACCESS_SWITCHES: &[&str] = &[
+    "mcp",
+    "clients.protect.agents_files",
+    "clients.protect.keep_tied",
+    "clients.protect.health_profession",
+    "clients.protect.health_marked",
+    "clients.protect.kept_years",
+    "features.ai",
+    crate::agents::OWN_HEALTH_KEY,
+];
 
 /// Where scans arrive: every PDF and picture there is read as a letter, whose
 /// text agents get. Set by the person alone, in Settings (the owner's yes of
@@ -1043,10 +1056,23 @@ pub const SCANS_FOLDER: &str = "letters.inbox";
 /// Why an agent never sets `SCANS_FOLDER`.
 pub const SCANS_FOLDER_KEPT: &str = "Where scans arrive is the person's own to choose (the Letters page's ⚙): every PDF and picture there is read as a letter, whose text agents get. Agents read it, never change it.";
 
-/// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below one.
+/// Whether a setting's key is the health mark of a folder, a kind of record
+/// or a field of the clients' files (`clients.folder.<id>.health`…): what it
+/// marks is kept from agents with it, so that it is the person's alone.
+fn is_client_health_mark(key: &str) -> bool {
+    (key.starts_with("clients.folder.") || key.starts_with("clients.kind.")) && key.rsplit('.').next().is_some_and(|last| last.trim_matches(['"', '\'']) == "health")
+}
+
+/// Whether a key is a table of the clients' template that can hold such a mark.
+fn holds_client_health_mark(key: &str) -> bool {
+    matches!(key.split('.').collect::<Vec<_>>().as_slice(), ["clients", "folder" | "kind"] | ["clients", "folder" | "kind", _] | ["clients", "kind", _, "field"] | ["clients", "kind", _, "field", _])
+}
+
+/// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below
+/// one, or a health mark of the clients' files.
 pub fn is_access_switch(key: &str) -> bool {
     let key = key.trim().trim_matches('.');
-    ACCESS_SWITCHES.iter().any(|switch| key == *switch || key.starts_with(&format!("{switch}.")))
+    is_client_health_mark(key) || ACCESS_SWITCHES.iter().any(|switch| key == *switch || key.starts_with(&format!("{switch}.")))
 }
 
 /// Whether a setting's key is a table that holds one of the person's
@@ -1054,7 +1080,7 @@ pub fn is_access_switch(key: &str) -> bool {
 /// would change them; each of its other keys is written alone.
 pub fn holds_access_switch(key: &str) -> bool {
     let key = key.trim().trim_matches('.');
-    !key.is_empty() && ACCESS_SWITCHES.iter().any(|switch| switch.starts_with(&format!("{key}.")))
+    holds_client_health_mark(key) || !key.is_empty() && ACCESS_SWITCHES.iter().any(|switch| switch.starts_with(&format!("{key}.")))
 }
 
 const ACCESS_SWITCH: &str = "The person's own switch for agents (Settings ▸ AI agents): agents never change their own access.";
@@ -1773,6 +1799,11 @@ mod tests {
             assert!(settings.iter().any(|f| f.name == key && f.access == ReadWrite), "{key}");
         }
         assert!(is_access_switch("clients.protect.agents_files") && !is_access_switch("clients.protect.rules_files") && holds_access_switch("clients.protect") && holds_access_switch("clients") && !holds_access_switch("reading"));
+        // The health marks of the clients' template, and the tables that hold one; its other keys stay an agent's to write.
+        for mark in ["clients.folder.consents.health", "clients.kind.visit.health", "clients.kind.visit.field.skin.health"] {
+            assert!(is_access_switch(mark) && holds_access_switch(mark.rsplit_once('.').unwrap().0), "{mark}");
+        }
+        assert!(holds_access_switch("clients.folder") && holds_access_switch("clients.kind.visit.field") && !is_access_switch("clients.kind.visit.name") && !holds_access_switch("clients.kind.visit.name") && !is_access_switch("clients.word"));
         assert!(is_access_switch("mcp") && is_access_switch("mcp.texts") && !is_access_switch("mcpx"));
         // The person's own health: its row writes the persons' store, and no agent's tool writes it.
         assert!(is_access_switch(crate::agents::OWN_HEALTH_KEY) && !is_access_switch("agents"));
@@ -2171,7 +2202,7 @@ mod tests {
         check("supply", serde_json::to_value(supply).unwrap());
         let never: [(&str, &[&str]); 4] = [
             ("paper", &["id", "added", "unchecked", "measure", "standing", "for"]),
-            ("letter", &["id", "file", "source", "reading", "task_elsewhere", "problem", "linked", "extra", "markdown", "attachments", "text"]),
+            ("letter", &["id", "file", "source", "reading", "said", "by_agent", "task_elsewhere", "problem", "linked", "extra", "markdown", "attachments", "text"]),
             ("contract", &["id", "next_renewal", "cancel_by", "open"]),
             ("supply", &["id", "opening", "stock", "lots", "moves"]),
         ];
@@ -2182,7 +2213,7 @@ mod tests {
         }
         let written: [(&str, &[&str]); 4] = [
             ("paper", &["kind", "title", "file", "until", "holder", "notes", "renewal", "tags"]),
-            ("letter", &["sender", "amount", "appointment", "registered", "addressee", "reference", "received", "tags", "state", "folder", "sent_on", "sent_how", "tracking", "project", "task", "status"]),
+            ("letter", &["sender", "sender_address", "subject", "amount", "appointment", "registered", "addressee", "reference", "received", "tags", "state", "folder", "sent_on", "sent_how", "tracking", "project", "task", "status"]),
             ("contract", &["kind", "reference", "preset", "renews", "every", "notice_days", "cancel", "paper", "ended"]),
             ("supply", &["name", "unit", "low_at", "bought_by", "project", "archived", "ean", "items", "fields", "picture"]),
         ];

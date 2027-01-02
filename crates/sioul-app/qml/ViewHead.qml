@@ -95,6 +95,8 @@ ColumnLayout {
     readonly property bool actionsOnTabs: head.hasTabs && !head.joined
     // The line the list starts under: its y in the head, the same whatever it shows.
     readonly property alias toolsLine: toolsLine
+    // What the selection's words leave to its acts (« Tout sélectionner » counted, there or not).
+    readonly property real actsRoom: toolsLine.width - 8 - 4 * head.theme.labelGap - letGoButton.implicitWidth - selectedLabel.implicitWidth - selectAllButton.implicitWidth
     readonly property alias searchField: searchField
     // The page's search, which Ctrl+F goes to (WindowKeys.qml).
     readonly property Item pageSearch: searchField
@@ -331,6 +333,8 @@ ColumnLayout {
                 spacing: head.theme.labelGap
 
                 ToolButton {
+                    id: letGoButton
+
                     objectName: "viewLetGo"
                     icon.name: "window-close"
                     display: AbstractButton.IconOnly
@@ -340,11 +344,15 @@ ColumnLayout {
                     onClicked: head.letGo()
                 }
                 Label {
+                    id: selectedLabel
+
                     objectName: "viewSelected"
                     text: head.sioul.textCounted("ui-selected", head.selectionCount)
                     font.bold: true
                 }
                 Button {
+                    id: selectAllButton
+
                     objectName: "viewSelectAll"
                     visible: head.selectionCount < head.selectionTotal
                     text: head.theme.plain(head.sioul.textArgs("view-select-all-counted", JSON.stringify({ n: head.selectionTotal })))

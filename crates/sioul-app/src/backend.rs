@@ -7031,6 +7031,8 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             }
             answer.to_string()
         }
+        // « Correct… » on a letter (LetterRecordForm.qml): its record opened, read again, saved.
+        "letter-record" => crate::letterrecord::call(qt, shared, &asked).to_string(),
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
         // Whose contact card a message's sender has, or the cards to add them to (SenderCard.qml): read only.
         "sender-card" => crate::sendercard::call(shared, &text("verb"), &asked).to_string(),
@@ -13986,8 +13988,12 @@ impl qobject::Sioul {
                 Arc::new(move || crate::papers::view(&crate::mail::hidden_later(&shared)))
             }
             "letters-view" => {
-                let shared = self.shared();
-                Arc::new(move || crate::letters::view_hiding(&crate::mail::hidden_later(&shared)))
+                let (qt, shared) = (self.qt_thread(), self.shared());
+                Arc::new(move || {
+                    // The subjects no record holds come after, from their kept texts.
+                    crate::letterrecord::read_subjects(&qt);
+                    crate::letters::view_hiding(&crate::mail::hidden_later(&shared))
+                })
             }
             // A card's text in {text} ({said} for the spam card's JSON): "" says « no card », which
             // an empty answer could not (Asked.qml takes "" as « not known yet »).

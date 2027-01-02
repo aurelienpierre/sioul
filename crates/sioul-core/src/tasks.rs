@@ -40,6 +40,68 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+/// How important a task is, from its PRIORITY (RFC 5545 §3.8.1.9; docs/tasks.md, "Important,
+/// normal, can wait"): 1 to 4 important, 0 (unsaid) and 5 normal, 6 to 9 can wait.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Importance {
+    Important,
+    #[default]
+    Normal,
+    CanWait,
+}
+
+impl Importance {
+    pub fn of(priority: u8) -> Importance {
+        match priority {
+            1..=4 => Importance::Important,
+            0 | 5 => Importance::Normal,
+            _ => Importance::CanWait,
+        }
+    }
+
+    /// Its id in the views ("important", "normal", "can-wait").
+    pub fn id(self) -> &'static str {
+        match self {
+            Importance::Important => "important",
+            Importance::Normal => "normal",
+            Importance::CanWait => "can-wait",
+        }
+    }
+
+    pub fn of_id(id: &str) -> Option<Importance> {
+        [Importance::Important, Importance::Normal, Importance::CanWait].into_iter().find(|i| i.id() == id.trim())
+    }
+}
+
+/// The importance of a task's nearest bigger task that says one; normal when none does.
+pub fn importance_above(tasks: &[Task], task: &Task) -> Importance {
+    let mut at = task.parent();
+    // No deeper than any real plan: a task that is a step of itself ends here.
+    for _ in 0..32 {
+        let Some(above) = at.and_then(|uid| tasks.iter().find(|t| t.uid == uid)) else { break };
+        if above.priority > 0 {
+            return Importance::of(above.priority);
+        }
+        at = above.parent();
+    }
+    Importance::Normal
+}
+
+/// The PRIORITY to write for a word chosen on a task: the number it has, when that number says the
+/// word already (another program's 3 stays 3); else 1, 9, or 0 for no line. On a step whose bigger
+/// task says another word (`above`), normal is 5: with no line it would take that word.
+pub fn number_for(chosen: Importance, has: u8, above: Importance) -> u8 {
+    let says = if has == 0 { above } else { Importance::of(has) };
+    match chosen {
+        _ if says == chosen => has,
+        Importance::Important => 1,
+        Importance::CanWait => 9,
+        Importance::Normal if above == Importance::Normal => 0,
+        Importance::Normal => 5,
+    }
+}
+
 /// A task's state (RFC 5545 §3.8.1.11).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -1833,7 +1895,7 @@ pub struct TaskEdit {
     /// Minutes; 0 when unsaid.
     #[serde(default)]
     pub estimate: u32,
-    /// 1 (first) to 9 (last); 0 when unsaid (PRIORITY).
+    /// 1 to 4 important, 5 or 0 (unsaid) normal, 6 to 9 can wait (PRIORITY).
     #[serde(default)]
     pub priority: u8,
     /// Its categories, the tags shown (CATEGORIES): topics only, as "Garden" or "Taxes", never a date (start or due say it) nor a state (status says it); "joy" and "someday" make it optional.

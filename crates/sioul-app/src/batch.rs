@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use sioul_core::agenda;
 use sioul_core::composed::Change as Written;
 use sioul_core::lines;
-use sioul_core::tasks::{self, Status, Task, TaskEdit};
+use sioul_core::tasks::{self, Importance, Status, Task, TaskEdit};
 use sioul_core::vdir::{self, Collection, Kind};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -60,6 +60,9 @@ pub(crate) struct Asked {
     pub status: Option<String>,
     /// A list or a calendar, "account/id".
     pub list: Option<String>,
+    /// A task's word, "important", "normal" or "can-wait" (`tasks::Importance`): its number is
+    /// written only when the word changes.
+    pub importance: Option<String>,
     /// Whom a task is handed to, in the place of whom it was: « Hand over… » (`handover`).
     pub assignee: Option<tasks::Assignee>,
     pub delete: bool,
@@ -329,6 +332,16 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
     if let Some(area) = &asked.area {
         edit.area = if area == none { String::new() } else { sioul_core::areas::Area::parse(area).map(sioul_core::areas::Area::id).ok_or_else(|| "batch-left-area".to_string())? };
     }
+    if let Some(word) = &asked.importance {
+        let Some(word) = Importance::of_id(word) else { return Err("batch-left-gone".into()) };
+        // A list that keeps no such line (Google Tasks) would lose it without a word.
+        let config = crate::backend::load_config();
+        if calendar_of(&path).is_some_and(|c| sioul_core::capabilities::task_fields_lost(sioul_core::capabilities::provider_of_collection(config.account(&c.account), &c), false).contains(&"priority")) {
+            return Err("batch-left-no-importance".into());
+        }
+        // The list as read for the bigger task; the task itself as its file holds it now.
+        edit.priority = tasks::number_for(word, fresh.priority, tasks::importance_above(&loaded.tasks, &fresh));
+    }
     if let Some(who) = &asked.assignee {
         edit.assigned_to = tasks::assignees_with_cards(std::slice::from_ref(who), &loaded.contacts);
     }
@@ -420,6 +433,9 @@ fn event_change(path: &Path, before: &str, asked: &Asked, zone: &jiff::tz::TimeZ
     let none = sioul_core::thingsearch::NONE;
     if asked.kind.as_deref().is_some_and(|k| !k.is_empty() && k != none) {
         return Err("batch-left-event-kind".into());
+    }
+    if asked.importance.is_some() {
+        return Err("batch-left-event-importance".into());
     }
     // An event's domain is the person's own file's (`own_time`), never the batch's (M3).
     if asked.area.is_some() {
@@ -541,6 +557,47 @@ mod tests {
         }
         planned(&shared, &[thing("task", &form, "batch-form")], &Asked { area: Some(sioul_core::thingsearch::NONE.into()), ..Asked::default() }).written.write().unwrap();
         assert_eq!(sioul_core::tasks::task_of_text(&std::fs::read_to_string(&form).unwrap(), &zone).unwrap().area, "");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// A word for tasks: 1, no line or 9 in the file, another program's number kept when it says
+    /// that word already, a step's « Normal » written when its bigger task says another; an event
+    /// left out, said; one Undo puts the files back.
+    #[test]
+    fn a_batch_says_how_important_tasks_are() {
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "batch-word-calendar", None, &["VEVENT"]).unwrap();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "batch-word-list", None, &["VTODO"]).unwrap();
+        let dentist = event(&calendar.dir, "batch-word-dentist", "Dentist", "");
+        let task = |uid: &str, lines: &str| {
+            let path = list.dir.join(format!("{uid}.ics"));
+            vdir::write_item(&path, &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20991020T100000Z\r\nSUMMARY:{uid}\r\n{lines}END:VTODO\r\nEND:VCALENDAR\r\n")).unwrap();
+            path
+        };
+        let plain = task("batch-word-plain", "");
+        let high = task("batch-word-high", "PRIORITY:3\r\n");
+        let step = task("batch-word-step", "RELATED-TO;RELTYPE=PARENT:batch-word-high\r\n");
+        let texts = || [&plain, &high, &step].map(|p| std::fs::read_to_string(p).unwrap());
+        let before = texts();
+        let shared = Shared::default();
+        let thing = |kind: &str, path: &Path, uid: &str| Thing { thing: kind.into(), key: path.display().to_string(), uid: uid.into() };
+        let things = [thing("task", &plain, "batch-word-plain"), thing("task", &high, "batch-word-high"), thing("event", &dentist, "batch-word-dentist")];
+        let asked = |word: &str| Asked { importance: Some(word.into()), ..Asked::default() };
+        let number = |path: &Path| std::fs::read_to_string(path).unwrap().lines().find_map(|l| l.strip_prefix("PRIORITY:").map(str::to_string));
+        let plan = planned(&shared, &things, &asked("important"));
+        assert_eq!(plan.left.iter().map(|l| l.why.clone()).collect::<Vec<_>>(), [tr().text("batch-left-event-importance", None)]);
+        let files = plan.written.write().unwrap();
+        assert_eq!((number(&plain).as_deref(), number(&high).as_deref()), (Some("1"), Some("3")));
+        assert!(sioul_core::agentwrites::Said { at: 0, line: String::new(), files }.put_back(), "one Undo");
+        assert_eq!(texts(), before, "every file back");
+        for (word, path, uid, held) in [("normal", &step, "batch-word-step", Some("5")), ("can-wait", &high, "batch-word-high", Some("9")), ("normal", &high, "batch-word-high", None)] {
+            if let Ok(mut cache) = shared.loaded.lock() {
+                *cache = None;
+            }
+            planned(&shared, &[thing("task", path, uid)], &asked(word)).written.write().unwrap();
+            assert_eq!(number(path).as_deref(), held, "{word}: {uid}");
+        }
         let _ = std::fs::remove_dir_all(&calendar.dir);
         let _ = std::fs::remove_dir_all(&list.dir);
     }

@@ -120,6 +120,8 @@ Item {
     property bool yearless: false
     // The first place a digit is typed in: after the mask's two dashes while `yearless`.
     readonly property int firstPlace: field.yearless ? 2 : 0
+    // What the date is, for a screen reader: the field's own name, "" where its form gives none.
+    property string name: ""
     // The calendar button's name, said on hover and to screen readers.
     property string pickLabel: ""
     // The month shown by the picker (month 0 is January).
@@ -238,6 +240,7 @@ Item {
             }
 
             objectName: "dateText"
+            Accessible.name: field.name
             // A phone's row has an hour beside it, and a date needs no more.
             Layout.preferredWidth: field.sheet ? 110 : 130
             text: field.shown

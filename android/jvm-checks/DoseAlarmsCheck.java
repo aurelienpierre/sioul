@@ -303,12 +303,12 @@ public final class DoseAlarmsCheck
         java.nio.file.Path sources = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul");
         String alarms = read(sources.resolve("DoseAlarms.java"));
         String receiver = read(sources.resolve("DoseReceiver.java"));
-        String decided = body(receiver, "private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)");
-        expect("source: Rust's \"repeat\" decides the sound", decided.contains("DoseAlarms.soundsAgain(said.optBoolean(\"repeat\"), fellBack), said.optLong(\"ends\"));"), true);
-        String remind = body(alarms, "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)");
+        String decided = body(receiver, "private static DoseAlarms.Sound decided(Context context, Intent intent, String key, String answer, boolean fellBack, long most)");
+        expect("source: Rust's \"repeat\" decides the sound", decided.contains("DoseAlarms.soundsAgain(said.optBoolean(\"repeat\"), fellBack), said.optLong(\"ends\"), most);"), true);
+        String remind = body(alarms, "static Sound remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends, long most)");
         expect("source: a repeat's reminder alerts again, the first once", remind.contains("reminder(context, key, title, body).setOnlyAlertOnce(!again)"), true);
         String reminder = body(alarms, "private static Notification.Builder reminder(Context context, String key, String title, String text)");
-        expect("source: every other reminder of a dose alerts once", reminder.contains(".setOnlyAlertOnce(true);") && alarms.split("setOnlyAlertOnce\\(", -1).length - 1 == 2, true);
+        expect("source: every other reminder of a dose alerts once", reminder.contains(".setOnlyAlertOnce(true);") && alarms.split("setOnlyAlertOnce\\((true|!again)\\)", -1).length - 1 == 2, true);
         String show = body(alarms, "private static void show(Context context, String key, Notification.Builder reminder)");
         expect("source: one reminder per dose, replaced, never a second beside it", show.contains(".notify(key, REMINDER, reminder.build());") && alarms.split("\\.notify\\(", -1).length - 1 == 1, true);
         expect("source: a repeat keeps the doses' channel, never one of its own", alarms.split("new Notification\\.Builder\\(", -1).length - 1 == 1 && reminder.contains("new Notification.Builder(context, PauseMode.dosesChannelNow(context))"), true);
@@ -332,12 +332,12 @@ public final class DoseAlarmsCheck
         expect("source: a tap leaves it", body(alarms, "private static Notification.Builder reminder(Context context, String key, String title, String text)").contains(".setAutoCancel(false)"), true);
         String confirm = body(alarms, "static void confirm(Context context, String key, String title, String line)");
         expect("source: the line of a dose taken alone goes at a tap", confirm.contains(".setAutoCancel(true)") && alarms.split("setAutoCancel\\(true\\)", -1).length - 1 == 1, true);
-        expect("source: that line makes no sound nor vibration, posted anew too", confirm.contains(".setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)"), true);
-        expect("source: a reminder, said again too, keeps its own alert", alarms.split("setGroup\\(", -1).length - 1 == 1 && !alarms.contains("setGroupSummary(") && alarms.contains(".setOnlyAlertOnce(!again)"), true);
+        expect("source: that line makes no sound nor vibration, posted anew too", confirm.contains("show(context, key, silent(reminder(") && body(alarms, "private static Notification.Builder silent(Notification.Builder reminder)").contains(".setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)"), true);
+        expect("source: a reminder, said again too, keeps its own alert", alarms.split("setGroup\\(SAID\\)", -1).length - 1 == 1 && alarms.split("[ (]silent\\(", -1).length - 1 == 3 && !alarms.contains("setGroupSummary(") && alarms.contains(".setOnlyAlertOnce(!again)"), true);
         for (String shown : new String[] {
-                 "static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)",
+                 "static Sound remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends, long most)",
                  "static void askWhen(Context context, String key, String title, String line, long ends)",
-                 "static void fallback(Context context, String key)" })
+                 "static Sound fallback(Context context, String key, long most)" })
             expect("source: it ends with its dose: " + shown, body(alarms, shown).contains(".setTimeoutAfter(lasts("), true);
         expect("source: the end Rust says kept for the question « when »", receiver.contains("intent.getLongExtra(DoseAlarms.ENDS, 0)") && alarms.contains(".putExtra(ENDS, ends)"), true);
         expect("source: the reminder to check in Sioul goes with a dose no longer listed", body(alarms, "static synchronized void set(Context context, String json)").contains("for (String key : plan.gone)\n                if (fallbackShowing(context, key))\n                    dismiss(context, key);"), true);
@@ -381,11 +381,151 @@ public final class DoseAlarmsCheck
         JSONArray again = DoseAlarms.Plan.rangIn(ended, key, due + 5 * MIN, there.pid, 1);
         expect("rung again: decided anew", DoseAlarms.Plan.of(again, doses(), due + 6 * MIN, true, deciders).gone, "[]");
         String receiver = read(java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul", "DoseReceiver.java"));
-        expect("source: an answer that does not read ends the decision", body(receiver, "private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)").contains("DoseAlarms.ended(context, key);\n            return;"), true);
+        expect("source: an answer that does not read ends the decision", body(receiver, "private static DoseAlarms.Sound decided(Context context, Intent intent, String key, String answer, boolean fellBack, long most)").contains("DoseAlarms.ended(context, key);\n            return sound;"), true);
+    }
+
+    /**
+     * Two doses due together, or a second apart, or many: the first sounds at
+     * once, each other a second and a half after the one before, never nearer,
+     * within the time its broadcast has left.
+     */
+    static void theNoticesThatSoundComeOneAfterTheOther() throws Exception
+    {
+        DoseAlarms.Spacing spacing = new DoseAlarms.Spacing();
+        long now = 5_000_000;
+        expect("the first: at once", spacing.turn(now, 45_000), 0L);
+        expect("another with it: a second and a half on", spacing.turn(now, 45_000), 1_500L);
+        expect("a third with them: after it", spacing.turn(now + 100, 45_000), 2_900L);
+        expect("long after: at once", spacing.turn(now + 60_000, 45_000), 0L);
+        expect("a second after: what is left, never too short for its notice to be there", spacing.turn(now + 61_400, 45_000), 300L);
+        expect("just as its turn comes: at once", spacing.turn(now + 63_200, 45_000), 0L);
+
+        // Every pair of arrivals within three seconds, and ten at once: none sounds within a second of another.
+        for (long apart = 0; apart <= 3_000; apart += 50) {
+            DoseAlarms.Spacing pair = new DoseAlarms.Spacing();
+            long first = now + pair.turn(now, 45_000), second = now + apart + pair.turn(now + apart, 45_000);
+            if (first != now || second - first < 1_500 || second > now + Math.max(apart + 300, 1_500))
+                expect("two doses " + apart + " ms apart", first - now + " " + (second - now), "the first at once, the second in its turn");
+        }
+        DoseAlarms.Spacing many = new DoseAlarms.Spacing();
+        long last = now - 1_500;
+        for (int dose = 0; dose < 10; dose++) {
+            long sounds = now + many.turn(now, 45_000);
+            expect("dose " + dose + " of ten", sounds - last, 1_500L);
+            last = sounds;
+        }
+        // No time left: it sounds, sooner or at once, never past its deadline.
+        expect("five seconds left: within them", many.turn(now, 5_000), 5_000L);
+        expect("no time left: at once", many.turn(now, 0), 0L);
+        expect("past its deadline: at once", many.turn(now, -200), 0L);
+
+        java.nio.file.Path sources = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android", "package", "src", "com", "aurelienpierre", "sioul");
+        String alarms = read(sources.resolve("DoseAlarms.java"));
+        String receiver = read(sources.resolve("DoseReceiver.java"));
+        String sounding = body(alarms, "private static Sound sounding(Context context, String key, Notification.Builder reminder, boolean sounds, long most)");
+        expect("source: one that waits is shown first, without a sound", sounding.contains("show(context, key, silent(reminder));\n            WAITING.put(key, reminder);"), true);
+        expect("source: one that makes no sound takes no turn", sounding.contains("sounds ? SPACING.turn("), true);
+        String make = body(alarms, "        void make()");
+        expect("source: its sound only over its own notice, still there", make.contains("WAITING.get(key) == reminder && showing(context, key)"), true);
+        for (String gone : new String[] { "private static void show(Context context, String key, Notification.Builder reminder)", "static void dismiss(Context context, String key)" })
+            expect("source: replaced or taken away, it sounds no more: " + gone, body(alarms, gone).contains("synchronized (WAITING) {\n            WAITING.remove(key);"), true);
+        expect("source: pressed, it sounds no more", receiver.contains("if (!alarm)\n            DoseAlarms.settled(key);"), true);
+        // The dose noted and asked again before its sound is waited for: a process that ends meanwhile loses the sound alone.
+        String decided = body(receiver, "private static DoseAlarms.Sound decided(Context context, Intent intent, String key, String answer, boolean fellBack, long most)");
+        expect("source: nothing waits before the dose is noted and asked again", !decided.contains("make()") && !decided.contains("sleep(") && receiver.indexOf("sound = decided(") < receiver.lastIndexOf("sound.make()"), true);
+        // The deadline is Android's main thread's: its sound waits on another.
+        String deadline = receiver.substring(receiver.indexOf("synchronized void letGo("), receiver.indexOf("synchronized void answer("));
+        expect("source: the main thread never waits for a sound", deadline.contains("new Thread(() -> {\n                        sound.make();\n                        finish();"), true);
+    }
+
+    /**
+     * Android refuses the doses' notices: each dose is asked about again a
+     * quarter of an hour on, no hand brings that nearer, and rings at once when
+     * they are allowed, at a hand or at Android's word, once.
+     */
+    static void aDoseRefusedRingsOnceTheNoticesAreAllowed() throws Exception
+    {
+        long h8 = 1_800_000_000_000L;
+        String key = "corvan@1800000000";
+        Phone phone = new Phone();
+        Process window = new Process();
+        hand(phone, window, doses(key, h8), h8 - MIN);
+        rings(phone, key, h8, window);
+        again(phone, key, h8 + 15 * MIN);
+        phone.record = DoseAlarms.Plan.refusedIn(new JSONArray(phone.record), key).toString();
+        int armed = phone.armed;
+        for (int minute = 1; minute < 15; minute++)
+            hand(phone, window, doses(key, h8), h8 + minute * MIN);
+        expect("refused: no hand arms it again, none each minute", phone.armed, armed);
+        expect("refused: looked at a quarter of an hour on", phone.android, "{" + key + "=" + (h8 + 15 * MIN) + "}");
+        // Another process's first hand gives Android its later time again, never now.
+        hand(phone, new Process(), doses(key, h8), h8 + 14 * MIN);
+        expect("a first hand: the same time", phone.android, "{" + key + "=" + (h8 + 15 * MIN) + "}");
+        expect("refused still", names(phone.record, 0).contains("refused"), true);
+
+        // Allowed: the next hand rings it now, the ones after it no more.
+        long allowed = h8 + 14 * MIN + 30_000;
+        freed(phone, window, doses(key, h8), allowed);
+        expect("allowed: it rings now", phone.android, "{" + key + "=" + allowed + "}");
+        armed = phone.armed;
+        freed(phone, window, doses(key, h8), allowed + 1_000);
+        expect("once", phone.armed, armed);
+        rings(phone, key, allowed, window);
+        freed(phone, window, doses(key, h8), allowed + 2_000);
+        expect("decided meanwhile: not again", phone.armed, armed);
+
+        // Two doses of one medicine, and another medicine's: the latest of each now, the earlier one a minute on.
+        String next = "corvan@1800021600", other = "lumiel@1800000000";
+        JSONArray kept = doses(key, h8, next, h8, other, h8);
+        for (String one : new String[] { key, next, other })
+            DoseAlarms.Plan.refusedIn(kept, one);
+        expect("each freed", new java.util.TreeSet<>(DoseAlarms.Plan.allowedIn(kept, allowed)).toString(), "[" + key + ", " + next + ", " + other + "]");
+        expect("the later dose of a medicine first", kept.getJSONObject(0).getLong("at") + " " + kept.getJSONObject(1).getLong("at") + " " + kept.getJSONObject(2).getLong("at"), allowed + MIN + " " + allowed + " " + allowed);
+        expect("none left", DoseAlarms.Plan.allowedIn(kept, allowed).size(), 0);
+        // One asked again for another reason (sleep, news) is left at its time.
+        JSONArray asleep = DoseAlarms.Plan.againIn(kept, key, allowed + 60 * MIN, "Corvan");
+        expect("held by sleep: left", DoseAlarms.Plan.allowedIn(asleep, allowed).size(), 0);
+        // Marked while it was refused: its alarm goes with it.
+        Phone marked = new Phone();
+        hand(marked, window, doses(key, h8), h8 - MIN);
+        again(marked, key, h8 + 15 * MIN);
+        marked.record = DoseAlarms.Plan.refusedIn(new JSONArray(marked.record), key).toString();
+        freed(marked, window, doses(), h8 + 5 * MIN);
+        expect("answered meanwhile: nothing rings", marked.android, "{}");
+
+        java.nio.file.Path root = java.nio.file.Paths.get(System.getProperty("sioul.root"), "android");
+        String java = read(root.resolve("package/src/com/aurelienpierre/sioul/DoseAlarms.java"));
+        expect("source: allowed since Rust looked, asked at once", java.contains("if (refused && notificationsAllowed(context)) {\n            at = System.currentTimeMillis();\n            refused = false;"), true);
+        expect("source: the channel a dose goes to now", body(java, "static boolean notificationsAllowed(Context context)").contains("getNotificationChannel(PauseMode.dosesChannelNow(context))"), true);
+        String manifest = read(root.resolve("package/AndroidManifest.xml"));
+        String boot = manifest.substring(manifest.indexOf("sioul.DoseBootReceiver\""));
+        boot = boot.substring(0, boot.indexOf("</receiver>"));
+        for (String heard : new String[] { "android.app.action.APP_BLOCK_STATE_CHANGED", "android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED" })
+            expect("manifest: heard with Sioul closed: " + heard, boot.contains("\"" + heard + "\""), true);
+        expect("source: Android's question answered yes, they ring", read(root.resolve("main.cpp")).contains("if (result == QtAndroidPrivate::Authorized)\n            dosesAllowed();"), true);
+    }
+
+    /** A hand while Android shows the doses' notices (DoseAlarms.set): those it refused ring with it. */
+    static void freed(Phone phone, Process process, JSONArray doses, long now) throws Exception
+    {
+        JSONArray kept = new JSONArray(phone.record);
+        java.util.Set<String> freed = DoseAlarms.Plan.allowedIn(kept, now);
+        DoseAlarms.Plan plan = DoseAlarms.Plan.of(kept, doses, now, process.armedHere, (pid, boot) -> boot == 1 && RUNNING.contains(pid));
+        plan.armAlso(freed);
+        for (String key : plan.cancel)
+            phone.android.remove(key);
+        for (JSONObject dose : plan.arm) {
+            phone.android.put(dose.optString("key"), dose.optLong("at"));
+            phone.armed++;
+        }
+        phone.record = plan.record.toString();
+        process.armedHere = true;
     }
 
     public static void main(String[] args) throws Exception
     {
+        theNoticesThatSoundComeOneAfterTheOther();
+        aDoseRefusedRingsOnceTheNoticesAreAllowed();
         aNoticeStaysAtATapAndGoesWithItsDose();
         theReminderToCheckStaysWhileItsDoseIsDecided();
         long h19 = 19 * 60 * MIN, h20 = 20 * 60 * MIN;

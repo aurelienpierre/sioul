@@ -20062,6 +20062,29 @@ mod tests {
         assert_eq!(now.iter().map(|d| d.1.as_str()).collect::<Vec<_>>(), ["1 tablet", "2 tablets"]);
     }
 
+    /// What a later version wrote in a medicine or in an answer travels with it, a key and a
+    /// table: another device's copy, without them or with others, takes the newer one whole.
+    #[test]
+    fn a_later_version_s_words_travel_with_a_medicine_and_an_answer() {
+        let medicine = |dose: &str, later: &str, table: &str| format!("[[medicine]]\nid = \"iron\"\nname = \"Iron\"\ndose = \"{dose}\"\n{later}\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n{table}");
+        let answer = |at: i64, later: &str, table: &str| format!("[dose.\"iron@1800000000\"]\nmedicine = \"iron\"\ndue = 1800000000\n\n[dose.\"iron@1800000000\".answer.desk]\nstate = \"taken\"\nat = {at}\nnoted = {at}\n{later}{table}");
+        // Each rewritten by this version's types first, as a dose marked or a form saved does.
+        let rewritten = |health: bool, text: &str| {
+            if health { toml::to_string(&toml::from_str::<sioul_core::health::Health>(text).unwrap()).unwrap() } else { toml::to_string(&toml::from_str::<sioul_core::doses::DoseRecords>(text).unwrap()).unwrap() }
+        };
+        for (health, rules, new, old) in [
+            (true, &HEALTH_RULES, medicine("2 tablets", "later_form = \"drops\"\n", "\n[medicine.later_course]\nweeks = 3\n"), medicine("1 tablet", "", "")),
+            (false, &DOSES_RULES, answer(1_800_000_060, "later_form = \"drops\"\n", "\n[dose.\"iron@1800000000\".answer.desk.later_course]\nweeks = 3\n"), answer(1_800_000_010, "", "")),
+        ] {
+            let sent = toml_entries(&rewritten(health, &new), rules).unwrap();
+            let changes: Vec<(&str, Option<&str>)> = sent.iter().map(|(entry, value)| (entry.as_str(), Some(value.as_str()))).collect();
+            let there = rewritten(health, &toml_write(&old, rules, &changes, false).unwrap());
+            assert!(there.contains("later_form = \"drops\"") && there.contains("weeks = 3"), "{there}");
+            assert!(there.contains(if health { "2 tablets" } else { "1800000060" }), "{there}");
+            assert_eq!(toml_entries(&there, rules).unwrap(), sent, "nothing to send back: {there}");
+        }
+    }
+
     /// Do-not-disturb on every device (docs/do-not-disturb.md): each device's
     /// table of the switch travels whole and is never written by another; the
     /// list of people travels a person at a time; a Sioul that knows neither

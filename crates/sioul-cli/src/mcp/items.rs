@@ -1202,11 +1202,24 @@ fn lists_said(s: &Session, args: &Args, before: &str) -> Vec<String> {
     if !kept.is_empty() {
         said.push(format!("Ticks kept, though given to do: {}. check_item, with open, takes one away.", named(kept)));
     }
+    // Ticked before, still there and to do now: lists of the same words, told apart by nothing.
+    let after = checklist::items(&after);
+    let counted = |items: &[checklist::Item], text: &str, ticked: bool| items.iter().filter(|i| (!ticked || i.mark != Mark::Open) && sioul_core::words::folded(&i.text) == sioul_core::words::folded(text)).count();
+    let was: Vec<checklist::Item> = checklist::items(before).into_iter().filter(|i| !hidden.get(i.line).copied().unwrap_or(false)).collect();
+    let mut lost: Vec<String> = Vec::new();
+    for item in was.iter().filter(|i| i.mark != Mark::Open) {
+        if counted(&after, &item.text, false) >= counted(&was, &item.text, false) && counted(&after, &item.text, true) < counted(&was, &item.text, true) && !lost.contains(&item.text) {
+            lost.push(item.text.clone());
+        }
+    }
+    if !lost.is_empty() {
+        said.push(format!("Ticked before, to do now as given: {}. check_item ticks one again.", named(lost)));
+    }
     said
 }
 
 /// The arguments with `notes` of `fields` as the named one: the same text, by one way; null is none.
-/// Given back there as read beside notes given by name, it says nothing.
+/// Given back there as read, and never as it is (an answer would tell a hidden code guessed), beside notes given by name, it says nothing.
 fn notes_from_fields(s: &Session, args: &Args, real: &str) -> Result<serde_json::Map<String, Value>, String> {
     let mut out = args.joined(serde_json::Map::new());
     let Some(Value::Object(fields)) = out.get_mut("fields") else { return Ok(out) };
@@ -1214,7 +1227,7 @@ fn notes_from_fields(s: &Session, args: &Args, real: &str) -> Result<serde_json:
         return Ok(out);
     }
     if args.has("notes") {
-        if fields.get("notes").and_then(Value::as_str).is_some_and(|notes| notes == real || notes == read_as(s, real)) {
+        if fields.get("notes").and_then(Value::as_str).is_some_and(|notes| notes == read_as(s, real)) {
             fields.remove("notes");
             return Ok(out);
         }

@@ -227,7 +227,7 @@ fn entry_from(id: &str, stored: &Stored) -> Option<Entry> {
         kind: if key == "sleep" { NIGHT } else { NAP }.to_string(),
         day: day.to_string(),
         down: stored.down.clone(),
-        up: stored.up.clone(),
+        up: if key == "sleep" { stored.up.clone() } else { nap_end(&stored.down, &stored.up) },
         down_kept: stored.down_kept,
         up_kept: stored.up_kept,
         measured: stored.by_watch(),
@@ -253,6 +253,19 @@ fn clock_of(text: &str) -> Option<Time> {
     Time::new(h.parse().ok()?, m.parse().ok()?, 0, 0).ok()
 }
 
+/// The end of a nap that began at `down`, as `up` says it: no nap lasts a day, so one a day or more
+/// after (an earlier Sioul put the end of a nap ended in the minute it began on the next day) is
+/// that hour of the day it began.
+fn nap_end(down: &str, up: &str) -> String {
+    let (Ok(from), Ok(to)) = (down.parse::<jiff::Timestamp>(), up.parse::<jiff::Timestamp>()) else { return up.to_string() };
+    let days = (to.as_second() - from.as_second()) / 86_400;
+    let offset = jiff::fmt::temporal::Pieces::parse(up).ok().and_then(|p| p.to_numeric_offset());
+    match offset {
+        Some(offset) if days > 0 => jiff::Timestamp::from_second(to.as_second() - days * 86_400).map_or_else(|_| up.to_string(), |at| moment(&at.to_zoned(offset.to_time_zone()))),
+        _ => up.to_string(),
+    }
+}
+
 /// An instant as the record writes it: its date and time on the clock, and its offset.
 fn moment(when: &Zoned) -> String {
     when.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
@@ -260,22 +273,21 @@ fn moment(when: &Zoned) -> String {
 
 /// A time on the clock placed for an entry of `day`: lying down (`after`
 /// none) the night's before noon the next morning's, a nap's on its day;
-/// getting up, the first such time after `after` (its lying down), else after
+/// getting up, the first such time from the minute of `after` on (its lying down), else after
 /// the evening for a night, the day's start for a nap.
 fn placed(day: Date, night: bool, time: Time, after: Option<&Zoned>, zone: &TimeZone) -> Option<Zoned> {
     let at = |on: Date| on.to_datetime(time).to_zoned(zone.clone()).ok();
     let Some(after) = after else {
         return if night && time.hour() < 12 { at(day.tomorrow().ok()?) } else { at(day) };
     };
-    let base = after.timestamp();
-    [Some(day), day.tomorrow().ok(), day.tomorrow().ok().and_then(|d| d.tomorrow().ok())].into_iter().flatten().filter_map(at).find(|z| z.timestamp() > base)
+    let base = after.timestamp().as_second().div_euclid(60) * 60;
+    [Some(day), day.tomorrow().ok(), day.tomorrow().ok().and_then(|d| d.tomorrow().ok())].into_iter().flatten().filter_map(at).find(|z| z.timestamp().as_second() >= base)
 }
 
-/// The instant before which a waking with no bedtime said is not placed: a
+/// The instant before which a waking with no bedtime said is never placed: a
 /// night's evening, a nap's day's start.
 fn waking_floor(day: Date, night: bool, zone: &TimeZone) -> Option<Zoned> {
-    let start = day.to_datetime(Time::new(if night { 18 } else { 0 }, 0, 0, 0).unwrap_or(Time::midnight())).to_zoned(zone.clone()).ok()?;
-    start.checked_sub(jiff::Span::new().seconds(1)).ok()
+    day.to_datetime(Time::new(if night { 18 } else { 0 }, 0, 0, 0).unwrap_or(Time::midnight())).to_zoned(zone.clone()).ok()
 }
 
 /// The entry a block of the days' file makes from the times said on it
@@ -386,6 +398,9 @@ pub fn write_said_seen(dir: &Path, said: &Entry, fields: &[&str]) -> Result<Done
         let stored = entries.entry(said.id.clone()).or_default();
         if stored.gone {
             *stored = Stored { later: std::mem::take(&mut stored.later), ..Stored::default() };
+        }
+        if said.kind == NAP {
+            stored.up = nap_end(&stored.down, &stored.up);
         }
         // What is said takes the place of what a watch measured: its other time goes too.
         if stored.measured {
@@ -605,16 +620,20 @@ pub fn change_in(dir: &Path, id: &str, field: &str, value: &str) -> Result<(Stor
     if !value.is_empty() && value.parse::<jiff::Timestamp>().is_err() {
         return Err(format!("{value}: an instant with its offset, as 2026-12-22T23:10:00+01:00"));
     }
-    let (day, _) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
+    let (day, key) = key_of(id).ok_or_else(|| format!("{id}: not an entry of the record"))?;
     change_year(dir, &day.to_string(), |entries| -> Result<(Stored, Entry), String> {
         let stored = entries.get_mut(id).filter(|s| !s.hidden()).ok_or_else(|| format!("{id}: no such entry"))?;
         let before = stored.clone();
-        let after = changed(&before, field, value);
+        let mut from = before.clone();
+        if key != "sleep" {
+            from.up = nap_end(&from.down, &from.up);
+        }
+        let after = changed(&from, field, value);
         if after.down.is_empty() && after.up.is_empty() {
             return Err("An entry keeps one time at least: Delete takes it out.".to_string());
         }
         if let (Ok(down), Ok(up)) = (after.down.parse::<jiff::Timestamp>(), after.up.parse::<jiff::Timestamp>())
-            && up <= down
+            && up < down
         {
             return Err("Getting up comes after lying down.".to_string());
         }
@@ -641,7 +660,7 @@ pub fn add_in(dir: &Path, day: Date, key: &str, kind: &str, down: &str, up: &str
         return Err("An entry keeps one time at least.".to_string());
     }
     if let (Ok(d), Ok(u)) = (down.parse::<jiff::Timestamp>(), up.parse::<jiff::Timestamp>())
-        && u <= d
+        && u < d
     {
         return Err("Getting up comes after lying down.".to_string());
     }
@@ -937,6 +956,32 @@ mod tests {
         assert_eq!(put_back_if(&dir, &Done { id: bed.id.clone(), before: Some(gone.clone()), after: Some(deleted(&gone)) }), Ok(true));
         assert_eq!(put_back_if(&dir, &corrected), Ok(true), "the deletion undone: the correction's Undo now holds");
         assert_eq!(get_in(&dir, &bed.id).unwrap().down, later.down);
+    }
+
+    /// A nap ended in the minute it began lasts nothing, never a day; its start corrected, it lasts
+    /// what was said. One an earlier Sioul wrote a day too long reads right, its start corrected too.
+    #[test]
+    fn a_nap_never_lasts_a_day() {
+        let dir = folder("short-nap");
+        let nap = DayBlock { kind: NAP.into(), ..night("14:13", "14:13") };
+        let said = entry_of(day("2026-12-22"), "nap:0", &nap, &zone()).unwrap();
+        assert_eq!((said.down.as_str(), said.up.as_str()), ("2026-12-22T14:13:00+01:00", "2026-12-22T14:13:00+01:00"));
+        assert_eq!(in_bed(&said), None);
+        write_said_in(&dir, &said, &["down", "up"]).unwrap();
+        let start = typed(&said, "down", "13:40", &zone()).unwrap();
+        assert_eq!(in_bed(&change_in(&dir, &said.id, "down", &start).unwrap().1), Some(33));
+        // As an earlier Sioul wrote it.
+        for (start, minutes) in [("13:40", 33), ("14:00", 13)] {
+            write_said_in(&dir, &Entry { up: "2026-12-23T14:13:00+01:00".into(), ..said.clone() }, &["down", "up"]).unwrap();
+            assert_eq!(in_bed(&get_in(&dir, &said.id).unwrap()), None);
+            let start = typed(&said, "down", start, &zone()).unwrap();
+            assert_eq!(in_bed(&change_in(&dir, &said.id, "down", &start).unwrap().1), Some(minutes));
+        }
+        // Past midnight, it still ends the next day; a night a minute long is not a day either.
+        let late = DayBlock { kind: NAP.into(), ..night("23:50", "00:20") };
+        assert_eq!(in_bed(&entry_of(day("2026-12-22"), "nap:0", &late, &zone()).unwrap()), Some(30));
+        assert_eq!(in_bed(&entry_of(day("2026-12-22"), "sleep", &night("23:10", "23:10"), &zone()).unwrap()), None);
+        assert_eq!(in_bed(&entry_of(day("2026-12-22"), "sleep", &night("23:10", "23:05"), &zone()).unwrap()), Some(23 * 60 + 55));
     }
 
     /// A deletion marks the entry in the record alone (R92-3): hidden, its times cleared,

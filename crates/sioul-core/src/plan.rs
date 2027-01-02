@@ -14,6 +14,11 @@
 //!   chain of work behind it); then the more important, as you ranked it
 //!   (PRIORITY); then the one that frees the most others; then the smaller
 //!   (docs/design.md, "Tasks").
+//! - **Important, normal, can wait** (`tasks::Importance`, from PRIORITY): one
+//!   that can wait comes after every other that can be done now; past what
+//!   must start within two days, the important ones come first; what waits for
+//!   a task makes it as important as itself (docs/tasks.md, "Important, normal,
+//!   can wait"). With no word said, the order is the one above.
 //! - **Steps in their sequence** (`tasks::in_sequence`): a bigger task's
 //!   steps come together, where the best placed of them would, in their
 //!   sequence among themselves. The sequence is soft: the first step that
@@ -76,7 +81,7 @@
 
 use crate::agenda::Occurrence;
 use crate::areas::{Area, TaskAreas, Time, Week, in_view};
-use crate::tasks::{Gap, Status, Task, Tight};
+use crate::tasks::{Gap, Importance, Status, Task, Tight};
 use crate::window::AdminWindow;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -1215,11 +1220,19 @@ pub struct Planned {
     pub wait_minutes: BTreeMap<String, i64>,
     /// The open tasks that wait for it, directly or further down the chain.
     pub unblocks: usize,
+    /// How important the plan holds it: its own word or its bigger task's, raised by what waits
+    /// for it, normal when it can wait yet is held to a time (docs/tasks.md, "Important, normal, can wait").
+    pub importance: Importance,
     /// The last day it can start for every date after it to hold.
     pub latest_start: Option<Date>,
     /// A run planned for an evening: when it must be begun, and its earliest end (`runs::timing`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run: Option<crate::runs::Timing>,
+    /// Goes before what is important for its date: near (`SOON_DAYS`), or lost otherwise.
+    pub near: bool,
+    /// Its latest start by the dates of what cannot wait alone.
+    #[serde(skip)]
+    pub presses_from: Option<Date>,
     /// The days the plan gives it.
     pub start: Option<Date>,
     pub finish: Option<Date>,
@@ -1653,6 +1666,11 @@ fn loops(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
     state.found
 }
 
+/// The number of a task that says none: RFC 5545's middle.
+const UNSAID: u8 = 5;
+/// A latest start this many days ahead, or nearer, comes before what is important.
+pub const SOON_DAYS: i64 = 2;
+
 /// How the plan ranks two tasks: smaller comes first.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
@@ -1663,6 +1681,8 @@ struct Rank {
     not_firm_today: (bool, i64),
     /// Heavy, on a day that takes none: after the others.
     too_heavy: bool,
+    /// It can wait: after every other that can be done now, started or not, its date near or past.
+    can_wait: bool,
     not_started: bool,
     /// A steady plan's today (`Settings::kept`): first a task that must start
     /// today for its date to hold and is not in it (0), then today's order as
@@ -1670,6 +1690,10 @@ struct Rank {
     /// kept (an adaptive plan), 0 for what must start today and 2 for the
     /// rest: the order `latest_start` gives already, unchanged.
     steady: (u8, usize),
+    /// Its latest start when it has come or comes within `SOON_DAYS`, whatever the words say;
+    /// `i64::MAX` for the rest, and for what can wait.
+    soon: i64,
+    importance: Importance,
     latest_start: i64,
     priority: u8,
     /// What can be done where the person is, before what names no place, before what names others;
@@ -1682,9 +1706,53 @@ struct Rank {
     index: usize,
 }
 
+impl Planned {
+    /// Started, and it can wait: being under way puts it ahead of nothing.
+    pub fn waits_its_turn(&self, task: &Task) -> bool {
+        self.importance == Importance::CanWait && task.status == Status::InProcess
+    }
+}
+
 /// The plan for `tasks`, from `today`. `spent` gives the minutes already
 /// spent on each task (by UID); `set_aside` the tasks put off for today ("Not now").
 pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<String, u32>, set_aside: &BTreeSet<String>) -> Plan {
+    let made = plan_by(tasks, today, settings, spent, set_aside, Words::default());
+    // What is important loses no date of another (docs/tasks.md, "Important, normal, can wait"): a
+    // task late by the words alone, all that must start by its own latest start goes first. The
+    // nearest such date first; what it gives back may keep the others.
+    if !made.items.values().any(|p| p.importance == Importance::Important) {
+        return made;
+    }
+    let soon_by = add_days(today, SOON_DAYS);
+    let late = |plan: &Plan| -> BTreeMap<String, Date> { plan.items.iter().filter(|(_, p)| p.tight && p.importance != Importance::CanWait).filter_map(|(uid, p)| Some((uid.clone(), p.presses_from.filter(|&from| from > soon_by)?))).collect() };
+    let mut lost = late(&made);
+    if lost.is_empty() {
+        return made;
+    }
+    let anyway = late(&plan_by(tasks, today, settings, spent, set_aside, Words { level: true, until: None }));
+    let (mut best, mut until) = (made, None);
+    for round in 0..4 {
+        lost.retain(|uid, _| !anyway.contains_key(uid));
+        let next = if round < 3 { lost.values().min() } else { lost.values().max() };
+        let Some(&next) = next.filter(|&&next| until.is_none_or(|until| next > until)) else { break };
+        until = Some(next);
+        best = plan_by(tasks, today, settings, spent, set_aside, Words { level: false, until });
+        lost = late(&best);
+    }
+    best
+}
+
+/// How `plan_by` takes what the tasks say of their importance.
+#[derive(Debug, Clone, Copy, Default)]
+struct Words {
+    /// What is important goes as what is normal: the plan it is compared with.
+    level: bool,
+    /// What must start by this day goes before what is important (`SOON_DAYS` at least).
+    until: Option<Date>,
+}
+
+/// `plan`, by `words`.
+fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<String, u32>, set_aside: &BTreeSet<String>, words: Words) -> Plan {
     // One task per UID: the first one read.
     // Where each errand is done, and under which sky (docs/tasks.md, "Trips").
     let made = settings.as_made(tasks, today);
@@ -1960,13 +2028,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // The usual places it cannot be done at: hours spent there take none of it.
     let bars: Vec<Bars> = (0..n).map(|i| settings.barred(tasks[i], edge[i].is_some())).collect();
     let weekly: Vec<u32> = (0..n).map(|i| settings.week.iter().map(|r| r.for_task(usable[i], bars[i])).sum()).collect();
-    let mut latest: Vec<Option<Date>> = vec![None; n];
     // The day a task must be done by, its hour counted (`Task::due_at`): an hour that leaves it
     // no room that morning makes it the day before's. A tie's date past presses nothing. Not
     // negotiable: its edge's day, laid then whatever its hours hold.
     let due_by: Vec<Option<Date>> = (0..n).map(|i| edge[i].map(|e| e.date).or_else(|| done_by(tasks[i], laid[i], usable[i], bars[i], settings, moment, &plan_zone))).collect();
+    let latest_by = |due: &dyn Fn(usize) -> Option<Date>| {
+    let mut latest: Vec<Option<Date>> = vec![None; n];
     for &i in topological.iter().rev() {
-        let mut finish = due_by[i];
+        let mut finish = due(i);
         for &s in &order_edges[i] {
             let gap = preds[s].iter().find(|(p, _)| *p == i).map_or(Gap::default(), |(_, g)| *g);
             if let Some(start) = latest[s] {
@@ -1979,6 +2048,44 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let days = if weekly[i] == 0 { 0 } else { i64::from(laid[i]) * 7 / i64::from(weekly[i]) };
         latest[i] = finish.map(|f| add_days(f, -days));
     }
+    latest
+    };
+    let latest = latest_by(&|i| due_by[i]);
+
+    // How important each is (docs/tasks.md, "Important, normal, can wait"): its own number, else
+    // its nearest bigger task's. Held to a time, one that can wait goes as a normal one: not
+    // negotiable, a run planned for an evening, pinned, asked by an hour to come, a meal's cooking, before an appointment to come.
+    let up = |i: usize| std::iter::once(i).chain(graph.ancestors(i));
+    let held_to_a_time = |i: usize| {
+        edge[i].is_some()
+            || matches!(cook[i], crate::mealtie::Cook::Before(..))
+            || up(i).any(|j| crate::runs::limited(tasks[j]))
+            || up(i).any(|j| settings.pins.get(&tasks[j].uid).is_some_and(|pin| pin.end > moment) || tasks[j].at_on(today, &plan_zone).is_some())
+            || up(i).find(|&j| tasks[j].due_date().is_some()).is_some_and(|j| tasks[j].due_at(&plan_zone).is_some_and(|at| at > moment))
+            || (!parked[i] && up(i).find(|&j| crate::pairs::appointment_of(tasks[j]).is_some()).is_some_and(|j| !tasks[j].tie_passed(moment, &plan_zone) && !matches!(appointment[i], Some(Some(Some(day))) if day < today)))
+    };
+    let mut number: Vec<u8> = (0..n)
+        .map(|i| {
+            let said = up(i).map(|j| tasks[j].priority).find(|&said| said > 0).unwrap_or(UNSAID);
+            if Importance::of(said) == Importance::CanWait && held_to_a_time(i) { UNSAID } else { said }
+        })
+        .collect();
+    // Carried back along waits, as the latest start is: at least as important as what waits for it,
+    // and so are the steps of a bigger task something waits for.
+    let mut asked_by_waits: Vec<u8> = vec![u8::MAX; n];
+    for &i in topological.iter().rev() {
+        for &s in &order_edges[i] {
+            if preds[s].iter().any(|&(p, _)| p == i) {
+                asked_by_waits[i] = asked_by_waits[i].min(number[s]);
+            }
+            if graph.parent[i] == Some(s) {
+                asked_by_waits[i] = asked_by_waits[i].min(asked_by_waits[s]);
+            }
+        }
+        number[i] = number[i].min(asked_by_waits[i]);
+    }
+    let importance: Vec<Importance> = number.iter().map(|&said| if words.level { Importance::of(said).max(Importance::Normal) } else { Importance::of(said) }).collect();
+    let can_wait = |i: usize| importance[i] == Importance::CanWait;
 
     // How many open tasks wait for each, further down too.
     // A task of others counts what of yours waits for it, to say so on its card.
@@ -2019,7 +2126,16 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     // Today's order as first planned, in a steady plan: each kept task's place.
     let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
-    let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
+    // The latest start that orders: the date of a task that can wait presses nothing that it waits for.
+    let presses: Vec<Option<Date>> = if importance.contains(&Importance::CanWait) { latest_by(&|i| due_by[i].filter(|_| !can_wait(i))) } else { latest.clone() };
+    let must_start_today = |i: usize| !can_wait(i) && presses[i].is_some_and(|d| d <= today);
+    let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
+    let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
+    let office_closed = |i: usize, day: Date| followed[i].shut_on(&settings.holidays, day);
+    // Near: within `SOON_DAYS`, or by the day `plan` gives, before which what is important would
+    // take a date: a cut on the latest start, so that it changes nothing among the others.
+    let soon_by = words.until.map_or(add_days(today, SOON_DAYS), |until| until.max(add_days(today, SOON_DAYS)));
+    let soon = |i: usize| presses[i].filter(|&start| start <= soon_by && !can_wait(i));
     // Where the person is, as the plan reads it: no device asked, so « with a computer » orders nothing.
     let here = crate::whereabouts::Here { at: settings.at.clone(), book: settings.stand.book.clone(), computer: None };
     let rank = |i: usize| Rank {
@@ -2030,15 +2146,18 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             _ => (true, 0),
         },
         too_heavy: heavy[i] && settings.heavy_today == 0,
+        can_wait: can_wait(i),
         not_started: tasks[i].status != Status::InProcess,
         steady: match kept_at.get(tasks[i].uid.as_str()) {
             Some(&k) => (1, k),
             None if must_start_today(i) => (0, 0),
             None => (2, 0),
         },
-        latest_start: latest[i].map_or(i64::MAX, day_number),
+        soon: soon(i).map_or(i64::MAX, day_number),
+        importance: importance[i],
+        latest_start: if can_wait(i) { latest[i] } else { presses[i] }.map_or(i64::MAX, day_number),
         unblocks: Reverse(unblocks[i]),
-        priority: if tasks[i].priority == 0 { 5 } else { tasks[i].priority },
+        priority: number[i],
         place: here.fit(&tasks[i].place),
         left: left[i],
         created: tasks[i].created,
@@ -2055,22 +2174,30 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             place[c] = k;
         }
     }
-    // A bigger task's steps together, where the best ranked of `members`
+    #[cfg(test)]
+    priority_tests::RANKS.with(|ranks| *ranks.borrow_mut() = (0..n).map(&rank).collect());
+    // A bigger task's steps of one importance together, where the best ranked of `members`
     // among them goes; among themselves in their sequence, softly: one
     // started first, a heavy one on a day that takes none after the others.
-    let best_of = |members: &[usize]| -> BTreeMap<usize, Rank> {
-        let mut best: BTreeMap<usize, Rank> = BTreeMap::new();
+    // A queue that is not negotiable stays whole, at the most important of it.
+    let group_of = |i: usize| -> Option<(usize, Importance)> {
+        let p = graph.parent[i]?;
+        let whole = || graph.children[p].iter().filter(|&&c| open[c] && edge[c].is_some()).map(|&c| importance[c]).min();
+        Some((p, edge[i].and_then(|_| whole()).unwrap_or(importance[i])))
+    };
+    let best_of = |members: &[usize]| -> BTreeMap<(usize, Importance), Rank> {
+        let mut best: BTreeMap<(usize, Importance), Rank> = BTreeMap::new();
         for &i in members {
-            let Some(p) = graph.parent[i] else { continue };
+            let Some(group) = group_of(i) else { continue };
             let r = rank(i);
-            if best.get(&p).is_none_or(|b| r < *b) {
-                best.insert(p, r);
+            if best.get(&group).is_none_or(|b| r < *b) {
+                best.insert(group, r);
             }
         }
         best
     };
-    let keyed = |best: &BTreeMap<usize, Rank>, i: usize| -> (Rank, (bool, bool, usize)) {
-        match graph.parent[i].and_then(|p| best.get(&p)) {
+    let keyed = |best: &BTreeMap<(usize, Importance), Rank>, i: usize| -> (Rank, (bool, bool, usize)) {
+        match group_of(i).and_then(|group| best.get(&group)) {
             // A queue that is not negotiable goes in its sequence, strictly: what it holds is its order.
             Some(group) if edge[i].is_some() => (group.clone(), (false, false, place[i])),
             Some(group) => (group.clone(), (heavy[i] && settings.heavy_today == 0, tasks[i].status != Status::InProcess, place[i])),
@@ -2090,8 +2217,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // and its days are left as they are, so that the task keeps its day and never goes past its
     // date asked (the light cards, review 3 and 8).
     let later = |i: usize| settings.later.contains(&tasks[i].uid);
-    // Of the day: asked for today (up its chain), starting today, or it must start today.
-    let day_owns = |i: usize| must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].asked_by()) == Some(today);
+    // Of the day: asked for today (up its chain), starting today, or it must start today; never one that can wait.
+    let day_owns = |i: usize| !can_wait(i) && (must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].asked_by()) == Some(today));
     let ready = crate::today::put_back_in(&ready, |&i| later(i), |&i| day_owns(i));
     // The errands of one place one after the other, at the first of them.
     let ready = crate::itinerary::gather(ready, |&i| gathered(i), |_, _| false);
@@ -2124,9 +2251,6 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let order = kahn(n, &order_edges, &open, |i| keyed(&best_open, i));
     // The days each task's office opens: its own hours, else its office's card's, else offices' usual days;
     // and the days it is shut besides (public holidays, the days its card says closed).
-    let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
-    let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
-    let office_closed = |i: usize, day: Date| followed[i].shut_on(&settings.holidays, day);
     // The day's test by minutes (places §5): a task that asks its place open, or for daylight or dry
     // weather, goes on a day only when the minutes where its place is open, its conditions hold
     // and its hours are free (meals and times for you aside, today from now) hold its step. A place
@@ -2202,8 +2326,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // is today, its hour still to come; the value, that hour (i64::MAX for the day alone). Not what
     // is not negotiable (laid above, firmer), an optional task, a routine's turn (its routine
     // decides: it waits, is skipped or adds up) unless it is planned with a limit, a parked preparation, a task held by others; nor
-    // what was said « Pas aujourd'hui » today, nor its stream (review 32 R32-5).
-    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !meal_gone[i] && cooking_pins[i].is_none() && !held_by_others[i] && !optional[i] && (!tasks[i].comes_back() || crate::runs::limited(tasks[i])) && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
+    // what was said « Pas aujourd'hui » today, nor its stream (review 32 R32-5); nor what can wait.
+    let dated_ok = |i: usize| open[i] && !can_wait(i) && edge[i].is_none() && !parked[i] && !meal_gone[i] && cooking_pins[i].is_none() && !held_by_others[i] && !optional[i] && (!tasks[i].comes_back() || crate::runs::limited(tasks[i])) && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
     let mut dated: Vec<Option<i64>> = (0..n)
         .map(|i| {
             if !dated_ok(i) {
@@ -2233,7 +2357,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // waits for before it).
     let mut chore_first = vec![false; n];
     for &i in &order {
-        chore_first[i] = open_steps[i] == 0 && settings.chores_first(tasks[i]) && preds[i].iter().all(|&(p, _)| !open[p] || chore_first[p]);
+        chore_first[i] = open_steps[i] == 0 && !can_wait(i) && settings.chores_first(tasks[i]) && preds[i].iter().all(|&(p, _)| !open[p] || chore_first[p]);
     }
     // Laid by rule 2: a step (or a task without steps), not pinned to a block (its block holds it).
     let dated_first: Vec<usize> = {
@@ -2254,7 +2378,15 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             waited_for[p] = true;
         }
     }
+    // What can wait, and a bigger task of it, laid after its steps: after every other.
+    let mut laid_last = vec![false; n];
+    for &i in &order {
+        laid_last[i] = open[i] && next != Some(i) && (can_wait(i) || graph.children[i].iter().any(|&c| laid_last[c]));
+    }
     let tight_group = |i: usize| -> u8 {
+        if laid_last[i] {
+            return 3;
+        }
         // The next step keeps its place: Now proposes it.
         let a_turn_alone = next != Some(i) && !tasks[i].repeat.is_empty() && open_steps[i] == 0 && graph.parent[i].is_none() && graph.children[i].is_empty() && !waited_for[i] && edge[i].is_none() && pins[i].is_none() && !pinned[i];
         match (a_turn_alone, tasks[i].tight) {
@@ -2933,8 +3065,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 not_before_at: until[i],
                 wait_minutes: preds[i].iter().filter(|(p, gap)| gap.to_the_minute() && waits_for[i].contains(p)).map(|&(p, gap)| (tasks[p].uid.clone(), gap.minutes)).collect(),
                 unblocks: unblocks[i],
+                importance: importance[i],
                 latest_start: latest[i],
                 run: tasks[i].run.as_ref().filter(|_| open[i]).and_then(|run| run.by).map(|by| crate::runs::timing(tasks[i], &made, by, settings, moment, &plan_zone)),
+                near: soon(i).is_some(),
+                presses_from: presses[i],
                 start: start[i],
                 finish: finish[i],
                 tight,
@@ -3062,6 +3197,10 @@ fn kahn<K: Ord>(n: usize, edges: &[Vec<usize>], open: &[bool], key: impl Fn(usiz
     }
     out
 }
+
+#[cfg(test)]
+#[path = "plan_priority_tests.rs"]
+mod priority_tests;
 
 #[cfg(test)]
 mod tests {
@@ -3693,17 +3832,20 @@ mod tests {
     }
 
     /// The plan orders by the hour: the same day, the task whose hour leaves no room comes
-    /// first; not tight when it can be done the day before. A tie's date past is not counted.
+    /// first, whatever the words say once that day is near (`SOON_DAYS`); not tight when it can
+    /// be done the day before. Further off, the important one first. A tie's date past is not counted.
     #[test]
     fn the_plan_goes_by_the_hour_of_a_date() {
         let none = BTreeSet::new();
         let no_hour = Task { due: "2026-10-07".into(), priority: 1, ..task("no-hour", 60) };
         let early = Task { due: "2026-10-07T09:30".into(), priority: 9, ..task("early", 60) };
         let tasks = vec![no_hour, early];
-        let planned = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &none);
+        let planned = plan(&tasks, day("2026-10-05"), &Settings::default(), &BTreeMap::new(), &none);
         assert_eq!(planned.ready.first().map(String::as_str), Some("early"), "{:?}", planned.ready);
         assert!(!planned.items["early"].tight);
         assert!(planned.items["early"].latest_start < planned.items["no-hour"].latest_start);
+        let planned = plan(&tasks, day("2026-10-01"), &Settings::default(), &BTreeMap::new(), &none);
+        assert_eq!(planned.ready.first().map(String::as_str), Some("no-hour"), "{:?}", planned.ready);
     }
 
     /// Tied to one time of a repeating event: its steps are free now, whatever day the series

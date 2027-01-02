@@ -564,12 +564,28 @@ SafeDialog {
         dialog.moreShown = true
     }
 
+    // Its end given before its start, or at the same time (`agenda::instants` would write another end).
+    // Times as the event had them are never held against a change of something else.
+    function endsTooSoon(): bool {
+        const now = dialog.form()
+        const was = dialog.key !== "" ? JSON.parse(dialog.loadedForm || "{}") : {}
+        if (now.start === was.start && now.end === was.end && now.all_day === was.all_day)
+            return false
+        if (now.all_day)
+            return now.end < now.start
+        return dialog.wallMinutes(endDay.date, endTime.readClock(endTime.text)) <= dialog.wallMinutes(startDay.date, startTime.readClock(startTime.text))
+    }
+
     function save() {
         // An hour that does not read, or half typed: refused here, before the guests are spoken of.
         const empty = [startTime, endTime].some(one => !/[0-9]/.test(one.text))
         const unread = allDay.checked ? "" : startTime.refusal() || endTime.refusal() || (empty ? dialog.sioul.text("dose-time-wrong") : "")
         if (unread !== "") {
             dialog.problem = unread
+            return
+        }
+        if (dialog.endsTooSoon()) {
+            dialog.problem = dialog.sioul.text("event-end-before-start")
             return
         }
         // An event of a calendar not offered (read only) stays where it is.

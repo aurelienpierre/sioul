@@ -189,9 +189,9 @@ const GROUPS: &[(&str, &[Group])] = &[
     (
         "letter",
         &[
-            group("what", WHAT, &["sender", "addressee", "kind", "why", "amount", "reference", "tags", "text", "markdown", "problem", "attachments"]),
+            group("what", WHAT, &["sender", "sender_address", "addressee", "subject", "kind", "why", "amount", "reference", "tags", "text", "markdown", "problem", "attachments"]),
             group("when", WHEN, &["dated", "received", "deadline", "appointment"]),
-            group("handling", "Where the person stands with it: done or not, its task, its project.", &["status", "state", "task", "project", "linked"]),
+            group("handling", "Where the person stands with it: done or not, its task, its project.", &["status", "state", "task", "project", "linked", "said", "by_agent"]),
             group("sent", "For a letter written here: when and how it left.", &["sent_on", "sent_how", "tracking", "registered"]),
             group("identity", IDENTITY, &["id", "file", "folder", "source", "reading", "task_elsewhere", "extra"]),
         ],

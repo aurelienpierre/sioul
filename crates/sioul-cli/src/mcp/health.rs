@@ -726,6 +726,12 @@ fn answer_of(health: &Health, days: &Days) -> Answer {
         lines.push("No prescription, medicine, meal, nap or night is kept yet.".into());
     }
     let mut data = serde_json::to_value(health).unwrap_or_else(|_| json!({}));
+    // What a later version wrote in a medicine may be dose data: never given.
+    for (at, medicine) in health.medicines.iter().enumerate() {
+        if let Some(data) = data.get_mut("medicine").and_then(|m| m.get_mut(at)).and_then(Value::as_object_mut) {
+            data.retain(|key, _| !medicine.other.0.contains_key(key));
+        }
+    }
     // An every-few-hours medicine's next dose: dose data, never given (review B2).
     for (at, medicine) in health.medicines.iter().enumerate() {
         if matches!(medicine.schedule, Schedule::Hours { .. })
@@ -770,6 +776,18 @@ mod tests {
             assert!(!said.contains(&at.to_string()), "{at} given: {said}");
         }
         assert!(answer.text.contains("every 6 hours, counted from the last dose taken"), "{}", answer.text);
+    }
+
+    /// What a later version wrote in a medicine may be dose data: never given, in
+    /// words nor in data; what this version knows of it is there.
+    #[test]
+    fn what_a_later_version_wrote_in_a_medicine_is_never_given() {
+        let health: Health = toml::from_str("[[medicine]]\nid = \"m\"\nname = \"Morning\"\nlater_next = 1790000123\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n[medicine.later_course]\nnext = 1790000456\n").unwrap();
+        assert_eq!(health.medicines[0].other.keys().count(), 2, "kept");
+        let answer = answer_of(&health, &Days::default());
+        let said = format!("{} {}", answer.text, answer.data);
+        assert!(!said.contains("later_") && !said.contains("1790000"), "{said}");
+        assert_eq!((answer.data["medicine"][0]["name"].as_str(), answer.data["medicine"][0]["schedule"]["times"][0].as_str()), (Some("Morning"), Some("08:00")));
     }
 
     /// Review 16 R16-5: Health switched off leaves its medicines and prescriptions out of the

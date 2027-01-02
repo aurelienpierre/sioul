@@ -130,6 +130,8 @@ pub struct RowLine {
     /// "Monday 2 November", with its year when it is not this one.
     pub day: String,
     pub line: String,
+    /// Its own mark, or what its kind and the fields filled say.
+    pub health: bool,
 }
 
 /// A database of the file: a kind and its rows, the newest first.
@@ -147,6 +149,7 @@ pub struct NoteLine {
     pub id: String,
     pub title: String,
     pub day: String,
+    /// Its own mark, or its folder's.
     pub health: bool,
 }
 
@@ -156,7 +159,13 @@ pub struct FileLine {
     pub name: String,
     /// "3 November · 240 KB".
     pub line: String,
+    /// Its own mark, or its folder's.
     pub health: bool,
+    /// Its own mark alone, and the words for its folder's, "" none.
+    pub marked: bool,
+    pub health_by: String,
+    /// The generation its description was read at, as a text: what a mark goes over.
+    pub read: String,
 }
 
 /// A folder of the file and what it holds; the first, id "", is the file's root.
@@ -167,6 +176,10 @@ pub struct FolderFile {
     pub parent: String,
     /// "No longer in your template", "Not in this device's template yet", "".
     pub says: String,
+    /// What it holds is health by it, or by the folder it is in, in words; "" else.
+    pub health_by: String,
+    /// So only because this device's template cannot tell: no mark is known.
+    pub health_unknown: bool,
     pub notes: Vec<NoteLine>,
     pub files: Vec<FileLine>,
 }
@@ -216,6 +229,10 @@ pub struct Whole {
     pub freed: String,
     /// The other versions of what two devices changed at once (`copies::every`).
     pub others: Vec<super::copies::Other>,
+    /// What a file holding a health mark still asks: "profession", the question of the clients'
+    /// settings while it has no answer; "agreed", the day the client agreed, once the answer is no
+    /// and none is noted; "" else.
+    pub asks: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -240,6 +257,8 @@ pub struct FieldView {
     /// "as written before", "Fields of a newer template", "" for a value that fits.
     pub says: String,
     pub choices: Vec<ChoiceView>,
+    /// What a record says once this field is filled ("Health, by “Skin”"), for a marked one; "" else.
+    pub health_by: String,
 }
 
 /// One row, or a new one's blank form.
@@ -254,7 +273,12 @@ pub struct RowView {
     pub day: String,
     pub time: String,
     pub day_words: String,
+    /// Its own mark.
     pub health: bool,
+    /// Its kind marks every record of it, or this device's template cannot tell, in words; "" else.
+    pub health_by: String,
+    /// The generation it was read at, as a text; "" for one not written yet.
+    pub read: String,
     /// Written with a newer template: shown, never changed here.
     pub read_only: bool,
     pub fields: Vec<FieldView>,
@@ -272,7 +296,7 @@ impl Base<'_> {
         self.tr.text(id, Some(&args))
     }
 
-    pub(super) fn day_words(&self, day: Date) -> String {
+    pub fn day_words(&self, day: Date) -> String {
         self.tr.day_in(day, self.today)
     }
 
@@ -537,21 +561,28 @@ pub(super) fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDe
     }
 }
 
+/// How many fields a row's line is made of when the person chose none.
+const LINE_FIELDS: usize = 3;
+
 /// A row's line: its kind's words with the fields in their place
 /// ("{services} · {price}"), else the fields shown; empty parts leave no
-/// separator behind.
+/// separator behind. A kind that says neither has its first fields that hold
+/// something, in their order, a long text only when nothing else says
+/// anything. A field removed never shows.
 pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> String {
     let Some(def) = def else { return String::new() };
-    let one = |id: &str| value_words(base, &row.value(Some(def), id), def.field.get(id), files).lines().next().unwrap_or_default().trim().to_string();
-    if !def.line.trim().is_empty() {
+    let words = |id: &str| value_words(base, &row.value(Some(def), id), def.field.get(id), files);
+    let first = |text: &str| text.lines().next().unwrap_or_default().trim().to_string();
+    let one = |id: &str| first(&words(id));
+    if let Some(line) = def.line_words() {
         let mut parts = Vec::new();
-        for part in def.line.split(" · ") {
+        for part in line.split(" · ") {
             let mut filled = part.to_string();
             let mut held = !part.contains('{');
-            for id in def.field.keys() {
-                let mark = format!("{{{id}}}");
+            for (id, field) in &def.field {
+                let mark = super::template::mark(id);
                 if filled.contains(&mark) {
-                    let words = one(id);
+                    let words = if field.removed == 0 { one(id) } else { String::new() };
                     held |= !words.is_empty();
                     filled = filled.replace(&mark, &words);
                 }
@@ -562,9 +593,22 @@ pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, file
         }
         return parts.join(" · ");
     }
-    let mut shown: Vec<(&String, &FieldDef)> = def.field.iter().filter(|(_, f)| f.shown && f.removed == 0).collect();
-    shown.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-    shown.into_iter().map(|(id, _)| one(id)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ")
+    let used: Vec<(&String, &FieldDef)> = def.fields().into_iter().filter(|(_, f)| f.removed == 0).collect();
+    if def.line_chosen() {
+        return used.iter().filter(|(_, f)| f.shown).map(|(id, _)| one(id)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+    }
+    let (mut short, mut long) = (Vec::new(), None);
+    for (id, f) in used.iter().filter(|(_, f)| !matches!(f.kind, FieldType::Unknown(_))) {
+        let words = words(id);
+        let Some(line) = words.lines().map(first).find(|l| !l.is_empty()) else { continue };
+        // Words of several lines, left by a change of type, are a long text too.
+        if f.kind == FieldType::Text || words.lines().count() > 1 {
+            long = long.or(Some(line));
+        } else if short.len() < LINE_FIELDS {
+            short.push(line);
+        }
+    }
+    if short.is_empty() { long.unwrap_or_default() } else { short.join(" · ") }
 }
 
 /// A tie as the page names it: the thing as it is now, else what the tie kept of it.
@@ -663,11 +707,22 @@ fn databases(base: &Base, id: &str, files: &BTreeMap<String, String>, history: &
             if let Some(d) = day {
                 history.push(Moment { when: base.start_of(d), date: words.clone(), kind: "row".into(), title: name.clone(), detail: line.clone(), uri: row.uri(id), key: format!("{kind}/{}", row.id), coming: d > base.today });
             }
-            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line });
+            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line, health: row.health || file::row_health_by(base.settings, row).is_some() });
         }
         out.push(Database { id: kind, name, adds: def.is_some_and(|d| d.archived == 0), rows: lines });
     }
     Ok(out)
+}
+
+/// What a record says of its health by its kind: marked, or one this device's template does not
+/// have; "" for none, and for what a field it fills says (`FieldView::health_by`).
+fn kind_words(base: &Base, row: &file::Row) -> String {
+    let def = base.settings.kind.get(&row.kind);
+    match file::row_health_by(base.settings, row) {
+        Some(file::RowHealth::Kind) => base.say("clients-health-by-kind", "kind", def.map(|d| d.name.clone()).unwrap_or_default()),
+        Some(file::RowHealth::Unknown) if def.is_none() => base.tr.text("clients-health-unknown", None),
+        _ => String::new(),
+    }
 }
 
 /// The folders, the file's root first: the loose notes and attachments, then each folder's.
@@ -679,6 +734,7 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         id: f.id,
         name: f.name,
         parent: f.parent,
+        health_by: String::new(),
         says: match f.state {
             FolderState::NoLongerInTemplate => base.tr.text("clients-folder-no-longer", None),
             FolderState::NotInTemplateYet => base.tr.text("clients-folder-not-yet", None),
@@ -686,16 +742,27 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         },
         ..FolderFile::default()
     }));
+    for f in &mut out {
+        let by = file::folder_health_by(base.settings, &client.own_folders, &f.id);
+        f.health_unknown = by == Some(file::FolderHealth::Unknown);
+        f.health_by = match by {
+            Some(file::FolderHealth::Marked) => base.tr.text("clients-health-by-folder", None),
+            Some(file::FolderHealth::Unknown) => base.tr.text("clients-health-unknown", None),
+            None => String::new(),
+        };
+    }
     for n in notes {
         let day = made(&n.made);
         let title = if n.title.trim().is_empty() { base.tr.text("clients-note-untitled", None) } else { n.title };
         let at = out.iter().position(|f| f.id == n.folder).unwrap_or(0);
-        out[at].notes.push(NoteLine { id: n.id, title, day, health: n.health });
+        let health = n.health || !out[at].health_by.is_empty();
+        out[at].notes.push(NoteLine { id: n.id, title, day, health });
     }
     for a in attachments {
         let line = [made(&a.made), crate::view::size(base.tr, usize::try_from(a.size).unwrap_or(0))].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
         let at = out.iter().position(|f| f.id == a.folder).unwrap_or(0);
-        out[at].files.push(FileLine { id: a.id, name: a.name, line, health: a.health });
+        let by = out[at].health_by.clone();
+        out[at].files.push(FileLine { id: a.id, name: a.name, line, health: a.health || !by.is_empty(), marked: a.health, health_by: by, read: a.generation.to_string() });
     }
     out
 }
@@ -747,9 +814,17 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
     }
     let notes = part(file::notes(base.door, id), &mut damaged)?;
     let attachments = part(file::attachments(base.door, id), &mut damaged)?;
+    let by_folder = |folder: &str| file::folder_health(base.settings, &client.own_folders, folder);
+    let mut health = notes.items.iter().any(|n| n.health || by_folder(&n.folder)) || attachments.items.iter().any(|a| a.health || by_folder(&a.folder));
     damaged += notes.damaged + attachments.damaged;
     let names: BTreeMap<String, String> = attachments.items.iter().map(|a| (a.id.clone(), a.name.clone())).collect();
     out.databases = databases(base, id, &names, &mut out.history, &mut damaged)?;
+    health |= out.databases.iter().flat_map(|d| &d.rows).any(|r| r.health);
+    out.asks = match base.settings.protect.health_profession.as_str() {
+        "" if health => "profession".into(),
+        "no" if health && client.agreed.is_none() => "agreed".into(),
+        _ => String::new(),
+    };
     for n in &notes.items {
         if let (Some(d), _) = day_and_time(&n.made, base.zone) {
             out.history.push(Moment { when: base.start_of(d), date: base.day_words(d), kind: "client-note".into(), title: if n.title.trim().is_empty() { base.tr.text("clients-note-untitled", None) } else { n.title.clone() }, detail: String::new(), uri: String::new(), key: n.id.clone(), coming: false });
@@ -801,27 +876,30 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                 file::Value::Choices(ids) => ids.iter().collect(),
                 _ => Vec::new(),
             };
-            let mut choices: Vec<(&String, &super::template::ChoiceDef)> = f.choice.iter().filter(|(c, d)| d.archived == 0 || chosen.contains(c)).collect();
-            choices.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
             FieldView {
                 id: id.clone(),
                 name: f.name.clone(),
                 kind: f.kind.id().to_string(),
-                unit: f.unit.clone(),
-                value: held(&value),
+                unit: if f.kind == FieldType::Number || f.kind == FieldType::Amount && f.in_euros() { f.unit.clone() } else { String::new() },
+                value: match &value {
+                    // Of several choices with one that is none: the others, still ticked.
+                    file::Value::AsWrittenBefore(_) if f.kind == FieldType::Choices => serde_json::json!(row.fields[id].as_array().into_iter().flatten().filter_map(toml::Value::as_str).filter(|c| f.choice.contains_key(*c)).collect::<Vec<_>>()),
+                    value => held(value),
+                },
                 words: value_words(base, &value, Some(f), files),
                 says: match &value {
                     file::Value::AsWrittenBefore(_) => base.tr.text("clients-value-as-written", None),
                     file::Value::Unknown(_) => base.tr.text("clients-fields-newer", None),
                     _ => String::new(),
                 },
-                choices: choices.into_iter().map(|(id, c)| ChoiceView { id: id.clone(), name: c.name.clone() }).collect(),
+                choices: f.choices().into_iter().filter(|(c, d)| d.archived == 0 || chosen.contains(c)).map(|(id, c)| ChoiceView { id: id.clone(), name: c.name.clone() }).collect(),
+                health_by: if f.health { base.say("clients-health-by-field", "field", f.name.clone()) } else { String::new() },
             }
         })
         .collect();
     for id in row.fields.keys().filter(|id| def.is_none_or(|d| !d.field.contains_key(*id))) {
         let value = row.value(def, id);
-        out.push(FieldView { id: id.clone(), name: id.clone(), words: value_words(base, &value, None, files), value: held(&value), says: base.tr.text("clients-fields-newer", None), ..FieldView::default() });
+        out.push(FieldView { id: id.clone(), name: id.clone(), words: value_words(base, &value, None, files), value: held(&value), says: base.tr.text("clients-fields-newer", None), health_by: base.tr.text("clients-health-unknown", None), ..FieldView::default() });
     }
     out
 }
@@ -846,6 +924,8 @@ pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, E
         time,
         day_words: day.map(|d| base.day_words(d)).unwrap_or_default(),
         health: row.health,
+        health_by: kind_words(base, &row),
+        read: row.generation.to_string(),
         read_only: row.read_only(base.settings),
         fields: field_views(base, &row, def, &files),
         ties: base.index.of_row(&uri).filter(|t| super::address::Address::parse(&t.other).is_none() && seen.insert(t.other.clone())).map(|t| named(base, t)).collect(),
@@ -868,7 +948,7 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
         day: day.to_string(),
         time: at.map(|at| at.strftime("%H:%M").to_string()).unwrap_or_default(),
         day_words: base.day_words(day),
-        health: def.health,
+        health_by: kind_words(base, &row),
         fields: field_views(base, &row, Some(def), &BTreeMap::new()),
         ..RowView::default()
     })
@@ -1020,6 +1100,78 @@ mod tests {
         Related { uri: uri.into(), kind: links::kind_of(uri), title: "Facial".into(), detail: String::new(), when: None, key: "k".into(), how: String::new(), found: uri.starts_with("sioul:event/"), program: false, rid: String::new() }
     }
 
+    /// What is health says so on the page and in its form, by its own mark or by what it is in;
+    /// then the page asks the one question left, and nothing once it is answered.
+    #[test]
+    fn what_is_health_says_so_and_why() {
+        let door = Memory::new();
+        let tr = Translator::new("en");
+        let plain = templates();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let fields = BTreeMap::from([("services".to_string(), toml::Value::from("Facial")), ("skin".to_string(), toml::Value::from("calm"))]);
+        let row = file::add_row(&door, &marie.id, "treatment", "2026-11-03", fields, &plain).unwrap();
+        file::write_note(&door, &marie.id, &file::Note { title: "Signed".into(), folder: "consents".into(), text: "x".into(), ..Default::default() }, &plain).unwrap();
+        let pdf = file::attach(&door, &marie.id, "Plan.pdf", "", "", "application/pdf", b"%PDF", &plain).unwrap();
+        let read = |settings: &Settings, clients: &[Client]| {
+            let index = Index::build(&door, clients, &Sources::default());
+            let base = Base { door: &door, settings, clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &TimeZone::UTC, tr: &tr, describe: &describe };
+            let whole = whole(&base, &marie.id, &crate::clients::Clients::default(), &[]).unwrap();
+            let form = super::row(&base, &marie.id, "treatment", &row.id).unwrap();
+            let blank = blank_row(&base, &marie.id, "treatment", 0).unwrap();
+            let at = |id: &str| whole.folders.iter().find(|f| f.id == id).unwrap().clone();
+            let said = (whole.databases[0].rows[0].health, at("consents").notes[0].health, at("").files[0].health);
+            (said, whole.asks.clone(), form, blank, at("").files[0].clone(), at("consents"))
+        };
+        let read_row = |settings: &Settings, clients: &[Client]| {
+            let index = Index::build(&door, clients, &Sources::default());
+            super::row(&Base { door: &door, settings, clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &TimeZone::UTC, tr: &tr, describe: &describe }, &marie.id, "treatment", &row.id).unwrap()
+        };
+        let clients = || record::list(&door).unwrap().items;
+        let (said, asks, form, blank, ..) = read(&plain, &clients());
+        assert_eq!((said, asks.as_str(), form.health, form.health_by.as_str(), blank.health), ((false, false, false), "", false, "", false));
+        assert!(form.fields.iter().all(|f| f.health_by.is_empty()) && !form.read.is_empty() && blank.read.is_empty());
+
+        let mut marked = plain.clone();
+        marked.folder.get_mut("consents").unwrap().health = true;
+        marked.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().health = true;
+        let (said, asks, form, _, _, folder) = read(&marked, &clients());
+        assert_eq!((said, asks.as_str(), folder.health_by.as_str(), folder.health_unknown), ((true, true, false), "profession", "Health, by its folder", false));
+        assert_eq!(form.fields.iter().map(|f| f.health_by.as_str()).collect::<Vec<_>>(), ["", "", "Health, by “Skin”"]);
+        marked.kind.get_mut("treatment").unwrap().health = true;
+        let (_, _, form, blank, ..) = read(&marked, &clients());
+        assert_eq!((form.health_by.as_str(), blank.health_by.as_str(), form.health), ("Health, as every “Treatment”", "Health, as every “Treatment”", false));
+
+        // A template this device does not have whole: said, on the page and in the form.
+        let mut short = plain.clone();
+        short.folder.remove("consents");
+        short.kind.get_mut("treatment").unwrap().field.remove("skin");
+        let unknown = "Health, while this device does not have your whole template";
+        let (said, asks, form, _, _, folder) = read(&short, &clients());
+        assert_eq!((said, asks.as_str(), folder.health_by.as_str(), form.health_by.as_str()), ((true, true, false), "profession", unknown, ""));
+        assert!(folder.health_unknown);
+        assert_eq!(form.fields.last().map(|f| (f.id.as_str(), f.health_by.as_str())), Some(("skin", unknown)));
+        short.kind.remove("treatment");
+        assert_eq!(read_row(&short, &clients()).health_by, unknown);
+
+        // A version gone back while the template is whole says nothing.
+        let back = Settings { kinds_version: 0, ..plain.clone() };
+        let (said, asks, form, ..) = read(&back, &clients());
+        assert_eq!((said, asks.as_str(), form.health_by.as_str()), ((false, false, false), "", ""));
+
+        // Its own mark; then the question's answer, and the day they agreed.
+        let generation = file::attachments(&door, &marie.id).unwrap().items[0].generation;
+        file::set_health(&door, &Address::File { client: marie.id.clone(), file: pdf.id.clone() }, true, generation, &plain).unwrap();
+        let (said, asks, _, _, line, _) = read(&plain, &clients());
+        assert_eq!((said, asks.as_str(), line.marked, line.health_by.as_str()), ((false, false, true), "profession", true, ""));
+        let mut answered = plain.clone();
+        answered.protect.health_profession = "yes".into();
+        assert_eq!(read(&answered, &clients()).1, "");
+        answered.protect.health_profession = "no".into();
+        assert_eq!(read(&answered, &clients()).1, "agreed");
+        record::change(&door, &marie.id, &record::Change { agreed: Some(Some("2026-11-20".parse().unwrap())), ..Default::default() }).unwrap();
+        assert_eq!(read(&answered, &clients()).1, "");
+    }
+
     /// A client's page: their session offered today, their databases and folders, what is tied
     /// and their history; a damaged part counted, the rest shown.
     #[test]
@@ -1104,6 +1256,330 @@ mod tests {
         let blank = blank_row(&base, &marie.id, "treatment", at("2026-11-24", 14)).unwrap();
         assert_eq!((blank.id.as_str(), blank.day.as_str(), blank.time.as_str()), ("", "2026-11-24", "14:00"));
         assert!(blank.fields.iter().all(|f| f.value.is_null()), "nothing filled by itself");
+    }
+
+    /// A base on a client alone, for what one record says.
+    fn with_settings<T>(door: &Memory, settings: &Settings, f: impl FnOnce(&Base) -> T) -> T {
+        let clients = record::list(door).unwrap().items;
+        let index = Index::build(door, &clients, &Sources::default());
+        let (zone, tr) = (TimeZone::UTC, Translator::new("en"));
+        f(&Base { door, settings, clients: &clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe })
+    }
+
+    /// The line of a kind whose person chose no field for it: its first fields that hold
+    /// something, three at most, in their order; a long text only alone; never a field removed.
+    #[test]
+    fn a_record_of_a_kind_made_by_hand_says_what_it_holds() {
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |more: &str| {
+            let text = format!(
+                r#"
+                [kind.visit]
+                name = "Visit"
+                {more}
+                [kind.visit.field]
+                said = {{ name = "Said", type = "text", place = 1 }}
+                what = {{ name = "What", type = "line", place = 2 }}
+                old = {{ name = "Old", type = "line", place = 3, removed = 4 }}
+                mood = {{ name = "Mood", type = "choice", place = 4, choice = {{ calm = {{ name = "Calm" }} }} }}
+                day = {{ name = "Day", type = "day", place = 6 }}
+                time = {{ name = "Time", type = "number", unit = "min", place = 5 }}
+                later = {{ name = "Later", type = "hologram", place = 0 }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let line = |settings: &Settings, fields: &str| {
+            let fields: toml::Table = toml::from_str(fields).unwrap();
+            let row = file::Row { kind: "visit".into(), fields: fields.into_iter().collect(), ..file::Row::default() };
+            let said = with_settings(&door, settings, |base| row_line(base, &row, settings.kind.get("visit"), &BTreeMap::new()));
+            said.replace(['\u{2068}', '\u{2069}'], "").replace(['\u{a0}', '\u{202f}'], " ")
+        };
+        let plain = of("");
+        let every = "said = \"\\nA long talk.\\nAnd more.\"\nwhat = \"Hedge\"\nold = \"gone\"\nmood = \"calm\"\ntime = 45\nday = \"2026-11-03\"\nlater = \"x\"";
+        assert_eq!(line(&plain, every), "Hedge · Calm · 45 min", "three, in their order");
+        assert_eq!(line(&plain, "said = \"\\nA long talk.\\nAnd more.\"\nold = \"gone\""), "A long talk.", "a long text alone: its first words");
+        assert_eq!(line(&plain, "said = \"Talk\"\ntime = 45"), "45 min");
+        assert_eq!(line(&plain, "old = \"gone\""), "", "a field removed never");
+        // A number in several lines, written before its type changed, is a long text.
+        assert_eq!(line(&plain, "what = \"Hedge\"\ntime = \"about\\nan hour\""), "Hedge");
+        // Chosen by the person: these alone, even where they hold nothing.
+        let mut chosen = plain.clone();
+        chosen.kind.get_mut("visit").unwrap().field.get_mut("mood").unwrap().shown = true;
+        assert_eq!((line(&chosen, every), line(&chosen, "what = \"Hedge\"")), ("Calm".into(), String::new()));
+        // One chosen, then removed, chooses nothing any more.
+        chosen.kind.get_mut("visit").unwrap().field.get_mut("mood").unwrap().removed = 5;
+        assert_eq!(line(&chosen, every), "Hedge · 45 min · Tuesday 3 November");
+        // The kind's own words, a field removed left out of them; none of their fields left, as no words.
+        assert_eq!(line(&of("line = \"{what} · {old} · {time}\""), every), "Hedge · 45 min");
+        assert_eq!(line(&of("line = \"{old} · {unheard}\""), every), "Hedge · Calm · 45 min");
+        // The client's page and its history say it too.
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", [("what".to_string(), toml::Value::from("Hedge"))].into(), &plain).unwrap();
+        let whole = with_settings(&door, &plain, |base| whole(base, &marie.id, &crate::clients::Clients::default(), &[]).unwrap());
+        assert_eq!((whole.databases[0].rows[0].id.as_str(), whole.databases[0].rows[0].line.as_str()), (row.id.as_str(), "Hedge"));
+        assert_eq!(whole.history[0].detail, "Hedge");
+    }
+
+    /// A record that holds a choice put away, or a value its field no longer takes, shows it
+    /// in its form, and is saved without losing it while that field is not touched.
+    #[test]
+    fn what_a_record_held_before_stays_through_its_form() {
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |skin: &str| {
+            let text = format!(
+                r#"
+                kinds_version = 9
+                [kind.visit]
+                name = "Visit"
+                [kind.visit.field]
+                what = {{ name = "What", type = "line", place = 1 }}
+                [kind.visit.field.skin]
+                name = "Skin"
+                place = 2
+                {skin}
+                [kind.visit.field.skin.choice]
+                oily = {{ name = "Oily", place = 1 }}
+                dry = {{ name = "Very dry", place = 2, archived = 3 }}
+                calm = {{ name = "Calm", place = 3, archived = 3 }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let choice = of("type = \"choice\"");
+        let fields = |skin: toml::Value| BTreeMap::from([("what".to_string(), toml::Value::from("Hedge")), ("skin".to_string(), skin)]);
+        let dry = file::add_row(&door, &marie.id, "visit", "2026-11-03", fields("dry".into()), &choice).unwrap();
+        let form = |settings: &Settings, id: &str| with_settings(&door, settings, |base| super::row(base, &marie.id, "visit", id).unwrap());
+        let seen = form(&choice, &dry.id);
+        let names: Vec<&str> = seen.fields[1].choices.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!((names, &seen.fields[1].value, seen.fields[1].words.as_str()), (vec!["Oily", "Very dry"], &serde_json::json!(["dry"]), "Very dry"), "the one it holds, no other put away");
+        // That very field saved again as it is.
+        let skin = &choice.kind["visit"].field["skin"];
+        assert_eq!(typed(skin, &seen.fields[1].value, "en"), Ok(Some("dry".into())));
+        // Another field saved: this one stays to the letter, whatever its type is now.
+        for kind in ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"] {
+            let settings = of(&format!("type = \"{kind}\"\nretyped = 8"));
+            for value in [toml::Value::from("dry"), toml::Value::from("forty winks"), toml::Value::from(vec!["dry", "oily"]), toml::Value::from(45), toml::Value::from(true)] {
+                let row = file::add_row(&door, &marie.id, "visit", "2026-11-04", fields(value.clone()), &choice).unwrap();
+                let seen = form(&settings, &row.id);
+                assert!(!seen.read_only && !seen.fields[1].words.is_empty(), "{kind}: {value} shows and its record can be changed");
+                let change = file::RowChange { fields: vec![("what".into(), Some("Path".into()))], ..file::RowChange::default() };
+                let after = file::change_row(&door, &marie.id, "visit", &row.id, &change, &settings).unwrap();
+                assert_eq!((after.fields["what"].as_str(), &after.fields["skin"]), (Some("Path"), &value), "{kind}");
+                assert!(!form(&settings, &row.id).read_only, "{kind}: once saved too");
+            }
+        }
+        // One choice reads as several, and a list of one as a choice; two keep their names.
+        let row = |schema: u32, value: toml::Value| file::Row { kind: "visit".into(), schema, fields: fields(value), ..file::Row::default() };
+        let read = |kind: &str, value: toml::Value| row(1, value).value(of(&format!("type = \"{kind}\"\nretyped = 8")).kind.get("visit"), "skin");
+        assert_eq!(read("choices", "dry".into()), file::Value::Choices(vec!["dry".into()]));
+        assert_eq!(read("choice", vec!["dry"].into()), file::Value::Choices(vec!["dry".into()]));
+        assert_eq!(read("choice", vec!["dry", "oily"].into()), file::Value::AsWrittenBefore("Very dry, Oily".into()));
+        // A choice another device added is a newer template's whatever its field was before, in a list
+        // or alone; its record is read only, so that no tick drops it.
+        for kind in ["type = \"choices\"", "type = \"choices\"\nretyped = 8", "type = \"choice\"\nretyped = 8"] {
+            for value in [toml::Value::from("itchy"), toml::Value::from(vec!["dry", "itchy"])] {
+                for schema in [1, 8, 12] {
+                    assert!(row(schema, value.clone()).read_only(&of(kind)), "{kind}: {value} written at {schema}");
+                }
+            }
+        }
+        // Of several choices beside words that are none, those the list has stay ticked.
+        let odd = file::add_row(&door, &marie.id, "visit", "2026-11-05", fields(vec!["dry", "Not one"].into()), &choice).unwrap();
+        assert_eq!(form(&of("type = \"choices\""), &odd.id).fields[1].value, serde_json::json!(["dry"]));
+    }
+
+    /// The types a field can become, written by hand: those where no value already written would
+    /// say something else. `keeps`: every one of its values still reads.
+    const BECOMES: [(FieldType, FieldType, bool); 15] = [
+        (FieldType::Line, FieldType::Text, true),
+        (FieldType::Line, FieldType::Number, false),
+        (FieldType::Line, FieldType::Amount, false),
+        (FieldType::Line, FieldType::Day, false),
+        (FieldType::Number, FieldType::Line, true),
+        (FieldType::Number, FieldType::Text, true),
+        (FieldType::Number, FieldType::Amount, false),
+        (FieldType::Amount, FieldType::Line, true),
+        (FieldType::Amount, FieldType::Text, true),
+        (FieldType::Amount, FieldType::Number, true),
+        (FieldType::Day, FieldType::Line, true),
+        (FieldType::Day, FieldType::Text, true),
+        (FieldType::Choice, FieldType::Choices, true),
+        (FieldType::Choices, FieldType::Choice, false),
+        (FieldType::YesNo, FieldType::YesNo, true),
+    ];
+
+    /// A field becomes another type only where its values keep what they say, and the window is told
+    /// whether some may be left as written before.
+    #[test]
+    fn a_field_changes_type_only_where_its_values_keep_their_meaning() {
+        for (from, to) in FieldType::KNOWN.into_iter().flat_map(|from| FieldType::KNOWN.into_iter().map(move |to| (from.clone(), to))) {
+            let listed = BECOMES.iter().find(|(f, t, _)| *f == from && *t == to);
+            let def = FieldDef { kind: from.clone(), ..FieldDef::default() };
+            assert_eq!(def.becomes(&to), from == to || listed.is_some(), "{from:?} to {to:?}");
+            if let Some((_, _, keeps)) = listed {
+                assert_eq!(file::still_reads(&from, &to), *keeps, "{from:?} to {to:?}");
+            }
+        }
+        // A number of minutes is no amount; one of euros is.
+        for (unit, can) in [("min", false), ("$", false), ("€", true), (" EUR ", true)] {
+            for (from, to) in [(FieldType::Number, FieldType::Amount), (FieldType::Amount, FieldType::Number)] {
+                assert_eq!(FieldDef { kind: from, unit: unit.into(), ..FieldDef::default() }.becomes(&to), can, "{unit}");
+            }
+        }
+    }
+
+    /// Each value typed in a field reads, once the field is of each type it can become, as what was
+    /// typed, or as written before; never as another figure.
+    #[test]
+    fn a_value_reads_the_same_after_its_field_changed_type() {
+        use file::Value::{Amount, AsWrittenBefore, Day, Line, Number, Text};
+        let read = |from: FieldType, unit: &str, value: &str, to: FieldType| {
+            let def = |kind: FieldType| FieldDef { name: "F".into(), kind, unit: unit.into(), retyped: 4, ..FieldDef::default() };
+            assert!(def(from.clone()).becomes(&to));
+            let value = typed(&def(from), &serde_json::Value::String(value.into()), "en").unwrap().unwrap();
+            let kind = KindDef { field: [("f".to_string(), def(to))].into(), ..KindDef::default() };
+            file::Row { fields: [("f".to_string(), value)].into(), ..file::Row::default() }.value(Some(&kind), "f")
+        };
+        let number = |value: f64| Number { value, unit: String::new() };
+        let before = |words: &str| AsWrittenBefore(words.to_string());
+        use FieldType as T;
+        assert_eq!(read(T::Number, "min", "45", T::Line), Line("45 min".into()));
+        assert_eq!(read(T::Number, "", "36.6", T::Text), Text("36.6".into()));
+        assert_eq!(read(T::Number, "", "36.6", T::Amount), Amount(crate::money::Money(3660)));
+        assert_eq!(read(T::Number, "", "36.625", T::Amount), before("36.625"), "never rounded");
+        assert_eq!(read(T::Amount, "", "-1.50", T::Number), number(-1.5));
+        assert_eq!(read(T::Amount, "", "65", T::Line), Line("65.00".into()));
+        assert_eq!(read(T::Day, "", "2026-11-03", T::Line), Line("2026-11-03".into()));
+        for (words, said) in [("12.5", Some(12.5)), ("-5", Some(-5.0)), ("65,50", Some(65.5)), ("0", Some(0.0)), ("1,500", None), ("1.500", None), ("007", None), ("1e3", None), ("inf", None), ("45 min", None), ("12345678901234567", None)] {
+            assert_eq!(read(T::Line, "", words, T::Number), said.map_or_else(|| before(words), number), "{words}");
+            assert_eq!(read(T::Line, "", words, T::Amount), said.map_or_else(|| before(words), |n| Amount(crate::money::Money::from_units(n))), "{words}");
+        }
+        assert_eq!(read(T::Line, "", "0.125", T::Number), number(0.125));
+        assert_eq!(read(T::Line, "", "0.125", T::Amount), before("0.125"));
+        assert_eq!(read(T::Line, "", "2026-11-03", T::Day), Day("2026-11-03".parse().unwrap()));
+        for words in ["2026-11-03 put off", "2026-11-03 2 sessions, bring the file", "2026-11-03 15 min late", "2026-11-03 15", "2026-11-03 10:30 late", "2026-11-03 10:30-11:30", "2026-11-03, 10:30"] {
+            assert_eq!(read(T::Line, "", words, T::Day), before(words), "no word is hidden");
+        }
+        for words in ["2026-11-03 10:30", "2026-11-03T10:30:00+01:00", "2026-11-03T10:30:00Z"] {
+            assert_eq!(read(T::Line, "", words, T::Day), Day("2026-11-03".parse().unwrap()), "{words}");
+        }
+    }
+
+    /// A field whose type changed before words and lists were kept apart: a word typed is never
+    /// taken for a choice, a choice's id never for a figure, a duration never for an amount.
+    #[test]
+    fn a_field_retyped_before_the_rule_shows_no_other_figure() {
+        use file::Value::{Amount, AsWrittenBefore, Duration, Line, Number};
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |kind: &str, more: &str| {
+            let text = format!(
+                r#"
+                kinds_version = 9
+                [kind.visit]
+                name = "Visit"
+                [kind.visit.field]
+                what = {{ name = "What", type = "line", place = 1 }}
+                [kind.visit.field.fix]
+                name = "Correction"
+                type = "{kind}"
+                {more}
+                choice = {{ "5" = {{ name = "-5" }}, "7" = {{ name = "7" }}, calm = {{ name = "Calm" }} }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let read = |kind: &str, schema: u32, value: toml::Value| {
+            let settings = of(kind, "retyped = 8");
+            file::Row { kind: "visit".into(), schema, fields: [("fix".to_string(), value)].into(), ..file::Row::default() }.value(settings.kind.get("visit"), "fix")
+        };
+        // Typed as words since.
+        assert_eq!(read("line", 8, "5".into()), Line("5".into()));
+        assert_eq!(read("line", 9, "calm".into()), Line("calm".into()));
+        // Left from before: the choice, and what is written where it is named otherwise.
+        assert_eq!(read("line", 3, "5".into()), AsWrittenBefore("-5 (5)".into()));
+        assert_eq!(read("line", 3, "calm".into()), Line("Calm".into()));
+        assert_eq!(read("line", 3, "Hedge".into()), Line("Hedge".into()));
+        for kind in ["number", "amount", "day", "yes-no", "duration"] {
+            for schema in [3, 9] {
+                assert_eq!(read(kind, schema, "5".into()), AsWrittenBefore("-5 (5)".into()), "{kind}");
+            }
+        }
+        assert_eq!(read("number", 3, "7".into()), Number { value: 7.0, unit: String::new() });
+        // A duration's minutes.
+        assert_eq!((read("amount", 3, 90.into()), read("number", 3, 90.into()), read("line", 3, 90.into())), (AsWrittenBefore("90".into()), AsWrittenBefore("90".into()), AsWrittenBefore("90".into())));
+        assert_eq!(read("duration", 3, 90.into()), Duration(90));
+        // A number of minutes made an amount.
+        let minutes = of("amount", "retyped = 8\nunit = \"min\"");
+        let value = |v: toml::Value| file::Row { kind: "visit".into(), fields: [("fix".to_string(), v)].into(), ..file::Row::default() }.value(minutes.kind.get("visit"), "fix");
+        assert_eq!((value(90.0.into()), value("90.00".into())), (AsWrittenBefore("90 min".into()), Amount(crate::money::Money(9000))));
+
+        // Another field saved: the one left alone still says so; that one typed again says what is typed.
+        let was = Settings { kinds_version: 3, ..of("choice", "") };
+        let now = of("line", "retyped = 8");
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", [("fix".to_string(), toml::Value::from("5")), ("what".to_string(), "Hedge".into())].into(), &was).unwrap();
+        let save = |field: &str, value: &str| {
+            let change = file::RowChange { fields: vec![(field.into(), Some(value.into()))], ..file::RowChange::default() };
+            file::change_row(&door, &marie.id, "visit", &row.id, &change, &now).unwrap().value(now.kind.get("visit"), "fix")
+        };
+        assert_eq!(save("what", "Path"), AsWrittenBefore("-5 (5)".into()));
+        assert_eq!(save("fix", "5"), Line("5".into()));
+        assert_eq!(save("what", "Hedge"), Line("5".into()));
+        let lasted = file::add_row(&door, &marie.id, "visit", "2026-11-04", [("fix".to_string(), toml::Value::from(90))].into(), &Settings { kinds_version: 3, ..of("duration", "") }).unwrap();
+        let amounts = of("amount", "retyped = 8");
+        let change = file::RowChange { fields: vec![("what".into(), Some("Path".into()))], ..file::RowChange::default() };
+        assert_eq!(file::change_row(&door, &marie.id, "visit", &lasted.id, &change, &amounts).unwrap().value(amounts.kind.get("visit"), "fix"), AsWrittenBefore("90".into()));
+        file::remove_row(&door, &marie.id, "visit", &lasted.id).unwrap();
+        // The search and the export say the same.
+        let clients = record::list(&door).unwrap().items;
+        let found = |words: &str| crate::clients::search::search(&door, &clients, &[], &now, words).unwrap().items.iter().filter(|h| matches!(h.place, crate::clients::search::Place::Row(..))).count();
+        assert_eq!((found("-5"), found("5")), (0, 1));
+        let out = crate::clients::keep::export(&door, &marie.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
+        let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+        assert_eq!(rows["rows"][0]["fields"]["Correction"], "5");
+    }
+
+    /// Two fields of a record that were lists before words and lists were kept apart: what is typed
+    /// in one reads as typed while the other keeps its choice, in a new record too where the
+    /// template's version went back; and no longer once another device wrote something else there.
+    #[test]
+    fn what_is_typed_in_one_field_reads_so_whatever_the_other_holds() {
+        use file::Value::{AsWrittenBefore, Line};
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |version: u32, kind: &str| {
+            let field = |id: &str| format!("[kind.visit.field.{id}]\nname = \"{id}\"\n{kind}\nchoice = {{ \"5\" = {{ name = \"-5\" }}, \"7\" = {{ name = \"7\" }}, calm = {{ name = \"Calm\" }} }}\n");
+            Settings::of(&toml::from_str(&format!("kinds_version = {version}\n[kind.visit]\nname = \"Visit\"\n{}{}", field("one"), field("two"))).unwrap())
+        };
+        let fields = |one: &str, two: &str| BTreeMap::from([("one".to_string(), toml::Value::from(one)), ("two".to_string(), toml::Value::from(two))]);
+        let (was, now) = (of(3, "type = \"choice\""), of(9, "type = \"line\"\nretyped = 8"));
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", fields("5", "7"), &was).unwrap();
+        let read = |row: &file::Row, settings: &Settings| ["one", "two"].map(|f| row.value(settings.kind.get("visit"), f));
+        let save = |two: Option<&str>| file::change_row(&door, &marie.id, "visit", &row.id, &file::RowChange { fields: vec![("two".into(), two.map(Into::into))], ..Default::default() }, &now).unwrap();
+        for word in ["5", "calm", "Hedge"] {
+            assert_eq!(read(&save(Some(word)), &now), [AsWrittenBefore("-5 (5)".into()), Line(word.into())]);
+        }
+        assert!(save(Some("calm")).typed.contains_key("two") && save(None).typed.is_empty(), "emptied, nothing of it stays");
+        // The type changed once more: what was typed since the first change still reads so.
+        save(Some("5"));
+        let text = of(12, "type = \"text\"\nretyped = 12");
+        let kept = file::row(&door, &marie.id, "visit", &row.id).unwrap().unwrap();
+        assert_eq!(read(&kept, &text)[1], file::Value::Text("5".into()));
+        // A device that still has the list chose there: its choice is not what was typed.
+        let path = file::row_path(&marie.id, "visit", &row.id);
+        let text = file::part_text(&door, &path).unwrap().unwrap();
+        assert!(text.contains("two = \"5\"\n\n[typed]"), "{text}");
+        let other = file::parse_row(&path, "visit", &row.id, &text.replacen("two = \"5\"\n\n[typed]", "two = \"calm\"\n\n[typed]", 1), 0).unwrap();
+        assert_eq!(read(&other, &now)[1], Line("Calm".into()));
+        // What is noted does not read: the record still opens.
+        assert!(file::parse_row(&path, "visit", &row.id, &text.replace("[typed]\ntwo = \"5\"", "[typed]\ntwo = 5"), 0).unwrap().typed.is_empty());
+        // A new record while the template's version is behind.
+        let behind = of(5, "type = \"line\"\nretyped = 8");
+        let new = file::add_row(&door, &marie.id, "visit", "2026-11-04", fields("5", "calm"), &behind).unwrap();
+        assert_eq!(read(&new, &behind), [Line("5".into()), Line("calm".into())]);
+        assert_eq!(file::row(&door, &marie.id, "visit", &new.id).unwrap().unwrap(), file::Row { generation: new.generation, ..new });
     }
 
     /// What a form holds, as a row keeps it: an amount typed in French, a duration, an emptied
