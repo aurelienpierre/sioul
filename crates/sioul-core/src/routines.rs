@@ -639,7 +639,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
     let mut total = 0u32;
     let mut about = false;
     let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()).collect();
-    out.any = !routines.is_empty();
+    out.any = routines.iter().any(|t| t.status.is_open() || t.status == Status::Cancelled);
     routines.retain(|t| narrow.keeps(t, of, &words_of));
     routines.sort_by_key(|a| a.title.to_lowercase());
     for t in routines {
@@ -1020,6 +1020,9 @@ mod tests {
         let nothing = narrowed(r#"{"words":"balai"}"#);
         assert!(nothing.any && nothing.today.is_empty() && nothing.resting.is_empty());
         assert!(!view(&[], &[], &fr, today, 30, &zone, &Narrow::default(), &of).any);
+        // One closed for good shows nowhere: the offer stays open by itself.
+        let over = Task { uid: "o".into(), title: "Finie".into(), rhythm: Rhythm::WhenWanted, status: Status::Completed, ..Task::default() };
+        assert!(!view(&[over], &[], &fr, today, 30, &zone, &Narrow::default(), &of).any);
         let mut household = tasks.to_vec();
         household[0].area = "household".into();
         household[1].area = "admin".into();
