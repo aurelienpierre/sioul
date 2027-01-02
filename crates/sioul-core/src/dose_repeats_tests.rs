@@ -306,6 +306,41 @@ fn a_repeat_that_could_not_be_noted_is_not_tried_again() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A repeat noted ahead of the clock (set back since), and a disk that is full: what this process
+/// tried last stands over the file's later word, so that it repeats at each slot, never at each
+/// minute; a word written in the file since is heard again.
+#[test]
+fn a_repeat_noted_ahead_of_the_clock_on_a_full_disk_is_not_tried_again_each_minute() {
+    let dir = std::env::temp_dir().join(format!("sioul-repeats-ahead-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(FILE);
+    let now = DUE + 16 * MIN;
+    Repeats::note(&path, "corvan@1", now + 2 * 3600).unwrap();
+    let ask = |now: i64| decide(Some(DUE), 15, Repeats::load(&path).last("corvan@1"), DUE, None, false, true, now);
+    assert_eq!(ask(now), Decision::Repeat, "the clock set right: the note ahead holds nothing");
+    // The file reads and nothing can be written: a folder stands where its lock is.
+    let lock = dir.join(format!(".{FILE}.lock"));
+    let _ = std::fs::remove_file(&lock);
+    std::fs::create_dir(&lock).unwrap();
+    for key in ["corvan@1", "lumiel@1"] {
+        assert!(Repeats::note(&path, key, now).is_err(), "not written");
+    }
+    for later in [now, now + MIN, now + 5 * MIN] {
+        assert_eq!(ask(later), Decision::Wait(DUE + 30 * MIN), "{later}");
+    }
+    assert_eq!(ask(DUE + 30 * MIN), Decision::Repeat, "the next slot is its own");
+    // The phone's other process wrote a later one since: heard.
+    std::fs::write(&path, format!("[last]\n\"corvan@1\" = {}\n", DUE + 30 * MIN)).unwrap();
+    assert_eq!(Repeats::load(&path).last("corvan@1"), DUE + 30 * MIN);
+    // Room again: one write keeps both, this process's memory let go.
+    std::fs::remove_dir(&lock).unwrap();
+    Repeats::note(&path, "corvan@1", DUE + 45 * MIN).unwrap();
+    assert!(!UNWRITTEN.lock().unwrap().contains_key(&path));
+    assert_eq!((Repeats::load(&path).last("corvan@1"), Repeats::load(&path).last("lumiel@1")), (DUE + 45 * MIN, now));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A medicine taken every few hours, an earlier dose said taken late after the next one was
 /// reminded: that one is not repeated before the interval after that take.
 #[test]

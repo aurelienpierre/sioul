@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -30,6 +31,10 @@ public final class DoseReceiver extends BroadcastReceiver
 {
     private static final long DEADLINE_MS = 45_000;
     private static final long FOREGROUND_DEADLINE_MS = 8_000;
+    /** How long the sound of the reminder to check in Sioul, put up at the deadline, may wait: the broadcast goes within Android's minute. */
+    private static final long LATE_SOUND_MS = 8_000;
+    /** A dose Rust gives no answer about, while Android refuses its notices, is asked about again this much later. */
+    private static final long REFUSED_MS = 15 * 60 * 1000L;
 
     @Override
     public void onReceive(Context context, Intent intent)
@@ -40,11 +45,15 @@ public final class DoseReceiver extends BroadcastReceiver
         if (key.isEmpty() || !(alarm || DoseAlarms.TAKEN.equals(action)))
             return;
         final Context app = context.getApplicationContext();
-        final Asked asked = new Asked(goAsync());
+        // Pressed: its notice makes no sound any more.
+        if (!alarm)
+            DoseAlarms.settled(key);
+        final boolean foreground = (intent.getFlags() & Intent.FLAG_RECEIVER_FOREGROUND) != 0;
+        final long room = foreground ? FOREGROUND_DEADLINE_MS : DEADLINE_MS;
+        final Asked asked = new Asked(goAsync(), SystemClock.elapsedRealtime() + room, !foreground);
         final Handler main = new Handler(Looper.getMainLooper());
         final Runnable deadline = () -> asked.letGo(alarm ? app : null, key);
-        final boolean foreground = (intent.getFlags() & Intent.FLAG_RECEIVER_FOREGROUND) != 0;
-        main.postDelayed(deadline, foreground ? FOREGROUND_DEADLINE_MS : DEADLINE_MS);
+        main.postDelayed(deadline, room);
         new Thread(() -> {
             String answer = null;
             try {
@@ -66,20 +75,26 @@ public final class DoseReceiver extends BroadcastReceiver
     private static final class Asked
     {
         private final PendingResult broadcast;
+        /** When the broadcast is let go (SystemClock.elapsedRealtime), and whether Android's minute leaves room past it. */
+        private final long until;
+        private final boolean background;
         private boolean late;
         /** Whether this broadcast put up the reminder to check in Sioul (over nothing shown for its dose). */
         private boolean fellBack;
         private boolean finished;
 
-        Asked(PendingResult broadcast)
+        Asked(PendingResult broadcast, long until, boolean background)
         {
             this.broadcast = broadcast;
+            this.until = until;
+            this.background = background;
         }
 
         /**
          * The deadline: an alarm not answered yet says to check in Sioul, never over
          * a reminder its dose shows already (a second decision of a dose rung
-         * twice: the A4 check, #0); the broadcast goes.
+         * twice: the A4 check, #0); the broadcast goes, its sound made first
+         * when it waits for its turn (on a thread of its own: this is Android's main one).
          */
         synchronized void letGo(Context alarm, String key)
         {
@@ -87,8 +102,15 @@ public final class DoseReceiver extends BroadcastReceiver
                 return;
             late = true;
             if (alarm != null && !DoseAlarms.showing(alarm, key)) {
-                DoseAlarms.fallback(alarm, key);
+                DoseAlarms.Sound sound = DoseAlarms.fallback(alarm, key, background ? LATE_SOUND_MS : 0);
                 fellBack = true;
+                if (sound != null) {
+                    new Thread(() -> {
+                        sound.make();
+                        finish();
+                    }, "sioul-dose-sound").start();
+                    return;
+                }
             }
             finish();
         }
@@ -96,9 +118,12 @@ public final class DoseReceiver extends BroadcastReceiver
         synchronized void answer(Context context, Intent intent, String key, boolean alarm, String answer)
         {
             try {
-                if (alarm)
-                    decided(context, intent, key, answer, late && fellBack);
-                else
+                if (alarm) {
+                    // Past the deadline the broadcast is gone: nothing may wait.
+                    DoseAlarms.Sound sound = decided(context, intent, key, answer, late && fellBack, late ? 0 : until - SystemClock.elapsedRealtime());
+                    if (sound != null)
+                        sound.make();
+                } else
                     taken(context, intent, key, answer);
             } catch (RuntimeException e) {
                 Log.e(DoseAlarms.TAG, "Doses: the answer about one" + " could not be shown", Plain.of(e));
@@ -106,7 +131,7 @@ public final class DoseReceiver extends BroadcastReceiver
             finish();
         }
 
-        private void finish()
+        private synchronized void finish()
         {
             if (finished)
                 return;
@@ -122,22 +147,30 @@ public final class DoseReceiver extends BroadcastReceiver
      * not answered) replaces the one shown and sounds again.
      * `fellBack`: this broadcast put up the reminder to check in Sioul at its
      * deadline, over nothing; a late answer that nothing is to show takes
-     * that away, never a reminder shown before it.
+     * that away, never a reminder shown before it. Android refusing the doses'
+     * notices (`"refused"`): nothing shown nor noted, asked again later or
+     * as soon as they are allowed. `most`: how long its sound may wait; given
+     * back when it does, the reminder shown and noted already.
      */
-    private static void decided(Context context, Intent intent, String key, String answer, boolean fellBack)
+    private static DoseAlarms.Sound decided(Context context, Intent intent, String key, String answer, boolean fellBack, long most)
     {
+        DoseAlarms.Sound sound = null;
         String name = text(intent.getStringExtra(DoseAlarms.NAME));
         JSONObject said = parse(answer);
         if (said == null) {
+            if (DoseAlarms.refusedWhileWaiting(context, key)) {
+                DoseAlarms.again(context, key, System.currentTimeMillis() + REFUSED_MS, name, true);
+                return null;
+            }
             if (!DoseAlarms.showing(context, key))
-                DoseAlarms.fallback(context, key);
+                sound = DoseAlarms.fallback(context, key, most);
             DoseAlarms.ended(context, key);
-            return;
+            return sound;
         }
         if (said.optBoolean("show")) {
             String title = said.optString("title");
-            DoseAlarms.remind(context, key, title.isEmpty() ? "Sioul" : title, said.optString("body"), name, said.optString("taken"),
-                              DoseAlarms.soundsAgain(said.optBoolean("repeat"), fellBack), said.optLong("ends"));
+            sound = DoseAlarms.remind(context, key, title.isEmpty() ? "Sioul" : title, said.optString("body"), name, said.optString("taken"),
+                                      DoseAlarms.soundsAgain(said.optBoolean("repeat"), fellBack), said.optLong("ends"), most);
             DoseAlarms.reminded(context, key);
         } else if (fellBack) {
             // The reminder to check in Sioul, said for nothing.
@@ -145,7 +178,8 @@ public final class DoseReceiver extends BroadcastReceiver
         }
         long again = said.optLong("again_at");
         if (again > 0)
-            DoseAlarms.again(context, key, again, name);
+            DoseAlarms.again(context, key, again, name, said.optBoolean("refused"));
+        return sound;
     }
 
     /**

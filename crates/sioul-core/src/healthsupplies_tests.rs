@@ -40,6 +40,7 @@ pub(crate) fn medicine(id: &str, dose: &str, times: &[&str]) -> Medicine {
         generic: String::new(),
         strength: String::new(),
         since: None,
+        other: Default::default(),
     }
 }
 

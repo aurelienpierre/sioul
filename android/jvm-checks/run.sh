@@ -118,7 +118,9 @@
 #   at waking kept, a past one never armed left alone, a first hand arming again;
 #   and the repeats: a dose reminded and still listed keeps its alarm at its
 #   next repeat, one no longer listed is cancelled, a repeat of a dose long
-#   past is armed, and a repeat's reminder sounds again over the one shown.
+#   past is armed, and a repeat's reminder sounds again over the one shown;
+#   the notices that sound come one after the other, the first at once; a dose
+#   Android refused rings once its notices are allowed.
 # - CcidCheck: Ccid.java (the key plugged in) against a stand-in reader: the
 #   messages' bytes and sequence numbers, packets and the zero-length one,
 #   answers across transfers, a key waiting for a touch (time extensions),

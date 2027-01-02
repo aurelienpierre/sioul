@@ -1697,7 +1697,7 @@ mod tests {
         /// The person answers here, as the window or a receiver records it: the
         /// answer in the records, the mark beside it for an older Sioul.
         fn answer(&self, key: &str, state: &str, at: i64) {
-            DoseRecords::update(&self.records(), at, |r| r.answer(key, &self.id, Answer { state: state.into(), at, noted: at, name: self.kind.into(), kind: self.kind.into() })).unwrap();
+            DoseRecords::update(&self.records(), at, |r| r.answer(key, &self.id, Answer { state: state.into(), at, noted: at, name: self.kind.into(), kind: self.kind.into(), other: Default::default() })).unwrap();
             HealthState::update(&self.marks(), at, |s| {
                 if state == TAKEN {
                     s.taken.insert(key.to_string(), at);
@@ -1903,7 +1903,7 @@ mod tests {
             }
         }
         // You choose on the desktop, seeing both: "taken". Settled everywhere, the phone's answer kept.
-        DoseRecords::update(&desk.records(), DUE + 800, |r| r.choose(DOSE, &desk.id, Answer { state: TAKEN.into(), at: DUE + 120, noted: DUE + 800, name: "desk".into(), kind: COMPUTER.into() })).unwrap();
+        DoseRecords::update(&desk.records(), DUE + 800, |r| r.choose(DOSE, &desk.id, Answer { state: TAKEN.into(), at: DUE + 120, noted: DUE + 800, name: "desk".into(), kind: COMPUTER.into(), other: Default::default() })).unwrap();
         // The marks beside, for an older Sioul, as the window settles them.
         HealthState::update(&desk.marks(), DUE + 800, |s| {
             s.not_taken.remove(DOSE);
@@ -1927,7 +1927,7 @@ mod tests {
         phone.exchange(&folder, DUE + 720);
         assert!(matches!(phone.answered(DOSE), Answered::Differ(_)));
         // You choose "not taken" on the desktop: the phone's "taken" goes, on purpose, on both devices.
-        DoseRecords::update(&desk.records(), DUE + 800, |r| r.choose(DOSE, &desk.id, Answer { state: SKIPPED.into(), at: DUE + 800, noted: DUE + 800, name: "desk".into(), kind: COMPUTER.into() })).unwrap();
+        DoseRecords::update(&desk.records(), DUE + 800, |r| r.choose(DOSE, &desk.id, Answer { state: SKIPPED.into(), at: DUE + 800, noted: DUE + 800, name: "desk".into(), kind: COMPUTER.into(), other: Default::default() })).unwrap();
         HealthState::update(&desk.marks(), DUE + 800, |s| {
             s.taken.remove(DOSE);
             s.not_taken.insert(DOSE.into(), DUE + 800);

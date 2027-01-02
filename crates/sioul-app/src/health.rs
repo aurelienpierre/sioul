@@ -2050,6 +2050,7 @@ fn medicine_said(id: &str, edit: MedicineEdit, now: &Zoned, words: &Translator) 
         prescription: Some(edit.prescription).filter(|p| !p.is_empty()),
         until: day_typed(&edit.until, "health-field-until", words)?,
         paused: edit.paused,
+        other: Default::default(),
     };
     match edit.every.as_str() {
         "days" => medicine.schedule = Schedule::Days { days: edit.days.max(1), time: edit.time.trim().to_string(), from: day_typed(&edit.from, "health-field-from", words)?.unwrap_or(now.date()) },
@@ -2134,7 +2135,8 @@ fn apply_medicine(health: &mut Health, id: &str, mut edit: MedicineEdit, state: 
                 let was = medicine_said(&id, *loaded, now, words).or_else(|_| medicine_said(&id, without_times, now, words))?;
                 set_changed(slot, &was, medicine, typed, state, now, words)?;
             }
-            None => *slot = medicine,
+            // What a later version wrote in it, kept as it was, as a prescription's.
+            None => *slot = Medicine { other: slot.other.clone(), ..medicine },
         },
         None if new => health.medicines.push(medicine),
         None => return Err(words.text("health-medicine-gone", None)),
@@ -2510,6 +2512,7 @@ fn apply_prescription(health: &mut Health, id: &str, mut edit: PrescriptionEdit,
             generic: String::new(),
             strength: String::new(),
             since: None,
+            other: Default::default(),
         });
         // Each field the form changed; all of them for a row with nothing to compare with.
         let changed = |now: &str, before: fn(&PrescribedEdit) -> &str| was.is_none_or(|was| before(was).trim() != now.trim());
@@ -3458,10 +3461,18 @@ const SHOWN_EVERY: i64 = 15 * 60;
 /// only when shown, so that another device still reminds what was not.
 /// One reminded already is reminded again as its repeats decide
 /// (`alarm_again_reminded`).
-/// JSON {show, title, body, again_at (Unix ms, 0: never), taken, repeat for a repeat, and ends (Unix ms: when its notice goes unanswered, `dose_repeats::notice_ends`)}.
+/// Android refusing the doses' notices (all of Sioul's, or their channel): nothing is shown nor
+/// recorded as shown (`refused`); asked again a quarter of an hour on, without an exchange, and
+/// at once when they are allowed (`DoseAlarms.allowed`), the dose then reminded as its first time.
+/// JSON {refused when Android refuses it, show, title, body, again_at (Unix ms, 0: never), taken, repeat for a repeat, and ends (Unix ms: when its notice goes unanswered, `dose_repeats::notice_ends`)}.
 pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     let answer = |show: bool, title: &str, body: &str, again: i64| serde_json::json!({ "show": show, "title": title, "body": body, "again_at": again * 1000, "taken": tr().text("health-taken", None) }).to_string();
-    let _ = crate::share::exchange_here(hours, true);
+    // Refused still, and said so to your other devices: a look, which costs no exchange and shows
+    // nothing, even allowed since (the others' news not read: Java then asks again at once).
+    let look = !crate::alarms::notifications_allowed() && refused_here(key);
+    if !look {
+        let _ = crate::share::exchange_here(hours, true);
+    }
     // The medicines' stock follows the doses as that exchange left them (`settle_stock`).
     settle_stock();
     // None of the others' news read since this alarm began (its pull and the
@@ -3503,6 +3514,9 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
             }
             let at = Timestamp::from_second(due).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
             let lately = marked_lately_said(key, &state, &now).map(|said| format!(" {said}")).unwrap_or_default();
+            if look || !crate::alarms::notifications_allowed() {
+                return refused(hours, key, stamp, _held);
+            }
             remind_shown(hours, key, stamp, _held);
             return answer(true, "", &format!("{at}. {}{lately}", tr().text("dose-last-known", None)), stamp + SHOWN_EVERY);
         }
@@ -3527,7 +3541,7 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     // again a while, so that a mark made elsewhere takes the reminder away.
     // One a hand took away as gone, its dose back: reminded again.
     if reminded_already(&state, key) {
-        return alarm_again_reminded(hours, &health, &state, &dose, last_known, missed.as_ref(), &now, _held);
+        return alarm_again_reminded(hours, &health, &state, &dose, last_known, missed.as_ref(), &now, look, _held);
     }
     // Too early (moved later): at its time.
     if due > stamp + 60 {
@@ -3561,7 +3575,7 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     // This device among the phones that decide "the phone" only when carried (a tablet named as a computer).
     let carried = crate::devicekind::kind() == sioul_core::device_kind::DeviceKind::Phone;
     let first = match sioul_core::dose_reminders::others(key, since, stamp, &me, carried, told_now.as_ref(), &knowledge.peers, pulled) {
-        Others::Reminded => return alarm_again_reminded(hours, &health, &state, &dose, last_known, missed.as_ref(), &now, _held),
+        Others::Reminded => return alarm_again_reminded(hours, &health, &state, &dose, last_known, missed.as_ref(), &now, look, _held),
         Others::First => None,
         Others::Doubt(elsewhere) => {
             // Kept here, the phone in use at the dose's time: the computers'
@@ -3580,6 +3594,14 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
     if first.is_none() && !doubt.is_empty() && waiting {
         let known = sioul_core::health::known_from_at(looked_from, opened_from, stamp + 1, since + WAIT_FOR_NEWS, knowledge.record_lost, &knowledge.peers);
         return answer(false, "", "", alarm_again(since, stamp, known));
+    }
+    // Refused before, and a later dose of its medicine told since: that one's notice alone, never
+    // two of one medicine, each with its Taken. The question on the past asks about this one.
+    if refused_here(key) && sioul_core::dose_repeats::next_told(&dose, &health, &state, &records(), told_now.as_ref(), &now) {
+        return answer(false, "", "", 0);
+    }
+    if look || !crate::alarms::notifications_allowed() {
+        return refused(hours, key, stamp, _held);
     }
     let named = named(&dose);
     let (title, body) = if doubt.is_empty() { (named, dose.at.strftime("%H:%M").to_string()) } else { (say("dose-check-title", &[("dose", named)]), format!("{}. {doubt}", dose.at.strftime("%H:%M"))) };
@@ -3620,8 +3642,10 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
 ///   apart for three hours, as before the repeats, so that a mark made
 ///   elsewhere still takes its notice away. Past twelve hours, or gone:
 ///   nothing more.
+/// - Android refuses the doses' notices (`look_only`: it did as the alarm began): a repeat is not
+///   noted, and asked again as a first reminder refused is.
 #[allow(clippy::too_many_arguments)]
-fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &HealthState, dose: &sioul_core::health::Dose, last_known: bool, missed: Option<&(i64, std::collections::BTreeSet<String>)>, now: &Zoned, held: std::sync::MutexGuard<'static, ()>) -> String {
+fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &HealthState, dose: &sioul_core::health::Dose, last_known: bool, missed: Option<&(i64, std::collections::BTreeSet<String>)>, now: &Zoned, look_only: bool, held: std::sync::MutexGuard<'static, ()>) -> String {
     use sioul_core::dose_repeats::{Decision, Repeats, Stop};
     let quiet = |again: i64| serde_json::json!({ "show": false, "title": "", "body": "", "again_at": again * 1000, "taken": tr().text("health-taken", None) }).to_string();
     let key = dose.key.as_str();
@@ -3647,6 +3671,9 @@ fn alarm_again_reminded(hours: &crate::hours::Hours, health: &Health, state: &He
         Decision::Wait(at) if until.is_some_and(|until| at >= until) => quiet(at.max(stamp + 60)),
         Decision::Wait(_) => quiet(sioul_core::dose_repeats::again_at(decision, look.first, look.every, stamp, SHOWN_EVERY).max(stamp + 60)),
         Decision::Repeat => {
+            if look_only || !crate::alarms::notifications_allowed() {
+                return refused_again(stamp);
+            }
             // Tried once, shown or not: a hand between this ring and its answer may ring the slot again.
             if let Err(e) = Repeats::note(&path, key, stamp) {
                 eprintln!("sioul: a dose's repeat: {e}");
@@ -3718,6 +3745,38 @@ fn remind_shown(hours: &crate::hours::Hours, key: &str, stamp: i64, held: std::s
         drop(held);
         let _ = crate::share::exchange_here(hours, false);
     });
+}
+
+/// Whether this phone could not show the dose's reminder, Android refusing its notices (`refused`).
+fn refused_here(key: &str) -> bool {
+    told().and_then(|told| told.of(key, &this_device())).is_some_and(|mine| mine.unshown > 0 && mine.shown == 0)
+}
+
+/// A dose's reminder Android refuses to show: noted as not shown, once, in this phone's own
+/// entry and in the doses' record, as a computer notes one its desktop did not show, and sent:
+/// your other devices remind it, and the question on the past says why. Never `reminded` nor
+/// `shown`: the dose is still to remind. `held`: the record's hold, let go once noted.
+fn refused(hours: &crate::hours::Hours, key: &str, stamp: i64, held: std::sync::MutexGuard<'static, ()>) -> String {
+    if !refused_here(key) {
+        crate::devices::receiver(hours, move || {
+            tell_mine(key, |mine| mine.unshown = stamp);
+            let _ = change(hours, |record| {
+                if !record.reminded_now(key) {
+                    record.unshown.entry(key.to_string()).or_insert(stamp);
+                }
+            });
+            open_canaries(&[key.to_string()], stamp);
+            drop(held);
+            let _ = crate::share::exchange_here(hours, false);
+        });
+    }
+    refused_again(stamp)
+}
+
+/// What Android is answered of a dose it refuses to show: nothing, asked again a quarter of an
+/// hour on, or as soon as it shows the doses' notices (`"refused"`: `DoseAlarms.REFUSED`).
+fn refused_again(stamp: i64) -> String {
+    serde_json::json!({ "show": false, "refused": true, "title": "", "body": "", "again_at": (stamp + SHOWN_EVERY) * 1000, "taken": tr().text("health-taken", None) }).to_string()
 }
 
 /// Whether a dose is back in the schedule after a hand took its reminder
@@ -4201,7 +4260,7 @@ fn record_answer(key: &str, state: &str, at: i64, settle: bool) -> String {
     if me.is_empty() {
         return String::new();
     }
-    let answer = Answer { state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
+    let answer = Answer { state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string(), other: Default::default() };
     change_records(|records| if settle { records.choose(key, &me, answer.clone()) } else { records.answer(key, &me, answer.clone()) })
 }
 
@@ -8216,7 +8275,7 @@ mod tests {
         assert_eq!(this_device(), "phone-1");
         // The desk's Taken at 08:01, come here: its mark and its answer.
         let key = format!("lumiel@{}", now - 240);
-        let desk = Answer { state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into() };
+        let desk = Answer { state: sioul_core::doses::TAKEN.into(), at: now - 180, noted: now - 180, name: "desk".into(), kind: "computer".into(), other: Default::default() };
         HealthState::update(&state_path, now, |state| {
             state.taken.insert(key.clone(), now - 180);
         })
@@ -9137,6 +9196,91 @@ mod tests {
         assert_eq!((said["show"].as_bool(), said["again_at"].as_i64()), (Some(false), Some(0)), "{said}");
     }
 
+    /// Android refuses the doses' notices: the reminder is noted not shown, for your other devices
+    /// too, never as given; asked again a quarter of an hour on, at each look the same, one word written.
+    /// Allowed: shown as a first reminder, also where the medicine is never reminded again; then noted.
+    #[test]
+    fn a_reminder_android_refuses_is_never_noted_as_shown() {
+        let _files = health_files();
+        let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
+        let _ = std::fs::remove_file(DoseReminders::default_path());
+        DEVICE.with(|device| *device.borrow_mut() = Some("phone-refused".into()));
+        let now = Timestamp::now().as_second();
+        std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"orvane\"\nname = \"Orvane\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = {}\n", now - 600)).unwrap();
+        let key = format!("orvane@{}", now - 600);
+        let decide = || serde_json::from_str::<serde_json::Value>(&alarm_decide(&crate::hours::Hours::default(), &key)).unwrap();
+        crate::alarms::REFUSED.with(|refused| refused.set(true));
+        let mut noted = 0;
+        for look in 0..3 {
+            let said = decide();
+            assert_eq!((said["show"].as_bool(), said["refused"].as_bool()), (Some(false), Some(true)), "{look}: {said}");
+            assert!(said["again_at"].as_i64().is_some_and(|again| again >= (now + SHOWN_EVERY) * 1000), "a quarter of an hour on: {said}");
+            let state = HealthState::read(&state_path).unwrap();
+            assert!(!state.reminded.contains_key(&key) && state.reminder_unshown(&key), "not given: {state:?}");
+            let mine = told().unwrap().of(&key, "phone-refused").unwrap();
+            assert!(mine.shown == 0 && mine.maybe == 0 && mine.unshown > 0, "the others know: {mine:?}");
+            assert!(look == 0 || mine.unshown == noted, "written once");
+            noted = mine.unshown;
+            assert!(!reminded_already(&state, &key) && alarms_coming().unwrap().contains(&key), "still to remind, still listed");
+        }
+        crate::alarms::REFUSED.with(|refused| refused.set(false));
+        let said = decide();
+        assert!(said["show"] == true && said.get("refused").is_none() && said.get("repeat").is_none(), "its first reminder: {said}");
+        let state = HealthState::read(&state_path).unwrap();
+        assert!(state.reminded.contains_key(&key) && !state.reminder_unshown(&key), "{state:?}");
+        assert!(told().unwrap().of(&key, "phone-refused").unwrap().shown > 0);
+        assert_eq!(decide()["show"], false, "once");
+
+        // Refused, then a later dose of the medicine answered: the earlier one is not shown any more.
+        let (earlier, later) = (format!("orvane@{}", now - 7 * 3600), format!("orvane@{}", now - 3600));
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"orvane\"\nname = \"Orvane\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = {}\n", now - 7 * 3600)).unwrap();
+        assert!(tell_mine(&earlier, |mine| mine.unshown = now - 6 * 3600));
+        HealthState::update(&state_path, now, |state| {
+            state.reminded.insert(later.clone(), now - 3600);
+        })
+        .unwrap();
+        let said: serde_json::Value = serde_json::from_str(&alarm_decide(&crate::hours::Hours::default(), &earlier)).unwrap();
+        assert_eq!((said["show"].as_bool(), said["again_at"].as_i64()), (Some(false), Some(0)), "{said}");
+        let _ = std::fs::remove_file(DoseReminders::default_path());
+        DEVICE.with(|device| *device.borrow_mut() = None);
+    }
+
+    /// The order in the sources: Android is asked before anything is noted as shown, a first
+    /// reminder or a repeat alike.
+    #[test]
+    fn android_is_asked_before_a_reminder_is_noted() {
+        let health = include_str!("health.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let decide = &health[health.find("pub(crate) fn alarm_decide").unwrap()..health.find("fn alarm_again_reminded").unwrap()];
+        let asked = "if look || !crate::alarms::notifications_allowed() {\n";
+        assert_eq!((decide.matches("remind_shown(hours, key").count(), decide.matches(asked).count()), (2, 2), "each reminder shown asks first");
+        for shown in decide.match_indices("remind_shown(hours, key").map(|(at, _)| at) {
+            assert!(decide[..shown].rfind(asked).is_some_and(|at| shown - at < 1_200), "just before");
+        }
+        let repeat = &health[health.find("fn alarm_again_reminded").unwrap()..];
+        assert!(repeat.find("if look_only || !crate::alarms::notifications_allowed()").unwrap() < repeat.find("Repeats::note(").unwrap());
+    }
+
+    /// A key and a table a later version wrote in a medicine stay when its form is saved, with or
+    /// without what it loaded, and when its prescription's is.
+    #[test]
+    fn a_medicine_s_later_words_stay_through_its_forms() {
+        let words = Translator::new("en");
+        let now = Zoned::now();
+        let mut health: Health = toml::from_str("[[prescription]]\nid = \"p\"\ntitle = \"P\"\n\n[[medicine]]\nid = \"demo\"\nname = \"Demo\"\nprescription = \"p\"\nlater_form = \"drops\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n[medicine.later_course]\nweeks = 3\n").unwrap();
+        let kept = health.medicines[0].other.clone();
+        assert_eq!(kept.keys().count(), 2);
+        let form = |name: &str| -> MedicineEdit { serde_json::from_value(serde_json::json!({ "name": name, "every": "day", "times": ["09:00"], "prescription": "p" })).unwrap() };
+        apply_medicine(&mut health, "demo", form("Demo B"), &HealthState::default(), &now, &words).unwrap();
+        assert_eq!((health.medicines[0].name.as_str(), &health.medicines[0].other), ("Demo B", &kept));
+        let loaded = Some(Box::new(form("Demo B")));
+        apply_medicine(&mut health, "demo", MedicineEdit { loaded, ..form("Demo C") }, &HealthState::default(), &now, &words).unwrap();
+        assert_eq!((health.medicines[0].name.as_str(), &health.medicines[0].other), ("Demo C", &kept));
+        let edit: PrescriptionEdit = serde_json::from_value(serde_json::json!({ "title": "P", "medicines": [{ "id": "demo", "name": "Demo D", "takes": [{ "time": "10:00", "amount": "" }] }] })).unwrap();
+        apply_prescription(&mut health, "p", edit, &words).unwrap();
+        assert_eq!((health.medicines[0].name.as_str(), &health.medicines[0].other), ("Demo D", &kept));
+    }
+
     /// The check of 36002ea, must-fix 2, on two devices: the desk marks an
     /// every-six-hours dose late and moves the next ones; the phone, whose
     /// health file does not read, rings and marks the times the desk holds,
@@ -9180,7 +9324,7 @@ mod tests {
     fn a_take_at_a_set_time_says_the_one_just_before_it() {
         let at = |text: &str| text.parse::<Zoned>().unwrap();
         let mut health = Health::default();
-        let mut demo = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let mut demo = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         demo.set_takes("1 tablet", &[take("12:30", ""), take("19:30", "")]).unwrap();
         health.medicines.push(demo);
         let key = |time: &str| format!("demo@{}", at(&format!("2026-10-08T{time}[Europe/Paris]")).timestamp().as_second());
@@ -9264,6 +9408,7 @@ mod tests {
             generic: String::new(),
             strength: String::new(),
             since: None,
+            other: Default::default(),
         };
         let health = Health {
             prescriptions: vec![
@@ -9517,7 +9662,7 @@ mod tests {
         let now: Zoned = "2026-10-08T10:00[Europe/Paris]".parse().unwrap();
         let mut needs = sioul_core::needs::Needs { meals_on: true, ..Default::default() };
         (needs.meals[2].at, needs.meals[2].minutes, needs.meals[2].after) = ("22:00".into(), 45, 0);
-        let mut demo = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let mut demo = Medicine { id: "demo".into(), name: "Demo".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         demo.set_takes("1 tablet", &[take("00:45", "")]).unwrap();
         let mut extras = Extras::default();
         extras.apply(&demo, &Edit { takes: Some(vec![TakeEdit { time: "00:45".into(), meal: "2".into(), when: "after".into(), minutes: Some(120) }]), ..Edit::default() }, &needs.meal_ids()).unwrap();
@@ -9539,7 +9684,7 @@ mod tests {
         let english = Translator::new("en");
         let mut health = Health::default();
         health.prescriptions.push(Prescription { id: "p".into(), title: "Demo".into(), ..Prescription::default() });
-        health.medicines.push(Medicine { id: "demo".into(), name: "Demo".into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["morning".into()], amounts: Default::default() }, prescription: Some("p".into()), until: None, paused: false, generic: String::new(), strength: String::new(), since: None });
+        health.medicines.push(Medicine { id: "demo".into(), name: "Demo".into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["morning".into()], amounts: Default::default() }, prescription: Some("p".into()), until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() });
         let rows = |takes: serde_json::Value, dose: &str| serde_json::json!([{ "id": "demo", "name": "Demo", "dose": dose, "takes": takes }]);
         let form = |takes: serde_json::Value, dose: &str| -> PrescriptionEdit { serde_json::from_value(serde_json::json!({ "title": "Demo", "medicines": rows(takes, dose), "loaded": { "title": "Demo", "medicines": rows(serde_json::json!([]), "1 tablet") } })).unwrap() };
         apply_prescription(&mut health, "p", form(serde_json::json!([]), "2 tablets"), &english).unwrap();
@@ -9799,7 +9944,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("health.toml");
-        let mut iron = Medicine { id: "iron".into(), name: "Iron".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+        let mut iron = Medicine { id: "iron".into(), name: "Iron".into(), dose: String::new(), schedule: Schedule::Day { times: Vec::new(), amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
         iron.set_takes("1 tablet", &[take("08:00", ""), take("20:00", "2 tablets")]).unwrap();
         Health { medicines: vec![iron], ..Health::default() }.save(&path).unwrap();
         let health = Health::load(&path);
@@ -10042,7 +10187,7 @@ mod tests {
         phone.reminded.insert(key.clone(), 1_791_360_600);
         assert!(!late_reminder_wanted(&phone, &none, &key), "the phone's alarm reminded it meanwhile: its turn kept");
         let mut records = DoseRecords::default();
-        records.answer(&key, "phone", Answer { state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into() });
+        records.answer(&key, "phone", Answer { state: sioul_core::doses::TAKEN.into(), at: 1_791_360_300, noted: 1_791_360_300, name: "phone".into(), kind: "phone".into(), other: Default::default() });
         assert!(!late_reminder_wanted(&state, &records, &key), "answered on the phone, its mark not here yet");
         // Shown late: a reminder then, its first try's record kept; nothing over an earlier word.
         let mut first = HealthState::default();
@@ -10922,8 +11067,8 @@ mod tests {
     fn a_reminder_that_may_have_shown_is_asked_about_under_its_own_question() {
         let health = Health {
             medicines: vec![
-                Medicine { id: "demo-a".into(), name: "Demo A".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: std::collections::BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None },
-                Medicine { id: "demo-b".into(), name: "Demo B".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["07:00".into()], amounts: std::collections::BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None },
+                Medicine { id: "demo-a".into(), name: "Demo A".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: std::collections::BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() },
+                Medicine { id: "demo-b".into(), name: "Demo B".into(), dose: String::new(), schedule: Schedule::Day { times: vec!["07:00".into()], amounts: std::collections::BTreeMap::new() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() },
             ],
             ..Health::default()
         };
@@ -10981,7 +11126,7 @@ mod tests {
         assert!(!dose_open(&health, Some((&taken, &none)), &at("2026-10-06T22:10[Europe/Paris]")));
         let mut records = DoseRecords::default();
         let marked = s("2026-10-06T22:07[Europe/Paris]");
-        records.answer(&key, "desk", Answer { state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into() });
+        records.answer(&key, "desk", Answer { state: sioul_core::doses::TAKEN.into(), at: marked, noted: marked, name: "desk".into(), kind: "computer".into(), other: Default::default() });
         assert!(!dose_open(&health, Some((&state, &records)), &at("2026-10-06T22:10[Europe/Paris]")), "marked at the desk");
         assert!(!dose_open(&Health::default(), read, &at("2026-10-06T22:10[Europe/Paris]")), "no medicine");
         // A record that does not read: open from the dose's time to its day's end, marked or not; never outside.
@@ -11051,7 +11196,7 @@ mod tests {
         // Answered in the records only, their marks not here yet: the answer counts, and a dose
         // answered differently there is on the card once, never known.
         let key = format!("mag@{}", s("2026-10-06T12:30[Europe/Paris]"));
-        let given = |state: &str, at: &str, name: &str| Answer { state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into() };
+        let given = |state: &str, at: &str, name: &str| Answer { state: state.into(), at: s(at), noted: s(at), name: name.into(), kind: name.into(), other: Default::default() };
         let mut records = DoseRecords::default();
         records.answer(&key, "phone-id", given(sioul_core::doses::TAKEN, "2026-10-06T12:35[Europe/Paris]", "phone"));
         let doses = doses_for_card(&health, &HealthState::default(), &records, true, &alone, &now);
@@ -11283,8 +11428,8 @@ mod tests {
         let noon = "2026-10-06T12:00:40[Europe/Paris]".parse::<Zoned>().unwrap();
         // Taken on the phone at 08:02 (its sync slow); said not taken here at 08:10.
         let mut records = DoseRecords::default();
-        records.answer(&eight, "phone-id", Answer { state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into() });
-        records.answer(&eight, "desk-id", Answer { state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into() });
+        records.answer(&eight, "phone-id", Answer { state: "taken".into(), at: s("2026-10-06T08:02[Europe/Paris]"), noted: s("2026-10-06T08:02[Europe/Paris]"), name: "FP3".into(), kind: "phone".into(), other: Default::default() });
+        records.answer(&eight, "desk-id", Answer { state: "skipped".into(), at: s("2026-10-06T08:10[Europe/Paris]"), noted: s("2026-10-06T08:10[Europe/Paris]"), name: "desk".into(), kind: "computer".into(), other: Default::default() });
         let mut state = HealthState::default();
         state.taken.insert(eight.clone(), s("2026-10-06T08:02[Europe/Paris]"));
         state.not_taken.insert(eight.clone(), s("2026-10-06T08:10[Europe/Paris]"));

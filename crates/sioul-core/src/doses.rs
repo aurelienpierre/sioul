@@ -75,6 +75,20 @@ pub struct Answer {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// What a later version writes in an answer, kept as it is and written
+    /// back by this version's writes, as `health::Prescription`'s.
+    #[serde(flatten)]
+    pub other: crate::later::Later,
+}
+
+impl Answer {
+    /// This answer in place of `before`, the same device's: what a later version wrote in it stays.
+    fn in_place_of(mut self, before: Option<&Answer>) -> Answer {
+        for (key, value) in before.into_iter().flat_map(|before| &before.other.0) {
+            self.other.0.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+        self
+    }
 }
 
 pub const TAKEN: &str = "taken";
@@ -266,7 +280,9 @@ impl DoseRecords {
     /// Another device's answer stays, the same or not: answers that differ are
     /// both kept, and said (`answered`).
     pub fn answer(&mut self, key: &str, device: &str, answer: Answer) {
-        self.record(key).answer.insert(device.to_string(), answer);
+        let record = self.record(key);
+        let answer = answer.in_place_of(record.answer.get(device));
+        record.answer.insert(device.to_string(), answer);
     }
 
     /// You chose, seeing the answers that differ: `device`'s answer, and every
@@ -275,6 +291,7 @@ impl DoseRecords {
         let state = answer.state.clone();
         let record = self.record(key);
         record.answer.retain(|other, given| other == device || given.state == state);
+        let answer = answer.in_place_of(record.answer.get(device));
         record.answer.insert(device.to_string(), answer);
     }
 
@@ -299,7 +316,7 @@ mod tests {
     }
 
     fn said(state: &str, at: i64, noted: i64, name: &str) -> Answer {
-        Answer { state: state.into(), at, noted, name: name.into(), kind: if name == "phone" { "phone".into() } else { "computer".into() } }
+        Answer { state: state.into(), at, noted, name: name.into(), kind: if name == "phone" { "phone".into() } else { "computer".into() }, other: Default::default() }
     }
 
     const KEY: &str = "levo@1800000000";
@@ -361,6 +378,45 @@ mod tests {
         back.answer(KEY, "phone-id", said(TAKEN, 1_800_000_120, 1_800_000_125, "phone"));
         back.take_back(KEY);
         assert_eq!(answered(KEY, &empty, &back), Answered::Open);
+    }
+
+    /// A key and a table a later version wrote in an answer stay through every write of this one:
+    /// another dose opened, the same device's answer said again or chosen, another device's taken
+    /// back. Records without any are written byte for byte as before.
+    #[test]
+    fn what_a_later_version_wrote_in_an_answer_is_written_back() {
+        let dir = scratch("later");
+        let path = dir.join("health-doses.toml");
+        let now = 1_800_000_700;
+        let text = "[dose.\"levo@1800000000\"]\nmedicine = \"levo\"\ndue = 1800000000\n\n[dose.\"levo@1800000000\".answer.desk-id]\nstate = \"taken\"\nat = 1800000060\nnoted = 1800000090\nname = \"desk\"\nkind = \"computer\"\nlater_stamp = 7\n\n[dose.\"levo@1800000000\".answer.desk-id.later_site]\nwhere = \"left\"\n\n[dose.\"levo@1800000000\".answer.phone-id]\nstate = \"taken\"\nat = 1800000120\nnoted = 1800000125\n";
+        std::fs::write(&path, text).unwrap();
+        let kept = |state: &str, at: i64| {
+            let written = std::fs::read_to_string(&path).unwrap();
+            let table: toml::Table = toml::from_str(&written).unwrap();
+            let desk = &table["dose"][KEY]["answer"]["desk-id"];
+            assert_eq!((desk["later_stamp"].as_integer(), desk["later_site"]["where"].as_str()), (Some(7), Some("left")), "{written}");
+            assert_eq!((desk["state"].as_str(), desk["at"].as_integer()), (Some(state), Some(at)), "{written}");
+        };
+        DoseRecords::update(&path, now, |r| r.open("iron@1800000600", "desk-id", now)).unwrap();
+        kept(TAKEN, 1_800_000_060);
+        DoseRecords::update(&path, now, |r| r.answer(KEY, "desk-id", said(TAKEN, 1_800_000_030, now, "desk"))).unwrap();
+        kept(TAKEN, 1_800_000_030);
+        DoseRecords::update(&path, now, |r| r.choose(KEY, "desk-id", said(SKIPPED, now, now, "desk"))).unwrap();
+        kept(SKIPPED, now);
+        DoseRecords::update(&path, now, |r| r.take_back(KEY)).unwrap();
+        kept(SKIPPED, now);
+        // What a later version says anew is never written over by what it said before.
+        let anew = Answer { other: crate::later::Later(toml::Table::from_iter([("later_stamp".to_string(), toml::Value::Integer(9))])), ..said(SKIPPED, now, now, "desk") };
+        let mut records = DoseRecords::read(&path).unwrap();
+        records.answer(KEY, "desk-id", anew);
+        let other = &records.dose[KEY].answer["desk-id"].other.0;
+        assert_eq!((other["later_stamp"].as_integer(), other.contains_key("later_site")), (Some(9), true));
+
+        let plain = "# Each dose that fell due, and the answers your devices captured (docs/health.md).\n[dose.\"levo@1800000000\"]\nmedicine = \"levo\"\ndue = 1800000000\n\n[dose.\"levo@1800000000\".opened]\ndesk-id = 1800000010\n\n[dose.\"levo@1800000000\".answer.desk-id]\nstate = \"taken\"\nat = 1800000060\nnoted = 1800000090\nname = \"desk\"\nkind = \"computer\"\n";
+        std::fs::write(&path, plain).unwrap();
+        DoseRecords::update(&path, now, |r| r.open(KEY, "desk-id", now)).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), plain);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
