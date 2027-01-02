@@ -423,9 +423,12 @@ fn titled(line: &str) -> bool {
     plain(line).split_whitespace().next().is_some_and(|first| ["dr", "docteur", "docteure", "doctor", "pr", "prof", "professeur", "professeure", "me", "maitre"].contains(&first))
 }
 
-/// Whether a line has a building's or a place's word ("Résidence Rose", "Le Clos Rose").
+/// Whether a line is a place's name and nothing else ("Résidence Rose", "Le Clos Rose"): a
+/// number, a dash or a civility in it, and it may hold someone's too.
 fn is_place(line: &str) -> bool {
-    plain(line).split_whitespace().any(|word| ["residence", "cours", "square", "lotissement", "hameau", "quartier", "immeuble", "batiment", "appartement", "apt", "domaine", "villa", "clos", "parc", "cite", "ehpad"].contains(&word))
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let only_words = words.iter().all(|w| w.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '’'));
+    only_words && !(0..words.len()).any(|i| addressee_said(&words[i..].join(" "))) && plain(line).split_whitespace().any(|word| ["residence", "cours", "square", "lotissement", "hameau", "quartier", "domaine", "villa", "clos", "parc", "cite"].contains(&word))
 }
 
 /// What may be a name on a line over a town's: all of it but its street ("Léa MARTIN 3 rue
@@ -1863,6 +1866,10 @@ mod tests {
         let rose = |name: &str| plain(name).split_whitespace().any(|w| w == "rose");
         for place in ["Résidence Rose", "Cours Rose Petit", "Le Clos Rose", "Quartier Rose"] {
             assert_eq!(addressee_among(&format!("Madame Odile PETIT\n{place}\n99200 MONTFICTIF"), Some(&rose)), "Odile PETIT");
+        }
+        for line in ["Appartement 4 Rose DUPONT", "Résidence Lilas - Mme Rose DUPONT", "Résidence Lilas Mme Rose DUPONT"] {
+            let found = addressee_among(&format!("EHPAD Les Lilas\n{line}\n3 rue Neuve\n99200 MONTFICTIF"), Some(&rose));
+            assert!(rose(&found), "{found}\n{line}");
         }
         assert_eq!(addressee_among("EHPAD Les Lilas\nRose DUPONT\nLe Bourg\n99200 MONTFICTIF", Some(&rose)), "Rose DUPONT");
         assert_eq!(addressee_among("EHPAD Les Lilas\nLéa PLACE\n3 rue Neuve\n99200 MONTFICTIF", Some(&|name: &str| has(&plain(name), &["lea place".to_string()]))), "Léa PLACE");
