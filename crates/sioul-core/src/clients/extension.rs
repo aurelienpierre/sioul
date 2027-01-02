@@ -404,14 +404,24 @@ pub fn decline_set(door: &dyn Door, extension: &str, set: &str, index: &super::t
     Ok(out)
 }
 
+/// What "They are my clients" did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SetBack {
+    /// Clients in the lists again.
+    pub back: usize,
+    /// Clients still out of them: their record does not change here.
+    pub not: usize,
+}
+
 /// The set taken back again: the clients `decline_set` put out of the lists
 /// return. One said "Not a client" alone does not, nor one whose card a
 /// client of the lists holds by now: that one keeps the card and takes the
-/// person's mark (one card, one client).
-pub fn undecline_set(door: &dyn Door, extension: &str, set: &str) -> Result<usize, Error> {
+/// person's mark (one card, one client). One that does not change (written by
+/// a later Sioul) stops no other, and is counted.
+pub fn undecline_set(door: &dyn Door, extension: &str, set: &str) -> Result<SetBack, Error> {
     let from = set_key(extension, set);
     let mut all = record::every(door)?.items;
-    let mut n = 0;
+    let mut out = SetBack::default();
     for at in 0..all.len() {
         let c = all[at].clone();
         if c.from != from || c.declined.is_none() || is_declined(door, &c.mark)? {
@@ -419,16 +429,26 @@ pub fn undecline_set(door: &dyn Door, extension: &str, set: &str) -> Result<usiz
         }
         if let Some(holder) = c.cards.iter().find_map(|uid| record::of_card(&all, uid)).map(|holder| (holder.id.clone(), holder.mark.is_empty())) {
             if holder.1 && !c.mark.is_empty() {
-                let marked = record::change(door, &holder.0, &record::Change { mark: Some(c.mark.clone()), ..record::Change::default() })?;
-                all.iter_mut().filter(|o| o.id == holder.0).for_each(|o| o.mark = marked.mark.clone());
+                // Without the mark, the card still finds its client.
+                match record::change(door, &holder.0, &record::Change { mark: Some(c.mark.clone()), ..record::Change::default() }) {
+                    Ok(marked) => all.iter_mut().filter(|o| o.id == holder.0).for_each(|o| o.mark = marked.mark.clone()),
+                    Err(e) => eprintln!("sioul: clients: a person's mark is not noted: {e}"),
+                }
             }
             continue;
         }
-        undecline(door, &c.id)?;
-        all[at].declined = None;
-        n += 1;
+        match undecline(door, &c.id) {
+            Ok(_) => {
+                all[at].declined = None;
+                out.back += 1;
+            }
+            Err(e) => {
+                eprintln!("sioul: clients: one of a set does not come back: {e}");
+                out.not += 1;
+            }
+        }
     }
-    Ok(n)
+    Ok(out)
 }
 
 /// After a set's cards were written: its people made clients, through the
@@ -536,7 +556,7 @@ mod tests {
         let index = crate::clients::ties::Index::build(&here, &record::every(&here).unwrap().items, &Default::default());
         assert_eq!(decline_set(&here, "booking", "clients", &index, "2026-11-24".parse().unwrap()).unwrap(), SetAway { gone: 1, stay: 0 });
         assert!(record::list(&here).unwrap().items.is_empty());
-        assert_eq!(undecline_set(&here, "booking", "clients").unwrap(), 1);
+        assert_eq!(undecline_set(&here, "booking", "clients").unwrap().back, 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -576,8 +596,37 @@ mod tests {
         take(&door, "booking", &reply.contacts[0], &cards, false).unwrap();
         take(&door, "booking", &reply.contacts[0], &cards, true).unwrap();
         assert_eq!(listed(), those(&[2, 3, 4, 5, 7]));
-        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), 2);
+        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), SetBack { back: 2, not: 0 });
         assert_eq!(listed(), those(&[1, 2, 3, 4, 5, 7, 8]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A client of the set, or one holding the card of one, that a later Sioul wrote stops none of
+    /// the others from coming back, and the first is counted.
+    #[test]
+    fn one_that_does_not_change_stops_no_other() {
+        let dir = std::env::temp_dir().join(format!("sioul-clients-ext-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let people = serde_json::json!((1..=6).map(|n| serde_json::json!({ "id": format!("p-{n}"), "name": format!("Exemple {n}") })).collect::<Vec<_>>());
+        let reply = refresh_reply(&serde_json::json!({ "contacts": [{ "id": "clients", "name": "Clients", "clients": true, "people": people }] }).to_string()).unwrap();
+        let mark = |n: usize| crate::extensions::person_mark("booking", "clients", &format!("p-{n}"));
+        let cards: Vec<(String, PathBuf)> = (1..=6).map(|n| (mark(n), card(&dir, &format!("{n}.vcf"), &format!("card-{n}")))).collect();
+        let door = Memory::new();
+        take(&door, "booking", &reply.contacts[0], &cards, true).unwrap();
+        decline_set(&door, "booking", "clients", &Default::default(), "2027-01-02".parse().unwrap()).unwrap();
+        let later = |id: &str| {
+            door.update(&record::record_path(id), &mut |now| Ok(Some(format!("format = 99\n{}", String::from_utf8(now.unwrap().to_vec()).unwrap().lines().filter(|l| !l.starts_with("format")).collect::<Vec<_>>().join("\n")).into_bytes()))).unwrap();
+        };
+        // In the order they are gone through, the first of them and one in the middle.
+        let order: Vec<String> = record::every(&door).unwrap().items.into_iter().map(|c| c.id).collect();
+        let held = record::read(&door, &order[2]).unwrap().unwrap().cards;
+        let holder = record::make_new(&door, "Marie", &held, record::Billing::default()).unwrap();
+        later(&holder.id);
+        later(&order[0]);
+        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), SetBack { back: 4, not: 1 });
+        let listed: std::collections::BTreeSet<String> = record::list(&door).unwrap().items.into_iter().map(|c| c.id).collect();
+        assert_eq!(listed, order.iter().enumerate().filter(|(n, _)| ![0, 2].contains(n)).map(|(_, id)| id.clone()).chain([holder.id]).collect());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -599,12 +648,12 @@ mod tests {
         decline_set(&door, "booking", "clients", &Default::default(), "2027-01-02".parse().unwrap()).unwrap();
         assert_eq!(of_set(&door, "booking", "clients").unwrap(), SetStands { listed: 0, away: 2 });
         let made = record::make_new(&door, "Marie", &["card-1".into()], record::Billing::default()).unwrap();
-        assert_eq!(undecline_set(&door, "booking", "clients").unwrap(), 1);
+        assert_eq!(undecline_set(&door, "booking", "clients").unwrap().back, 1);
         let holding = |uid: &str| record::list(&door).unwrap().items.into_iter().filter(|c| c.cards.iter().any(|u| u == uid)).map(|c| (c.id, c.mark)).collect::<Vec<_>>();
         assert_eq!(holding("card-1"), [(made.id.clone(), mark(1))]);
         assert_eq!(holding("card-2").len(), 1);
         // Nothing is left to bring back, and a refresh finds the one made.
-        assert_eq!((of_set(&door, "booking", "clients").unwrap(), undecline_set(&door, "booking", "clients").unwrap()), (SetStands { listed: 1, away: 0 }, 0));
+        assert_eq!((of_set(&door, "booking", "clients").unwrap(), undecline_set(&door, "booking", "clients").unwrap()), (SetStands { listed: 1, away: 0 }, SetBack::default()));
         assert_eq!(refresh(), Taken { known: 2, ..Taken::default() });
         assert_eq!(holding("card-1").len(), 1);
         let _ = std::fs::remove_dir_all(&dir);

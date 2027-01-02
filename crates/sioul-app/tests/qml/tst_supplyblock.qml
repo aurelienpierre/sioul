@@ -112,6 +112,9 @@ Item {
         function openTask(uid) {
             shell.opened = shell.opened.concat([{ task: uid }])
         }
+        function showClientRecord(client, record) {
+            shell.opened = shell.opened.concat([{ client: client, record: record }])
+        }
         function openThing(ref) {
             shell.opened = shell.opened.concat([ref])
         }
@@ -447,6 +450,18 @@ Item {
             mock.read = null
             block.anotherRead([{ text: "z", format: "QRCode" }])
             tryCompare(block, "problem", "supplies-code-none")
+        }
+
+        // A client's record that used it: in words that name nobody, and opened by a press.
+        function test_a_record_that_used_it_opens() {
+            const line = (id, more) => Object.assign({ id: id, kind: "used", when: "Today", line: "Used: 2", after: "10", task: "", task_title: "", client: "", record: "" }, more)
+            mock.kept = { stamps: Object.assign(root.stamps(), { history: [line("a", { client: "c-1", record: "treatment/r-1" }), line("b", {})] }) }
+            const block = made()
+            const shown = all => { const out = []; const walk = item => { for (const c of item.children || []) { if (c.visible) { if (c.objectName === "supplyHistoryRecord") out.push(c); walk(c) } } }; walk(all); return out }
+            tryVerify(() => shown(block).length === 1, 2000, "the one a record made")
+            compare(shown(block)[0].text, "supplies-moved-record")
+            shown(block)[0].clicked()
+            compare(JSON.stringify(shell.opened), JSON.stringify([{ client: "c-1", record: "treatment/r-1" }]))
         }
 
         // Its card is asked, never read on the window's thread; its stock, its lots, its planned

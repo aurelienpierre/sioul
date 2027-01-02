@@ -51,7 +51,7 @@ ColumnLayout {
     readonly property var groups: {
         const out = [{ text: count.sioul.text("clients-count-by-none"), by: "", by_field: "" }, { text: count.sioul.text("clients-count-month"), by: "month", by_field: "" }, { text: count.sioul.text("clients-count-year"), by: "year", by_field: "" }, { text: count.sioul.text("clients-count-client"), by: "client", by_field: "" }]
         for (const f of count.fields)
-            if (["line", "choice", "choices", "yes-no"].indexOf(f.type) >= 0)
+            if (["line", "choice", "choices", "yes-no", "supply"].indexOf(f.type) >= 0)
                 out.push({ text: f.name, by: "field", by_field: f.id })
         return out
     }

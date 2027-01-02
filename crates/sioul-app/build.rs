@@ -327,6 +327,7 @@ fn main() {
         "qml/ScannedCode.qml",
         // Clients (docs/clients.md): the page, a client's own, the forms of a record and of a note, the templates.
         "qml/ClientsPage.qml",
+        "qml/ClientFieldFiles.qml",
         "qml/ClientFile.qml",
         "qml/ClientRowDialog.qml",
         "qml/ClientNoteDialog.qml",

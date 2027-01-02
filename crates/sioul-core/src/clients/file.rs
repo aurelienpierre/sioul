@@ -167,7 +167,7 @@ pub fn part_text(door: &dyn Door, path: &str) -> Result<Option<String>, Error> {
 
 /// A part of a file (`undoable`) as it was before a change, put back while it
 /// is still as that change left it (`after`): written again as `before`, or
-/// taken out when there was none. Whether it was.
+/// taken out when there was none. A row put back says anew what it used (`said_again`). Whether it was.
 pub fn put_part_back(door: &dyn Door, path: &str, before: Option<&str>, after: Option<&str>) -> Result<bool, Error> {
     if !undoable(path) {
         return Err(Error::Refused("path"));
@@ -176,6 +176,7 @@ pub fn put_part_back(door: &dyn Door, path: &str, before: Option<&str>, after: O
     if now.as_ref().map(|(text, _)| text.as_str()) != after {
         return Ok(false);
     }
+    let before = before.map(|text| said_again(path, text, after));
     match (before, now) {
         (Some(text), Some((_, generation))) => {
             door.write(path, text.as_bytes(), Expect::Generation(generation))?;
@@ -364,7 +365,12 @@ pub struct Row {
     /// older version (`kept_words`), by field id: they read as typed while
     /// the field still holds them, whatever `schema` says.
     pub typed: BTreeMap<String, String>,
+    /// What it used outside any field of its own: read, never written.
     pub supplies: Vec<SupplyUse>,
+    /// When what it used was last said, Unix seconds (its supplies, their
+    /// quantities, its day): what its movements of the stock are said at
+    /// (`clients::used`). 0 while nothing says it.
+    pub used_at: i64,
     pub generation: u64,
 }
 
@@ -378,11 +384,17 @@ struct RowFile {
     when: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     health: bool,
+    #[serde(skip_serializing_if = "is_zero")]
+    used_at: i64,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     supplies: Vec<SupplyUse>,
     fields: BTreeMap<String, toml::Value>,
     #[serde(deserialize_with = "super::template::lenient_map", skip_serializing_if = "BTreeMap::is_empty")]
     typed: BTreeMap<String, String>,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 /// A time written as a text or as a TOML date-time.
@@ -420,9 +432,10 @@ pub enum Value {
     /// A list's choices, by id: one for a choice, any for several.
     Choices(Vec<String>),
     YesNo(bool),
-    Supply(SupplyUse),
-    /// An attachment of the file, by id.
-    Attachment(String),
+    /// The supplies used, each once: one or several.
+    Supply(Vec<SupplyUse>),
+    /// Attachments of the file, by id: one or several.
+    Attachment(Vec<String>),
     /// A value that no longer fits its field's type: kept as written, "as written before".
     AsWrittenBefore(String),
     /// A field this device's template does not know, or of a type it does not: "fields of a newer template".
@@ -562,7 +575,78 @@ pub fn still_reads(from: &FieldType, to: &FieldType) -> bool {
     from == to || matches!((from, to), (Line, Text) | (Number | Amount | Day, Line | Text) | (Amount, Number) | (Choice, Choices))
 }
 
+/// What a supply's field holds: a use, or a list of them, none of them
+/// without a supply or a quantity. None for anything else.
+pub fn uses(raw: &toml::Value) -> Option<Vec<SupplyUse>> {
+    let one = |v: &toml::Value| v.clone().try_into::<SupplyUse>().ok().filter(|u| !u.id.trim().is_empty() && u.quantity.is_finite() && u.quantity > 0.0);
+    match raw {
+        toml::Value::Array(all) if !all.is_empty() => all.iter().map(one).collect(),
+        toml::Value::Table(_) => one(raw).map(|u| vec![u]),
+        _ => None,
+    }
+}
+
+/// What an attachment's field holds: an id, or a list of them.
+pub fn held_files(raw: &toml::Value) -> Option<Vec<String>> {
+    let one = |v: &toml::Value| v.as_str().filter(|s| super::address::valid_id(s)).map(str::to_string);
+    match raw {
+        toml::Value::Array(all) if !all.is_empty() => all.iter().map(one).collect(),
+        _ => one(raw).map(|id| vec![id]),
+    }
+}
+
+/// A row's text written in the place of another version of it (`replaced`):
+/// what it used is said anew, after both, where either version says when it
+/// was, so that the stock follows this one (`clients::used`). The text as it
+/// is for any other part of a file.
+pub(super) fn said_again(path: &str, text: &str, replaced: Option<&str>) -> String {
+    let last = used_at(text).max(replaced.map_or(0, used_at));
+    if last == 0 || !path.contains("/db/") {
+        return text.to_string();
+    }
+    let Ok(mut doc) = text.parse::<DocumentMut>() else { return text.to_string() };
+    doc["used_at"] = toml_edit::value(now_after(last));
+    doc.to_string()
+}
+
+/// When a row's text says that what it used was last said (`Row::used_at`); 0 for none, and for any other text.
+pub(super) fn used_at(text: &str) -> i64 {
+    toml::from_str::<RowFile>(text).map_or(0, |row| row.used_at)
+}
+
+/// Whether two versions of a row say the same, but for when what it used was last said.
+pub(super) fn same_but_used_at(one: &str, other: &str) -> bool {
+    let bare = |text: &str| {
+        text.parse::<DocumentMut>().ok().filter(|doc| doc.contains_key("used_at")).map(|mut doc| {
+            doc.remove("used_at");
+            doc.to_string()
+        })
+    };
+    bare(one).is_some_and(|one| bare(other).as_ref() == Some(&one))
+}
+
+/// Now, in Unix seconds, and after `last` whatever this device's clock says.
+fn now_after(last: i64) -> i64 {
+    jiff::Timestamp::now().as_second().max(last + 1)
+}
+
 impl Row {
+    /// Everything it used, by supply, a supply named twice summed: what its
+    /// supply fields hold (one taken out of its kind since too), then what it
+    /// says outside them. The one reading of it: the stock's movements, the
+    /// exports and a bill all take it from here.
+    pub fn used(&self, kind: Option<&KindDef>) -> Vec<SupplyUse> {
+        let in_fields = kind.into_iter().flat_map(KindDef::fields).filter(|(_, def)| def.kind == FieldType::Supply).filter_map(|(id, _)| self.fields.get(id).and_then(uses));
+        let mut out: Vec<SupplyUse> = Vec::new();
+        for one in in_fields.flatten().chain(self.supplies.iter().filter(|u| u.quantity.is_finite() && u.quantity > 0.0).cloned()) {
+            match out.iter_mut().find(|u| u.id == one.id) {
+                Some(there) => there.quantity += one.quantity,
+                None => out.push(one),
+            }
+        }
+        out
+    }
+
     /// The version field `field`'s words are read by: the row's, or the
     /// latest where they are those typed since (`typed`).
     fn read_by(&self, field: &str) -> u32 {
@@ -611,8 +695,8 @@ impl Row {
             }
             .map_or_else(unfit, Value::Choices),
             FieldType::YesNo => raw.as_bool().map_or_else(unfit, Value::YesNo),
-            FieldType::Supply => raw.clone().try_into::<SupplyUse>().map_or_else(|_| unfit(), Value::Supply),
-            FieldType::Attachment => raw.as_str().filter(|s| super::address::valid_id(s)).map_or_else(unfit, |s| Value::Attachment(s.to_string())),
+            FieldType::Supply => uses(raw).map_or_else(unfit, Value::Supply),
+            FieldType::Attachment => held_files(raw).map_or_else(unfit, Value::Attachment),
             FieldType::Unknown(_) => Value::Unknown(raw.clone()),
         }
     }
@@ -643,7 +727,7 @@ impl Row {
     }
 
     fn of(file: RowFile, generation: u64) -> Row {
-        Row { id: file.id, kind: file.kind, schema: file.schema, when: file.when, health: file.health, fields: file.fields, typed: file.typed, supplies: file.supplies, generation }
+        Row { id: file.id, kind: file.kind, schema: file.schema, when: file.when, health: file.health, fields: file.fields, typed: file.typed, supplies: file.supplies, used_at: file.used_at, generation }
     }
 }
 
@@ -810,7 +894,8 @@ pub fn add_row_marked(door: &dyn Door, id: &str, kind: &str, when: &str, fields:
         return Err(Error::Empty);
     }
     let typed = fields.iter().filter(|(id, raw)| typed_reads_otherwise(&def.field[*id], raw)).filter_map(|(id, raw)| Some((id.clone(), raw.as_str()?.to_string()))).collect();
-    let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, supplies: Vec::new(), fields, typed };
+    let used_at = if fields.keys().any(|field| def.field[field].kind == FieldType::Supply) { now_after(0) } else { 0 };
+    let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, used_at, supplies: Vec::new(), fields, typed };
     let text = toml::to_string(&file).map_err(|_| Error::Refused("row"))?;
     let generation = door.write(&row_path(id, kind, &file.id), text.as_bytes(), Expect::Absent)?;
     list_row(door, id, &file.id, Some(&RowHead { id: String::new(), kind: file.kind.clone(), when: file.when.clone() }))?;
@@ -834,7 +919,6 @@ pub struct RowChange {
     pub fields: Vec<(String, Option<toml::Value>)>,
     pub when: Option<String>,
     pub health: Option<bool>,
-    pub supplies: Option<Vec<SupplyUse>>,
     /// The generation the form read: a row changed since is `Error::Changed`,
     /// nothing written. None: over whatever is there.
     pub read: Option<u64>,
@@ -902,16 +986,6 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
                 doc.remove("health");
             }
         }
-        if let Some(supplies) = &change.supplies {
-            let mut array = toml_edit::Array::new();
-            for s in supplies {
-                let mut one = toml_edit::InlineTable::new();
-                one.insert("id", s.id.as_str().into());
-                one.insert("quantity", s.quantity.into());
-                array.push(one);
-            }
-            doc["supplies"] = toml_edit::value(array);
-        }
         // What is typed now reads as typed, whatever another field keeps the version at.
         for (field, value) in &change.fields {
             let def = settings.kind.get(kind).and_then(|k| k.field.get(field));
@@ -940,6 +1014,13 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
         };
         if !row.fields.iter().any(hangs) {
             doc["schema"] = toml_edit::value(i64::from(settings.kinds_version.max(row.schema)));
+        }
+        // What it used, or the day it used it, is another: said now, in the same write.
+        let def = settings.kind.get(kind);
+        let written = parse_row(&path, kind, row_id, &doc.to_string(), 0)?;
+        let used = written.used(def);
+        if used != row.used(def) || !used.is_empty() && written.when != row.when {
+            doc["used_at"] = toml_edit::value(now_after(row.used_at));
         }
         Ok(Some(doc.to_string().into_bytes()))
     })?;
@@ -1033,6 +1114,16 @@ pub fn attachments(door: &dyn Door, id: &str) -> Result<Read<Vec<Attachment>>, E
     }
     out.items.sort_by(|a, b| b.made.cmp(&a.made).then(a.id.cmp(&b.id)));
     Ok(out)
+}
+
+/// How many records of the file show attachment `file`, by a field of them (`kinds`: those with such a field).
+pub fn shown_by(door: &dyn Door, id: &str, file: &str, settings: &Settings) -> Result<usize, Error> {
+    let mut shown = 0;
+    for (kind, def) in settings.kind.iter().filter(|(_, k)| k.field.values().any(|f| f.kind == FieldType::Attachment)) {
+        let holds = |row: &Row| def.field.iter().filter(|(_, f)| f.kind == FieldType::Attachment).any(|(field, _)| row.fields.get(field).and_then(held_files).is_some_and(|ids| ids.iter().any(|i| i == file)));
+        shown += rows_of_kind(door, id, kind)?.items.iter().filter(|row| holds(row)).count();
+    }
+    Ok(shown)
 }
 
 /// The largest file a client's file takes: read whole, sealed, opened again whole.

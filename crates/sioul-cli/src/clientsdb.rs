@@ -40,9 +40,9 @@ impl Names {
     }
 }
 
-/// A supply used, as a cell says it: its name, × its quantity.
-fn used(names: &Names, id: &str, quantity: f64) -> String {
-    format!("{} × {}", names.supply(id), quantity)
+/// Supplies used, as a cell says them: each by its name, × its quantity ("Cream × 2; Mask × 1").
+fn used(names: &Names, all: &[file::SupplyUse]) -> String {
+    all.iter().map(|u| format!("{} × {}", names.supply(&u.id), u.quantity)).collect::<Vec<_>>().join("; ")
 }
 
 /// One table: its name, its columns' names, its rows' cells.
@@ -72,8 +72,8 @@ fn cell(def: Option<&FieldDef>, words: Option<String>, value: &toml::Value, name
     let choice_name = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         // A supply by its name and quantity; an attachment by its name and where the export put it.
-        (Some(FieldType::Supply), toml::Value::Table(t)) => V::Text(used(names, t.get("id").and_then(toml::Value::as_str).unwrap_or_default(), t.get("quantity").and_then(|q| q.as_float().or_else(|| q.as_integer().map(|n| n as f64))).unwrap_or(0.0))),
-        (Some(FieldType::Attachment), toml::Value::String(id)) => V::Text(names.attachments.get(id).cloned().unwrap_or_else(|| id.clone())),
+        (Some(FieldType::Supply), raw) if file::uses(raw).is_some() => V::Text(used(names, &file::uses(raw).unwrap_or_default())),
+        (Some(FieldType::Attachment), raw) if file::held_files(raw).is_some() => V::Text(file::held_files(raw).unwrap_or_default().into_iter().map(|id| names.attachments.get(&id).cloned().unwrap_or(id)).collect::<Vec<_>>().join("; ")),
         _ if words.is_some() => words.map_or(V::Null, V::Text),
         (_, toml::Value::String(text)) => V::Text(text.clone()),
         (Some(d), toml::Value::Array(ids)) if *d == FieldType::Choices || ids.iter().all(toml::Value::is_str) => V::Text(ids.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), choice_name)).collect::<Vec<_>>().join(", ")),
@@ -106,8 +106,8 @@ fn table(kind: &str, settings: &Settings, rows: &[Row], taken: &mut BTreeSet<Str
     let rows = rows
         .iter()
         .map(|r| {
-            // What the row used (a treatment's products), by their names: "Cream × 2; Mask × 1".
-            let supplies = r.supplies.iter().map(|s| used(names, &s.id, s.quantity)).collect::<Vec<_>>().join("; ");
+            // Everything the row used, whichever of its fields says it.
+            let supplies = used(names, &r.used(def));
             let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(settings, r).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
             cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, f.and_then(|d| r.in_words(d, id)), v, names))));
             cells
@@ -241,8 +241,8 @@ mod tests {
         let photo = file::attach(&door, &client.id, "Before.jpg", "", "", "image/jpeg", b"jpeg", &settings).unwrap();
         let cream: toml::Value = toml::from_str::<toml::Table>("v = { id = \"cream-1\", quantity = 2 }").unwrap()["v"].clone();
         let row = file::add_row(&door, &client.id, "treatment", "2026-11-20T10:00:00+01:00", fields(&[("care", "Facial, gentle".into()), ("minutes", 45.into()), ("skin", "dry".into()), ("cream", cream), ("photo", photo.id.clone().into())]), &settings).unwrap();
-        let used = vec![sioul_core::clients::file::SupplyUse { id: "mask-1".into(), quantity: 1.0 }];
-        file::change_row(&door, &client.id, "treatment", &row.id, &file::RowChange { supplies: Some(used), ..Default::default() }, &settings).unwrap();
+        // What a row says it used outside its fields is read too.
+        door.update(&file::row_path(&client.id, "treatment", &row.id), &mut |now| Ok(Some([b"supplies = [{ id = \"mask-1\", quantity = 1.0 }]\n", now.unwrap()].concat()))).unwrap();
         file::add_row(&door, &client.id, "visit", "2026-11-21", fields(&[("note", "Asked \"when\" next".into())]), &settings).unwrap();
         let out = std::env::temp_dir().join(format!("sioul-clientsdb-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
@@ -253,14 +253,22 @@ mod tests {
         let (care, minutes, skin): (String, f64, String) = db.query_row("SELECT \"Care given\", \"Minutes\", \"Skin, today\" FROM \"Treatment\"", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
         assert_eq!((care.as_str(), minutes, skin.as_str()), ("Facial, gentle", 45.0, "Dry"), "each field by its name, a choice by its name");
         let (used, cream, photo_cell): (String, String, String) = db.query_row("SELECT \"supplies\", \"Cream\", \"Photo\" FROM \"Treatment\"", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        assert_eq!(used, "Clay mask × 1", "what the row used, by its name");
+        assert_eq!(used, "Rich cream × 2; Clay mask × 1", "everything the row used, by its name");
         assert_eq!(cream, "Rich cream × 2", "a supply field by the supply's name");
         assert_eq!(photo_cell, format!("Before.jpg (files/{})", photo.id), "an attachment by its name and its place in the export");
         let note: String = db.query_row("SELECT \"Note\" FROM \"Visit\"", [], |r| r.get(0)).unwrap();
         assert_eq!(note, "Asked \"when\" next");
         let csv = std::fs::read_to_string(out.join(&client.id).join("records").join("Treatment.csv")).unwrap();
         assert_eq!(csv.lines().next(), Some("id,when,health,supplies,Care given,Minutes,\"Skin, today\",Cream,Photo"));
-        assert!(csv.contains("Clay mask × 1,\"Facial, gentle\",45,Dry,Rich cream × 2,"), "{csv}");
+        assert!(csv.contains("Rich cream × 2; Clay mask × 1,\"Facial, gentle\",45,Dry,Rich cream × 2,"), "{csv}");
+        // Several of them in one field.
+        let second = file::attach(&door, &client.id, "After.jpg", "", "", "image/jpeg", b"jpeg", &settings).unwrap();
+        let both: toml::Value = toml::from_str::<toml::Table>("v = [{ id = \"cream-1\", quantity = 2 }, { id = \"mask-1\", quantity = 0.5 }]").unwrap()["v"].clone();
+        let all = BTreeMap::from([("cream".to_string(), both), ("photo".to_string(), toml::Value::Array(vec![photo.id.clone().into(), second.id.clone().into()]))]);
+        let names = Names { supplies: supplies.clone(), attachments: BTreeMap::from([(photo.id.clone(), "Before.jpg".to_string()), (second.id.clone(), "After.jpg".to_string())]) };
+        let shown = table("treatment", &settings, &[Row { id: "r".into(), kind: "treatment".into(), fields: all, ..Row::default() }], &mut BTreeSet::new(), &names);
+        let text = |at: usize| csv_cell(&shown.rows[0][at]);
+        assert_eq!((text(3), text(7), text(8)), ("Rich cream × 2; Clay mask × 0.5".to_string(), "Rich cream × 2; Clay mask × 0.5".to_string(), "Before.jpg; After.jpg".to_string()));
         // A row that does not open is left out, and counted.
         let rows = file::rows_of_kind(&door, &client.id, "visit").unwrap().items;
         door.damage(&format!("data/clients/{}/db/visit/{}.toml", client.id, rows[0].id));

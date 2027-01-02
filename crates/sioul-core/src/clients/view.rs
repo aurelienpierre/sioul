@@ -290,6 +290,8 @@ pub struct RowView {
     pub ties: Vec<Named>,
     /// The appointment it was written on; its `key` "" when that one is no longer there to open.
     pub appointment: Option<Visit>,
+    /// The attachments of the client's file, which a field of them chooses among; none without such a field.
+    pub files: Vec<ChoiceView>,
 }
 
 impl Base<'_> {
@@ -775,7 +777,7 @@ pub fn folder_names(client: &Client, settings: &Settings) -> Vec<FolderName> {
 
 /// Every place holding all the words, the clients by name, each place said in words.
 pub fn search(base: &Base, words: &str) -> Result<Search, Error> {
-    let read = super::search::search(base.door, base.clients, base.contacts, base.settings, words)?;
+    let read = super::search::search(base.door, base.clients, base.contacts, base.settings, &|id| supply_name(base, id), words)?;
     let mut out = Search { damaged: read.damaged + base.unread, ..Search::default() };
     for hit in read.items {
         let Some(client) = base.client(&hit.client) else { continue };
@@ -834,10 +836,15 @@ pub(super) fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDe
         Value::Duration(minutes) => crate::timereport::duration(u32::try_from(*minutes).unwrap_or(0)),
         Value::Choices(ids) => ids.iter().map(choice).collect::<Vec<_>>().join(", "),
         Value::YesNo(yes) => base.tr.text(if *yes { "clients-yes" } else { "clients-no" }, None),
-        Value::Supply(used) => format!("{} × {}", (base.describe)(&crate::links::supply_uri(&used.id)).title, base.tr.plain_number(used.quantity)),
-        Value::Attachment(id) => files.get(id).cloned().unwrap_or_else(|| id.clone()),
+        Value::Supply(used) => used.iter().map(|u| format!("{} × {}", supply_name(base, &u.id), base.tr.plain_number(u.quantity))).collect::<Vec<_>>().join(", "),
+        Value::Attachment(ids) => ids.iter().map(|id| files.get(id).cloned().unwrap_or_else(|| base.tr.text("clients-file-gone", None))).collect::<Vec<_>>().join(", "),
         Value::Unknown(raw) => raw.as_str().map_or_else(|| raw.to_string(), str::to_string),
     }
+}
+
+/// A supply by its name, else its id.
+pub(super) fn supply_name(base: &Base, id: &str) -> String {
+    Some((base.describe)(&crate::links::supply_uri(id)).title).filter(|name| !name.is_empty()).unwrap_or_else(|| id.to_string())
 }
 
 /// How many fields a row's line is made of when the person chose none.
@@ -1151,8 +1158,8 @@ fn held(value: &file::Value) -> serde_json::Value {
         Value::Duration(minutes) => json!(crate::timereport::duration(u32::try_from(*minutes).unwrap_or(0))),
         Value::Choices(ids) => json!(ids),
         Value::YesNo(yes) => json!(yes),
-        Value::Supply(used) => json!({ "id": used.id, "quantity": used.quantity }),
-        Value::Attachment(id) => json!(id),
+        Value::Supply(used) => json!(used),
+        Value::Attachment(ids) => json!(ids),
         Value::Unknown(raw) => serde_json::to_value(raw).unwrap_or(serde_json::Value::Null),
     }
 }
@@ -1178,6 +1185,7 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                 value: match &value {
                     // Of several choices with one that is none: the others, still ticked.
                     file::Value::AsWrittenBefore(_) if f.kind == FieldType::Choices => serde_json::json!(row.fields[id].as_array().into_iter().flatten().filter_map(toml::Value::as_str).filter(|c| f.choice.contains_key(*c)).collect::<Vec<_>>()),
+                    file::Value::Supply(used) => used.iter().map(|u| serde_json::json!({ "id": u.id, "quantity": u.quantity, "name": supply_name(base, &u.id) })).collect(),
                     value => held(value),
                 },
                 words: value_words(base, &value, Some(f), files),
@@ -1198,13 +1206,22 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
     out
 }
 
+/// The attachments a form chooses among, where its kind has a field of them.
+fn files_to_choose(def: Option<&KindDef>, files: &[file::Attachment]) -> Vec<ChoiceView> {
+    if !def.is_some_and(|d| d.field.values().any(|f| f.kind == FieldType::Attachment)) {
+        return Vec::new();
+    }
+    files.iter().map(|a| ChoiceView { id: a.id.clone(), name: a.name.clone() }).collect()
+}
+
 /// One row as its form reads it.
 pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, Error> {
     let client = base.client(id).ok_or(Error::NotFound)?;
     let row = file::row(base.door, id, kind, row_id)?.ok_or(Error::NotFound)?;
     let def = base.settings.kind.get(kind);
     let mut damaged = 0;
-    let files: BTreeMap<String, String> = part(file::attachments(base.door, id), &mut damaged)?.items.into_iter().map(|a| (a.id, a.name)).collect();
+    let attachments = part(file::attachments(base.door, id), &mut damaged)?.items;
+    let files: BTreeMap<String, String> = attachments.iter().map(|a| (a.id.clone(), a.name.clone())).collect();
     let (day, time) = day_and_time(&row.when, base.zone);
     let uri = row.uri(id);
     let mut seen = BTreeSet::new();
@@ -1223,6 +1240,7 @@ pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, E
         read_only: row.read_only(base.settings),
         fields: field_views(base, &row, def, &files),
         appointment: appointment_of(base, client, &uri),
+        files: files_to_choose(def, &attachments),
         ties: base.index.of_row(&uri).filter(|t| super::address::Address::parse(&t.other).is_none() && seen.insert(t.other.clone())).map(|t| named(base, t)).collect(),
     })
 }
@@ -1235,6 +1253,7 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
     let at = (start > 0).then(|| base.at(start)).flatten();
     let day = at.as_ref().map_or(base.today, |at| at.date());
     let row = file::Row { kind: kind.to_string(), ..file::Row::default() };
+    let attachments = if def.field.values().any(|f| f.kind == FieldType::Attachment) { part(file::attachments(base.door, id), &mut 0)?.items } else { Vec::new() };
     Ok(RowView {
         client: id.to_string(),
         client_name: client.shown_name(base.contacts),
@@ -1245,6 +1264,7 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
         day_words: base.day_words(day),
         health_by: kind_words(base, &row),
         fields: field_views(base, &row, Some(def), &BTreeMap::new()),
+        files: files_to_choose(Some(def), &attachments),
         ..RowView::default()
     })
 }
@@ -1283,6 +1303,12 @@ fn reads_one_way(text: &str, language: &str) -> bool {
     }
     // No cents: every mark parts thousands, and a lone one as the language writes it.
     before.iter().all(|mark| mark == last) && parts.iter().all(|g| spaced(g).len() == 1) && by_threes(&parts) && (marks.len() > 1 || (*last == ',' && language.starts_with("en")))
+}
+
+/// Supplies or attachments as a field keeps them: one alone as it is, which a Sioul that knows
+/// no list of them reads, else a list; None for none.
+fn one_or_several(mut all: Vec<toml::Value>) -> Option<toml::Value> {
+    if all.len() > 1 { Some(toml::Value::Array(all)) } else { all.pop() }
 }
 
 /// What a field's editor holds, as the row keeps it: none for an emptied
@@ -1333,14 +1359,34 @@ pub fn typed(def: &FieldDef, value: &serde_json::Value, language: &str) -> Resul
         }
         FieldType::YesNo => value.as_bool().map(|b| Some(toml::Value::Boolean(b))).ok_or_else(refused),
         FieldType::Supply => {
-            let id = value["id"].as_str().unwrap_or_default().trim().to_string();
-            if id.is_empty() {
-                return Ok(None);
+            // Each supply once; none of one is no use of it.
+            let mut used: Vec<file::SupplyUse> = Vec::new();
+            for line in value.as_array().map_or_else(|| std::slice::from_ref(value), Vec::as_slice) {
+                let id = line["id"].as_str().unwrap_or_default().trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                let quantity = line["quantity"].as_f64().or_else(|| number(line["quantity"].as_str().unwrap_or_default())).filter(|q| *q >= 0.0).ok_or_else(refused)?;
+                match used.iter_mut().find(|u| u.id == id) {
+                    Some(there) => there.quantity += quantity,
+                    None => used.push(file::SupplyUse { id, quantity }),
+                }
             }
-            let quantity = value["quantity"].as_f64().or_else(|| number(value["quantity"].as_str().unwrap_or_default())).filter(|q| *q > 0.0).ok_or_else(refused)?;
-            Ok(Some(toml::Value::Table(toml::Table::from_iter([("id".to_string(), toml::Value::String(id)), ("quantity".to_string(), toml::Value::Float(quantity))]))))
+            let held = used.into_iter().filter(|u| u.quantity > 0.0).map(|u| toml::Value::try_from(u).map_err(|_| refused())).collect::<Result<Vec<_>, _>>()?;
+            Ok(one_or_several(held))
         }
-        FieldType::Attachment => super::address::valid_id(&text).then(|| Some(toml::Value::String(text.clone()))).ok_or_else(refused),
+        FieldType::Attachment => {
+            let mut ids: Vec<String> = Vec::new();
+            for id in value.as_array().map_or_else(|| vec![text.clone()], |a| a.iter().map(|v| v.as_str().unwrap_or_default().to_string()).collect()) {
+                if !super::address::valid_id(&id) {
+                    return Err(refused());
+                }
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            Ok(one_or_several(ids.into_iter().map(toml::Value::String).collect()))
+        }
         FieldType::Unknown(_) => Err(refused()),
     }
 }
@@ -1638,6 +1684,53 @@ mod tests {
         f(&Base { door, settings, clients: &clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe })
     }
 
+    /// Fields of supplies and of attachments, from the form to the file and back: their names beside
+    /// what is chosen, several or one, each once; counted by the supply, and named by the export.
+    #[test]
+    fn what_a_record_used_and_shows_is_chosen_read_counted_and_exported() {
+        use crate::clients::count;
+        let door = Memory::new();
+        let settings = Settings::of(&toml::from_str("kinds_version = 1\n[kind.care]\nname = \"Care\"\n[kind.care.field.oils]\nname = \"Oils\"\ntype = \"supply\"\n[kind.care.field.photos]\nname = \"Photos\"\ntype = \"attachment\"\n").unwrap());
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+        let file_named = |name: &str| file::attach(&door, &marie, name, "", "", "image/jpeg", b"x", &settings).unwrap().id;
+        let (before, after) = (file_named("before.jpg"), file_named("after.jpg"));
+        let def = &settings.kind["care"].field;
+        let typed = |field: &str, value: serde_json::Value| super::typed(&def[field], &value, "fr");
+        // One alone is written as an older Sioul reads it; the same twice is one; none is no use.
+        let one = typed("oils", serde_json::json!([{ "id": "oil", "quantity": "2,5" }, { "id": "clay", "quantity": 0 }])).unwrap().unwrap();
+        assert_eq!(one.get("id").and_then(toml::Value::as_str), Some("oil"));
+        let several = typed("oils", serde_json::json!([{ "id": "oil", "quantity": 2 }, { "id": "clay", "quantity": 1 }, { "id": "oil", "quantity": 0.5 }])).unwrap().unwrap();
+        assert_eq!(several.as_array().map(Vec::len), Some(2));
+        assert_eq!((typed("oils", serde_json::json!([])), typed("photos", serde_json::json!([]))), (Ok(None), Ok(None)));
+        assert!(typed("oils", serde_json::json!([{ "id": "oil", "quantity": -1 }])).is_err() && typed("photos", serde_json::json!(["../x"])).is_err());
+        assert_eq!(typed("photos", serde_json::json!([before.clone()])), Ok(Some(before.as_str().into())));
+        let photos = typed("photos", serde_json::json!([before.clone(), after.clone(), before.clone()])).unwrap().unwrap();
+        let row = file::add_row(&door, &marie, "care", "2026-11-03", [("oils".to_string(), several), ("photos".to_string(), photos)].into(), &settings).unwrap();
+        file::add_row(&door, &marie, "care", "2026-11-04", [("oils".to_string(), one)].into(), &settings).unwrap();
+        let names = |uri: &str| Related { title: if uri == "sioul:supply/oil" { "Jojoba oil".into() } else { String::new() }, ..describe(uri) };
+        with_settings(&door, &settings, |base| {
+            let base = &Base { describe: &names, ..*base };
+            let shown = super::row(base, &marie, "care", &row.id).unwrap();
+            assert_eq!(shown.fields[0].value, serde_json::json!([{ "id": "oil", "quantity": 2.5, "name": "Jojoba oil" }, { "id": "clay", "quantity": 1.0, "name": "clay" }]));
+            assert_eq!((shown.fields[0].words.as_str(), shown.fields[1].words.as_str()), ("Jojoba oil × 2.5, clay × 1", "before.jpg, after.jpg"));
+            assert_eq!(shown.fields[1].value, serde_json::json!([before, after]));
+            let offered = |view: &RowView| view.files.iter().map(|f| f.name.clone()).collect::<BTreeSet<_>>();
+            assert_eq!(offered(&shown), ["before.jpg".to_string(), "after.jpg".into()].into());
+            assert_eq!(offered(&blank_row(base, &marie, "care", 0).unwrap()), offered(&shown));
+            let by = count::Question { kind: "care".into(), by: "field".into(), by_field: "oils".into(), ..count::Question::default() };
+            let lines: Vec<(String, String)> = count::answer(base, &by).unwrap().lines.into_iter().map(|l| (l.name, l.words)).collect();
+            assert_eq!(lines, [("clay".to_string(), "1".to_string()), ("Jojoba oil".into(), "2".into())]);
+        });
+        let out = crate::clients::keep::export(&door, &marie, &settings, &crate::clients::Clients::default(), &[], &|id| format!("the {id}")).unwrap();
+        let rows = out.files.iter().filter_map(|(_, bytes)| serde_json::from_slice::<serde_json::Value>(bytes).ok()).map(|v| v.to_string()).collect::<String>();
+        for said in [r#"{"name":"the oil","quantity":2.5}"#, r#"["before.jpg","after.jpg"]"#, r#""supplies":["#] {
+            assert!(rows.contains(said), "{said} in {rows}");
+        }
+        // An attachment taken away is said, by the records that show it.
+        file::remove_attachment(&door, &marie, &after).unwrap();
+        with_settings(&door, &settings, |base| assert_eq!(super::row(base, &marie, "care", &row.id).unwrap().fields[1].words, "before.jpg, attachment no longer here"));
+    }
+
     /// The line of a kind whose person chose no field for it: its first fields that hold
     /// something, three at most, in their order; a long text only alone; never a field removed.
     #[test]
@@ -1906,7 +1999,7 @@ mod tests {
         file::remove_row(&door, &marie.id, "visit", &lasted.id).unwrap();
         // The search and the export say the same.
         let clients = record::list(&door).unwrap().items;
-        let found = |words: &str| crate::clients::search::search(&door, &clients, &[], &now, words).unwrap().items.iter().filter(|h| matches!(h.place, crate::clients::search::Place::Row(..))).count();
+        let found = |words: &str| crate::clients::search::search(&door, &clients, &[], &now, &str::to_string, words).unwrap().items.iter().filter(|h| matches!(h.place, crate::clients::search::Place::Row(..))).count();
         assert_eq!((found("-5"), found("5")), (0, 1));
         let out = crate::clients::keep::export(&door, &marie.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
         let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();

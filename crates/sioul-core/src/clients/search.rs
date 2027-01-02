@@ -11,7 +11,7 @@
 use super::door::Door;
 use super::file;
 use super::record::Client;
-use super::template::Settings;
+use super::template::{FieldType, Settings};
 use super::{Error, Read};
 use crate::contacts::Contact;
 
@@ -44,7 +44,8 @@ fn folded(text: &str) -> String {
 }
 
 /// Every place of every listed client holding all of `words`; files that do not open counted.
-pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], settings: &Settings, words: &str) -> Result<Read<Vec<Hit>>, Error> {
+/// `supply`: a supply's name, by its id.
+pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], settings: &Settings, supply: &dyn Fn(&str) -> String, words: &str) -> Result<Read<Vec<Hit>>, Error> {
     let words: Vec<String> = folded(words).split_whitespace().map(str::to_string).collect();
     let mut out: Read<Vec<Hit>> = Read::default();
     if words.is_empty() {
@@ -91,6 +92,9 @@ pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], setting
                         let def = settings.kind.get(&row.kind).and_then(|k| k.field.get(field));
                         let shown = |s: &str| def.map_or(s, |d| d.choice_name(s)).to_string();
                         let text = def.and_then(|d| row.in_words(d, field)).unwrap_or_else(|| match value {
+                            // An attachment is found by its own name, in its own place.
+                            _ if def.is_some_and(|d| d.kind == FieldType::Attachment) => String::new(),
+                            _ if def.is_some_and(|d| d.kind == FieldType::Supply) && file::uses(value).is_some() => file::uses(value).unwrap_or_default().iter().map(|u| supply(&u.id)).collect::<Vec<_>>().join(", "),
                             toml::Value::String(s) => s.clone(),
                             toml::Value::Array(a) => a.iter().filter_map(|v| v.as_str()).map(shown).collect::<Vec<_>>().join(", "),
                             other => other.to_string(),
@@ -126,7 +130,11 @@ mod tests {
     use super::*;
     use crate::clients::door::Memory;
     use crate::clients::record::{self, Billing};
-    use crate::clients::template::{ChoiceDef, FieldDef, FieldType, KindDef};
+    use crate::clients::template::{ChoiceDef, FieldDef, KindDef};
+
+    fn supply(id: &str) -> String {
+        if id == "jojoba" { "Jojoba oil".into() } else { id.into() }
+    }
 
     #[test]
     fn one_search_over_every_file() {
@@ -137,23 +145,33 @@ mod tests {
         // A choice renamed: its id stays, its name is what the page shows.
         let dry = ChoiceDef { name: "Very rough".into(), ..ChoiceDef::default() };
         kind.field.insert("touch".into(), FieldDef { name: "Touch".into(), kind: FieldType::Choices, choice: [("dry".to_string(), dry)].into(), ..FieldDef::default() });
+        kind.field.insert("oils".into(), FieldDef { name: "Oils".into(), kind: FieldType::Supply, ..FieldDef::default() });
+        kind.field.insert("photo".into(), FieldDef { name: "Photo".into(), kind: FieldType::Attachment, ..FieldDef::default() });
         s.kind.insert("treatment".into(), kind);
         let a = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
         let b = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap();
         file::write_description(&door, &a.id, "Allergique au latex.\nAime le thé.", None, &s).unwrap();
         file::add_row(&door, &b.id, "treatment", "2026-11-03", [("skin".to_string(), toml::Value::from("Rougeurs, peau sèche"))].into(), &s).unwrap();
         let clients = record::list(&door).unwrap().items;
-        let hits = search(&door, &clients, &[], &s, "LATEX allergique").unwrap().items;
+        let hits = search(&door, &clients, &[], &s, &supply, "LATEX allergique").unwrap().items;
         assert_eq!(hits, vec![Hit { client: a.id.clone(), place: Place::Description, line: "Allergique au latex.".into() }]);
-        let hits = search(&door, &clients, &[], &s, "seche").unwrap().items;
+        let hits = search(&door, &clients, &[], &s, &supply, "seche").unwrap().items;
         assert_eq!((hits.len(), &hits[0].place), (1, &Place::Row("treatment".into(), hits[0].place.clone().row_id(), "skin".into())));
         file::add_row(&door, &b.id, "treatment", "2026-11-04", [("touch".to_string(), toml::Value::Array(vec!["dry".into()]))].into(), &s).unwrap();
-        assert_eq!(search(&door, &clients, &[], &s, "very rough").unwrap().items.len(), 1, "a choice by its name");
-        assert!(search(&door, &clients, &[], &s, "dry").unwrap().items.is_empty(), "not by the id it keeps");
-        assert_eq!(search(&door, &clients, &[], &s, "exemple").unwrap().items.len(), 2, "both names");
-        assert!(search(&door, &clients, &[], &s, "  ").unwrap().items.is_empty());
+        assert_eq!(search(&door, &clients, &[], &s, &supply, "very rough").unwrap().items.len(), 1, "a choice by its name");
+        assert!(search(&door, &clients, &[], &s, &supply, "dry").unwrap().items.is_empty(), "not by the id it keeps");
+        // What it used by the supply's name; an attachment it shows is found once, as itself.
+        let pdf = file::attach(&door, &b.id, "Before.jpg", "", "", "image/jpeg", b"x", &s).unwrap();
+        let used: toml::Value = toml::from_str::<toml::Table>("v = [{ id = \"jojoba\", quantity = 5 }, { id = \"clay\", quantity = 1 }]").unwrap()["v"].clone();
+        file::add_row(&door, &b.id, "treatment", "2026-11-05", [("oils".to_string(), used), ("photo".to_string(), pdf.id.as_str().into())].into(), &s).unwrap();
+        let hits = search(&door, &clients, &[], &s, &supply, "jojoba").unwrap().items;
+        assert_eq!((hits.len(), hits[0].line.as_str()), (1, "Jojoba oil, clay"));
+        assert_eq!(search(&door, &clients, &[], &s, &supply, "before").unwrap().items.len(), 1);
+        assert!(search(&door, &clients, &[], &s, &supply, "quantity").unwrap().items.is_empty());
+        assert_eq!(search(&door, &clients, &[], &s, &supply, "exemple").unwrap().items.len(), 2, "both names");
+        assert!(search(&door, &clients, &[], &s, &supply, "  ").unwrap().items.is_empty());
         door.damage(&file::description_path(&a.id));
-        let read = search(&door, &clients, &[], &s, "exemple").unwrap();
+        let read = search(&door, &clients, &[], &s, &supply, "exemple").unwrap();
         assert_eq!((read.items.len(), read.damaged), (2, 1), "a damaged description costs itself");
     }
 

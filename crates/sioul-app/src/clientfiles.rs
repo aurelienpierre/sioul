@@ -187,6 +187,8 @@ fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool, whole: bool) {
             Err(e) => eprintln!("sioul: clients: parts written on a joined client wait to be moved: {e}"),
         }
     }
+    // Whatever else waits: what the records say they used, in the stock.
+    crate::clientsview::stock_follows(door.as_ref(), whole);
     let config = crate::backend::load_config();
     let loaded = crate::work::loaded(shared);
     match sioul_core::clients::moving::run(&config, &loaded, door.as_ref(), gate_open) {
@@ -305,6 +307,16 @@ mod tests {
         for name in ["pub(crate) fn after_exchange(", "pub(crate) fn calendars_came("] {
             assert!(of(name).find("note_soon(shared);").is_some_and(|at| Some(at) < of(name).find("archive_soon(qt, shared);")), "{name}");
         }
+    }
+
+    /// What records used is taken from the stock at each pass, once what joined clients left is
+    /// moved and whatever the move then waits for.
+    #[test]
+    fn the_stock_follows_at_each_pass() {
+        let source = include_str!("clientfiles.rs").replace("\r\n", "\n");
+        let pass = source.split("\nfn pass(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let at = |what: &str| pass.find(what).unwrap();
+        assert!(at("keep::bring_late(") < at("stock_follows(door.as_ref(), whole);") && at("stock_follows(") < at("moving::run("));
     }
 
     /// Clients' files an exchange beside the window's own brought are remembered for its next pass.

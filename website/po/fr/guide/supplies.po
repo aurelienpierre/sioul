@@ -185,8 +185,8 @@ msgstr "**Prévu**, quand une tâche le prévoit : les tâches ouvertes qui l�
 
 #. item
 #: docs/guide/supplies.md:52
-msgid "**History**: what came in and went out, newest first, each saying why and what was left after it (\"Used: 1 → 11\", with its task); **The whole history** shows past the last ten."
-msgstr "**Historique** : ce qui est arrivé et parti, le plus récent d’abord, chacun disant pourquoi et ce qui restait après (« Utilisé : 1 → 11 », avec sa tâche) ; **Tout l’historique** montre au-delà des dix derniers."
+msgid "**History**: what came in and went out, newest first, each saying why and what was left after it (\"Used: 1 → 11\", with its task, or **for a client's record**, which opens it); **The whole history** shows past the last ten."
+msgstr "**Historique** : ce qui est arrivé et parti, le plus récent d’abord, chacun disant pourquoi et ce qui restait après (« Utilisé : 1 → 11 », avec sa tâche, ou **pour la fiche d’un client**, qui s’ouvre d’une pression) ; **Tout l’historique** montre au-delà des dix derniers."
 
 #. item
 #: docs/guide/supplies.md:53

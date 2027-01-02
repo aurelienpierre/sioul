@@ -397,21 +397,23 @@ pub struct Export {
     pub files: Vec<(String, Vec<u8>)>,
 }
 
-/// A field's value as an export says it: a choice, a supply and an attachment
-/// by their names, words as the page says them (`words`, `Row::in_words`),
+/// A field's value as an export says it: a choice by its name, supplies and
+/// attachments as lists, each by its name, words as the page says them (`words`, `Row::in_words`),
 /// everything else as it is kept.
 fn json(def: Option<&FieldDef>, words: Option<String>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
     let choice = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
-        (Some(FieldType::Supply), toml::Value::Table(t)) => {
-            let id = t.get("id").and_then(toml::Value::as_str).unwrap_or_default();
-            serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
-        }
-        (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
+        (Some(FieldType::Supply), raw) if file::uses(raw).is_some() => used(&file::uses(raw).unwrap_or_default(), supply),
+        (Some(FieldType::Attachment), raw) if file::held_files(raw).is_some() => file::held_files(raw).unwrap_or_default().into_iter().map(|id| files.get(&id).cloned().unwrap_or(id)).collect(),
         _ if words.is_some() => words.into(),
         (_, toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
     }
+}
+
+/// Supplies used, each by its name with its quantity.
+fn used(all: &[file::SupplyUse], supply: &dyn Fn(&str) -> String) -> serde_json::Value {
+    all.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect()
 }
 
 /// The name each field of `rows` is exported by, by its id: the template's,
@@ -434,8 +436,8 @@ fn field_names(def: Option<&KindDef>, rows: &[file::Row]) -> BTreeMap<String, St
 /// Export for them…: `client.json` (its name and billing identity), the
 /// description, the notes in Markdown and the attachments in their folders
 /// (named by the template's words), and each kind's rows as JSON, its
-/// fields and their choices by their names, with what each used (`supply`: a
-/// supply's name by its id). A file that does not open is left out and
+/// fields and their choices by their names, with everything each used
+/// (`supplies`; `supply`: a supply's name by its id). A file that does not open is left out and
 /// counted in `client.json`.
 pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::Clients, contacts: &[crate::contacts::Contact], supply: &dyn Fn(&str) -> String) -> Result<Export, Error> {
     let client = record::find(door, id)?.ok_or(Error::NotFound)?;
@@ -509,8 +511,9 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
                 };
                 let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), said(f, v))).collect();
                 let mut one = serde_json::json!({ "id": r.id, "when": r.when, "fields": fields });
-                if !r.supplies.is_empty() {
-                    one["supplies"] = r.supplies.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect();
+                let all = r.used(def);
+                if !all.is_empty() {
+                    one["supplies"] = used(&all, supply);
                 }
                 one
             })

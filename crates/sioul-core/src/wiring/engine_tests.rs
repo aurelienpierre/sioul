@@ -1961,5 +1961,12 @@ fn a_clock_gone_back_for_a_moment_moves_nothing() {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), written.to_string());
     }
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "nothing is left beside");
+    // Ahead at first, put right, gone back, put right, ahead and back again: the first good moment each time.
+    std::fs::remove_file(&path).unwrap();
+    let (ahead, gone) = (written + 13 * 365 * day, written - 7 * 365 * day);
+    let asked = [(ahead, ahead), (written, written), (gone, gone), (written + day, written), (gone, gone), (written + 5 * day, written)];
+    for (n, (now, is)) in asked.into_iter().enumerate() {
+        assert_eq!(since_at(&path, now), is, "{n}");
+    }
     std::fs::remove_dir_all(&folder).unwrap();
 }

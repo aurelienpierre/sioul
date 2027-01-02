@@ -1763,10 +1763,14 @@ fn theirs_json(extension: &str, set: &BroughtSet) -> Value {
 /// `theirs_json` of a set as the settings (`refused`) and the clients of this device say it. Those out
 /// of the lists by the set's word are not clients, whatever became of the setting (the extension taken
 /// out, then installed again). Why the others stay is said only where they were gone through: where
-/// some are out; else how many are still there.
+/// some are out; else how many are still there. Where the setting stands and some are listed, the set's
+/// people are clients, and how many are out is told beside the way back.
 fn theirs_said(refused: bool, stands: sioul_core::clients::extension::SetStands) -> Value {
     if !refused && stands.away == 0 {
         return json!({ "line": say("clients-set-theirs", &[]), "button": say("clients-set-not-mine", &[]), "mine": false });
+    }
+    if !refused && stands.listed > 0 {
+        return json!({ "line": format!("{}. {}", say("clients-set-theirs", &[]), say("clients-set-out", &[("count", stands.away.to_string())])), "button": say("clients-set-mine", &[]), "mine": true });
     }
     let others = match stands.listed {
         0 => String::new(),
@@ -4521,8 +4525,14 @@ mod tests {
         assert_eq!(said(true, 3, 37), (true, format!("{away} {}", stay(3))));
         // Another device, which went through none of them: no reason is given.
         assert_eq!(said(true, 40, 0), (true, format!("{away} {}", still(40))));
-        // The setting gone with the extension, then installed again: the way back is offered.
-        assert_eq!(said(false, 2, 38), (true, format!("{away} {}", still(2))));
+        // The setting gone with the extension, then installed again, or one person left out alone:
+        // the way back is offered, and those listed are still said to be clients.
+        for (listed, out) in [(2, 38), (39, 1)] {
+            let line = said(false, listed, out);
+            assert_eq!(line, (true, format!("{}. {}", say("clients-set-theirs", &[]), say("clients-set-out", &[("count", out.to_string())]))));
+            assert!(!line.1.contains(&away));
+        }
+        assert_eq!(said(false, 0, 40), (true, away));
     }
 
     /// A set's line says where its contacts went and, when some cards were

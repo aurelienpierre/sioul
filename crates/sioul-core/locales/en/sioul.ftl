@@ -12581,6 +12581,7 @@ supplies-history-all = The whole history
 supplies-moved-count = Counted: { $quantity }
 supplies-moved-received = Received: { $quantity }
 supplies-moved-used = Used: { $quantity }
+supplies-moved-record = for a client's record
 supplies-archive = Archive
 supplies-unarchive = Bring it back
 supplies-section = Supplies
@@ -14897,6 +14898,14 @@ clients-set-still = { $count ->
     [one] One is still among your clients here.
    *[other] { $count } are still among your clients here.
 }
+clients-set-out = { $count ->
+    [one] One is no longer among them here.
+   *[other] { $count } are no longer among them here.
+}
+clients-set-said-not-back = { $count ->
+    [one] One could not come back.
+   *[other] { $count } could not come back.
+}
 clients-set-said-gone = { $count ->
     [0] None of these people leaves your clients.
     [one] One person is no longer among your clients. Their contact card stays.
@@ -14933,6 +14942,9 @@ clients-error-damaged = A part of this client's file does not open: what could b
 clients-error-changed = It was changed elsewhere meanwhile, so nothing was written.
 clients-row-changed = It was changed elsewhere meanwhile, so nothing was written. What you typed is still here: Save writes it.
 clients-field-now = In the record now: { $value }
+clients-file-take = Attachment to add
+clients-file-take-out = Take { $name } out of this field
+clients-file-add = Add a file…
 clients-error-not-found = It is no longer there.
 clients-error-empty = Nothing was filled in, so nothing was kept.
 clients-error-not-here = This client's file is not on this device.
@@ -15018,6 +15030,7 @@ clients-place-description = Description
 clients-place-note = Note
 clients-place-row = { $kind } of { $day }
 clients-place-attachment = Attachment
+clients-file-gone = attachment no longer here
 clients-yes = Yes
 clients-no = No
 clients-card-gone = A card that is no longer in your contacts
@@ -15088,8 +15101,8 @@ clients-type-duration = A duration
 clients-type-choice = One choice
 clients-type-choices = Several choices
 clients-type-yes-no = Yes or no
-clients-type-supply = A supply
-clients-type-attachment = An attachment
+clients-type-supply = Supplies used
+clients-type-attachment = Attachments
 clients-value-unreadable = “{ $field }” does not read as what this field holds.
 clients-amount-unreadable = “{ $field }”: not an amount, or one that reads two ways. Write 1500, 1,500.50 or 0.12.
 clients-attach-title = Attach to their file
@@ -15126,8 +15139,14 @@ clients-said-description = Description saved.
 clients-said-note = Note saved.
 clients-said-row = { $kind }: saved.
 clients-said-note-removed = Note removed.
+clients-said-row-under = { $kind }: saved. Stock under zero: { $what }.
+clients-said-row-stock-later = { $kind }: saved. The stock will follow once the supplies open.
 clients-said-row-removed = Record removed.
 clients-said-file-removed = Attachment removed.
+clients-said-file-removed-shown = { $count ->
+    [one] Attachment removed. One record shows it.
+   *[other] Attachment removed. { $count } records show it.
+}
 clients-said-archived = Client archived.
 clients-said-unarchived = Client out of the archive.
 clients-said-tied = Appointment tied to the client.

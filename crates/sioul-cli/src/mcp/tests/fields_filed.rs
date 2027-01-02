@@ -762,6 +762,14 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
     assert_eq!(full["isError"], true, "{full}");
     assert!(get(&mut server)["lots"].as_array().into_iter().flatten().all(|l| l["full"].is_null()));
     assert_eq!(get(&mut server)["stock"], 7, "the count of the lot undone");
+    // What a client's record used is in the stock, and says nothing of whose it is.
+    let now = jiff::Timestamp::now().as_second();
+    let of_a_record = |quantity: i64, at: i64| supplies::Move { id: "zz-used-by-a-record".into(), at, on: Some(at), supply: id.clone(), kind: supplies::Kind::Used, quantity: Qty::whole(quantity), for_row: "sioul:client/11111111-2222-4333-8444-555555555555/db/care/66666666-2222-4333-8444-555555555555".into(), ..Default::default() };
+    supplies::record(&root, &device, &[of_a_record(1, now + 1)], &[]).unwrap();
+    let with_it = get(&mut server);
+    let line = with_it["moves"].as_array().into_iter().flatten().find(|m| m["id"] == "zz-used-by-a-record").cloned().unwrap();
+    assert!(line["quantity"] == 1 && line.get("for").is_none() && !serde_json::to_string(&with_it).unwrap().contains("sioul:client"), "{line}");
+    supplies::record(&root, &device, &[of_a_record(0, now + 2)], &[]).unwrap();
     for (arguments, why) in [
         (json!({ "supply": supply, "kind": "lost", "quantity": 1 }), "received (so many came in) or count"),
         (json!({ "supply": supply, "kind": "count", "quantity": -1 }), "0 or more"),

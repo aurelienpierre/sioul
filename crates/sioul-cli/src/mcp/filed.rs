@@ -694,7 +694,7 @@ pub(super) fn boxes_partly(done: i64, count: i64, amount: &str, why: &str) -> St
 /// A supply's whole record, as agents read it (`get_supply`'s `fields`):
 /// every field of its entry in the list (`supplies::Supply`), then where it
 /// stands, its lots and its movements (a movement's task "" when kept from
-/// agents).
+/// agents; one a client's record made never says whose: `for` is left out).
 ///
 /// `health`: a supply of the health list, a medicine's boxes. Its doses'
 /// lines are left out of `moves` (review 05, 11): each says when a dose
@@ -739,6 +739,9 @@ fn supply_record(stock: &Stock, consent: &Consent, supply: &Supply, health: bool
             let mut line = serde_json::to_value(m).unwrap_or(Value::Null);
             if !m.task.is_empty() && !consent.allows(&links::task_uri(&m.task)) {
                 line["task"] = json!("");
+            }
+            if let Some(line) = line.as_object_mut() {
+                line.remove("for");
             }
             line
         })

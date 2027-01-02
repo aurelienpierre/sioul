@@ -236,6 +236,11 @@ fn groups(base: &Base, q: &Question, def: &KindDef, one: &Counted) -> Result<Vec
                     let ids: BTreeSet<String> = ids.into_iter().collect();
                     ids.into_iter().map(|id| field.choice.get(&id).map_or(((u32::MAX - 1, id.clone()), id.clone(), id.clone()), |c| ((c.place, id.clone()), id.clone(), c.name.clone()))).collect()
                 }
+                // A line for each supply: the records that used it.
+                Value::Supply(used) => used.into_iter().map(|u| {
+                    let name = super::view::supply_name(base, &u.id);
+                    ((0, format!("{} {}", folded(&name), u.id)), u.id, name)
+                }).collect(),
                 Value::YesNo(yes) => vec![((u32::from(!yes), String::new()), if yes { "yes" } else { "no" }.to_string(), base.tr.text(if yes { "clients-yes" } else { "clients-no" }, None))],
                 value => {
                     let words = value_words(base, &value, Some(field), &BTreeMap::new());
@@ -344,6 +349,10 @@ pub fn behind(base: &Base, q: &Question, key: Option<&str>) -> Result<Vec<Behind
         None => (0..read.items.len()).collect(),
         Some(key) => lined(base, q, def, &read.items)?.into_iter().find(|(k, ..)| k == key).map(|(.., at)| at).unwrap_or_default(),
     };
+    // The attachments a record shows, by their names: read where a field holds some.
+    let holds_files = def.field.values().any(|f| f.kind == FieldType::Attachment);
+    let clients: BTreeSet<&String> = if holds_files { at.iter().map(|i| &read.items[*i].client).collect() } else { BTreeSet::new() };
+    let files: BTreeMap<String, String> = clients.into_iter().filter_map(|c| file::attachments(base.door, c).ok()).flat_map(|read| read.items).map(|a| (a.id, a.name)).collect();
     Ok(at
         .into_iter()
         .map(|i| {
@@ -354,7 +363,7 @@ pub fn behind(base: &Base, q: &Question, key: Option<&str>) -> Result<Vec<Behind
                 client: one.client.clone(),
                 kind: q.kind.clone(),
                 id: one.row.id.clone(),
-                line: [day, row_line(base, &one.row, Some(def), &BTreeMap::new())].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "),
+                line: [day, row_line(base, &one.row, Some(def), &files)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "),
             }
         })
         .collect())

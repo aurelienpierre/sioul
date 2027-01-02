@@ -42,6 +42,7 @@ pub mod record;
 pub mod search;
 pub mod template;
 pub mod ties;
+pub mod used;
 pub mod view;
 #[cfg(test)]
 mod files_tests;

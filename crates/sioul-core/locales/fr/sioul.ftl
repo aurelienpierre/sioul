@@ -13074,6 +13074,7 @@ supplies-history-all = Tout l’historique
 supplies-moved-count = Compté : { $quantity }
 supplies-moved-received = Reçu : { $quantity }
 supplies-moved-used = Utilisé : { $quantity }
+supplies-moved-record = pour la fiche d’un client
 supplies-archive = Archiver
 supplies-unarchive = Le reprendre
 supplies-section = Stocks
@@ -15386,6 +15387,14 @@ clients-set-still = { $count ->
     [one] Une est encore parmi vos clients ici.
    *[other] { $count } sont encore parmi vos clients ici.
 }
+clients-set-out = { $count ->
+    [one] Une n’en fait plus partie ici.
+   *[other] { $count } n’en font plus partie ici.
+}
+clients-set-said-not-back = { $count ->
+    [one] Une n’a pas pu revenir.
+   *[other] { $count } n’ont pas pu revenir.
+}
 clients-set-said-gone = { $count ->
     [0] Aucune de ces personnes ne quitte vos clients.
     [one] Une personne n’est plus parmi vos clients. Sa fiche de contact reste.
@@ -15422,6 +15431,9 @@ clients-error-damaged = Une partie du dossier de ce client ne s’ouvre pas : 
 clients-error-changed = Il a été changé ailleurs entre-temps, et rien n’a été écrit.
 clients-row-changed = Elle a été changée ailleurs entre-temps, et rien n’a été écrit. Ce que vous avez saisi est toujours là : Enregistrer l’écrit.
 clients-field-now = Dans la fiche à présent : { $value }
+clients-file-take = Pièce jointe à ajouter
+clients-file-take-out = Retirer { $name } de ce champ
+clients-file-add = Ajouter un fichier…
 clients-error-not-found = Il n’est plus là.
 clients-error-empty = Rien n’a été rempli, donc rien n’a été gardé.
 clients-error-not-here = Le dossier de ce client n’est pas sur cet appareil.
@@ -15507,6 +15519,7 @@ clients-place-description = Description
 clients-place-note = Note
 clients-place-row = { $kind }, { $day }
 clients-place-attachment = Pièce jointe
+clients-file-gone = pièce jointe qui n’est plus là
 clients-yes = Oui
 clients-no = Non
 clients-card-gone = Une carte qui n’est plus dans vos contacts
@@ -15577,8 +15590,8 @@ clients-type-duration = Une durée
 clients-type-choice = Un choix
 clients-type-choices = Plusieurs choix
 clients-type-yes-no = Oui ou non
-clients-type-supply = Un article des stocks
-clients-type-attachment = Une pièce jointe
+clients-type-supply = Articles utilisés
+clients-type-attachment = Pièces jointes
 clients-value-unreadable = « { $field } » : ce qui est écrit ne se lit pas comme ce que ce champ contient.
 clients-amount-unreadable = « { $field } » : ce n’est pas un montant, ou il se lit de deux façons. Écrivez 1500, 1 500,50 ou 0,12.
 clients-attach-title = Joindre à son dossier
@@ -15615,8 +15628,14 @@ clients-said-description = Description enregistrée.
 clients-said-note = Note enregistrée.
 clients-said-row = { $kind } : enregistré.
 clients-said-note-removed = Note retirée.
+clients-said-row-under = { $kind } : enregistré. Stock sous zéro : { $what }.
+clients-said-row-stock-later = { $kind } : enregistré. Le stock suivra quand les articles s’ouvriront.
 clients-said-row-removed = Fiche retirée.
 clients-said-file-removed = Pièce jointe retirée.
+clients-said-file-removed-shown = { $count ->
+    [one] Pièce jointe retirée. Une fiche la montre.
+   *[other] Pièce jointe retirée. { $count } fiches la montrent.
+}
 clients-said-archived = Client archivé.
 clients-said-unarchived = Client sorti des archives.
 clients-said-tied = Rendez-vous lié au client.

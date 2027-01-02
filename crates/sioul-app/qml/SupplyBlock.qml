@@ -1147,6 +1147,18 @@ ColumnLayout {
                             block.window.openTask(line.modelData.task)
                     }
                 }
+                // A client's record used it: in words that name nobody, opened on their page.
+                Button {
+                    objectName: "supplyHistoryRecord"
+                    visible: (line.modelData.record || "") !== ""
+                    flat: true
+                    font.pixelSize: 12
+                    text: block.sioul.text("supplies-moved-record")
+                    onClicked: {
+                        if (block.window)
+                            block.window.showClientRecord(line.modelData.client, line.modelData.record)
+                    }
+                }
             }
         }
         WrapButton {

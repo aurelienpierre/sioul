@@ -185,8 +185,8 @@ msgstr "**Quand** : depuis le début, ce mois-ci ou cette année, le mois ou l
 
 #. item
 #: docs/guide/client-files.md:58
-msgid "**For each**: a month, a year, a client, or one of your fields. Each line has its figure; press it to see the records behind it, and open one."
-msgstr "**Pour chaque** : un mois, une année, un client, ou l’un de vos champs. Chaque ligne a son chiffre ; appuyez dessus pour voir les fiches qui le composent, et en ouvrir une."
+msgid "**For each**: a month, a year, a client, or one of your fields (for the supplies used, a line for each). Each line has its figure; press it to see the records behind it, and open one."
+msgstr "**Pour chaque** : un mois, une année, un client, ou l’un de vos champs (pour les articles utilisés, une ligne pour chacun). Chaque ligne a son chiffre ; appuyez dessus pour voir les fiches qui le composent, et en ouvrir une."
 
 #. item
 #: docs/guide/client-files.md:59
@@ -215,8 +215,8 @@ msgstr "**Dossiers et fiches…**, sur la page d’un client, dit ce que chaque 
 
 #. item
 #: docs/guide/client-files.md:69
-msgid "**Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open."
-msgstr "**Vos fiches** : chaque modèle de fiche et ses champs : une ligne, un texte, un nombre, un montant, un jour, une durée, un choix ou plusieurs, oui ou non. **Proposée sur un rendez-vous, comme sa séance** fait d’un modèle celui que **Écrire la séance** peut ouvrir."
+msgid "**Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no, supplies, attachments. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open."
+msgstr "**Vos fiches** : chaque modèle de fiche et ses champs : une ligne, un texte, un nombre, un montant, un jour, une durée, un choix ou plusieurs, oui ou non, des articles utilisés, des pièces jointes. **Proposée sur un rendez-vous, comme sa séance** fait d’un modèle celui que **Écrire la séance** peut ouvrir."
 
 #. item
 #: docs/guide/client-files.md:70
@@ -225,71 +225,86 @@ msgstr "**Vos dossiers** : là où vont les notes."
 
 #. paragraph
 #: docs/guide/client-files.md:72
+msgid "Two kinds of field lead elsewhere:"
+msgstr "Deux types de champ mènent ailleurs :"
+
+#. item
+#: docs/guide/client-files.md:74
+msgid "**Supplies used**: in the record, choose a supply and how many, in its own unit. Saving takes them out of your [stock](supplies.md); changing or removing the record puts the stock right. If the stock goes under zero, Sioul says so and saves all the same. The field shows only if you keep supplies."
+msgstr "**Articles utilisés** : dans la fiche, choisissez un article et sa quantité, dans son unité à lui. Enregistrer les retire de votre [stock](supplies.md) ; changer ou retirer la fiche remet le stock d’accord avec elle. Si le stock passe sous zéro, Sioul le dit et enregistre quand même. Le champ ne se voit que si vous tenez des stocks."
+
+#. item
+#: docs/guide/client-files.md:75
+msgid "**Attachments**: in the record, choose some of the client's attachments, or **Add a file…**. Each opens from there. Taking one out of the field leaves it in the client's file."
+msgstr "**Pièces jointes** : dans la fiche, choisissez parmi les pièces jointes du client, ou **Ajouter un fichier…**. Chacune s’ouvre depuis la fiche. Retirée du champ, elle reste dans le dossier du client."
+
+#. paragraph
+#: docs/guide/client-files.md:77
 msgid "The arrow at the end of a field's row opens its settings:"
 msgstr "La flèche au bout de la ligne d’un champ ouvre ses réglages :"
 
 #. item
-#: docs/guide/client-files.md:74
+#: docs/guide/client-files.md:79
 msgid "what it holds, and a number's unit. Sioul offers only the changes that keep the meaning of what is already written: a line can become a number, an amount or a day, and one choice can become several. For anything else, add a new field. Choose it, then press **Change the type**. If something may not fit, Sioul says so first: it stays **as written before**, and nothing of it is lost. If you change a unit, your past records read in the new one, and Sioul says that first too;"
 msgstr "ce qu’il contient, et l’unité d’un nombre. Sioul ne propose que les changements qui gardent le sens de ce qui est déjà écrit : une ligne peut devenir un nombre, un montant ou un jour, et un choix peut en devenir plusieurs. Pour tout le reste, ajoutez un nouveau champ. Choisissez-le, puis appuyez sur **Changer le type**. Si quelque chose peut ne plus convenir, Sioul le dit d’abord : cela reste **tel qu’écrit avant**, et rien n’en est perdu. Si vous changez une unité, vos anciennes fiches se lisent dans la nouvelle, et Sioul le dit d’abord aussi ;"
 
 #. item
-#: docs/guide/client-files.md:75
+#: docs/guide/client-files.md:80
 msgid "**In the record's line, on the client's page**: what you read of each record before you open it. While you choose no field, Sioul shows the first three that are filled in;"
 msgstr "**Dans la ligne de la fiche, sur la page du client** : ce que vous lisez de chaque fiche avant de l’ouvrir. Tant que vous ne choisissez aucun champ, Sioul montre les trois premiers qui sont remplis ;"
 
 #. item
-#: docs/guide/client-files.md:76
+#: docs/guide/client-files.md:81
 msgid "**Move up** and **Move down**: its place in the form;"
 msgstr "**Monter** et **Descendre** : sa place dans le formulaire ;"
 
 #. item
-#: docs/guide/client-files.md:77
+#: docs/guide/client-files.md:82
 msgid "the choices of a list: rename one, or remove it. A record that holds a choice you removed keeps it."
 msgstr "les choix d’une liste : renommez-en un, ou retirez-le. Une fiche qui contient un choix retiré le garde."
 
 #. paragraph
-#: docs/guide/client-files.md:79
+#: docs/guide/client-files.md:84
 msgid "A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**."
 msgstr "Un modèle de fiche se déplace de la même façon, sous **Ses réglages et ses champs**. Quand plusieurs sont proposés sur un rendez-vous, vous choisissez là **celle qu’ouvre « Écrire la séance »**."
 
 #. paragraph
-#: docs/guide/client-files.md:81
+#: docs/guide/client-files.md:86
 msgid "Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone. A folder you removed says how many things it still holds, and in how many clients' files: **Move them all** puts them in another folder, with one **Undo**."
 msgstr "Renommez tout, quand vous voulez. Retirer un champ, un modèle ou un dossier le cache de ce qui vient ensuite : ce que vos dossiers y contiennent est gardé, et **Remettre** le montre de nouveau. D’ici là, sa ligne s’ouvre sur sa seule marque de santé. Un dossier retiré dit combien d’éléments il contient encore, et chez combien de clients : **Tout déplacer** les met dans un autre dossier, avec un seul **Annuler**."
 
 #. heading
-#: docs/guide/client-files.md:83
+#: docs/guide/client-files.md:88
 msgid "Health"
 msgstr "Santé"
 
 #. paragraph
-#: docs/guide/client-files.md:85
+#: docs/guide/client-files.md:90
 msgid "Mark what is about someone's health, and Sioul keeps the invoices you issue to that client from AI agents until you let them into your clients' files, and their name out of the name of the printed copy. In **Folders and records…**, mark a folder, a kind of record or a field: the arrow at the end of its row, or **Its settings and fields** for a kind. In a client's file, mark one note or one record by **Health** in its form, and one attachment by its **⋮**."
 msgstr "Marquez ce qui touche à la santé de quelqu’un, et Sioul garde des agents d’IA les factures que vous émettez à ce client tant que vous ne leur ouvrez pas les dossiers de vos clients, et son nom hors du nom de la copie imprimée. Dans **Dossiers et fiches…**, marquez un dossier, un modèle de fiche ou un champ : la flèche au bout de sa ligne, ou **Ses réglages et ses champs** pour un modèle. Dans le dossier d’un client, marquez une note ou une fiche par **Santé** dans son formulaire, et une pièce jointe par son **⋮**."
 
 #. paragraph
-#: docs/guide/client-files.md:87
+#: docs/guide/client-files.md:92
 msgid "What is marked says **Health** on its line. What is in a marked folder, a record of a marked kind and a record that fills a marked field are health too: Sioul says which makes it so, and you take the mark off there, once Sioul has told you that what relied on it is no longer health. What leaves a marked folder stays health, until you say otherwise. A device that does not have all your folders and kinds of record yet counts what it cannot place as health. An invoice you already issued stays as it was."
 msgstr "Ce qui est marqué le dit sur sa ligne : **Santé**. Ce qui est dans un dossier marqué, une fiche d’un modèle marqué et une fiche qui remplit un champ marqué le sont aussi : Sioul dit d’où cela vient, et la marque se retire à cet endroit, une fois que Sioul vous a dit que ce qui comptait sur elle n’est plus de la santé. Ce qui quitte un dossier marqué reste de la santé, jusqu’à ce que vous disiez autrement. Un appareil qui n’a pas encore tous vos dossiers et modèles de fiche compte comme santé ce qu’il ne peut pas situer. Une facture déjà émise reste comme elle était."
 
 #. paragraph
-#: docs/guide/client-files.md:89
+#: docs/guide/client-files.md:94
 msgid "Once something is marked, **⚙** asks whether yours is a health profession bound by secrecy. If you answer no, the page of a client whose file holds a mark offers to note the day they agreed, on their card."
 msgstr "Dès que quelque chose est marqué, **⚙** demande si vous exercez une profession de santé tenue au secret. Si vous répondez non, la page d’un client dont le dossier contient une marque propose de noter, sur sa carte, le jour de son accord."
 
 #. paragraph
-#: docs/guide/client-files.md:91
+#: docs/guide/client-files.md:96
 msgid "**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times). If clients' files stay on this device, make those clients' invoices here: your other devices keep what they already had, and may not know what changed since. When you let the files travel again, what your other devices hold takes its place for anything changed on both sides; your version stays beside it, and you choose. What you removed here comes back if they still hold it."
 msgstr "**Cabinet de soins**, sous **Partir d’un métier**, montre ensuite trois protections, chacune éteinte tant que vous ne l’activez pas. Vous les retrouvez dans [Paramètres ▸ Agents d’IA](settings.md#ai-agents), dans [Paramètres ▸ Partage](settings.md#your-folder-and-sharing) (**Dossiers des clients**) et sous **⚙** (les durées de conservation). Si les dossiers des clients restent sur cet appareil, faites ici les factures de ces clients : vos autres appareils gardent ce qu’ils avaient déjà, et peuvent ignorer ce qui a changé depuis. Quand vous laissez les dossiers voyager de nouveau, ce que gardent vos autres appareils prend la place de ce qui a changé des deux côtés ; votre version reste à côté, et vous choisissez. Ce que vous avez retiré ici revient s’ils le gardent encore."
 
 #. heading
-#: docs/guide/client-files.md:93
+#: docs/guide/client-files.md:98
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/client-files.md:95
+#: docs/guide/client-files.md:100
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
 

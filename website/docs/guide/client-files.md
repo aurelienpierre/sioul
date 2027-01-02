@@ -55,7 +55,7 @@ When two devices changed the same note, record or description before they exchan
 
 - **Count**: records, clients, or a figure of yours (a price, a duration): its sum, average, lowest, highest or median.
 - **When**: since the beginning, this month or year, the last one, or from a day to another.
-- **For each**: a month, a year, a client, or one of your fields. Each line has its figure; press it to see the records behind it, and open one.
+- **For each**: a month, a year, a client, or one of your fields (for the supplies used, a line for each). Each line has its figure; press it to see the records behind it, and open one.
 - **Only those where…**: a choice, a word, at least or at most a figure. Several of them must all be true.
 
 A record with no figure where you ask for one is not counted, and Sioul says how many there are. **Keep this question…** gives it a name, and it comes back with one press, on your other devices too. **Export for a spreadsheet…**, on a computer, writes the lines in a file; for a line per client, **Without your clients' names** puts a number in place of each. That file is not sealed.
@@ -66,8 +66,13 @@ A figure about your patients or your clients is for you. Publishing it, or using
 
 **Folders and records…**, on a client's page, says what every file offers. **Start from a trade** gives a first set (beauty care, a care practice, consulting, a craft), which is then yours to change:
 
-- **Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open.
+- **Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no, supplies, attachments. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open.
 - **Your folders**: where notes go.
+
+Two kinds of field lead elsewhere:
+
+- **Supplies used**: in the record, choose a supply and how many, in its own unit. Saving takes them out of your [stock](supplies.md); changing or removing the record puts the stock right. If the stock goes under zero, Sioul says so and saves all the same. The field shows only if you keep supplies.
+- **Attachments**: in the record, choose some of the client's attachments, or **Add a file…**. Each opens from there. Taking one out of the field leaves it in the client's file.
 
 The arrow at the end of a field's row opens its settings:
 

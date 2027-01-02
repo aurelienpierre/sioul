@@ -58,6 +58,8 @@ Item {
         // An act answered only when the test says so (`waiting`, each a call).
         property bool slow: false
         property var waiting: []
+        // What the files chosen became in the client's file.
+        property var attached: []
         property bool noteHealth: false
         property string noteText: "Agreed.\n"
         property string today: "2026-12-30"
@@ -133,7 +135,7 @@ Item {
             if (kind === "clients-search")
                 return { words: asked.words, found: asked.words === "nothing" ? [] : asked.words === "agreed" ? [{ client: "c-1", name: "Marie Exemple", place: "A note", line: "Agreed.", opens: "note", kind: "", id: "n-1" }] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
             if (kind === "clients-count-form")
-                return { kinds: [{ id: "treatment", name: "Treatment", fields: [{ id: "price", name: "Price", type: "amount", unit: "€", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", choices: [{ id: "dry", name: "Dry" }, { id: "calm", name: "Calm" }] }, { id: "photo", name: "Photo", type: "attachment", unit: "", choices: [] }] }, { id: "visit", name: "Visit", fields: [] }], kept: mock.kept, problem: "" }
+                return { kinds: [{ id: "treatment", name: "Treatment", fields: [{ id: "price", name: "Price", type: "amount", unit: "€", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", choices: [{ id: "dry", name: "Dry" }, { id: "calm", name: "Calm" }] }, { id: "photo", name: "Photo", type: "attachment", unit: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", choices: [] }] }, { id: "visit", name: "Visit", fields: [] }], kept: mock.kept, problem: "" }
             if (kind === "clients-count")
                 return { lines: asked.question.by === "month" ? [{ key: "2026-11", name: "November 2026", words: "1", part: 0.5 }, { key: "2026-12", name: "December 2026", words: "2", part: 1 }] : [], total: "3", records: 3, unsaid: asked.question.measure === "sum" ? 1 : 0, damaged: 0, problem: "" }
             if (kind === "clients-count-behind")
@@ -172,6 +174,8 @@ Item {
             // A record changed meanwhile: a mark goes over the version read alone.
             const stale = act === "row" && mock.rowNow !== "" && mock.calls[mock.calls.length - 1].args.generation !== undefined && mock.calls[mock.calls.length - 1].args.generation !== mock.rowNow
             const answer = { kind: "client-file", act: act, id: stale ? "" : mock.wrote, problem: stale ? "Changed elsewhere." : mock.refuses, changed: stale }
+            if (act === "attach")
+                answer.files = mock.attached
             if (act === "start")
                 answer.proposes = ["keep-tied", "stay-here", "keeping"]
             if (act === "erase-asks")
@@ -271,6 +275,7 @@ Item {
             mock.rowNow = ""
             mock.slow = false
             mock.waiting = []
+            mock.attached = []
             mock.noteHealth = false
             mock.noteText = "Agreed.\n"
             mock.today = "2026-12-30"
@@ -455,6 +460,7 @@ Item {
             const count = one(page, "clientsCount")
             compare(one(page, "countWhole").words, "3")
             compare(all(page, "countLine").length, 0)
+            verify(count.groups.some(g => g.by_field === "used") && !count.groups.some(g => g.by_field === "photo"), "a line for each supply, never for each attachment")
             choose(one(page, "countBy"), "clients-count-month")
             tryVerify(() => all(page, "countLine").length === 2, 2000, "a line for each month")
             compare(all(page, "countLine")[1].words, "2")
@@ -659,6 +665,103 @@ Item {
             compare(sent.time, "14:00")
             compare(JSON.stringify(sent.fields), JSON.stringify({ services: "Pe", skin: "oily", areas: ["hands"], photo: true }))
             tryVerify(() => all(overlay(), "clientField").length === 0, 2000, "saved: the form closes")
+        }
+
+        // A record's supplies and attachments: `holds`, what each field has; `more`, what the form offers.
+        function withLists(used, photos, more) {
+            const field = (id, name, type, value, words) => ({ id: id, name: name, type: type, unit: "", value: value, words: words, says: "", choices: [] })
+            mock.rowFields = [field("services", "Services", "line", "Peeling", "Peeling"), field("used", "Used", "supply", used, used.map(u => u.name).join(", ")), field("photo", "Photo", "attachment", photos, photos.join(", "))]
+            mock.rowMore = Object.assign({ supplies: [{ id: "clay", name: "Clay", unit: "" }, { id: "oil", name: "Jojoba oil", unit: "ml" }], files: [{ id: "f-1", name: "before.jpg" }, { id: "f-2", name: "after.jpg" }] }, more)
+        }
+        function edges(item, into) {
+            for (const child of (item.children || [])) {
+                if (!child.visible)
+                    continue
+                if (child.mapToItem(root, child.width, 0).x > root.width + 0.5)
+                    into.push(child.objectName || String(child))
+                edges(child, into)
+            }
+            return into
+        }
+
+        // What a record used: a supply of the stock and how many in its own unit, a line each; the
+        // last quantity typed is taken by Save. One put away since keeps its name.
+        function test_a_record_says_what_it_used() {
+            root.width = 412
+            withLists([{ id: "old", quantity: 2, name: "Old balm" }], [])
+            const page = made()
+            page.open("c-1")
+            page.openRow("c-1", "treatment", "r-1", null)
+            const used = one(overlay(), "clientFieldSupplies")
+            compare(one(used, "supplyPick:0").currentText, "Old balm")
+            tap(one(used, "supplyAdd"))
+            tryVerify(() => all(used, "supplyPick:1").length === 1, 2000)
+            const pick = one(used, "supplyPick:1")
+            compare([pick.count, pick.currentText, one(used, "supplyPick:0").currentText], [3, "Clay", "Old balm"])
+            pick.activated(1)
+            tryCompare(one(used, "supplyPick:1"), "currentText", "Jojoba oil")
+            waitForRendering(used)
+            compare(edges(used, []).join("; "), "", "nothing past a phone's edge")
+            const quantity = one(used, "supplyQuantity:1")
+            quantity.forceActiveFocus()
+            quantity.selectAll()
+            for (const key of "30")
+                keyClick(key)
+            one(overlay(), "dialogMain").clicked()
+            compare(JSON.stringify(mock.calls[0].args.fields), JSON.stringify({ used: [{ id: "old", quantity: 2 }, { id: "oil", quantity: 30 }] }))
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000)
+        }
+
+        // Who keeps no supplies sees no field of them, but for what a record used already.
+        function test_no_supplies_kept_asks_for_none() {
+            withLists([], [], { supplies: [] })
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            tryVerify(() => all(overlay(), "clientField").length === 2, 3000)
+            compare(all(overlay(), "clientFieldSupplies").length, 0)
+            one(overlay(), "dialogCancel").clicked()
+            tryVerify(() => all(overlay(), "clientField").length === 0, 2000)
+            withLists([{ id: "oil", quantity: 3, name: "Jojoba oil" }], [], { supplies: [] })
+            mock.answers = {}
+            page.openRow("c-1", "treatment", "r-2", null)
+            compare(one(overlay(), "supplyPick:0").currentText, "Jojoba oil")
+            compare(all(overlay(), "supplyAdd").length, 0)
+        }
+
+        // A field of attachments: opened from the record, taken out of the field alone, chosen among
+        // those of the client's file, or added to it from here; one no longer there is said.
+        function test_a_record_holds_attachments() {
+            root.width = 412
+            withLists([], ["f-1", "f-gone"])
+            const page = made()
+            page.openRow("c-7", "treatment", "r-1", null)
+            const photos = one(overlay(), "clientFieldFiles")
+            compare([one(photos, "clientFieldFile:0").text, one(photos, "clientFieldFile:1").text, one(photos, "clientFieldFile:1").enabled], ["before.jpg", "clients-file-gone", false])
+            tap(one(photos, "clientFieldFile:0"))
+            compare([mock.calls[0].act, mock.calls[0].args.client, mock.calls[0].args.id], ["open", "c-7", "f-1"])
+            tap(one(photos, "clientFieldFileOut:1"))
+            tryVerify(() => all(photos, "clientFieldFile:1").length === 0, 2000)
+            const pick = one(photos, "clientFieldFilePick")
+            compare([pick.count, pick.textAt(1)], [2, "after.jpg"])
+            pick.activated(1)
+            tryVerify(() => all(photos, "clientFieldFile:1").length === 1, 2000)
+            compare(all(photos, "clientFieldFilePick").length, 0, "none left to choose")
+            // Added from this device: to that client's file, then in the field.
+            mock.attached = [{ id: "f-9", name: "new.jpg" }]
+            one(photos, "clientFieldFileAdd").clicked()
+            const picker = Array.from(page.data).find(o => o.objectName === "clientsAttachPicker")
+            picker.close()
+            // The chooser was a window of its own: the keyboard comes back to this one.
+            root.Window.window.requestActivate()
+            tryVerify(() => root.Window.active, 3000)
+            picker.accepted()
+            tryVerify(() => all(photos, "clientFieldFile:2").length === 1, 2000)
+            compare(one(photos, "clientFieldFile:2").text, "new.jpg")
+            compare(mock.calls[1].args.client, "c-7")
+            waitForRendering(photos)
+            compare(edges(photos, []).join("; "), "", "nothing past a phone's edge")
+            one(overlay(), "dialogMain").clicked()
+            compare(JSON.stringify(mock.calls[2].args.fields), JSON.stringify({ photo: ["f-1", "f-2", "f-9"] }))
         }
 
         function test_a_record_refused_keeps_its_form() {

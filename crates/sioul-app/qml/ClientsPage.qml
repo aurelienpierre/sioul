@@ -364,14 +364,21 @@ Item {
     FileDialog {
         id: attachPicker
 
+        objectName: "clientsAttachPicker"
+
         property string client: ""
+        // Who asked for them, told the answer; null the page itself.
+        property var then: null
 
         title: page.sioul.text("clients-attach-title")
         fileMode: FileDialog.OpenFiles
-        onAccepted: page.act("attach", { client: attachPicker.client, folder: "", files: Array.from(attachPicker.selectedFiles, f => f.toString()) })
+        onAccepted: page.act("attach", { client: attachPicker.client, folder: "", files: Array.from(attachPicker.selectedFiles, f => f.toString()) }, attachPicker.then)
     }
-    function attach() {
-        attachPicker.client = page.openId
+    // Files of this device's added to the open client's file, or to `client`'s for a record's form,
+    // which `then` tells of them.
+    function attach(client, then) {
+        attachPicker.client = client || page.openId
+        attachPicker.then = then || null
         attachPicker.open()
     }
     FileDialog {
@@ -391,8 +398,8 @@ Item {
         savePicker.selectedFile = savePicker.currentFolder + "/" + encodeURIComponent(name)
         savePicker.open()
     }
-    function openFile(id) {
-        page.act("open", { client: page.openId, id: id }, answer => {
+    function openFile(id, client) {
+        page.act("open", { client: client || page.openId, id: id }, answer => {
             if (answer.problem === "" && (answer.url || "") !== "")
                 Qt.openUrlExternally(answer.url)
         })

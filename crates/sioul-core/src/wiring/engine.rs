@@ -657,14 +657,22 @@ pub(super) fn since_in(path: &Path) -> i64 {
 
 /// `since_in`, `now` being what the clock says. A moment much later than now is either one
 /// written by a clock set ahead, or one written well and read by a clock gone back: it is kept
-/// beside (`<name>.later`) before now takes its place, and takes it again once the clock has passed it.
+/// beside (`<name>.later`, one a line: a clock may be wrong both ways in turn) before now takes its
+/// place, and takes it again once the clock has passed it: the latest of them, the others still to come.
 pub(super) fn since_at(path: &Path, now: i64) -> i64 {
     const AHEAD: i64 = 86_400;
     let read = |path: &Path| crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
     let later = path.with_extension("later");
-    if let Some(at) = read(&later).filter(|at| *at <= now) {
-        if write_moment(path, at).is_ok() {
-            let _ = crate::files::remove_file(&later);
+    let mut beside: Vec<i64> = crate::files::read_to_string(&later).unwrap_or_default().lines().filter_map(|l| l.trim().parse().ok()).collect();
+    let keep = |beside: &[i64]| write_moment(&later, &beside.iter().map(i64::to_string).collect::<Vec<_>>().join("\n"));
+    if let Some(at) = beside.iter().copied().filter(|at| *at <= now).max() {
+        // The one in place said by a clock ahead waits too, unless it is the nearest of now.
+        let there = read(path).filter(|there| *there > now + AHEAD && !beside.contains(there));
+        beside.extend(there);
+        beside.retain(|at| *at > now);
+        // Kept beside until it is in its place.
+        if write_moment(path, &at.to_string()).is_ok() {
+            let _ = if beside.is_empty() { crate::files::remove_file(&later) } else { keep(&beside) };
         }
         return at;
     }
@@ -673,21 +681,24 @@ pub(super) fn since_at(path: &Path, now: i64) -> i64 {
             return at;
         }
         // Not kept beside: left as it is, and from now, as each pass is asked.
-        if read(&later).is_none() && write_moment(&later, at).is_err() {
-            return now;
+        if !beside.contains(&at) {
+            beside.push(at);
+            if keep(&beside).is_err() {
+                return now;
+            }
         }
     }
-    let _ = write_moment(path, now);
+    let _ = write_moment(path, &now.to_string());
     now
 }
 
-fn write_moment(path: &Path, at: i64) -> std::io::Result<()> {
+fn write_moment(path: &Path, words: &str) -> std::io::Result<()> {
     // Written whole (a temporary file renamed over it): a reader at the same
     // moment (the window and the watcher starting together) never finds it
     // empty and takes its own now for a first run. Not written (a read-only
     // state): from now, as each pass is asked.
     let temporary = path.with_file_name(format!(".presets-since.{}.{:?}.tmp", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
-    crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, at.to_string()))
+    crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, words))
 }
 
 /// When a message reached your provider (its file's time, `maildir::store`),

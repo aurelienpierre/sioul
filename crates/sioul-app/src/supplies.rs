@@ -403,6 +403,23 @@ struct Moved {
     after: String,
     task: String,
     task_title: String,
+    /// The client's record that used it, which a press opens: the client and `<kind>/<row>`; "" for
+    /// any other. Said in words that name nobody.
+    client: String,
+    record: String,
+}
+
+/// The client's record a movement is of (`clients::used`), to open it: nothing of one taken out or
+/// of a client erased, nor while the clients' files are not open. `found`: the clients looked for so far.
+fn record_behind(for_row: &str, found: &mut BTreeMap<String, Option<String>>) -> Option<(String, String)> {
+    use sioul_core::clients::{self, address::Address};
+    let Address::Row { client, kind, row } = Address::parse(for_row)? else { return None };
+    let kept = found.entry(client).or_insert_with_key(|client| {
+        let door = clients::on(&load_config()).then(clients::door::opened)?.ok()?;
+        // The one it was joined into holds its records now.
+        clients::record::find(door.as_ref(), client).ok().flatten().map(|c| c.id)
+    });
+    Some((kept.clone()?, format!("{kind}/{row}")))
 }
 
 /// A task tied to a supply: an open task that plans it, or the task to resupply.
@@ -610,6 +627,7 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     // The history in the order things happened, the stock after each; shown newest first.
     let mut stock = Qty::ZERO;
     let mut history: Vec<Moved> = Vec::new();
+    let mut clients_found = BTreeMap::new();
     let lines = supplies::lines_of(&latest, &supply.id);
     for (i, line) in lines.iter().copied().enumerate() {
         stock = match line.kind {
@@ -628,7 +646,10 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
             Kind::Received => "supplies-moved-received",
             Kind::Used => "supplies-moved-used",
         };
+        let (client, record) = record_behind(&line.for_row, &mut clients_found).unwrap_or_default();
         history.push(Moved {
+            client,
+            record,
             id: line.id.clone(),
             kind: format!("{:?}", line.kind).to_lowercase(),
             when: day(line.when()),

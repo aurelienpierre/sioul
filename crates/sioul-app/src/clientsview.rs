@@ -15,7 +15,7 @@ use sioul_core::clients::address::Address;
 use sioul_core::clients::door::{Door, Opening};
 use sioul_core::clients::ties::{Index, Said, Sources};
 use sioul_core::clients::view::{self, Base};
-use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, folders, keep, record, template, ties};
+use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, folders, keep, record, template, ties, used};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -90,7 +90,8 @@ pub(crate) fn set_is_mine(shared: &Shared, extension: &str, set: &str, mine: boo
     let Ok(door) = clients::door::opened() else { return Ok(tr().text(if mine { "clients-set-theirs" } else { "clients-set-away" }, None)) };
     let said = if mine {
         let back = sets::undecline_set(door.as_ref(), extension, set).map_err(|e| words(&e))?;
-        say("clients-set-said-back", &[("count", back.to_string())])
+        let said = say("clients-set-said-back", &[("count", back.back.to_string())]);
+        if back.not == 0 { said } else { format!("{said} {}", say("clients-set-said-not-back", &[("count", back.not.to_string())])) }
     } else {
         let away = with_base(shared, door.as_ref(), |base, _, _| sets::decline_set(base.door, extension, set, base.index, base.today))?;
         let gone = say("clients-set-said-gone", &[("count", away.gone.to_string())]);
@@ -208,15 +209,87 @@ fn leave_out(whole: &mut view::Whole, hidden: &BTreeSet<String>) {
 }
 
 /// A row as its form reads it, by {client, kind, id}, or a new one's blank
-/// form, by {client, kind, start} (`ask("client-row")`).
+/// form, by {client, kind, start} (`ask("client-row")`); with the supplies it
+/// may use, where its kind has a field of them.
 pub(crate) fn row(shared: &Shared, asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
     let (client, kind, id) = (text(&asked, "client"), text(&asked, "kind"), text(&asked, "id"));
     let start = asked["start"].as_i64().unwrap_or(0);
     let read = door().and_then(|door| with_base(shared, door.as_ref(), |base, _, _| if id.is_empty() { view::blank_row(base, &client, &kind, start) } else { view::row(base, &client, &kind, &id) }));
     match read {
-        Ok(row) => json!(row).to_string(),
+        Ok(mut row) => {
+            // One whose removal waits is not offered.
+            let hidden = crate::mail::hidden_later(shared);
+            row.files.retain(|f| !hidden.contains(&Address::File { client: client.clone(), file: f.id.clone() }.uri()));
+            let asks = row.fields.iter().any(|f| f.kind == template::FieldType::Supply.id());
+            let mut out = json!(row);
+            out["supplies"] = json!(if asks { supplies_offered() } else { Vec::new() });
+            out.to_string()
+        }
         Err(e) => json!({ "client": client, "kind": kind, "id": id, "gone": true, "problem": e }).to_string(),
+    }
+}
+
+/// Where the supplies are, while they are on here (`features`).
+fn supplies_root() -> Option<PathBuf> {
+    crate::supplies::root().filter(|_| sioul_core::features::on(&load_config(), sioul_core::features::Feature::Supplies))
+}
+
+/// The supplies a record may use (`used::offered`); none while no supplies are kept here.
+fn supplies_offered() -> Vec<used::Offered> {
+    let Some(root) = supplies_root() else { return Vec::new() };
+    used::offered(&root).inspect_err(|_| eprintln!("sioul: clients: the supplies do not read: a record offers none")).unwrap_or_default()
+}
+
+/// What records used, followed in this device's stock by `f`, which gives the supplies it changed:
+/// those now under zero, in words ("" none). Nothing while no supplies are kept here: what a record
+/// says it used waits for them (`used::sweep`).
+fn in_stock(f: impl FnOnce(&used::Stock) -> Result<Vec<String>, String>) -> Result<String, String> {
+    supplies_root().map_or_else(|| Ok(String::new()), |root| in_stock_at(&root, f))
+}
+
+/// `in_stock` on the supplies of the folder `root`.
+fn in_stock_at(root: &Path, f: impl FnOnce(&used::Stock) -> Result<Vec<String>, String>) -> Result<String, String> {
+    let (device, zone) = (crate::supplies::device(), sioul_core::zone::current());
+    let stock = used::Stock { root, device: &device, zone: &zone };
+    let changed = f(&stock)?;
+    if changed.is_empty() {
+        return Ok(String::new());
+    }
+    sioul_core::changes::said(sioul_core::changes::Kind::Supplies);
+    Ok(used::under_zero(&stock, &changed, tr()))
+}
+
+/// The stock brought to what the clients' records say they used (`used::sweep`): after a stop, an
+/// exchange, another version settled. `whole`: everything the other devices sent is here.
+pub(crate) fn stock_follows(door: &dyn Door, whole: bool) {
+    let settings = load_config().clients;
+    // The supplies themselves are not read again: nothing is said of them here.
+    if in_stock(|stock| used::sweep(stock, door, &settings, whole).map(|n| vec![String::new(); n.min(1)])).is_err() {
+        eprintln!("sioul: clients: what records used waits to be taken from the stock");
+    }
+}
+
+/// The stock brought to one record as it is now, or as it is no longer there: by an Undo.
+fn stock_follows_row(door: &dyn Door, client: &str, kind: &str, id: &str) {
+    let settings = load_config().clients;
+    let done = match file::row(door, client, kind, id) {
+        Ok(Some(row)) => in_stock(|stock| used::follow(stock, &settings, client, &row)),
+        Ok(None) => in_stock(|stock| used::taken_out(stock, client, id)),
+        Err(_) => return eprintln!("sioul: clients: a record put back does not read: the stock waits"),
+    };
+    if done.is_err() {
+        eprintln!("sioul: clients: what a record used waits to be taken from the stock");
+    }
+}
+
+/// What is said of a record saved: a stock it leaves under zero, or one that does not follow yet.
+fn row_said(kind: &str, stock: &Result<String, String>) -> String {
+    let kind = ("kind", kind.to_string());
+    match stock {
+        Ok(under) if under.is_empty() => say("clients-said-row", &[kind]),
+        Ok(under) => say("clients-said-row-under", &[kind, ("what", under.clone())]),
+        Err(_) => say("clients-said-row-stock-later", &[kind]),
     }
 }
 
@@ -361,17 +434,12 @@ fn unread_things(count: usize) -> String {
     if count == 0 { String::new() } else { say("clients-folder-unread", &[("count", count.to_string())]) }
 }
 
-/// The types a field can be given here: a supply and an attachment are not yet.
-fn offered_types() -> impl Iterator<Item = template::FieldType> {
-    template::FieldType::KNOWN.into_iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply))
-}
-
 /// A field as its row and what opens under it show it. `types`: those it can become, its own among
 /// them where it is offered (`FieldDef::becomes`); `keeps`: those of them with every value already
 /// written still read; another may leave some "as written before".
 fn field_shown(kind: &template::KindDef, id: &str, f: &template::FieldDef) -> Value {
     let choices: Vec<Value> = f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name, "removed": c.archived > 0 })).collect();
-    let types: Vec<template::FieldType> = offered_types().filter(|t| f.becomes(t)).collect();
+    let types: Vec<template::FieldType> = template::FieldType::KNOWN.into_iter().filter(|t| f.becomes(t)).collect();
     let keeps: Vec<&str> = types.iter().filter(|t| file::still_reads(&f.kind, t)).map(template::FieldType::id).collect();
     let types: Vec<&str> = types.iter().map(template::FieldType::id).collect();
     json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "unit": f.unit, "shown": kind.shows(id), "health": f.health, "types": types, "keeps": keeps, "removed": f.removed > 0, "choices": choices })
@@ -390,7 +458,7 @@ fn templates_of(settings: &template::Settings) -> Value {
         })
         .collect();
     let starts: Vec<Value> = template::starts(tr().language()).into_iter().map(|s| json!({ "id": s.id, "name": s.name, "about": s.about })).collect();
-    let types: Vec<Value> = offered_types().map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
+    let types: Vec<Value> = template::FieldType::KNOWN.into_iter().map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
     json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types })
 }
 
@@ -591,26 +659,31 @@ fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
         let path = file::row_path(&client, &kind, &id);
         let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
         let change = file::RowChange { fields, when, health, read: health.and(generation(asked)), ..file::RowChange::default() };
-        match file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings) {
+        let row = match file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings) {
             // Said apart from any other refusal: the form then reads what arrived.
             Err(Error::Changed) => return Ok((String::new(), json!({ "problem": tr().text("clients-row-changed", None), "changed": true }))),
             done => done.map_err(|e| words(&e))?,
         };
-        write_part(qt, shared, &path, before, say("clients-said-row", &[("kind", def.name.clone())]), |_| {})?;
+        // The record first, then the stock: a stop between the two is caught up by the next pass.
+        let stock = in_stock(|stock| used::follow(stock, &settings, &client, &row));
+        let back = (client.clone(), kind.clone(), id.clone());
+        write_part(qt, shared, &path, before, row_said(&def.name, &stock), move |door| stock_follows_row(door, &back.0, &back.1, &back.2))?;
         let (_, failed) = tie_row(shared, door.as_ref(), &Address::Row { client, kind, row: id.clone() }, asked);
         return Ok((id, failed.map_or(Value::Null, |problem| json!({ "problem": problem }))));
     }
     let filled = fields.into_iter().filter_map(|(f, v)| Some((f, v?))).collect();
     let made = file::add_row_marked(door.as_ref(), &client, &kind, &when.unwrap_or_default(), filled, health == Some(true), &settings).map_err(|e| words(&e))?;
     let at = Address::Row { client: client.clone(), kind: kind.clone(), row: made.id.clone() };
+    let stock = in_stock(|stock| used::follow(stock, &settings, &client, &made));
     let (tied, failed) = tie_row(shared, door.as_ref(), &at, asked);
     // Its ties go with it, then its row out of the list (`remove_row`, the row itself already taken out).
     let back = (client.clone(), kind.clone(), made.id.clone());
-    write_part(qt, shared, &file::row_path(&client, &kind, &made.id), None, say("clients-said-row", &[("kind", def.name.clone())]), move |door| {
+    write_part(qt, shared, &file::row_path(&client, &kind, &made.id), None, row_said(&def.name, &stock), move |door| {
         for other in &tied {
             let _ = ties::untie(door, &at, other);
         }
         let _ = file::remove_row(door, &back.0, &back.1, &back.2);
+        stock_follows_row(door, &back.0, &back.1, &back.2);
     })?;
     Ok((made.id, failed.map_or(Value::Null, |problem| json!({ "problem": problem }))))
 }
@@ -640,20 +713,26 @@ fn tie_row(shared: &Shared, door: &dyn Door, at: &Address, asked: &Value) -> (Ve
 /// A note, a row or an attachment taken out: left out of the page at once,
 /// removed once Undo's seconds are past, so that « Annuler » loses nothing of it nor of its ties.
 fn remove(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
-    door()?;
+    let door = door()?;
     let (client, kind, id) = (text(asked, "client"), text(asked, "kind"), text(asked, "id"));
-    let (at, line) = match text(asked, "what").as_str() {
-        "note" => (Address::Note { client, note: id.clone() }, "clients-said-note-removed"),
-        "row" => (Address::Row { client, kind, row: id.clone() }, "clients-said-row-removed"),
-        "file" => (Address::File { client, file: id.clone() }, "clients-said-file-removed"),
+    let (at, mut line) = match text(asked, "what").as_str() {
+        "note" => (Address::Note { client, note: id.clone() }, tr().text("clients-said-note-removed", None)),
+        "row" => (Address::Row { client, kind, row: id.clone() }, tr().text("clients-said-row-removed", None)),
+        "file" => (Address::File { client, file: id.clone() }, tr().text("clients-said-file-removed", None)),
         _ => return Err(words(&Error::NotFound)),
     };
     // An id that names no place of a file is refused before anything is said.
     let Some(at) = Address::parse(&at.uri()) else { return Err(words(&Error::NotFound)) };
+    // Records that show it are told of: each then says that it is no longer there.
+    if let Address::File { client, file: id } = &at
+        && let Ok(shown @ 1..) = file::shown_by(door.as_ref(), client, id, &load_config().clients)
+    {
+        line = say("clients-said-file-removed-shown", &[("count", shown.to_string())]);
+    }
     crate::mail::offer_back_then(
         qt,
         shared,
-        tr().text(line, None),
+        line,
         at.uri(),
         |_, _| {
             sioul_core::changes::said(sioul_core::changes::Kind::Clients);
@@ -663,7 +742,7 @@ fn remove(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
             let removed = self::door().and_then(|door| {
                 match &at {
                     Address::Note { client, note } => file::remove_note(door.as_ref(), client, note),
-                    Address::Row { client, kind, row } => file::remove_row(door.as_ref(), client, kind, row),
+                    Address::Row { client, kind, row } => file::remove_row(door.as_ref(), client, kind, row).inspect(|_| stock_follows_row(door.as_ref(), client, kind, row)),
                     Address::File { client, file: id } => file::remove_attachment(door.as_ref(), client, id),
                     _ => Ok(false),
                 }
@@ -737,25 +816,37 @@ pub(crate) fn choices(shared: &Shared) -> String {
 }
 
 /// Files chosen in the dialog attached, each under its own name, sealed in
-/// the file; a PDF's own text read where Poppler is, for the search.
+/// the file; a PDF's own text read where Poppler is, for the search. The
+/// answer names those attached (`files`: [{id, name}]), for the record's form
+/// that asked, up to the one that failed if one did.
 fn attach(asked: &Value) -> Made {
     let door = door()?;
     let (client, folder) = (text(asked, "client"), text(asked, "folder"));
-    let mut last = String::new();
-    for url in asked["files"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        let chosen = crate::chosen::take(url)?;
-        let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let made = attached(door.as_ref(), &client, &folder, &name, chosen.path(), false)?;
-        if made.media == "application/pdf"
-            && let Some(found) = sioul_sync::ocr::own_text(chosen.path())
-        {
-            // Its words not kept: the file is attached all the same, found by its name.
-            let _ = file::set_pdf_text(door.as_ref(), &client, &made.id, &found);
-        }
-        last = made.id;
+    let mut files: Vec<Value> = Vec::new();
+    let problem = asked["files"].as_array().into_iter().flatten().filter_map(Value::as_str).find_map(|url| attach_one(door.as_ref(), &client, &folder, url, &mut files).err());
+    if files.is_empty()
+        && let Some(problem) = problem
+    {
+        return Err(problem);
     }
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-    Ok((last, Value::Null))
+    let last = files.last().map(|f| text(f, "id")).unwrap_or_default();
+    Ok((last, json!({ "files": files, "problem": problem.unwrap_or_default() })))
+}
+
+/// One of `attach`, added to those `made`.
+fn attach_one(door: &dyn Door, client: &str, folder: &str, url: &str, files: &mut Vec<Value>) -> Result<(), String> {
+    let chosen = crate::chosen::take(url)?;
+    let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let made = attached(door, client, folder, &name, chosen.path(), false)?;
+    if made.media == "application/pdf"
+        && let Some(found) = sioul_sync::ocr::own_text(chosen.path())
+    {
+        // Its words not kept: the file is attached all the same, found by its name.
+        let _ = file::set_pdf_text(door, client, &made.id, &found);
+    }
+    files.push(json!({ "id": made.id, "name": made.name }));
+    Ok(())
 }
 
 /// An attachment put in another folder of its file ("" none), with « Annuler ».
@@ -869,13 +960,16 @@ fn archive(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 /// {client, path, choice: "use", "both" or "leave"} (`copies::settle`), offered back whole.
 fn settle_other(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let choice = copies::Choice::of(&text(asked, "choice")).ok_or_else(|| words(&Error::NotFound))?;
-    let settled = copies::settle(door()?.as_ref(), &text(asked, "path"), choice).map_err(|e| words(&e))?;
+    let door = door()?;
+    let settled = copies::settle(door.as_ref(), &text(asked, "path"), choice).map_err(|e| words(&e))?;
+    // A record's: the stock is of the version kept.
+    stock_follows(door.as_ref(), false);
     let line = match choice {
         copies::Choice::Use => "clients-said-other-used",
         copies::Choice::Both => "clients-said-other-both",
         copies::Choice::Leave => "clients-said-other-left",
     };
-    crate::mail::offer_back(qt, shared, tr().text(line, None), move |_, _| match self::door().and_then(|door| copies::unsettle(door.as_ref(), &settled).map_err(|e| words(&e))) {
+    crate::mail::offer_back(qt, shared, tr().text(line, None), move |_, _| match self::door().and_then(|door| copies::unsettle(door.as_ref(), &settled).map_err(|e| words(&e)).inspect(|_| stock_follows(door.as_ref(), false))) {
         Ok(true) => String::new(),
         Ok(false) => words(&Error::Changed),
         Err(e) => e,
@@ -954,6 +1048,10 @@ fn erase(shared: &Shared, asked: &Value) -> Made {
         if sioul_sync::share::forget_erased_client(&crate::share::memory_path(), id).is_err() {
             eprintln!("sioul: clients: the sharing's earlier versions of a client erased stay until the next pass");
         }
+    }
+    // What was used stays used; the stock's movements no longer name them, the supplies shown here or not.
+    if crate::supplies::root().is_some_and(|root| in_stock_at(&root, |stock| used::erased(stock, door.as_ref()).map(|()| Vec::new())).is_err()) {
+        eprintln!("sioul: clients: the movements of a client erased name them until the next pass");
     }
     Ok((id, Value::Null))
 }
@@ -1251,7 +1349,9 @@ mod tests {
         let odd = templates_of(&odd);
         assert_eq!((&odd["kinds"][0]["fields"][0]["type"], &odd["kinds"][0]["fields"][1]["type"]), (&json!("hologram"), &json!("supply")));
         assert_eq!(odd["folders"][0]["by"], true, "in a folder this device does not know: health, and not by its own mark");
-        assert!(odd["types"].as_array().unwrap().iter().all(|t| t["id"] != "supply" && t["id"] != "hologram"));
+        let offered: Vec<&str> = odd["types"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
+        assert!(offered.contains(&"supply") && offered.contains(&"attachment") && !offered.contains(&"hologram"));
+        assert_eq!(odd["kinds"][0]["fields"][1]["types"], json!(["supply"]), "one of supplies stays so");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

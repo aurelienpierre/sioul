@@ -31,6 +31,9 @@ SafeDialog {
     property var seen: ({})
     property string problem: ""
     property bool saving: false
+    // The attachments added to the client's file from here.
+    property var filesAdded: []
+    readonly property var files: dialog.row === null ? [] : (dialog.row.files || []).concat(dialog.filesAdded.filter(f => !(dialog.row.files || []).some(there => there.id === f.id)))
     // Which opening of the form this is: an answer that comes once it was left for another is the
     // page's to say (ClientsPage.qml), and changes nothing here.
     property int turn: 0
@@ -102,6 +105,7 @@ SafeDialog {
         dialog.saving = false
         dialog.rereads = false
         dialog.whenNow = ""
+        dialog.filesAdded = []
         dialog.open()
         dialog.rowAsk.kind = "client-row"
         dialog.rowAsk.args = JSON.stringify({ client: asked.client, kind: asked.kind, id: asked.id, start: asked.visit ? asked.visit.start : 0 })
@@ -129,7 +133,35 @@ SafeDialog {
             return value === true ? dialog.sioul.text("clients-yes") : value === false ? dialog.sioul.text("clients-no") : ""
         if (f.type === "choice" || f.type === "choices")
             return (f.choices || []).filter(c => Array.isArray(value) ? value.indexOf(c.id) >= 0 : value === c.id).map(c => c.name).join(", ")
+        if (f.type === "supply")
+            return dialog.supplyLines(f).map(l => l.name + " × " + l.quantity).join(", ")
+        if (f.type === "attachment")
+            return (value || []).map(id => (dialog.files.find(a => a.id === id) || { name: dialog.sioul.text("clients-file-gone") }).name).join(", ")
         return value === null || value === undefined ? "" : String(value)
+    }
+    // What field `f` holds as the form has it now.
+    function listOf(f) {
+        const value = dialog.touched(f.id) ? dialog.changed[f.id] : f.value
+        return Array.isArray(value) ? value : []
+    }
+    // The supplies of field `f`, each with its name: one no longer offered keeps the one it was read with.
+    function supplyLines(f) {
+        const names = (dialog.row !== null ? dialog.row.supplies || [] : []).concat(Array.isArray(f.value) ? f.value : [])
+        return dialog.listOf(f).map(l => ({ id: l.id, quantity: l.quantity, name: (names.find(n => n.id === l.id && n.name) || { name: l.id }).name }))
+    }
+    // Files of this device's put in the client's file, then in field `id`.
+    function addFiles(f) {
+        const turn = dialog.turn
+        dialog.page.attach(dialog.asked.client, answer => {
+            if (turn !== dialog.turn)
+                return
+            dialog.problem = answer.problem || ""
+            const made = answer.files || []
+            if (made.length === 0)
+                return
+            dialog.filesAdded = dialog.filesAdded.concat(made)
+            dialog.change(f.id, dialog.listOf(f).concat(made.map(a => a.id)))
+        })
     }
     // The record as another device left it meanwhile: each thing not touched here shows it, what was
     // typed stays, and under it what the record holds now when that is not what was in sight.
@@ -183,6 +215,10 @@ SafeDialog {
     function save() {
         if (dialog.saving || dialog.row === null)
             return
+        // A quantity still being typed is taken as it stands.
+        const typing = scroll.Window.activeFocusItem
+        if (typing && String(typing.objectName).startsWith("supplyQuantity:"))
+            typing.editingFinished()
         dialog.saving = true
         dialog.problem = ""
         const turn = dialog.turn
@@ -330,9 +366,10 @@ SafeDialog {
                     required property int index
                     // The choices ticked, by id; one no longer offered stays among them.
                     property var ticked: Array.isArray(field.modelData.value) ? field.modelData.value : []
+                    readonly property bool lists: ["supply", "attachment"].indexOf(field.modelData.type) >= 0
                     // Shown and never written here: a type this Sioul does not know, a value of a
-                    // newer template, a supply or an attachment.
-                    readonly property bool fixed: dialog.readOnly || ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"].indexOf(field.modelData.type) < 0
+                    // newer template, supplies or attachments that do not read as such.
+                    readonly property bool fixed: dialog.readOnly || (field.lists ? (field.modelData.says || "") !== "" : ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"].indexOf(field.modelData.type) < 0)
                     // A value its editor can't show, written before the field's type changed: said under it.
                     readonly property bool apart: !field.fixed && (field.modelData.says || "") !== "" && ["day", "choice", "choices", "yes-no"].indexOf(field.modelData.type) >= 0
                     readonly property bool typedLine: ["line", "number", "amount", "duration"].indexOf(field.modelData.type) >= 0
@@ -356,6 +393,8 @@ SafeDialog {
                     }
 
                     objectName: "clientField"
+                    // Supplies are asked of who keeps some, and shown wherever a record used some.
+                    visible: field.modelData.type !== "supply" || (dialog.row !== null && (dialog.row.supplies || []).length > 0) || (field.modelData.words || "") !== "" || dialog.listOf(field.modelData).length > 0
                     Layout.fillWidth: true
                     spacing: 2
 
@@ -490,6 +529,41 @@ SafeDialog {
                                     field.ticked = tick.checked ? others.concat([tick.modelData.id]) : others
                                     dialog.change(field.modelData.id, field.ticked)
                                 }
+                            }
+                        }
+                    }
+                    Loader {
+                        active: !field.fixed && field.modelData.type === "supply"
+                        visible: active
+                        Layout.fillWidth: true
+
+                        sourceComponent: Component {
+                            SupplyLines {
+                                objectName: "clientFieldSupplies"
+                                sioul: dialog.sioul
+                                theme: dialog.theme
+                                choices: dialog.row !== null ? dialog.row.supplies || [] : []
+                                value: dialog.supplyLines(field.modelData)
+                                onEdited: value => dialog.change(field.modelData.id, value)
+                            }
+                        }
+                    }
+                    Loader {
+                        active: !field.fixed && field.modelData.type === "attachment"
+                        visible: active
+                        Layout.fillWidth: true
+
+                        sourceComponent: Component {
+                            ClientFieldFiles {
+                                objectName: "clientFieldFiles"
+                                sioul: dialog.sioul
+                                theme: dialog.theme
+                                what: field.modelData.name
+                                files: dialog.files
+                                value: dialog.listOf(field.modelData)
+                                onEdited: value => dialog.change(field.modelData.id, value)
+                                onOpened: id => dialog.page.openFile(id, dialog.asked.client)
+                                onWanted: dialog.addFiles(field.modelData)
                             }
                         }
                     }

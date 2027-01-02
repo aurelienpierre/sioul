@@ -342,6 +342,7 @@ kind = "used"     # "count": there are `quantity` now; "received": so many more;
 quantity = 1      # zero or more; decimals allowed, kept to the millionth, never rounded more
 holds = 2         # a count of one item alone (`item`): how many it holds, `quantity` being the product's total; a medicine's box: taken back to a pharmacy
 task = "…"        # the task's UID, for a use and for what a task to resupply brought
+for = "…"         # the client's record that used it, by its address alone (`sioul:client/<id>/db/<kind>/<row>`)
 
 [[made]]          # a task to resupply made, by its UID: never made again
 task = "…"
@@ -350,6 +351,7 @@ at = 1795435200
 ```
 
 - **Ids**: a task's use is `used_id`, a name-based UUID (RFC 9562 §5.5) of "used", the task's UID, the supply's id and the task's completion stamp; what a task to resupply brought, the same with "received". Several lines of one id (a quantity put right later, a task read finished by two devices): **the latest `at` wins**, the file read last at the same `at`; a quantity of 0 says nothing was used after all. A device's own file keeps each id once, its latest line (`record`).
+- **What a client's record used** ([clients.md](clients.md#what-a-record-used)): its id is made of "used", "record", the record's id and the supply's; it follows the record, which is the truth. Its history line says "for a client's record" and opens it, with no name.
 - **The stock** (`stock_of`) = the latest count's quantity (none: 0) + what was received after it − what was used after it, each id once, "after" by when it happened (`on`, else `at`). `on` keeps a use put right after a count where it happened: the count already holds it. A stock under zero is shown as it is on the card, with "Count again…".
 - **Free** (`standing`) = the stock − what the open tasks plan to use (`planned`). **Low**: free at or under `low_at`, above zero; **none left**: free at or under zero. Ten sales arriving with eight cards in stock make the stock "none left" when the mails arrive, not when the eighth card is used.
 - A file that does not read is passed over and said; this device's own is never written into, and nothing is applied meanwhile.

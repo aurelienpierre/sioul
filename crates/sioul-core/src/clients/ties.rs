@@ -345,8 +345,8 @@ pub fn ties_of(door: &dyn Door, id: &str) -> Result<Read<Vec<Tie>>, Error> {
 
 /// A row taken out: its tie files move to the client as a whole, and the
 /// notes about it become notes of the file (`row` emptied). An invoice's
-/// line and a supply's movement keep naming it (the index ties them to the
-/// client, "a record no longer there").
+/// line keeps naming it (the index ties it to the client, "a record no
+/// longer there"); what it used goes back to the stock (`used::taken_out`).
 pub fn row_removed(door: &dyn Door, id: &str, row_uri: &str) -> Result<usize, Error> {
     let client = super::address::client_uri(id);
     let mut moved = 0;

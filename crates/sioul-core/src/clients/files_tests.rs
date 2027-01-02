@@ -550,7 +550,7 @@ fn a_figure_made_words_reads_alike_everywhere() {
     assert_eq!(value(&save("note", "Hedge"), "price"), Value::Text("65.00 €".into()));
     let clients = record::list(&door).unwrap().items;
     for words in ["45 min", "65.00 €"] {
-        assert_eq!(super::search::search(&door, &clients, &[], &now, words).unwrap().items.len(), 1, "{words}");
+        assert_eq!(super::search::search(&door, &clients, &[], &now, &str::to_string, words).unwrap().items.len(), 1, "{words}");
     }
     let out = super::keep::export(&door, &client.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
     let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();

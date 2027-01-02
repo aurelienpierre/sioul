@@ -215,7 +215,7 @@ pub fn every(base: &Base, id: &str, profiles: &super::Clients) -> Result<Vec<Oth
             Err(Error::Damaged(_)) => Some(String::new()),
             Err(e) => return Err(e),
         };
-        if ours.as_deref() == Some(theirs.as_str()) || !met.insert((main.clone(), theirs.clone())) {
+        if ours.as_deref().is_some_and(|ours| ours == theirs || file::same_but_used_at(ours, &theirs)) || !met.insert((main.clone(), theirs.clone())) {
             continue;
         }
         let mut one = said(base, id, &part, ours.as_deref(), &theirs, profiles);
@@ -353,7 +353,14 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
                 Err(Error::Damaged(_)) => None,
                 now => now?,
             };
-            match now.filter(|_| own_mark(&part, &text) == Some(true)).and_then(|(now, generation)| Some((with_mark(&part, &now)?, now, generation))) {
+            // The health mark the copy alone holds; what a row used, said anew where the copy says otherwise of it.
+            let left = |now: &str| {
+                let marked = if own_mark(&part, &text) == Some(true) { with_mark(&part, now) } else { None };
+                let kept = marked.as_deref().unwrap_or(now);
+                let said = if file::used_at(&text) > 0 { file::said_again(&main, kept, Some(&text)) } else { kept.to_string() };
+                (said != now).then_some(said)
+            };
+            match now.and_then(|(now, generation)| Some((left(&now)?, now, generation))) {
                 Some((marked, now, generation)) => {
                     door.write(&main, marked.as_bytes(), Expect::Generation(generation))?;
                     Some((main, Some(now), marked))
@@ -375,6 +382,7 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
                 (_, Some((now, _))) if own_mark(&part, now) == Some(true) => with_mark(&part, &text).unwrap_or(text),
                 _ => text,
             };
+            let text = file::said_again(&main, &text, now.as_ref().map(|(now, _)| now.as_str()));
             door.write(&main, text.as_bytes(), now.as_ref().map_or(Expect::Absent, |(_, g)| Expect::Generation(*g)))?;
             Some((main, now.map(|(t, _)| t), text))
         }
@@ -413,8 +421,8 @@ pub fn unsettle(door: &dyn Door, settled: &Settled) -> Result<bool, Error> {
         None => None,
     };
     door.write_copy(&settled.copy, &settled.held)?;
-    if let (Some((path, before, _)), Some((_, generation))) = (&settled.wrote, now) {
-        match before {
+    if let (Some((path, before, after)), Some((_, generation))) = (&settled.wrote, now) {
+        match before.as_ref().map(|text| file::said_again(path, text, Some(after))) {
             Some(text) => {
                 door.write(path, text.as_bytes(), Expect::Generation(generation))?;
             }
