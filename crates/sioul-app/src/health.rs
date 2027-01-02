@@ -1813,6 +1813,29 @@ fn note_minute(record: &mut HealthState, reminded: &[String], unshown: &[String]
     }
 }
 
+/// The expired boxes' minute (`medicine_returns::tick`), by the device that
+/// keeps Health's reminders once it has settled, and has heard from the others
+/// since it started: so that one device makes the task, adds to it and counts.
+fn returns_tick(qt: &QtThread, shared: &Arc<Shared>, health: &Health, keeper: &sioul_sync::lease::Keeper) {
+    let heard = !crate::share::configured() || crate::share::last_exchange().is_some();
+    if keeper.mine && keeper.settled && heard {
+        crate::medicine_returns::tick(qt, shared, health, errands_list(health).as_deref());
+    }
+}
+
+/// An errand's task made outside the minute's own list (`medicine_returns`),
+/// in the same record: what keeps it from agents in a list that keeps no mark.
+/// One there already is left: its UID may have changed since.
+pub(crate) fn errand_made(shared: &Arc<Shared>, key: &str, uid: &str) {
+    let _held = state_held();
+    let problem = change(&shared.hours, |record| {
+        record.errands.entry(key.to_string()).or_insert_with(|| uid.to_string());
+    });
+    if !problem.is_empty() {
+        eprintln!("sioul: an errand's record: {problem}");
+    }
+}
+
 /// The Porch's doses (docs/health.md, "On the Porch"). `due`: today's, from
 /// their time on, not marked yet, reminded or not (a notification can go
 /// unseen), each with "Taken" (past its half hour, when it was taken is asked)
@@ -7660,6 +7683,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // On a phone, the alarm at waking (`wake`; with medicines, `alarms::schedule` below hands it).
         crate::wake::schedule(&shared.hours);
+        // Boxes kept with no medicine followed any more go back all the same.
+        if !off && !last_known {
+            returns_tick(qt, shared, &health, &keeper);
+        }
         return;
     }
     // One computer reminds: the one you are at, once it has been so long
@@ -7979,6 +8006,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     drop(_held);
     // The medicines' stock follows the doses as this minute left them (`settle_stock`).
     settle_stock();
+    // Then what is past its date, as the stock stands now; never by a last read: its list for errands may have changed.
+    if !last_known {
+        returns_tick(qt, shared, &health, &keeper);
+    }
 }
 
 #[cfg(test)]

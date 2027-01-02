@@ -3126,8 +3126,10 @@ fn list_chosen(qt: &QtThread, shared: &std::sync::Arc<crate::backend::Shared>, i
         }
     });
     // A list newly chosen gets a whole read: the memo forgotten, the extension asks its
-    // service afresh rather than only what changed since its last run.
+    // service afresh rather than only what changed since its last run. Never one that brings
+    // money: its memo says which payments it brought, and they would be counted twice.
     if !place.is_empty()
+        && installed.money.is_empty()
         && place != brought.list
         && let Err(why) = state::forget_memo(id)
     {

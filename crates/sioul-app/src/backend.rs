@@ -12752,6 +12752,9 @@ impl qobject::Sioul {
         crate::reviews::tick(&self.shared());
         // The books' thresholds, each step said once on one device (docs/projects.md, "The books").
         crate::books::tick(&self.shared());
+        // Files from sites answered before the last close, put in Downloads at this start.
+        #[cfg(not(target_os = "android"))]
+        crate::downloads::tell_rescued(&self.qt_thread(), &self.shared());
         // Paper letters scanned: read, to wait for the Porch.
         crate::letters::tick(&self.qt_thread(), &self.shared());
         // The weather follows the hours; fetched again when half an hour old.

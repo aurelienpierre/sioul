@@ -248,6 +248,8 @@ When you keep a medicine's boxes ([Its boxes](#its-boxes)), the pharmacy errand 
 - several medicines of one prescription running low in the same week make one errand, and its note lists them;
 - a stock "to count again" goes back to the two days above, and a medicine paused has no pharmacy errand.
 
+**Expired medicines** go back to a pharmacy too. The day after a box's expiry date, if it still holds something, Sioul makes one task, "Take expired medicines back to a pharmacy", with a line for each box. Another box that expires adds its line to the same task. It has no date: nothing is late, and no notification comes. Once the task is done, its boxes are counted at zero, with **Undo** ([A medicine's boxes](supplies.md#a-medicines-boxes)).
+
 A box you add never ticks the errand for you. Each of these errands has its switch on the Rules page ([Rules](rules.md#presets)). Their days (two weeks, two days, a week) are not set in the window yet: they are lines of `config.toml` ([For technical readers](#for-technical-readers)).
 
 They go into the list you choose under **Errands go to**, in the page's settings (⚙), so that your phone has them. **Fetched today** counts the next visit from today. On the day one starts, a line on the page says so.

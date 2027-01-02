@@ -1229,7 +1229,7 @@ fn doses_left_and_the_day_the_stock_ends() {
     let mut b = lot("b", "12", Some("30"), "2028-03-31", 200);
     b.item.batch = "AB12".into();
     b.item.serial = "71203984512345".into();
-    let row = box_words(&b, "comprimé", &fr);
+    let row = box_words(&b, "comprimé", jiff::civil::date(2028, 3, 31), &fr);
     assert!(row.starts_with("12 sur 30 · périme le ") && row.ends_with(" · lot AB12") && !row.contains("7120"), "{row}");
 }
 
@@ -1842,7 +1842,7 @@ fn each_preset_off_makes_nothing() {
     off(Presets { renewal_by_stock: None, ..Presets::shipped() }, &[]);
     off(Presets { renewal: None, renewal_by_stock: None, ..Presets::shipped() }, &["renew:p:2030-03-20", "renew:s:2030-03-12"]);
     off(Presets { refill_free: None, ..Presets::shipped() }, &["stock:magnelia:3"]);
-    assert!(keys(&Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None }).is_empty());
+    assert!(keys(&Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None, expired_returned: false, returned_counted: false }).is_empty());
     // As the settings say them: on unless said, their days and the way a dose counts their own.
     let read = |text: &str| Presets::of(&toml::from_str::<crate::config::Config>(text).unwrap());
     assert_eq!(read(""), Presets::shipped());
@@ -1851,7 +1851,7 @@ fn each_preset_off_makes_nothing() {
     assert_eq!(read("[presets.pharmacy-by-rhythm.params]\ndays = \"soon\"\n"), Presets::shipped(), "a number that does not read: as shipped");
     assert_eq!(read("[presets.medicine-stock-follows-doses.params]\ncounts = \"taken\"\n").counts, Some(Counts::Taken));
     assert_eq!(read("[presets.medicine-stock-follows-doses]\non = false\n").counts, None);
-    for (id, entry) in PRESETS.iter().zip(["K.1", "K.2", "K.3", "K.4", "K.7", "K.8"]) {
+    for (id, entry) in PRESETS.iter().zip(["K.1", "K.2", "K.3", "K.4", "K.5", "K.6", "K.7", "K.8"]) {
         let preset = crate::wiring::declare::presets().into_iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is declared"));
         assert_eq!(preset.entry, entry);
     }
