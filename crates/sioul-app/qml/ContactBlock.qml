@@ -4,7 +4,8 @@
 // What a contact's side card shows under its fields (card-unity step 13e), made by
 // ThingCard.qml for a contact, on the Contacts page and wherever its card opens: their picture
 // (one the card names on the web loaded only when asked); an office's opening hours, changed by
-// hand or looked up; « Disponibilités », the card's agendas; the person of your household the
+// hand or looked up; « Disponibilités », the card's agendas; their websites and their
+// conversations of texts, each a link; the person of your household the
 // card is, or one to make of it; how they reach you, its list a word on the button; as a client,
 // its profile line, « Facturer » and its client's card; where they live, when placed. Each part
 // only when it holds something. « Écrire » and « Appeler » are the bar's (`write`, `call`): at
@@ -172,8 +173,29 @@ ColumnLayout {
             block.mailAsk.again()
     }
 
+    // Their conversations of texts, by the numbers of the card as it is now (texts.rs
+    // `of_contact`): worked out, never a tie made by hand.
+    readonly property Asked talksAsk: Asked {
+        sioul: block.sioul
+        kind: "contact-texts"
+        args: block.uid !== "" ? JSON.stringify({ uid: block.uid }) : ""
+    }
+    readonly property var talks: block.uid !== "" && block.talksAsk.text !== "" && block.talksAsk.textKey === block.talksAsk.kind + " " + block.talksAsk.args ? (JSON.parse(block.talksAsk.text).talks || []) : []
+    // The first ones listed, until the others are asked for.
+    readonly property int talksFirst: 3
+    property bool talksWhole: false
+    function readTalks() {
+        if (block.uid !== "")
+            block.talksAsk.again()
+    }
+    // A number of the card written, added or taken away.
+    readonly property string numbers: block.phones.map(p => p.value).join("\n")
+    onNumbersChanged: Qt.callLater(block.readTalks)
+
     // Read again: each part asked.
     function reload() {
+        block.talksWhole = false
+        block.readTalks()
         if (block.uid !== "") {
             block.calendarsAsk.again()
             block.clientAsk.againSaid()
@@ -198,6 +220,13 @@ ColumnLayout {
         }
         function onThingMade(token, answer) {
             block.heard("", answer)
+        }
+        function onContactsChanged() {
+            block.readTalks()
+        }
+        function onSharedIn(stores) {
+            if (stores.indexOf("data/texts/") >= 0)
+                block.readTalks()
         }
         // Addresses placed on the map meanwhile: where they live asked again.
         function onPlacesChanged() {
@@ -388,6 +417,98 @@ ColumnLayout {
                 onClicked: block.window.subscribeTo(line.modelData.url, block.name, "sioul:contact/" + block.uid)
             }
         }
+    }
+
+    // Their websites, each opened in the browser.
+    Flow {
+        id: websites
+
+        objectName: "contactWebsites"
+        readonly property var sites: (block.record.urls || []).filter(u => String(u).trim() !== "")
+
+        visible: websites.sites.length > 0
+        Layout.fillWidth: true
+        spacing: 10
+
+        Label {
+            text: block.sioul.text("contact-websites")
+            textFormat: Text.PlainText
+            font.pixelSize: 13
+            color: block.theme.muted
+        }
+        Repeater {
+            model: websites.sites
+
+            delegate: Link {
+                required property var modelData
+
+                // Where it leads; "" for words that are no address, shown as words.
+                readonly property string address: block.window.webAddress(modelData)
+                // The site it leads to, after any "name@" put before it to mislead.
+                readonly property string misled: (/^https?:\/\/[^\/?#]*@([^\/?#]*)/i.exec(address) || ["", ""])[1]
+
+                objectName: "contactWebsite"
+                enabled: address !== ""
+                font.underline: enabled
+                width: Math.min(implicitWidth, block.width)
+                theme: block.theme
+                text: misled !== "" ? misled : String(modelData)
+                font.pixelSize: 13
+                wrapMode: Text.NoWrap
+                elide: Text.ElideMiddle
+                onActivated: block.window.openOutside(address)
+            }
+        }
+    }
+
+    // Their texts: each conversation with them, a group's said as one, opened in Texts.
+    Label {
+        objectName: "contactTalksTitle"
+        visible: block.talks.length > 0
+        Layout.fillWidth: true
+        text: block.sioul.text("contact-texts")
+        font.weight: Font.DemiBold
+        color: block.theme.muted
+        Accessible.role: Accessible.Heading
+    }
+    Repeater {
+        model: block.talksWhole ? block.talks : block.talks.slice(0, block.talksFirst)
+
+        delegate: ColumnLayout {
+            id: talk
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            Link {
+                objectName: "contactTalk"
+                Layout.fillWidth: true
+                theme: block.theme
+                text: talk.modelData.group ? block.sioul.textWith("contact-texts-group", "names", talk.modelData.title) : talk.modelData.title
+                elide: Text.ElideRight
+                maximumLineCount: 2
+                onActivated: block.window.openTalk(talk.modelData.id, "")
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                text: [talk.modelData.when, String(talk.modelData.last || "").replace(/\s+/g, " ")].filter(t => !!t).join("  ·  ")
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                font.pixelSize: 12
+                color: block.theme.muted
+            }
+        }
+    }
+    Button {
+        objectName: "contactTalksAll"
+        visible: !block.talksWhole && block.talks.length > block.talksFirst
+        flat: true
+        text: block.sioul.text("view-show-all")
+        onClicked: block.talksWhole = true
     }
 
     // The person of your household this card is, or one to make of it; then how they reach you:

@@ -27,6 +27,8 @@ Item {
     property var menuAt: null
 
     function openThing(item, fromCard) { root.opened.push(item) }
+    property var outside: []
+    function openOutside(url) { root.outside.push(url) }
     function showClientRecord(client, row) { root.opened.push({ kind: "record", client: client, row: row }) }
     function openMail(ref) { root.opened.push({ kind: "mail", ref: ref }) }
     function openContact(key) { root.opened.push({ kind: "contact", key: key }) }
@@ -322,6 +324,7 @@ Item {
             mock.slow = false
             mock.refresh()
             root.opened = []
+            root.outside = []
             root.compact = false
             win.width = 520
             win.height = 800
@@ -333,6 +336,37 @@ Item {
             tryVerify(() => host.eventCard !== null && host.eventCard.there)
             waitForRendering(host)
             return host
+        }
+
+        // Held online: its place is a page to open, never an address to find on a map; with a
+        // postal address beside it, both.
+        function test_a_place_online_opens_its_page() {
+            const card = open("garage").eventCard
+            const directions = root.find(card, "eventCardDirections")
+            const link = root.find(card, "eventCardPlaceLink")
+            verify(directions.visible && !link.visible)
+            const moved = place => card.event = Object.assign({}, card.event, { location: place })
+            moved("https://user@meet.example.org/abc?pwd=1.")
+            compare(card.placeLink, "https://user@meet.example.org/abc?pwd=1")
+            verify(!directions.visible && link.visible)
+            compare(link.text, mock.textWith("event-open-link", "host", "meet.example.org"), "the host, never the name before it")
+            link.clicked()
+            card.directions()
+            compare(root.outside, ["https://user@meet.example.org/abc?pwd=1", "https://user@meet.example.org/abc?pwd=1"])
+            moved("Room 2, 8 rue des Tanneurs (https://meet.example.org/abc)")
+            compare(card.placeLink, "https://meet.example.org/abc")
+            verify(directions.visible && link.visible)
+            compare(card.placeWords, "Room 2, 8 rue des Tanneurs", "the map is asked for the place alone")
+            moved("Zoom: https://meet.example.org/abc")
+            verify(!directions.visible && link.visible, "a call's name is no place")
+            moved("Réunion Zoom, ID: 123 456, https://meet.example.org/abc")
+            verify(!directions.visible && link.visible)
+            moved("Ligne 4, https://tram.example.org")
+            verify(directions.visible)
+            moved("Town hall https://hall.example.org")
+            verify(directions.visible && link.visible)
+            moved("https://maps.example.org/Hall_(town)")
+            compare(card.placeLink, "https://maps.example.org/Hall_(town)")
         }
 
         function pill(card, name) { return root.find(card, name) }

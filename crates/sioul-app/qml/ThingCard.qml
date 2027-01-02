@@ -1301,6 +1301,7 @@ CardFrame {
                 // A capture asked to be read as the card opens (the capture bar's « Lire »).
                 asked: card.readAsked
                 onChanged: card.cardAsk.again()
+                onFileOpened: url => card.window.openOutside(url)
             }
         }
     }

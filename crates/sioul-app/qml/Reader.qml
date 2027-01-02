@@ -190,6 +190,8 @@ CardFrame {
     property bool historyShown: false
     // The link under the pointer, said in full before anyone clicks it.
     property string hoveredLink: ""
+    // It was said by a tap, no pointer over it.
+    property bool linkTapped: false
     // Its pictures of the network are being brought (`loadImages`), until the message is read again with them.
     property bool imagesLoading: false
     // Its pictures of the network not shown: each address once, tracking pictures never among them (reading.rs).
@@ -270,6 +272,7 @@ CardFrame {
             return
         if (reader.hoveredLink !== link) {
             reader.hoveredLink = link
+            reader.linkTapped = true
             return
         }
         // Forged (docs/porch.md, "Forged mail"): a first press says where the link really goes, the second opens it.
@@ -281,6 +284,12 @@ CardFrame {
             reader.window.writeTo(reader.linkHost(link))
         else
             Qt.openUrlExternally(link)
+    }
+
+    // The link under the pointer said below.
+    function hovered(link) {
+        reader.hoveredLink = link
+        reader.linkTapped = false
     }
 
     // Where a link goes: its host, after any "name@" put before it to mislead.
@@ -793,6 +802,15 @@ CardFrame {
                 elide: Text.ElideMiddle
                 color: reader.theme.text
                 font.pixelSize: 12
+            }
+            // Said by a tap: how to open it, in sight. Never in a forged message, whose link
+            // takes its own presses, each after what it says.
+            Button {
+                objectName: "readerLinkOpen"
+                visible: reader.linkTapped && !(reader.reading && reader.reading.forged)
+                flat: true
+                text: reader.sioul.text("ui-open")
+                onClicked: reader.follow(reader.hoveredLink)
             }
         },
         // Letting in someone new, or into the project whose conversation it cites (« Link to… »
@@ -1938,7 +1956,7 @@ CardFrame {
             font.family: reader.theme.readingFamily || reader.window.font.family
             font.pixelSize: reader.theme.readingSize
             onLinkActivated: link => reader.follow(link)
-            onLinkHovered: link => reader.hoveredLink = link
+            onLinkHovered: link => reader.hovered(link)
         }
         BareButton {
             Layout.fillWidth: true
@@ -1977,7 +1995,7 @@ CardFrame {
                 font.family: reader.theme.readingFamily || reader.window.font.family
                 font.pixelSize: reader.theme.readingSize
                 onLinkActivated: link => reader.follow(link)
-                onLinkHovered: link => reader.hoveredLink = link
+                onLinkHovered: link => reader.hovered(link)
             }
         }
 
@@ -2012,7 +2030,7 @@ CardFrame {
                     font.family: reader.theme.readingFamily || reader.window.font.family
                     font.pixelSize: reader.theme.readingSize
                     onLinkActivated: link => reader.follow(link)
-                    onLinkHovered: link => reader.hoveredLink = link
+                    onLinkHovered: link => reader.hovered(link)
                 }
 
                 RowLayout {
@@ -2068,7 +2086,7 @@ CardFrame {
                             font.family: reader.theme.readingFamily || reader.window.font.family
                             font.pixelSize: reader.theme.readingSize
                             onLinkActivated: link => reader.follow(link)
-                            onLinkHovered: link => reader.hoveredLink = link
+                            onLinkHovered: link => reader.hovered(link)
                         }
                         BareButton {
                             Layout.fillWidth: true

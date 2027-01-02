@@ -32,6 +32,8 @@ Item {
 
         property var drawn: []
         property bool tickable: false
+        // What Rust drew, when a test gives it.
+        property string given: ""
 
         function text(key) {
             return key
@@ -42,6 +44,8 @@ Item {
         function descriptionHtml(markdown, tickable) {
             mock.drawn.push(markdown)
             mock.tickable = tickable
+            if (mock.given !== "")
+                return mock.given
             if (tickable)
                 return "<table><tr><td><a href=\"sioul-check:3\">\u2610</a></td><td>Carte Vitale, renewed on <a href=\"https://ameli.example.org/\">ameli</a> before the appointment at the counter of the office</td></tr></table>"
             return "<p>Join <a href=\"https://meet.example.org/abc\">the call</a> or <a href=\"mailto:desk@example.org?subject=Hi\">write</a></p>\n"
@@ -54,8 +58,13 @@ Item {
 
         property var written: []
 
+        property var things: []
+
         function writeTo(address) {
             stand.written.push(address)
+        }
+        function openThing(item) {
+            stand.things.push(item.uri)
         }
     }
 
@@ -184,13 +193,58 @@ Item {
         function test_nothing_else_opens() {
             const opened = []
             notes.opener = url => opened.push(url)
-            for (const url of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "smb://host/share", "other.md", "sioul:task/x"]) {
+            for (const url of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "smb://host/share", "other.md", "sioul:", "sioul-check:3"]) {
                 notes.follow(url)
                 notes.follow(url)
                 compare(notes.pointed, "", url + " is not even said")
             }
             compare(opened, [])
             compare(stand.written, [])
+            notes.opener = url => Qt.openUrlExternally(url)
+        }
+
+        // A thing of Sioul's opens at once, in its own view, never handed to the system.
+        function test_a_link_to_a_thing_opens_it() {
+            const opened = []
+            stand.things = []
+            notes.opener = url => opened.push(url)
+            notes.follow("sioul:task/x")
+            notes.follow("mid:abc@example.org")
+            compare(stand.things, ["sioul:task/x", "mid:abc@example.org"])
+            compare(opened, [])
+            compare(notes.pointed, "")
+            notes.opener = url => Qt.openUrlExternally(url)
+        }
+
+        // Words that show where a link leads: opened at the first tap. Words that hide it, or
+        // show another address: said first, « Open » beside it.
+        function test_words_that_show_the_address_open_at_once_data() {
+            const link = (href, words) => "<p>See <a href=\"" + href + "\">" + words + "</a>.</p>"
+            return [
+                { tag: "whole", html: link("https://example.org/a?b=1&amp;c=2", "https://example.org/a?b=1&amp;c=2"), url: "https://example.org/a?b=1&c=2", at_once: true },
+                { tag: "host", html: link("https://www.example.org/", "example.org"), url: "https://www.example.org/", at_once: true },
+                { tag: "words", html: link("https://example.org/a", "the form"), url: "https://example.org/a", at_once: false },
+                { tag: "another", html: link("https://elsewhere.example.net/", "https://example.org/"), url: "https://elsewhere.example.net/", at_once: false },
+                { tag: "a name before the host", html: link("https://example.org@elsewhere.example.net/", "https://example.org@elsewhere.example.net/"), url: "https://example.org@elsewhere.example.net/", at_once: false },
+                { tag: "twice, once hidden", html: link("https://example.org/a", "https://example.org/a") + link("https://example.org/a", "the form"), url: "https://example.org/a", at_once: false }
+            ]
+        }
+        function test_words_that_show_the_address_open_at_once(data) {
+            const opened = []
+            const before = notes.markdown
+            notes.opener = url => opened.push(url)
+            mock.given = data.html
+            notes.markdown = data.tag
+            const button = findChild(notes, "descriptionLinkOpen")
+            notes.follow(data.url)
+            compare(opened, data.at_once ? [data.url] : [])
+            compare(button.visible, !data.at_once)
+            if (!data.at_once) {
+                button.clicked()
+                compare(opened, [data.url])
+            }
+            mock.given = ""
+            notes.markdown = before
             notes.opener = url => Qt.openUrlExternally(url)
         }
 

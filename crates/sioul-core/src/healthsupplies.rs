@@ -175,8 +175,9 @@ impl Shelves {
         }
         let unit = if unit.trim().is_empty() { unit_of(medicine).unwrap_or_default() } else { unit.trim().to_string() };
         let mut of_box = listed.map(|l| box_listed(l, &unit)).unwrap_or_default();
-        // "1000 mg" a take, and boxes of 500 mg: a take is not one of what the box counts.
-        if listed.is_some_and(|l| !holds_strength(&l.name, &amount_of(medicine))) {
+        // "1000 mg" a take, of any take, and boxes of 500 mg: a take is not one of what the box counts.
+        let amounts = || medicine.takes().into_iter().map(|t| t.amount).chain([amount_of(medicine)]);
+        if listed.is_some_and(|l| amounts().any(|amount| !holds_strength(&l.name, &amount))) {
             (of_box.per_pack, of_box.unit) = (None, None);
         }
         let change = Change { name: Some(medicine.short_name()), unit: Some(unit).filter(|u| !u.is_empty()).or(of_box.unit), ean: Some(code.to_string()).filter(|c| !c.trim().is_empty()), medicine: Some(medicine.id.clone()), medicine_since: Some(now), per_pack: of_box.per_pack, packaging: of_box.packaging, ..Change::default() };
@@ -536,7 +537,9 @@ fn strengths(text: &str) -> Vec<(i64, String)> {
 /// Whether a medicine named `name` has the strength `amount` says; true when
 /// the amount says none (« 2 comprimés », nothing at all).
 fn holds_strength(name: &str, amount: &str) -> bool {
-    let asked = if leading_number(amount).is_some_and(|(_, word)| is_strength(&word)) { strengths(amount) } else { Vec::new() };
+    // « 1 000 mg »: the word after the first figures is the rest of the number.
+    let figures = |word: &str| !word.is_empty() && word.chars().all(|c| c.is_ascii_digit());
+    let asked = if leading_number(amount).is_some_and(|(_, word)| is_strength(&word) || figures(&word)) { strengths(amount) } else { Vec::new() };
     asked.first().is_none_or(|one| strengths(name).contains(one))
 }
 

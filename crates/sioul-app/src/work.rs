@@ -6073,6 +6073,11 @@ pub(crate) fn ask_appointments(qt: &QtThread, shared: &Arc<Shared>, query: Strin
 pub(crate) fn link_target(shared: &Shared, source: &str, href: &str) -> String {
     let loaded = loaded(shared);
     let target = loaded.world().link_target(source, href);
+    // Not found in a reading older than the last change, or before the first: not read yet, which
+    // is not "gone" (`ThingOpener.whole` asks again).
+    if !target.found && source.is_empty() && sioul_core::sealed::on_window_thread() && shared.loaded.lock().is_ok_and(|l| l.is_none()) {
+        return "null".to_string();
+    }
     taskview::related_views(tr(), std::slice::from_ref(&target)).into_iter().next().map_or_else(|| "null".to_string(), |view| crate::backend::json(&view))
 }
 

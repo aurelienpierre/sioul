@@ -163,6 +163,8 @@ Item {
 
         property bool compact: false
         property int page: 0
+        function linkLeaves(title) {
+        }
         property var moment: ({ sleep: false })
         property var mailAsked: []
         property var opened: []

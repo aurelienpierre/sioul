@@ -160,6 +160,8 @@ Item {
         property var opened: []
         // Where a message the opener brought returns (main.qml's `mailFrom`, `mailBack`).
         property var mailFrom: null
+        function openedByHand() {
+        }
         function mailBack() {
         }
 
