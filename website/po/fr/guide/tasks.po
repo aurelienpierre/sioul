@@ -1008,13 +1008,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/tasks.md:317
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your tasks while **Tasks, routines and reminders** is on **Read** in **Settings ▸ AI agents**: the next step and why, the day laid out, every open task in the plan's order. It sees a project's tasks only once you open that project to agents."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos tâches tant que **Tâches, routines et rappels** est sur **Lecture** dans **Paramètres ▸ Agents d’IA** : la prochaine étape et pourquoi, la journée disposée, chaque tâche ouverte dans l’ordre du plan. Il ne voit les tâches d’un projet qu’une fois ce projet ouvert aux agents."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your tasks while **Tasks** is on **Read only** in **Settings ▸ AI agents**: the next step and why, the day laid out, every open task in the plan's order. It sees a project's tasks only once you open that project to agents."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos tâches tant que **Tâches** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA** : la prochaine étape et pourquoi, la journée disposée, chaque tâche ouverte dans l’ordre du plan. Il ne voit les tâches d’un projet qu’une fois ce projet ouvert aux agents."
 
 #. paragraph
 #: docs/guide/tasks.md:319
-msgid "On **Read and write**, it adds tasks and marks them done. When you ask, it also changes, deletes or moves them, their steps and their list to tick, and your routines, with **Undo** in the window. What it does with what it reads is up to the agent."
-msgstr "Sur **Lecture et écriture**, il ajoute des tâches et les marque comme faites. Quand vous le demandez, il les change, les supprime ou les déplace aussi, avec leurs étapes et leur liste à cocher, et vos routines, avec **Annuler** dans la fenêtre. Ce qu’il fait de ce qu’il lit dépend de l’agent."
+msgid "On **Read and change**, it adds tasks and marks them done. When you ask, it also changes, deletes or moves them, their steps and their list to tick, and your routines, with **Undo** in the window. What it does with what it reads is up to the agent."
+msgstr "Sur **Lire et changer**, il ajoute des tâches et les marque comme faites. Quand vous le demandez, il les change, les supprime ou les déplace aussi, avec leurs étapes et leur liste à cocher, et vos routines, avec **Annuler** dans la fenêtre. Ce qu’il fait de ce qu’il lit dépend de l’agent."
 
 #. heading
 #: docs/guide/tasks.md:321

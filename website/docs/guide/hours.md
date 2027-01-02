@@ -192,7 +192,7 @@ Nothing ends when Sioul starts or closes any more: each has its own end.
 
 An agent you connect ([Using an AI agent](ai-agent.md)) is asked to respect your hours. What now is for is always told to it: work, your admin, leisure, a meal or sleep.
 
-While **Settings, hours and devices** is on **Read and write** in **Settings ▸ AI agents**, and when you ask, it adds, changes or removes a range of hours, or says **I'm working** or **Free time** for you, with **Undo** in the window.
+While **Settings** is on **Read and change** in **Settings ▸ AI agents**, and when you ask, it adds, changes or removes a range of hours, or says **I'm working** or **Free time** for you, with **Undo** in the window.
 
 ## When no hours are set
 

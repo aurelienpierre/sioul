@@ -964,8 +964,8 @@ msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) do
 
 #. paragraph
 #: docs/guide/hours.md:195
-msgid "While **Settings, hours and devices** is on **Read and write** in **Settings ▸ AI agents**, and when you ask, it adds, changes or removes a range of hours, or says **I'm working** or **Free time** for you, with **Undo** in the window."
-msgstr "Tant que **Paramètres, heures et appareils** est sur **Lecture et écriture** dans **Paramètres ▸ Agents d’IA**, et quand vous le demandez, il ajoute, change ou retire une plage d’heures, ou dit **Je travaille** ou **Temps libre** pour vous, avec **Annuler** dans la fenêtre."
+msgid "While **Settings** is on **Read and change** in **Settings ▸ AI agents**, and when you ask, it adds, changes or removes a range of hours, or says **I'm working** or **Free time** for you, with **Undo** in the window."
+msgstr "Tant que **Paramètres** est sur **Lire et changer** dans **Paramètres ▸ Agents d’IA**, et quand vous le demandez, il ajoute, change ou retire une plage d’heures, ou dit **Je travaille** ou **Temps libre** pour vous, avec **Annuler** dans la fenêtre."
 
 #. heading
 #: docs/guide/hours.md:197

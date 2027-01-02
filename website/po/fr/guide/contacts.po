@@ -769,13 +769,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/contacts.md:245
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your cards while **Contacts** is on **Read** in **Settings ▸ AI agents**, and looks for a place on the map, 30 times a day at most. **Your household** is a row of its own, and each person stays closed to agents until you open them."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) trouve et lit vos fiches tant que **Contacts** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**, et cherche un lieu sur la carte, 30 fois par jour au plus. **Votre foyer** a sa propre ligne, et chaque personne reste fermée aux agents jusqu’à ce que vous l’ouvriez."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your cards while **Contacts** is on **Read only** in **Settings ▸ AI agents**, and looks for a place on the map, 30 times a day at most. **Your household** is a row of its own, and each person stays closed to agents until you open them."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) trouve et lit vos fiches tant que **Contacts** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**, et cherche un lieu sur la carte, 30 fois par jour au plus. **Votre foyer** a sa propre ligne, et chaque personne reste fermée aux agents jusqu’à ce que vous l’ouvriez."
 
 #. paragraph
 #: docs/guide/contacts.md:247
-msgid "On **Read and write**, and when you ask, it adds a card or changes one, with **Undo** in the window. It never changes a card's picture, nor what agents may see of a person."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il ajoute une fiche ou en change une, avec **Annuler** dans la fenêtre. Il ne change jamais la photo d’une fiche, ni ce que les agents peuvent voir d’une personne."
+msgid "On **Read and change**, and when you ask, it adds a card or changes one, with **Undo** in the window. It never changes a card's picture, nor what agents may see of a person."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il ajoute une fiche ou en change une, avec **Annuler** dans la fenêtre. Il ne change jamais la photo d’une fiche, ni ce que les agents peuvent voir d’une personne."
 
 #. heading
 #: docs/guide/contacts.md:249

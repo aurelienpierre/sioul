@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// Settings ▸ AI agents (ParametersPage.qml's section "ai", its rows drawn by
-// SettingRow.qml; the core's `settings::agents_rows`), on a stand-in for
-// Sioul, in English and French, on a computer's page (900 points) and a
-// phone's (412): its parts in the owner's order of 14 December 2026, under
-// their headings (what agents are, what they reach by type, the projects,
-// people and clients, the protections, what never changes); a row per type
-// with Off, Read, and Read and write; each project, person and client a row
-// of its own; every row and every choice within the page; a choice saved as
-// the core takes it (`mcp.reach.<type>`, `project.<id>.ai`, `person.<id>`),
-// and a protection's switch by its key.
-// Run by tools/qml-test.sh.
+// Settings ▸ AI agents (AgentsTab.qml in ParametersPage.qml; the core's
+// `settings::agents_rows`), on a stand-in for Sioul with the words Sioul
+// really shows, in English and French, at 1200 points and at a phone's 360:
+// every permission the core gives is a word of the page, under what agents do
+// with it (read and change, read only, kept), one the page does not know
+// among the special permissions; a word pressed says its sentence and its
+// choices, a choice made is saved as the core takes it, and the word goes
+// under its heading with the keyboard; the lists of projects, people and
+// clients, counted in a word, each choice saved by its own key; agents off,
+// said; nothing past the page's edge, in larger letters too. Made-up data.
+// Run by tools/qml-test.sh. qml-test: styled
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -21,8 +21,11 @@ import "../../qml"
 Item {
     id: root
 
-    width: 1312
-    height: 2600
+    width: 1600
+    height: 1400
+
+    // Where the two pictures of the page are saved; "" for none.
+    readonly property string pictures: ""
 
     Theme {
         id: computerTheme
@@ -34,113 +37,96 @@ Item {
         touch: true
     }
 
+    // A catalog's simple messages: `key = value`.
+    function catalog(lang) {
+        const file = new XMLHttpRequest()
+        file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/" + lang + "/sioul.ftl"), false)
+        file.send()
+        const words = {}
+        for (const line of file.responseText.split("\n")) {
+            const said = /^([a-z0-9][a-z0-9-]*) = ?(.*)$/.exec(line)
+            if (said)
+                words[said[1]] = said[2]
+        }
+        return words
+    }
+    readonly property var catalogs: ({ en: root.catalog("en"), fr: root.catalog("fr") })
+
     QtObject {
         id: mock
 
         property string language: "en"
         readonly property bool telephony: false
         readonly property string deviceKind: "computer"
-        // What the rows saved: [key, shown, value], as `changeSetting` and `setSetting` were asked.
+        property string features: ""
+        // What the rows saved: [key, shown, value], as `changeSetting` was asked.
         property var saved: []
         readonly property var types: ["mail", "tasks", "agenda", "contacts", "people", "projects", "notes", "bookmarks", "sites", "time", "money", "invoices", "clients", "papers", "letters", "contracts", "supplies", "texts", "phone", "rules", "settings", "spam"]
-        readonly property var words: ({
-            "en": {
-                "ui-parameters": "Settings",
-                "settings-tab-ai": "AI agents",
-                "settings-tab-keys": "Keys",
-                "settings-about-ai": "What AI agents may read and change: each type of thing, each project, person and client, and the protections.",
-                "group-agents": "AI agents",
-                "group-reach": "What agents reach",
-                "group-where": "Projects, people and clients",
-                "group-protect": "Protections",
-                "group-limits": "What never changes",
-                "note": "An AI agent you connect with sioul mcp reads and changes what this page opens to it, nothing more.",
-                "reach": "Each type of thing",
-                "reach-help": "Read: an agent lists, searches and reads them. Read and write: it may also add and change them.",
-                "off": "Off",
-                "read": "Read",
-                "write": "Read and write",
-                "kept": "Kept",
-                "open": "Open",
-                "health": "Open, their health too",
-                "outside": "Things in no project",
-                "projects": "Each project",
-                "people": "Each person of your household",
-                "codes": "One-time codes and passwords",
-                "numbers": "Account, card and social security numbers, and sign-in links",
-                "purge": "Delete mail from the trash for good",
-                "calls": "Calls",
-                "limits": "Whatever this page says, an agent never sends mail, and never writes, moves nor deletes a meeting with others.",
-                "type-mail": "Mail and drafts", "type-tasks": "Tasks, routines and reminders", "type-agenda": "Agenda", "type-contacts": "Contacts", "type-people": "Your household", "type-projects": "Projects", "type-notes": "Notes", "type-bookmarks": "Bookmarks", "type-sites": "Sites", "type-time": "Time spent", "type-money": "Budgets and payments", "type-invoices": "Invoices and books", "type-clients": "Clients", "type-papers": "Papers", "type-letters": "Letters", "type-contracts": "Contracts", "type-supplies": "Supplies", "type-texts": "Texts", "type-phone": "Other apps' messages on the phone", "type-rules": "Rules", "type-settings": "Settings, hours and devices", "type-spam": "Your spam filter"
-            },
-            "fr": {
-                "ui-parameters": "Paramètres",
-                "settings-tab-ai": "Agents d’IA",
-                "settings-tab-keys": "Touches",
-                "settings-about-ai": "Ce que les agents d’IA peuvent lire et changer : chaque type de chose, chaque projet, personne et client, et les protections.",
-                "group-agents": "Agents d’IA",
-                "group-reach": "Ce que les agents atteignent",
-                "group-where": "Projets, personnes et clients",
-                "group-protect": "Protections",
-                "group-limits": "Ce qui ne change jamais",
-                "note": "Un agent d’IA que vous connectez avec sioul mcp lit et change ce que cette page lui ouvre, rien de plus.",
-                "reach": "Chaque type de chose",
-                "reach-help": "Lecture : un agent les liste, les cherche et les lit. Lecture et écriture : il peut aussi en ajouter et les changer.",
-                "off": "Désactivé",
-                "read": "Lecture",
-                "write": "Lecture et écriture",
-                "kept": "Gardé",
-                "open": "Ouvert",
-                "health": "Ouvert, sa santé aussi",
-                "outside": "Ce qui n’est dans aucun projet",
-                "projects": "Chaque projet",
-                "people": "Chaque personne de votre foyer",
-                "codes": "Codes à usage unique et mots de passe",
-                "numbers": "Numéros de compte, de carte et de sécurité sociale, et liens de connexion",
-                "purge": "Supprimer définitivement un courriel de la corbeille",
-                "calls": "Appels",
-                "limits": "Quoi que dise cette page, un agent n’envoie jamais de courriel, et n’écrit, ne déplace ni ne supprime jamais une réunion avec d’autres.",
-                "type-mail": "Courriels et brouillons", "type-tasks": "Tâches, routines et rappels", "type-agenda": "Agenda", "type-contacts": "Contacts", "type-people": "Votre foyer", "type-projects": "Projets", "type-notes": "Notes", "type-bookmarks": "Signets", "type-sites": "Sites", "type-time": "Temps passé", "type-money": "Budgets et paiements", "type-invoices": "Factures et livres", "type-clients": "Clients", "type-papers": "Papiers", "type-letters": "Courriers", "type-contracts": "Contrats", "type-supplies": "Fournitures", "type-texts": "SMS", "type-phone": "Les messages des autres applications du téléphone", "type-rules": "Règles", "type-settings": "Paramètres, heures et appareils", "type-spam": "Votre filtre à indésirables"
-            }
-        })
+        readonly property var written: ["tasks", "notes", "agenda", "bookmarks"]
+        readonly property var readOnly: ["mail", "contacts", "projects", "papers", "time", "supplies", "rules"]
+        // What is open among the switches, the others closed.
+        property var open: ["features.ai", "mcp.outside_projects", "mcp.ring"]
+        property bool tied: true
+        // A switch of a later core, which this page does not know.
+        property bool later: false
 
         function text(key) {
-            return mock.words[mock.language][key] || key
-        }
-        function textWith(key, name, value) {
-            return mock.text(key)
+            return root.catalogs[mock.language][key] || key
         }
         function textArgs(key, args) {
-            return mock.text(key)
+            let said = mock.text(key)
+            const given = JSON.parse(args)
+            for (const name of Object.keys(given))
+                said = said.replace("{ $" + name + " }", given[name])
+            return said
         }
-        function choice(value, key) {
-            return { value: value, label: mock.text(key) }
+        function textWith(key, name, value) {
+            return mock.textArgs(key, JSON.stringify({ [name]: value }))
+        }
+        function textCounted(key, n) {
+            return key === "set-ai-special-others" ? (mock.language === "fr" ? n + " autres sont désactivées :" : n + " others are off:") : mock.text(key)
         }
         // The section's rows as the core makes them (`settings::agents_rows`), in their order.
         function settings(view) {
-            const w = key => mock.text(key)
-            const row = (key, group, kind, label, help, value) => ({ key: key, section: "ai", group: w(group), kind: kind, label: label, help: help, value: value })
-            const reach = row("mcp.reach", "group-reach", "radios", w("reach"), w("reach-help"), mock.types.map(t => t + ":" + (t === "texts" ? "off" : t === "phone" ? "read" : "write")))
-            reach.rows = mock.types.map(t => ({ value: t, label: w("type-" + t) }))
-            reach.choices = [mock.choice("off", "off"), mock.choice("read", "read"), mock.choice("write", "write")]
-            const projects = row("project", "group-where", "radios", w("projects"), "", ["taxes.ai:open", "flat.ai:closed"])
-            projects.rows = [{ value: "taxes.ai", label: "Taxes" }, { value: "flat.ai", label: "The flat, its lease and the long repairs of its roof" }]
-            projects.choices = [mock.choice("closed", "kept"), mock.choice("open", "open")]
-            const people = row("person", "group-where", "radios", w("people"), "", ["p1:closed"])
-            people.rows = [{ value: "p1", label: "Léa" }]
-            people.choices = [mock.choice("closed", "kept"), mock.choice("open", "open"), mock.choice("health", "health")]
-            return JSON.stringify([
-                row("note.0", "group-agents", "note", w("note"), "", ""),
+            const has = key => root.catalogs[mock.language][key] !== undefined
+            const row = (key, id, kind, value) => ({ key: key, section: "ai", group: "", kind: kind, label: mock.text("set-" + id), help: has("set-" + id + "-help") ? mock.text("set-" + id + "-help") : "", line: has("set-" + id + "-printed") ? mock.text("set-" + id + "-printed") : "", value: value })
+            const both = (off, on) => [{ value: false, label: mock.text(off) }, { value: true, label: mock.text(on) }]
+            const sw = (key, id, words, choices) => Object.assign(row(key, id, "bool", mock.open.indexOf(key) >= 0), { rows: both(words[0], words[1]), choices: both(choices[0], choices[1]) })
+            const kept = ["set-ai-reach-off", "set-ai-open"]
+            const thing = ["set-ai-reach-off", "set-ai-reach-write"]
+            const special = (key, id) => sw(key, id, ["set-" + id, "set-" + id], ["set-ai-off", "set-ai-on"])
+            const list = (key, id, names, states) => Object.assign(row(key, id, "radios", names.map(n => n[0] + ":" + n[2])), { rows: names.map(n => ({ value: n[0], label: n[1] })), choices: states.map(s => ({ value: s[0], label: mock.text(s[1]) })) })
+            const open = [["closed", "set-ai-kept"], ["open", "set-ai-open"]]
+            const note = id => Object.assign(row("note." + id, id, "note", ""), { help: "" })
+            const reach = list("mcp.reach", "ai-reach", mock.types.map(t => [t, has("set-ai-word-" + t) ? mock.text("set-ai-word-" + t) : mock.text("set-ai-type-" + t), mock.written.indexOf(t) >= 0 ? "write" : mock.readOnly.indexOf(t) >= 0 ? "read" : "off"]), [["off", "set-ai-reach-off"], ["read", "set-ai-reach-read"], ["write", "set-ai-reach-write"]])
+            const rows = [
+                Object.assign(note("ai-agents-note"), { line: mock.text("set-ai-agents-printed") }),
+                sw("features.ai", "ai-general", ["set-ai-off", "set-ai-on"], ["set-ai-off", "set-ai-on"]),
+                Object.assign(row("connect.claude-code", "ai-connect-code", "copy", "claude mcp add --scope user sioul -- sioul mcp")),
                 reach,
-                row("mcp.outside_projects", "group-where", "bool", w("outside"), "", true),
-                projects,
-                people,
-                row("mcp.show_codes", "group-protect", "bool", w("codes"), "", false),
-                row("mcp.show_numbers", "group-protect", "bool", w("numbers"), "", false),
-                row("mcp.purge_trash", "group-protect", "bool", w("purge"), "", false),
-                row("mcp.calls", "group-protect", "bool", w("calls"), "", false),
-                row("note.1", "group-limits", "note", w("limits"), "", "")
-            ])
+                sw("mcp.calls", "ai-calls", ["set-ai-calls", "set-ai-calls"], thing),
+                sw("agents.own_health", "ai-own-health", ["set-ai-word-own-health", "set-ai-word-own-health"], thing),
+                list("project", "ai-projects", [["taxes.ai", "Taxes", "open"], ["flat.ai", "The flat, its lease and the long repairs of its roof", "closed"], ["fair.ai", "The craft fair", "open"], ["garden.ai", "Garden", "open"], ["choir.ai", "Choir", "closed"], ["boat.ai", "Boat", "closed"], ["attic.ai", "Attic", "closed"], ["trip.ai", "Trip", "closed"]], open),
+                list("person", "ai-people", [["p1", "Iris", "closed"], ["p2", "Tom", "closed"], ["p3", "Noa", "closed"], ["p4", "Sam", "closed"]], open.concat([["health", "set-ai-open-health"]])),
+                list("client", "ai-clients", [["c1", "The cooperative", "open"], ["c2", "The workshop", "open"]], open),
+                row("clients.protect.keep_tied", "ai-clients-tied", "bool", mock.tied),
+                sw("clients.protect.agents_files", "ai-clients-files", ["set-ai-word-files-off", "set-ai-word-files-on"], thing),
+                sw("mcp.outside_projects", "mcp-outside-projects", ["set-ai-word-outside-off", "set-ai-word-outside-on"], kept),
+                sw("mcp.open_unsaid", "ai-open-unsaid", ["set-ai-word-unsaid-off", "set-ai-word-unsaid-on"], kept),
+                special("mcp.rules_on", "ai-rules-on"),
+                special("mcp.autoreplies", "ai-autoreplies"),
+                special("mcp.unsubscribe", "ai-unsubscribe"),
+                special("mcp.ring", "ai-ring"),
+                special("mcp.share_availability", "ai-share-availability"),
+                special("mcp.purge_trash", "ai-purge-trash"),
+                special("mcp.whereabouts", "ai-whereabouts"),
+                sw("mcp.show_codes", "ai-codes", ["set-ai-word-codes-off", "set-ai-word-codes-on"], ["set-ai-hidden", "set-ai-shown"]),
+                sw("mcp.show_numbers", "ai-numbers", ["set-ai-word-numbers-off", "set-ai-word-numbers-on"], ["set-ai-hidden", "set-ai-shown"]),
+                Object.assign(note("ai-limits"), { line: mock.text("set-ai-limits-printed") })
+            ]
+            if (mock.later)
+                rows.push({ key: "mcp.later", section: "ai", group: "", kind: "bool", label: "Something later", help: "", value: false })
+            return JSON.stringify(rows)
         }
         function setSetting(key, value) {
             mock.saved = mock.saved.concat([[key, null, JSON.parse(value)]])
@@ -153,38 +139,48 @@ Item {
         function devices() {
             return JSON.stringify({ on: false, why: "", stays: "", rows: [] })
         }
-    }
-
-    // A computer's page, 900 points, the places beside it left out.
-    Item {
-        id: computer
-
-        width: 900
-        height: root.height
-
-        ParametersPage {
-            id: wide
-
-            anchors.fill: parent
-            sioul: mock
-            theme: computerTheme
+        function copyText(text) {
+            return true
         }
     }
 
-    // A phone held upright, beside it.
-    Item {
-        id: phone
+    Rectangle {
+        id: computer
 
-        x: computer.width
-        width: 412
+        width: 1200
         height: root.height
+        color: computerTheme.background
 
-        ParametersPage {
-            id: narrow
+        Control {
+            id: computerFont
 
             anchors.fill: parent
-            sioul: mock
-            theme: phoneTheme
+            contentItem: ParametersPage {
+                id: wide
+
+                sioul: mock
+                theme: computerTheme
+            }
+        }
+    }
+    Rectangle {
+        id: phone
+
+        x: computer.width + 20
+        width: 360
+        height: root.height
+        color: phoneTheme.background
+
+        Control {
+            id: phoneFont
+
+            anchors.fill: parent
+            contentItem: ParametersPage {
+                id: narrow
+
+                sioul: mock
+                theme: phoneTheme
+            }
         }
     }
 
@@ -200,127 +196,254 @@ Item {
             const children = item.children || []
             for (let i = 0; i < children.length; ++i)
                 walk(children[i], test, found)
-            if (item.contentItem && item.contentItem !== item && children.indexOf(item.contentItem) < 0)
-                walk(item.contentItem, test, found)
             return found
         }
+        function named(item, name) {
+            return walk(item, i => i.objectName === name && i.visible, [])
+        }
         function one(item, name) {
-            const found = walk(item, i => i.objectName === name && i.visible, [])
-            verify(found.length === 1, name + ": " + found.length + " found")
-            return found[0]
+            tryVerify(() => named(item, name).length === 1, 3000, name)
+            return named(item, name)[0]
         }
-        // A row's choice, by what a screen reader says of it: "<row>, <choice>".
-        function radio(page, name) {
-            const found = walk(page, i => i.visible && i.checked !== undefined && i.Accessible.name === name, [])
-            verify(found.length === 1, name + ": " + found.length + " found")
-            return found[0]
+        function tabOf(page) {
+            tryVerify(() => walk(page, i => i.openWord !== undefined && i.visible, []).length === 1, 3000, "the tab")
+            return walk(page, i => i.openWord !== undefined && i.visible, [])[0]
         }
-        // What of the section's column (PageColumn.qml) shows past the right edge of its page.
-        function past(page, holder) {
-            const column = walk(page, i => i.room !== undefined && i.wide !== undefined, [])[0]
-            verify(column !== undefined, "the section's column")
-            return walk(column, i => i.visible && i.width > 0 && i.height > 0 && (i.text !== undefined || i.checked !== undefined), []).filter(i => i.mapToItem(holder, i.width, 0).x > holder.width + 0.5).map(i => (i.text || i.objectName) + " ends at " + Math.round(i.mapToItem(holder, i.width, 0).x))
+        // The pop-up's own items: it is drawn over the window, one page's at a time.
+        function shownPopup() {
+            const over = root.Window.window.Overlay.overlay
+            return walk(over, i => i.objectName === "agentWordTitle" || i.objectName.startsWith("agentList:"), []).filter(i => i.visible)
         }
-
-        // Waits until the page's rows stand in their order and the buttons named stop moving
-        // (two reads 100 ms apart alike), for a click to land on them.
-        function settled(page, holder, names) {
-            const order = ["mcp.reach", "mcp.outside_projects", "project", "person", "mcp.show_codes"]
-            const at = key => one(page, "setting:" + key).mapToItem(holder, 0, 0).y
-            const where = () => names.map(n => { const p = radio(page, n).mapToItem(holder, 0, 0); return p.x + "," + p.y }).join(" ")
+        function choice(value) {
+            const over = root.Window.window.Overlay.overlay
+            return one(over, "agentChoice:" + value)
+        }
+        // Once it no longer moves, its choices laid out.
+        function settle(item) {
             let before = ""
-            for (let t = 0; t < 50; ++t) {
-                const inOrder = order.every((key, i) => i === 0 || at(order[i - 1]) < at(key))
-                const now = where()
-                if (inOrder && now === before)
-                    return
+            tryVerify(() => {
+                const p = item.mapToItem(root, 0, 0)
+                const now = p.x + "," + p.y + "," + item.width
+                const still = now === before && item.width > 0
                 before = now
-                wait(100)
+                return still
+            }, 3000, "laid out")
+        }
+        // The heading a word stands under: the last one above it in the tab's order.
+        function headingOf(page, key) {
+            let last = ""
+            let found = ""
+            walk(tabOf(page), i => {
+                if (i.visible && i.Accessible.role === Accessible.Heading)
+                    last = i.text
+                if (i.visible && i.objectName === "setting:" + key)
+                    found = last
+                return false
+            }, [])
+            return found
+        }
+        function press(page, key) {
+            const word = one(page, "setting:" + key)
+            settle(word)
+            word.click()
+            tryVerify(() => shownPopup().length > 0, 3000, "its choices")
+        }
+        function closePopup() {
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => shownPopup().length === 0)
+        }
+        function show(language) {
+            mock.language = language
+            mock.saved = []
+            for (const page of [wide, narrow]) {
+                page.pendingSettings.values = ({})
+                page.pendingSettings.counts = ({})
+                page.pendingSettings.written = []
+                page.reload(true)
+                page.open("ai")
             }
-            verify(false, "the rows never settled: " + where())
+            const said = mock.text("set-ai-reach-write")
+            tryVerify(() => walk(wide, i => i.visible && i.text === said, []).length > 0 && walk(narrow, i => i.visible && i.text === said, []).length > 0, 3000, "in " + language)
         }
 
         function init() {
-            mock.saved = []
-            wide.reload()
-            narrow.reload()
-            wide.open("ai")
-            narrow.open("ai")
-            wait(50)
+            mock.open = ["features.ai", "mcp.outside_projects", "mcp.ring"]
+            mock.tied = true
+            mock.later = false
+            computerFont.font.pixelSize = 14
+            phoneFont.font.pixelSize = 14
+            show("en")
         }
 
-        function test_the_page_in_its_order_data() {
-            return [
-                { tag: "computer en", page: "wide", language: "en" },
-                { tag: "computer fr", page: "wide", language: "fr" },
-                { tag: "phone en", page: "narrow", language: "en" },
-                { tag: "phone fr", page: "narrow", language: "fr" }
-            ]
+        // Every permission the core gives is on the page, read where it stands, one unknown to the
+        // page too; nothing past the page's edge, in either language, in large letters too.
+        function test_every_permission_is_a_word_data() {
+            return [{ tag: "en", language: "en", size: 14 }, { tag: "fr", language: "fr", size: 14 }, { tag: "large en", language: "en", size: 24 }, { tag: "large fr", language: "fr", size: 24 }]
         }
-
-        // Its parts under their headings, in the owner's order; each row in its part; a row per
-        // type with its three choices, the person's choice ticked; nothing past the page's edge.
-        function test_the_page_in_its_order(data) {
-            mock.language = data.language
-            const page = data.page === "wide" ? wide : narrow
-            const holder = data.page === "wide" ? computer : phone
-            page.reload()
-            tryVerify(() => walk(page, i => i.objectName === "setting:mcp.reach" && i.visible, []).length === 1, 3000, "the grid of types")
-            // Its rows read again in the language now (ListPlace.qml settles them).
-            const headings = () => walk(page, i => i.visible && i.Accessible.role === Accessible.Heading, []).map(h => h.text).join(" | ")
-            const expected = ["group-agents", "group-reach", "group-where", "group-protect", "group-limits"].map(k => mock.text(k)).join(" | ")
-            tryVerify(() => headings() === expected, 3000, "its parts, in order: " + headings())
-            const at = key => one(page, "setting:" + key).mapToItem(holder, 0, 0).y
-            const order = ["mcp.reach", "mcp.outside_projects", "project", "person", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"]
-            // The rows are laid out in the frames after the language changed: waited for, as the headings are.
-            for (let i = 1; i < order.length; ++i) {
-                for (let t = 0; t < 30 && !(at(order[i - 1]) < at(order[i])); ++t)
-                    wait(100)
-                verify(at(order[i - 1]) < at(order[i]), order[i - 1] + " (" + at(order[i - 1]) + ") before " + order[i] + " (" + at(order[i]) + ")")
+        function test_every_permission_is_a_word(data) {
+            mock.later = true
+            computerFont.font.pixelSize = data.size
+            phoneFont.font.pixelSize = data.size
+            show(data.language)
+            for (const page of [wide, narrow]) {
+                for (const row of JSON.parse(mock.settings("parameters"))) {
+                    if (row.kind === "note" || row.key === "clients.protect.keep_tied")
+                        continue
+                    if (row.key === "mcp.reach") {
+                        for (const type of row.rows)
+                            compare(one(page, "setting:mcp.reach." + type.value).text, type.label)
+                        continue
+                    }
+                    const word = one(page, "setting:" + row.key)
+                    verify(row.kind === "copy" || (word.text !== "" && word.text.indexOf("set-") < 0), row.key + ": " + word.text)
+                }
+                compare(headingOf(page, "mcp.later"), mock.text("set-ai-special-group"), "one this page does not know")
+                const edge = page.width
+                tryVerify(() => walk(tabOf(page), i => i.visible && i.width > 0 && i.text !== undefined, []).every(i => i.mapToItem(page, i.width, 0).x <= edge + 0.5), 3000, "nothing past " + edge)
+                // A word's own line is not cut: its frame holds it.
+                verify(walk(tabOf(page), i => i.visible && i.reach !== undefined && i.said !== undefined, []).every(i => i.contentItem.contentHeight <= i.contentItem.height + 0.5 && i.contentItem.contentWidth <= i.contentItem.width + 0.5), "each word whole")
             }
-            for (const t of mock.types)
-                for (const c of ["off", "read", "write"])
-                    radio(page, mock.text("type-" + t) + ", " + mock.text(c))
-            verify(radio(page, mock.text("type-mail") + ", " + mock.text("write")).checked, "as set: read and written")
-            verify(radio(page, mock.text("type-texts") + ", " + mock.text("off")).checked, "as set: off")
-            verify(!radio(page, mock.text("type-texts") + ", " + mock.text("read")).checked)
-            verify(radio(page, "Taxes, " + mock.text("open")).checked && radio(page, "Léa, " + mock.text("kept")).checked)
-            // What shows past the right edge is read when the rows are laid out, as above.
-            let beyond = past(page, holder)
-            for (let t = 0; t < 30 && beyond.length > 0; ++t) {
-                wait(100)
-                beyond = past(page, holder)
-            }
-            compare(beyond.join("; "), "", "nothing past " + holder.width + " points")
         }
 
-        // Run last (Qt runs them by name): its clicks leave radio buttons ticked by hand.
-        // Each choice saved as the core takes it: a type's row by `mcp.reach.<type>`, a project's
-        // by `project.<id>.ai`, a person's by `person.<id>`, each over the grid it showed; a
-        // protection's switch by its key.
-        function test_where_each_choice_is_saved() {
-            mock.language = "en"
+        // Each word under what agents do with it, the headings in their order.
+        function test_each_word_under_its_heading() {
+            for (const language of ["en", "fr"]) {
+                show(language)
+                for (const page of [wide, narrow]) {
+                    const headings = walk(tabOf(page), i => i.visible && i.Accessible.role === Accessible.Heading, []).map(h => h.text).join(" | ")
+                    compare(headings, ["set-ai-reach-group", "set-ai-reach-write", "set-ai-reach-read", "set-ai-reach-off", "set-ai-where-group", "set-ai-special-group", "set-ai-protect-group", "set-ai-connect-group"].map(k => mock.text(k)).join(" | "))
+                    for (const t of mock.types)
+                        compare(headingOf(page, "mcp.reach." + t), mock.text(mock.written.indexOf(t) >= 0 ? "set-ai-reach-write" : mock.readOnly.indexOf(t) >= 0 ? "set-ai-reach-read" : "set-ai-reach-off"), t)
+                    compare(headingOf(page, "mcp.calls"), mock.text("set-ai-reach-off"))
+                    compare(headingOf(page, "agents.own_health"), mock.text("set-ai-reach-off"))
+                    compare(headingOf(page, "mcp.whereabouts"), mock.text("set-ai-special-group"))
+                    compare(headingOf(page, "mcp.show_codes"), mock.text("set-ai-protect-group"))
+                }
+            }
+            show("en")
+            compare(one(wide, "setting:project").text, "Projects: 3 open of 8")
+            compare(one(wide, "setting:person").text, "Household: 0 open of 4")
+            compare(one(wide, "setting:client").text, "Clients: all kept")
+            compare(one(wide, "setting:mcp.outside_projects").text, "In no project: open")
+            compare(one(wide, "setting:mcp.show_codes").text, "Codes hidden")
+            compare(one(wide, "agentsOthers").text, "6 others are off:")
+            compare(one(wide, "setting:mcp.reach.tasks").Accessible.name, "Tasks, Read and change")
+            compare(one(wide, "setting:mcp.whereabouts").Accessible.name, "Where you are, Off")
+            mock.tied = false
+            show("en")
+            compare(one(wide, "setting:client").text, "Clients: 2 open of 2")
+        }
+
+        // A word pressed says its whole name, its sentence and its choices, the one it has ticked;
+        // the same again saves nothing; another is saved as the core takes it, and the word stands
+        // under its new heading at once.
+        function test_a_word_is_changed_where_it_is_read() {
             for (const page of [wide, narrow]) {
                 mock.saved = []
-                // Its rows read again in English, after the tests in French.
-                page.reload()
-                tryVerify(() => walk(page, i => i.visible && i.checked !== undefined && i.Accessible.name === "Mail and drafts, Read", []).length === 1, 3000, "the grid of types, in English")
-                // The rows are laid out in the frames after the reload: a click on a button not yet
-                // where it stays lands elsewhere and saves nothing (CI run 49359678508: the three
-                // radios' clicks were lost, the switch's, clicked last, was saved).
-                settled(page, page === wide ? computer : phone, ["Mail and drafts, Read", "The flat, its lease and the long repairs of its roof, Open", "Léa, Open, their health too"])
-                mouseClick(radio(page, "Mail and drafts, Read"))
-                mouseClick(radio(page, "The flat, its lease and the long repairs of its roof, Open"))
-                mouseClick(radio(page, "Léa, Open, their health too"))
-                const switchOf = key => walk(one(page, "setting:" + key), i => i.visible && i.checked !== undefined && i.toggle !== undefined, [])[0]
-                mouseClick(switchOf("mcp.show_codes"))
-                compare(mock.saved.map(s => s[0] + "=" + JSON.stringify(s[2])).join(" "), "mcp.reach.mail=\"read\" project.flat.ai=\"open\" person.p1=\"health\" mcp.show_codes=true")
-                verify(mock.saved[0][1].indexOf("mail:write") >= 0, "over the grid it showed")
-                // A choice already ticked saves nothing.
+                press(page, "mcp.reach.settings")
+                const over = root.Window.window.Overlay.overlay
+                compare(one(over, "agentWordTitle").text, mock.text("set-ai-type-settings"))
+                compare(one(over, "agentWordHelp").text, mock.text("set-ai-reach-help"))
+                verify(walk(over, i => i.visible && i.text === mock.text("set-ai-settings-note"), []).length === 1, "what the settings open besides")
+                verify(choice("off").checked && !choice("read").checked && !choice("write").checked)
+                choice("off").click()
+                tryVerify(() => shownPopup().length === 0)
+                compare(mock.saved.length, 0, "the choice it had")
+                press(page, "mcp.reach.settings")
+                choice("read").click()
+                tryVerify(() => shownPopup().length === 0)
+                compare(mock.saved.length, 1)
+                compare([mock.saved[0][0], mock.saved[0][2]], ["mcp.reach.settings", "read"])
+                verify(mock.saved[0][1].indexOf("settings:off") >= 0, "over the grid it showed")
+                tryVerify(() => headingOf(page, "mcp.reach.settings") === mock.text("set-ai-reach-read"), 3000, "under Read only now")
+                // A switch: what it opens said first, then opened.
                 mock.saved = []
-                mouseClick(radio(page, "Taxes, Open"))
-                compare(mock.saved.length, 0)
+                press(page, "mcp.show_codes")
+                compare(one(over, "agentWordHelp").text, mock.text("set-ai-codes-help"))
+                verify(choice("false").checked)
+                choice("true").click()
+                tryVerify(() => one(page, "setting:mcp.show_codes").text === "Codes shown")
+                compare(mock.saved, [["mcp.show_codes", false, true]])
+                mock.saved = []
+                press(page, "mcp.whereabouts")
+                choice("true").click()
+                tryVerify(() => one(page, "agentsOthers").text === "5 others are off:")
+                compare(mock.saved, [["mcp.whereabouts", false, true]])
             }
+        }
+
+        // The lists: each project, person and client by its own key, where its word is pressed.
+        function test_the_lists_are_changed_where_they_are_counted() {
+            const over = root.Window.window.Overlay.overlay
+            const radio = name => {
+                tryVerify(() => walk(over, i => i.visible && i.checked !== undefined && i.Accessible.name === name, []).length === 1, 3000, name)
+                return walk(over, i => i.visible && i.checked !== undefined && i.Accessible.name === name, [])[0]
+            }
+            for (const page of [wide, narrow]) {
+                mock.saved = []
+                press(page, "project")
+                radio("The flat, its lease and the long repairs of its roof, Open").click()
+                compare(one(page, "setting:project").text, "Projects: 4 open of 8")
+                closePopup()
+                press(page, "person")
+                radio("Iris, Open, their health too").click()
+                compare(one(page, "setting:person").text, "Household: 1 open of 4, 1 with health")
+                closePopup()
+                press(page, "client")
+                one(over, "agentList:clients.protect.keep_tied")
+                radio("The workshop, Kept").click()
+                closePopup()
+                compare(mock.saved.map(s => s[0] + "=" + s[2]), ["project.flat.ai=open", "person.p1=health", "client.c2=closed"])
+            }
+        }
+
+        // The keyboard alone: Return opens a word, the choice it has under the focus; Escape gives
+        // the word back; a choice made, the focus is on the word under its new heading.
+        function test_the_keyboard_goes_with_the_word() {
+            const word = one(wide, "setting:mcp.reach.tasks")
+            settle(word)
+            word.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => choice("write").activeFocus, 3000, "the choice it has")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => shownPopup().length === 0)
+            tryVerify(() => one(wide, "setting:mcp.reach.tasks").activeFocus, 3000, "back on the word")
+            keyClick(Qt.Key_Space)
+            tryVerify(() => choice("write").activeFocus)
+            keyClick(Qt.Key_Tab)
+            verify(choice("read").activeFocus)
+            keyClick(Qt.Key_Space)
+            tryVerify(() => shownPopup().length === 0)
+            tryVerify(() => one(wide, "setting:mcp.reach.tasks").activeFocus, 3000, "the focus went with it")
+            compare(headingOf(wide, "mcp.reach.tasks"), mock.text("set-ai-reach-read"))
+            verify(one(wide, "setting:mcp.reach.tasks").visualFocus, "with its ring")
+        }
+
+        // Agents off: said, no word tinted as if it were open; turned on and off by its own button.
+        function test_agents_off_is_said() {
+            one(wide, "setting:features.ai").click()
+            compare(mock.saved, [["features.ai", true, false]])
+            tryCompare(one(wide, "agentsPress"), "text", mock.text("set-ai-all-off"))
+            compare(one(wide, "setting:features.ai").text, "Off")
+            verify(walk(tabOf(wide), i => i.visible && i.reach !== undefined && i.said !== undefined, []).every(i => i.reach !== "write" && i.reach !== "read"))
+        }
+
+        // A project's or a person's page leads here: their list opens.
+        function test_a_link_opens_its_list() {
+            wide.showSetting("person")
+            tryVerify(() => shownPopup().some(i => i.objectName === "agentList:person"), 3000)
+            closePopup()
+        }
+
+        function test_pictures() {
+            if (root.pictures === "")
+                return
+            wait(300)
+            // Twice as many points each way, as the drawings are.
+            let left = 2
+            computer.grabToImage(shot => { shot.saveToFile(root.pictures + "/computer.png"); left-- }, Qt.size(2 * computer.width, 2 * computer.height))
+            phone.grabToImage(shot => { shot.saveToFile(root.pictures + "/phone.png"); left-- }, Qt.size(2 * phone.width, 2 * phone.height))
+            tryVerify(() => left === 0, 5000, "the pictures")
         }
     }
 }

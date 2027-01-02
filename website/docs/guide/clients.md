@@ -81,9 +81,9 @@ Noa, a web designer in the invented town of Exempleville, and the client Fernhil
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices and books** is on **Read** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices** is on **Read only** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is.
 
-On **Read and write**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing.
+On **Read and change**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing.
 
 ## Not there yet {#not-there-yet}
 

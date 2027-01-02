@@ -8,14 +8,17 @@
 //! offers, what it masks, what it tells an agent at the handshake), and the
 //! consent (`consent::Consent::follow`).
 //!
-//! The page, in its order (the owner's plan of 14 December 2026):
+//! The page says every permission in words (`settings::agents_rows`,
+//! `AgentsTab.qml`), in its order:
 //! 1. the general switch, AI agents on or off (`general_switch`: the optional
 //!    features' `Feature::Ai`, its row here and nowhere else);
-//! 2. a row per type of thing (`TYPES`): off, read, or read and write (`Reach`);
-//! 3. the projects, the people of the household and the clients, each open
-//!    or kept from agents, with the things in no project;
-//! 4. the protections and special permissions (`Protection`), each a switch
-//!    said in calm words.
+//! 2. each type of thing (`TYPES`), under the reach it has (`Reach`): read and
+//!    changed, read only, or kept from agents; the calls and the person's own
+//!    health among them;
+//! 3. whose things: the projects, the people of the household and the clients,
+//!    each open or kept from agents, with the things in no project;
+//! 4. the special permissions, where the person is among them, and the
+//!    protections (`Protection`), each a switch said in calm words.
 //!
 //! **The owner's five rules of 15 December 2026** (docs/mcp.md, "The five
 //! rules"): (1) agents read and write every field of every type, health and
@@ -325,6 +328,9 @@ impl Protection {
 /// The general switch's key (`features.ai`, the optional features' own,
 /// written by `features::set` alone).
 pub const GENERAL_KEY: &str = "features.ai";
+
+/// Where the person is now, its switch's key on the page (`Access::whereabouts`).
+pub const WHEREABOUTS_KEY: &str = "mcp.whereabouts";
 
 /// Your own health's switch's key on the page, written into the persons'
 /// store (`[me] health_to_agents`, `persons::set_own_health_by_hand`), never

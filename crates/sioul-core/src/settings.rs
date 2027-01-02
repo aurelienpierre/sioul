@@ -216,7 +216,8 @@ pub struct Setting {
     /// choice that is no collection ("The first calendar that takes events").
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<Option<crate::vdir::Kept>>,
-    /// A grid's rows (`Kind::Radios`); its columns are the choices.
+    /// A grid's rows (`Kind::Radios`); its columns are the choices. A switch of
+    /// Settings ▸ AI agents: its words off and on (`worded`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<Choice>,
     pub min: f64,
@@ -323,14 +324,17 @@ fn before_event(b: &mut Builder<'_>, config: &Config) {
     s.choices = leads.iter().map(|m| Choice { value: SettingValue::Int(i64::from(*m)), label: if *m == 0 { tr.text("set-reminders-before-none", None) } else { crate::reminders::lead_text(tr, *m) } }).collect();
 }
 
-/// Settings ▸ AI agents (`agents`, docs/mcp.md "What reaches agents"), in
-/// the owner's order of 14 December 2026: the general switch (once this
-/// Sioul has one, `agents::general_switch`); a row per type of thing, off,
-/// read, or read and write, a grid (`mcp.reach`); where: things in no
-/// project, each project, each person of the household, each client, and the
-/// mail of work accounts; the protections, each a switch said in calm words;
-/// then what never changes. Each switch has this page as its one place: a
-/// project's, a person's and a client's are no longer on their pages.
+/// Settings ▸ AI agents (`agents`, docs/mcp.md "What reaches agents"): every
+/// permission as the one page draws it in words (`AgentsTab.qml`): the
+/// general switch; what agents reach, the types of thing as a grid
+/// (`mcp.reach`) with the calls and the person's own health, each word under
+/// Read and change, Read only or Kept from agents; whose things (each
+/// project, person and client, things in no project, what is not set yet);
+/// the special permissions; the protections; then what never changes. A
+/// switch gives the page its words off and on (`rows`) and the two choices
+/// offered where it is pressed (`choices`, `worded`). Each switch has this
+/// page as its one place. A permission without its row fails
+/// `every_permission_of_agents_has_its_row`.
 fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     use crate::agents::{self, Protection, Reach};
     let tr = b.tr;
@@ -340,6 +344,7 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     b.out.last_mut().expect("just added").line = tr.text("set-ai-agents-printed", None);
     if let Some(on) = agents::general_switch(config) {
         let s = b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
+        worded(s, tr, ["set-ai-off", "set-ai-on"], ["set-ai-off", "set-ai-on"]);
         // Each client's given name and its last connection, said in the row's own help, never a
         // row of its own (the owner's decision B9b of 22 December 2026: no switch per client).
         let seen = agents::clients_said(tr, &agents::clients_seen(&agents::clients_path(&crate::config::state_dir())), &crate::zone::now().time_zone().clone());
@@ -354,20 +359,33 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
             b.push("connect.program", "ai-connect-program", Kind::Copy, SettingValue::Text(agents::json_entry(&sioul)));
         }
     }
-    // A row per type: as the person set it, the general switch aside.
+    // Each type of thing: as the person set it, the general switch aside; its word the short one
+    // where its name is long (`set-ai-word-<id>`).
     b.group = tr.text("set-ai-reach-group", None);
+    let word = |id: &str| tr.own(&format!("set-ai-word-{id}")).unwrap_or_else(|| tr.text(&format!("set-ai-type-{id}"), None));
     let cells = agents::TYPES.iter().map(|t| format!("{}:{}", t.id, agents::reach_in(&config.mcp, t.id).id())).collect();
     let s = b.push("mcp.reach", "ai-reach", Kind::Radios, SettingValue::Texts(cells));
-    s.rows = agents::TYPES.iter().map(|t| Choice { value: SettingValue::Text(t.id.to_string()), label: tr.text(&format!("set-ai-type-{}", t.id), None) }).collect();
+    s.rows = agents::TYPES.iter().map(|t| Choice { value: SettingValue::Text(t.id.to_string()), label: word(t.id) }).collect();
     s.choices = Reach::ALL.iter().map(|r| Choice { value: SettingValue::Text(r.id().to_string()), label: tr.text(&format!("set-ai-reach-{}", r.id()), None) }).collect();
-    // What the person has not set: kept on a new profile, open on one from before (rule 5 of 15 December 2026).
-    b.push("mcp.open_unsaid", "ai-open-unsaid", Kind::Bool, SettingValue::Bool(agents::opens_unsaid(&config.mcp)));
-    // Where: things in no project, then each project, person and client, each open or kept.
+    // The calls and the person's own health: open, read and changed as a type is; each its own switch.
+    let s = b.push(Protection::Calls.key(), "ai-calls", Kind::Bool, SettingValue::Bool(config.mcp.calls.unwrap_or_else(|| agents::reach_in(&config.mcp, "texts").reads())));
+    worded(s, tr, ["set-ai-calls", "set-ai-calls"], ["set-ai-reach-off", "set-ai-reach-write"]);
+    let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+    if let Some(open) = agents::own_health_switch(config) {
+        let s = b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
+        worded(s, tr, ["set-ai-word-own-health", "set-ai-word-own-health"], ["set-ai-reach-off", "set-ai-reach-write"]);
+        // The list of people lost or unreadable here: said in the row's own help, never a row of its own.
+        if persons.lost {
+            s.help = tr.text("set-ai-own-health-lost", None);
+            s.line = s.help.clone();
+        }
+    }
+    // Whose things: each project, person and client, open or kept; then things in no project.
     b.group = tr.text("set-ai-where-group", None);
-    b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects()));
-    // Each project but those put away: its switch, `project.<id>.ai`, a row of the grid "project".
+    // Each project: its switch, `project.<id>.ai`, a row of the grid "project". One put away is there
+    // only while it is open: nothing agents reach goes unsaid.
     let projects: Vec<crate::projects::Project> = config.records_root().and_then(|root| crate::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
-    let projects: Vec<&crate::projects::Project> = projects.iter().filter(|p| p.state() != crate::projects::State::Archived).collect();
+    let projects: Vec<&crate::projects::Project> = projects.iter().filter(|p| p.ai || p.state() != crate::projects::State::Archived).collect();
     if !projects.is_empty() {
         let cells = projects.iter().map(|p| format!("{}.ai:{}", p.id, if p.ai { "open" } else { "closed" })).collect();
         let s = b.push("project", "ai-projects", Kind::Radios, SettingValue::Texts(cells));
@@ -375,7 +393,6 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
         s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
     }
     // Each person of the household (you are always open): kept, open, or open with their health.
-    let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
     if !persons.persons.is_empty() {
         let state = |p: &crate::persons::Person| if !p.agents { "closed" } else if p.agents_health { "health" } else { "open" };
         let cells = persons.persons.iter().map(|p| format!("{}:{}", p.id, state(p))).collect();
@@ -386,39 +403,66 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     // Each client, once there are some on this device (their store open): kept or open; then what holds for them all.
     let clients = crate::clients::door::opening().door().ok().and_then(|door| crate::clients::record::list(door.as_ref()).ok()).map(|read| read.items).unwrap_or_default();
     if !clients.is_empty() {
-        let cells = clients.iter().map(|c| format!("{}:{}", c.id, if c.kept_from_agents { "closed" } else { "open" })).collect();
-        let s = b.push("client", "ai-clients", Kind::Radios, SettingValue::Texts(cells));
-        s.rows = clients.iter().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: [c.name.trim(), c.billing.name.trim(), c.id.as_str()].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_string() }).collect();
-        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
-        b.push("clients.protect.agents_files", "ai-clients-files", Kind::Bool, SettingValue::Bool(config.clients.protect.agents_files));
-        b.push("clients.protect.keep_tied", "ai-clients-tied", Kind::Bool, SettingValue::Bool(config.clients.protect.keep_tied));
+        client_rows(b, config, &clients);
     }
+    let s = b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects()));
+    worded(s, tr, ["set-ai-word-outside-off", "set-ai-word-outside-on"], ["set-ai-reach-off", "set-ai-open"]);
     // Shown when there is one: the mail of work and school Microsoft accounts, closed unless opened.
     if config.every_account().any(|a| a.is_microsoft_work()) {
-        b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
+        let s = b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
+        worded(s, tr, ["set-ai-word-work-off", "set-ai-word-work-on"], ["set-ai-reach-off", "set-ai-open"]);
     }
-    // The protections, the person's own list, each closed but your own health; then what never changes.
-    b.group = tr.text("set-ai-protect-group", None);
-    b.push(Protection::Codes.key(), "ai-codes", Kind::Bool, SettingValue::Bool(config.mcp.show_codes));
-    b.push(Protection::Numbers.key(), "ai-numbers", Kind::Bool, SettingValue::Bool(config.mcp.show_numbers));
-    b.push(Protection::PurgeTrash.key(), "ai-purge-trash", Kind::Bool, SettingValue::Bool(config.mcp.purge_trash));
-    b.push(Protection::Calls.key(), "ai-calls", Kind::Bool, SettingValue::Bool(config.mcp.calls.unwrap_or_else(|| agents::reach_in(&config.mcp, "texts").reads())));
-    if let Some(open) = agents::own_health_switch(config) {
-        let s = b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
-        // The list of people lost or unreadable here: said in the row's own help, never a row of its own.
-        if persons.lost {
-            s.help = tr.text("set-ai-own-health-lost", None);
-            s.line = s.help.clone();
-        }
-    }
+    // What the person has not set: kept on a new profile, open on one from before (rule 5 of 15 December 2026).
+    let s = b.push("mcp.open_unsaid", "ai-open-unsaid", Kind::Bool, SettingValue::Bool(agents::opens_unsaid(&config.mcp)));
+    worded(s, tr, ["set-ai-word-unsaid-off", "set-ai-word-unsaid-on"], ["set-ai-reach-off", "set-ai-open"]);
     // The special permissions (rule 4 of 15 December 2026), each closed until opened.
-    b.push(Protection::RulesOn.key(), "ai-rules-on", Kind::Bool, SettingValue::Bool(config.mcp.rules_on));
-    b.push(Protection::Autoreplies.key(), "ai-autoreplies", Kind::Bool, SettingValue::Bool(config.mcp.autoreplies));
-    b.push(Protection::Unsubscribe.key(), "ai-unsubscribe", Kind::Bool, SettingValue::Bool(config.mcp.unsubscribe));
-    b.push(Protection::Ring.key(), "ai-ring", Kind::Bool, SettingValue::Bool(config.mcp.ring));
-    b.push(Protection::ShareAvailability.key(), "ai-share-availability", Kind::Bool, SettingValue::Bool(config.mcp.share_availability));
+    b.group = tr.text("set-ai-special-group", None);
+    for (key, id, on) in [
+        (Protection::RulesOn.key(), "ai-rules-on", config.mcp.rules_on),
+        (Protection::Autoreplies.key(), "ai-autoreplies", config.mcp.autoreplies),
+        (Protection::Unsubscribe.key(), "ai-unsubscribe", config.mcp.unsubscribe),
+        (Protection::Ring.key(), "ai-ring", config.mcp.ring),
+        (Protection::ShareAvailability.key(), "ai-share-availability", config.mcp.share_availability),
+        (Protection::PurgeTrash.key(), "ai-purge-trash", config.mcp.purge_trash),
+        (agents::WHEREABOUTS_KEY, "ai-whereabouts", config.mcp.whereabouts.unwrap_or(false)),
+    ] {
+        let s = b.push(key, id, Kind::Bool, SettingValue::Bool(on));
+        let word = format!("set-{id}");
+        // An automatic reply is a rule turned on: set alone, it opens nothing yet (`Access::opens`).
+        let alone = key == Protection::Autoreplies.key() && !config.mcp.rules_on;
+        worded(s, tr, [&word, if alone { "set-ai-word-autoreplies-alone" } else { &word }], ["set-ai-off", "set-ai-on"]);
+    }
+    // The protections: what is masked in every answer until the person shows it.
+    b.group = tr.text("set-ai-protect-group", None);
+    let s = b.push(Protection::Codes.key(), "ai-codes", Kind::Bool, SettingValue::Bool(config.mcp.show_codes));
+    worded(s, tr, ["set-ai-word-codes-off", "set-ai-word-codes-on"], ["set-ai-hidden", "set-ai-shown"]);
+    let s = b.push(Protection::Numbers.key(), "ai-numbers", Kind::Bool, SettingValue::Bool(config.mcp.show_numbers));
+    worded(s, tr, ["set-ai-word-numbers-off", "set-ai-word-numbers-on"], ["set-ai-hidden", "set-ai-shown"]);
     b.group = tr.text("set-ai-limits-group", None);
     b.note(tr.text("set-ai-limits", None), Vec::new());
+    b.out.last_mut().expect("just added").line = tr.text("set-ai-limits-printed", None);
+}
+
+/// The clients' rows of Settings ▸ AI agents: each kept or open, and what
+/// holds for them all.
+fn client_rows(b: &mut Builder<'_>, config: &Config, clients: &[crate::clients::record::Client]) {
+    let tr = b.tr;
+    let cells = clients.iter().map(|c| format!("{}:{}", c.id, if c.kept_from_agents { "closed" } else { "open" })).collect();
+    let s = b.push("client", "ai-clients", Kind::Radios, SettingValue::Texts(cells));
+    s.rows = clients.iter().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: [c.name.trim(), c.billing.name.trim(), c.id.as_str()].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_string() }).collect();
+    s.choices = [("closed", "set-ai-kept"), ("open", "set-ai-open")].map(|(value, id)| Choice { value: SettingValue::Text(value.to_string()), label: tr.text(id, None) }).to_vec();
+    b.push("clients.protect.keep_tied", "ai-clients-tied", Kind::Bool, SettingValue::Bool(config.clients.protect.keep_tied));
+    let s = b.push("clients.protect.agents_files", "ai-clients-files", Kind::Bool, SettingValue::Bool(config.clients.protect.agents_files));
+    worded(s, tr, ["set-ai-word-files-off", "set-ai-word-files-on"], ["set-ai-reach-off", "set-ai-reach-write"]);
+}
+
+/// A switch said in words on Settings ▸ AI agents: what the page reads while
+/// it is off and on (`rows`), and its two choices where it is pressed
+/// (`choices`), each by its message.
+fn worded(setting: &mut Setting, tr: &Translator, words: [&str; 2], choices: [&str; 2]) {
+    let said = |ids: [&str; 2]| [false, true].into_iter().zip(ids).map(|(on, id)| Choice { value: SettingValue::Bool(on), label: tr.text(id, None) }).collect();
+    setting.rows = said(words);
+    setting.choices = said(choices);
 }
 
 /// A person's row of Settings ▸ AI agents, written into the persons' store
@@ -2657,7 +2701,7 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "window.household", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.sounds", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.care_folder", "invoice.rate", "features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability",
+                "invoice.folder", "invoice.care_folder", "invoice.rate", "features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.calls", "agents.own_health", "mcp.outside_projects", "mcp.open_unsaid", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability", "mcp.purge_trash", "mcp.whereabouts", "mcp.show_codes", "mcp.show_numbers",
                 "features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"
             ]
         );
@@ -3203,10 +3247,71 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Settings ▸ AI agents (`agents_rows`), in the owner's order of 14
-    /// December 2026: what agents are, a grid of every type (off, read, read
-    /// and write), where (things in no project, each project but those put
-    /// away), the protections, all closed, and what never changes. Each row
+    /// No permission of agents is left off the page: every switch of
+    /// `[mcp]`, every type, every protection and what holds for every client
+    /// has its row, said in words. The settings are taken apart field by
+    /// field: a new one does not build here until it says its row.
+    #[test]
+    fn every_permission_of_agents_has_its_row() {
+        // A work account, so that the row it brings is there too.
+        let config: Config = toml::from_str("[[account]]\nid = \"work\"\nkind = \"imap\"\naddress = \"you@contoso.example\"\nauth = \"microsoft\"\nmicrosoft_kind = \"work\"\nsmtp_host = \"smtp.office365.com\"\n").unwrap();
+        let tr = Translator::new("en");
+        let mut rows: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "ai").collect();
+        // The clients' rows, which show once there are some in their store.
+        let door = crate::clients::door::Memory::new();
+        let client = crate::clients::record::make(&door, "Noa", &[], crate::clients::record::Billing::default()).unwrap();
+        let mut b = Builder { tr: &tr, out: Vec::new(), group: String::new(), section: "ai".into() };
+        client_rows(&mut b, &config, &[client]);
+        rows.extend(b.out);
+        let crate::config::McpSettings {
+            // Each with its row in `keys` below.
+            open_unsaid: _, earlier_said: _, spam: _, outside: _, texts: _, work_accounts: _, reach: _, show_codes: _, show_numbers: _, purge_trash: _, calls: _, rules_on: _, autoreplies: _, unsubscribe: _, ring: _, share_availability: _, whereabouts: _,
+        } = &config.mcp;
+        // `earlier_said` opens nothing (the Porch's card answered); `texts` and `spam` are written by their type's row (`agents::legacy_key`).
+        let mut keys = vec!["features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability", "mcp.whereabouts", "mcp.work_accounts", "client", "clients.protect.keep_tied", "clients.protect.agents_files"];
+        keys.extend(crate::agents::Protection::ALL.iter().map(|p| p.key()));
+        for key in keys {
+            let row = rows.iter().find(|s| s.key == key).unwrap_or_else(|| panic!("{key}: no row in Settings ▸ AI agents"));
+            // Each switch said in words, off and on, but the one in the clients' own list.
+            if row.kind == Kind::Bool && key != "clients.protect.keep_tied" {
+                let values = |choices: &[Choice]| choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>();
+                assert_eq!((values(&row.rows), values(&row.choices)), (vec![SettingValue::Bool(false), SettingValue::Bool(true)], vec![SettingValue::Bool(false), SettingValue::Bool(true)]), "{key}");
+            }
+            assert!(!row.label.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.is_empty() && !c.label.starts_with("set-")), "{row:?}");
+        }
+        let grid = rows.iter().find(|s| s.key == "mcp.reach").unwrap();
+        for t in &crate::agents::TYPES {
+            assert!(grid.rows.iter().any(|r| r.value == SettingValue::Text(t.id.into())), "{}: no word in Settings ▸ AI agents", t.id);
+        }
+    }
+
+    /// Where the person is, on the page: closed unsaid, opened and closed by
+    /// its row alone.
+    #[test]
+    fn where_you_are_is_opened_by_its_row() {
+        let dir = std::env::temp_dir().join(format!("sioul-agents-where-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[mcp]\nopen_unsaid = true\n").unwrap();
+        let now = || {
+            let config = Config::load(&path).unwrap();
+            let row = for_view("parameters", &config, &Translator::new("en"), &[], None).into_iter().find(|s| s.key == crate::agents::WHEREABOUTS_KEY).unwrap();
+            (row.value, crate::agents::Access::in_settings(&config.mcp, None, None).whereabouts)
+        };
+        assert_eq!(now(), (SettingValue::Bool(false), false), "closed, whatever else is unsaid");
+        change(&path, crate::agents::WHEREABOUTS_KEY, Some(&SettingValue::Bool(false)), &SettingValue::Bool(true)).unwrap();
+        assert_eq!(now(), (SettingValue::Bool(true), true));
+        change(&path, crate::agents::WHEREABOUTS_KEY, Some(&SettingValue::Bool(true)), &SettingValue::Bool(false)).unwrap();
+        assert_eq!(now(), (SettingValue::Bool(false), false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings ▸ AI agents (`agents_rows`), in the page's order: what agents
+    /// are, a grid of every type (kept, read, read and changed) with the calls
+    /// and the person's own health, whose things (each project, those put
+    /// away only while open; things in no project), the special permissions,
+    /// the protections, all closed, and what never changes. Each row
     /// saves as the window saves it: a type in `[mcp.reach]` with the texts'
     /// and the spam filter's older switches beside it, never looser for an
     /// older Sioul; a project's switch; a protection; a person of the
@@ -3221,7 +3326,7 @@ mod tests {
         std::fs::create_dir_all(&notes).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(&path, format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
-        std::fs::write(notes.join(crate::projects::FILE), "[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\nai = true\n\n[[project]]\nid = \"flat\"\ntitle = \"The flat\"\n\n[[project]]\nid = \"old\"\ntitle = \"Old\"\nstatus = \"closed\"\narchived = true\n").unwrap();
+        std::fs::write(notes.join(crate::projects::FILE), "[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\nai = true\n\n[[project]]\nid = \"flat\"\ntitle = \"The flat\"\n\n[[project]]\nid = \"old\"\ntitle = \"Old\"\nstatus = \"closed\"\narchived = true\n\n[[project]]\nid = \"shelf\"\ntitle = \"The shelf\"\nstatus = \"closed\"\narchived = true\nai = true\n").unwrap();
         let config = Config::load(&path).unwrap();
         let tr = Translator::new("en");
         let rows: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "ai").collect();
@@ -3231,9 +3336,9 @@ mod tests {
                 groups.push(row.group.clone());
             }
         }
-        assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
+        assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-special-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability"]);
+        assert_eq!(keys, ["features.ai", "connect.claude-code", "connect.program", "mcp.reach", "mcp.calls", "agents.own_health", "project", "mcp.outside_projects", "mcp.open_unsaid", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability", "mcp.purge_trash", "mcp.whereabouts", "mcp.show_codes", "mcp.show_numbers"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }
@@ -3246,9 +3351,9 @@ mod tests {
         assert_eq!(rows.iter().find(|s| s.key == "mcp.open_unsaid").unwrap().value, SettingValue::Bool(false));
         assert_eq!(rows.iter().find(|s| s.key == "mcp.outside_projects").unwrap().value, SettingValue::Bool(false));
         let projects = rows.iter().find(|s| s.key == "project").unwrap();
-        assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat"], "the one put away is left out");
-        assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into()]));
-        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability"] {
+        assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat", "The shelf"], "one put away is left out, unless agents still reach it");
+        assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into(), "shelf.ai:open".into()]));
+        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring", "mcp.share_availability", "mcp.whereabouts"] {
             assert_eq!(rows.iter().find(|s| s.key == key).unwrap().value, SettingValue::Bool(false), "{key} closed by default");
         }
         // Each row saved as the window saves it (`change`: the grid's row by `<key>.<row>`).

@@ -46,7 +46,7 @@ Choose the column that matches the advice you follow, or mix them.
 8. **Too much**, set up now rather than when it is needed: **Settings ▸ Pauses**, **What helps you**, a line of your own, and how much lighter the rest of the day is when you come back. **Try the screen "Everything is on hold"** shows it as it will be. [Set it up on a calm day](pauses.md#set-it-up-on-a-calm-day)
 9. **Reading on a foggy day**: **Settings ▸ Display ▸ Font** sets the whole window's font on this device (the system's, Atkinson Hyperlegible Next or OpenDyslexic), and **How text reads** the size and the line spacing of long text. [Display](settings.md#display)
 10. **On a phone**, while a meal, a nap or the night is at its time, one quiet card among the notifications carries **I'm eating**, **I'm having a nap**, **I'm going to bed** or **I'm getting up**, pressed without opening Sioul. [Going to bed, getting up, a nap](health.md#going-to-bed-getting-up)
-11. **An agent**, if typing costs you: it can write your tasks from what you say, cut them into steps and rate what they cost, once you open what it should reach in **Settings ▸ AI agents**; your health reaches it only as **Your own health** says, on the same page. [Using an AI agent](ai-agent.md)
+11. **An agent**, if typing costs you: it can write your tasks from what you say, cut them into steps and rate what they cost, once you open what it should reach in **Settings ▸ AI agents**; your health reaches it only as **Your health** says, on the same page. [Using an AI agent](ai-agent.md)
 
 ## Plan once a week, briefly {#plan-once-a-week}
 

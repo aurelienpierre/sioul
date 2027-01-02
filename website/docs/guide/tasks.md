@@ -314,9 +314,9 @@ While you sleep ([Hours](hours.md#sleep): the night from winding down to waking,
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads your tasks while **Tasks, routines and reminders** is on **Read** in **Settings ▸ AI agents**: the next step and why, the day laid out, every open task in the plan's order. It sees a project's tasks only once you open that project to agents.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your tasks while **Tasks** is on **Read only** in **Settings ▸ AI agents**: the next step and why, the day laid out, every open task in the plan's order. It sees a project's tasks only once you open that project to agents.
 
-On **Read and write**, it adds tasks and marks them done. When you ask, it also changes, deletes or moves them, their steps and their list to tick, and your routines, with **Undo** in the window. What it does with what it reads is up to the agent.
+On **Read and change**, it adds tasks and marks them done. When you ask, it also changes, deletes or moves them, their steps and their list to tick, and your routines, with **Undo** in the window. What it does with what it reads is up to the agent.
 
 ## Going further {#going-further}
 

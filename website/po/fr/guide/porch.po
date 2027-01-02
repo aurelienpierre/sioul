@@ -769,13 +769,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/porch.md:224
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the Porch lane by lane while **Mail and drafts** is on **Read** in **Settings ▸ AI agents**: who each message is from, and whether it is genuine or forged. A code that came is said, and masked unless you open codes. Outside your admin hours it is told when the Porch opens, and reads it only if you ask it to."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit le Porche file par file tant que **Courriels et brouillons** est sur **Lecture** dans **Paramètres ▸ Agents d’IA** : de qui vient chaque message, et s’il est authentique ou usurpé. Un code reçu est dit, et masqué sauf si vous ouvrez les codes. Hors de vos heures de démarches, l’agent apprend quand le Porche ouvre, et ne le lit que si vous le lui demandez."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the Porch lane by lane while **Mail and drafts** is on **Read only** in **Settings ▸ AI agents**: who each message is from, and whether it is genuine or forged. A code that came is said, and masked unless you open codes. Outside your admin hours it is told when the Porch opens, and reads it only if you ask it to."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit le Porche file par file tant que **Courriels et brouillons** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA** : de qui vient chaque message, et s’il est authentique ou usurpé. Un code reçu est dit, et masqué sauf si vous ouvrez les codes. Hors de vos heures de démarches, l’agent apprend quand le Porche ouvre, et ne le lit que si vous le lui demandez."
 
 #. paragraph
 #: docs/guide/porch.md:226
-msgid "On **Read and write**, and when you ask, it says a message is legitimate, usurped or spam, or gives it a topic. Sioul's window does it, with **Undo**."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il dit qu’un message est légitime, usurpé ou indésirable, ou lui donne un sujet. La fenêtre de Sioul le fait, avec **Annuler**."
+msgid "On **Read and change**, and when you ask, it says a message is legitimate, usurped or spam, or gives it a topic. Sioul's window does it, with **Undo**."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il dit qu’un message est légitime, usurpé ou indésirable, ou lui donne un sujet. La fenêtre de Sioul le fait, avec **Annuler**."
 
 #. heading
 #: docs/guide/porch.md:228

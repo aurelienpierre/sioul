@@ -186,9 +186,9 @@ When Sioul closes, it closes each site as a browser closes its tabs: a site that
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads the list of your sites and their settings while **Sites** is on **Read** in **Settings ▸ AI agents**. It never sees a site's page, its cookies, nor your logins.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the list of your sites and their settings while **Sites** is on **Read only** in **Settings ▸ AI agents**. It never sees a site's page, its cookies, nor your logins.
 
-On **Read and write**, and when you ask, it adds a site or changes its settings, with **Undo** in the window.
+On **Read and change**, and when you ask, it adds a site or changes its settings, with **Undo** in the window.
 
 ## Going further {#going-further}
 

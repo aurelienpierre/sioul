@@ -238,13 +238,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/clients.md:84
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices and books** is on **Read** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos factures, vos brouillons et les livres de l’année tant que **Factures et livres** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**, et l’identité de facturation de vos clients tant que **Clients** l’est."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your invoices, your drafts and the year's books while **Invoices** is on **Read only** in **Settings ▸ AI agents**, and your clients' billing details while **Clients** is."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos factures, vos brouillons et les livres de l’année tant que **Factures** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**, et l’identité de facturation de vos clients tant que **Clients** l’est."
 
 #. paragraph
 #: docs/guide/clients.md:86
-msgid "On **Read and write**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il prépare un brouillon de facture à partir du temps d’un projet, le change, et note qu’une facture est payée, avec **Annuler** dans la fenêtre. Il n’émet ni n’envoie jamais de facture, et ne déclare rien."
+msgid "On **Read and change**, and when you ask, it prepares a draft invoice from a project's time, changes it, and notes that an invoice is paid, with **Undo** in the window. It never issues nor sends an invoice, and declares nothing."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il prépare un brouillon de facture à partir du temps d’un projet, le change, et note qu’une facture est payée, avec **Annuler** dans la fenêtre. Il n’émet ni n’envoie jamais de facture, et ne déclare rien."
 
 #. heading
 #: docs/guide/clients.md:88
