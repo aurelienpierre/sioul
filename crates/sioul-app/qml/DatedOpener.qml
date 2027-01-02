@@ -37,7 +37,8 @@ QtObject {
         } else if (item.kind === "letter") {
             kind = "letter"
             key = item.key || tail("sioul:letter/")
-        } else if (item.kind === "invoice") {
+        // An invoice an extension brought, or a PDF filed as one, has no dated card: Money ▸ Invoices.
+        } else if (item.kind === "invoice" && !/^sioul:(external|filed)-invoice\//.test(uri)) {
             kind = "invoice"
             key = item.key || tail("sioul:invoice/")
         } else if (item.kind === "budget" && /^sioul:budget\/[^/]+\/\d+$/.test(uri)) {

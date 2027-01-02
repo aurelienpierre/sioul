@@ -127,7 +127,8 @@ CardFrame {
                 }
             }
         }
-        // Its words, as its people wrote them: selected and copied, never read as markup.
+        // Its words, as its people wrote them: selected and copied, never read as markup; their
+        // web links open in the browser.
         CopyText {
             objectName: "textWords"
             visible: card.there && (card.shown.words || "") !== ""
@@ -135,7 +136,11 @@ CardFrame {
             Layout.topMargin: 6
             sioul: card.sioul
             theme: card.theme
-            text: card.there ? card.shown.words || "" : ""
+            value: card.there ? card.shown.words || "" : ""
+            // rich on purpose: escaped in Rust, web links alone made, shown whole (`reading::linkify_whole`), nothing loads.
+            textFormat: TextEdit.RichText
+            text: card.there ? (card.shown.html || card.theme.escaped(card.shown.words || "").replace(/\n/g, "<br>")).replace(/<a href=/g, '<a style="color:' + card.theme.accent + '" href=') : ""
+            onLinkActivated: link => card.window.openOutside(link)
             wrapMode: TextEdit.Wrap
             font.pixelSize: card.theme.readingSize
             color: card.theme.text
@@ -178,9 +183,11 @@ CardFrame {
             flat: true
             text: card.sioul.text("text-card-open")
             onClicked: {
-                const id = card.shown.conversation
-                card.host.close()
-                card.window.openTexts(id, card.shown.address)
+                const shown = card.shown
+                const host = card.host
+                // This card is where Back returns (main.qml, `openTalk`).
+                card.window.openTalk(shown.conversation, shown.address)
+                host.close()
             }
         }
     }

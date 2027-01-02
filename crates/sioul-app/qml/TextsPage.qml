@@ -69,8 +69,8 @@ Item {
     // A text's link: http and https alone, handed to the browser.
     function openLink(url) {
         const text = String(url)
-        if (/^https?:\/\//i.test(text))
-            page.opener(text)
+        if (/^https?:\/\//i.test(text) && page.opener(text) === false)
+            page.sioul.status = page.sioul.textWith("link-not-opened", "address", text)
     }
 
     // The question before a conversation is deleted, for the window's tests.
@@ -106,6 +106,12 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
+    // The text a link asked for, by its address: shown once its conversation is read
+    // (`takeTalk`), then held in view while the rows take their heights, until you scroll.
+    property string wantedText: ""
+    property string heldText: ""
+    // The text a link opened, ringed until another conversation opens.
+    property string reachedText: ""
     // Let go after a while unseen (PageKeeper.qml): made again on the conversation that was open
     // and the place in the list of conversations, held in the keeper's memory (never written);
     // words in the box keep it, typed or not (an agent's draft taken in is no longer kept
@@ -151,8 +157,12 @@ Item {
     // In a narrow window, one at a time: the list, the conversation; Back goes the other way (main.qml).
     readonly property bool canGoBack: page.openId !== ""
 
+    // Back: to the list, or to where the link that opened the conversation was.
     function back() {
+        const linked = !!page.window.textsFrom
         page.close()
+        if (linked)
+            page.window.textsBack()
     }
 
     // What the page writes or opens (a text to send, a conversation archived, a picture's copy),
@@ -245,8 +255,15 @@ Item {
             return
         // Its ties, whether or not its texts changed: a task made from one of them since.
         page.readTies(JSON.parse(talk))
-        if (talk === page.talkText)
+        // The answer last made may be older than the text a link asks for: shown in the next one.
+        const reach = () => {
+            if (page.wantedText !== "")
+                Qt.callLater(() => page.showText(page.wantedText))
+        }
+        if (talk === page.talkText) {
+            reach()
             return
+        }
         page.atEnd = page.atEnd || page.talkText === "" || thread.atYEnd
         // Read back: the messages at the top of the view (the top one, found a
         // few pixels down past the rows' spacing, and the next two), each kept
@@ -273,7 +290,11 @@ Item {
         }
         const keptY = thread.contentY
         page.talkText = talk
-        if (page.atEnd)
+        if (page.wantedText !== "" && page.messages.some(m => m.address === page.wantedText))
+            reach()
+        else if (page.heldText !== "")
+            Qt.callLater(thread.toHeld)
+        else if (page.atEnd)
             Qt.callLater(() => thread.positionViewAtEnd())
         else
             Qt.callLater(() => {
@@ -299,14 +320,17 @@ Item {
             })
     }
 
-    // Whom the conversation is with, in your contacts, or where to add their number
-    // (SenderCard.qml); none for several people at once.
+    // No card has their number yet: where to add it (SenderCard.qml); none for several people
+    // at once. The cards that have it are links under the name (`TalkCards`).
     component TalkContact: SenderButton {
         sioul: page.sioul
         theme: page.theme
         window: page.window
-        who: page.newestText !== null && page.talk !== null && page.talk.group !== true ? { text: page.newestText.address, tie: page.newestText.address } : null
+        who: page.newestText !== null && page.talk !== null && page.talk.group !== true && page.talkCards.length === 0 ? { text: page.newestText.address, tie: page.newestText.address } : null
     }
+    // The contact cards of the conversation's numbers, as they are now (texts.rs `conversation`):
+    // one, several for one number, or a group's.
+    readonly property var talkCards: page.talk !== null ? (page.talk.cards || []) : []
 
     // What the texts of a conversation (texts.rs `conversation`'s answer) are tied to.
     function readTies(talk) {
@@ -335,7 +359,7 @@ Item {
     // A text's card (TextCard.qml), beside the page or over it on a phone.
     function details(m) {
         if (m && m.address)
-            page.window.openThing({ kind: "text", uri: m.address, title: page.talk !== null ? page.talk.title : "" })
+            page.window.openCard({ kind: "text", srcKey: m.address, title: page.talk !== null ? page.talk.title : "" })
     }
 
     // A conversation opened: from the list, the Porch's Text back, a person's
@@ -344,6 +368,7 @@ Item {
     function select(id, text) {
         let files = []
         if (id !== page.openId) {
+            page.reachedText = ""
             page.setAside()
             page.said = ""
             page.talkText = ""
@@ -362,23 +387,34 @@ Item {
             page.unsentFiles = attachments
         }
         page.openId = id
+        page.wantedText = text || ""
+        page.heldText = ""
         page.reload()
         if (files.length > 0) {
             page.makeAttached(files)
             page.attachedUnsent = true
         }
         list.currentIndex = listPlace.rows.findIndex(r => r.id === id)
-        if (text)
-            Qt.callLater(() => page.showText(text))
     }
 
-    // One text of the conversation open in view, by its address; the thread no longer held at its end.
+    // A conversation chosen by hand: Back then goes to the list, not to where a link was.
+    function choose(id) {
+        if (page.window.textsFrom)
+            page.window.textsFrom = null
+        page.select(id)
+    }
+
+    // One text of the conversation open in view, by its address; the thread no longer held at
+    // its end. Not read yet: waited for (`wantedText`).
     function showText(address) {
         const i = page.messages.findIndex(m => m.address === address)
         if (i < 0)
             return
+        page.wantedText = ""
+        page.heldText = address
+        page.reachedText = address
         page.atEnd = false
-        thread.positionViewAtIndex(i, ListView.Center)
+        thread.toHeld()
     }
 
     // The words typed in the conversation open, kept for its return; what is on its
@@ -397,6 +433,9 @@ Item {
 
     // Back to the list alone.
     function close() {
+        page.wantedText = ""
+        page.heldText = ""
+        page.reachedText = ""
         page.setAside()
         draft.text = ""
         page.openId = ""
@@ -509,6 +548,7 @@ Item {
             }
             if (here && !answer.shared && page.attachSources.length > 0)
                 page.attachedUnsent = true
+            page.heldText = ""
             page.reload()
             if (here)
                 Qt.callLater(() => thread.positionViewAtEnd())
@@ -573,6 +613,7 @@ Item {
 
     // The thread a screen further back (the window's pictures, PageUp).
     function scrollBack() {
+        page.heldText = ""
         page.atEnd = false
         thread.contentY = Math.max(thread.originY, thread.contentY - thread.height * 0.9)
     }
@@ -654,7 +695,7 @@ Item {
         sequence: "Escape"
         // A card open over the page takes Escape first (main.qml).
         enabled: page.visible && !page.window.cardRef && page.openId !== ""
-        onActivated: page.close()
+        onActivated: page.back()
     }
 
     // Attach: the files to send, chosen.
@@ -730,7 +771,7 @@ Item {
                     compact: true
                     iconName: "go-previous"
                     label: page.sioul.text("texts-page-back")
-                    onClicked: page.close()
+                    onClicked: page.back()
                 }
                 // The page's ⚙: the multimedia messages sent from here (`settings::for_view("texts")`).
                 settings: SettingsButton {
@@ -816,7 +857,7 @@ Item {
 
                 function openCurrent() {
                     if (list.currentIndex >= 0 && list.currentIndex < listPlace.rows.length)
-                        page.select(listPlace.rows[list.currentIndex].id)
+                        page.choose(listPlace.rows[list.currentIndex].id)
                 }
 
                 delegate: ItemDelegate {
@@ -837,7 +878,7 @@ Item {
                     onClicked: {
                         page.keyed = false
                         list.currentIndex = row.index
-                        page.select(row.modelData.id)
+                        page.choose(row.modelData.id)
                     }
 
                     background: Rectangle {
@@ -994,6 +1035,34 @@ Item {
             TalkContact {
                 visible: who !== null && page.window.compact
             }
+            // The contact card of their number, one press away: each of them when several cards
+            // have it, and everyone's for a group.
+            Flow {
+                objectName: "textsCards"
+                visible: page.talkCards.length > 0
+                Layout.fillWidth: true
+                spacing: 10
+
+                Label {
+                    text: page.sioul.text(page.talkCards.length > 1 ? "texts-contact-cards" : "texts-contact-card")
+                    textFormat: Text.PlainText
+                    font.pixelSize: 13
+                    color: page.theme.muted
+                }
+                Repeater {
+                    model: page.talkCards
+
+                    delegate: Link {
+                        required property var modelData
+
+                        objectName: "textsCard"
+                        theme: page.theme
+                        text: modelData.name || page.sioul.text("texts-contact-unnamed")
+                        font.pixelSize: 13
+                        onActivated: page.window.openCard({ kind: "contact", srcKey: modelData.key, title: modelData.name || "" })
+                    }
+                }
+            }
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
@@ -1010,17 +1079,33 @@ Item {
                 spacing: 6
                 activeFocusOnTab: true
                 model: page.messages
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar {
+                    // Dragged: no longer held.
+                    onPressedChanged: page.heldText = ""
+                }
                 Accessible.name: page.talk !== null ? page.talk.title : ""
                 // Held at its end as its rows take their heights, or the window its size; let go when you scroll back.
                 onContentHeightChanged: {
                     if (page.atEnd)
                         Qt.callLater(thread.toEnd)
+                    else if (page.heldText !== "")
+                        Qt.callLater(thread.toHeld)
                 }
                 onHeightChanged: {
                     if (page.atEnd)
                         Qt.callLater(thread.toEnd)
+                    else if (page.heldText !== "")
+                        Qt.callLater(thread.toHeld)
                 }
+
+                // The text a link opened, in view, as above.
+                function toHeld() {
+                    const i = page.heldText === "" ? -1 : page.messages.findIndex(m => m.address === page.heldText)
+                    if (i >= 0)
+                        thread.positionViewAtIndex(i, ListView.Center)
+                }
+                // Scrolled by hand, the wheel or the bar: no longer held.
+                onMovementStarted: page.heldText = ""
 
                 // Once per turn of the event loop, however many rows changed meanwhile.
                 function toEnd() {
@@ -1032,6 +1117,7 @@ Item {
                 // The keyboard reads back and forth: a line, a screen, the ends.
                 Keys.onPressed: event => {
                     const last = thread.contentHeight + thread.originY - thread.height
+                    page.heldText = ""
                     Qt.callLater(() => page.atEnd = thread.atYEnd)
                     if (event.key === Qt.Key_Up) {
                         thread.contentY = Math.max(thread.originY, thread.contentY - 48)
@@ -1104,6 +1190,9 @@ Item {
                             implicitHeight: column.implicitHeight + 16
                             radius: page.theme.radius
                             color: message.mine ? page.theme.button : page.theme.surface
+                            // The text a link opened: ringed, to be found among the others.
+                            border.width: page.reachedText !== "" && message.modelData.address === page.reachedText ? 2 : 0
+                            border.color: page.theme.accent
 
                             // Its menu: a right click anywhere on it, a long press on a touch screen.
                             TapHandler {
@@ -1328,6 +1417,7 @@ Item {
                                                 again.enabled = true
                                             if (page.openId === id)
                                                 page.said = answer.said || ""
+                                            page.heldText = ""
                                             page.reload()
                                             Qt.callLater(() => thread.positionViewAtEnd())
                                         })

@@ -301,6 +301,9 @@ SioulWindow {
             sioul.crashPlace(window.pageNames[window.page] || "")
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
+        // Texts left any other way than its Back: where a link opened it from is forgotten.
+        if (window.page !== 14)
+            window.textsFrom = null
         // Sites asked for while it is being made: finished at once.
         if (window.page === 3)
             sitesPageLoader.asynchronous = false
@@ -1045,14 +1048,13 @@ SioulWindow {
 
     // A file a notice names (a file a site offered, in Downloads or a folder you chose):
     // a folder in the file manager; a file with the desktop's own application, a
-    // program never, its folder instead (docs/sites.md, "Downloads").
+    // program never, its folder instead (docs/sites.md, "Downloads"). False when nothing took it.
     function openFile(url) {
         if (!url.endsWith("/") && sioul.isProgram(url)) {
-            Qt.openUrlExternally(url.slice(0, url.lastIndexOf("/") + 1))
-            return
+            return Qt.openUrlExternally(url.slice(0, url.lastIndexOf("/") + 1))
         }
         // A sealed file (placed inside Sioul's folders) opens through a copy in clear.
-        Qt.openUrlExternally(url.endsWith("/") ? url : sioul.openableUrl(url))
+        return Qt.openUrlExternally(url.endsWith("/") ? url : sioul.openableUrl(url))
     }
 
     // What a download's notice opens (`sioul:download/<id>`), as this session kept it (downloads.rs).
@@ -1458,148 +1460,38 @@ SioulWindow {
             window.healthPage.openRow(date, key)
     }
 
-    // Whatever a link leads to: a task's or an event's card where you are
-    // (from a card, `fromCard`, the card it came from kept), the rest opened where it lives.
+    // Whatever a link leads to, in its own view (ThingOpener.qml, the one door of every link).
+    ThingOpener {
+        id: thingOpener
+
+        window: window
+        sioul: sioul
+    }
     function openThing(item, fromCard) {
-        const id = uri => decodeURIComponent(item.uri.slice(uri.length))
-        // A place (a message, a note, a contact, a project, a page): on a phone
-        // the card over the page closes first, so that the place shows, even
-        // the page already shown. A task and an appointment open their card; a
-        // dose and a meal answer a notification as before.
-        if (["task", "event", "dose", "need", "stopped"].indexOf(item.kind) < 0)
-            cardHost.leave()
-        if (item.kind === "task")
-            window.openCard({ kind: "task", owner: (item.uri || "").startsWith("sioul:task/") ? id("sioul:task/") : item.key, title: item.title || "" }, fromCard)
-        else if (item.kind === "note") {
-            // Its path and its heading, each decoded apart: a "#" in a name is written "%23".
-            const [path, anchor] = (item.uri || "").slice("sioul:note/".length).split("#")
-            const decoded = words => {
-                try {
-                    return decodeURIComponent(words)
-                } catch (malformed) {
-                    return words
-                }
-            }
-            window.openNote(decoded(path), decoded(anchor || ""))
-        }
-        else if (item.kind === "event") {
-            // Its time as the row gave it, or as a reminder named it with its file.
-            const at = cardHost.eventTime(item.key)
-            window.openCard({ kind: "event", srcKey: at.key, srcStart: item.start || at.start, title: item.title || "" }, fromCard)
-        } else if (item.kind === "mail") {
-            // Its address (a tie's, a link's, a notification's) and the file this device last saw as a hint.
-            window.openMail(mailOpener.refOf(item))
-        } else if (item.kind === "draft")
-            window.openDraft(item.key)
-        else if (item.kind === "contact")
-            window.openContact(item.key)
-        // A person of the household: their page, in Contacts (docs/persons.md).
-        else if (item.kind === "person")
-            window.openPerson(item.key || decodeURIComponent((item.uri || "").slice("sioul:person/".length)))
-        // A call of a phone: its card (CallCard.qml).
-        else if (item.kind === "call" || (item.uri || "").startsWith("sioul:call/"))
-            window.openCard({ kind: "call", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
-        // A text of a phone: its card (TextCard.qml), its conversation one press away.
-        else if (item.kind === "text" || (item.uri || "").startsWith("sioul:text/"))
-            window.openCard({ kind: "text", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
-        // A money movement: the Budgets page's Movements tab, opened on it.
-        else if ((item.uri || "").startsWith("sioul:movement/")) {
-            window.page = 9
-            budgetsPage.openMovement(item.uri)
-        }
-        // A paper, a contract, a letter, an invoice, a payment's line: its dated card where
-        // you are, when it reads (the unified agenda, part 4); else its page.
-        else if (window.openDated(item, fromCard))
-            return
-        // A budget named by its address (a budget's rule on the Rules page): its details.
-        else if (item.kind === "budget" && item.key && item.uri === "sioul:budget/" + item.key)
-            window.openPage("budget", item.key)
-        else if (item.kind === "budget")
-            window.page = 9
-        else if (item.kind === "paper") {
-            window.page = 13
-            papersPage.open(item.key || decodeURIComponent(item.uri.slice("sioul:paper/".length)))
-        } else if (item.kind === "contract") {
-            window.openPage("contract", item.key || decodeURIComponent(item.uri.slice("sioul:contract/".length)))
-        } else if (item.kind === "letter")
-            window.openLetter(item.key || decodeURIComponent((item.uri || "").slice("sioul:letter/".length)))
-        // An invoice without a card here (paid, a credit note): its pane in Money ▸ Invoices.
-        else if (item.kind === "invoice")
-            window.openInvoice(item.key || decodeURIComponent((item.uri || "").slice("sioul:invoice/".length)))
-        // A project's address, or as it was written before the one name ("sioul:case/").
-        else if (item.kind === "project")
-            window.openProject(item.key || decodeURIComponent(item.uri.replace(/^sioul:(project|case)\//, "")))
-        // A client, or a part of their file: their page (ClientsPage.qml); a billing profile alone, its side card.
-        else if (item.kind === "client")
-            window.showClient(decodeURIComponent((item.uri || "").slice("sioul:client/".length).split("/")[0]))
-        else if (item.kind === "health")
-            window.page = 10
-        // The usual meals, naps and the night, in Settings ▸ Hours at their heading (the
-        // Porch's "Set my night", a meal's card, What reaches you ▸ Exceptions, Health's ⚙).
-        else if (item.kind === "needs")
-            window.showParameters("needs")
-        // Who may reach you on one channel: Settings ▸ What reaches you ▸ By person, at that channel.
-        else if (item.kind === "reach-mail" || item.kind === "reach-calls" || item.kind === "reach-messages")
-            window.showParameters("attention." + item.kind.slice("reach-".length))
-        // A rule kept in Mail ⚙ (a row of the Rules page): "mail-settings:mail.filter", "mail-settings:topics.list".
-        else if (item.kind.startsWith("mail-settings:"))
-            window.openMailSetting(item.kind.slice("mail-settings:".length))
-        // A setting, from another tab's link: "settings:attention.pause", What reaches you at the pause's card.
-        else if (item.kind.startsWith("settings:"))
-            window.showParameters(item.kind.slice("settings:".length))
-        // Where Sioul keeps its lists (Settings ▸ Sharing): the window of the move.
-        else if (item.kind === "storage-move")
-            window.showStorageMove()
-        else if (item.kind === "agenda")
-            window.page = 4
-        else if (item.kind === "sites")
-            window.page = 3
-        // What reaches you's line of what is set elsewhere: a person's own times are on their sheet, in Contacts.
-        else if (item.kind === "contacts")
-            window.page = 5
-        else if (item.kind === "porch")
-            window.page = 0
-        // New mail's notification of several messages: the mailbox at its top (decision 3).
-        else if (item.kind === "mailbox") {
-            window.page = 2
-            mailPage.openBoxTop()
-        }
-        // A message of the phone's home screen card (homecard.rs): on the
-        // Porch, in its Reader, while the Porch shows it; else the one opener.
-        // Its address (a card of this version), else its file (an older card's).
-        else if (item.kind === "card-mail") {
-            window.page = 0
-            if (window.porchPage)
-                window.porchPage.openCardMessage(item.uri || "", item.key || "")
-        }
-        // The phone's home screen card (homecard.rs): Now; its step's details
-        // when Now shows another step (the card was older than the plan).
-        else if (item.kind === "now") {
-            window.page = 1
-            tasksPage.mode = "now"
-            const step = item.uri.startsWith("sioul:task/") ? id("sioul:task/") : ""
-            const shown = tasksPage.shown
-            if (step !== "" && !(shown && shown.now.now && shown.now.now.uid === step))
-                tasksPage.open(step)
-        }
-        else if (item.kind === "dose")
-            window.askDose(item.key)
-        else if (item.kind === "need")
-            window.askNeed(item.key)
-        else if (item.kind === "stopped")
-            window.askNeed("")
-        else if (item.kind === "review")
-            window.reviewDay(item.key || "work")
-        else if (item.kind === "site") {
-            window.page = 3
-            sitesPage.open(item.key || decodeURIComponent(item.uri.slice("sioul:site/".length)))
-        }
-        // Anything else, outside Sioul; a link to a paper's or a scan's old place in the notes
-        // folder (a task's or an event's, never rewritten) opens the moved file (`storage::moved_to`).
-        else if (item.key !== "") {
-            const moved = item.key.startsWith("file:") ? sioul.movedFile(item.key) : ""
-            Qt.openUrlExternally(moved !== "" ? moved : item.key)
-        }
+        thingOpener.open(item, fromCard)
+    }
+    // A web address, a file's: outside Sioul (`ThingOpener.openOutside`).
+    function openOutside(address) {
+        thingOpener.openOutside(address)
+    }
+
+    // A message, as a link or a notice names it.
+    function openMailThing(item) {
+        window.openMail(mailOpener.refOf(item))
+    }
+
+    // A money movement: the Budgets page's Movements tab, opened on it.
+    function openMovement(address) {
+        window.page = 9
+        budgetsPage.openMovement(address)
+    }
+
+    // A client, or a part of their file, by its address.
+    function openClientPart(address) {
+        const rest = address.replace(/^sioul:client\//, "")
+        window.showClient(thingOpener.decoded(rest.split("/")[0]))
+        if (rest.indexOf("/") >= 0 && typeof window.clientsPage.openPart === "function")
+            window.clientsPage.openPart(address)
     }
 
     // A message, from anywhere but Mail's own list and the Porch's own rows (the
@@ -1876,15 +1768,54 @@ SioulWindow {
     // device with telephony (a phone, a tablet with a SIM) the page reads the
     // same archive while the part Texts is on there (docs/texts.md, "A text
     // is an object"); else its own SMS app opens the conversation.
-    function openTexts(id, text) {
-        if (sioul.telephony && JSON.parse(sioul.texts("readable", "{}") || "{}").readable !== true) {
+    // `from`: where a link opened it ({page, card}), for Back (`textsBack`); none from Texts' own doors.
+    function openTexts(id, text, from) {
+        if (!window.textsRead()) {
             if (id !== "")
                 Qt.openUrlExternally("sms:" + id)
             return
         }
         window.page = 14
+        window.textsFrom = from || null
         if (id !== "" && window.textsPage)
             window.textsPage.select(id, text || "")
+    }
+    function textsRead() {
+        return !sioul.telephony || JSON.parse(sioul.texts("readable", "{}") || "{}").readable === true
+    }
+    // Where a link opened the conversation shown: {page, card}; null once Texts is Texts' own again.
+    property var textsFrom: null
+
+    // A conversation opened by a link: Back and Escape return where it was, its card again.
+    function openTalk(id, text) {
+        // The card open, or the one this opening just closed on a phone (`CardHost.leave`).
+        const card = cardHost.open ? cardHost.ref : cardHost.leftRef
+        const from = window.page !== 14 ? { page: window.page, card: card } : window.textsFrom
+        if (window.textsRead())
+            cardHost.leave()
+        window.openTexts(id, text, from)
+    }
+
+    // One text, by its address (a tie, a note's link): its conversation, at it; its card where
+    // it is not here any more (the card says why), or where this device reads no conversation.
+    function openText(address, title, fromCard) {
+        const shown = window.textsRead() ? JSON.parse(sioul.textCard(address) || "{}") : ({})
+        if (shown.there === true && (shown.conversation || "") !== "") {
+            window.openTalk(shown.conversation, shown.address)
+            return
+        }
+        // Over the page a phone's card covers, as any card of an object.
+        window.openCard({ kind: "text", srcKey: address, title: title }, fromCard)
+    }
+
+    function textsBack() {
+        const from = window.textsFrom
+        window.textsFrom = null
+        if (from === null)
+            return
+        window.page = from.page
+        if (from.card && !cardHost.open)
+            cardHost.show(from.card)
     }
 
     // A setting, by its key, where it lives (SettingDoor.qml): Settings at its

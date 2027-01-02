@@ -140,10 +140,21 @@ CardFrame {
         return card.way.uris(point, place, os)
     }
 
+    // The web address its place holds (a video call's), "" for none; `placeOnline`: it holds
+    // nothing else, so that no map is asked for it.
+    readonly property string placeLink: card.there ? ((/https?:\/\/[^\s<>"]+/i.exec(card.event.location || "") || [""])[0]).replace(/[.,;:!?)\]]+$/, "") : ""
+    readonly property bool placeOnline: card.placeLink !== "" && card.event.location.replace(card.placeLink, "").replace(/[\s.,;:!?()\[\]<>-]+/g, "") === ""
+    // Where that address leads, after any "name@" put before it to mislead.
+    readonly property string placeHost: (/^https?:\/\/(?:[^\/?#]*@)?([^\/?#:]*)/i.exec(card.placeLink) || ["", ""])[1]
+
     // Directions pressed: its point when known (its GEO, the places kept), else its words (`Directions.open`).
     function directions() {
         if (!card.there || card.event.location === "")
             return
+        if (card.placeOnline) {
+            card.window.openOutside(card.placeLink)
+            return
+        }
         card.way.open(card.point || JSON.parse(card.sioul.eventPoint(card.event.geo || "", card.event.location) || "{}"), card.event.location)
     }
 
@@ -2320,11 +2331,20 @@ CardFrame {
         },
         Button {
             objectName: "eventCardDirections"
-            visible: card.wayShown
+            visible: card.wayShown && !card.placeOnline
             icon.name: "go-next"
             icon.color: card.theme.text
             text: card.sioul.text("map-directions")
             onClicked: card.directions()
+        },
+        // Held online: its call's page, in the browser.
+        Button {
+            objectName: "eventCardPlaceLink"
+            visible: card.wayShown && card.placeLink !== ""
+            icon.name: "go-next"
+            icon.color: card.theme.text
+            text: card.theme.plain(card.sioul.textWith("event-open-link", "host", card.placeHost))
+            onClicked: card.window.openOutside(card.placeLink)
         },
         // Invited, its message still in the mail: your answer, from here; once given, what it
         // is, and the three again. Made only then: two objects on any other card.
@@ -2873,10 +2893,16 @@ CardFrame {
                     onTriggered: card.openInvitation()
                 }
                 MenuItem {
-                    visible: card.there && card.event.location !== "" && !card.wayShown
+                    visible: card.there && card.event.location !== "" && !card.wayShown && !card.placeOnline
                     height: visible ? implicitHeight : 0
                     text: card.sioul.text("map-directions")
                     onTriggered: card.directions()
+                }
+                MenuItem {
+                    visible: card.placeLink !== "" && !card.wayShown
+                    height: visible ? implicitHeight : 0
+                    text: card.theme.plain(card.sioul.textWith("event-open-link", "host", card.placeHost))
+                    onTriggered: card.window.openOutside(card.placeLink)
                 }
                 // Which it is, a task or an appointment, is yours to say.
                 MenuItem {

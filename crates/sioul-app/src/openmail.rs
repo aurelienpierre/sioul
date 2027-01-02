@@ -304,19 +304,21 @@ mod tests {
     }
 
     /// The opener leaves the dose's path as it was (the brief's rule): in
-    /// `openThing`, the first line's kinds, and the dose, need and stopped
-    /// branches answering a notification, byte for byte as at 180bd26; the
-    /// opener's own branches beside them.
+    /// ThingOpener.qml, the kinds that keep a phone's card open, and the
+    /// dose, need and stopped routes answering a notification; the message's
+    /// route through the window's one opener.
     #[test]
-    fn the_dose_and_need_branches_stay_as_they_were() {
-        let main = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml/main.qml")).unwrap();
+    fn the_dose_and_need_routes_stay_as_they_were() {
+        let read = |name: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml").join(name)).unwrap();
+        let (opener, main) = (read("ThingOpener.qml"), read("main.qml"));
         let kept = [
-            "        if ([\"task\", \"event\", \"dose\", \"need\", \"stopped\"].indexOf(item.kind) < 0)\n            cardHost.leave()\n",
-            "        else if (item.kind === \"dose\")\n            window.askDose(item.key)\n        else if (item.kind === \"need\")\n            window.askNeed(item.key)\n        else if (item.kind === \"stopped\")\n            window.askNeed(\"\")\n",
+            "        if ([\"task\", \"event\", \"call\", \"supply\", \"dose\", \"need\", \"stopped\", \"text\", \"web\", \"file\", \"other\"].indexOf(it.kind) < 0)\n            opener.window.cardHost.leave()\n",
+            "        \"dose\": it => opener.window.askDose(it.key),\n        \"need\": it => opener.window.askNeed(it.key),\n        \"stopped\": () => opener.window.askNeed(\"\"),\n",
+            "        \"mail\": it => opener.window.openMailThing(it),\n",
         ];
         for text in kept {
-            assert_eq!(main.matches(text).count(), 1, "kept as it was: {text}");
+            assert_eq!(opener.matches(text).count(), 1, "kept as it was: {text}");
         }
-        assert!(main.contains("window.openMail(mailOpener.refOf(item))"), "the mail branch through the opener");
+        assert!(main.contains("window.openMail(mailOpener.refOf(item))"), "a message through the opener");
     }
 }

@@ -151,10 +151,10 @@ FocusScope {
     // A thing opened where it lives: its card beside the page (over it on a phone).
     function openAt(place) {
         const t = page.at(place)
-        if (t === null || !t.found || t.busy)
+        if (t === null || t.busy)
             return
         page.current = place
-        page.window.openThing({ uri: t.uri, kind: t.kind, key: t.key, title: t.title, start: t.when }, false)
+        page.window.openThing({ uri: t.uri, kind: t.kind, key: t.key, title: t.title, start: t.when, found: t.found }, false)
     }
 
     // The chain from another thing of it.

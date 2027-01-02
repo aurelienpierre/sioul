@@ -2142,6 +2142,19 @@ fn looks() -> (std::rc::Rc<Config>, std::rc::Rc<Senders>) {
     })
 }
 
+/// `looks`, its address books as they are now: a number put on another card is
+/// followed at the next reading, not a minute later (`Book::load` reads the
+/// cards again only when one changed).
+fn looks_now() -> (std::rc::Rc<Config>, std::rc::Rc<Senders>) {
+    let (config, senders) = looks();
+    let book = sioul_core::porch::Book::load(sioul_core::reach::region(&config), &sioul_core::addressbooks::groups_held_back(&config));
+    if std::sync::Arc::ptr_eq(&book, &senders.contacts) {
+        return (config, senders);
+    }
+    LOOKS.with(|cell| *cell.borrow_mut() = None);
+    looks()
+}
+
 /// The texts, the requests and their outcomes as last read for this device:
 /// the whole history is opened once, not at each look of the page (9,800
 /// sealed lines read twice per conversation opened froze the window for
@@ -2396,7 +2409,7 @@ fn view(query: &str, archived: bool) -> Value {
     let Some((here, seal, _)) = sealed() else { return json!({ "can": false, "said": tr.text("texts-page-off", None), "conversations": [] }) };
     // On a phone, its own texts and the other phones' (docs/texts.md, "A text is an object"): no phone to wait for.
     let Some(phone) = page_phone(&here) else { return json!({ "can": false, "said": tr.text("texts-page-no-phone", None), "conversations": [] }) };
-    let (config, senders) = looks();
+    let (config, senders) = looks_now();
     let now = sioul_core::zone::now();
     let name_of = names(senders);
     let shared = (phone.exported > 0).then_some(phone.exported * 1000);
@@ -2483,9 +2496,9 @@ fn with_drafts(conversations: Vec<rules::Conversation>, drafts: &[sioul_core::te
 /// attach_said (else why not)}.
 fn conversation(id: &str) -> Value {
     let Some((here, seal, vault)) = sealed() else { return json!({ "messages": [] }) };
-    let (config, senders) = looks();
+    let (config, senders) = looks_now();
     let now = sioul_core::zone::now();
-    let name_of = names(senders);
+    let name_of = names(std::rc::Rc::clone(&senders));
     let phone = sending_phone();
     let shared = phone.as_ref().filter(|p| p.exported > 0).map(|p| p.exported * 1000);
     let region = sioul_core::reach::region(&config);
@@ -2513,9 +2526,62 @@ fn conversation(id: &str) -> Value {
         "can_write": with.len() == 1 && !self::phone(),
         "on_phone": self::phone(),
         "group": with.len() > 1,
+        // The contact cards of its numbers, worked out at each reading: no tie is kept.
+        "cards": cards_among(&with, &senders.contacts),
         "attach": attach.is_ok(),
         "attach_said": attach.err().map_or(String::new(), |key| tr().text(key, None)),
     })
+}
+
+/// The contact cards holding one of these numbers' keys, each once, in the
+/// order of the numbers: [{key, uid, name}]. Several cards of one number are
+/// all given, none chosen.
+fn cards_among(with: &[String], book: &sioul_core::porch::Book) -> Vec<Value> {
+    let mut seen = BTreeSet::new();
+    with.iter()
+        .flat_map(|key| book.cards_of_number(key))
+        .filter(|at| seen.insert(**at))
+        .filter_map(|at| book.card(*at))
+        .map(|card| json!({ "key": card.key, "uid": card.uid, "name": card.name }))
+        .collect()
+}
+
+/// The conversations holding one of these numbers' keys, newest first:
+/// [{id, title, last, when, group}]; with one person, `title` is the number
+/// (the card says who), with several, everyone.
+fn talks_among(conversations: Vec<rules::Conversation>, keys: &BTreeSet<String>, region: Option<&'static phones::Region>) -> Vec<Value> {
+    conversations
+        .into_iter()
+        .filter(|c| c.with.iter().any(|key| keys.contains(key)))
+        .map(|c| {
+            let title = match c.with.as_slice() {
+                [one] => sioul_core::calls::shown_number(one, region),
+                _ => c.title,
+            };
+            json!({ "id": c.id, "title": title, "last": c.last, "when": c.when, "group": c.group })
+        })
+        .collect()
+}
+
+/// A contact's conversations by the numbers of their card as it is now
+/// (`talks_among`), `{uid}` asked; none is marked read. None while texts
+/// are not read here.
+pub(crate) fn of_contact(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let uid = asked["uid"].as_str().unwrap_or_default().trim().to_string();
+    let none = || json!({ "talks": [] }).to_string();
+    let Some((here, seal, _)) = sealed().filter(|_| !uid.is_empty()) else { return none() };
+    let (config, senders) = looks_now();
+    let region = sioul_core::reach::region(&config);
+    let keys: BTreeSet<String> = sioul_core::contacts::all().iter().filter(|c| c.uid.trim() == uid).flat_map(|c| c.phones.iter()).map(|p| phones::key(&p.value, region)).filter(|k| !k.is_empty()).collect();
+    if keys.is_empty() {
+        return none();
+    }
+    let now = sioul_core::zone::now();
+    let name_of = names(senders);
+    let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &name_of, phone_shared: None, media_here: &here_media };
+    let (texts, requests, _) = records(&here, &seal);
+    json!({ "talks": talks_among(rules::conversations(&texts, &requests, &v), &keys, region) }).to_string()
 }
 
 /// A draft an AI agent wrote, used (its words, for the box: sending stays
@@ -3334,6 +3400,8 @@ pub(crate) fn card(address: &str) -> Value {
         "when": tr().date(&sioul_core::calls::local(t.time(), &now), true),
         "fields": fields,
         "words": t.body,
+        // The same, their web links made (`reading::linkify_whole`: escaped, nothing loads).
+        "html": sioul_core::reading::linkify_whole(&t.body),
         "parts": parts,
         "deleted": t.deleted > 0,
         "number": o.number,
@@ -4739,6 +4807,46 @@ mod tests {
         // An address nothing here holds, or none at all: nothing.
         assert!(object_among(&texts, "sioul:text/ffffffffffffffffffffffffffffffff", &senders, france).is_none());
         assert!(object_among(&texts, "sioul:text/", &senders, france).is_none());
+    }
+
+    /// A conversation and its contact, each from the other, by the number
+    /// alone: every card of a number given, a group's too, and a number put
+    /// on another card followed at the next reading.
+    #[test]
+    fn a_conversation_and_its_contact_name_each_other() {
+        let france = phones::region_named("FR");
+        let card = |uid: &str, name: &str, numbers: &[&str]| sioul_core::contacts::Contact {
+            uid: uid.into(),
+            key: format!("/books/{uid}.vcf"),
+            name: name.into(),
+            phones: numbers.iter().map(|n| sioul_core::contacts::Labeled { label: String::new(), value: n.to_string() }).collect(),
+            ..sioul_core::contacts::Contact::default()
+        };
+        let named = |with: &[&str], cards: &[sioul_core::contacts::Contact]| -> Vec<String> {
+            let with: Vec<String> = with.iter().map(|w| w.to_string()).collect();
+            cards_among(&with, &sioul_core::porch::Book::of(cards, france)).iter().map(|c| c["uid"].as_str().unwrap().to_string()).collect()
+        };
+        let noa = card("noa-1", "Noa Linden", &["01 99 00 12 34", "+33 1 99 00 12 34"]);
+        let sam = card("sam-1", "Sam Rowan", &["04 65 71 00 42"]);
+        assert_eq!(named(&["+33199001234"], &[noa.clone(), sam.clone()]), ["noa-1"], "once, however the card writes it");
+        let desk = card("desk-1", "Front desk", &["0199001234"]);
+        assert_eq!(named(&["+33199001234"], &[noa.clone(), desk]), ["noa-1", "desk-1"], "both shown, none guessed");
+        assert_eq!(named(&["+33199001234", "+33465710042"], &[sam.clone(), noa.clone()]), ["noa-1", "sam-1"], "a group: everyone");
+        assert!(named(&["+33199001234"], &[sam]).is_empty());
+
+        let text = |id: &str, at: i64, with: &[&str], body: &str| Text { id: id.into(), at, direction: "in".into(), with: with.iter().map(|w| w.to_string()).collect(), body: body.into(), device: "phone".into(), ..Text::default() };
+        let texts = [text("sms-1@1", NOW - 60_000, &["+33199001234"], "The parcel waits."), text("sms-2@2", NOW, &["+33199001234", "+33465710042"], "Dinner at eight?"), text("sms-3@3", NOW, &["+33465710043"], "Hello")];
+        let now = jiff::Timestamp::from_millisecond(NOW).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+        let v = rules::Viewer { now: &now, tr: tr(), region: france, name_of: &|_: &str| None::<String>, phone_shared: None, media_here: &|_: &str| false };
+        let talks = |numbers: &[&str]| -> Vec<(String, String, bool)> {
+            let keys = numbers.iter().map(|n| phones::key(n, france)).collect();
+            talks_among(rules::conversations(&texts, &[], &v), &keys, france).iter().map(|t| (t["id"].as_str().unwrap().to_string(), t["title"].as_str().unwrap().to_string(), t["group"].as_bool().unwrap())).collect()
+        };
+        let found = talks(&["01 99 00 12 34"]);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].2 && found[0].0 == "+33199001234,+33465710042", "{found:?}");
+        assert_eq!(found[1], ("+33199001234".to_string(), "01 99 00 12 34".to_string(), false));
+        assert!(talks(&["01 99 00 12 35"]).is_empty(), "another number: the conversation no longer theirs");
     }
 
     /// A task's or an event's title made from a text: its words on one line,

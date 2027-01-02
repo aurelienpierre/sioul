@@ -44,6 +44,11 @@ Item {
         property int windowTies: 0
         // An agent's draft waiting in the conversation.
         property var drafts: []
+        // How many texts the conversation holds; its answer comes later, as the worker's does;
+        // the contact cards of its number.
+        property int many: 6
+        property bool late: false
+        property var cards: []
 
         signal porchChanged()
         signal sharedIn(string stores)
@@ -55,8 +60,12 @@ Item {
         function ask(kind, json) {
             if (kind === "texts-view")
                 return mock.texts("view", json)
-            if (kind === "texts-conversation")
-                return mock.texts("conversation", json)
+            if (kind === "texts-conversation") {
+                if (!mock.late)
+                    return mock.texts("conversation", json)
+                Qt.callLater(() => mock.answered(kind + " " + json, mock.texts("conversation", json)))
+                return ""
+            }
             // As asked.rs: the answer last made for this key at once, the new one later by `answered`.
             if (kind === "text-ties") {
                 const key = kind + " " + json
@@ -98,7 +107,7 @@ Item {
             if (verb === "view")
                 return JSON.stringify({ can: true, phone: { id: "p", name: "", shared: "", said: "" }, conversations: [{ id: "+33199001234", with: ["+33199001234"], title: "01 99 00 12 34", last: "Message 6", when: "09:06", at: 6, group: false, drafts: mock.drafts.length }], said: "", never: "", empty: "" })
             if (verb === "conversation")
-                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread(), on_the_way: [], drafts: mock.drafts, can_write: !mock.telephony, on_phone: mock.telephony, group: false, attach: false, attach_said: "" })
+                return JSON.stringify({ id: args.id, title: "01 99 00 12 34", messages: mock.thread(), on_the_way: [], drafts: mock.drafts, can_write: !mock.telephony, on_phone: mock.telephony, group: false, cards: mock.cards, attach: false, attach_said: "" })
             if (verb === "parts")
                 return JSON.stringify({ parts: 1, said: "" })
             return "{}"
@@ -110,7 +119,7 @@ Item {
         // Six texts filed by the phone, theirs odd, yours even; then one written here, not filed yet.
         function thread() {
             const list = []
-            for (let n = 1; n <= 6; ++n)
+            for (let n = 1; n <= mock.many; ++n)
                 list.push({ id: "phone/sms-" + n, address: mock.address(n), at: n, when: "09:0" + n, day: "Today", time: "09:0" + n, direction: n % 2 ? "in" : "out", from: "", body: "Message " + n, picture: false, parts: [], deleted: false, key: "", said: null, to: "" })
             list.push({ id: "request/k1", address: "", at: 7, when: "09:07", day: "Today", time: "09:07", direction: "out", from: "", body: "On my way", picture: false, parts: [], deleted: false, key: "k1", said: { text: "Waiting for your phone.", again: false, state: "waiting" }, to: "0199001234" })
             return list
@@ -125,7 +134,18 @@ Item {
         property var added: []
         property var linked: []
         property var opened: []
+        property var cards: []
+        // Where a link opened the conversation (main.qml), and how often Back went there.
+        property var textsFrom: null
+        property int wentBack: 0
 
+        function openCard(ref) {
+            stand.cards = stand.cards.concat([ref])
+        }
+        function textsBack() {
+            stand.wentBack += 1
+            stand.textsFrom = null
+        }
         function copy(text) {
             stand.copied = text
         }
@@ -177,6 +197,12 @@ Item {
             stand.added = []
             stand.linked = []
             stand.opened = []
+            stand.cards = []
+            stand.textsFrom = null
+            stand.wentBack = 0
+            mock.many = 6
+            mock.late = false
+            mock.cards = []
             root.width = 900
             page.visible = true
             page.close()
@@ -191,6 +217,98 @@ Item {
             page.close()
             page.select("+33199001234")
             wait(100)
+        }
+
+        function isShown(address) {
+            const thread = findChild(page, "textsThread")
+            const item = thread.itemAtIndex(page.messages.findIndex(m => m.address === address))
+            return item !== null && item.y + item.height > thread.contentY && item.y < thread.contentY + thread.height
+        }
+
+        // A link to one text: its conversation, at that text, ringed, though the conversation is
+        // read after the page opens and its rows take their heights after that; the newest text
+        // then no longer brings the thread to its end.
+        function test_a_link_opens_the_conversation_at_its_text_data() {
+            return widths_data()
+        }
+        function test_a_link_opens_the_conversation_at_its_text(data) {
+            root.width = data.width
+            stand.compact = data.compact
+            mock.many = 50
+            for (const late of [false, true]) {
+                page.close()
+                mock.late = late
+                page.select("+33199001234", mock.address(10))
+                tryVerify(() => page.messages.length === 51)
+                wait(200)
+                verify(isShown(mock.address(10)), "in view, read late: " + late)
+                verify(!isShown(mock.address(50)), "not at the end")
+                compare(page.reachedText, mock.address(10), "ringed")
+                page.reload()
+                wait(100)
+                verify(isShown(mock.address(10)), "read again: still there")
+            }
+            // Another text of the conversation already open.
+            page.select("+33199001234", mock.address(30))
+            wait(200)
+            verify(isShown(mock.address(30)))
+            // A text brought by a later answer than the one last made.
+            page.close()
+            mock.late = false
+            page.select("+33199001234", mock.address(60))
+            wait(100)
+            verify(isShown(mock.address(50)), "not here yet: at the end")
+            mock.many = 60
+            page.reload()
+            wait(200)
+            compare(page.reachedText, mock.address(60))
+            // Scrolled by hand: let go.
+            page.select("+33199001234", mock.address(30))
+            wait(100)
+            page.scrollBack()
+            wait(200)
+            compare(page.heldText, "")
+        }
+
+        // Opened by a link, Back returns where the link was; a conversation chosen by hand
+        // since, to the list.
+        function test_back_returns_where_the_link_was() {
+            page.close()
+            stand.textsFrom = { page: 4, card: null }
+            page.select("+33199001234", mock.address(2))
+            page.back()
+            compare(stand.wentBack, 1)
+            compare(page.openId, "")
+            stand.textsFrom = { page: 4, card: null }
+            page.choose("+33199001234")
+            compare(stand.textsFrom, null)
+            page.back()
+            compare(stand.wentBack, 1, "to the list")
+        }
+
+        // The cards holding the number are links under the name, each of them when several do;
+        // « Contact card », which makes or fills one, only when none does.
+        function test_the_contact_cards_are_links_data() {
+            return widths_data()
+        }
+        function test_the_contact_cards_are_links(data) {
+            sized(data)
+            const row = findChild(page, "textsCards")
+            const links = () => root.all(row, c => c.objectName === "textsCard" && c.visible)
+            const button = () => [findChild(page, "senderContact")].filter(b => b.who !== null)
+            compare(links().length, 0)
+            compare(button().length, 1)
+            mock.cards = [{ key: "/books/a.vcf", uid: "a", name: "Noa Linden" }, { key: "/books/b.vcf", uid: "b", name: "" }]
+            page.reload()
+            tryVerify(() => links().length === 2)
+            compare(button().length, 0)
+            compare(links().map(l => l.text), ["Noa Linden", "texts-contact-unnamed"])
+            links()[0].activated()
+            compare([stand.cards[0].kind, stand.cards[0].srcKey], ["contact", "/books/a.vcf"])
+            // The card no longer has the number.
+            mock.cards = []
+            page.reload()
+            tryVerify(() => links().length === 0 && button().length === 1)
         }
 
         // A text's menu, opened as a right click or a long press opens it: its first entry, once shown.
@@ -250,9 +368,10 @@ Item {
             menu.close()
             menu = menuOf(text)
             entries(menu).acts[2].triggered()
-            compare(stand.opened.length, 1)
-            compare(stand.opened[0].kind, "text")
-            compare(stand.opened[0].uri, text.address)
+            compare(stand.opened, [], "its card, not its conversation, open already")
+            compare(stand.cards.length, 1)
+            compare(stand.cards[0].kind, "text")
+            compare(stand.cards[0].srcKey, text.address)
             menu.close()
             // Copy copies its words.
             menu = menuOf(text)

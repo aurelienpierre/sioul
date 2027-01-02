@@ -48,7 +48,8 @@ Item {
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
         function openCard(ref, fromCard) { shell.opened.push({ kind: "card", ref: ref, fromCard: fromCard === true }) }
-        function openTexts(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
+        function openTalk(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
+        function openOutside(url) { shell.opened.push({ kind: "outside", url: url }) }
         // Step by step (RoutinePanel.qml): the sequence asked to play.
         property var played: null
         function playRoutine(routine) { shell.played = routine }
@@ -3881,7 +3882,10 @@ Item {
             verify(values.every(v => v.readOnly && v.selectByMouse))
             const words = root.find(card, "textWords")
             verify(words.visible && words.readOnly && words.selectByMouse)
-            compare(words.text, "The parcel waits at the shop until Friday.")
+            compare(words.getText(0, words.length), "The parcel waits at the shop until Friday.")
+            compare(words.copied, "The parcel waits at the shop until Friday.", "copied as written")
+            words.linkActivated("https://example.org/parcel")
+            compare(shell.opened.filter(o => o.kind === "outside").map(o => o.url), ["https://example.org/parcel"])
             verify(fields.indexOf("A picture (220 KB)") > 0, "its media said")
             verify(root.find(card, "textDeleted").visible)
             const ties = root.find(card, "textTies")
