@@ -152,6 +152,9 @@ Item {
             view.words = ""
             view.model = root.two
             verify(!shown(), "cleared: folded, as it was left")
+            // A domain ticked leaves every routine out: something is taken all the same.
+            view.model = Object.assign({}, root.two, { any: true, today: [], resting: [], stopped: [] })
+            verify(!shown(), "still folded")
         }
 
         // The bins go through « Collectes »: their « Ajouter » asks the form, never takes them alone.

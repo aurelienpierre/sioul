@@ -53,8 +53,8 @@ ColumnLayout {
     readonly property var resting: view.model.resting || []
     readonly property var stopped: view.model.stopped || []
     readonly property var offered: view.model.offered || []
-    // Nothing taken yet: the offer is the whole page, open.
-    readonly property bool empty: view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
+    // Nothing taken yet, whatever the head leaves out: the offer is the whole page, open.
+    readonly property bool empty: view.model.any !== true && view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
 
     spacing: 6
 

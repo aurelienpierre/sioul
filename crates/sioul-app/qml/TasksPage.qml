@@ -270,8 +270,10 @@ Item {
         page.mode = "routines"
         Qt.callLater(() => {
             const view = routinesLoader.item ? routinesLoader.item.contentChildren[0] : null
-            if (view)
+            if (view) {
                 view.offeredOpen = true
+                view.foundFolded = false
+            }
         })
         page.leaveForm()
         page.window.cardHost.startNewRoutine()
