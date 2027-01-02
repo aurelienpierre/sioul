@@ -8,8 +8,10 @@
 // is finished (`finished`): the field's owner saves and shows the text read, as its « Lire » or
 // its Escape does. Enter alone starts a new line. Tab on an item of a list puts it one level in,
 // under the item above, Shift+Tab one level out; anywhere else, or where the item can go no
-// further, they go to the next field and the one before. Used by a card's notes (CardNotes.qml) and the
-// Notes page's editor (NotesPage.qml).
+// further, they go to the next field and the one before. Enter on an item begins the next one, and
+// ends the list on an item without words; Shift+Enter adds a line under the item's words. Ctrl+B
+// and Ctrl+I, and its bar (MarkdownBar.qml, above it), format the selection (MarkdownActions.qml
+// says how), each in one step of Undo. Used wherever Markdown is written in a card, a dialog or a page.
 
 pragma ComponentBehavior: Bound
 
@@ -47,12 +49,53 @@ TextArea {
         return now === field.shownAs ? field.given : now
     }
 
+    // The text from `start` to `end` replaced by `words`, as one step of its undo.
+    function write(start: int, end: int, words: string) {
+        reading.replace(field, start, end, words)
+    }
+
     // The text from `start` on replaced by `words`, as one step of its undo.
     function putAtEnd(start: int, words: string) {
         reading.replace(field, start, field.length, words)
         field.cursorPosition = field.length
     }
 
+    // What each formatting action does to a text.
+    readonly property MarkdownActions formats: MarkdownActions {}
+
+    // The text as its positions count it: every character kept, each line's end one character.
+    function exact(): string {
+        return reading.written(field, field.given.replace(/\r\n?/g, "\n"))
+    }
+
+    // One formatting action done to the selection, or where the cursor is.
+    function act(id: string) {
+        if (field.readOnly || !field.enabled)
+            return
+        // The word a phone's keyboard still composes is in the text first.
+        Qt.inputMethod.commit()
+        field.put(field.formats.change(id, field.exact(), field.selectionStart, field.selectionEnd))
+    }
+
+    // `change` (MarkdownActions.qml) made, as one step of Undo; false for none.
+    function put(change): bool {
+        if (!change)
+            return false
+        reading.replace(field, change.from, change.to, change.insert)
+        if (change.start === change.end)
+            field.cursorPosition = change.start
+        else
+            field.select(change.start, change.end)
+        return true
+    }
+
+    // The selection stays while the keyboard is in the bar, reached by Shift+Tab.
+    property bool keepsSelection: false
+    persistentSelection: field.keepsSelection
+    onActiveFocusChanged: if (field.activeFocus) field.keepsSelection = false
+
+    // Ctrl+Enter is this field's (`finished`); else the window's, whose main action it does (a form, a mail).
+    property bool finishes: true
     // Ctrl+Enter: the writing finished, to be shown read.
     signal finished
 
@@ -122,21 +165,38 @@ TextArea {
         if (field.nest(forward))
             return
         const next = field.nextItemInFocusChain(forward)
+        field.keepsSelection = !forward
         if (next && next !== field)
             next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
     }
     Keys.onTabPressed: event => field.tabPressed(true, event)
     Keys.onBacktabPressed: event => field.tabPressed(false, event)
 
-    // The key is this field's before any shortcut's: in a dialog, it finishes the writing, never the dialog.
+    // Ctrl with Enter; else the formatting a key does, "" for none.
+    function ends(event): bool {
+        return field.finishes && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier) !== 0
+    }
+    function formatOf(event): string {
+        return event.matches(StandardKey.Bold) ? "bold" : event.matches(StandardKey.Italic) ? "italic" : ""
+    }
+
+    // These keys are this field's before any shortcut's: in a dialog, Ctrl+Enter finishes the writing, never the dialog.
     Keys.onShortcutOverride: event => {
-        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier))
+        if (field.ends(event) || field.formatOf(event) !== "")
             event.accepted = true
     }
     Keys.onPressed: event => {
-        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+        if (field.ends(event)) {
             field.finished()
             event.accepted = true
+        } else if (field.formatOf(event) !== "") {
+            field.act(field.formatOf(event))
+            event.accepted = true
+        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !field.readOnly && (event.modifiers & ~(Qt.ShiftModifier | Qt.KeypadModifier)) === 0) {
+            const change = event.modifiers & Qt.ShiftModifier ? field.formats.lineUnder(field.exact(), field.selectionStart, field.selectionEnd)
+                : field.selectionStart === field.selectionEnd ? field.formats.enter(field.exact(), field.cursorPosition) : null
+            if (field.put(change))
+                event.accepted = true
         }
     }
 }

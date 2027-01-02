@@ -7,10 +7,9 @@
 // they are drawn (Description.qml), their boxes ticked where the card allows
 // it, and a double tap outside a box or a link asks to write them
 // (`editAsked`); written, they are the text as written, in the reading font,
-// with "Add a list to tick" and "Back to reading" under it. The field is
-// made only while the notes are written: a card read keeps its objects few.
-// The Markdown editor's bar (one field for every Markdown text, not built
-// yet) goes here.
+// its formatting above it (MarkdownBar.qml) and "Back to reading" under it.
+// The field is made only while the notes are written: a card read keeps its
+// objects few.
 //
 // While they are written the text is the block's own: a reading of the item
 // meanwhile (another device, an agent, a tick) follows into it only while
@@ -140,9 +139,11 @@ ColumnLayout {
         const caret = field.cursorRectangle
         const top = field.mapToItem(flick.contentItem, caret.x, caret.y).y
         const bottom = top + caret.height
+        // Its bar stands over the view's top once the notes' own is above it.
         const air = 12
-        if (top - air < flick.contentY)
-            flick.contentY = Math.max(0, top - air)
+        const over = editor.item.formats.visible ? editor.item.formats.height : 0
+        if (top - air - over < flick.contentY)
+            flick.contentY = Math.max(0, top - air - over)
         else if (bottom + air > flick.contentY + flick.height)
             flick.contentY = Math.max(0, bottom + air - flick.height)
     }
@@ -263,9 +264,18 @@ ColumnLayout {
         sourceComponent: Component {
             ColumnLayout {
                 readonly property alias field: field
+                readonly property alias formats: formats
 
                 spacing: 4
 
+                MarkdownBar {
+                    id: formats
+
+                    Layout.fillWidth: true
+                    sioul: block.sioul
+                    theme: block.theme
+                    field: field
+                }
                 // The text as typed, kept as typed: plain text, never Qt's Markdown, which
                 // would rewrite characters nobody touched.
                 MarkdownField {
@@ -310,22 +320,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    // A list to tick, in the notes: one more item, its words to type
-                    // (docs/tasks.md, "Checklists"): after an item, one more under it;
-                    // after words, a blank line first.
-                    Button {
-                        objectName: "taskAddChecklist"
-                        width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
-                        visible: field.enabled
-                        flat: true
-                        text: "+  " + block.sioul.text("checklist-add")
-                        onClicked: {
-                            const before = field.text.replace(/\s+$/, "")
-                            const afterItem = /(^|\n)\s*([-*+]|\d+[.)])\s+\[[ xX-]\][^\n]*$/.test(before)
-                            field.putAtEnd(before.length, before === "" ? "- [ ] " : (afterItem ? "\n" : "\n\n") + "- [ ] ")
-                            field.forceActiveFocus()
-                        }
-                    }
                     // Back to reading, what was typed saved.
                     Button {
                         objectName: "cardNotesBack"

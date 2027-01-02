@@ -112,7 +112,7 @@ Item {
 
     // The text as written, its no-break spaces kept (`body.text` gives each as a space).
     function words(): string {
-        return spacing.written(body, compose.draft ? compose.draft.body : "")
+        return body.written()
     }
 
     // What is written, as the backend saves it.
@@ -261,7 +261,7 @@ Item {
                     return
                 }
                 const at = body.selectionStart
-                spacing.replace(body, at, body.selectionEnd, line)
+                body.write(at, body.selectionEnd, line)
                 body.select(at + 2, at + line.indexOf("]("))
                 body.forceActiveFocus()
                 autosave.restart()
@@ -418,6 +418,7 @@ Item {
     }
 
     Component.onCompleted: {
+        body.show(compose.draft ? compose.draft.body : "")
         compose.reloadAttachments()
         // Long addresses and subjects show their start: a field set shows its end.
         for (const field of [to, cc, bcc, subject])
@@ -603,6 +604,12 @@ Item {
                 }
             }
 
+            MarkdownBar {
+                Layout.fillWidth: true
+                sioul: compose.sioul
+                theme: compose.theme
+                field: body
+            }
             // The text, in Markdown, or what it becomes: a field while you write it (the theme's
             // `field`, its `edge`, 2 points of its `focusEdge` with the focus), a card while previewed.
             Rectangle {
@@ -620,20 +627,20 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 1
 
-                    TextArea {
+                    MarkdownField {
                         id: body
 
                         objectName: "composeBody"
-                        text: compose.draft ? compose.draft.body : ""
+                        theme: compose.theme
                         Accessible.name: compose.sioul.text("compose-body")
-                        wrapMode: TextArea.Wrap
                         selectByMouse: true
                         color: compose.theme.text
-                        font.family: compose.theme.readingFamily || compose.theme.windowFamily || Application.font.family
-                        font.pixelSize: compose.theme.readingSize
                         padding: 12
                         background: null
-                        onTextChanged: if (body.activeFocus) autosave.restart()
+                        // Ctrl+Enter sends.
+                        finishes: false
+                        // Typed, or formatted from its bar by keys.
+                        onTextChanged: if (body.activeFocus || body.keepsSelection) autosave.restart()
 
                         // Formatted text pasted as Markdown (frommarkup.rs), one step of undo;
                         // Ctrl+Shift+V pastes its plain words.
@@ -648,7 +655,7 @@ Item {
                             }
                             const start = body.selectionStart
                             const length = body.length - (body.selectionEnd - start)
-                            spacing.replace(body, start, body.selectionEnd, markdown)
+                            body.write(start, body.selectionEnd, markdown)
                             body.cursorPosition = start + body.length - length
                             autosave.restart()
                         }
@@ -661,13 +668,6 @@ Item {
                             else
                                 return
                             event.accepted = true
-                        }
-
-                        TextSpacing {
-                            id: spacing
-
-                            document: body.textDocument
-                            spacing: compose.theme.readingSpacing
                         }
                     }
                 }

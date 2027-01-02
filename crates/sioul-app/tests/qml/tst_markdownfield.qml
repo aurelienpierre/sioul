@@ -129,12 +129,13 @@ Item {
         }
 
         // Each field written in place is this one.
-        function test_card_notes_and_the_notes_page_use_it() {
-            for (const name of ["CardNotes.qml", "NotesPage.qml"]) {
+        function test_each_page_that_writes_markdown_uses_it_with_its_bar() {
+            for (const name of ["CardNotes.qml", "NotesPage.qml", "EventDialog.qml", "Compose.qml", "SignatureForm.qml", "DayReview.qml", "LetterEditor.qml"]) {
                 const request = new XMLHttpRequest()
                 request.open("GET", Qt.resolvedUrl("../../qml/" + name), false)
                 request.send()
                 verify(request.responseText.indexOf("MarkdownField {") >= 0, name + " writes in the shared field")
+                verify(request.responseText.indexOf("MarkdownBar {") >= 0, name + " has its formatting")
             }
         }
     }

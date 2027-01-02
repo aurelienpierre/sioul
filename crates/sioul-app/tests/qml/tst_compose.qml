@@ -78,6 +78,11 @@ Item {
             mock.lastEdit = JSON.parse(edit)
             return ""
         }
+        property var sent: []
+        function send(id) {
+            mock.sent = mock.sent.concat([id])
+            return "NOT SENT"
+        }
         function signatureBelow(id, account) {
             mock.drawn = mock.drawn.concat([[id, account]])
             return "<p>Jane Doe</p>"
@@ -137,6 +142,31 @@ Item {
                     return found
             }
             return item.contentItem && item.contentItem !== item ? find(item.contentItem, name) : null
+        }
+
+        // The bar formats what is selected in the mail, and what is sent holds the marks; Ctrl+Enter still sends.
+        function test_the_bar_formats_the_mail() {
+            const body = find(compose, "composeBody")
+            const bar = find(compose, "markdownBar")
+            verify(body && bar && bar.visible)
+            const before = body.written()
+            body.show("Hello Jane")
+            body.forceActiveFocus()
+            body.select(6, 10)
+            body.act("bold")
+            compare([body.written(), body.selectedText], ["Hello **Jane**", "Jane"])
+            compare(compose.words(), "Hello **Jane**")
+            compose.previewing = true
+            verify(!bar.visible, "read: nothing to format")
+            compose.previewing = false
+            verify(bar.visible)
+            below.front = false
+            body.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare([mock.sent, mock.lastEdit.body], [["d1"], "Hello **Jane**"])
+            compare(body.written(), "Hello **Jane**", "no line added")
+            below.front = true
+            body.show(before)
         }
 
         // Signed or encrypted with S/MIME, it is said under the boxes, and only when one is ticked.
