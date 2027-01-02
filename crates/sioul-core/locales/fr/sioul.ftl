@@ -17799,11 +17799,46 @@ day-line-change = Modifier
 day-line-remove = Retirer
 # « La journée », une seule liste par heure (tasks-availability §6.1) : les quelques mots à droite d’une ligne.
 day-row-by = avant { $hour }
+day-row-past = après { $hour }, l’heure demandée
 day-row-until = jusqu’à { $hour }
 day-row-until-day = jusqu’à { $day }, { $hour }
 day-row-minutes = { $minutes } min
 day-row-asked = demandé pour { $date }
 day-row-later = plus tard aujourd’hui
+# L'ordre du jour mis à la main (dayorder.rs) : le menu d'une tâche, sa poignée, puis où la tâche est allée, ou pourquoi elle reste.
+day-order-earlier = Plus tôt
+day-order-later = Plus tard
+day-order-grip = Glissez pour changer l’ordre de « { $title } ». Alt+Haut et Alt+Bas le font aussi.
+day-order-by-hand = L’ordre du jour est celui que vous avez mis.
+day-order-follows = Les heures suivent
+day-order-there = « { $title } » est maintenant à { $time }.
+day-order-past-hour = « { $title } » est maintenant à { $time } : c’est après { $hour }, l’heure demandée.
+day-order-no-room = « { $title } » garde cette place dans l’ordre, mais les heures du jour n’ont plus de place pour elle.
+day-order-waits = « { $title } » attend « { $other } » : elle vient après, à { $time }.
+day-order-waited = « { $other } » attend « { $title } », qui reste avant, à { $time }.
+day-order-not-before = « { $title } » ne peut pas commencer avant { $hour } : elle est à { $time }.
+day-order-trip = Les courses sont placées par lieu et par trajet : « { $title } » est à { $time }, au plus près.
+day-order-closed = Son lieu est fermé à ce moment-là, ou le temps ou la lumière ne conviennent pas : « { $title } » est à { $time }, au plus près.
+day-order-hours = « { $title } » a d’autres heures : elle est à { $time }, au plus près.
+day-order-taken = Il n’y a pas assez de temps libre à cet endroit : « { $title } » est à { $time }, au plus près.
+day-order-first = « { $title } » vient déjà en premier.
+day-order-last = « { $title } » vient déjà en dernier.
+day-order-same = Les tâches sont déjà dans cet ordre. « Faire à… », sur la fiche de la tâche, lui donne une heure.
+day-order-pinned = « { $title } » est fixée à { $time }, et l’ordre n’y change rien. « Faire à… », sur sa fiche, change l’heure.
+day-order-meal = « { $title } » est liée à un repas : elle reste juste avant.
+day-order-firm = « { $title } » est non négociable : elle reste avant son heure.
+day-order-prepares = « { $title } » va avec « { $event } » : elle reste à côté.
+day-order-held-before = « { $title } » ne peut pas venir plus tôt : « { $other } » garde sa place avant elle.
+day-order-held-after = « { $title } » ne peut pas venir plus tard : « { $other } » garde sa place après elle.
+day-order-nowhere = Une tâche se place avant ou après ce qui reste à venir aujourd’hui.
+day-order-stays = Elle reste à son jour
+day-order-lost-hour = « { $title } » finit maintenant à { $time }, après { $hour }, l’heure demandée.
+day-order-lost-room = « { $title } », demandée pour aujourd’hui, n’a plus de place aujourd’hui.
+day-order-lost-more = { $count ->
+    [one] Une autre tâche demandée pour aujourd’hui ne tient plus.
+   *[other] { $count } autres tâches demandées pour aujourd’hui ne tiennent plus.
+}
+day-order-not-today = L’ordre ne vaut que pour les tâches d’aujourd’hui. « Faire à… », sur la fiche de la tâche, donne un autre jour et son heure.
 day-row-tick = Fait : { $title }
 day-line-open = Ouvrir
 day-folder-title = Où garder les pages des journées ?

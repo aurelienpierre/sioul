@@ -462,6 +462,8 @@ impl Desk {
         // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
         let planning = load_config().planning;
         settings.kept = today.kept_for(&planning);
+        // The order set by hand today, whatever the pace (docs/tasks.md, "The day's order by hand").
+        settings.hand = today.by_hand();
         // "Not now": after the day's other steps (docs/tasks.md, principle 3), or after its moment
         // (tasks-availability T7), which follows its anchor as the calendars read now.
         settings.later = today.later.clone();
@@ -684,6 +686,8 @@ struct TasksShown {
     /// A steady plan (`[planning] pace = "steady"`): today's order kept as
     /// first planned, Now says so and offers Plan again (`plan_again`).
     steady: bool,
+    /// Today's order is one set by hand (`put_in_day`): Now says so the same way.
+    by_hand: bool,
     /// The tab « Routines » (chores-routines R5, `routines::view`), narrowed by
     /// the head as « Liste » is: its words, its domains and categories, and
     /// the tab's own states (`routines_shown`).
@@ -1323,6 +1327,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
+            by_hand: !desk.settings.hand.is_empty(),
             routines: routines_shown(shared, &desk, &display, &state.query, said_now, &areas),
             routine_states: crate::viewdisplays::now(shared, ROUTINES_VIEW).states.unwrap_or_default(),
         };
@@ -1598,9 +1603,10 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
     // As the day's plan is made: today's order kept, in a steady plan.
     let kept = today.kept_for(&load_config().planning);
-    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let hand = today.by_hand();
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), hand: hand.clone(), later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, hand, later: today.later.clone(), ..settings(today.weather_now(), &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -4879,16 +4885,176 @@ pub(crate) fn reopen_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> Res
     Ok(line)
 }
 
-/// Plan again, in a steady plan: today's order forgotten, the plan made
-/// from now, and its order kept again (docs/tasks.md, "A steady plan").
+/// Plan again: today's order forgotten, the plan made from now; a steady plan
+/// keeps its order again (docs/tasks.md, "A steady plan"). An order set by hand
+/// was the person's own: "Undo" brings it back.
 pub(crate) fn plan_again(qt: &QtThread, shared: &Arc<Shared>) {
     let path = Today::default_path();
     let mut today = Today::load(&path, sioul_core::zone::now().date());
+    let (date, hand) = (today.date.clone(), today.hand.clone());
     today.plan_again();
     // Not saved (its lock refused, the file there not read), its sentence says so.
-    let line = crate::backend::state_saved(&path, today.save(&path), tr().text("task-plan-again-said", None));
-    tell(qt, shared, line);
+    let saved = today.save(&path);
+    let kept = saved.as_ref().is_ok_and(Option::is_none);
+    let line = crate::backend::state_saved(&path, saved, tr().text("task-plan-again-said", None));
+    if kept && !hand.is_empty() {
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| {
+            change_order(qt, shared, |today| {
+                if today.date == date {
+                    today.hand.extend(hand.clone());
+                }
+            })
+        });
+    } else {
+        tell(qt, shared, line);
+    }
     show_work(qt, shared);
+}
+
+/// Today's file read, changed and written again, then the plan made from it: the Undo of a change
+/// of the day's order. The problem, or "".
+fn change_order(qt: &QtThread, shared: &Arc<Shared>, change: impl FnOnce(&mut Today)) -> String {
+    let path = Today::default_path();
+    let mut today = Today::load(&path, sioul_core::zone::now().date());
+    change(&mut today);
+    let problem = today.save(&path).err().unwrap_or_default();
+    show_work(qt, shared);
+    problem
+}
+
+/// One move of the day's order at a time: each is asked of the day as the one before left it.
+/// Beside it, the last one's Undo (`mail::offer_again`).
+static ORDERING: std::sync::Mutex<Option<Arc<mail::Pending>>> = std::sync::Mutex::new(None);
+
+/// The task `uid` put elsewhere in today's order (`dayorder`; docs/tasks.md, "The day's order by
+/// hand"): written in today's file alone, for every device, then the day laid again in that order
+/// to say where the task goes, or why it stays nearer. Worked out from what the last plan read
+/// and today's file as it is now, so that two presses in a row count twice. Never on the window's thread.
+pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &str) {
+    use sioul_core::dayorder::{self, To};
+    let mut undo = ORDERING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // To a screen reader too: a move, or why there is none.
+    let read_out = |line: &str| {
+        let line = QString::from(line);
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().day_ordered(line));
+    };
+    let now = sioul_core::zone::now();
+    let (Some(to), Some(shown)) = (To::parse(to), plan_shown().filter(|s| s.made_on == now.date())) else {
+        let line = tr().text("day-order-not-today", None);
+        read_out(&line);
+        tell(qt, shared, line);
+        return;
+    };
+    let desk = &shown.desk;
+    // Tasks are read again: one done a moment ago is no longer of the day.
+    let loaded = loaded(shared);
+    let (from, until) = {
+        let start = |date: jiff::civil::Date| date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+        (start(now.date()), now.date().tomorrow().map_or(i64::MAX, start))
+    };
+    let (removed, skipped) = mail::hidden_pim(shared);
+    let events = pim::without_waiting(desk.read.iter().filter(|o| o.end > from && o.start < until).cloned().collect(), &removed, &skipped);
+    let laid = |today: &Today| {
+        let settings = Settings { hand: today.by_hand(), ..desk.settings.clone() };
+        let plan = plan::plan(&loaded.tasks, now.date(), &settings, &desk.spent, &today.aside);
+        let mut view = sioul_core::dayview::day(&now, &events, &plan, &loaded.tasks, &settings);
+        view.of_the_day = sioul_core::days::not_laid(now.date(), Some(&view), &loaded.tasks);
+        let rows = dayorder::rows(&view, &plan, &loaded.tasks, &events, &now);
+        (rows, plan, settings)
+    };
+    let path = Today::default_path();
+    let mut today = Today::load(&path, now.date());
+    let hand = today.hand.get(&today.date).cloned().unwrap_or_default();
+    let (before, ..) = laid(&today);
+    let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(|t| t.title.clone()).unwrap_or_default();
+    let asked = match dayorder::asked(&before, &hand, uid, &to, now.timestamp().as_second()) {
+        Ok(asked) => asked,
+        Err(stays) => {
+            let line = order_stays(&stays, &title(uid), now.time_zone());
+            read_out(&line);
+            // Over the line of the move before, its Undo kept.
+            let again = undo.as_ref().and_then(|offered| mail::offer_again(qt, shared, offered, line.clone()));
+            if again.is_none() {
+                tell(qt, shared, line);
+            }
+            *undo = again;
+            return;
+        }
+    };
+    let added = today.put_in_order(&asked, now.timestamp().as_millisecond());
+    let saved = today.save(&path);
+    let kept = saved.as_ref().is_ok_and(Option::is_none);
+    let (rows, plan, settings) = laid(&today);
+    let (row, outcome) = dayorder::outcome(&rows, &asked, &plan, &settings, &loaded.tasks, &now);
+    let mut said = order_said(&outcome, &title(uid), row.map_or(0, |r| r.from), now.time_zone());
+    for one in order_lost(&dayorder::lost(&before, &rows, uid, &plan, &loaded.tasks, &now), now.time_zone()) {
+        said = format!("{said} {one}");
+    }
+    let line = crate::backend::state_saved(&path, saved, said);
+    read_out(&line);
+    if kept {
+        *undo = Some(mail::offer_back_quietly(qt, shared, line, move |qt, shared| change_order(qt, shared, |today| today.put_back_order(&added))));
+    } else {
+        *undo = None;
+        tell(qt, shared, line);
+    }
+    show_work(qt, shared);
+}
+
+/// Why a task keeps its place in the day, in one sentence.
+fn order_stays(stays: &sioul_core::dayorder::Stays, title: &str, zone: &TimeZone) -> String {
+    use sioul_core::dayorder::{Fixed, Stays};
+    let title = ("title", title.to_string());
+    match stays {
+        Stays::NotToday => tr().text("day-order-not-today", None),
+        Stays::First => say("day-order-first", &[title]),
+        Stays::Last => say("day-order-last", &[title]),
+        Stays::HeldBy { other, sooner } => say(if *sooner { "day-order-held-before" } else { "day-order-held-after" }, &[title, ("other", other.clone())]),
+        Stays::Nowhere => tr().text("day-order-nowhere", None),
+        Stays::Same => tr().text("day-order-same", None),
+        Stays::Fixed(Fixed::Pinned(at)) => say("day-order-pinned", &[title, ("time", sioul_core::timeline::clock(*at, zone))]),
+        Stays::Fixed(Fixed::Meal) => say("day-order-meal", &[title]),
+        Stays::Fixed(Fixed::Firm) => say("day-order-firm", &[title]),
+        Stays::Fixed(Fixed::Prepares(event)) => say("day-order-prepares", &[title, ("event", event.clone())]),
+    }
+}
+
+/// What a move did to the other tasks asked for today (`dayorder::lost`): a sentence for each of
+/// the first two, and how many more.
+fn order_lost(lost: &[sioul_core::dayorder::Lost], zone: &TimeZone) -> Vec<String> {
+    let clock = |at: i64| sioul_core::timeline::clock(at, zone);
+    let mut said: Vec<String> = lost
+        .iter()
+        .take(2)
+        .map(|one| match one.late {
+            Some((by, end)) => say("day-order-lost-hour", &[("title", one.title.clone()), ("hour", clock(by)), ("time", clock(end))]),
+            None => say("day-order-lost-room", &[("title", one.title.clone())]),
+        })
+        .collect();
+    if lost.len() > 2 {
+        said.push(say("day-order-lost-more", &[("count", (lost.len() - 2).to_string())]));
+    }
+    said
+}
+
+/// Where a task put in the day's order went, `at`, in one sentence: its hour, and why it is not
+/// where it was put when it is not.
+fn order_said(outcome: &sioul_core::dayorder::Outcome, title: &str, at: i64, zone: &TimeZone) -> String {
+    use sioul_core::dayorder::Outcome;
+    let clock = |at: i64| sioul_core::timeline::clock(at, zone);
+    let (title, time) = (("title", title.to_string()), ("time", clock(at)));
+    match outcome {
+        Outcome::There => say("day-order-there", &[title, time]),
+        Outcome::PastHour(by) => say("day-order-past-hour", &[title, time, ("hour", clock(*by))]),
+        Outcome::NoRoom => say("day-order-no-room", &[title]),
+        Outcome::Waits(other) => say("day-order-waits", &[title, time, ("other", other.clone())]),
+        Outcome::Waited(other) => say("day-order-waited", &[title, time, ("other", other.clone())]),
+        Outcome::NotBefore(from) => say("day-order-not-before", &[title, time, ("hour", clock(*from))]),
+        Outcome::Trip => say("day-order-trip", &[title, time]),
+        Outcome::Closed => say("day-order-closed", &[title, time]),
+        Outcome::Hours => say("day-order-hours", &[title, time]),
+        Outcome::Taken => say("day-order-taken", &[title, time]),
+    }
 }
 
 /// How today is: "clear", "haze" or "fog".

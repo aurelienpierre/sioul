@@ -2647,14 +2647,14 @@ fn folded_since(list: &mut Vec<Arc<Pending>>, mark: &Mark) -> Vec<Arc<Pending>> 
 /// notes ticked (`work::check_said`): its line with Undo, and nothing made
 /// again, neither as it is offered nor when its ten seconds end, where
 /// `schedule` makes the Porch, the budgets, the accounts and the mailbox
-/// again for the acts that move mail. Undo itself goes through `undo`.
-pub(crate) fn offer_back_quietly(qt: &QtThread, shared: &Arc<Shared>, line: String, back: impl Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync + 'static) {
+/// again for the acts that move mail. Undo itself goes through `undo`. Returned for `offer_again`.
+pub(crate) fn offer_back_quietly(qt: &QtThread, shared: &Arc<Shared>, line: String, back: impl Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync + 'static) -> Arc<Pending> {
     let pending = Arc::new(Pending { work: Work::Back { back: Box::new(back) }, line: line.clone(), taken: AtomicBool::new(false), by: std::thread::current().id() });
     if let Ok(mut list) = shared.pending.lock() {
         list.push(Arc::clone(&pending));
     }
     let _ = qt.queue(move |mut sioul| sioul.as_mut().set_undo_line(QString::from(&line)));
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    let (qt, shared, offered) = (qt.clone(), Arc::clone(shared), Arc::clone(&pending));
     crate::spawn_named("undo-quiet", move || {
         std::thread::sleep(Duration::from_secs(UNDO_SECONDS));
         // Its time over: the line said without Undo, nothing done or drawn again.
@@ -2663,6 +2663,25 @@ pub(crate) fn offer_back_quietly(qt: &QtThread, shared: &Arc<Shared>, line: Stri
             tell(&qt, &shared, pending.line.clone());
         }
     });
+    offered
+}
+
+/// `line` said in the place of what `offered` said (`offer_back_quietly`), with the same Undo and
+/// its ten seconds anew: why a second press changed nothing shows, where the first one's line hid
+/// it. None when that Undo is over, or is not the last one offered: nothing is said then.
+pub(crate) fn offer_again(qt: &QtThread, shared: &Arc<Shared>, offered: &Arc<Pending>, line: String) -> Option<Arc<Pending>> {
+    {
+        let mut list = shared.pending.lock().ok()?;
+        if !list.iter().rev().find(|p| !p.taken.load(Ordering::Relaxed)).is_some_and(|p| Arc::ptr_eq(p, offered)) || offered.taken.swap(true, Ordering::Relaxed) {
+            return None;
+        }
+        list.retain(|p| !Arc::ptr_eq(p, offered));
+    }
+    let offered = Arc::clone(offered);
+    Some(offer_back_quietly(qt, shared, line, move |qt, shared| match &offered.work {
+        Work::Back { back } => back(qt, shared),
+        _ => String::new(),
+    }))
 }
 
 /// Takes a pending act off the list; the one before it, if any, can still be undone.

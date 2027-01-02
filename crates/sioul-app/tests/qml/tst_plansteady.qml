@@ -31,6 +31,7 @@ Item {
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
         property bool steady: true
+        property bool byHand: false
         property int planned: 0
         function planAgain() { mock.planned += 1 }
         readonly property string tasks: JSON.stringify({
@@ -52,7 +53,8 @@ Item {
             free: [],
             agendas: { chosen: false, groups: [] },
             agendas_full: { chosen: false, groups: [] },
-            steady: mock.steady
+            steady: mock.steady,
+            by_hand: mock.byHand
         })
 
         function text(key) { return key }
@@ -143,6 +145,22 @@ Item {
                 mouseClick(again)
                 compare(mock.planned, 1, "one press, Rust asked")
             }
+        }
+
+        // An order set by hand today is said in any plan, with Plan again to forget it.
+        function test_an_order_by_hand_says_so_and_plans_again() {
+            root.width = 1000
+            mock.steady = false
+            mock.byHand = true
+            mock.planned = 0
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const line = named(page, "planSteady")
+            tryVerify(() => line.visible)
+            verify(all(line, i => i.text === "day-order-by-hand").length === 1)
+            mouseClick(named(page, "planAgain"))
+            compare(mock.planned, 1)
+            mock.byHand = false
         }
 
         function test_an_adaptive_plan_says_nothing() {

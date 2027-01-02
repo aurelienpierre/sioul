@@ -59,11 +59,12 @@ Dialog {
     readonly property Flickable scrolling: (safe.contentItem as Flickable) ?? (safe.contentItem as ScrollView)?.contentItem as Flickable ?? safe.scrollIn(safe.contentItem)
     property bool atEnd: false
 
-    // The form's own scrolling area, laid in the content rather than being it.
+    // The form's own scrolling area, laid in the content rather than being it; a list beside
+    // fields is one of the form's parts, never the form.
     function scrollIn(content): Flickable {
         for (const child of content ? content.children : []) {
             const area = (child as Flickable) ?? (child as ScrollView)?.contentItem as Flickable
-            if (area)
+            if (area && !(area instanceof ListView))
                 return area
         }
         return null

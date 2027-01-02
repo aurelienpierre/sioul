@@ -26,15 +26,15 @@
 // its two grips when its edges move; a double click opens the thing (the
 // page says where, by its kind); a right click or a long press asks for its
 // menu. A drag moves it when its item says it may (`can.drag`), by its own
-// writer (Paths.qml): an appointment or a block by its file, a step pinned
-// there, a meal, a nap or the night that day; its edges change its start or
+// writer (Paths.qml): an appointment or a block by its file, a step of today
+// by the day's order (the hours follow), one pinned already to that hour, a meal, a nap or the night that day; its edges change its start or
 // its end, by five minutes, fifteen at least. With a mouse, press and drag;
 // with a finger, a long press picks it up (a plain swipe scrolls), or a
 // chosen block's grip at once. A click on an empty stretch shows a "+" as
 // long as a new event, from its quarter; a second click there makes the
 // event (`newRange`). The keyboard does each: the arrows from thing to
 // thing, or the "+" by quarters; Alt+↑ and Alt+↓ move the thing by five
-// minutes, with Shift its end. What moved is watched until the plan
+// minutes (a step of today by one place), with Shift its end. What moved is watched until the plan
 // answers: how many tasks moved around it (`moveSaid`). One set of handlers
 // for the whole timeline (TimeDrag.qml): the cards carry none.
 
@@ -1009,7 +1009,7 @@ ColumnLayout {
         const apart = by !== 0 ? by : Math.round((planning.dayStart(column) - planning.dayStart(row.day)) / 86400)
         let start = snap(planning.dayAway(from, apart) + shift)
         // A step is given a time from now on (its writer's rule, `blocks::pin`).
-        if (row.mover === "pin")
+        if (row.mover === "pin" || row.mover === "order")
             start = Math.max(start, Math.ceil(planning.now / 300) * 300)
         return { start: start, end: start + (to - from), column: column, away: by !== 0 && shown < 0 }
     }
@@ -1042,6 +1042,9 @@ ColumnLayout {
 
     // "09:00 – 10:30"; on another day, its day first: "Tue 6, 09:00 – 10:30".
     function said(grab, to) {
+        // A step put elsewhere in the day's order: the day gives its hour, not the hand.
+        if (grab.row.mover === "order")
+            return planning.sioul.text(grab.row.date === planning.today && to.column === grab.row.day && to.away !== true ? "day-order-follows" : "day-order-stays")
         const times = planning.clock(to.start) + " – " + planning.clock(to.end)
         if (to.column === grab.row.day && to.away !== true)
             return times
@@ -1075,6 +1078,10 @@ ColumnLayout {
         // Let go where it was: nothing changes, nothing to undo.
         if (to.start === (whole ? row.start : row.at) && to.end === (whole ? row.end : row.until))
             return
+        if (row.mover === "order") {
+            planning.order(row, to)
+            return
+        }
         planning.landed = { row: row, part: grab.part, column: to.column, start: to.start, end: to.end, text: planning.said(grab, to) }
         // A repeating event, moved or its end dragged: this time alone, or every time.
         if (row.mover === "event" && row.recurring) {
@@ -1082,6 +1089,20 @@ ColumnLayout {
             return
         }
         planning.save(false)
+    }
+
+    // The order is today's: said, to a screen reader too.
+    function notToday() {
+        planning.sioul.status = planning.sioul.text("day-order-not-today")
+        planning.announce(planning.sioul.status)
+    }
+    // A step of the plan let go at `to`: today's order, for a step of today left on its day; the
+    // day draws it once laid again.
+    function order(row, to) {
+        if (row.date !== planning.today || to.column !== row.day || to.away === true)
+            planning.notToday()
+        else
+            paths.drop(row, "body", to, false)
     }
 
     // That time alone (or every time), kept while "Moving it tells every guest" is asked.
@@ -1239,6 +1260,16 @@ ColumnLayout {
             return
         if (days && (row.kind === "meal" || row.kind === "nap" || row.kind === "night"))
             return
+        // A step of the plan: one place sooner or later in today's order, at once.
+        if (row.mover === "order") {
+            if (planning.nudge !== null)
+                planning.nudgeEnd()
+            if (days || row.date !== planning.today)
+                planning.notToday()
+            else
+                planning.sioul.moveInDay(row.owner, steps < 0 ? "earlier" : "later")
+            return
+        }
         const part = end ? "bottom" : "body"
         const same = planning.nudge !== null && planning.nudge.row.key === row.key && planning.nudge.part === part
         // Another thing, or another part of this one: the move before it is saved first, and this
