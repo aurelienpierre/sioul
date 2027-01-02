@@ -1090,8 +1090,8 @@ msgstr "**Règles : la séance d’un client à écrire.** Un nouveau prérég
 
 #. item
 #: docs/guide/status.md:227
-msgid "**AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses, nor a message that carries one of their invoices, sent from now on, nor what you or a rule made of such mail: a task, an event, a note. What is left out is counted, without a name. When a client's file does not open, every contact is kept, and the **Clients** page and the agent's answer say so. Tried with stand-ins only."
-msgstr "**Agents d’IA : un client que vous leur cachez garde aussi ses courriels.** Quand un client est caché aux agents d’IA, aucun outil ne leur donne les courriels qui viennent de ses adresses ou qui y vont, ni un message qui porte une de ses factures, envoyé désormais, ni ce que vous ou une règle en avez tiré : une tâche, un événement, une note. Ce qui est laissé de côté est compté, sans nom. Quand le dossier d’un client ne s’ouvre pas, tous les contacts sont cachés, et la page **Clients** et la réponse de l’agent le disent. Essayé avec des doublures seulement."
+msgid "**AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses, nor a message Sioul wrote to send one of their invoices, from now on, nor what you or a rule made of such mail: a task, an event, a note. What is left out is counted, without a name. When a client's file does not open, every contact is kept, and the **Clients** page and the agent's answer say so. Tried with stand-ins only."
+msgstr "**Agents d’IA : un client que vous leur cachez garde aussi ses courriels.** Quand un client est caché aux agents d’IA, aucun outil ne leur donne les courriels qui viennent de ses adresses ou qui y vont, ni un message que Sioul a écrit pour envoyer une de ses factures, à partir de maintenant, ni ce que vous ou une règle en avez tiré : une tâche, un événement, une note. Ce qui est laissé de côté est compté, sans nom. Quand le dossier d’un client ne s’ouvre pas, tous les contacts sont cachés, et la page **Clients** et la réponse de l’agent le disent. Essayé avec des doublures seulement."
 
 #. item
 #: docs/guide/status.md:228
@@ -1115,8 +1115,8 @@ msgstr "**Clients : une fois par an, les dossiers au-delà de leur durée.** S
 
 #. item
 #: docs/guide/status.md:232
-msgid "**Files in a client's file**: one that came from a site keeps the system's “from the Internet” mark when you open or save it (Windows, macOS); a file over 1 GB is refused in words; one over 64 MB says that it stays on this device; one that could not be written whole leaves nothing behind. Tried with stand-ins only."
-msgstr "**Les fichiers du dossier d’un client** : un fichier venu d’un site garde la marque « vient d’Internet » du système quand vous l’ouvrez ou l’enregistrez (Windows, macOS) ; un fichier de plus de 1 Go est refusé avec des mots ; au-delà de 64 Mo, il dit qu’il reste sur cet appareil ; un fichier qui n’a pas pu être écrit en entier ne laisse rien. Essayé avec des doublures seulement."
+msgid "**Files in a client's file**: one Sioul downloaded from a site keeps the system's “from the Internet” mark when you open or save it (Windows, macOS); a file over 1 GB is refused in words; one over 64 MB says that it stays on this device; one that could not be written whole leaves nothing behind. Tried with stand-ins only."
+msgstr "**Les fichiers du dossier d’un client** : un fichier que Sioul a téléchargé d’un site garde la marque « vient d’Internet » du système quand vous l’ouvrez ou l’enregistrez (Windows, macOS) ; un fichier de plus de 1 Go est refusé avec des mots ; au-delà de 64 Mo, il dit qu’il reste sur cet appareil ; un fichier qui n’a pas pu être écrit en entier ne laisse rien. Essayé avec des doublures seulement."
 
 #. heading
 #: docs/guide/status.md:234

@@ -338,11 +338,12 @@ pub(crate) fn templates() -> String {
 }
 
 /// What the clients' files still hold in each folder taken out of the template, said under its row
-/// (`held`: "" nothing). The files are read only when there is such a folder.
+/// (`held`: "" nothing), then, once for all of them, how many things do not open (`unread`): the folder
+/// of each can't be told. The files are read only when there is such a folder.
 fn say_held(shown: &mut Value, holding: impl FnOnce() -> Result<folders::Holding, String>) {
     let gone = |f: &Value| f["removed"] == true;
     let Some(all) = shown["folders"].as_array_mut().filter(|all| all.iter().any(gone)) else { return };
-    let held = holding().inspect_err(|e| eprintln!("sioul: clients: what the folders taken out hold is not read: {e}"));
+    let held = holding().inspect_err(|_| eprintln!("sioul: clients: what the folders taken out hold is not read"));
     for folder in all.iter_mut().filter(|f| gone(f)) {
         let id = folder["id"].as_str().unwrap_or_default();
         let (line, moves) = match &held {
@@ -352,6 +353,12 @@ fn say_held(shown: &mut Value, holding: impl FnOnce() -> Result<folders::Holding
         folder["held"] = json!(line);
         folder["moves"] = json!(moves);
     }
+    shown["unread"] = json!(held.map_or(String::new(), |held| unread_things(held.unread)));
+}
+
+/// How many notes and attachments do not open, in words; "" none.
+fn unread_things(count: usize) -> String {
+    if count == 0 { String::new() } else { say("clients-folder-unread", &[("count", count.to_string())]) }
 }
 
 /// The types a field can be given here: a supply and an attachment are not yet.
@@ -769,7 +776,7 @@ fn empty_folder(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let settings = load_config().clients;
     let done = folders::move_all(door()?.as_ref(), &id, &to, &settings).map_err(|e| words(&e))?;
     let stayed = |n: usize| if n == 0 { String::new() } else { say("clients-folder-stayed", &[("count", n.to_string())]) };
-    let left = stayed(done.stayed);
+    let left = [stayed(done.stayed), unread_things(done.unread)].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ");
     if !done.moved.is_empty() {
         let name = settings.folder.get(&to).map_or_else(|| tr().text("clients-no-folder", None), |f| f.name.clone());
         crate::mail::offer_back(qt, shared, say("clients-said-folder-moved", &[("count", done.moved.len().to_string()), ("folder", name)]), move |_, _| match door() {
@@ -1151,6 +1158,15 @@ mod tests {
         assert_eq!(held(true, holds("plans", 1, 1)), (Value::Null, json!(""), json!(false)));
         let (_, unread, moves) = held(true, Err("x".into()));
         assert!(!unread.as_str().unwrap().is_empty() && moves == false);
+        // What does not open is said, the folder empty or not.
+        let unopened = |folders: std::collections::BTreeMap<String, folders::Held>, unread: usize| {
+            let mut shown = json!({ "folders": [{ "id": "old", "removed": true }] });
+            say_held(&mut shown, || Ok(folders::Holding { folders, unread }));
+            shown["unread"].as_str().unwrap().to_string()
+        };
+        let some = std::collections::BTreeMap::from([("old".to_string(), folders::Held { things: 2, clients: 1 })]);
+        assert!(unopened(std::collections::BTreeMap::new(), 3).contains('3') && unopened(some.clone(), 3).contains('3'));
+        assert_eq!(unopened(some, 0), "");
     }
 
     /// « Dossiers et fiches… » gives each setting a control changes as it is: a field's type with

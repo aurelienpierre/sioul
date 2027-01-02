@@ -649,19 +649,45 @@ pub(crate) fn sessions_since() -> i64 {
 }
 
 /// The moment a file of the rules' state says, written now when there is none, and when it
-/// says one later than now: a clock set ahead then would silence what waits for it until that day.
+/// says one later than now by more than a day: a clock set ahead then would silence what waits
+/// for it until that day.
 pub(super) fn since_in(path: &Path) -> i64 {
-    let now = crate::zone::now().timestamp().as_second();
-    if let Some(at) = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()).filter(|at| *at <= now) {
+    since_at(path, crate::zone::now().timestamp().as_second())
+}
+
+/// `since_in`, `now` being what the clock says. A moment much later than now is either one
+/// written by a clock set ahead, or one written well and read by a clock gone back: it is kept
+/// beside (`<name>.later`) before now takes its place, and takes it again once the clock has passed it.
+pub(super) fn since_at(path: &Path, now: i64) -> i64 {
+    const AHEAD: i64 = 86_400;
+    let read = |path: &Path| crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
+    let later = path.with_extension("later");
+    if let Some(at) = read(&later).filter(|at| *at <= now) {
+        if write_moment(path, at).is_ok() {
+            let _ = crate::files::remove_file(&later);
+        }
         return at;
     }
+    if let Some(at) = read(path) {
+        if at <= now + AHEAD {
+            return at;
+        }
+        // Not kept beside: left as it is, and from now, as each pass is asked.
+        if read(&later).is_none() && write_moment(&later, at).is_err() {
+            return now;
+        }
+    }
+    let _ = write_moment(path, now);
+    now
+}
+
+fn write_moment(path: &Path, at: i64) -> std::io::Result<()> {
     // Written whole (a temporary file renamed over it): a reader at the same
     // moment (the window and the watcher starting together) never finds it
     // empty and takes its own now for a first run. Not written (a read-only
     // state): from now, as each pass is asked.
     let temporary = path.with_file_name(format!(".presets-since.{}.{:?}.tmp", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
-    let _ = crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, now.to_string()));
-    now
+    crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, at.to_string()))
 }
 
 /// When a message reached your provider (its file's time, `maildir::store`),

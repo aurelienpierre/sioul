@@ -1193,6 +1193,10 @@ Item {
             mock.made.folders = folders
             templates()
             compare(all(overlay(), "templateHeld").map(l => l.text), ["3 in it", "not read"])
+            compare(all(overlay(), "templateUnread").length, 0)
+            mock.made.unread = "2 do not open"
+            mock.clientsChanged()
+            tryVerify(() => one(overlay(), "templateUnread").text === "2 do not open", 2000)
             const to = one(overlay(), "templateMoveTo")
             compare([to.model, to.currentIndex], [["clients-no-folder", "Plans"], 0], "no folder taken out")
             to.forceActiveFocus(Qt.TabFocusReason)

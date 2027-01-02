@@ -433,8 +433,16 @@ fn older_path(index: &Path) -> Option<PathBuf> {
 
 /// A line of an older index for a file that is there, its addresses read
 /// from its headers alone; None when they must be read from the whole message.
+/// None too when the message was checked again since (its file written in
+/// place: its name and its time say nothing of it), or when the line names an
+/// S/MIME signature, which is no attachment.
 fn widened(file: &File, line: &Line) -> Option<Line> {
-    let parties = crate::card::parties_in(&headers_of(&file.path)?)?;
+    let head = headers_of(&file.path)?;
+    let checks: Vec<String> = RawHeaders::parse(&[head.as_slice(), b"\r\n\r\n"].concat()).all("Authentication-Results").map(clean).collect();
+    if checks != line.auth || line.attachments.iter().any(|name| name.to_ascii_lowercase().ends_with(".p7s")) {
+        return None;
+    }
+    let parties = crate::card::parties_in(&head)?;
     Some(Line { parties: parties.iter().map(|p| clean(p)).collect(), ..line.clone() })
 }
 
@@ -1023,6 +1031,45 @@ pub(crate) mod tests {
         stand.read();
         assert_eq!(maildir::parses(), 0);
         assert_eq!(crate::card::parties_in(b"From: a@example.org\r\nTo: b@example.org\r\nContent-Type: application/pkcs7-mime; smime-type=signed-data"), None);
+        let _ = std::fs::remove_dir_all(older_account_dir(&stand.account).unwrap());
+    }
+
+    /// A message checked again after an older index was written, its file's name and time kept:
+    /// its line says what its file says now, never the older one's. One whose older line names an
+    /// S/MIME signature is read again too; the others take their lines.
+    #[test]
+    fn an_older_line_never_keeps_a_former_check() {
+        let stand = Stand::new("older-checks");
+        let checked = stand.put(1, "m1@example.org", "Message 1");
+        for n in 2..=4 {
+            stand.put(n, &format!("m{n}@example.org"), &format!("Message {n}"));
+        }
+        stand.read();
+        let older = older_path(&stand.index()).unwrap();
+        std::fs::create_dir_all(older.parent().unwrap()).unwrap();
+        let (head, lines) = std::fs::read_to_string(stand.index()).unwrap().split_once('\n').map(|(h, l)| (h.to_string(), l.to_string())).unwrap();
+        let before = |l: &str| {
+            let mut f: Vec<&str> = l.split('\t').collect();
+            f.pop();
+            if f[3] == "m2@example.org" {
+                f[9] = "smime.p7s";
+            }
+            format!("{}\n", f.join("\t"))
+        };
+        std::fs::write(&older, format!("{OLDER_FORMAT}\t{}\n{}", head.rsplit_once('\t').unwrap().1, lines.lines().map(before).collect::<String>())).unwrap();
+        std::fs::remove_file(stand.index()).unwrap();
+        // Written again in place, its name and its time as they were; the index of this format is not there to forget it.
+        let at = std::fs::metadata(&checked).unwrap().modified().unwrap();
+        let text = std::fs::read_to_string(&checked).unwrap();
+        std::fs::write(&checked, format!("Authentication-Results: sioul.example; dmarc=pass header.from=example.org\r\n{text}")).unwrap();
+        std::fs::File::options().write(true).open(&checked).unwrap().set_modified(at).unwrap();
+        forget(&stand.account, "", &[maildir::unique_part(&checked.file_name().unwrap().to_string_lossy()).to_string()]);
+        maildir::parses_reset();
+        let now = stand.read();
+        let line = |id: &str| now.iter().find(|(_, l)| l.message_id.as_deref() == Some(id)).unwrap().1.clone();
+        assert_eq!(line("m1@example.org").auth, ["sioul.example; dmarc=pass header.from=example.org"]);
+        assert!(line("m2@example.org").attachments.is_empty());
+        assert_eq!(maildir::parses(), 2, "those two alone are read whole");
         let _ = std::fs::remove_dir_all(older_account_dir(&stand.account).unwrap());
     }
 

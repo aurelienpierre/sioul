@@ -2175,13 +2175,12 @@ pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name:
     let loaded = loaded(shared);
     let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
     // The notes naming it are read again and changed with the notes' lock held (an agent writing one meanwhile).
-    let (new_path, _) = match notes::with_lock(|| notes::rename(vault, path, name)) {
+    let (new_path, _) = match notes_moving(&vault.root, |before| notes::with_lock(|| notes::rename_telling(vault, path, name, before))) {
         Ok(done) => done,
         Err(e) => return answer(Err(e)),
     };
     // Renamed by Sioul: moved on your server's plain files too, whatever is typed into it before (`plainsync`).
     crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-    notes_to_follow(vec![(path.to_string(), new_path.clone())]);
     show_work(qt, shared);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("notes", move || {
@@ -2194,9 +2193,18 @@ pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name:
 }
 
 /// The notes renamed or moved whose names elsewhere have still to follow, in the order it was
-/// done, one batch for each act. None until read from `moved_path`, where it
-/// is kept: Sioul stopped before they followed, the next start takes them up (`follow_left`).
-static MOVED_NOTES: Mutex<Option<MovedNotes>> = Mutex::new(None);
+/// done, one batch for each act, and kept at `moved_path`: Sioul stopped before they followed,
+/// the next start takes them up (`follow_left`).
+static MOVED_NOTES: Mutex<MovedHeld> = Mutex::new(MovedHeld { moved: MovedNotes::new(), read: false });
+
+/// What this run holds of them.
+#[derive(Default)]
+struct MovedHeld {
+    moved: MovedNotes,
+    /// What the file held is among them. Until then (not asked yet, or a file
+    /// that gives an error) nothing is written over it, and it is read again at the next ask.
+    read: bool,
+}
 
 type MovedNotes = std::collections::VecDeque<MovedBatch>;
 
@@ -2208,6 +2216,10 @@ struct MovedBatch {
     notes: Vec<(String, String)>,
     /// All but the clients' ties followed already: these wait for their files to open.
     clients_wait: bool,
+    /// Written before the notes move, and not known to have: nothing follows them, nor what was
+    /// moved after them, until it is (`notes_moving`, `settle_begun`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    begun: bool,
 }
 
 /// Where `MOVED_NOTES` is kept, on this device.
@@ -2215,21 +2227,36 @@ fn moved_path() -> PathBuf {
     sioul_core::config::state_dir().join("notes-moved.json")
 }
 
-/// The batches kept at `path`. A file that does not read is set aside, never written over.
-fn moved_kept(path: &Path) -> MovedNotes {
-    match crate::files::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-            eprintln!("sioul: the notes moved that have still to be followed do not read, set aside: {e}");
-            let _ = crate::files::rename(path, path.with_extension("unread"));
-            MovedNotes::new()
-        }),
-        Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                eprintln!("sioul: the notes moved that have still to be followed: {e}");
-            }
-            MovedNotes::new()
-        }
+/// The batches kept at `path`, none without a file. One whose words are not batches is set aside,
+/// never written over; None for one that can't be read, or set aside: nothing may be written there.
+fn moved_kept(path: &Path) -> Option<MovedNotes> {
+    let read = crate::files::read_to_string(path).and_then(|text| serde_json::from_str(&text).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)));
+    let error = match read {
+        Ok(moved) => return Some(moved),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(MovedNotes::new()),
+        Err(e) => e,
+    };
+    eprintln!("sioul: the notes moved that have still to be followed do not read: {error}");
+    if error.kind() != std::io::ErrorKind::InvalidData {
+        return None;
     }
+    let free = (1..100).map(|n| path.with_extension(if n == 1 { "unread".to_string() } else { format!("unread-{n}") })).find(|aside| !aside.present())?;
+    crate::files::rename(path, free).inspect_err(|e| eprintln!("sioul: the notes moved are not set aside: {e}")).ok().map(|()| MovedNotes::new())
+}
+
+/// Whether notes said to move did, as the notes' folder shows them: `to` is there, or `from` is not.
+fn have_moved(root: &Path, notes: &[(String, String)]) -> bool {
+    notes.iter().any(|(from, to)| root.join(to).present() || !root.join(from).present())
+}
+
+/// The batches a stop left between their writing and the move itself: those that moved are followed
+/// as the others, those that did not are let go. Left as they are while the notes' folder is not there.
+fn settle_begun(moved: &mut MovedNotes, root: Option<&Path>) -> bool {
+    let Some(root) = root.filter(|root| crate::files::is_dir(root)) else { return false };
+    let before = moved.iter().filter(|b| b.begun).count();
+    moved.retain(|b| !b.begun || have_moved(root, &b.notes));
+    moved.iter_mut().for_each(|b| b.begun = false);
+    before > 0
 }
 
 /// `moved` kept at `path`; no file once there is none.
@@ -2250,9 +2277,24 @@ fn keep_moved(path: &Path, moved: &MovedNotes) {
 /// `MOVED_NOTES` given to `f`, kept again when it says that it changed it.
 fn with_moved(f: &mut dyn FnMut(&mut MovedNotes) -> bool) {
     let mut held = MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let moved = held.get_or_insert_with(|| moved_kept(&moved_path()));
-    if f(moved) {
-        keep_moved(&moved_path(), moved);
+    with_held(&mut held, &moved_path(), || load_config().notes_root_path(), f);
+}
+
+/// `with_moved` on what is held of the file at `path`, read first if it was not: what it holds goes
+/// before what was moved since. `root`: the notes' folder.
+fn with_held(held: &mut MovedHeld, path: &Path, root: impl Fn() -> Option<PathBuf>, f: &mut dyn FnMut(&mut MovedNotes) -> bool) {
+    let mut changed = false;
+    if !held.read
+        && let Some(mut kept) = moved_kept(path)
+    {
+        changed = kept.iter().any(|b| b.begun) && settle_begun(&mut kept, root().as_deref());
+        changed |= !held.moved.is_empty();
+        kept.append(&mut held.moved);
+        *held = MovedHeld { moved: kept, read: true };
+    }
+    changed |= f(&mut held.moved);
+    if changed && held.read {
+        keep_moved(path, &held.moved);
     }
 }
 
@@ -2275,16 +2317,43 @@ pub(crate) fn follow_left(qt: &QtThread, shared: &Arc<Shared>) {
     }
 }
 
-/// `moved` put in the order its followers are written in (`follow_notes`), on the thread that
-/// moved them: a folder renamed twice is followed from its first name to its second, then its third.
-fn notes_to_follow(moved: Vec<(String, String)>) {
-    with_moved(&mut |waiting| {
-        waiting.push_back(MovedBatch { notes: moved.clone(), clients_wait: false });
-        true
-    });
+/// Notes of the folder `root` moved by `act`, which tells each of them just before they do
+/// (`notes::rename_telling`): kept then for what names them to follow (`follow_notes`), and let go
+/// if they did not move. In the order moved: a folder renamed twice is followed from its first name
+/// to its second, then its third.
+fn notes_moving<T>(root: &Path, act: impl FnOnce(&mut dyn FnMut(&[(String, String)])) -> Result<T, String>) -> Result<T, String> {
+    notes_moving_in(with_moved, root, act)
 }
 
-/// What names the notes moved (`notes_to_follow`) follows them, one batch after another, one
+/// `notes_moving`, kept by `kept`.
+fn notes_moving_in<T>(kept: impl Fn(&mut dyn FnMut(&mut MovedNotes) -> bool), root: &Path, act: impl FnOnce(&mut dyn FnMut(&[(String, String)])) -> Result<T, String>) -> Result<T, String> {
+    let mut told = MovedBatch { begun: true, ..MovedBatch::default() };
+    let done = act(&mut |notes| {
+        told.notes = notes.to_vec();
+        if !notes.is_empty() {
+            kept(&mut |moved| {
+                moved.push_back(told.clone());
+                true
+            });
+        }
+    });
+    if !told.notes.is_empty() {
+        // An error after they moved (a note naming them not written) leaves them to follow all the same.
+        let did = done.is_ok() || have_moved(root, &told.notes);
+        kept(&mut |moved| {
+            let Some(at) = moved.iter().rposition(|b| *b == told) else { return false };
+            if did {
+                moved[at].begun = false;
+            } else {
+                moved.remove(at);
+            }
+            true
+        });
+    }
+    done
+}
+
+/// What names the notes moved (`notes_moving`) follows them, one batch after another, one
 /// thread at a time and never the window's: it reads every client's ties. What could not follow,
 /// in words, "" for nothing.
 fn follow_notes(qt: &QtThread, shared: &Arc<Shared>) -> String {
@@ -2316,25 +2385,22 @@ fn follow_each(
         let waits = wait();
         let mut next = None;
         kept(&mut |moved| {
-            next = moved.iter().position(|b| !(waits && b.clients_wait)).map(|at| (at, moved[at].clone()));
+            next = moved.iter().take_while(|b| !b.begun).find(|b| !(waits && b.clients_wait)).cloned();
             false
         });
-        let Some((at, batch)) = next else { return problem };
+        let Some(batch) = next else { return problem };
         if !batch.clients_wait {
             beside(&batch.notes);
         }
         if waits {
-            kept(&mut |moved| {
-                moved[at].clients_wait = true;
-                true
-            });
+            kept(&mut |moved| moved.iter_mut().find(|b| **b == batch).map(|b| b.clients_wait = true).is_some());
             continue;
         }
         let said = clients(&batch.notes);
         if !said.is_empty() {
             problem = said;
         }
-        kept(&mut |moved| moved.remove(at).is_some());
+        kept(&mut |moved| moved.iter().position(|b| *b == batch).and_then(|at| moved.remove(at)).is_some());
     }
 }
 
@@ -5423,9 +5489,8 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, nam
 fn renamed_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> Result<String, String> {
     let loaded = loaded(shared);
     let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
-    let (new_path, moved) = notes::with_lock(|| notes::rename_folder(vault, path, name))?;
+    let (new_path, _) = notes_moving(&vault.root, |before| notes::with_lock(|| notes::rename_folder_telling(vault, path, name, before)))?;
     crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-    notes_to_follow(moved);
     links_changed(qt, shared);
     Ok(new_path)
 }
@@ -5513,16 +5578,10 @@ pub(crate) fn move_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, int
 pub(crate) fn moved_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) -> Result<(String, String), String> {
     let loaded = loaded(shared);
     let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
-    let (now, moved): (String, Vec<(String, String)>) = if folder {
-        let (new_path, moved) = notes::with_lock(|| notes::move_folder(vault, path, into))?;
-        crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-        (new_path, moved)
-    } else {
-        let (new_path, _) = notes::with_lock(|| notes::move_note(vault, path, into))?;
-        crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-        (new_path.clone(), vec![(path.to_string(), new_path)])
-    };
-    notes_to_follow(moved);
+    let now = notes_moving(&vault.root, |before| {
+        notes::with_lock(|| if folder { notes::move_folder_telling(vault, path, into, before).map(|(now, _)| now) } else { notes::move_note_telling(vault, path, into, before).map(|(now, _)| now) })
+    })?;
+    crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&now));
     let left = follow_notes(qt, shared);
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_string();
     let said = if folder { say("tree-folder-moved", &[("name", name)]) } else { say("note-moved", &[("title", notes::text_stem(&name).to_string())]) };
@@ -7040,13 +7099,13 @@ mod tests {
         let folder = sioul_core::config::data_dir().join(format!("notes-moved-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join("notes-moved.json");
-        let batch = |from: &str, to: &str| MovedBatch { notes: vec![(from.into(), to.into())], clients_wait: false };
+        let batch = |from: &str, to: &str| MovedBatch { notes: vec![(from.into(), to.into())], ..MovedBatch::default() };
         keep_moved(&path, &MovedNotes::from([batch("a.md", "b.md"), batch("b.md", "c.md")]));
         let said = Mutex::new(Vec::<String>::new());
         let follow = |waits: bool| {
             // As a start reads it: from its file.
             let kept = |f: &mut dyn FnMut(&mut MovedNotes) -> bool| {
-                let mut moved = moved_kept(&path);
+                let mut moved = moved_kept(&path).unwrap();
                 if f(&mut moved) {
                     keep_moved(&path, &moved);
                 }
@@ -7056,12 +7115,87 @@ mod tests {
             std::mem::take(&mut *said.lock().unwrap())
         };
         assert_eq!(follow(true), ["beside a.md b.md", "beside b.md c.md"]);
-        assert_eq!(moved_kept(&path).iter().filter(|b| b.clients_wait).count(), 2, "the clients' part waits");
+        assert_eq!(moved_kept(&path).unwrap().iter().filter(|b| b.clients_wait).count(), 2, "the clients' part waits");
         assert_eq!(follow(false), ["clients a.md b.md", "clients b.md c.md"]);
         assert!(!path.exists() && follow(false).is_empty(), "nothing is left, nor its file");
         std::fs::write(&path, "{ cut").unwrap();
-        assert!(moved_kept(&path).is_empty());
+        assert!(moved_kept(&path).unwrap().is_empty());
         assert_eq!(std::fs::read_to_string(path.with_extension("unread")).unwrap(), "{ cut", "set aside as it is");
+        std::fs::write(&path, [0xff, 0xfe]).unwrap();
+        assert!(moved_kept(&path).unwrap().is_empty());
+        assert_eq!((std::fs::read(path.with_extension("unread-2")).unwrap(), std::fs::read_to_string(path.with_extension("unread")).unwrap()), (vec![0xff, 0xfe], "{ cut".to_string()), "each of them");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Where the notes moved are kept can't be read: nothing is written there, what moves meanwhile
+    /// is held, and both are kept, in order, once it reads.
+    #[test]
+    fn notes_moved_are_never_written_over_a_file_that_can_t_be_read() {
+        let folder = std::env::temp_dir().join(format!("sioul-notes-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        // A folder in its place gives an error that is not « not there ».
+        let path = folder.join("notes-moved.json");
+        std::fs::create_dir_all(&path).unwrap();
+        let batch = |from: &str, to: &str| MovedBatch { notes: vec![(from.into(), to.into())], ..MovedBatch::default() };
+        let mut held = MovedHeld::default();
+        let push = |held: &mut MovedHeld, one: MovedBatch| {
+            with_held(held, &path, || None, &mut |moved| {
+                moved.push_back(one.clone());
+                true
+            });
+        };
+        push(&mut held, batch("b.md", "c.md"));
+        assert!(path.is_dir() && !held.read && std::fs::read_dir(&folder).unwrap().count() == 1, "left as it is");
+        std::fs::remove_dir(&path).unwrap();
+        keep_moved(&path, &MovedNotes::from([batch("a.md", "b.md")]));
+        push(&mut held, batch("c.md", "d.md"));
+        assert_eq!(moved_kept(&path).unwrap(), MovedNotes::from([batch("a.md", "b.md"), batch("b.md", "c.md"), batch("c.md", "d.md")]));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The notes that move are kept before they do: a stop at any moment leaves them to follow, one
+    /// that stopped before the move leaves nothing, a move refused neither; and nothing follows
+    /// notes that are not known to have moved.
+    #[test]
+    fn notes_are_kept_before_they_move() {
+        let folder = std::env::temp_dir().join(format!("sioul-notes-before-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let (root, path) = (folder.join("notes"), folder.join("notes-moved.json"));
+        std::fs::create_dir_all(root.join("Plans")).unwrap();
+        std::fs::write(root.join("Plans/one.md"), "One.\n").unwrap();
+        std::fs::write(root.join("two.md"), "See [[Plans/one]].\n").unwrap();
+        let held = Mutex::new(MovedHeld::default());
+        let kept = |f: &mut dyn FnMut(&mut MovedNotes) -> bool| with_held(&mut held.lock().unwrap(), &path, || Some(root.clone()), f);
+        let on_disk = || moved_kept(&path).unwrap().into_iter().map(|b| (b.notes[0].1.clone(), b.begun)).collect::<Vec<_>>();
+        let vault = || notes::Vault::open(&root);
+        let (now, _) = notes_moving_in(kept, &root, |before| {
+            notes::rename_folder_telling(&vault(), "Plans", "Ideas", &mut |notes| {
+                before(notes);
+                assert!(root.join("Plans/one.md").exists(), "before anything moved");
+                assert_eq!(on_disk(), [("Ideas/one.md".to_string(), true)]);
+                // Another thread that follows what was moved waits for it.
+                assert_eq!(follow_each(kept, || false, |_| panic!("too early"), |_| panic!("too early")), "");
+            })
+        })
+        .unwrap();
+        assert_eq!((now.as_str(), on_disk()), ("Ideas", vec![("Ideas/one.md".to_string(), false)]));
+        // Refused before it moves, or by the disk: nothing more to follow.
+        std::fs::write(root.join("taken.md"), "x").unwrap();
+        assert!(notes_moving_in(kept, &root, |before| notes::rename_telling(&vault(), "two.md", "taken", before)).is_err());
+        assert!(notes_moving_in(kept, &root, |before| {
+            before(&[("two.md".to_string(), "three.md".to_string())]);
+            Err::<(), _>("the disk".to_string())
+        })
+        .is_err());
+        assert_eq!(on_disk().len(), 1);
+        // A stop, then a start: one that moved is followed, one that did not is let go.
+        let begun = |from: &str, to: &str| MovedBatch { notes: vec![(from.into(), to.into())], begun: true, ..MovedBatch::default() };
+        keep_moved(&path, &MovedNotes::from([begun("Plans/one.md", "Ideas/one.md"), begun("two.md", "three.md")]));
+        *held.lock().unwrap() = MovedHeld::default();
+        let followed = Mutex::new(Vec::new());
+        follow_each(kept, || false, |m| followed.lock().unwrap().push(m[0].0.clone()), |_| String::new());
+        assert_eq!(*followed.lock().unwrap(), ["Plans/one.md"]);
+        assert!(!path.exists());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

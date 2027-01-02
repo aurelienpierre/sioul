@@ -851,6 +851,16 @@ SafeDialog {
                     }
                 }
             }
+            // What does not open may be in any of the folders taken out.
+            Label {
+                objectName: "templateUnread"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: dialog.shown.unread || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
+            }
             AddLine {
                 objectName: "templateFolderAdd"
                 hint: dialog.sioul.text("clients-folder-new")

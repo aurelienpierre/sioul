@@ -14893,6 +14893,10 @@ clients-set-stay = { $count ->
     [one] One stays among your clients: you keep something about them, or an invoice names them.
    *[other] { $count } stay among your clients: you keep something about them, or an invoice names them.
 }
+clients-set-still = { $count ->
+    [one] One is still among your clients here.
+   *[other] { $count } are still among your clients here.
+}
 clients-set-said-gone = { $count ->
     [0] None of these people leaves your clients.
     [one] One person is no longer among your clients. Their contact card stays.
@@ -15070,6 +15074,10 @@ clients-folder-holds = { $clients ->
    *[other] { $things } notes and attachments are still in it, in { $clients } clients' files.
 }
 clients-folder-holds-unread = What it still holds can't be read for now.
+clients-folder-unread = { $count ->
+    [one] One note or attachment does not open here: its folder can't be told.
+   *[other] { $count } notes and attachments do not open here: their folders can't be told.
+}
 clients-folder-move-all = Move them all
 clients-type-line = A line
 clients-type-text = A text

@@ -1925,19 +1925,41 @@ fn the_task_of_a_refused_payment_is_a_message_s_as_it_arrives() {
     assert_eq!(closes.needed(), declare::PAID_AFTER);
 }
 
-/// A moment of the rules' state later than now (a clock set ahead then) is written again as now:
-/// what waits for it waits no longer than from today.
+/// A moment of the rules' state later than now by more than a day (a clock set ahead then) is
+/// written again as now: what waits for it waits no longer than from today.
 #[test]
 fn a_moment_still_to_come_is_written_again_as_now() {
     let folder = std::env::temp_dir().join(format!("sioul-since-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("presets-since");
     let now = crate::zone::now().timestamp().as_second();
-    std::fs::write(&path, (now + 86_400).to_string()).unwrap();
+    std::fs::write(&path, (now + 3 * 86_400).to_string()).unwrap();
     let read = since_in(&path);
     assert!((now..now + 60).contains(&read), "{read}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), read.to_string());
     std::fs::write(&path, (now - 86_400).to_string()).unwrap();
     assert_eq!(since_in(&path), now - 86_400, "one of the past stays");
+    std::fs::write(&path, (now + 3_600).to_string()).unwrap();
+    assert_eq!(since_in(&path), now + 3_600, "nor does a small difference move it");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// A clock gone back for a moment (years, or months) moves no moment for good: what was written
+/// is there again once the clock is right, whatever was asked meanwhile.
+#[test]
+fn a_clock_gone_back_for_a_moment_moves_nothing() {
+    let folder = std::env::temp_dir().join(format!("sioul-since-back-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("dates-back");
+    let (written, day) = (1_798_000_000, 86_400);
+    for back in [7 * 365 * day, 60 * day, 2 * day] {
+        std::fs::write(&path, written.to_string()).unwrap();
+        let gone = written - back;
+        assert_eq!(since_at(&path, gone), gone);
+        assert_eq!(since_at(&path, gone + 60), gone, "one moment while it lasts");
+        assert_eq!(since_at(&path, written + 5 * day), written, "{back}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written.to_string());
+    }
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "nothing is left beside");
     std::fs::remove_dir_all(&folder).unwrap();
 }

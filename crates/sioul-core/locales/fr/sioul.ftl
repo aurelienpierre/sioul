@@ -15382,6 +15382,10 @@ clients-set-stay = { $count ->
     [one] Une reste parmi vos clients : vous gardez quelque chose à son sujet, ou une facture porte son nom.
    *[other] { $count } restent parmi vos clients : vous gardez quelque chose à leur sujet, ou une facture porte leur nom.
 }
+clients-set-still = { $count ->
+    [one] Une est encore parmi vos clients ici.
+   *[other] { $count } sont encore parmi vos clients ici.
+}
 clients-set-said-gone = { $count ->
     [0] Aucune de ces personnes ne quitte vos clients.
     [one] Une personne n’est plus parmi vos clients. Sa fiche de contact reste.
@@ -15559,6 +15563,10 @@ clients-folder-holds = { $clients ->
    *[other] { $things } notes et pièces jointes s’y trouvent encore, dans les dossiers de { $clients } clients.
 }
 clients-folder-holds-unread = Ce qu’il contient encore ne se lit pas pour l’instant.
+clients-folder-unread = { $count ->
+    [one] Une note ou une pièce jointe ne s’ouvre pas ici : on ne peut pas dire dans quel dossier elle est.
+   *[other] { $count } notes et pièces jointes ne s’ouvrent pas ici : on ne peut pas dire dans quels dossiers elles sont.
+}
 clients-folder-move-all = Tout déplacer
 clients-type-line = Une ligne
 clients-type-text = Un texte

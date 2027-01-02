@@ -1752,16 +1752,27 @@ fn set_json(extension: &str, set: &BroughtSet, books: &Books) -> Value {
 
 /// Whether the people of a set are the person's clients, for the page: its line and what its button
 /// does (`mine`: what it makes them); null where the extension does not say they are, or while
-/// Clients is off. Once taken back, how many of them stay among the clients, those the person keeps
-/// something about.
+/// Clients is off.
 fn theirs_json(extension: &str, set: &BroughtSet) -> Value {
     let Some(config) = crate::backend::config_read().filter(|c| set.clients && sioul_core::clients::on(c)) else { return Value::Null };
-    if config.extensions.clients.get(&sioul_core::clients::extension::set_key(extension, &set.id)) != Some(&false) {
+    let refused = config.extensions.clients.get(&sioul_core::clients::extension::set_key(extension, &set.id)) == Some(&false);
+    let stands = sioul_core::clients::door::opened().and_then(|door| sioul_core::clients::extension::of_set(door.as_ref(), extension, &set.id)).unwrap_or_default();
+    theirs_said(refused, stands)
+}
+
+/// `theirs_json` of a set as the settings (`refused`) and the clients of this device say it. Those out
+/// of the lists by the set's word are not clients, whatever became of the setting (the extension taken
+/// out, then installed again). Why the others stay is said only where they were gone through: where
+/// some are out; else how many are still there.
+fn theirs_said(refused: bool, stands: sioul_core::clients::extension::SetStands) -> Value {
+    if !refused && stands.away == 0 {
         return json!({ "line": say("clients-set-theirs", &[]), "button": say("clients-set-not-mine", &[]), "mine": false });
     }
-    let stay = sioul_core::clients::door::opened().and_then(|door| sioul_core::clients::record::list(door.as_ref())).map_or(0, |read| sioul_core::clients::extension::of_set(&read, extension, &set.id));
-    let line = [say("clients-set-away", &[]), if stay == 0 { String::new() } else { say("clients-set-stay", &[("count", stay.to_string())]) }].join(" ");
-    json!({ "line": line.trim(), "button": say("clients-set-mine", &[]), "mine": true })
+    let others = match stands.listed {
+        0 => String::new(),
+        n => say(if refused && stands.away > 0 { "clients-set-stay" } else { "clients-set-still" }, &[("count", n.to_string())]),
+    };
+    json!({ "line": format!("{} {others}", say("clients-set-away", &[])).trim_end(), "button": say("clients-set-mine", &[]), "mine": true })
 }
 
 /// A set's line, and how many of its people's cards were recognised and left
@@ -4493,6 +4504,25 @@ mod tests {
         let (later, _) = take_in_tasks(&door, "github", &reply, false, &chosen, 200);
         assert_eq!(*door.0.borrow(), 1, "not the freshest fetch: nothing handed");
         assert_eq!(merged_tasks(&brought, later)[0].read, 100, "when it was last read here, kept");
+    }
+
+    /// Whether a set's people are clients is said as this device finds them: why some stay only where
+    /// they were gone through, and the way back wherever some are out of the lists.
+    #[test]
+    fn a_set_s_line_says_who_its_clients_are_here() {
+        use sioul_core::clients::extension::SetStands;
+        let said = |refused: bool, listed: usize, away: usize| {
+            let said = theirs_said(refused, SetStands { listed, away });
+            (said["mine"].as_bool().unwrap(), said["line"].as_str().unwrap().to_string())
+        };
+        let (away, still, stay) = (say("clients-set-away", &[]), |n: u32| say("clients-set-still", &[("count", n.to_string())]), |n: u32| say("clients-set-stay", &[("count", n.to_string())]));
+        assert_eq!(said(false, 40, 0), (false, say("clients-set-theirs", &[])));
+        assert_eq!(said(true, 0, 0), (true, away.clone()));
+        assert_eq!(said(true, 3, 37), (true, format!("{away} {}", stay(3))));
+        // Another device, which went through none of them: no reason is given.
+        assert_eq!(said(true, 40, 0), (true, format!("{away} {}", still(40))));
+        // The setting gone with the extension, then installed again: the way back is offered.
+        assert_eq!(said(false, 2, 38), (true, format!("{away} {}", still(2))));
     }
 
     /// A set's line says where its contacts went and, when some cards were

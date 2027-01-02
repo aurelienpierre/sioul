@@ -74,6 +74,8 @@ pub struct Moving {
     pub moved: Vec<Moved>,
     /// What is still there: changed meanwhile, refused, or in the file of a client that does not open.
     pub stayed: usize,
+    /// Notes and attachments that do not open (`Holding::unread`): any of them may be there too.
+    pub unread: usize,
 }
 
 /// Everything the clients' files hold in the folder `from`, no longer in the
@@ -92,7 +94,10 @@ pub fn move_all(door: &dyn Door, from: &str, to: &str, settings: &Settings) -> R
         }
     }
     // Counted again where it can be: what arrived meanwhile, and all that a client that refused holds.
-    out.stayed = holding(door).map_or(out.stayed, |h| h.folders.get(from).map_or(0, |h| h.things));
+    if let Ok(left) = holding(door) {
+        out.stayed = left.folders.get(from).map_or(0, |h| h.things);
+        out.unread = left.unread;
+    }
     if !out.moved.is_empty() {
         crate::changes::said(crate::changes::Kind::Clients);
     }
@@ -178,7 +183,7 @@ mod tests {
         }
         assert_eq!(holding(&door).unwrap(), Holding { folders: [("old".to_string(), Held { things: 3, clients: 3 })].into(), unread: 1 });
         let done = move_all(&door, "old", "", &s).unwrap();
-        assert_eq!((done.moved.len(), done.stayed), (2, 1));
+        assert_eq!((done.moved.len(), done.stayed, done.unread), (2, 1, 1));
         assert_eq!(holding(&door).unwrap(), Holding { folders: [("old".to_string(), Held { things: 1, clients: 1 })].into(), unread: 1 });
     }
 }
