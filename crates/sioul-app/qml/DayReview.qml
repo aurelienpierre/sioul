@@ -41,7 +41,7 @@ SafeDialog {
         if (sheet.view === null || sheet.view.kind !== view.kind || sheet.view.date !== view.date) {
             sheet.felt = view.felt
             sheet.mix = view.mix
-            memo.text = view.memo
+            memo.show(view.memo || "")
             sheet.previewing = false
             sheet.backShown = false
         }
@@ -54,7 +54,7 @@ SafeDialog {
     function closeIt() {
         if (sheet.view === null)
             return
-        const closing = sheet.sioul.closeReview(sheet.view.kind, sheet.view.date, sheet.felt, sheet.mix, memo.text)
+        const closing = sheet.sioul.closeReview(sheet.view.kind, sheet.view.date, sheet.felt, sheet.mix, memo.written())
         // Given: the next time starts from what is kept.
         sheet.view = null
         sheet.close()
@@ -64,7 +64,7 @@ SafeDialog {
 
     // For the window's pictures: a note written, the sheet as an image.
     function write(text) {
-        memo.text = text
+        memo.show(text)
     }
 
     function grab(path) {
@@ -216,11 +216,17 @@ SafeDialog {
                     color: sheet.theme.muted
                 }
                 Button {
-                    visible: sheet.previewing || memo.text.trim() !== ""
+                    visible: sheet.previewing || memo.length > 0
                     flat: true
                     text: sheet.sioul.text(sheet.previewing ? "ui-edit" : "ui-preview")
                     onClicked: sheet.previewing = !sheet.previewing
                 }
+            }
+            MarkdownBar {
+                Layout.fillWidth: true
+                sioul: sheet.sioul
+                theme: sheet.theme
+                field: memo
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -231,18 +237,19 @@ SafeDialog {
                 border.color: memo.activeFocus ? sheet.theme.focusEdge : sheet.previewing ? sheet.theme.line : sheet.theme.edge
                 border.width: memo.activeFocus ? 2 : 1
 
-                TextArea {
+                MarkdownField {
                     id: memo
 
+                    objectName: "reviewMemo"
+                    theme: sheet.theme
                     visible: !sheet.previewing
                     anchors.fill: parent
                     anchors.margins: 1
-                    wrapMode: TextArea.Wrap
+                    // Ctrl+Enter closes the day.
+                    finishes: false
                     selectByMouse: true
                     placeholderText: sheet.sioul.text("review-memo-hint")
                     color: sheet.theme.text
-                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Application.font.family
-                    font.pixelSize: sheet.theme.readingSize
                     padding: 10
                     background: null
                 }
@@ -253,7 +260,7 @@ SafeDialog {
                     anchors.fill: parent
                     anchors.margins: 12
                     // rich on purpose: Markdown made HTML in Rust (compose::markdown_html): HTML written in it shows as words, a picture from elsewhere as a link.
-                    text: sheet.previewing ? sheet.theme.spaced(sheet.sioul.preview(memo.text).replace(/<a href=/g, '<a style="color:' + sheet.theme.accent + '" href=')) : ""
+                    text: sheet.previewing ? sheet.theme.spaced(sheet.sioul.preview(memo.written()).replace(/<a href=/g, '<a style="color:' + sheet.theme.accent + '" href=')) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
                     selectByMouse: true

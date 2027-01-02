@@ -559,7 +559,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_task",
         title: "Read a task",
-        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`; a task that comes back, its last turn done), whether it can be done now (`possible_now`, as list_tasks says), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. Its other fields come in `fields`, by the `groups` asked for, as update_task and add_task take them in their own `fields`; `checklist` is its list, a line each with the number check_item takes (masked as any text). A task of kind `call` says in `call` what to say first and the `references` of the letters and contracts it is about. docs topic “mcp” says each field.",
+        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`; a task that comes back, its last turn done), whether it can be done now (`possible_now`, as list_tasks says), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. Its other fields come in `fields`, by the `groups` asked for, as update_task and add_task take them in their own `fields`; `notes` are whole, in Markdown, their lists in them; `checklist` names each item, with the number check_item takes (masked as any text). A task of kind `call` says in `call` what to say first and the `references` of the letters and contracts it is about. docs topic “mcp” says each field.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1743,7 +1743,7 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "title": { "type": "string", "description": "What to do, as a short action: \"Call the CAF about the housing aid\"." },
-                    "notes": { "type": "string", "description": "More words, below the title." },
+                    "notes": { "type": "string", "description": "More words, below the title, in Markdown; what to bring or check as lines \"- [ ] item\", under \"Bring:\"." },
                     "due": { "type": "string", "description": DUE },
                     "start": { "type": "string", "description": START },
                     "at": { "type": "string", "description": AT },
@@ -1924,7 +1924,7 @@ pub const TOOLS: &[Tool] = &[
                     "end": { "type": "string", "description": "The same form as start; for a whole-day event, its last day." },
                     "all_day": { "type": "boolean" },
                     "location": { "type": "string" },
-                    "notes": { "type": "string", "description": "Its free text: its checklist is kept as it is (set_checklist, check_item)." },
+                    "notes": { "type": "string", "description": "Its notes whole, in Markdown, over those there: give back what stays (get_task or get_event reads them), its lists (\"- [ ] item\") where they are, as many as wanted. An item keeps its tick; check_item changes one." },
                     "repeat": { "type": "string", "enum": ["none", "daily", "weekly", "monthly", "yearly"] },
                     "every": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Every how many of its days, weeks, months or years it repeats, from its start (2 with daily: every other day); its other rules kept when the repeat stays the same." },
                     "remind": { "type": "string", "description": "usual, none, or minutes before it (\"15\")." },
@@ -1963,7 +1963,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "task": { "type": "string", "description": "Its UID or address (best), or words of its title that match it alone." },
                     "title": { "type": "string" },
-                    "notes": { "type": "string", "description": "Its free text: its checklist is kept as it is (set_checklist, check_item)." },
+                    "notes": { "type": "string", "description": "Its notes whole, in Markdown, over those there: give back what stays (get_task or get_event reads them), its lists (\"- [ ] item\") where they are, as many as wanted. An item keeps its tick; check_item changes one." },
                     "location": { "type": "string" },
                     "place": { "type": ["string", "object"], "description": "Where it is done: one of the person's places or a card, by its handle (\"@maison\", \"@Boulangerie\"), or a pointer ({\"contact\": …} or {\"mine\": [\"home\"]})." },
                     "area": { "type": "string", "description": "What it is for: work, admin, household, leisure, joined by +; \"\" to go by its categories." },
@@ -2010,7 +2010,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "check_item",
         title: "Tick an item of a list",
-        description: "Ticks one item of the checklist in a task's or an event's notes (a GitHub task list, \"- [ ] item\"): `done`, `open` (to do again) or `skipped` (not needed this time). Only that character of the notes changes; nothing else changes. The item is named by its words (capitals and accents aside) or its number in the list as get_task or get_event give it now: a name that fits no item, or several, is refused with the items as they are, so that nothing is ticked on a stale reading. Refused for a list that can only be read and for a meeting with others (its organizer's list). Said with Undo; sent at the next sync. Gives the item as it is now, and how many are still open.",
+        description: "Ticks one item of the lists in a task's or an event's notes (a GitHub task list, \"- [ ] item\"): `done`, `open` (to do again) or `skipped` (not needed this time). Only that character of the notes changes; nothing else changes. The item is named by its words (capitals and accents aside) or its number in the list as get_task or get_event give it now: a name that fits no item, or several, is refused with the items as they are, so that nothing is ticked on a stale reading. Refused for a list that can only be read and for a meeting with others (its organizer's list). Said with Undo; sent at the next sync. Gives the item as it is now, and how many are still open.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2025,36 +2025,6 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: items::check_item,
-    },
-    Tool {
-        name: "set_checklist",
-        title: "Write a task's or an event's list",
-        description: "Writes the checklist in a task's or an event's notes, in groups (\"Bring\", \"Check\"; a group without a name for items of none), as a GitHub task list that other programs show as it is; the notes' free text stays as it was, nothing else changes. An item given without a state keeps the tick an item of the same words has now. Put there what to carry or to check; what to do goes in steps (add_steps). Never invent what the person did not say. Refused for a list that can only be read, a meeting with others, and notes Google Tasks would cut (8,192 characters). Said with Undo; sent at the next sync.",
-        writes: true,
-        idempotent: true,
-        open_world: false,
-        schema: || {
-            object(
-                json!({
-                    "of": { "type": "string", "description": "The task (its address, UID or words of its title) or the event (its address, sioul:event/…)." },
-                    "groups": {
-                        "type": "array",
-                        "description": "The list's groups in order, each {name, items}; items, texts or {text, state}.",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "name": { "type": "string", "description": "\"Bring\", \"Check\"; empty for none." },
-                                "items": { "type": "array", "items": { "anyOf": [{ "type": "string" }, { "type": "object", "properties": { "text": { "type": "string" }, "state": { "type": "string", "enum": ["done", "open", "skipped"] } }, "required": ["text"], "additionalProperties": false }] } },
-                            },
-                            "required": ["items"],
-                            "additionalProperties": false,
-                        },
-                    },
-                }),
-                &["of", "groups"],
-            )
-        },
-        run: items::set_checklist,
     },
     Tool {
         name: "convert_item",

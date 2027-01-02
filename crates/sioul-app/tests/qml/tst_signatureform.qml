@@ -100,6 +100,21 @@ Item {
             }
         }
 
+        // Formatted by its bar; Ctrl+Enter saves the form, and adds no line.
+        function test_the_words_are_formatted() {
+            mock.answer({ id: "work", photo: "", logo: "", links: [], in_replies: false })
+            const words = findChild(form.contentItem, "signatureWords")
+            verify(findChild(form.contentItem, "markdownBar").visible)
+            words.forceActiveFocus()
+            words.select(0, 4)
+            keyClick(Qt.Key_B, Qt.ControlModifier)
+            compare(JSON.parse(form.held()).signature, "**Jane** Doe")
+            const asked = mock.calls.length
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(mock.calls.length, asked + 1)
+            compare([mock.calls[asked].action, JSON.parse(mock.calls[asked].args).signature], ["save", "**Jane** Doe"])
+        }
+
         function test_a_picture_chosen_waits_for_save() {
             mock.answer({ id: "work", photo: "", logo: "", links: [], in_replies: false })
             verify(!findChild(form.contentItem, "signatureMore").open, "folded until one is set")

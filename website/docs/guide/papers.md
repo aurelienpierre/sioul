@@ -129,6 +129,8 @@ Papers and letters each keep their own tags: a paper's "car" and a letter's "car
 
 A date read wrong is put right from the letter's date in the Agenda: its card's **Edit** opens a small form, until the letter has its task or its event ([Dates asked of you](agenda.md#dates)).
 
+**Contact card**, on a received letter's card, opens its sender's contact card, or makes one with the postal address read from the letter ([From a message to a contact card](contacts.md#from-a-message)).
+
 ### Writing a letter {#writing-a-letter}
 
 **New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours; the letter received then says that your answer is a draft, or the day you answered, so that you can press **Done, filed**. From an e-mail, **Add ▾ ▸ A letter to the sender** opens it with the sender, their postal address when their contact has one, and the subject; the two are tied. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
@@ -138,7 +140,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 3. **Letter**: the subject, the place and the date (today's when left empty), your reference and theirs, the greeting and the closing (the usual ones are offered), the name under the signature, enclosures, copies, a postscript, and the registered-mail mention. **Print the signature's picture** draws your signature above your name, at most 6 cm wide and 2 cm high: the one kept on your page in Contacts, which you draw or take from a scan. It is off on every new letter; without it, the room for the pen stays. It is a picture, not an electronic signature in the legal sense.
 4. **Page**: the country format (France, the United States, or the United States with the date and the closing from the centre), the envelope (DL, C5, US #10, one [of your own](#your-own-envelopes), or none), and the size of the text, 8 to 12 points.
 
-Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
+Under them, the text, in Markdown: *italics*, **bold**, lists with "- ", by hand or with [the formatting above it](notes.md#formatting-a-text), which has no strikethrough and no boxes to tick here, since the page prints neither. `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
 
 - **Sentence ▾**, above the text, puts in one of your ready sentences, and **How to communicate with me**, under the attachments, joins your sheet, once you have [set them up](contacts.md#in-writing).
 - **Export** saves the letter and opens its PDF in your PDF reader, to print it or keep a copy elsewhere.

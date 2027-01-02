@@ -229,8 +229,8 @@ msgstr "Votre signature"
 
 #. paragraph
 #: docs/guide/accounts.md:77
-msgid "**Name and signature…**, on an address's card, holds what goes below everything you write from it. Its words are in Markdown. **Photo, logo and links** unfolds the rest, and the preview below shows the signature as it leaves:"
-msgstr "**Nom et signature…**, sur la carte d’une adresse, contient ce qui s’ajoute sous tout ce que vous écrivez depuis elle. Ses mots sont en Markdown. **Photo, logo et liens** déplie le reste, et l’aperçu dessous montre la signature telle qu’elle part :"
+msgid "**Name and signature…**, on an address's card, holds what goes below everything you write from it. Its words are in Markdown, with [their formatting](notes.md#formatting-a-text) above them. **Photo, logo and links** unfolds the rest, and the preview below shows the signature as it leaves:"
+msgstr "**Nom et signature…**, sur la carte d’une adresse, contient ce qui s’ajoute sous tout ce que vous écrivez depuis elle. Ses mots sont en Markdown, avec [leur mise en forme](notes.md#formatting-a-text) au-dessus. **Photo, logo et liens** déplie le reste, et l’aperçu dessous montre la signature telle qu’elle part :"
 
 #. item
 #: docs/guide/accounts.md:79

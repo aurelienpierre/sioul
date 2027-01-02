@@ -129,6 +129,8 @@ fn main() {
         // A card's notes read or written in the same place (the light cards).
         "qml/CardNotes.qml",
         "qml/MarkdownField.qml",
+        "qml/MarkdownBar.qml",
+        "qml/MarkdownActions.qml",
         // Put off…: the same menu on a task's card and on Now's (the light cards).
         "qml/PutOffMenu.qml",
         "qml/CardEdge.qml",
@@ -225,6 +227,8 @@ fn main() {
         "qml/ReachesTab.qml",
         "qml/WordsTab.qml",
         "qml/PersonSheet.qml",
+        "qml/SenderCard.qml",
+        "qml/SenderButton.qml",
         "qml/PhoneCard.qml",
         "qml/Fold.qml",
         "qml/Link.qml",
